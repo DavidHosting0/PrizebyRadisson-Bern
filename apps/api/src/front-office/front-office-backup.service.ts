@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { User, UserRole } from '@prisma/client';
+import type { AuthenticatedUser } from '../common/types/authenticated-user';
+import { canAccessFrontOffice } from './front-office-access';
 import type { FrontOfficeBackupOverview } from '@housekeeping/shared';
 import {
   formatHotelDateOnly,
@@ -42,9 +43,9 @@ export class FrontOfficeBackupService {
     private readonly settings: SettingsService,
   ) {}
 
-  async getOverview(user: User, hotelId?: string): Promise<FrontOfficeBackupOverview> {
+  async getOverview(user: AuthenticatedUser, hotelId?: string): Promise<FrontOfficeBackupOverview> {
     const backup = await this.backupMode.getState();
-    if (user.role !== UserRole.ADMIN && !backup.active) {
+    if (!canAccessFrontOffice(user, backup.active)) {
       throw new ForbiddenException('EMMA backup mode is not active');
     }
 

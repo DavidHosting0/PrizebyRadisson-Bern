@@ -43,6 +43,7 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
   PermissionCode.SHIFT_MANAGE,
   PermissionCode.RESERVATIONS_READ,
   PermissionCode.RESERVATIONS_SYNC,
+  PermissionCode.FRONT_OFFICE_READ,
   PermissionCode.MONITOR_MAP_READ,
   PermissionCode.ARRIVAL_CHECK,
   PermissionCode.GUIDE_READ,

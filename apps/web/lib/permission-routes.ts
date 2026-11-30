@@ -82,7 +82,7 @@ export const RECEPTION_NAV: NavItem[] = [
 
   { href: '/r/room-management', labelKey: 'roomManagement', permission: 'ROOM_MANAGEMENT_READ' },
 
-  { href: '/r/front-office/backup', labelKey: 'frontOfficeBackup', permission: 'RESERVATIONS_READ' },
+  { href: '/r/front-office/backup', labelKey: 'frontOfficeBackup', permission: 'FRONT_OFFICE_READ' },
 
   { href: '/r/review-analyzer', labelKey: 'reviewAnalyzer', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/reviews', labelKey: 'reviewAnalyzerReviews', permission: 'REVIEW_ANALYZER_READ' },
@@ -220,6 +220,20 @@ export function isAdmin(user: Me | null | undefined): boolean {
 }
 
 
+
+/**
+ * Front-office backup and EMMA-update list.
+ * Visible during an EMMA outage with reservation access, or anytime with FRONT_OFFICE_READ.
+ */
+export function canAccessFrontOffice(
+  user: Me | null | undefined,
+  backupModeActive: boolean,
+): boolean {
+  if (!user) return false;
+  if (isAdmin(user)) return true;
+  if (hasPermission(user, 'FRONT_OFFICE_READ')) return true;
+  return backupModeActive && hasPermission(user, 'RESERVATIONS_READ');
+}
 
 export function hasPermission(user: Me | null | undefined, code: PermissionCode): boolean {
 

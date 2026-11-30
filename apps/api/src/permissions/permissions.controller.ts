@@ -257,6 +257,12 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
         title: 'Sync reservations',
         description: 'Trigger EMMA reservation and room-status sync.',
       },
+      {
+        code: PermissionCode.FRONT_OFFICE_READ,
+        title: 'Front Office backup',
+        description:
+          'Open the EMMA backup board and the EMMA update list even when EMMA is online. Not included for Reception by default — grant it explicitly.',
+      },
     ],
   },
   {

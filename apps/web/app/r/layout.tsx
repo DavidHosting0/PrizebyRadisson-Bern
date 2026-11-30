@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import {
+  canAccessFrontOffice,
   filterNavByPermission,
   getFirstAllowedPath,
   getReceptionRoutePermission,
@@ -52,13 +53,17 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   const t = useTranslations('common');
   const allowedNav = filterNavByPermission(user, RECEPTION_NAV);
   const { backupModeActive } = useEmmaIntegrationStatus(!!user);
-  const visibleNav = allowedNav.filter(
+  const backupHref = '/r/front-office/backup';
+  const showBackup = canAccessFrontOffice(user, backupModeActive);
+  let visibleNav = allowedNav.filter(
     (item) =>
-      (item.href !== '/r/front-office/backup' ||
-        user?.role === 'ADMIN' ||
-        backupModeActive) &&
+      (item.href !== backupHref || showBackup) &&
       (item.href !== '/r/review-analyzer/settings' || user?.role === 'ADMIN'),
   );
+  if (showBackup && !visibleNav.some((item) => item.href === backupHref)) {
+    const backupItem = RECEPTION_NAV.find((item) => item.href === backupHref);
+    if (backupItem) visibleNav = [...visibleNav, backupItem];
+  }
   const sidebarGroups = useSidebarGroups(RECEPTION_NAV_GROUPS, visibleNav, RECEPTION_NAV_ICONS);
   const router = useRouter();
   const { newRequestOpen, openNewRequest, closeNewRequest, roomPanelId, openRoom } = useReceptionUi();
@@ -89,13 +94,6 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   }, [user, loading, router]);
 
   useEffect(() => {
-    if (loading || !user || user.role === 'ADMIN') return;
-    if (path.startsWith('/r/front-office/') && !backupModeActive) {
-      router.replace(getFirstAllowedPath(user, RECEPTION_NAV) ?? '/r');
-    }
-  }, [loading, user, path, router, backupModeActive]);
-
-  useEffect(() => {
     if (loading || !user) return;
     if (path.startsWith('/r/review-analyzer/settings') && user.role !== 'ADMIN') {
       router.replace('/r/review-analyzer');
@@ -104,13 +102,21 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading || !user || user.role === 'ADMIN') return;
+    if (path.startsWith('/r/front-office/')) {
+      if (!canAccessFrontOffice(user, backupModeActive)) {
+        const fallback =
+          getFirstAllowedPath(user, RECEPTION_NAV) ?? getFirstAllowedPath(user, RECEPTION_MOBILE_NAV) ?? '/r';
+        if (fallback !== path) router.replace(fallback);
+      }
+      return;
+    }
     const required = getReceptionRoutePermission(path);
     if (required && !hasPermission(user, required)) {
       const fallback =
         getFirstAllowedPath(user, RECEPTION_NAV) ?? getFirstAllowedPath(user, RECEPTION_MOBILE_NAV) ?? '/login';
       if (fallback !== path) router.replace(fallback);
     }
-  }, [loading, user, path, router]);
+  }, [loading, user, path, router, backupModeActive]);
 
   useEffect(() => {
     if (!hydrated || !user) return;

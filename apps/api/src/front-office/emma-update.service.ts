@@ -1,5 +1,7 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { User, UserRole } from '@prisma/client';
+import { PermissionCode, UserRole } from '@prisma/client';
+import type { AuthenticatedUser } from '../common/types/authenticated-user';
+import { canAccessFrontOffice } from './front-office-access';
 import type {
   EmmaUpdateDossier,
   EmmaUpdateRunDetail,
@@ -38,7 +40,7 @@ export class EmmaUpdateService {
     private readonly reservations: ReservationsService,
   ) {}
 
-  async list(user: User, hotelId?: string): Promise<EmmaUpdateRunSummary[]> {
+  async list(user: AuthenticatedUser, hotelId?: string): Promise<EmmaUpdateRunSummary[]> {
     await this.assertBackup(user);
     const hid = this.hotelId(hotelId);
     const runs = await this.prisma.emmaUpdateRun.findMany({
@@ -49,8 +51,11 @@ export class EmmaUpdateService {
     return runs.map((run) => this.toSummary(run));
   }
 
-  async start(user: User, hotelId?: string): Promise<EmmaUpdateRunDetail> {
+  async start(user: AuthenticatedUser, hotelId?: string): Promise<EmmaUpdateRunDetail> {
     await this.assertBackup(user);
+    if (user.role !== UserRole.ADMIN && !user.effectivePermissions?.includes(PermissionCode.RESERVATIONS_SYNC)) {
+      throw new ForbiddenException('Missing permission');
+    }
     const hid = this.hotelId(hotelId);
     const active = await this.prisma.emmaUpdateRun.findFirst({
       where: { hotelId: hid, status: 'running' },
@@ -104,7 +109,7 @@ export class EmmaUpdateService {
     return this.get(user, run.id);
   }
 
-  async get(user: User, runId: string): Promise<EmmaUpdateRunDetail> {
+  async get(user: AuthenticatedUser, runId: string): Promise<EmmaUpdateRunDetail> {
     await this.assertBackup(user);
     const run = await this.prisma.emmaUpdateRun.findUnique({
       where: { id: runId },
@@ -134,7 +139,7 @@ export class EmmaUpdateService {
     };
   }
 
-  async dossier(user: User, runId: string, reservationId: string): Promise<EmmaUpdateDossier> {
+  async dossier(user: AuthenticatedUser, runId: string, reservationId: string): Promise<EmmaUpdateDossier> {
     await this.assertBackup(user);
     const row = await this.prisma.emmaUpdateDossier.findUnique({
       where: { runId_reservationId: { runId, reservationId } },
@@ -146,7 +151,7 @@ export class EmmaUpdateService {
     return JSON.parse(plain) as EmmaUpdateDossier;
   }
 
-  async pdf(user: User, runId: string): Promise<{ filename: string; body: Buffer }> {
+  async pdf(user: AuthenticatedUser, runId: string): Promise<{ filename: string; body: Buffer }> {
     await this.assertBackup(user);
     const run = await this.prisma.emmaUpdateRun.findUnique({
       where: { id: runId },
@@ -283,10 +288,11 @@ export class EmmaUpdateService {
     });
   }
 
-  private async assertBackup(user: User): Promise<void> {
-    if (user.role === UserRole.ADMIN) return;
+  private async assertBackup(user: AuthenticatedUser): Promise<void> {
     const backup = await this.backupMode.getState();
-    if (!backup.active) throw new ForbiddenException('EMMA backup mode is not active');
+    if (!canAccessFrontOffice(user, backup.active)) {
+      throw new ForbiddenException('EMMA backup mode is not active');
+    }
   }
 
   private hotelId(hotelId?: string): string {
