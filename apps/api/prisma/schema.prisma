@@ -1191,6 +1191,41 @@ model ReservationSnapshot {
   @@index([roomId, departureDate])
 }
 
+/// Frozen reception dossier produced by the backup EMMA-Update button.
+model EmmaUpdateRun {
+  id           String    @id @default(cuid())
+  hotelId      String
+  createdById  String?
+  status       String
+  total        Int       @default(0)
+  done         Int       @default(0)
+  errorCount   Int       @default(0)
+  errorSummary String?   @db.Text
+  createdAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  dossiers     EmmaUpdateDossier[]
+
+  @@index([hotelId, createdAt])
+  @@index([hotelId, status])
+}
+
+model EmmaUpdateDossier {
+  id            String        @id @default(cuid())
+  runId         String
+  run           EmmaUpdateRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  reservationId String
+  roomNumber    String?
+  openBalance   String?
+  /// detail | folio | both | missing — null when the refresh succeeded.
+  warning       String?
+  guestNameEnc  String?       @db.Text
+  payloadEnc    String        @db.Text
+  sortOrder     Int           @default(0)
+
+  @@unique([runId, reservationId])
+  @@index([runId, sortOrder])
+}
+
 /// Shared room suggestion so every workstation shows the same room for a reservation.
 model RoomSuggestionLock {
   id             String   @id @default(cuid())

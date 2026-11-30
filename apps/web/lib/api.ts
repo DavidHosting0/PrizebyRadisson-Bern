@@ -175,6 +175,33 @@ export async function postNdjsonStream(
   }
 }
 
+/** Authenticated file download (PDF and other attachments). */
+export async function downloadApiFile(path: string, filename: string): Promise<void> {
+  const fetchOnce = async (access: string | null) => {
+    const headers = new Headers();
+    if (access) headers.set('Authorization', `Bearer ${access}`);
+    return fetch(`${API_BASE}${path}`, { headers });
+  };
+  let access = getTokens().access;
+  let res = await fetchOnce(access);
+  if (res.status === 401) {
+    access = await refreshAccess();
+    if (access) res = await fetchOnce(access);
+  }
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || res.statusText);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  const headerName = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
+  anchor.href = url;
+  anchor.download = headerName?.[1] || filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 export async function loginRequest(email: string, password: string) {
   const data = await api<{
     accessToken: string;

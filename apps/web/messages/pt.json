@@ -139,6 +139,51 @@
       "arrival": "Chegada",
       "departure": "Partida",
       "balance": "Em aberto"
+    },
+    "emmaUpdate": {
+      "tab": "Atualização EMMA",
+      "hint": "Percorre apenas os check-ins ainda abertos, volta a obter hóspede, tarifa, folio e cartão na EMMA e guarda uma lista. Nada é escrito de volta na EMMA.",
+      "start": "Atualizar check-ins abertos",
+      "running": "A atualizar {done} / {total}",
+      "downloading": "A preparar o PDF…",
+      "downloadPdf": "Descarregar PDF",
+      "startError": "Não foi possível iniciar a atualização EMMA.",
+      "pdfError": "Não foi possível descarregar o PDF.",
+      "empty": "Ainda não há atualização EMMA.",
+      "loadError": "Não foi possível carregar a atualização EMMA.",
+      "noReservations": "Não há check-ins abertos.",
+      "back": "Voltar ao backup",
+      "pageTitle": "Check-in",
+      "loadingPage": "A carregar a reserva…",
+      "loadPageError": "Não foi possível carregar a página da reserva.",
+      "status": { "running": "A decorrer", "ok": "Concluído", "partial": "Parcial", "error": "Falhou" },
+      "col": { "room": "Quarto", "guest": "Hóspede", "balance": "Em aberto", "warning": "Aviso" },
+      "warning": {
+        "detail": "Dados do hóspede não atualizados",
+        "folio": "Folio não atualizado",
+        "both": "EMMA indisponível, cópia local",
+        "missing": "Sem dados locais"
+      },
+      "sections": {
+        "stay": "Quarto e estadia",
+        "rate": "Tarifa",
+        "guests": "Perfil do hóspede",
+        "cards": "Cartão registado",
+        "folios": "Folios",
+        "balance": "Valor em aberto"
+      },
+      "fields": {
+        "room": "Quarto", "arrival": "Chegada", "departure": "Saída", "nights": "Noites",
+        "roomType": "Tipo", "mealPlan": "Regime", "adults": "Pessoas", "company": "Empresa",
+        "travelAgent": "Agência", "rateCode": "Tarifa", "rateDescription": "Descrição", "currency": "Moeda",
+        "mail": "E-mail", "phone": "Telefone", "mobile": "Telemóvel", "address": "Morada",
+        "nationality": "Nacionalidade", "birthDate": "Nascimento", "document": "Documento", "vip": "VIP",
+        "holder": "Titular", "brand": "Marca", "mask": "Cartão", "expiry": "Validade",
+        "virtual": "Virtual", "virtualYes": "VCC", "preAuth": "Pré-autorização", "folio": "Folio",
+        "date": "Data", "concept": "Conceito", "description": "Texto", "amount": "Valor",
+        "noGuests": "Sem perfil de hóspede.", "noCards": "Sem cartão.", "noCharges": "Sem lançamentos.",
+        "mainGuest": "Hóspede principal", "guest": "Hóspede"
+      }
     }
   },
   "roomManagement": {

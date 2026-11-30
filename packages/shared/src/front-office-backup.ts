@@ -76,3 +76,105 @@ export type FrontOfficeBackupOverview = {
   pendingCheckIn: FrontOfficeBackupReservationRow[];
   sharedRooms: FrontOfficeBackupSharedRoom[];
 };
+
+export type EmmaUpdateRunStatus = 'running' | 'ok' | 'partial' | 'error';
+
+/** Why a dossier could not be fully refreshed from EMMA. */
+export type EmmaUpdateWarning = 'detail' | 'folio' | 'both' | 'missing';
+
+export type EmmaUpdateGuest = {
+  main: boolean;
+  title: string | null;
+  firstName: string | null;
+  surname: string | null;
+  name: string | null;
+  mail: string | null;
+  telephone: string | null;
+  mobile: string | null;
+  street: string | null;
+  houseNumber: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+  nationality: string | null;
+  birthDate: string | null;
+  docType: string | null;
+  docNumber: string | null;
+  docExpiry: string | null;
+  vip: string | null;
+};
+
+export type EmmaUpdateCard = {
+  holder: string | null;
+  mask: string | null;
+  brand: string | null;
+  expiry: string | null;
+  virtual: boolean;
+};
+
+export type EmmaUpdatePreAuth = {
+  amount: string | null;
+  status: string | null;
+  date: string | null;
+};
+
+export type EmmaUpdateCharge = {
+  date: string | null;
+  concept: string | null;
+  description: string | null;
+  amount: string | null;
+};
+
+export type EmmaUpdateFolio = {
+  folioId: string;
+  amountDue: string | null;
+  charges: EmmaUpdateCharge[];
+};
+
+/** One structured page per open check-in. */
+export type EmmaUpdateDossier = {
+  reservationId: string;
+  roomNumber: string | null;
+  guestName: string | null;
+  arrivalDate: string;
+  departureDate: string;
+  nights: number | null;
+  roomType: string | null;
+  mealPlan: string | null;
+  adults: number | null;
+  company: string | null;
+  travelAgent: string | null;
+  rateCode: string | null;
+  rateDescription: string | null;
+  currency: string | null;
+  guests: EmmaUpdateGuest[];
+  cards: EmmaUpdateCard[];
+  preAuths: EmmaUpdatePreAuth[];
+  folios: EmmaUpdateFolio[];
+  openBalance: string | null;
+  warning: EmmaUpdateWarning | null;
+  refreshedAt: string;
+};
+
+export type EmmaUpdateReservationSummary = {
+  reservationId: string;
+  roomNumber: string | null;
+  guestName: string | null;
+  openBalance: string | null;
+  warning: EmmaUpdateWarning | null;
+};
+
+export type EmmaUpdateRunSummary = {
+  id: string;
+  status: EmmaUpdateRunStatus;
+  createdAt: string;
+  finishedAt: string | null;
+  total: number;
+  done: number;
+  errorCount: number;
+  errorSummary: string | null;
+};
+
+export type EmmaUpdateRunDetail = EmmaUpdateRunSummary & {
+  reservations: EmmaUpdateReservationSummary[];
+};

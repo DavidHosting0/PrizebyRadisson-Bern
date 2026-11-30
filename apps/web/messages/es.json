@@ -139,6 +139,51 @@
       "arrival": "Llegada",
       "departure": "Salida",
       "balance": "Pendiente"
+    },
+    "emmaUpdate": {
+      "tab": "Actualización EMMA",
+      "hint": "Recorre solo los check-ins aún abiertos, vuelve a cargar huésped, tarifa, folio y tarjeta desde EMMA y guarda una lista. No se escribe nada en EMMA.",
+      "start": "Actualizar check-ins abiertos",
+      "running": "Actualizando {done} / {total}",
+      "downloading": "Preparando PDF…",
+      "downloadPdf": "Descargar PDF",
+      "startError": "No se pudo iniciar la actualización EMMA.",
+      "pdfError": "No se pudo descargar el PDF.",
+      "empty": "Aún no hay actualización EMMA.",
+      "loadError": "No se pudo cargar la actualización EMMA.",
+      "noReservations": "No hay check-ins abiertos.",
+      "back": "Volver al backup",
+      "pageTitle": "Check-in",
+      "loadingPage": "Cargando reserva…",
+      "loadPageError": "No se pudo cargar la página de la reserva.",
+      "status": { "running": "En curso", "ok": "Listo", "partial": "Parcial", "error": "Fallido" },
+      "col": { "room": "Habitación", "guest": "Huésped", "balance": "Pendiente", "warning": "Aviso" },
+      "warning": {
+        "detail": "Datos del huésped no actualizados",
+        "folio": "Folio no actualizado",
+        "both": "EMMA no disponible, copia local",
+        "missing": "Sin datos locales"
+      },
+      "sections": {
+        "stay": "Habitación y estancia",
+        "rate": "Tarifa",
+        "guests": "Perfil del huésped",
+        "cards": "Tarjeta registrada",
+        "folios": "Folios",
+        "balance": "Importe abierto"
+      },
+      "fields": {
+        "room": "Habitación", "arrival": "Llegada", "departure": "Salida", "nights": "Noches",
+        "roomType": "Tipo", "mealPlan": "Régimen", "adults": "Personas", "company": "Empresa",
+        "travelAgent": "Agencia", "rateCode": "Tarifa", "rateDescription": "Descripción", "currency": "Moneda",
+        "mail": "Correo", "phone": "Teléfono", "mobile": "Móvil", "address": "Dirección",
+        "nationality": "Nacionalidad", "birthDate": "Nacimiento", "document": "Documento", "vip": "VIP",
+        "holder": "Titular", "brand": "Marca", "mask": "Tarjeta", "expiry": "Caducidad",
+        "virtual": "Virtual", "virtualYes": "VCC", "preAuth": "Preautorización", "folio": "Folio",
+        "date": "Fecha", "concept": "Concepto", "description": "Texto", "amount": "Importe",
+        "noGuests": "Sin perfil de huésped.", "noCards": "Sin tarjeta.", "noCharges": "Sin cargos.",
+        "mainGuest": "Huésped principal", "guest": "Huésped"
+      }
     }
   },
   "roomManagement": {

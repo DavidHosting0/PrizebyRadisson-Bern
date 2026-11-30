@@ -139,6 +139,51 @@
       "arrival": "Geliş",
       "departure": "Ayrılış",
       "balance": "Açık bakiye"
+    },
+    "emmaUpdate": {
+      "tab": "EMMA güncelleme",
+      "hint": "Yalnızca hâlâ açık check-in’leri dolaşır, misafir, fiyat, folio ve kartı EMMA’dan yeniden alır ve bir liste kaydeder. EMMA’ya hiçbir şey yazılmaz.",
+      "start": "Açık check-in’leri güncelle",
+      "running": "Güncelleniyor {done} / {total}",
+      "downloading": "PDF hazırlanıyor…",
+      "downloadPdf": "PDF indir",
+      "startError": "EMMA güncellemesi başlatılamadı.",
+      "pdfError": "PDF indirilemedi.",
+      "empty": "Henüz EMMA güncellemesi yok.",
+      "loadError": "EMMA güncellemesi yüklenemedi.",
+      "noReservations": "Açık check-in yok.",
+      "back": "Yedek listeye dön",
+      "pageTitle": "Check-in",
+      "loadingPage": "Rezervasyon yükleniyor…",
+      "loadPageError": "Rezervasyon sayfası yüklenemedi.",
+      "status": { "running": "Sürüyor", "ok": "Bitti", "partial": "Kısmi", "error": "Başarısız" },
+      "col": { "room": "Oda", "guest": "Misafir", "balance": "Açık bakiye", "warning": "Not" },
+      "warning": {
+        "detail": "Misafir verisi yenilenemedi",
+        "folio": "Folio yenilenemedi",
+        "both": "EMMA ulaşılamıyor, yerel kopya",
+        "missing": "Yerel veri yok"
+      },
+      "sections": {
+        "stay": "Oda ve konaklama",
+        "rate": "Oda fiyatı",
+        "guests": "Misafir profili",
+        "cards": "Kayıtlı kart",
+        "folios": "Folio",
+        "balance": "Açık tutar"
+      },
+      "fields": {
+        "room": "Oda", "arrival": "Giriş", "departure": "Çıkış", "nights": "Gece",
+        "roomType": "Oda tipi", "mealPlan": "Pansiyon", "adults": "Kişi", "company": "Firma",
+        "travelAgent": "Acente", "rateCode": "Fiyat", "rateDescription": "Açıklama", "currency": "Para birimi",
+        "mail": "E-posta", "phone": "Telefon", "mobile": "Mobil", "address": "Adres",
+        "nationality": "Uyruk", "birthDate": "Doğum tarihi", "document": "Belge", "vip": "VIP",
+        "holder": "Kart sahibi", "brand": "Marka", "mask": "Kart", "expiry": "Son kullanma",
+        "virtual": "Sanal", "virtualYes": "VCC", "preAuth": "Ön provizyon", "folio": "Folio",
+        "date": "Tarih", "concept": "Kalem", "description": "Metin", "amount": "Tutar",
+        "noGuests": "Misafir profili yok.", "noCards": "Kayıtlı kart yok.", "noCharges": "Hareket yok.",
+        "mainGuest": "Ana misafir", "guest": "Misafir"
+      }
     }
   },
   "roomManagement": {

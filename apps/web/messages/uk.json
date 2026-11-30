@@ -139,6 +139,51 @@
       "arrival": "Заїзд",
       "departure": "Виїзд",
       "balance": "Залишок"
+    },
+    "emmaUpdate": {
+      "tab": "Оновлення EMMA",
+      "hint": "Проходить лише ще відкриті check-in, наново завантажує гостя, тариф, фоліо і картку з EMMA та зберігає список. У EMMA нічого не записується.",
+      "start": "Оновити відкриті check-in",
+      "running": "Оновлення {done} / {total}",
+      "downloading": "Готуємо PDF…",
+      "downloadPdf": "Завантажити PDF",
+      "startError": "Не вдалося запустити оновлення EMMA.",
+      "pdfError": "Не вдалося завантажити PDF.",
+      "empty": "Оновлень EMMA ще немає.",
+      "loadError": "Не вдалося завантажити оновлення EMMA.",
+      "noReservations": "Немає відкритих check-in.",
+      "back": "До резервної копії",
+      "pageTitle": "Check-in",
+      "loadingPage": "Завантаження бронювання…",
+      "loadPageError": "Не вдалося завантажити сторінку бронювання.",
+      "status": { "running": "Триває", "ok": "Готово", "partial": "Частково", "error": "Помилка" },
+      "col": { "room": "Номер", "guest": "Гість", "balance": "Залишок", "warning": "Примітка" },
+      "warning": {
+        "detail": "Дані гостя не оновлено",
+        "folio": "Фоліо не оновлено",
+        "both": "EMMA недоступна, локальна копія",
+        "missing": "Немає локальних даних"
+      },
+      "sections": {
+        "stay": "Номер і проживання",
+        "rate": "Тариф",
+        "guests": "Профіль гостя",
+        "cards": "Картка",
+        "folios": "Фоліо",
+        "balance": "Відкрита сума"
+      },
+      "fields": {
+        "room": "Номер", "arrival": "Заїзд", "departure": "Виїзд", "nights": "Ночі",
+        "roomType": "Тип", "mealPlan": "Харчування", "adults": "Гості", "company": "Компанія",
+        "travelAgent": "Агенція", "rateCode": "Тариф", "rateDescription": "Опис", "currency": "Валюта",
+        "mail": "Пошта", "phone": "Телефон", "mobile": "Мобільний", "address": "Адреса",
+        "nationality": "Громадянство", "birthDate": "Дата народження", "document": "Документ", "vip": "VIP",
+        "holder": "Власник", "brand": "Бренд", "mask": "Картка", "expiry": "Термін",
+        "virtual": "Віртуальна", "virtualYes": "VCC", "preAuth": "Предавторизація", "folio": "Фоліо",
+        "date": "Дата", "concept": "Концепт", "description": "Текст", "amount": "Сума",
+        "noGuests": "Немає профілю гостя.", "noCards": "Немає картки.", "noCharges": "Немає нарахувань.",
+        "mainGuest": "Основний гість", "guest": "Гість"
+      }
     }
   },
   "roomManagement": {

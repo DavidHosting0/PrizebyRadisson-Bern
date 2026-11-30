@@ -139,6 +139,51 @@
       "arrival": "Przyjazd",
       "departure": "Wyjazd",
       "balance": "Do zapłaty"
+    },
+    "emmaUpdate": {
+      "tab": "Aktualizacja EMMA",
+      "hint": "Przechodzi tylko przez wciąż otwarte check-iny, ponownie pobiera gościa, stawkę, folio i kartę z EMMA i zapisuje listę. Nic nie jest zapisywane z powrotem do EMMA.",
+      "start": "Odśwież otwarte check-iny",
+      "running": "Aktualizacja {done} / {total}",
+      "downloading": "Przygotowywanie PDF…",
+      "downloadPdf": "Pobierz PDF",
+      "startError": "Nie udało się uruchomić aktualizacji EMMA.",
+      "pdfError": "Nie udało się pobrać PDF.",
+      "empty": "Brak aktualizacji EMMA.",
+      "loadError": "Nie udało się wczytać aktualizacji EMMA.",
+      "noReservations": "Brak otwartych check-inów.",
+      "back": "Wróć do kopii",
+      "pageTitle": "Check-in",
+      "loadingPage": "Ładowanie rezerwacji…",
+      "loadPageError": "Nie udało się wczytać strony rezerwacji.",
+      "status": { "running": "W toku", "ok": "Gotowe", "partial": "Częściowo", "error": "Błąd" },
+      "col": { "room": "Pokój", "guest": "Gość", "balance": "Do zapłaty", "warning": "Uwaga" },
+      "warning": {
+        "detail": "Dane gościa nieodświeżone",
+        "folio": "Folio nieodświeżone",
+        "both": "EMMA niedostępna, kopia lokalna",
+        "missing": "Brak danych lokalnych"
+      },
+      "sections": {
+        "stay": "Pokój i pobyt",
+        "rate": "Stawka",
+        "guests": "Profil gościa",
+        "cards": "Karta",
+        "folios": "Folio",
+        "balance": "Kwota otwarta"
+      },
+      "fields": {
+        "room": "Pokój", "arrival": "Przyjazd", "departure": "Wyjazd", "nights": "Noce",
+        "roomType": "Typ", "mealPlan": "Wyżywienie", "adults": "Osoby", "company": "Firma",
+        "travelAgent": "Biuro", "rateCode": "Stawka", "rateDescription": "Opis", "currency": "Waluta",
+        "mail": "E-mail", "phone": "Telefon", "mobile": "Komórka", "address": "Adres",
+        "nationality": "Narodowość", "birthDate": "Data urodzenia", "document": "Dokument", "vip": "VIP",
+        "holder": "Właściciel", "brand": "Marka", "mask": "Karta", "expiry": "Ważność",
+        "virtual": "Wirtualna", "virtualYes": "VCC", "preAuth": "Preautoryzacja", "folio": "Folio",
+        "date": "Data", "concept": "Koncepcja", "description": "Tekst", "amount": "Kwota",
+        "noGuests": "Brak profilu gościa.", "noCards": "Brak karty.", "noCharges": "Brak obciążeń.",
+        "mainGuest": "Główny gość", "guest": "Gość"
+      }
     }
   },
   "roomManagement": {

@@ -7,9 +7,10 @@ import { StatusBadge, roomStatusLabel } from '@/components/StatusBadge';
 import { APP_DARK_CARD } from '@/components/nav/AppPageChrome';
 import { formatAge, formatTimestamp } from '@/lib/format-age';
 import clsx from 'clsx';
+import { EmmaUpdatePanel } from './EmmaUpdatePanel';
 import { FrontOfficeBackupPrint } from './FrontOfficeBackupPrint';
 
-type Tab = 'rooms' | 'checkedIn' | 'pending' | 'shared';
+type Tab = 'rooms' | 'checkedIn' | 'pending' | 'shared' | 'emmaUpdate';
 
 const ROOM_STATUS_FILTERS = [
   'all',
@@ -63,11 +64,12 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
     return data.rooms.filter((r) => r.derivedStatus === statusFilter);
   }, [data.rooms, statusFilter]);
 
-  const tabs: { id: Tab; label: string; count: number }[] = [
+  const tabs: { id: Tab; label: string; count: number | null }[] = [
     { id: 'rooms', label: t('tabs.rooms'), count: data.rooms.length },
     { id: 'checkedIn', label: t('tabs.checkedIn'), count: data.checkedIn.length },
     { id: 'pending', label: t('tabs.pending'), count: data.pendingCheckIn.length },
     { id: 'shared', label: t('tabs.shared'), count: data.sharedRooms.length },
+    { id: 'emmaUpdate', label: t('emmaUpdate.tab'), count: null },
   ];
 
   return (
@@ -139,24 +141,28 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
               )}
             >
               {item.label}
-              <span
-                className={clsx(
-                  'ml-1.5 tabular-nums',
-                  tab === item.id ? 'text-white/80' : 'text-sidebar-muted/70',
-                )}
-              >
-                {item.count}
-              </span>
+              {item.count != null ? (
+                <span
+                  className={clsx(
+                    'ml-1.5 tabular-nums',
+                    tab === item.id ? 'text-white/80' : 'text-sidebar-muted/70',
+                  )}
+                >
+                  {item.count}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-btn border border-sidebar-border bg-transparent px-4 text-sm font-medium text-white transition-colors hover:bg-white/10"
-        >
-          {t('print')}
-        </button>
+        {tab !== 'emmaUpdate' ? (
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-btn border border-sidebar-border bg-transparent px-4 text-sm font-medium text-white transition-colors hover:bg-white/10"
+          >
+            {t('print')}
+          </button>
+        ) : null}
       </div>
 
       {tab === 'rooms' ? (
@@ -235,6 +241,8 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
         </div>
       ) : null}
 
+      {tab === 'emmaUpdate' ? <EmmaUpdatePanel /> : null}
+
       {tab === 'shared' ? (
         <div className="space-y-4 print:hidden">
           {data.sharedRooms.length === 0 ? (
@@ -259,7 +267,7 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
         </div>
       ) : null}
 
-      <FrontOfficeBackupPrint data={data} locale={locale} />
+      {tab !== 'emmaUpdate' ? <FrontOfficeBackupPrint data={data} locale={locale} /> : null}
     </div>
   );
 }
