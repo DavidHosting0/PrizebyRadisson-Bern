@@ -75,8 +75,8 @@ function ensureStyles() {
     style.id = STYLE_ID;
     document.documentElement.appendChild(style);
   }
-  if (style.dataset.v === '7') return;
-  style.dataset.v = '7';
+  if (style.dataset.v === '8') return;
+  style.dataset.v = '8';
   style.textContent = `
     [${CHIP_ATTR}]{
       display:block !important;
@@ -158,10 +158,13 @@ function ensureStyles() {
     [${CHIP_ATTR}] .pb-bt-list-code{
       appearance:none;cursor:pointer;
       font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:0.7rem;font-weight:700;letter-spacing:.03em;
-      color:var(--sapIndicationColor_3,#aa0808);
-      background:var(--sapIndicationColor_3_Background,#ffebeb);
-      border:1px solid var(--sapIndicationColor_3_BorderColor,#f5c1c1);
+      font-size:0.7rem !important;font-weight:700;letter-spacing:.03em;
+      /* Fixed contrast: Horizon now sets indication color and its background to the same orange. */
+      color:#aa0808 !important;
+      -webkit-text-fill-color:#aa0808 !important;
+      background:#ffebeb !important;
+      background-color:#ffebeb !important;
+      border:1px solid #f5c1c1 !important;
       border-radius:0.15rem;
       padding:0.05rem 0.3rem;
       line-height:1.2;
@@ -171,9 +174,11 @@ function ensureStyles() {
     }
     [${CHIP_ATTR}] .pb-bt-list-code:hover{filter:brightness(0.97);}
     [${CHIP_ATTR}] .pb-bt-list-code.pb-bt-copied-flash{
-      color:var(--sapPositiveColor,#256f3a);
-      background:var(--sapPositiveBackground,#f5fae5);
-      border-color:var(--sapPositiveBorderColor,#99cc33);
+      color:#256f3a !important;
+      -webkit-text-fill-color:#256f3a !important;
+      background:#f5fae5 !important;
+      background-color:#f5fae5 !important;
+      border-color:#99cc33 !important;
     }
     [${CHIP_ATTR}] .pb-bt-list-muted{
       font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);

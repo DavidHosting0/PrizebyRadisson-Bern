@@ -349,11 +349,13 @@ function ensureStyles() {
     #${HOST_ID} .pb-bt-code{
       appearance:none;cursor:pointer;
       font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:1.35rem;font-weight:700;
+      font-size:1.35rem !important;font-weight:700;
       letter-spacing:.05em;line-height:1.15;
-      color:var(--sapIndicationColor_3,#aa0808);
-      background:var(--sapIndicationColor_3_Background,#ffebeb);
-      border:1px solid var(--sapIndicationColor_3_BorderColor,#f5c1c1);
+      color:#aa0808 !important;
+      -webkit-text-fill-color:#aa0808 !important;
+      background:#ffebeb !important;
+      background-color:#ffebeb !important;
+      border:1px solid #f5c1c1 !important;
       border-radius:0.3rem;
       padding:0.45rem 0.85rem;
       min-width:0;text-align:center;
@@ -362,9 +364,11 @@ function ensureStyles() {
       filter:brightness(0.97);
     }
     #${HOST_ID} .pb-bt-code.pb-bt-copied-flash{
-      color:var(--sapPositiveColor,#256f3a);
-      background:var(--sapPositiveBackground,#f5fae5);
-      border-color:var(--sapPositiveBorderColor,#99cc33);
+      color:#256f3a !important;
+      -webkit-text-fill-color:#256f3a !important;
+      background:#f5fae5 !important;
+      background-color:#f5fae5 !important;
+      border-color:#99cc33 !important;
     }
     #${HOST_ID} .pb-bt-muted{
       font-size:inherit;color:var(--sapContent_LabelColor,#6a6d70);
