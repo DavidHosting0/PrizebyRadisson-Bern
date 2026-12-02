@@ -15,7 +15,7 @@ type Row = {
   description: string;
   status: string;
   reportedAt: string;
-  photoUrl: string;
+  photoUrl: string | null;
   room: { roomNumber: string };
   reportedBy: { name: string; titlePrefix: string };
 };
@@ -94,10 +94,12 @@ export default function TechnicianMaintenancePage() {
         {data.map((item) => (
           <li key={item.id}>
             <Card className="overflow-hidden border-sidebar-border/60 bg-[#1A2332] p-0 text-slate-100">
-              <div className="aspect-[16/10] bg-sidebar">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.photoUrl} alt="" className="h-full w-full object-cover" />
-              </div>
+              {item.photoUrl && (
+                <div className="aspect-[16/10] bg-sidebar">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={item.photoUrl} alt="" className="h-full w-full object-cover" />
+                </div>
+              )}
               <div className="p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                   {damageLabel(item.damageType)}

@@ -994,7 +994,7 @@
     "addPhoto": "Adicionar foto",
     "changePhoto": "Alterar foto",
     "takeOrChoosePhoto": "Tirar ou escolher foto",
-    "photoRequiredHint": "É necessária uma foto para a manutenção.",
+    "photoOptionalHint": "A foto é opcional, mas ajuda a manutenção a avaliar o dano.",
     "submitReport": "Enviar relatório",
     "submitting": "A enviar…",
     "cancel": "Cancelar",
@@ -1005,7 +1005,6 @@
     "damageType": "Tipo de dano *",
     "descriptionRequired": "Descrição *",
     "descriptionPlaceholder": "O que está danificado e onde?",
-    "photoRequired": "Foto *",
     "inspectNotCleanHint": "Este quarto não está com status \"limpo\". Ainda pode inspecionar, reportar achados e perdas ou danos."
   },
   "supervisor": {

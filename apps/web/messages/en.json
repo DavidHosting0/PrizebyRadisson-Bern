@@ -1032,7 +1032,7 @@
     "addPhoto": "Add photo",
     "changePhoto": "Change photo",
     "takeOrChoosePhoto": "Take or choose photo",
-    "photoRequiredHint": "A picture is required for maintenance.",
+    "photoOptionalHint": "A photo is optional, but helps maintenance assess the damage.",
     "submitReport": "Submit report",
     "submitting": "Submitting…",
     "cancel": "Cancel",
@@ -1042,8 +1042,7 @@
     "reportCreated": "Maintenance report created",
     "damageType": "Type of damage *",
     "descriptionRequired": "Description *",
-    "descriptionPlaceholder": "What is damaged and where?",
-    "photoRequired": "Photo *"
+    "descriptionPlaceholder": "What is damaged and where?"
   },
   "supervisor": {
     "autoAssign": "Room assignment",

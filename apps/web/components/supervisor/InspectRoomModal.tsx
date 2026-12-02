@@ -25,7 +25,7 @@ type DamageRow = {
   damageType: string;
   description: string;
   status: string;
-  photoUrl: string;
+  photoUrl: string | null;
 };
 
 const DAMAGE_STATUS_KEYS: Record<string, 'reported' | 'acknowledged' | 'resolved'> = {
@@ -206,12 +206,14 @@ export function InspectRoomModal({ open, onClose, roomId, roomNumber }: Props) {
                           key={d.id}
                           className="flex gap-2 rounded-btn border border-sidebar-border/60 bg-sidebar/60 p-2"
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={d.photoUrl}
-                            alt=""
-                            className="h-14 w-14 shrink-0 rounded object-cover"
-                          />
+                          {d.photoUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={d.photoUrl}
+                              alt=""
+                              className="h-14 w-14 shrink-0 rounded object-cover"
+                            />
+                          )}
                           <div className="min-w-0">
                             <p className="text-sm font-medium text-slate-100">
                               {damageLabel(d.damageType)}

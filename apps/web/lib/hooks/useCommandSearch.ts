@@ -25,7 +25,7 @@ type DamageRow = {
   id: string;
   description: string;
   status: string;
-  photoUrl: string;
+  photoUrl: string | null;
   room: { roomNumber: string };
   reportedAt: string;
 };

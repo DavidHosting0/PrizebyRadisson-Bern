@@ -89,7 +89,7 @@ type DmgRow = {
   status: string;
   damageType: string;
   description: string;
-  photoUrl: string;
+  photoUrl: string | null;
   room: { roomNumber: string };
   reportedBy: { name: string; titlePrefix: string };
 };

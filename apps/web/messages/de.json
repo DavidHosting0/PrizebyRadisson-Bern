@@ -1032,7 +1032,7 @@
     "addPhoto": "Foto hinzufügen",
     "changePhoto": "Foto ändern",
     "takeOrChoosePhoto": "Foto aufnehmen oder wählen",
-    "photoRequiredHint": "Ein Foto ist für die Wartung erforderlich.",
+    "photoOptionalHint": "Ein Foto ist optional, hilft der Technik aber bei der Einschätzung.",
     "submitReport": "Meldung absenden",
     "submitting": "Wird gesendet…",
     "cancel": "Abbrechen",
@@ -1042,8 +1042,7 @@
     "reportCreated": "Wartungsmeldung erstellt",
     "damageType": "Schadensart *",
     "descriptionRequired": "Beschreibung *",
-    "descriptionPlaceholder": "Was ist beschädigt und wo?",
-    "photoRequired": "Foto *"
+    "descriptionPlaceholder": "Was ist beschädigt und wo?"
   },
   "supervisor": {
     "autoAssign": "Zimmerzuweisung",

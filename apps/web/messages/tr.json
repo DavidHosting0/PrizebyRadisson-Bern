@@ -994,7 +994,7 @@
     "addPhoto": "Fotoğraf ekle",
     "changePhoto": "Fotoğrafı değiştir",
     "takeOrChoosePhoto": "Fotoğraf çek veya seç",
-    "photoRequiredHint": "Bakım için fotoğraf zorunludur.",
+    "photoOptionalHint": "Fotoğraf isteğe bağlıdır, ancak bakım ekibinin değerlendirmesine yardımcı olur.",
     "submitReport": "Bildirimi gönder",
     "submitting": "Gönderiliyor…",
     "cancel": "İptal",
@@ -1005,7 +1005,6 @@
     "damageType": "Hasar türü *",
     "descriptionRequired": "Açıklama *",
     "descriptionPlaceholder": "Ne hasarlı ve nerede?",
-    "photoRequired": "Fotoğraf *",
     "inspectNotCleanHint": "Bu oda \"temiz\" durumunda değil. Yine de inceleme, kayıp eşya veya hasar bildirimi yapabilirsiniz."
   },
   "supervisor": {

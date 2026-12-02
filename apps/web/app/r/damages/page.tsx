@@ -17,7 +17,7 @@ type Row = {
   description: string;
   status: string;
   reportedAt: string;
-  photoUrl: string;
+  photoUrl: string | null;
   room: { roomNumber: string };
   reportedBy: { name: string; titlePrefix: string };
 };
@@ -97,10 +97,12 @@ export default function ReceptionDamageReportsPage() {
             {data.map((item) => (
               <li key={item.id}>
                 <div className={APP_DARK_CARD + ' h-full overflow-hidden'}>
-                  <div className="aspect-[4/3] bg-black/20">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.photoUrl} alt="" className="h-full w-full object-cover" />
-                  </div>
+                  {item.photoUrl && (
+                    <div className="aspect-[4/3] bg-black/20">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.photoUrl} alt="" className="h-full w-full object-cover" />
+                    </div>
+                  )}
                   <div className="p-4">
                     <p className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">
                       {damageLabel(item.damageType)}

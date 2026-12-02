@@ -995,7 +995,7 @@
     "addPhoto": "Dodaj zdjęcie",
     "changePhoto": "Zmień zdjęcie",
     "takeOrChoosePhoto": "Zrób lub wybierz zdjęcie",
-    "photoRequiredHint": "Zdjęcie jest wymagane do konserwacji.",
+    "photoOptionalHint": "Zdjęcie jest opcjonalne, ale pomaga w ocenie szkody.",
     "submitReport": "Wyślij zgłoszenie",
     "submitting": "Wysyłanie…",
     "cancel": "Anuluj",
@@ -1005,8 +1005,7 @@
     "reportCreated": "Zgłoszenie konserwacji utworzone",
     "damageType": "Rodzaj uszkodzenia *",
     "descriptionRequired": "Opis *",
-    "descriptionPlaceholder": "Co jest uszkodzone i gdzie?",
-    "photoRequired": "Zdjęcie *"
+    "descriptionPlaceholder": "Co jest uszkodzone i gdzie?"
   },
   "supervisor": {
     "autoAssign": "Przypisanie pokoi",

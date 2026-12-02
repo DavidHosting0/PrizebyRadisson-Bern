@@ -267,7 +267,7 @@ type DmgRow = {
   status: string;
   damageType: string;
   description: string;
-  photoUrl: string;
+  photoUrl: string | null;
   room: { roomNumber: string };
   reportedBy: { name: string; titlePrefix: string };
 };
@@ -1284,16 +1284,18 @@ export function TeamChatView({
                         : 'border-sidebar-border/60 bg-white/5 text-sidebar-muted',
                     )}
                   >
-                    <div className="aspect-[16/9] max-h-40 bg-white/5">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={d.photoUrl}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
+                    {d.photoUrl && (
+                      <div className="aspect-[16/9] max-h-40 bg-white/5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={d.photoUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
                     <div className="px-4 py-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">

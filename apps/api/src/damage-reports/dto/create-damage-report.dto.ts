@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsString } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { RoomDamageType } from '@prisma/client';
 
 export class CreateDamageReportDto {
@@ -13,7 +13,8 @@ export class CreateDamageReportDto {
   @IsNotEmpty()
   description!: string;
 
+  /** Optional: reports can be created without a photo. */
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  photoS3Key!: string;
+  photoS3Key?: string;
 }

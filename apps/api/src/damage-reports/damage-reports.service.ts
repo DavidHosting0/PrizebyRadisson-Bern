@@ -84,7 +84,7 @@ export class DamageReportsService {
     return Promise.all(
       rows.map(async (r) => ({
         ...r,
-        photoUrl: (await this.s3.presignGet(r.photoS3Key)).url,
+        photoUrl: r.photoS3Key ? (await this.s3.presignGet(r.photoS3Key)).url : null,
       })),
     );
   }
@@ -106,7 +106,7 @@ export class DamageReportsService {
         roomId: dto.roomId,
         damageType: dto.damageType,
         description: dto.description.trim(),
-        photoS3Key: dto.photoS3Key,
+        photoS3Key: dto.photoS3Key?.trim() || null,
         reportedByUserId: user.id,
       },
       include: {

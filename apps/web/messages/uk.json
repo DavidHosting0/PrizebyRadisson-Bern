@@ -994,7 +994,7 @@
     "addPhoto": "Додати фото",
     "changePhoto": "Змінити фото",
     "takeOrChoosePhoto": "Зробити або вибрати фото",
-    "photoRequiredHint": "Для технічного обслуговування потрібне фото.",
+    "photoOptionalHint": "Фото необов'язкове, але допомагає технічній службі оцінити пошкодження.",
     "submitReport": "Надіслати звіт",
     "submitting": "Надсилання…",
     "cancel": "Скасувати",
@@ -1005,7 +1005,6 @@
     "damageType": "Тип пошкодження *",
     "descriptionRequired": "Опис *",
     "descriptionPlaceholder": "Що пошкоджено і де?",
-    "photoRequired": "Фото *",
     "inspectNotCleanHint": "Цей номер не в статусі «чистий». Ви все одно можете провести інспекцію, повідомити про знахідку або пошкодження."
   },
   "supervisor": {

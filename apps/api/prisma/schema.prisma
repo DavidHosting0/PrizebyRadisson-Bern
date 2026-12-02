@@ -761,7 +761,7 @@ model RoomDamageReport {
   reportedBy         User                   @relation(fields: [reportedByUserId], references: [id])
   damageType         RoomDamageType
   description        String
-  photoS3Key         String
+  photoS3Key         String?
   status             RoomDamageReportStatus @default(REPORTED)
   reportedAt         DateTime               @default(now())
 

@@ -97,21 +97,25 @@ export function DamageReportModal({ open, onClose, roomId: fixedRoomId, roomNumb
       if (!roomId) throw new Error(tReq('chooseRoomContinue'));
       const desc = description.trim();
       if (!desc) throw new Error(t('descriptionRequired'));
-      if (!file) throw new Error(t('photoRequired'));
 
-      const compressed = await imageCompression(file, { maxSizeMB: 0.6, maxWidthOrHeight: 1600 });
-      const presign = await api<{ uploadUrl: string; key: string }>('/damage-reports/presign', {
-        method: 'POST',
-        body: JSON.stringify({
-          contentType: compressed.type || 'image/jpeg',
-          roomId,
-        }),
-      });
-      await fetch(presign.uploadUrl, {
-        method: 'PUT',
-        body: compressed,
-        headers: { 'Content-Type': compressed.type || 'image/jpeg' },
-      });
+      // Photo is optional: only upload when one was chosen.
+      let photoS3Key: string | undefined;
+      if (file) {
+        const compressed = await imageCompression(file, { maxSizeMB: 0.6, maxWidthOrHeight: 1600 });
+        const presign = await api<{ uploadUrl: string; key: string }>('/damage-reports/presign', {
+          method: 'POST',
+          body: JSON.stringify({
+            contentType: compressed.type || 'image/jpeg',
+            roomId,
+          }),
+        });
+        await fetch(presign.uploadUrl, {
+          method: 'PUT',
+          body: compressed,
+          headers: { 'Content-Type': compressed.type || 'image/jpeg' },
+        });
+        photoS3Key = presign.key;
+      }
 
       await api('/damage-reports', {
         method: 'POST',
@@ -119,7 +123,7 @@ export function DamageReportModal({ open, onClose, roomId: fixedRoomId, roomNumb
           roomId,
           damageType,
           description: desc,
-          photoS3Key: presign.key,
+          ...(photoS3Key ? { photoS3Key } : {}),
         }),
       });
     },
@@ -255,7 +259,7 @@ export function DamageReportModal({ open, onClose, roomId: fixedRoomId, roomNumb
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-white">{t('photoRequired')}</label>
+              <label className="text-sm font-medium text-white">{t('photoOptional')}</label>
               <input
                 ref={fileRef}
                 type="file"
@@ -275,9 +279,24 @@ export function DamageReportModal({ open, onClose, roomId: fixedRoomId, roomNumb
                 >
                   {file ? t('changePhoto') : t('takeOrChoosePhoto')}
                 </Button>
-                {file && <span className="text-xs text-sidebar-muted">{file.name}</span>}
+                {file && (
+                  <>
+                    <span className="text-xs text-sidebar-muted">{file.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-[44px] text-sidebar-muted hover:bg-white/10 hover:text-white"
+                      onClick={() => {
+                        setFile(null);
+                        if (fileRef.current) fileRef.current.value = '';
+                      }}
+                    >
+                      {tCommon('delete')}
+                    </Button>
+                  </>
+                )}
               </div>
-              {!file && <p className="mt-1 text-xs text-sidebar-muted">{t('photoRequiredHint')}</p>}
+              {!file && <p className="mt-1 text-xs text-sidebar-muted">{t('photoOptionalHint')}</p>}
             </div>
             {submit.isError && (
               <p className="text-sm text-danger">
