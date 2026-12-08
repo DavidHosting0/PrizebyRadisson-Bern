@@ -129,6 +129,25 @@ export default function AdminEmmaCredentialsPage() {
     },
   });
 
+  type RetryPushesResult = {
+    pendingBefore: number;
+    pendingAfter: number;
+    attempted: number;
+    resolved: number;
+    failed: number;
+  };
+
+  const retryPushesMut = useMutation({
+    mutationFn: () =>
+      api<RetryPushesResult>('/emma/room-status/retry-pushes', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['emma', 'integration-status'] });
+    },
+  });
+
   const reservationStatusQuery = useQuery({
     queryKey: ['reservations', 'sync-status'],
     queryFn: () => api<ReservationSyncStatus>('/reservations/sync-status'),
@@ -166,6 +185,7 @@ export default function AdminEmmaCredentialsPage() {
   const meta = metaQuery.data;
   const emmaActive = meta?.integrationEnabled !== false;
   const backupMode = integrationStatusQuery.data?.backupMode;
+  const pendingPushes = integrationStatusQuery.data?.pushAlert?.pendingCount ?? 0;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -553,6 +573,23 @@ export default function AdminEmmaCredentialsPage() {
           >
             {syncRoomsMut.isPending ? 'Synchronisiere …' : 'Zimmer jetzt synchronisieren'}
           </button>
+          <button
+            type="button"
+            onClick={() => retryPushesMut.mutate()}
+            disabled={retryPushesMut.isPending || !emmaActive || pendingPushes === 0}
+            className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-4 py-2 text-sm font-semibold text-amber-100 hover:bg-amber-400/20 disabled:opacity-50"
+            title={
+              !emmaActive
+                ? 'EMMA-Integration ist deaktiviert'
+                : pendingPushes === 0
+                  ? 'Keine ausstehenden Pushes'
+                  : undefined
+            }
+          >
+            {retryPushesMut.isPending
+              ? 'Pushes werden nachgeschickt …'
+              : `Fehlgeschlagene Pushes jetzt senden (${pendingPushes})`}
+          </button>
         </div>
 
         {syncRoomsMut.isSuccess && syncRoomsMut.data && (
@@ -569,6 +606,22 @@ export default function AdminEmmaCredentialsPage() {
           <div className="mt-4 rounded-lg border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">
             <p className="font-semibold">Sync fehlgeschlagen.</p>
             <p className="mt-1 break-words">{(syncRoomsMut.error as Error).message}</p>
+          </div>
+        )}
+        {retryPushesMut.isSuccess && retryPushesMut.data && (
+          <div className="mt-4 rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">
+            <p className="font-semibold">Outbox-Retry abgeschlossen.</p>
+            <p className="mt-1 text-xs text-emerald-300/80">
+              {retryPushesMut.data.resolved}/{retryPushesMut.data.attempted} ok ·{' '}
+              {retryPushesMut.data.failed} fehlgeschlagen · noch offen:{' '}
+              {retryPushesMut.data.pendingAfter} (vorher {retryPushesMut.data.pendingBefore})
+            </p>
+          </div>
+        )}
+        {retryPushesMut.isError && (
+          <div className="mt-4 rounded-lg border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">
+            <p className="font-semibold">Outbox-Retry fehlgeschlagen.</p>
+            <p className="mt-1 break-words">{(retryPushesMut.error as Error).message}</p>
           </div>
         )}
       </section>

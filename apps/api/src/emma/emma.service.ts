@@ -581,9 +581,31 @@ export class EmmaService {
     void this.broadcastIntegrationStatus();
   }
 
-  async retryFailedRoomStatusPushes(): Promise<void> {
-    if (this.config.get<string>('emma.roomStatusPush') === 'false') return;
-    await this.pushOutbox.processDue();
+  async retryFailedRoomStatusPushes(opts: { force?: boolean } = {}): Promise<{
+    pendingBefore: number;
+    pendingAfter: number;
+    attempted: number;
+    resolved: number;
+    failed: number;
+  }> {
+    const pendingBefore = await this.pushOutbox.pendingCount();
+    if (this.config.get<string>('emma.roomStatusPush') === 'false') {
+      const status = await this.broadcastIntegrationStatus();
+      return {
+        pendingBefore,
+        pendingAfter: status.pushAlert.pendingCount,
+        attempted: 0,
+        resolved: 0,
+        failed: 0,
+      };
+    }
+    const result = await this.pushOutbox.processDue({ force: opts.force === true });
+    const status = await this.broadcastIntegrationStatus();
+    return {
+      pendingBefore,
+      pendingAfter: status.pushAlert.pendingCount,
+      ...result,
+    };
   }
 
   /** Fetch reservation rows from EMMA Check-In OData (no DB write). */

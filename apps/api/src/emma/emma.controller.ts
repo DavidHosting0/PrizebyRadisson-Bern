@@ -70,6 +70,18 @@ export class EmmaController {
     return this.emma.syncRoomStatuses(body ?? {});
   }
 
+  /**
+   * Sofort ausstehende Zimmerstatus-Pushes an EMMA nachschicken (Outbox),
+   * ohne auf den 30-Minuten-Cron zu warten.
+   */
+  @Post('room-status/retry-pushes')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  retryFailedPushes() {
+    return this.emma.retryFailedRoomStatusPushes({ force: true });
+  }
+
   @Get('integration-status')
   @UseGuards(RolesGuard)
   @Roles(UserRole.RECEPTION, UserRole.ADMIN)

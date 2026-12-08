@@ -61,7 +61,18 @@ export class EmmaPushOutboxService {
     return this.prisma.emmaRoomStatusPushOutbox.count({ where: { resolvedAt: null } });
   }
 
-  async processDue(): Promise<void> {
+  async processDue(opts: { force?: boolean } = {}): Promise<{
+    attempted: number;
+    resolved: number;
+    failed: number;
+  }> {
+    if (opts.force) {
+      await this.prisma.emmaRoomStatusPushOutbox.updateMany({
+        where: { resolvedAt: null, attempts: { lt: MAX_ATTEMPTS } },
+        data: { nextRetryAt: new Date() },
+      });
+    }
+
     const due = await this.prisma.emmaRoomStatusPushOutbox.findMany({
       where: {
         resolvedAt: null,
@@ -71,6 +82,9 @@ export class EmmaPushOutboxService {
       orderBy: { nextRetryAt: 'asc' },
       take: 20,
     });
+
+    let resolved = 0;
+    let failed = 0;
 
     for (const entry of due) {
       try {
@@ -98,8 +112,10 @@ export class EmmaPushOutboxService {
             data: { resolvedAt: new Date() },
           });
           await this.alert.syncFromOutbox();
+          resolved += 1;
           this.log.log(`[EMMA] outbox retry OK room=${entry.roomId} → ${entry.targetCode}`);
         } else if (!result.skipped) {
+          failed += 1;
           await this.prisma.emmaRoomStatusPushOutbox.update({
             where: { id: entry.id },
             data: {
@@ -110,6 +126,7 @@ export class EmmaPushOutboxService {
           await this.alert.syncFromOutbox(result.error ?? null);
         }
       } catch (err) {
+        failed += 1;
         const msg = (err as Error).message;
         this.log.warn(`[EMMA] outbox retry error room=${entry.roomId}: ${msg}`);
         try {
@@ -126,5 +143,7 @@ export class EmmaPushOutboxService {
         }
       }
     }
+
+    return { attempted: due.length, resolved, failed };
   }
 }
