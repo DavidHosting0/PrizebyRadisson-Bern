@@ -21,7 +21,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/Button';
 import { AppSidebar } from '@/components/nav/AppSidebar';
 import { APP_TOP_BAR_CLASS } from '@/components/nav/app-top-bar';
-import { RECEPTION_NAV_ICONS } from '@/components/nav/nav-icons';
+import { IconPhone, RECEPTION_NAV_ICONS } from '@/components/nav/nav-icons';
 import { ReceptionUiProvider, useReceptionUi } from '@/app/r/reception-context';
 import { NewRequestModal } from '@/components/reception/NewRequestModal';
 import { ReceptionRoomDetailPanel } from '@/components/reception/ReceptionRoomDetailPanel';
@@ -226,20 +226,35 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
       >
         <header
           className={clsx(
-            'flex items-center justify-between gap-3 px-5 py-3 md:hidden',
+            'flex items-center justify-between gap-3 px-4 py-3 md:hidden',
             APP_TOP_BAR_CLASS,
           )}
         >
           <BrandLogo compact className="shrink-0 brightness-0 invert" />
-          <div className="flex items-center gap-2">
-            <CommandPaletteTrigger onDark className="min-h-[36px] gap-2 px-2 text-xs" />
+          {/* Phones (< sm): icon-only buttons (`!px-2` beats Button's base `px-4`) and
+              "+ New request" lives in the floating "+" button below, so the bar never
+              gets wider than the screen (fits in one row down to 320 px). */}
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <CommandPaletteTrigger onDark className="min-h-[36px] gap-2 px-2 text-xs max-sm:!px-2" />
             <LanguageSwitcher compact onDark />
             <NotificationBell variant="onDark" />
-            <Button type="button" variant="ghostOnDark" className="min-h-[36px] px-3 text-xs" onClick={enterMobile}>
-              {t('mobileView')}
+            <Button
+              type="button"
+              variant="ghostOnDark"
+              className="min-h-[36px] whitespace-nowrap px-3 text-xs max-sm:!px-2"
+              onClick={enterMobile}
+              title={t('mobileView')}
+            >
+              <IconPhone className="h-4 w-4 sm:hidden" />
+              <span className="sr-only sm:not-sr-only">{t('mobileView')}</span>
             </Button>
             {canCreateRequest && (
-              <Button type="button" variant="action" className="min-h-[36px] px-3 text-xs" onClick={openNewRequest}>
+              <Button
+                type="button"
+                variant="action"
+                className="hidden min-h-[36px] whitespace-nowrap px-3 text-xs sm:inline-flex"
+                onClick={openNewRequest}
+              >
                 {t('newRequest')}
               </Button>
             )}
