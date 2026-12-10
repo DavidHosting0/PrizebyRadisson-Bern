@@ -86,7 +86,10 @@ Permission-gated Reception module under `/r/review-analyzer/*`.
 
 ## Puzzel tickets
 
-Reception (`/r/puzzle`) and Admin (`/a/puzzle`) views of Puzzel billing tickets, with AI analysis. The code lives in `apps/api/src/puzzle/`. It currently drives the Puzzel web UI with Playwright (login incl. Entra/ADFS + TOTP, sync every 15 minutes).
+Reception (`/r/puzzle`) and Admin (`/a/puzzle`) views of Puzzel billing tickets, with AI analysis and reply drafts. The code lives in `apps/api/src/puzzle/`. It uses Puzzel's own HTTP endpoints; Chromium (Playwright) is only used for the login (Entra/ADFS + TOTP). Tickets sync every 15 minutes once credentials are stored under Admin → Puzzle.
 
-- **Endpoints and rework plan:** [docs/PUZZEL-API.md](docs/PUZZEL-API.md) lists the HTTP requests the Puzzel web app sends, observed 2026-12-10, and the plan to move reads and actions off UI scraping.
+- **Actions:** staff can assign a ticket, change its status and send a reply with attachments (PDF, JPG, PNG) from the ticket view. Everything goes through the team's shared Puzzel account. PrizeBern records who asked and puts the sender's name into the signature. Actions are off until an admin turns on "Aktionen in Puzzel erlauben" and lists who may act; admins always may.
+- **Safety:** before writing, PrizeBern re-reads the ticket and stops on new emails, a changed status or different recipients. A reply with an unclear result is marked "Unklar" and never sent again automatically.
+- **Endpoints and details:** [docs/PUZZEL-API.md](docs/PUZZEL-API.md) lists the HTTP requests, the action rules and the open questions.
 - **Live system:** Puzzel is production and shared by the billing team. Investigate read-only; see the rules in that document.
+- **Tests:** `cd apps/api && node --require ts-node/register/transpile-only --test src/puzzle/*.test.ts` (not part of `npm test`).

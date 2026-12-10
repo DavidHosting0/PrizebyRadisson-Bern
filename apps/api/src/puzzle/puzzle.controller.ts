@@ -1,124 +1,204 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
-  UploadedFiles,
+  Query,
+  UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
-import type { Express } from 'express';
-import { PermissionCode } from '@prisma/client';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { PermissionCode, PuzzelActionType } from '@prisma/client';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
-import { PuzzelReplyDto } from './dto/puzzel-reply.dto';
-import { PuzzleService } from './puzzle.service';
+import type { AuthenticatedUser } from '../common/types/authenticated-user';
+import {
+  ActionInputError,
+  parseDedupeKey,
+  parseReplyPayload,
+  parseStatusPayload,
+} from './puzzel-actions-logic';
+import { PuzzelActionsService } from './puzzel-actions.service';
+import { MAX_ATTACHMENT_BYTES } from './puzzel-attachments';
+import { PuzzelSessionService } from './puzzel-session.service';
+import { PuzzelSyncService } from './puzzel-sync.service';
+import { safeErrorText } from './puzzel-sync-logic';
+import { PuzzleService, type PuzzelTicketBucket } from './puzzle.service';
+
+const BUCKETS: PuzzelTicketBucket[] = ['active', 'closed', 'other', 'all'];
+
+type ActionBody = Record<string, unknown> | undefined;
+
+/** Turn an invalid action request into a 400 with its German message. */
+function checked<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof ActionInputError) throw new BadRequestException(e.message);
+    throw e;
+  }
+}
 
 @Controller('puzzle')
 export class PuzzleController {
-  constructor(private readonly puzzle: PuzzleService) {}
+  constructor(
+    private readonly puzzle: PuzzleService,
+    private readonly sync: PuzzelSyncService,
+    private readonly session: PuzzelSessionService,
+    private readonly actions: PuzzelActionsService,
+  ) {}
 
-  @Get('filter')
+  @Get('overview')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  filter() {
-    return this.puzzle.getFilter();
-  }
-
-  @Patch('filter')
-  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
-  updateFilter(
-    @Body()
-    body: {
-      savedSearchName?: string;
-      teamName?: string;
-      statusName?: string;
-      timePeriod?: string;
-    },
-  ) {
-    return this.puzzle.updateFilter(body);
+  overview() {
+    return this.puzzle.overview();
   }
 
   @Get('tickets')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  tickets() {
-    return this.puzzle.listTickets();
+  tickets(
+    @Query('bucket') bucket?: string,
+    @Query('teamId') teamId?: string,
+    @Query('category') category?: string,
+    @Query('q') q?: string,
+  ) {
+    const b = BUCKETS.includes(bucket as PuzzelTicketBucket) ? (bucket as PuzzelTicketBucket) : 'active';
+    return this.puzzle.listTickets({ bucket: b, teamId: teamId || undefined, category, q: q?.slice(0, 200) });
   }
 
-  @Get('tickets/:id/messages')
+  @Get('tickets/:id')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  ticketMessages(@Param('id') id: string) {
-    return this.puzzle.getTicketMessages(id);
+  async ticket(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
   }
 
-  @Post('tickets/:id/messages/refresh')
-  @HttpCode(HttpStatus.ACCEPTED)
-  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
-  refreshTicketMessages(@Param('id') id: string) {
-    return this.puzzle.refreshTicketMessages(id);
-  }
+  // --- Actions in Puzzel (queued; the result shows in the ticket's action list) ---
 
   @Post('tickets/:id/assign-to-me')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  assignTicketToMe(@Param('id') id: string) {
-    return this.puzzle.assignTicketToMe(id);
+  assign(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    return this.actions.request(id, user, PuzzelActionType.ASSIGN, {}, key);
+  }
+
+  @Post('tickets/:id/status')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  setStatus(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    const payload = checked(() => parseStatusPayload(body ?? {}));
+    return this.actions.request(id, user, PuzzelActionType.STATUS, payload, key);
   }
 
   @Post('tickets/:id/reply')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  @UseInterceptors(
-    FileFieldsInterceptor([{ name: 'attachments', maxCount: 10 }], {
-      storage: memoryStorage(),
-      limits: { fileSize: 25 * 1024 * 1024 },
-    }),
-  )
-  replyToTicket(
+  reply(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    const payload = checked(() => parseReplyPayload(body ?? {}));
+    return this.actions.request(id, user, PuzzelActionType.REPLY, payload, key);
+  }
+
+  /** A file for a reply on this ticket (multipart field "file"); sent with the reply's attachmentIds. */
+  @Post('tickets/:id/attachments')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 0 } }))
+  uploadAttachment(
     @Param('id') id: string,
-    @Body() body: PuzzelReplyDto,
-    @UploadedFiles()
-    files?: { attachments?: Express.Multer.File[] },
+    @UploadedFile() file: { originalname?: string; size?: number; buffer?: Buffer } | undefined,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.puzzle.replyToTicket(id, {
-      message: body?.message,
-      attachments: files?.attachments as Express.Multer.File[] | Express.Multer.File | undefined,
-    });
+    return this.actions.uploadAttachment(id, user, file);
   }
 
-  @Post('tickets/:id/resolve')
-  @HttpCode(HttpStatus.ACCEPTED)
+  @Delete('attachments/:id')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  resolveTicket(@Param('id') id: string) {
-    return this.puzzle.resolveTicket(id);
+  deleteAttachment(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.actions.deleteAttachment(id, user);
   }
 
-  @Get('sync-status')
+  @Get('tickets/:id/actions')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  syncStatus() {
-    return this.puzzle.getSyncStatus();
+  ticketActions(@Param('id') id: string) {
+    return this.puzzle.listActions(id);
+  }
+
+  @Get('action-settings')
+  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
+  actionSettings() {
+    return this.actions.getSettingsForAdmin();
+  }
+
+  @Patch('action-settings')
+  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
+  updateActionSettings(@Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const enabled = body?.actionsEnabled;
+    const ids = body?.actorUserIds;
+    if (enabled !== undefined && typeof enabled !== 'boolean') throw new BadRequestException('actionsEnabled muss true/false sein');
+    if (ids !== undefined && (!Array.isArray(ids) || ids.some((v) => typeof v !== 'string') || ids.length > 500)) {
+      throw new BadRequestException('actorUserIds muss eine Liste von Benutzer-IDs sein');
+    }
+    return this.actions.updateSettings({ actionsEnabled: enabled as boolean | undefined, actorUserIds: ids as string[] | undefined }, user.id);
+  }
+
+  /** Reload this ticket's emails from Puzzel (read-only). */
+  @Post('tickets/:id/refresh')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  refresh(@Param('id') id: string) {
+    return this.puzzle.refreshTicket(id);
+  }
+
+  @Post('tickets/:id/analysis')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  analyze(@Param('id') id: string) {
+    return this.puzzle.analyzeTicket(id);
+  }
+
+  @Get('messages/:id/html')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  messageHtml(@Param('id') id: string) {
+    return this.puzzle.messageHtml(id);
   }
 
   @Post('sync')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.SETTINGS_WRITE)
-  triggerSync() {
-    return this.puzzle.requestBackgroundSync();
+  startSync(@CurrentUser() user: AuthenticatedUser) {
+    return this.sync.startSync('manual', user?.id);
   }
 
-  @Get('tickets/:id/analysis')
+  @Get('sync-runs')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  getTicketAnalysis(@Param('id') id: string) {
-    return this.puzzle.getTicketAnalysis(id);
+  syncRuns() {
+    return this.puzzle.listRuns();
   }
 
-  @Post('tickets/:id/analysis/refresh')
+  @Patch('teams/:id')
+  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
+  setTeam(@Param('id') id: string, @Body() body: { syncEnabled?: unknown }) {
+    if (typeof body?.syncEnabled !== 'boolean') throw new BadRequestException('syncEnabled (true/false) fehlt');
+    return this.puzzle.setTeamSync(id, body.syncEnabled);
+  }
+
+  /** Log in with the stored credentials now, also during a pause after failed logins. */
+  @Post('connection/test')
   @HttpCode(HttpStatus.OK)
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
-  refreshTicketAnalysis(@Param('id') id: string) {
-    return this.puzzle.refreshTicketAnalysis(id);
+  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
+  async testConnection() {
+    try {
+      return { ok: true, session: await this.session.testConnection() };
+    } catch (e) {
+      return { ok: false, error: safeErrorText(e), session: await this.session.getState() };
+    }
   }
 }
