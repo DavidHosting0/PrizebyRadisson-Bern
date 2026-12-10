@@ -9,7 +9,6 @@
  * their filter.
  */
 import type { APIRequestContext } from 'playwright';
-import type { PuzzelScrapedMessage, PuzzelScrapedRow } from './puzzel-scraper';
 import {
   buildListSearch,
   buildTableRequest,
@@ -22,6 +21,8 @@ import {
   parseTimeline,
   timelineEmailToMessage,
   type PuzzelListFilter,
+  type PuzzelScrapedMessage,
+  type PuzzelScrapedRow,
   type PuzzelTableResponse,
   type PuzzelTicketsPageState,
 } from './puzzel-http-parse';

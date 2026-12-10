@@ -82,8 +82,6 @@ type BernTicketLoginPersisted = {
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 const PUZZEL_KEY = 'puzzelLogin';
-const PUZZEL_TICKET_SYNC_KEY = 'puzzelTicketSync';
-const PUZZEL_TICKET_FILTER_KEY = 'puzzelTicketFilter';
 const EMMA_KEY = 'emmaLogin';
 const EMMA_HTTP_SESSION_KEY = 'emmaHttpSession';
 const EMMA_ROOM_STATUS_SYNC_KEY = 'emmaRoomStatusSync';
@@ -95,33 +93,11 @@ export type EmmaHttpSessionStored = {
   savedAt: string;
 };
 
-export type PuzzelTicketSyncStored = {
-  lastSyncedAt?: string | null;
-  lastError?: string | null;
-  lastTicketCount?: number;
-  inProgress?: boolean;
-  startedAt?: string | null;
-};
-
 export type EmmaRoomStatusSyncStored = {
   lastSyncedAt?: string | null;
   lastError?: string | null;
   matched?: number;
   updated?: number;
-};
-
-export type PuzzelTicketFilterStored = {
-  savedSearchName: string;
-  teamName: string;
-  statusName: string;
-  timePeriod: string;
-};
-
-const DEFAULT_PUZZEL_TICKET_FILTER: PuzzelTicketFilterStored = {
-  savedSearchName: "My Favourite Team's Open Tickets",
-  teamName: 'PZ | Billing Bern',
-  statusName: 'Open',
-  timePeriod: 'All Time',
 };
 
 @Injectable()
@@ -199,43 +175,6 @@ export class SettingsService {
       password: typeof pl.password === 'string' ? pl.password : '',
       totpSecret: typeof pl.totpSecret === 'string' ? pl.totpSecret : '',
     };
-  }
-
-  async getPuzzelTicketSyncMeta(): Promise<PuzzelTicketSyncStored> {
-    const row = await this.ensureRow();
-    return this.parseTicketSync(this.asRecord(row.settings)[PUZZEL_TICKET_SYNC_KEY]);
-  }
-
-  async getPuzzelTicketFilter(): Promise<PuzzelTicketFilterStored> {
-    const row = await this.ensureRow();
-    return this.parseTicketFilter(this.asRecord(row.settings)[PUZZEL_TICKET_FILTER_KEY]);
-  }
-
-  async updatePuzzelTicketFilter(patch: Partial<PuzzelTicketFilterStored>) {
-    const row = await this.ensureRow();
-    const s = this.asRecord(row.settings);
-    const prev = this.parseTicketFilter(s[PUZZEL_TICKET_FILTER_KEY]);
-    const next = this.parseTicketFilter({ ...prev, ...patch });
-    await this.prisma.hotelSettings.update({
-      where: { id: row.id },
-      data: {
-        settings: { ...s, [PUZZEL_TICKET_FILTER_KEY]: next } as object,
-      },
-    });
-    return next;
-  }
-
-  async mergePuzzelTicketSyncMeta(patch: Partial<PuzzelTicketSyncStored>) {
-    const row = await this.ensureRow();
-    const s = this.asRecord(row.settings);
-    const prev = this.parseTicketSync(s[PUZZEL_TICKET_SYNC_KEY]);
-    const next: PuzzelTicketSyncStored = { ...prev, ...patch };
-    await this.prisma.hotelSettings.update({
-      where: { id: row.id },
-      data: {
-        settings: { ...s, [PUZZEL_TICKET_SYNC_KEY]: next } as object,
-      },
-    });
   }
 
   async getEmmaRoomStatusSyncMeta(): Promise<EmmaRoomStatusSyncStored> {
@@ -442,20 +381,6 @@ export class SettingsService {
     };
   }
 
-  private parseTicketSync(raw: unknown): PuzzelTicketSyncStored {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { inProgress: false, lastTicketCount: 0 };
-    }
-    const o = raw as Record<string, unknown>;
-    return {
-      lastSyncedAt: typeof o.lastSyncedAt === 'string' ? o.lastSyncedAt : o.lastSyncedAt === null ? null : undefined,
-      lastError: typeof o.lastError === 'string' ? o.lastError : o.lastError === null ? null : undefined,
-      lastTicketCount: typeof o.lastTicketCount === 'number' ? o.lastTicketCount : 0,
-      inProgress: o.inProgress === true,
-      startedAt: typeof o.startedAt === 'string' ? o.startedAt : o.startedAt === null ? null : undefined,
-    };
-  }
-
   private parseEmmaRoomStatusSync(raw: unknown): EmmaRoomStatusSyncStored {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const o = raw as Record<string, unknown>;
@@ -465,31 +390,6 @@ export class SettingsService {
       lastError: typeof o.lastError === 'string' ? o.lastError : o.lastError === null ? null : undefined,
       matched: typeof o.matched === 'number' ? o.matched : undefined,
       updated: typeof o.updated === 'number' ? o.updated : undefined,
-    };
-  }
-
-  private parseTicketFilter(raw: unknown): PuzzelTicketFilterStored {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return DEFAULT_PUZZEL_TICKET_FILTER;
-    }
-    const o = raw as Record<string, unknown>;
-    return {
-      savedSearchName:
-        typeof o.savedSearchName === 'string' && o.savedSearchName.trim()
-          ? o.savedSearchName.trim()
-          : DEFAULT_PUZZEL_TICKET_FILTER.savedSearchName,
-      teamName:
-        typeof o.teamName === 'string' && o.teamName.trim()
-          ? o.teamName.trim()
-          : DEFAULT_PUZZEL_TICKET_FILTER.teamName,
-      statusName:
-        typeof o.statusName === 'string' && o.statusName.trim()
-          ? o.statusName.trim()
-          : DEFAULT_PUZZEL_TICKET_FILTER.statusName,
-      timePeriod:
-        typeof o.timePeriod === 'string' && o.timePeriod.trim()
-          ? o.timePeriod.trim()
-          : DEFAULT_PUZZEL_TICKET_FILTER.timePeriod,
     };
   }
 

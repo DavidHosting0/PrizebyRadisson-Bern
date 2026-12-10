@@ -2,7 +2,6 @@
  * Pure parsing for Puzzel's own HTTP responses (see docs/PUZZEL-API.md).
  * Nothing in here touches the network, so it can be tested with fixtures.
  */
-import type { PuzzelScrapedMessage, PuzzelScrapedRow } from './puzzel-scraper';
 import {
   attr,
   byAttr,
@@ -17,6 +16,29 @@ import {
   parseHtml,
   type HtmlElement,
 } from './puzzel-html';
+
+/** One ticket from the list, in the shape the database layer stores. */
+export type PuzzelScrapedRow = {
+  externalKey: string;
+  subject: string;
+  reference: string | null;
+  status: string | null;
+  detailHref: string | null;
+  rowSummary: string;
+  metadata?: Record<string, unknown>;
+};
+
+/** One email from a ticket's timeline, in the shape the database layer stores. */
+export type PuzzelScrapedMessage = {
+  externalKey: string;
+  sentAtText: string | null;
+  fromText: string | null;
+  toText: string | null;
+  direction: 'inbound' | 'outbound' | null;
+  bodyText: string;
+  bodyHtml: string | null;
+  metadata?: Record<string, unknown>;
+};
 
 // ---------------------------------------------------------------------------
 // GET /tickets (HTML page): CSRF token, stored search, filter options
