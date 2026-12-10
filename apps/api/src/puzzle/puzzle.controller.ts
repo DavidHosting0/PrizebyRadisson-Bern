@@ -68,6 +68,12 @@ export class PuzzleController {
     return this.puzzle.analyzeTicket(id);
   }
 
+  @Get('messages/:id/html')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  messageHtml(@Param('id') id: string) {
+    return this.puzzle.messageHtml(id);
+  }
+
   @Post('sync')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.SETTINGS_WRITE)

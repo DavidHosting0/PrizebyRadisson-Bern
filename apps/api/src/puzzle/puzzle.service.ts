@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
+import { PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
@@ -38,9 +38,14 @@ export class PuzzleService {
   ) {}
 
   async overview() {
-    const [teams, lastRuns, counts, loginMeta, sessionState, aiConfigured] = await Promise.all([
+    const [teams, lastRuns, lastSuccess, counts, loginMeta, sessionState, aiConfigured] = await Promise.all([
       this.prisma.puzzelTeam.findMany({ orderBy: { name: 'asc' } }),
       this.prisma.puzzelSyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 1 }),
+      this.prisma.puzzelSyncRun.findFirst({
+        where: { status: PuzzelSyncRunStatus.SUCCEEDED },
+        orderBy: { startedAt: 'desc' },
+        select: { finishedAt: true },
+      }),
       this.prisma.puzzelTicket.groupBy({
         by: ['status'],
         where: { team: { syncEnabled: true } },
@@ -60,6 +65,7 @@ export class PuzzleService {
         other: sum(BUCKET_STATUSES.other),
       },
       lastRun: lastRuns[0] ?? null,
+      lastSuccessAt: lastSuccess?.finishedAt ?? null,
       syncRunning: this.sync.isRunning,
       login: loginMeta,
       session: sessionState,
@@ -154,6 +160,16 @@ export class PuzzleService {
     const exists = await this.prisma.puzzelTicket.count({ where: { id } });
     if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     return this.sync.analyzeTicket(id);
+  }
+
+  /** Original HTML of one email, for the sandboxed "show original" view. */
+  async messageHtml(id: string) {
+    const msg = await this.prisma.puzzelTicketMessage.findUnique({
+      where: { id },
+      select: { id: true, bodyHtml: true },
+    });
+    if (!msg) throw new NotFoundException('E-Mail nicht gefunden');
+    return { id: msg.id, html: msg.bodyHtml ?? '' };
   }
 
   listRuns() {

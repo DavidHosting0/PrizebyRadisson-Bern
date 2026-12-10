@@ -1,0 +1,212 @@
+/** Shared types and helpers for the Puzzel pages (API: apps/api/src/puzzle). */
+
+export type PuzzelTicketStatus = 'OPEN' | 'PENDING' | 'ON_HOLD' | 'RESOLVED' | 'CLOSED' | 'ERROR' | 'UNKNOWN';
+
+export type PuzzelCategory =
+  | 'RECHNUNG_ANGEFRAGT'
+  | 'RECHNUNGSKORREKTUR'
+  | 'MEHRERE_RECHNUNGSANFRAGEN'
+  | 'SONSTIGES'
+  | 'SPAM';
+
+export const PUZZEL_CATEGORIES: PuzzelCategory[] = [
+  'RECHNUNG_ANGEFRAGT',
+  'RECHNUNGSKORREKTUR',
+  'MEHRERE_RECHNUNGSANFRAGEN',
+  'SONSTIGES',
+  'SPAM',
+];
+
+export type PuzzelBucket = 'active' | 'closed' | 'other';
+
+/** sessionStorage key: the ticket list URL with its filters, for the "back" link. */
+export const PUZZEL_LIST_URL_KEY = 'puzzel:listUrl';
+
+export type PuzzelSyncRun = {
+  id: string;
+  status: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  trigger: string;
+  startedAt: string;
+  finishedAt: string | null;
+  ticketsSeen: number;
+  ticketsUpdated: number;
+  messagesLoaded: number;
+  error: string | null;
+};
+
+export type PuzzelSessionState = {
+  hasSession: boolean;
+  savedAt: string | null;
+  lastLoginAt: string | null;
+  failedLogins: number;
+  lastLoginError: string | null;
+  loginPausedUntil: string | null;
+};
+
+export type PuzzelLoginMeta = {
+  email: string | null;
+  hasPassword: boolean;
+  hasTotpSecret: boolean;
+};
+
+export type PuzzelTeam = { id: string; puzzelId: number; name: string; syncEnabled: boolean };
+
+export type PuzzelOverview = {
+  teams: PuzzelTeam[];
+  counts: Record<PuzzelBucket, number>;
+  lastRun: PuzzelSyncRun | null;
+  lastSuccessAt: string | null;
+  syncRunning: boolean;
+  login: PuzzelLoginMeta;
+  session: PuzzelSessionState;
+  aiConfigured: boolean;
+  settings: { autoSync: boolean; timeZone: string; closedDays: number };
+};
+
+export type PuzzelAnalysisDetails = {
+  invoiceAction?: string;
+  urgency?: 'critical' | 'high' | 'normal' | 'low';
+  issueLabel?: string;
+  booking?: Partial<
+    Record<
+      | 'guestName'
+      | 'reservationNumber'
+      | 'roomNumber'
+      | 'checkInDate'
+      | 'checkOutDate'
+      | 'invoiceNumber'
+      | 'bookingPlatform',
+      string | null
+    >
+  >;
+  companyBilling?: {
+    intent?: 'yes' | 'no' | 'unclear' | 'not_mentioned';
+    extracted?: Partial<Record<string, string | null>>;
+  };
+  otherDetails?: string[];
+  guestLanguage?: string;
+  rationale?: string;
+  confidence?: 'high' | 'medium' | 'low';
+};
+
+export type PuzzelTicketRow = {
+  id: string;
+  reference: string;
+  subject: string;
+  status: PuzzelTicketStatus;
+  priority: string | null;
+  channel: string | null;
+  fromText: string | null;
+  assignedName: string | null;
+  tags: string[];
+  unread: boolean;
+  slaOverdue: boolean;
+  respondBy: string | null;
+  resolveBy: string | null;
+  openedAt: string | null;
+  lastActivityAt: string | null;
+  lastInboundAt: string | null;
+  messagesLoadedAt: string | null;
+  team: { id: string; name: string } | null;
+  analysis: {
+    category: PuzzelCategory;
+    summary: string;
+    details: PuzzelAnalysisDetails | null;
+    updatedAt: string;
+  } | null;
+  _count: { messages: number };
+};
+
+export type PuzzelMessage = {
+  id: string;
+  puzzelEmailId: number;
+  direction: 'INBOUND' | 'OUTBOUND';
+  sentAt: string | null;
+  sentAtText: string | null;
+  subject: string | null;
+  fromName: string | null;
+  fromAddress: string | null;
+  toText: string | null;
+  ccText: string | null;
+  bodyText: string;
+  attachmentCount: number;
+};
+
+export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count'> & {
+  messagesComplete: boolean;
+  messagesStale: boolean;
+  ticketUrl: string;
+  messages: PuzzelMessage[];
+  analysis: {
+    category: PuzzelCategory;
+    summary: string;
+    suggestedReply: string | null;
+    details: PuzzelAnalysisDetails | null;
+    model: string;
+    updatedAt: string;
+  } | null;
+};
+
+/** Dot colour per status; text stays neutral. */
+export const STATUS_DOT: Record<PuzzelTicketStatus, string> = {
+  OPEN: 'bg-action',
+  PENDING: 'bg-warning',
+  ON_HOLD: 'bg-sidebar-muted',
+  RESOLVED: 'bg-success',
+  CLOSED: 'bg-success/60',
+  ERROR: 'bg-danger',
+  UNKNOWN: 'bg-sidebar-muted/60',
+};
+
+/** Nest error bodies are JSON with a `message`; show only that. */
+export function apiErrorText(e: unknown, fallback: string): string {
+  const raw = e instanceof Error ? e.message : String(e ?? '');
+  try {
+    const parsed = JSON.parse(raw) as { message?: unknown };
+    if (typeof parsed.message === 'string' && parsed.message.trim()) return parsed.message;
+    if (Array.isArray(parsed.message) && parsed.message.length) return String(parsed.message[0]);
+  } catch {
+    /* not JSON */
+  }
+  return raw && raw.length < 200 && !raw.trimStart().startsWith('<') ? raw : fallback;
+}
+
+/** Ticket list: time today, weekday this week, date otherwise. */
+export function formatActivity(iso: string | null, locale: string): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  if (sameDay) return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const days = (now.getTime() - d.getTime()) / 86_400_000;
+  if (days < 6 && days > 0) return d.toLocaleDateString(locale, { weekday: 'short', day: '2-digit', month: '2-digit' });
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: d.getFullYear() === now.getFullYear() ? undefined : '2-digit' });
+}
+
+export function formatDateTimeShort(iso: string | null, locale: string): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  return d.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export function languageName(code: string | undefined, locale: string): string | null {
+  if (!code) return null;
+  try {
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/**
+ * Email HTML for a sandboxed iframe: no scripts (sandbox without
+ * allow-scripts), and a CSP that blocks every network load, so remote
+ * images and tracking pixels stay off.
+ */
+export function emailSrcDoc(raw: string): string {
+  // The email's own <meta> (e.g. refresh to an external page) and <base> tags must not apply.
+  const html = raw.replace(/<\s*(meta|base)\b[^>]*>/gi, '');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:"><base target="_blank"><style>body{margin:12px;font-family:system-ui,sans-serif;font-size:14px;color:#1e293b;background:#fff;word-break:break-word}img{max-width:100%;height:auto}</style></head><body>${html}</body></html>`;
+}
