@@ -86,7 +86,8 @@ export type PuzzelTicketTimelineResult = {
   eventCount: number;
 };
 
-type Expect = 'json' | 'html';
+/** json: parse JSON; html: return text; any: every 2xx counts, return text (e.g. Rails' text/javascript answers). */
+type Expect = 'json' | 'html' | 'any';
 
 export class PuzzelHttpReader {
   private readonly baseUrl: string;
@@ -131,7 +132,7 @@ export class PuzzelHttpReader {
   ): Promise<unknown> {
     await this.throttle();
     const headers: Record<string, string> = {
-      Accept: expect === 'json' ? 'application/json, text/javascript, */*; q=0.01' : 'text/html,application/xhtml+xml',
+      Accept: expect === 'html' ? 'text/html,application/xhtml+xml' : 'application/json, text/javascript, */*; q=0.01',
     };
     if (options.xhr) headers['X-Requested-With'] = 'XMLHttpRequest';
     if (method !== 'GET') {
@@ -157,9 +158,11 @@ export class PuzzelHttpReader {
     }
     const contentType = res.headers()['content-type'] ?? '';
     const text = await res.text();
-    if (expect === 'html') return text;
+    if (expect === 'html' || expect === 'any') return text;
     if (!contentType.includes('json')) {
-      if (/<html|<form/i.test(text.slice(0, 4000))) {
+      // A login page instead of data. Only for reads: a write that got a 2xx
+      // reached Puzzel, so its outcome is unclear, never "surely not done".
+      if (method === 'GET' && /<html|<form/i.test(text.slice(0, 4000))) {
         throw new PuzzelSessionExpiredError(`Puzzel ${method} ${path}: HTML statt JSON (vermutlich Login-Seite)`);
       }
       throw new Error(`Puzzel ${method} ${path}: keine JSON-Antwort (${contentType || 'ohne Content-Type'})`);

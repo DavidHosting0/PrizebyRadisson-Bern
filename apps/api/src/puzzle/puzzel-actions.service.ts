@@ -411,7 +411,11 @@ export class PuzzelActionsService implements OnModuleInit {
         ? new ActionFailedError(`Puzzel hat die Änderung nicht übernommen (${safeErrorText(writeError)})`)
         : new ActionFailedError('Puzzel hat die Änderung nicht übernommen');
     }
-    return after;
+    if (writeError) {
+      // Done, but the answer looked wrong: keep it visible so the client can be fixed.
+      this.log.warn(`[Puzzel] Ticket ${ref}: Antwort auf die Änderung unklar (${safeErrorText(writeError)}), Nachlesen bestätigt sie`);
+    }
+    return { confirmedAfterError: Boolean(writeError) };
   }
 
   private async assign(client: PuzzelHttpWriter, ref: string): Promise<ActionResult> {
@@ -420,8 +424,8 @@ export class PuzzelActionsService implements OnModuleInit {
     if (!own) throw new ActionFailedError('Die Puzzel-Benutzer-ID des Kontos wurde nicht gefunden');
     const assignedName = form.userLabels[own] ?? null;
     if (form.userId === own) return { puzzelUserId: own, assignedName, already: true };
-    await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { userId: own }), (p) => p.form.userId === own);
-    return { puzzelUserId: own, assignedName };
+    const w = await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { userId: own }), (p) => p.form.userId === own);
+    return { puzzelUserId: own, assignedName, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) };
   }
 
   private async changeStatus(client: PuzzelHttpWriter, ref: string, payload: StatusPayload): Promise<ActionResult> {
@@ -431,8 +435,8 @@ export class PuzzelActionsService implements OnModuleInit {
     if (statusChangedMeanwhile(form.status, payload.seenStatus)) {
       throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${form.status}“). Bitte neu laden.`);
     }
-    await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { status: target }), (p) => p.form.status === target);
-    return { status: payload.status };
+    const w = await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { status: target }), (p) => p.form.status === target);
+    return { status: payload.status, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) };
   }
 
   private async reply(client: PuzzelHttpWriter, ref: string, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
@@ -488,7 +492,10 @@ export class PuzzelActionsService implements OnModuleInit {
         .readTimelineEmails(ref)
         .then((emails) => emails.some((x) => x.emailId === emailId && x.direction === 'outbound'))
         .catch(() => false);
-      if (sent) return { ...done, confirmedAfterError: true };
+      if (sent) {
+        this.log.warn(`[Puzzel] Ticket ${ref}: Antwort auf das Senden unklar (${safeErrorText(e)}), E-Mail im Verlauf gefunden`);
+        return { ...done, confirmedAfterError: true };
+      }
       throw new ActionUnknownError(
         `Unklar, ob die Antwort gesendet wurde (${safeErrorText(e)}). Bitte in Puzzel prüfen; sie wird nicht automatisch erneut gesendet.`,
       );

@@ -4,7 +4,7 @@ Puzzel Case Management (`radissonemea.cm.puzzel.com`) is a Rails web app built o
 
 The requests on this page were observed on **2026-12-10** in a logged-in browser. The attachment upload was captured the same day while a person sent a real reply.
 
-> **Status:** reads are in use (sync every 15 minutes). Writes (assign, status, reply with attachments) are built and tested with fixtures, but **not yet run against live Puzzel**. These are internal endpoints, not a published API, and Puzzel can change them without notice. A tenant-specific Swagger doc may exist under *Help → API Documentation* inside Puzzel. That route has not been checked yet.
+> **Status:** reads are in use (sync every 15 minutes). Writes (assign, status, reply with attachment and signed name) ran once against live Puzzel on **2026-12-11**, on a test ticket, and all succeeded. Only the assign write itself is still unproven: the test ticket was already on the team account, so PrizeBern did not need to write. These are internal endpoints, not a published API, and Puzzel can change them without notice. A tenant-specific Swagger doc may exist under *Help → API Documentation* inside Puzzel. That route has not been checked yet.
 
 ## Rules for live investigation
 
@@ -148,7 +148,7 @@ This is the same form with `ticket[status]` set to `open`, `pending`, `on_hold` 
 | 2. Autosave (optional) | `PUT /draft_emails/{id}` | form fields as below |
 | 2b. Subject (optional) | `PATCH /draft_emails/{id}/subject` | `{ subject }` |
 | 2c. Attachments (optional) | see [Attachments on a reply](#attachments-on-a-reply) | one request pair per file |
-| 3. Send | `PUT /emails/{id}` | form fields plus `new_status`. **One request sends the mail and sets the ticket status.** |
+| 3. Send | `PUT /emails/{id}` | form fields plus `new_status`. **One request sends the mail and sets the ticket status.** Puzzel answers with `text/javascript` (Rails UJS), not JSON, so any 2xx means sent (seen live 2026-12-11). |
 
 The draft form has these fields:
 
@@ -245,7 +245,7 @@ Not used yet: `.eml` downloads and attachments of incoming emails, older `/activ
 
 ## Open questions
 
-- First live run of assign, status change and reply (with attachment and signature) on a test ticket.
+- A live assign on a ticket that belongs to someone else (the key-form POST itself is proven by the status change).
 - Whether opening a ticket marks it as read for the account.
 - A real reply from Hamburg-City or Wroclaw, to confirm `channel_id` 6393 and 7332.
 - How to request older pages from `/activity`.

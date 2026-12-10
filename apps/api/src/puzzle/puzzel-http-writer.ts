@@ -65,8 +65,12 @@ export class PuzzelHttpWriter extends PuzzelHttpReader {
     return parseAttachResponse(answer);
   }
 
-  /** PUT /emails/{id}: **sends the email** and sets the ticket status in one request. */
+  /**
+   * PUT /emails/{id}: **sends the email** and sets the ticket status in one
+   * request. Puzzel answers with text/javascript (seen live 2026-12-11), so
+   * any 2xx means sent.
+   */
   async sendReply(draft: PuzzelDraft, body: string): Promise<unknown> {
-    return this.send('PUT', draft.sendUrl, 'json', { form: body, xhr: true });
+    return this.send('PUT', draft.sendUrl, 'any', { form: body, xhr: true });
   }
 }
