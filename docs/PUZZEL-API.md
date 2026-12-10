@@ -1,29 +1,30 @@
 # Puzzel ticketing: HTTP endpoints
 
-Puzzel Case Management (`radissonemea.cm.puzzel.com`) is a Rails web app built on jQuery and DataTables. The current integration in `apps/api/src/puzzle/` drives the UI with Playwright: it clicks buttons and reads the HTML.
+Puzzel Case Management (`radissonemea.cm.puzzel.com`) is a Rails web app built on jQuery and DataTables. PrizeBern talks to it through the same HTTP requests the Puzzel web app sends itself. Chromium (Playwright) is only used for the login. The code is in `apps/api/src/puzzle/`.
 
-This page lists the HTTP requests the Puzzel web app sends itself. They were observed on **2026-12-10** in a logged-in browser. They are the basis for moving reads and actions to plain HTTP calls, so that Playwright is only needed for the login.
+The requests on this page were observed on **2026-12-10** in a logged-in browser. The attachment upload was captured the same day while a person sent a real reply.
 
-> **Status:** observed, not yet used by any code. These are internal endpoints, not a published API, and Puzzel can change them without notice. A tenant-specific Swagger doc may exist under *Help → API Documentation* inside Puzzel. That route has not been checked yet.
+> **Status:** reads are in use (sync every 15 minutes). Writes (assign, status, reply with attachments) are built and tested with fixtures, but **not yet run against live Puzzel**. These are internal endpoints, not a published API, and Puzzel can change them without notice. A tenant-specific Swagger doc may exist under *Help → API Documentation* inside Puzzel. That route has not been checked yet.
 
 ## Rules for live investigation
 
-Puzzel is a production system shared by the billing team and holds real guest mail.
+Puzzel is a production system shared by the billing team and holds real guest mail. These rules apply to anyone exploring Puzzel by hand or with scripts. PrizeBern's own writes go through the actions queue described in [How PrizeBern acts in Puzzel](#how-prizebern-acts-in-puzzel).
 
 - **Read only, except list queries.** Reading data and `POST /tickets/table.json` are fine. Never send an email or reply, and never change a ticket (status, assignee, team, priority). Capture write flows only by watching the network log while a person does a real action.
 - **`POST /tickets/table.json` changes the account's stored list search** (confirmed 2026-12-10). The stored search is in `data-current-saved-search-params` on `GET /tickets`. Posting that object back as `search` restores it. The HTTP reader in `apps/api/src/puzzle/puzzel-http-client.ts` does this after every sync.
 - **`GET /tickets/{ref}/draft_emails/new` creates a draft** on the server, even though it is a GET.
+- **`POST /draft_emails/{id}/attach` adds a file to a draft.** The draft stays in Puzzel if it is not sent.
 - Opening ticket pages probably marks tickets as read for the logged-in account (not verified).
 
 ## Request basics
 
 | Topic | Detail |
 |---|---|
-| Login | Puzzel ID at `app.puzzel.com/id/Account/Login`, then Microsoft Entra / ADFS, then TOTP, then back to the tenant host. The existing Playwright login is in `puzzel-scraper.ts` (`tryPuzzelLogin`). |
-| Session | Cookies for the tenant host. After the browser login they can be reused for plain HTTP calls. |
-| CSRF | `<meta name="csrf-token">` on every page, sent as header `X-CSRF-Token`. Forms also carry `authenticity_token`. |
+| Login | Puzzel ID at `app.puzzel.com/id/Account/Login`, then Microsoft Entra / ADFS, then TOTP, then back to the tenant host. Done with Chromium in `puzzel-login.ts` (`puzzelBrowserLogin`). Credentials and codes are never logged. |
+| Session | Cookies for the tenant host, reused for plain HTTP calls. `PuzzelSessionService` stores them encrypted in `PuzzelSession` and logs in again when they expire. After 3 failed logins in a row, automatic logins pause for 30 minutes, doubling up to 24 hours. |
+| CSRF | `<meta name="csrf-token">` on every page, sent as header `X-CSRF-Token`. Forms also carry `authenticity_token`. A `422` on a write means the token or session is stale. |
 | Headers | `X-Requested-With: XMLHttpRequest`, `Accept: application/json` |
-| Bodies | `application/x-www-form-urlencoded`. HTML forms use Rails' `_method` override (`patch` / `put`). |
+| Bodies | `application/x-www-form-urlencoded`. HTML forms use Rails' `_method` override (`patch` / `put`). File uploads use `multipart/form-data`. |
 | `traceId` | The web app appends `?traceId=…` to its requests. Requests without it also returned 200. |
 | Responses | Often JSON whose values are **HTML fragments** (timeline, status labels). They are parsed in `apps/api/src/puzzle/puzzel-http-parse.ts` with a small HTML reader (`puzzel-html.ts`), without extra packages. |
 
@@ -120,11 +121,11 @@ Returns JSON `{ timeline: "<li>…</li>…", last_page: boolean }`.
 
 ## Write endpoints
 
-These are documented for implementation. During investigation they are only observed while a person does the real action.
+PrizeBern sends these from `apps/api/src/puzzle/puzzel-http-writer.ts`. The forms are read and filled in `puzzel-write-parse.ts`, tested with made-up fixtures in `puzzel-write-parse.test.ts`. Write requests are never retried automatically.
 
-### Assign to me: `PATCH /tickets/{ref}` (confirmed)
+### Assign: `PATCH /tickets/{ref}` (confirmed)
 
-This is form `#ticket-key-attributes-form` with these fields:
+This is form `#ticket-key-attributes-form` on the ticket page with these fields:
 
 - `_method=patch`
 - `authenticity_token`
@@ -133,19 +134,20 @@ This is form `#ticket-key-attributes-form` with these fields:
 - `ticket[priority]`
 - `ticket[status]`
 
-The "Assign To Me" button sets `ticket[user_id]` to `#avatar_user_id` and submits the form. The response is JSON `{ ticket_description, timeline, … }` (HTML fragments), and the timeline shows "User changed from n/a to … by …".
+The "Assign To Me" button sets `ticket[user_id]` to `#avatar_user_id` and submits the form as `POST` with `_method=patch`. The response is JSON `{ ticket_description, timeline, … }` (HTML fragments), and the timeline shows "User changed from n/a to … by …". PrizeBern does the same, then reads the ticket page again to confirm the change.
 
-### Status change: `PATCH /tickets/{ref}` (inferred)
+### Status change: `PATCH /tickets/{ref}`
 
-This is the same form with `ticket[status]` set to `open`, `pending`, `on_hold` or `resolved`. The "Resolve Ticket" button (`#resolve-ticket-btn`, `data-url=/tickets/{ref}`) has a `data-reasons` attribute, so it may ask for a reason. It has not been captured.
+This is the same form with `ticket[status]` set to `open`, `pending`, `on_hold` or `resolved`. **Resolving needs no reason**: the team does not give one, and PrizeBern sends the new status alone. The "Resolve Ticket" button in the web app (`#resolve-ticket-btn`) carries a `data-reasons` attribute; PrizeBern does not use that button but sends the form.
 
 ### Reply (confirmed, captured with "Send & Resolve")
 
 | Step | Request | Notes |
 |---|---|---|
-| 1. Open draft | `GET /tickets/{ref}/draft_emails/new?channel_id=6387` | **Creates the draft.** Returns `{ draft: "<form …>" }` with `data-update-url=/draft_emails/{id}` and `data-send-url=/emails/{id}`. The URL carries `forward=false`. Forwarding presumably uses `forward=true` (not captured). |
+| 1. Open draft | `GET /tickets/{ref}/draft_emails/new?channel_id=6387` | **Creates the draft.** Returns `{ draft: "<form …>", attachments: "<…>" }` with `data-update-url=/draft_emails/{id}` and `data-send-url=/emails/{id}`. The URL carries `forward=false`. Forwarding presumably uses `forward=true` (not captured). |
 | 2. Autosave (optional) | `PUT /draft_emails/{id}` | form fields as below |
 | 2b. Subject (optional) | `PATCH /draft_emails/{id}/subject` | `{ subject }` |
+| 2c. Attachments (optional) | see [Attachments on a reply](#attachments-on-a-reply) | one request pair per file |
 | 3. Send | `PUT /emails/{id}` | form fields plus `new_status`. **One request sends the mail and sets the ticket status.** |
 
 The draft form has these fields:
@@ -156,45 +158,96 @@ The draft form has these fields:
 | `ticket_id` | ticket ref |
 | `channel_id` | `6387` (Billing Bern) |
 | `new_status` | `open` \| `pending` \| `on_hold` \| `resolved`, chosen by the Send & … button |
-| `included_activity` | timeline items to include (checkbox `include_email` per email) |
+| `included_activity` | hidden field that the draft fills itself |
 | `from` | `Billing Bern <…>`, the team channel and not the person |
-| `to[]`, `cc[]`, `bcc[]` | recipients |
-| `content_email[mime_part_attributes][body]` | HTML body. Puzzel appends the team signature itself. |
+| `to[]`, `cc[]`, `bcc[]` | recipients, filled in by the draft |
+| `content_email[mime_part_attributes][body]` | HTML body, without the signature |
 | `content_email[mime_part_attributes][id]` | id of the body part (from the draft form) |
+| `custom_signature` | **the team signature** as HTML, a field of its own. The draft fills it in, and the person can change it before sending. It may contain an inline logo loaded from `/uploads/inline?file_key=…`. |
 
 The send response, read from the web app's JS, holds `description`, `attachments`, `timeline`, `last_page`, `reply_buttons`, `mergeable`, `deletable` and `auto_collect`.
 
-Puzzel warns about new events before sending only in the browser (`App.TicketEvents.checkForNewEvents`). The server does not check. Our code has to reload `/activity` itself and compare it before sending.
+Puzzel warns about new events before sending only in the browser (`App.TicketEvents.checkForNewEvents`). The server does not check. PrizeBern reloads `/activity` itself before it opens a draft.
 
-### Attachments on a reply (not captured yet)
+### Attachments on a reply
 
-The draft's editor declares `data-url-get=/draft_emails/{id}/attach/new` and `data-url-post=/draft_emails/{id}/attach`. Inline images go through `POST /uploads` (multipart). Capture this the next time a real reply is sent with an attachment, such as an invoice PDF.
+Captured on 2026-12-10 while a person sent a reply with a small PDF. The draft's body editor (`textarea` for `content_email[mime_part_attributes][body]`) declares both URLs:
+
+| Step | Request | Notes |
+|---|---|---|
+| 1. Attach form | `GET /draft_emails/{id}/attach/new` (from `data-url-get`) | HTML dialog with form `#new_attachment`: `authenticity_token`, a hidden `attachment[payload]` and the file field `attachment[payload]` (`multiple`). |
+| 2. Upload | `POST /draft_emails/{id}/attach` (from `data-url-post`) | `multipart/form-data` with `authenticity_token` and one file in `attachment[payload]`. The web app sends one request per file. The answer is HTML `<li class="draft-attachment … attach-{attachmentId}">` with the file name and a `/secure_attachments/{signed}/preview` link. |
+
+The send request (`PUT /emails/{id}`) does not list the attachments. They belong to the draft. Puzzel's own size limit is unknown.
 
 ### Not captured
 
-Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets.
+Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets, forwarding.
 
-## What this means for `apps/api/src/puzzle`
+## How PrizeBern acts in Puzzel
 
-| Today | With these endpoints |
+Staff can assign a ticket, change its status and send a reply from the ticket view (`/r/puzzle/{id}`). The rules are in `puzzel-actions-logic.ts`, the queue and the attachments in `puzzel-actions.service.ts`.
+
+**Account.** PrizeBern uses the one Puzzel account that the whole billing team shares. "Übernehmen" assigns the ticket to that account. PrizeBern records which of its users asked for each action (`PuzzelAction.requestedByUserId`, also in the activity log), and the ticket view shows who took the ticket.
+
+**Who may act.** Admin → Puzzle has a switch "Aktionen in Puzzel erlauben" (off by default) and a list of users who may act. Admins always may. Without the switch every action is refused.
+
+**Queue.** Every action is a `PuzzelAction` row: `QUEUED` → `RUNNING` → `SUCCEEDED`, `FAILED` or `UNKNOWN`. Actions run one at a time through the same Puzzel session as the sync. Only one action per ticket can wait or run. Each click carries a dedupe key, so a double click or a repeated request returns the first action. After an API restart, a reply that was running becomes `UNKNOWN`. All other waiting or running actions become `FAILED`.
+
+**Checks before writing.**
+
+- All actions: the ticket page is read again, and the action stops if the status changed since the person looked at it.
+- Replies also stop when:
+  - the timeline has emails newer than the ones the person saw;
+  - the ticket does not offer exactly one reply channel;
+  - Puzzel's recipients in the new draft differ from the ones the person confirmed, or there is a BCC;
+  - an attached file is no longer available.
+
+  When a reply stops after step 1, an unsent draft stays in Puzzel, and the error text says so.
+
+**After writing.** Assign and status changes are confirmed by reading the ticket page again. If sending a reply fails unclearly (timeout, server error), PrizeBern looks for the sent email on the timeline. If it is not there, the action is marked `UNKNOWN` ("Unklar") and must be checked in Puzzel. **It is never sent again automatically.**
+
+**Signature.** Because everyone shares one account, PrizeBern adds the name of the PrizeBern user who sends the reply to `custom_signature`:
+
+- The name becomes the first line of the team signature, in the signature's own formatting.
+- If the signature starts with a closing line such as "Freundliche Grüsse", the name goes right below it.
+- If a draft has no signature field, the name goes below the text.
+
+AI reply drafts end with a greeting but no name or signature. Exactly where the name sits is still to be confirmed with the first live reply.
+
+**Attachments.**
+
+- Types: PDF, JPG or PNG, checked by the file content and not only the name.
+- Limits: up to 10 MB each, 5 per reply, 20 MB together.
+- Storage: files are uploaded to PrizeBern first and kept in `PuzzelAttachment` (`bytea`).
+- Retention: the content is cleared once the reply is sent or unclear, and after 24 hours in any case (hourly cleanup). Uploads that were never used are deleted after 24 hours. After a failed reply, the files stay so the reply can be sent again.
+
+## Code in `apps/api/src/puzzle`
+
+| File | Role |
 |---|---|
-| The list is read from the rendered table, with 35 fixed sleeps | `table.json` filtered by `team_id=8249`, a few requests per sync |
-| The timeline is read from the ticket page | `/activity` plus `/emails/{id}/download` (`.eml` with attachments) |
-| Actions click buttons and wait behind the sync in one promise queue | One HTTP request per action, run as queued jobs with priority over the sync |
-| The reply clicks the first "Send…" button and the app then sets `RESOLVED` locally | `PUT /emails/{id}` with an explicit `new_status` |
-| The sync selects a saved search on the shared account | Filter per request. Prefer a dedicated service account so a person's UI filters are not overwritten. |
+| `puzzel-login.ts` | Chromium login |
+| `puzzel-session.service.ts` | stored session, re-login, login pause, one Puzzel call chain at a time |
+| `puzzel-http-client.ts`, `puzzel-http-parse.ts`, `puzzel-html.ts` | reads (list, timeline, email text) and their parsing |
+| `puzzel-sync.service.ts`, `puzzel-sync-logic.ts`, `puzzle.scheduler.ts` | sync every 15 minutes |
+| `puzzel-ai.service.ts` | AI analysis and reply draft |
+| `puzzel-http-writer.ts`, `puzzel-write-parse.ts` | writes and their forms, including the signature |
+| `puzzel-actions.service.ts`, `puzzel-actions-logic.ts` | action queue, permissions, checks |
+| `puzzel-attachments.ts` | file checks for reply attachments |
 
-Suggested order:
+The tests are not part of `npm test`. Run them from `apps/api`:
 
-1. Read path over HTTP (list, timeline, email text), with Playwright only for login. Implemented in `puzzel-http-client.ts` and `puzzel-http-parse.ts` (tests: `puzzel-http-parse.test.ts`). Attachments and `.eml` are not read yet.
-2. Actions as BullMQ jobs, with a pre-send check (reload `/activity`) and an idempotency key per click. Assign and status come first, then reply.
-3. Session persisted encrypted, with a login lockout guard.
-4. A separate PM2 worker process.
+```
+node --require ts-node/register/transpile-only --test src/puzzle/*.test.ts
+```
+
+Not used yet: `.eml` downloads and attachments of incoming emails, older `/activity` pages, internal notes.
 
 ## Open questions
 
-- The attachment upload flow for replies.
+- First live run of assign, status change and reply (with attachment and signature) on a test ticket.
 - Whether opening a ticket marks it as read for the account.
 - A real reply from Hamburg-City or Wroclaw, to confirm `channel_id` 6393 and 7332.
 - How to request older pages from `/activity`.
-- Personal account or service account for the integration, and approval by Radisson IT.
+- Puzzel's own size limit for attachments.
+- Whether Radisson IT needs to approve automated access with the team account.
