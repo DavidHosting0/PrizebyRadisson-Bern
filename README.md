@@ -83,3 +83,10 @@ Permission-gated Reception module under `/r/review-analyzer/*`.
 - **Env:** see `REVIEW_ANALYZER_*` and `REDIS_URL` in `.env.example`.
 - **API:** `/api/v1/review-analyzer/*` (overview, reviews, analytics, alerts, reports, import, analyze, export, settings).
 - Seed installs topic taxonomy only (no demo reviews). Trigger import from Dashboard or Admin Settings.
+
+## Puzzel tickets
+
+Reception (`/r/puzzle`) and Admin (`/a/puzzle`) views of Puzzel billing tickets, with AI analysis. The code lives in `apps/api/src/puzzle/`. It currently drives the Puzzel web UI with Playwright (login incl. Entra/ADFS + TOTP, sync every 15 minutes).
+
+- **Endpoints and rework plan:** [docs/PUZZEL-API.md](docs/PUZZEL-API.md) lists the HTTP requests the Puzzel web app sends, observed 2026-12-10, and the plan to move reads and actions off UI scraping.
+- **Live system:** Puzzel is production and shared by the billing team. Investigate read-only; see the rules in that document.
