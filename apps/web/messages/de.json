@@ -1651,6 +1651,58 @@
         "no": "Nein",
         "unclear": "Unklar"
       }
+    },
+    "actions": {
+      "section": "In Puzzel",
+      "notAllowed": "Keine Berechtigung, Tickets in Puzzel zu ändern. Ein Admin kann sie erteilen.",
+      "notChangeable": "Dieses Ticket ist geschlossen und kann hier nicht mehr geändert werden.",
+      "assign": "Übernehmen",
+      "reply": "Antworten",
+      "statusLabel": "Status in Puzzel",
+      "statusApply": "Ändern",
+      "takenOverBy": "übernommen von {name}",
+      "replyTitle": "Antwort",
+      "replyNoteSend": "wird erst nach Bestätigung gesendet",
+      "sendInPuzzel": "In Puzzel senden …",
+      "type": {
+        "ASSIGN": "Übernehmen",
+        "STATUS": "Status: {status}",
+        "REPLY": "Antwort · danach {status}"
+      },
+      "state": {
+        "QUEUED": "Wartet",
+        "RUNNING": "Läuft …",
+        "SUCCEEDED": "Ausgeführt",
+        "FAILED": "Fehlgeschlagen",
+        "UNKNOWN": "Unklar"
+      },
+      "dialog": {
+        "title": "Antwort in Puzzel senden",
+        "to": "An",
+        "cc": "CC",
+        "recipientsNote": "Puzzel antwortet an diese Adresse. Zeigt Puzzel eine andere an, wird nichts gesendet. Andere Empfänger nur direkt in Puzzel.",
+        "recipientsFromPuzzel": "Empfänger aus Puzzel übernommen (letzter Versuch).",
+        "statusAfter": "Status danach",
+        "text": "Text",
+        "puzzelAdds": "Puzzel ergänzt die E-Mail wie beim Antworten in Puzzel (z. B. Signatur).",
+        "noRecipient": "Keine Adresse des Gastes bekannt. Bitte direkt in Puzzel antworten.",
+        "stale": "In Puzzel gibt es neuere E-Mails. Bitte zuerst die E-Mails neu laden und die Antwort prüfen.",
+        "cancel": "Abbrechen",
+        "send": "Senden",
+        "sending": "Wird übergeben …"
+      },
+      "attachments": {
+        "label": "Anhänge",
+        "count": "{count, plural, one {# Anhang} other {# Anhänge}}",
+        "add": "Datei anhängen",
+        "uploading": "Lädt hoch …",
+        "remove": "Entfernen",
+        "hint": "PDF, JPG oder PNG, bis 10 MB",
+        "tooMany": "Höchstens {max} Anhänge pro Antwort.",
+        "tooBig": "{name} ist größer als 10 MB.",
+        "mentionedButMissing": "Der Text erwähnt einen Anhang, es ist aber keiner angehängt."
+      },
+      "signedAs": "Puzzel hängt die Team-Signatur an, mit „{name}“ als Absender."
     }
   }
 }

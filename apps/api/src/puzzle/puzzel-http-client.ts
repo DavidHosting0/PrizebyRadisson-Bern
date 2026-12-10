@@ -3,10 +3,11 @@
  * cookies of a logged-in session. Playwright is only needed for the login;
  * every read here is a plain HTTP request.
  *
- * Read-only by design: the only POST is the list query `table.json`, which
- * Puzzel stores as the account's current list search. The account's previous
- * search is posted back at the end of each list session, so a person using
- * the same account keeps their filter.
+ * The reader is read-only by design: its only POST is the list query
+ * `table.json`, which Puzzel stores as the account's current list search. The
+ * account's previous search is posted back at the end of each list session, so
+ * a person using the same account keeps their filter. Writes (assign, status,
+ * reply) live in the subclass in puzzel-http-writer.ts.
  */
 import type { APIRequestContext } from 'playwright';
 import {
@@ -26,6 +27,16 @@ import {
 } from './puzzel-http-parse';
 
 export class PuzzelSessionExpiredError extends Error {}
+
+/** Puzzel answered with an error status (4xx/5xx). */
+export class PuzzelHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 export type PuzzelHttpReaderOptions = {
   request: APIRequestContext;
@@ -81,7 +92,7 @@ export class PuzzelHttpReader {
   private readonly baseUrl: string;
   readonly ticketsPath: string;
   private request: APIRequestContext;
-  private csrfToken: string | null = null;
+  protected csrfToken: string | null = null;
   private lastRequestAt = 0;
   private draw = 1;
 
@@ -107,36 +118,42 @@ export class PuzzelHttpReader {
     this.lastRequestAt = Date.now();
   }
 
-  private async send(
-    method: 'GET' | 'POST',
+  protected async send(
+    method: 'GET' | 'POST' | 'PUT',
     path: string,
     expect: Expect,
-    options: { form?: string; xhr?: boolean } = {},
+    options: {
+      form?: string;
+      /** multipart/form-data fields; files as { name, mimeType, buffer }. */
+      multipart?: Record<string, string | { name: string; mimeType: string; buffer: Buffer }>;
+      xhr?: boolean;
+    } = {},
   ): Promise<unknown> {
     await this.throttle();
     const headers: Record<string, string> = {
       Accept: expect === 'json' ? 'application/json, text/javascript, */*; q=0.01' : 'text/html,application/xhtml+xml',
     };
     if (options.xhr) headers['X-Requested-With'] = 'XMLHttpRequest';
-    if (method === 'POST') {
-      headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+    if (method !== 'GET') {
+      // multipart sets its own Content-Type with the boundary.
+      if (!options.multipart) headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
       if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
     }
     const res = await this.request.fetch(`${this.baseUrl}${path}`, {
       method,
       headers,
-      data: options.form,
+      ...(options.multipart ? { multipart: options.multipart } : { data: options.form }),
       maxRedirects: 0,
       failOnStatusCode: false,
       timeout: this.opts.timeoutMs ?? 60_000,
     });
     const status = res.status();
     // A redirect means the login page; 401 the same for XHR; 422 a stale CSRF token.
-    if ((status >= 300 && status < 400) || status === 401 || (status === 422 && method === 'POST')) {
+    if ((status >= 300 && status < 400) || status === 401 || (status === 422 && method !== 'GET')) {
       throw new PuzzelSessionExpiredError(`Puzzel ${method} ${path}: HTTP ${status}`);
     }
     if (status >= 400) {
-      throw new Error(`Puzzel ${method} ${path}: HTTP ${status}`);
+      throw new PuzzelHttpError(`Puzzel ${method} ${path}: HTTP ${status}`, status);
     }
     const contentType = res.headers()['content-type'] ?? '';
     const text = await res.text();
@@ -155,7 +172,7 @@ export class PuzzelHttpReader {
   }
 
   /** Run `fn`; if the session has expired, log in again once and retry. */
-  private async withSession<T>(fn: () => Promise<T>): Promise<T> {
+  protected async withSession<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (e) {
@@ -243,6 +260,16 @@ export class PuzzelHttpReader {
       } finally {
         await this.restoreSearch(searchToRestore ?? null);
       }
+    });
+  }
+
+  /** The newest timeline page of a ticket without email bodies: which emails exist, and their direction. */
+  async readTimelineEmails(ref: string): Promise<PuzzelTimelineEmail[]> {
+    if (!/^\d+$/.test(ref)) throw new Error(`Ungültige Puzzel-Ticketnummer: ${ref}`);
+    return this.withSession(async () => {
+      const json = await this.send('GET', `/tickets/${ref}/activity`, 'json', { xhr: true });
+      const { timelineHtml, lastPage } = parseActivityResponse(json);
+      return parseTimeline(timelineHtml, lastPage).emails;
     });
   }
 

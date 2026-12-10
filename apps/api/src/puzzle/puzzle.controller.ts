@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -9,11 +10,22 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { PermissionCode } from '@prisma/client';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { PermissionCode, PuzzelActionType } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
+import {
+  ActionInputError,
+  parseDedupeKey,
+  parseReplyPayload,
+  parseStatusPayload,
+} from './puzzel-actions-logic';
+import { PuzzelActionsService } from './puzzel-actions.service';
+import { MAX_ATTACHMENT_BYTES } from './puzzel-attachments';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
@@ -21,12 +33,25 @@ import { PuzzleService, type PuzzelTicketBucket } from './puzzle.service';
 
 const BUCKETS: PuzzelTicketBucket[] = ['active', 'closed', 'other', 'all'];
 
+type ActionBody = Record<string, unknown> | undefined;
+
+/** Turn an invalid action request into a 400 with its German message. */
+function checked<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof ActionInputError) throw new BadRequestException(e.message);
+    throw e;
+  }
+}
+
 @Controller('puzzle')
 export class PuzzleController {
   constructor(
     private readonly puzzle: PuzzleService,
     private readonly sync: PuzzelSyncService,
     private readonly session: PuzzelSessionService,
+    private readonly actions: PuzzelActionsService,
   ) {}
 
   @Get('overview')
@@ -49,8 +74,79 @@ export class PuzzleController {
 
   @Get('tickets/:id')
   @RequirePermissions(PermissionCode.SETTINGS_READ)
-  ticket(@Param('id') id: string) {
-    return this.puzzle.getTicket(id);
+  async ticket(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
+  }
+
+  // --- Actions in Puzzel (queued; the result shows in the ticket's action list) ---
+
+  @Post('tickets/:id/assign-to-me')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  assign(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    return this.actions.request(id, user, PuzzelActionType.ASSIGN, {}, key);
+  }
+
+  @Post('tickets/:id/status')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  setStatus(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    const payload = checked(() => parseStatusPayload(body ?? {}));
+    return this.actions.request(id, user, PuzzelActionType.STATUS, payload, key);
+  }
+
+  @Post('tickets/:id/reply')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  reply(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    const payload = checked(() => parseReplyPayload(body ?? {}));
+    return this.actions.request(id, user, PuzzelActionType.REPLY, payload, key);
+  }
+
+  /** A file for a reply on this ticket (multipart field "file"); sent with the reply's attachmentIds. */
+  @Post('tickets/:id/attachments')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 0 } }))
+  uploadAttachment(
+    @Param('id') id: string,
+    @UploadedFile() file: { originalname?: string; size?: number; buffer?: Buffer } | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.actions.uploadAttachment(id, user, file);
+  }
+
+  @Delete('attachments/:id')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  deleteAttachment(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.actions.deleteAttachment(id, user);
+  }
+
+  @Get('tickets/:id/actions')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  ticketActions(@Param('id') id: string) {
+    return this.puzzle.listActions(id);
+  }
+
+  @Get('action-settings')
+  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
+  actionSettings() {
+    return this.actions.getSettingsForAdmin();
+  }
+
+  @Patch('action-settings')
+  @RequirePermissions(PermissionCode.SETTINGS_WRITE)
+  updateActionSettings(@Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const enabled = body?.actionsEnabled;
+    const ids = body?.actorUserIds;
+    if (enabled !== undefined && typeof enabled !== 'boolean') throw new BadRequestException('actionsEnabled muss true/false sein');
+    if (ids !== undefined && (!Array.isArray(ids) || ids.some((v) => typeof v !== 'string') || ids.length > 500)) {
+      throw new BadRequestException('actorUserIds muss eine Liste von Benutzer-IDs sein');
+    }
+    return this.actions.updateSettings({ actionsEnabled: enabled as boolean | undefined, actorUserIds: ids as string[] | undefined }, user.id);
   }
 
   /** Reload this ticket's emails from Puzzel (read-only). */

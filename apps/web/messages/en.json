@@ -1651,6 +1651,58 @@
         "no": "No",
         "unclear": "Unclear"
       }
+    },
+    "actions": {
+      "section": "In Puzzel",
+      "notAllowed": "No permission to change tickets in Puzzel. An admin can grant it.",
+      "notChangeable": "This ticket is closed and can no longer be changed here.",
+      "assign": "Take over",
+      "reply": "Reply",
+      "statusLabel": "Status in Puzzel",
+      "statusApply": "Change",
+      "takenOverBy": "taken over by {name}",
+      "replyTitle": "Reply",
+      "replyNoteSend": "sent only after confirmation",
+      "sendInPuzzel": "Send in Puzzel …",
+      "type": {
+        "ASSIGN": "Take over",
+        "STATUS": "Status: {status}",
+        "REPLY": "Reply · then {status}"
+      },
+      "state": {
+        "QUEUED": "Waiting",
+        "RUNNING": "Running …",
+        "SUCCEEDED": "Done",
+        "FAILED": "Failed",
+        "UNKNOWN": "Unclear"
+      },
+      "dialog": {
+        "title": "Send reply in Puzzel",
+        "to": "To",
+        "cc": "CC",
+        "recipientsNote": "Puzzel replies to this address. If Puzzel shows a different one, nothing is sent. Other recipients only directly in Puzzel.",
+        "recipientsFromPuzzel": "Recipients taken from Puzzel (last attempt).",
+        "statusAfter": "Status afterwards",
+        "text": "Text",
+        "puzzelAdds": "Puzzel completes the email as when replying in Puzzel (e.g. signature).",
+        "noRecipient": "No guest address known. Please reply directly in Puzzel.",
+        "stale": "Puzzel has newer emails. Please reload the emails first and check the reply.",
+        "cancel": "Cancel",
+        "send": "Send",
+        "sending": "Handing over …"
+      },
+      "attachments": {
+        "label": "Attachments",
+        "count": "{count, plural, one {# attachment} other {# attachments}}",
+        "add": "Attach file",
+        "uploading": "Uploading …",
+        "remove": "Remove",
+        "hint": "PDF, JPG or PNG, up to 10 MB",
+        "tooMany": "At most {max} attachments per reply.",
+        "tooBig": "{name} is larger than 10 MB.",
+        "mentionedButMissing": "The text mentions an attachment, but none is attached."
+      },
+      "signedAs": "Puzzel adds the team signature, signed by “{name}”."
     }
   }
 }

@@ -1614,6 +1614,58 @@
         "no": "Hayır",
         "unclear": "Belirsiz"
       }
+    },
+    "actions": {
+      "section": "Puzzel'da",
+      "notAllowed": "Puzzel'da bilet değiştirme yetkisi yok. Bir yönetici bu yetkiyi verebilir.",
+      "notChangeable": "Bu bilet kapalı ve burada artık değiştirilemez.",
+      "assign": "Üstlen",
+      "reply": "Yanıtla",
+      "statusLabel": "Puzzel'daki durum",
+      "statusApply": "Değiştir",
+      "takenOverBy": "üstlenen: {name}",
+      "replyTitle": "Yanıt",
+      "replyNoteSend": "yalnızca onaydan sonra gönderilir",
+      "sendInPuzzel": "Puzzel'da gönder …",
+      "type": {
+        "ASSIGN": "Üstlenme",
+        "STATUS": "Durum: {status}",
+        "REPLY": "Yanıt · sonra {status}"
+      },
+      "state": {
+        "QUEUED": "Bekliyor",
+        "RUNNING": "Çalışıyor …",
+        "SUCCEEDED": "Tamamlandı",
+        "FAILED": "Başarısız",
+        "UNKNOWN": "Belirsiz"
+      },
+      "dialog": {
+        "title": "Yanıtı Puzzel'da gönder",
+        "to": "Kime",
+        "cc": "Bilgi (CC)",
+        "recipientsNote": "Puzzel bu adrese yanıt verir. Puzzel farklı bir adres gösterirse hiçbir şey gönderilmez. Diğer alıcılar yalnızca doğrudan Puzzel'da.",
+        "recipientsFromPuzzel": "Alıcılar Puzzel'dan alındı (son deneme).",
+        "statusAfter": "Sonraki durum",
+        "text": "Metin",
+        "puzzelAdds": "Puzzel e-postayı Puzzel'da yanıtlarken olduğu gibi tamamlar (ör. imza).",
+        "noRecipient": "Misafirin adresi bilinmiyor. Lütfen doğrudan Puzzel'da yanıtlayın.",
+        "stale": "Puzzel'da daha yeni e-postalar var. Lütfen önce e-postaları yeniden yükleyip yanıtı kontrol edin.",
+        "cancel": "İptal",
+        "send": "Gönder",
+        "sending": "Aktarılıyor …"
+      },
+      "attachments": {
+        "label": "Ekler",
+        "count": "{count, plural, one {# ek} other {# ek}}",
+        "add": "Dosya ekle",
+        "uploading": "Yükleniyor …",
+        "remove": "Kaldır",
+        "hint": "PDF, JPG veya PNG, en fazla 10 MB",
+        "tooMany": "Yanıt başına en fazla {max} ek.",
+        "tooBig": "{name} 10 MB'tan büyük.",
+        "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
+      },
+      "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
     }
   }
 }

@@ -153,7 +153,10 @@ const RULES: RouteRule[] = [
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/refresh$/, action: 'puzzle.ticket.messages.refresh', label: 'Puzzle-Nachrichten aktualisiert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/assign-to-me$/, action: 'puzzle.ticket.assign', label: 'Puzzle-Ticket übernommen', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/reply$/, action: 'puzzle.ticket.reply', label: 'Puzzle-Ticket beantwortet', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
-  { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/resolve$/, action: 'puzzle.ticket.resolve', label: 'Puzzle-Ticket erledigt', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/status$/, action: 'puzzle.ticket.status', label: 'Puzzle-Ticket-Status geändert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/attachments$/, action: 'puzzle.ticket.attachment.upload', label: 'Puzzle-Anhang hochgeladen', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
+  { method: 'DELETE', pattern: /^\/puzzle\/attachments\/([^/]+)$/, action: 'puzzle.attachment.delete', label: 'Puzzle-Anhang entfernt', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_attachment', resourceIndex: 1 },
+  { method: 'PATCH', pattern: /^\/puzzle\/action-settings$/, action: 'puzzle.actions.settings', label: 'Puzzle-Aktionen (Freigabe/Berechtigte) geändert', category: ActivityLogCategory.SETTINGS },
   { method: 'POST', pattern: /^\/puzzle\/sync$/, action: 'puzzle.sync', label: 'Puzzle-Sync gestartet', category: ActivityLogCategory.INTEGRATION },
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/analysis$/, action: 'puzzle.ticket.analysis', label: 'Puzzle-KI-Analyse aktualisiert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
 

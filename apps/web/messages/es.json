@@ -1614,6 +1614,58 @@
         "no": "No",
         "unclear": "Sin aclarar"
       }
+    },
+    "actions": {
+      "section": "En Puzzel",
+      "notAllowed": "Sin permiso para modificar tickets en Puzzel. Un administrador puede concederlo.",
+      "notChangeable": "Este ticket está cerrado y ya no se puede modificar aquí.",
+      "assign": "Asumir",
+      "reply": "Responder",
+      "statusLabel": "Estado en Puzzel",
+      "statusApply": "Cambiar",
+      "takenOverBy": "asumido por {name}",
+      "replyTitle": "Respuesta",
+      "replyNoteSend": "solo se envía tras confirmar",
+      "sendInPuzzel": "Enviar en Puzzel …",
+      "type": {
+        "ASSIGN": "Asumir",
+        "STATUS": "Estado: {status}",
+        "REPLY": "Respuesta · después {status}"
+      },
+      "state": {
+        "QUEUED": "En espera",
+        "RUNNING": "En curso …",
+        "SUCCEEDED": "Hecho",
+        "FAILED": "Error",
+        "UNKNOWN": "Sin aclarar"
+      },
+      "dialog": {
+        "title": "Enviar respuesta en Puzzel",
+        "to": "Para",
+        "cc": "CC",
+        "recipientsNote": "Puzzel responde a esta dirección. Si Puzzel muestra otra, no se envía nada. Otros destinatarios solo directamente en Puzzel.",
+        "recipientsFromPuzzel": "Destinatarios tomados de Puzzel (último intento).",
+        "statusAfter": "Estado después",
+        "text": "Texto",
+        "puzzelAdds": "Puzzel completa el correo como al responder en Puzzel (p. ej. firma).",
+        "noRecipient": "No se conoce la dirección del huésped. Responder directamente en Puzzel.",
+        "stale": "Hay correos más recientes en Puzzel. Primero volver a cargar los correos y revisar la respuesta.",
+        "cancel": "Cancelar",
+        "send": "Enviar",
+        "sending": "Enviando …"
+      },
+      "attachments": {
+        "label": "Adjuntos",
+        "count": "{count, plural, one {# adjunto} other {# adjuntos}}",
+        "add": "Adjuntar archivo",
+        "uploading": "Subiendo …",
+        "remove": "Quitar",
+        "hint": "PDF, JPG o PNG, hasta 10 MB",
+        "tooMany": "Como máximo {max} adjuntos por respuesta.",
+        "tooBig": "{name} supera los 10 MB.",
+        "mentionedButMissing": "El texto menciona un adjunto, pero no hay ninguno."
+      },
+      "signedAs": "Puzzel añade la firma del equipo, firmada por «{name}»."
     }
   }
 }

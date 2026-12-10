@@ -11,13 +11,16 @@ import { api } from '@/lib/api';
 import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
+import { AttachmentPicker, ReplySendDialog, TicketActionPanel, assignedByName } from '@/components/puzzle/TicketActions';
 import {
   PUZZEL_LIST_URL_KEY,
   STATUS_DOT,
   apiErrorText,
   emailSrcDoc,
   formatDateTimeShort,
+  isActionBusy,
   languageName,
+  type PuzzelAttachmentMeta,
   type PuzzelMessage,
   type PuzzelOverview,
   type PuzzelTicketDetail,
@@ -48,7 +51,8 @@ export default function PuzzelTicketPage() {
     queryKey: detailKey,
     queryFn: () => api<PuzzelTicketDetail>(`/puzzle/tickets/${encodeURIComponent(ticketId)}`),
     enabled: Boolean(ticketId),
-    refetchInterval: 60_000,
+    // Poll quickly while an action is waiting or running in Puzzel.
+    refetchInterval: (query) => (query.state.data?.actions?.some(isActionBusy) ? 2_000 : 60_000),
   });
   const overviewQuery = useQuery({
     queryKey: ['puzzle', 'overview'],
@@ -71,6 +75,18 @@ export default function PuzzelTicketPage() {
       void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
     },
   });
+
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [sendText, setSendText] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<PuzzelAttachmentMeta[]>([]);
+
+  // When an action finishes, the list shows the new status too.
+  const actionBusy = ticket?.actions.some(isActionBusy) ?? false;
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !actionBusy) void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
+    wasBusy.current = actionBusy;
+  }, [actionBusy, queryClient]);
 
   // Emails of closed tickets are not synced; load them once when the ticket is opened.
   const autoLoaded = useRef(false);
@@ -100,6 +116,12 @@ export default function PuzzelTicketPage() {
   const details = ticket.analysis?.details ?? null;
   const messages = [...ticket.messages].sort((a, b) => b.puzzelEmailId - a.puzzelEmailId);
   const loadingEmails = refreshMut.isPending;
+  const canSend = ticket.permissions.enabled && ticket.permissions.canAct && ACTIVE.concat('RESOLVED').includes(ticket.status);
+  const takenOverBy = assignedByName(ticket);
+  const openReply = () => {
+    setReplyOpen(true);
+    setTimeout(() => document.getElementById('puzzel-reply')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+  };
 
   return (
     <Shell
@@ -154,16 +176,43 @@ export default function PuzzelTicketPage() {
             messages.map((m) => <MessageCard key={m.id} message={m} ticketSubject={ticket.subject} loc={loc} />)
           )}
 
-          {ticket.analysis?.suggestedReply && (
+          {(ticket.analysis?.suggestedReply || replyOpen) && (
             <ReplyDraft
-              key={ticket.analysis.updatedAt}
-              text={ticket.analysis.suggestedReply}
-              language={languageName(details?.guestLanguage, loc)}
+              key={ticket.analysis?.updatedAt ?? 'empty'}
+              text={ticket.analysis?.suggestedReply ?? ''}
+              language={ticket.analysis?.suggestedReply ? languageName(details?.guestLanguage, loc) : null}
+              onSend={canSend && !actionBusy ? setSendText : undefined}
+              attachmentSlot={
+                canSend ? (
+                  <AttachmentPicker
+                    ticketId={ticket.id}
+                    items={attachments}
+                    onChange={setAttachments}
+                    loc={loc}
+                    disabled={actionBusy}
+                  />
+                ) : null
+              }
+            />
+          )}
+          {sendText !== null && (
+            <ReplySendDialog
+              ticket={ticket}
+              text={sendText}
+              attachments={attachments}
+              loc={loc}
+              onClose={() => setSendText(null)}
+              onSent={() => {
+                setSendText(null);
+                // The files now belong to that reply.
+                setAttachments([]);
+              }}
             />
           )}
         </div>
 
         <aside className="space-y-6 border-t border-sidebar-border bg-[#161f2c] p-4 text-sm md:p-6 lg:border-l lg:border-t-0">
+          <TicketActionPanel ticket={ticket} loc={loc} onReply={openReply} />
           <Section title={t('detail.sectionTicket')}>
             <Field label={t('detail.status')}>
               <span className="inline-flex items-center gap-1.5">
@@ -171,7 +220,12 @@ export default function PuzzelTicketPage() {
                 {t(`status.${ticket.status}`)}
               </span>
             </Field>
-            <Field label={t('detail.assigned')}>{ticket.assignedName ?? t('detail.unassigned')}</Field>
+            <Field label={t('detail.assigned')}>
+              {ticket.assignedName ?? t('detail.unassigned')}
+              {takenOverBy && ticket.assignedName && (
+                <span className="block text-xs text-sidebar-muted">{t('actions.takenOverBy', { name: takenOverBy })}</span>
+              )}
+            </Field>
             {ticket.respondBy && (
               <Field label={t('detail.respondBy')}>
                 <span className={clsx(active && ticket.slaOverdue && 'text-[#E08A8A]')}>
@@ -328,7 +382,17 @@ function MessageCard({ message: m, ticketSubject, loc }: { message: PuzzelMessag
   );
 }
 
-function ReplyDraft({ text, language }: { text: string; language: string | null }) {
+function ReplyDraft({
+  text,
+  language,
+  onSend,
+  attachmentSlot,
+}: {
+  text: string;
+  language: string | null;
+  onSend?: (text: string) => void;
+  attachmentSlot?: React.ReactNode;
+}) {
   const t = useTranslations('puzzle');
   const [value, setValue] = useState(text);
   const [copied, setCopied] = useState(false);
@@ -342,12 +406,12 @@ function ReplyDraft({ text, language }: { text: string; language: string | null 
     }
   };
   return (
-    <section className="overflow-hidden rounded-lg border border-sidebar-border">
+    <section id="puzzel-reply" className="overflow-hidden rounded-lg border border-sidebar-border">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-sidebar-border px-4 py-2 text-sm">
-        <span className="font-medium text-slate-100">{t('detail.replyDraft')}</span>
+        <span className="font-medium text-slate-100">{text ? t('detail.replyDraft') : t('actions.replyTitle')}</span>
         <span className="text-xs text-sidebar-muted">
           {language ? `${language} · ` : ''}
-          {t('detail.replyNote')}
+          {onSend ? t('actions.replyNoteSend') : t('detail.replyNote')}
         </span>
       </header>
       <textarea
@@ -356,6 +420,7 @@ function ReplyDraft({ text, language }: { text: string; language: string | null 
         rows={Math.min(16, Math.max(6, value.split('\n').length + 1))}
         className="block w-full resize-y bg-transparent px-4 py-3 text-sm leading-relaxed text-slate-200 focus:outline-none"
       />
+      {attachmentSlot && <div className="border-t border-sidebar-border px-4 py-2">{attachmentSlot}</div>}
       <footer className="flex items-center justify-end gap-3 border-t border-sidebar-border px-4 py-2">
         {value !== text && (
           <button type="button" className={LINK_BTN} onClick={() => setValue(text)}>
@@ -365,10 +430,21 @@ function ReplyDraft({ text, language }: { text: string; language: string | null 
         <button
           type="button"
           onClick={copy}
-          className="rounded-btn border border-sidebar-border px-3 py-1.5 text-sm text-white hover:bg-white/10"
+          disabled={!value.trim()}
+          className="rounded-btn border border-sidebar-border px-3 py-1.5 text-sm text-white hover:bg-white/10 disabled:opacity-50"
         >
           {copied ? t('detail.copied') : t('detail.copy')}
         </button>
+        {onSend && (
+          <button
+            type="button"
+            onClick={() => onSend(value)}
+            disabled={!value.trim()}
+            className="rounded-btn bg-action px-3 py-1.5 text-sm font-medium text-white hover:bg-action/90 disabled:opacity-50"
+          >
+            {t('actions.sendInPuzzel')}
+          </button>
+        )}
       </footer>
     </section>
   );

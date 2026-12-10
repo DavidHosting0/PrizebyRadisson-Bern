@@ -4,7 +4,7 @@ import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { withPlaywrightMutex } from '../review-analyzer/review-utils';
 import { SettingsService } from '../settings/settings.service';
-import { PuzzelHttpReader } from './puzzel-http-client';
+import { PuzzelHttpWriter } from './puzzel-http-writer';
 import { puzzelBrowserLogin, PUZZEL_USER_AGENT, type PuzzelCookie } from './puzzel-login';
 import { loginPausedUntil, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 
@@ -57,10 +57,10 @@ export class PuzzelSessionService implements OnModuleDestroy {
     await this.disposeRequest();
   }
 
-  /** Run `fn` with a reader on the current session. Jobs run one after another. */
-  run<T>(fn: (reader: PuzzelHttpReader) => Promise<T>): Promise<T> {
+  /** Run `fn` with a client on the current session. Jobs run one after another. */
+  run<T>(fn: (client: PuzzelHttpWriter) => Promise<T>): Promise<T> {
     const job = this.queue.then(async () => {
-      const reader = new PuzzelHttpReader({
+      const reader = new PuzzelHttpWriter({
         request: await this.ensureRequest(),
         baseUrl: this.config.baseUrl,
         ticketsPath: this.config.ticketsPath,

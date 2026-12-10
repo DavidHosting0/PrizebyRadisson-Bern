@@ -1614,6 +1614,58 @@
         "no": "Nie",
         "unclear": "Niejasne"
       }
+    },
+    "actions": {
+      "section": "W Puzzel",
+      "notAllowed": "Brak uprawnień do zmiany zgłoszeń w Puzzel. Administrator może je nadać.",
+      "notChangeable": "To zgłoszenie jest zamknięte i nie można go tu już zmienić.",
+      "assign": "Przejmij",
+      "reply": "Odpowiedz",
+      "statusLabel": "Status w Puzzel",
+      "statusApply": "Zmień",
+      "takenOverBy": "przejęte przez: {name}",
+      "replyTitle": "Odpowiedź",
+      "replyNoteSend": "wysyłana dopiero po potwierdzeniu",
+      "sendInPuzzel": "Wyślij w Puzzel …",
+      "type": {
+        "ASSIGN": "Przejęcie",
+        "STATUS": "Status: {status}",
+        "REPLY": "Odpowiedź · potem {status}"
+      },
+      "state": {
+        "QUEUED": "Oczekuje",
+        "RUNNING": "W toku …",
+        "SUCCEEDED": "Wykonano",
+        "FAILED": "Błąd",
+        "UNKNOWN": "Niejasne"
+      },
+      "dialog": {
+        "title": "Wyślij odpowiedź w Puzzel",
+        "to": "Do",
+        "cc": "DW",
+        "recipientsNote": "Puzzel odpowiada na ten adres. Jeśli Puzzel pokaże inny, nic nie zostanie wysłane. Inni odbiorcy tylko bezpośrednio w Puzzel.",
+        "recipientsFromPuzzel": "Odbiorcy przejęci z Puzzel (ostatnia próba).",
+        "statusAfter": "Status potem",
+        "text": "Treść",
+        "puzzelAdds": "Puzzel uzupełnia e-mail tak jak przy odpowiedzi w Puzzel (np. podpis).",
+        "noRecipient": "Adres gościa jest nieznany. Należy odpowiedzieć bezpośrednio w Puzzel.",
+        "stale": "W Puzzel są nowsze e-maile. Należy najpierw ponownie wczytać e-maile i sprawdzić odpowiedź.",
+        "cancel": "Anuluj",
+        "send": "Wyślij",
+        "sending": "Przekazywanie …"
+      },
+      "attachments": {
+        "label": "Załączniki",
+        "count": "{count, plural, one {# załącznik} few {# załączniki} many {# załączników} other {# załącznika}}",
+        "add": "Dołącz plik",
+        "uploading": "Przesyłanie …",
+        "remove": "Usuń",
+        "hint": "PDF, JPG lub PNG, do 10 MB",
+        "tooMany": "Maksymalnie {max} załączników na odpowiedź.",
+        "tooBig": "{name} jest większy niż 10 MB.",
+        "mentionedButMissing": "Tekst wspomina o załączniku, ale żaden nie jest dołączony."
+      },
+      "signedAs": "Puzzel doda podpis zespołu z nadawcą „{name}”."
     }
   }
 }

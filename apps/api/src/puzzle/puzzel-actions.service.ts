@@ -1,0 +1,532 @@
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import {
+  PuzzelActionStatus,
+  PuzzelActionType,
+  type Prisma,
+  type PuzzelAction,
+  type UserRole,
+} from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import {
+  ActionFailedError,
+  ActionUnknownError,
+  appStatusFromName,
+  canChangeTicket,
+  emailsNewerThan,
+  mayAct,
+  statusChangedMeanwhile,
+  statusName,
+  writeSurelyNotDone,
+  type ActionSettings,
+  type ReplyPayload,
+  type StatusPayload,
+} from './puzzel-actions-logic';
+import {
+  ATTACHMENT_TTL_MS,
+  AttachmentError,
+  MAX_ATTACHMENTS_TOTAL_BYTES,
+  checkUpload,
+} from './puzzel-attachments';
+import type { PuzzelHttpWriter } from './puzzel-http-writer';
+import { PuzzelSessionService } from './puzzel-session.service';
+import { PuzzelSyncService } from './puzzel-sync.service';
+import { safeErrorText } from './puzzel-sync-logic';
+import { buildKeyFormUpdate, buildReplySend, replyTextToHtml, sameAddresses } from './puzzel-write-parse';
+
+type Actor = { id: string; role: UserRole };
+type ActionResult = Prisma.InputJsonObject;
+type TicketRef = { id: string; reference: string };
+type Upload = { originalname?: string; size?: number; buffer?: Buffer };
+type AttachmentFile = { id: string; fileName: string; mimeType: string; data: Buffer };
+
+/** Actions whose attachments must stay as they are. */
+const HOLDS_ATTACHMENTS: PuzzelActionStatus[] = [
+  PuzzelActionStatus.QUEUED,
+  PuzzelActionStatus.RUNNING,
+  PuzzelActionStatus.SUCCEEDED,
+  PuzzelActionStatus.UNKNOWN,
+];
+
+const LEFTOVER_DRAFT = 'Ein leerer Antwort-Entwurf bleibt in Puzzel.';
+const LEFTOVER_DRAFT_FILES = 'Ein Antwort-Entwurf (evtl. mit Anhängen) bleibt in Puzzel.';
+
+/**
+ * Assign, status change and reply, requested in PrizeBern and carried out in
+ * Puzzel. Each request is a PuzzelAction row; a worker in this process runs
+ * them one at a time through PuzzelSessionService.run, so they never overlap
+ * with each other or with a sync step.
+ *
+ * Safety rules:
+ * - Nothing reaches Puzzel unless an admin switched actions on.
+ * - Before a status change or reply, the ticket must still look the way the
+ *   user saw it (status, no newer emails); otherwise the action stops.
+ * - A reply whose outcome is unclear becomes UNKNOWN and is never sent again
+ *   automatically.
+ * - Logs carry ids and outcomes only, never email text or addresses.
+ */
+@Injectable()
+export class PuzzelActionsService implements OnModuleInit {
+  private readonly log = new Logger(PuzzelActionsService.name);
+  private draining = false;
+  private again = false;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly session: PuzzelSessionService,
+    private readonly sync: PuzzelSyncService,
+  ) {}
+
+  /** Actions cut off by a restart: replies become UNKNOWN, everything else FAILED. Nothing queued runs late. */
+  async onModuleInit() {
+    try {
+      const now = new Date();
+      await this.prisma.puzzelAction.updateMany({
+        where: { status: PuzzelActionStatus.RUNNING, type: PuzzelActionType.REPLY },
+        data: {
+          status: PuzzelActionStatus.UNKNOWN,
+          finishedAt: now,
+          error: 'Die API wurde während des Sendens neu gestartet. Bitte in Puzzel prüfen, ob die Antwort raus ist.',
+        },
+      });
+      await this.prisma.puzzelAction.updateMany({
+        where: { status: { in: [PuzzelActionStatus.RUNNING, PuzzelActionStatus.QUEUED] } },
+        data: { status: PuzzelActionStatus.FAILED, finishedAt: now, error: 'Abgebrochen: Die API wurde neu gestartet.' },
+      });
+    } catch (e) {
+      this.log.warn(`[Puzzel] Offene Aktionen konnten nicht geschlossen werden: ${safeErrorText(e)}`);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Settings
+  // -------------------------------------------------------------------------
+
+  async getSettings(): Promise<ActionSettings> {
+    const row = await this.prisma.puzzelSettings.findUnique({ where: { id: 'default' } });
+    return { actionsEnabled: row?.actionsEnabled ?? false, actorUserIds: row?.actorUserIds ?? [] };
+  }
+
+  async getSettingsForAdmin() {
+    const [settings, users] = await Promise.all([
+      this.getSettings(),
+      this.prisma.user.findMany({ select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } }),
+    ]);
+    return { ...settings, users };
+  }
+
+  async updateSettings(input: { actionsEnabled?: boolean; actorUserIds?: string[] }, userId: string) {
+    let actorUserIds = input.actorUserIds;
+    if (actorUserIds) {
+      const known = await this.prisma.user.findMany({ where: { id: { in: actorUserIds } }, select: { id: true } });
+      actorUserIds = known.map((u) => u.id);
+    }
+    await this.prisma.puzzelSettings.upsert({
+      where: { id: 'default' },
+      create: {
+        id: 'default',
+        actionsEnabled: input.actionsEnabled ?? false,
+        actorUserIds: actorUserIds ?? [],
+        updatedByUserId: userId,
+      },
+      update: {
+        ...(input.actionsEnabled !== undefined ? { actionsEnabled: input.actionsEnabled } : {}),
+        ...(actorUserIds ? { actorUserIds } : {}),
+        updatedByUserId: userId,
+      },
+    });
+    return this.getSettingsForAdmin();
+  }
+
+  /** What this user may do here, and the name their replies are signed with. */
+  async permissionsFor(user: Actor & { name: string }) {
+    const settings = await this.getSettings();
+    return { enabled: settings.actionsEnabled, canAct: mayAct(settings, user), signatureName: user.name.trim() };
+  }
+
+  // -------------------------------------------------------------------------
+  // Requests
+  // -------------------------------------------------------------------------
+
+  /** Queue an action. A second request with the same dedupeKey returns the first one. */
+  async request(
+    ticketId: string,
+    user: Actor,
+    type: PuzzelActionType,
+    payload: Prisma.InputJsonObject,
+    dedupeKey: string,
+  ): Promise<PuzzelAction> {
+    const existing = await this.prisma.puzzelAction.findUnique({ where: { dedupeKey } });
+    if (existing) {
+      if (existing.ticketId !== ticketId || existing.requestedByUserId !== user.id) {
+        throw new ForbiddenException('Diese Anfrage gehört zu einer anderen Aktion');
+      }
+      return existing;
+    }
+    await this.assertMayChange(ticketId, user);
+    const attachmentIds = type === PuzzelActionType.REPLY ? ((payload.attachmentIds as string[] | undefined) ?? []) : [];
+    if (attachmentIds.length) await this.assertAttachmentsUsable(ticketId, attachmentIds);
+    const busy = await this.prisma.puzzelAction.findFirst({
+      where: { ticketId, status: { in: [PuzzelActionStatus.QUEUED, PuzzelActionStatus.RUNNING] } },
+    });
+    if (busy) {
+      // The same request sent twice at once: the first one won.
+      if (busy.dedupeKey === dedupeKey && busy.requestedByUserId === user.id) return busy;
+      throw new ForbiddenException('Für dieses Ticket läuft schon eine Aktion');
+    }
+
+    let action: PuzzelAction;
+    try {
+      action = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.puzzelAction.create({
+          data: { ticketId, type, payload, dedupeKey, requestedByUserId: user.id },
+        });
+        if (attachmentIds.length) {
+          const linked = await tx.puzzelAttachment.updateMany({
+            where: {
+              id: { in: attachmentIds },
+              ticketId,
+              data: { not: null },
+              OR: [{ actionId: null }, { action: { status: PuzzelActionStatus.FAILED } }],
+            },
+            data: { actionId: created.id },
+          });
+          if (linked.count !== attachmentIds.length) throw new AttachmentError('Ein Anhang ist nicht mehr verfügbar. Bitte neu anhängen.');
+        }
+        return created;
+      });
+    } catch (e) {
+      if (e instanceof AttachmentError) throw new BadRequestException(e.message);
+      // Double click raced past the lookup above.
+      const raced = await this.prisma.puzzelAction.findUnique({ where: { dedupeKey } });
+      if (raced) return raced;
+      throw e;
+    }
+    this.log.log(`[Puzzel] Aktion ${action.id} (${type}) eingereiht`);
+    this.kick();
+    return action;
+  }
+
+  private async assertMayChange(ticketId: string, user: Actor) {
+    const settings = await this.getSettings();
+    if (!settings.actionsEnabled) throw new ForbiddenException('Aktionen in Puzzel sind ausgeschaltet');
+    if (!mayAct(settings, user)) throw new ForbiddenException('Keine Berechtigung, Tickets in Puzzel zu ändern');
+    const ticket = await this.prisma.puzzelTicket.findUnique({
+      where: { id: ticketId },
+      select: { status: true, team: { select: { syncEnabled: true } } },
+    });
+    if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    if (!ticket.team?.syncEnabled) throw new ForbiddenException('Das Team dieses Tickets ist nicht freigeschaltet');
+    if (!canChangeTicket(ticket.status)) throw new ForbiddenException('Dieses Ticket kann nicht mehr geändert werden');
+  }
+
+  /** All files exist for this ticket, still have their content, are free, and are not too big together. */
+  private async assertAttachmentsUsable(ticketId: string, ids: string[]) {
+    const rows = await this.prisma.puzzelAttachment.findMany({
+      where: { id: { in: ids }, ticketId, data: { not: null } },
+      select: { id: true, size: true, action: { select: { status: true } } },
+    });
+    if (rows.length !== ids.length || rows.some((r) => r.action && HOLDS_ATTACHMENTS.includes(r.action.status))) {
+      throw new BadRequestException('Ein Anhang ist nicht mehr verfügbar. Bitte neu anhängen.');
+    }
+    if (rows.reduce((sum, r) => sum + r.size, 0) > MAX_ATTACHMENTS_TOTAL_BYTES) {
+      throw new BadRequestException('Die Anhänge sind zusammen größer als 20 MB');
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Attachments
+  // -------------------------------------------------------------------------
+
+  /** Store a file for a reply on this ticket. Only people who may act in Puzzel can upload. */
+  async uploadAttachment(ticketId: string, user: Actor, file: Upload | undefined) {
+    await this.assertMayChange(ticketId, user);
+    let checked: ReturnType<typeof checkUpload>;
+    try {
+      checked = checkUpload(file);
+    } catch (e) {
+      throw new BadRequestException(e instanceof AttachmentError ? e.message : 'Datei ungültig');
+    }
+    const open = await this.prisma.puzzelAttachment.count({
+      where: { ticketId, uploadedByUserId: user.id, actionId: null, data: { not: null } },
+    });
+    if (open >= 20) throw new BadRequestException('Zu viele offene Anhänge für dieses Ticket');
+    const row = await this.prisma.puzzelAttachment.create({
+      data: { ticketId, uploadedByUserId: user.id, ...checked },
+      select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true },
+    });
+    this.log.log(`[Puzzel] Anhang ${row.id} gespeichert (${row.mimeType}, ${row.size} Bytes)`);
+    return row;
+  }
+
+  /** Remove a file that no reply uses (or only a failed one). */
+  async deleteAttachment(id: string, user: Actor) {
+    const row = await this.prisma.puzzelAttachment.findUnique({
+      where: { id },
+      select: { uploadedByUserId: true, action: { select: { status: true } } },
+    });
+    if (!row) throw new NotFoundException('Anhang nicht gefunden');
+    if (row.uploadedByUserId !== user.id && user.role !== 'ADMIN') throw new ForbiddenException('Nur wer den Anhang hochgeladen hat, kann ihn entfernen');
+    if (row.action && HOLDS_ATTACHMENTS.includes(row.action.status)) {
+      throw new BadRequestException('Dieser Anhang gehört zu einer gesendeten oder laufenden Antwort');
+    }
+    await this.prisma.puzzelAttachment.delete({ where: { id } });
+    return { ok: true };
+  }
+
+  /** Content is dropped after 24 h unless a reply is still waiting for it; unused uploads go entirely. */
+  @Interval(60 * 60 * 1000)
+  async cleanupAttachments() {
+    try {
+      const before = new Date(Date.now() - ATTACHMENT_TTL_MS);
+      const removed = await this.prisma.puzzelAttachment.deleteMany({ where: { actionId: null, createdAt: { lt: before } } });
+      const cleared = await this.prisma.puzzelAttachment.updateMany({
+        where: {
+          createdAt: { lt: before },
+          data: { not: null },
+          action: { status: { notIn: [PuzzelActionStatus.QUEUED, PuzzelActionStatus.RUNNING] } },
+        },
+        data: { data: null },
+      });
+      if (removed.count || cleared.count) {
+        this.log.log(`[Puzzel] Anhänge aufgeräumt: ${removed.count} gelöscht, ${cleared.count} Inhalte entfernt`);
+      }
+    } catch (e) {
+      this.log.warn(`[Puzzel] Anhänge konnten nicht aufgeräumt werden: ${safeErrorText(e)}`);
+    }
+  }
+
+  listForTicket(ticketId: string) {
+    return this.prisma.puzzelAction.findMany({
+      where: { ticketId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Worker
+  // -------------------------------------------------------------------------
+
+  private kick() {
+    this.again = true;
+    if (this.draining) return;
+    this.draining = true;
+    void this.drain().finally(() => {
+      this.draining = false;
+    });
+  }
+
+  private async drain() {
+    while (this.again) {
+      this.again = false;
+      for (;;) {
+        const next = await this.prisma.puzzelAction.findFirst({
+          where: { status: PuzzelActionStatus.QUEUED },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (!next) break;
+        const claimed = await this.prisma.puzzelAction.updateMany({
+          where: { id: next.id, status: PuzzelActionStatus.QUEUED },
+          data: { status: PuzzelActionStatus.RUNNING, startedAt: new Date() },
+        });
+        if (!claimed.count) continue;
+        await this.execute(next).catch((e) => this.log.error(`[Puzzel] Aktion ${next.id}: ${safeErrorText(e)}`));
+      }
+    }
+  }
+
+  private async execute(action: PuzzelAction) {
+    const ticket = await this.prisma.puzzelTicket.findUnique({
+      where: { id: action.ticketId },
+      select: { id: true, reference: true },
+    });
+    if (!ticket) {
+      await this.finish(action.id, PuzzelActionStatus.FAILED, null, 'Ticket nicht mehr vorhanden');
+      return;
+    }
+    try {
+      const result = await this.session.run((client) => this.carryOut(client, action, ticket));
+      await this.finish(action.id, PuzzelActionStatus.SUCCEEDED, result, null);
+      await this.applyLocally(action, ticket, result);
+    } catch (e) {
+      const unknown = e instanceof ActionUnknownError;
+      const details = e instanceof ActionFailedError && e.details ? e.details : null;
+      await this.finish(action.id, unknown ? PuzzelActionStatus.UNKNOWN : PuzzelActionStatus.FAILED, details, safeErrorText(e));
+    }
+  }
+
+  private async finish(id: string, status: PuzzelActionStatus, result: ActionResult | null, error: string | null) {
+    await this.prisma.puzzelAction.update({
+      where: { id },
+      data: { status, finishedAt: new Date(), error, ...(result ? { result } : {}) },
+    });
+    // Sent or maybe sent: the files are not needed again. After a clear failure they stay for a retry.
+    if (status === PuzzelActionStatus.SUCCEEDED || status === PuzzelActionStatus.UNKNOWN) {
+      await this.prisma.puzzelAttachment
+        .updateMany({ where: { actionId: id, data: { not: null } }, data: { data: null } })
+        .catch((e) => this.log.warn(`[Puzzel] Aktion ${id}: Anhänge nicht geleert: ${safeErrorText(e)}`));
+    }
+    this.log.log(`[Puzzel] Aktion ${id}: ${status}`);
+  }
+
+  private carryOut(client: PuzzelHttpWriter, action: PuzzelAction, ticket: TicketRef): Promise<ActionResult> {
+    switch (action.type) {
+      case PuzzelActionType.ASSIGN:
+        return this.assign(client, ticket.reference);
+      case PuzzelActionType.STATUS:
+        return this.changeStatus(client, ticket.reference, action.payload as unknown as StatusPayload);
+      case PuzzelActionType.REPLY:
+        return this.reply(client, ticket.reference, action.payload as unknown as ReplyPayload, action);
+      default:
+        throw new ActionFailedError(`Unbekannte Aktion ${String(action.type)}`);
+    }
+  }
+
+  /**
+   * Send one key-form change, then read the ticket page again to see whether
+   * it took effect. The read decides, also after an error on the write.
+   */
+  private async writeAndConfirm(
+    client: PuzzelHttpWriter,
+    ref: string,
+    body: string,
+    applied: (page: Awaited<ReturnType<PuzzelHttpWriter['loadTicketPage']>>) => boolean,
+  ) {
+    let writeError: unknown = null;
+    try {
+      await client.updateTicket(ref, body);
+    } catch (e) {
+      if (writeSurelyNotDone(e)) throw new ActionFailedError(`Puzzel hat die Änderung abgelehnt (${safeErrorText(e)})`);
+      writeError = e;
+    }
+    let after: Awaited<ReturnType<PuzzelHttpWriter['loadTicketPage']>>;
+    try {
+      after = await client.loadTicketPage(ref);
+    } catch (e) {
+      throw new ActionUnknownError(`Änderung gesendet, aber nicht bestätigt (${safeErrorText(writeError ?? e)})`);
+    }
+    if (!applied(after)) {
+      throw writeError
+        ? new ActionFailedError(`Puzzel hat die Änderung nicht übernommen (${safeErrorText(writeError)})`)
+        : new ActionFailedError('Puzzel hat die Änderung nicht übernommen');
+    }
+    return after;
+  }
+
+  private async assign(client: PuzzelHttpWriter, ref: string): Promise<ActionResult> {
+    const { form } = await client.loadTicketPage(ref);
+    const own = form.ownUserId;
+    if (!own) throw new ActionFailedError('Die Puzzel-Benutzer-ID des Kontos wurde nicht gefunden');
+    const assignedName = form.userLabels[own] ?? null;
+    if (form.userId === own) return { puzzelUserId: own, assignedName, already: true };
+    await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { userId: own }), (p) => p.form.userId === own);
+    return { puzzelUserId: own, assignedName };
+  }
+
+  private async changeStatus(client: PuzzelHttpWriter, ref: string, payload: StatusPayload): Promise<ActionResult> {
+    const target = statusName(payload.status);
+    const { form } = await client.loadTicketPage(ref);
+    if (form.status === target) return { status: payload.status, already: true };
+    if (statusChangedMeanwhile(form.status, payload.seenStatus)) {
+      throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${form.status}“). Bitte neu laden.`);
+    }
+    await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { status: target }), (p) => p.form.status === target);
+    return { status: payload.status };
+  }
+
+  private async reply(client: PuzzelHttpWriter, ref: string, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
+    const attachments = await this.attachmentsFor(action.id, payload.attachmentIds ?? []);
+    // One Puzzel account for everyone: the signature names the PrizeBern user who sends.
+    const signer = await this.prisma.user.findUnique({ where: { id: action.requestedByUserId }, select: { name: true } });
+    const signedAs = signer?.name.trim() ?? '';
+    if (!signedAs) throw new ActionFailedError('Kein Name für die Signatur gefunden. Nicht gesendet.');
+    const { form, channelIds } = await client.loadTicketPage(ref);
+    if (statusChangedMeanwhile(form.status, payload.seenStatus)) {
+      throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${form.status}“). Nicht gesendet.`);
+    }
+    const newer = emailsNewerThan(await client.readTimelineEmails(ref), payload.seenEmailId);
+    if (newer.length) {
+      throw new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und die Antwort prüfen.');
+    }
+    if (channelIds.length !== 1) {
+      throw new ActionFailedError(channelIds.length ? 'Puzzel bietet mehrere Antwort-Kanäle an. Nicht gesendet.' : 'Kein Antwort-Kanal gefunden. Nicht gesendet.');
+    }
+
+    // From here on a draft exists in Puzzel.
+    const draft = await client.openReplyDraft(ref, channelIds[0]);
+    if (!sameAddresses(draft.to, payload.to) || !sameAddresses(draft.cc, payload.cc) || draft.bcc.length) {
+      throw new ActionFailedError(
+        `Die Empfänger in Puzzel weichen ab (An: ${draft.to.join(', ') || '–'}; CC: ${draft.cc.join(', ') || '–'}; BCC: ${draft.bcc.join(', ') || '–'}). Nicht gesendet. ${LEFTOVER_DRAFT}`,
+        { recipientMismatch: true, puzzelTo: draft.to, puzzelCc: draft.cc, puzzelBcc: draft.bcc },
+      );
+    }
+    if (attachments.length && !draft.attachUrl) {
+      throw new ActionFailedError(`Der Puzzel-Entwurf bietet keine Anhänge an. Nicht gesendet. ${LEFTOVER_DRAFT}`);
+    }
+    const puzzelAttachmentIds: string[] = [];
+    for (const file of attachments) {
+      try {
+        puzzelAttachmentIds.push(await client.attachToDraft(draft, file));
+      } catch (e) {
+        throw new ActionFailedError(
+          `Anhang „${file.fileName}“ konnte nicht in Puzzel hochgeladen werden (${safeErrorText(e)}). Nicht gesendet. ${LEFTOVER_DRAFT_FILES}`,
+        );
+      }
+    }
+    const leftover = attachments.length ? LEFTOVER_DRAFT_FILES : LEFTOVER_DRAFT;
+    const emailId = draft.sendUrl.split('/').pop() ?? '';
+    const body = buildReplySend(draft, replyTextToHtml(payload.text), statusName(payload.newStatus), signedAs);
+    const done: ActionResult = { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length };
+    try {
+      await client.sendReply(draft, body);
+    } catch (e) {
+      if (writeSurelyNotDone(e)) {
+        throw new ActionFailedError(`Puzzel hat das Senden abgelehnt (${safeErrorText(e)}). Nicht gesendet. ${leftover}`);
+      }
+      const sent = await client
+        .readTimelineEmails(ref)
+        .then((emails) => emails.some((x) => x.emailId === emailId && x.direction === 'outbound'))
+        .catch(() => false);
+      if (sent) return { ...done, confirmedAfterError: true };
+      throw new ActionUnknownError(
+        `Unklar, ob die Antwort gesendet wurde (${safeErrorText(e)}). Bitte in Puzzel prüfen; sie wird nicht automatisch erneut gesendet.`,
+      );
+    }
+    return done;
+  }
+
+  /** The reply's files with content, in the order the user attached them. */
+  private async attachmentsFor(actionId: string, ids: string[]): Promise<AttachmentFile[]> {
+    if (!ids.length) return [];
+    const rows = await this.prisma.puzzelAttachment.findMany({
+      where: { id: { in: ids }, actionId },
+      select: { id: true, fileName: true, mimeType: true, data: true },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const files = ids.map((id) => byId.get(id));
+    if (files.some((f) => !f?.data)) throw new ActionFailedError('Ein Anhang ist nicht mehr verfügbar. Nicht gesendet.');
+    return files.map((f) => ({ id: f!.id, fileName: f!.fileName, mimeType: f!.mimeType, data: Buffer.from(f!.data!) }));
+  }
+
+  /** Mirror a successful action in the Puzzel tables; the next sync confirms it. */
+  private async applyLocally(action: PuzzelAction, ticket: TicketRef, result: ActionResult) {
+    try {
+      if (action.type === PuzzelActionType.ASSIGN) {
+        await this.prisma.puzzelTicket.update({
+          where: { id: ticket.id },
+          data: {
+            assignedPuzzelUserId: Number(result.puzzelUserId) || null,
+            ...(typeof result.assignedName === 'string' ? { assignedName: result.assignedName } : {}),
+          },
+        });
+      } else {
+        const status = appStatusFromName(String(result.status ?? result.newStatus ?? '').toLowerCase());
+        if (status) await this.prisma.puzzelTicket.update({ where: { id: ticket.id }, data: { status } });
+      }
+      if (action.type === PuzzelActionType.REPLY) await this.sync.loadTicketMessages(ticket.id);
+    } catch (e) {
+      this.log.warn(`[Puzzel] Aktion ${action.id}: lokale Aktualisierung fehlgeschlagen: ${safeErrorText(e)}`);
+    }
+  }
+}

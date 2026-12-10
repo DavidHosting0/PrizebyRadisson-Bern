@@ -136,12 +136,12 @@ export class PuzzleService {
           omit: { bodyHtml: true },
         },
         analysis: true,
-        actions: { orderBy: { createdAt: 'desc' }, take: 20 },
       },
     });
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     return {
       ...ticket,
+      actions: await this.listActions(id),
       ticketUrl: `${this.config.baseUrl}/tickets/${encodeURIComponent(ticket.reference)}`,
       /** Puzzel shows newer activity than the stored emails. */
       messagesStale: ticket.messagesFingerprint !== ticket.listFingerprint,
@@ -170,6 +170,21 @@ export class PuzzleService {
     });
     if (!msg) throw new NotFoundException('E-Mail nicht gefunden');
     return { id: msg.id, html: msg.bodyHtml ?? '' };
+  }
+
+  /** The ticket's latest actions, with the name of the app user who asked for each. */
+  async listActions(ticketId: string) {
+    const actions = await this.prisma.puzzelAction.findMany({
+      where: { ticketId },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    const ids = [...new Set(actions.map((a) => a.requestedByUserId))];
+    const users = ids.length
+      ? await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })
+      : [];
+    const names = new Map(users.map((u) => [u.id, u.name]));
+    return actions.map((a) => ({ ...a, requestedByName: names.get(a.requestedByUserId) ?? null }));
   }
 
   listRuns() {

@@ -345,9 +345,12 @@ enum PuzzelSyncRunStatus {
 }
 
 enum PuzzelActionType {
+  /// Assign the ticket to the shared Puzzel account.
   ASSIGN
+  /// Send an email reply; also sets the status chosen for after sending.
   REPLY
-  RESOLVE
+  /// Change the ticket status (open, pending, on hold, resolved).
+  STATUS
 }
 
 enum PuzzelActionStatus {
@@ -355,6 +358,8 @@ enum PuzzelActionStatus {
   RUNNING
   SUCCEEDED
   FAILED
+  /// The outcome is not known (timeout, API restart). A reply in this state is never sent again automatically.
+  UNKNOWN
 }
 
 /// A Puzzel team, one per hotel queue (e.g. "PZ | Billing Bern"). The sync
@@ -411,6 +416,7 @@ model PuzzelTicket {
   messages             PuzzelTicketMessage[]
   analysis             PuzzelTicketAnalysis?
   actions              PuzzelAction[]
+  attachments          PuzzelAttachment[]
 
   @@index([status, lastActivityAt])
   @@index([teamId, status])
@@ -490,15 +496,51 @@ model PuzzelAction {
   requestedByUserId String
   /// Reply text, attachment references, ...
   payload           Json?
+  /// What Puzzel answered (new status, sent email id, its recipients when they did not match, ...). No email text.
+  result            Json?
   /// Stops the same action from being queued twice (e.g. a double click on "send").
   dedupeKey         String?            @unique
   error             String?
   createdAt         DateTime           @default(now())
   startedAt         DateTime?
   finishedAt        DateTime?
+  attachments       PuzzelAttachment[]
 
   @@index([ticketId, createdAt])
   @@index([status])
+}
+
+/// A file attached to a reply in PrizeBern. The content is kept only until the
+/// reply is sent (or for 24 hours when it is not used); name and size stay.
+model PuzzelAttachment {
+  id               String        @id @default(cuid())
+  ticketId         String
+  ticket           PuzzelTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// The reply that uses it.
+  actionId         String?
+  action           PuzzelAction? @relation(fields: [actionId], references: [id], onDelete: SetNull)
+  uploadedByUserId String
+  fileName         String
+  mimeType         String
+  size             Int
+  /// File content; null once it is no longer needed.
+  data             Bytes?
+  createdAt        DateTime      @default(now())
+
+  @@index([ticketId])
+  @@index([actionId])
+  @@index([createdAt])
+}
+
+/// Puzzel settings from the admin page, a single row with id "default".
+model PuzzelSettings {
+  id              String   @id @default("default")
+  /// Kill switch: assign, status changes and replies reach Puzzel only when this is on.
+  actionsEnabled  Boolean  @default(false)
+  /// App users who may assign, change the status and reply.
+  actorUserIds    String[] @default([])
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
 }
 
 /// Puzzel login state, a single row with id "default". The cookies are

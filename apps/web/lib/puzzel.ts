@@ -132,7 +132,68 @@ export type PuzzelMessage = {
   attachmentCount: number;
 };
 
+export type PuzzelActionType = 'ASSIGN' | 'REPLY' | 'STATUS';
+export type PuzzelActionStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN';
+
+/** An assign, status change or reply that PrizeBern carries out in Puzzel. */
+export type PuzzelAction = {
+  id: string;
+  type: PuzzelActionType;
+  status: PuzzelActionStatus;
+  requestedByUserId: string;
+  requestedByName: string | null;
+  payload: Record<string, unknown> | null;
+  result: Record<string, unknown> | null;
+  error: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+};
+
+/** Statuses PrizeBern can set in Puzzel. */
+export const SETTABLE_STATUSES = ['OPEN', 'PENDING', 'ON_HOLD', 'RESOLVED'] as const;
+export type PuzzelSettableStatus = (typeof SETTABLE_STATUSES)[number];
+
+export const isActionBusy = (a: PuzzelAction) => a.status === 'QUEUED' || a.status === 'RUNNING';
+
+/** One key per click, so a double click or a retried request queues the action only once. */
+export function newDedupeKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** A file uploaded for a reply (content stays on the server until the reply is sent). */
+export type PuzzelAttachmentMeta = { id: string; fileName: string; mimeType: string; size: number };
+
+export const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENTS = 5;
+
+export function formatBytes(n: number, locale: string): string {
+  if (n < 1024) return `${n} B`;
+  const kb = n / 1024;
+  if (kb < 1024) return `${Math.round(kb).toLocaleString(locale)} KB`;
+  return `${(kb / 1024).toLocaleString(locale, { maximumFractionDigits: 1 })} MB`;
+}
+
+/** The reply text speaks of an attachment (de, en, fr, it, es, pt). Only for a hint. */
+export function mentionsAttachment(text: string): boolean {
+  return /\b(anhang|angehängt|beigefügt|beiliegend|attach\w*|enclosed|pièce jointe|ci-joint|allegat\w*|adjunt\w*|anexo|em anexo)\b/i.test(text);
+}
+
+export type PuzzelActionSettings = {
+  actionsEnabled: boolean;
+  actorUserIds: string[];
+  users: { id: string; name: string; role: string }[];
+};
+
 export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count'> & {
+  actions: PuzzelAction[];
+  /** signatureName: the name Puzzel replies from this user are signed with. */
+  permissions: { enabled: boolean; canAct: boolean; signatureName: string };
+  assignedPuzzelUserId: number | null;
   messagesComplete: boolean;
   messagesStale: boolean;
   ticketUrl: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -10,6 +10,7 @@ import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import {
   apiErrorText,
   formatDateTimeShort,
+  type PuzzelActionSettings,
   type PuzzelLoginMeta,
   type PuzzelOverview,
   type PuzzelSessionState,
@@ -47,7 +48,7 @@ export default function AdminPuzzelPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
         title="Puzzel"
-        description="Anbindung an Puzzel Case Management: Zugang, Teams und Synchronisation."
+        description="Anbindung an Puzzel Case Management: Zugang, Teams, Synchronisation und Aktionen."
         actions={
           <>
             <button type="button" className={CHROME_BTN} disabled={syncing || !overview} onClick={() => syncMut.mutate()}>
@@ -71,6 +72,7 @@ export default function AdminPuzzelPage() {
             <>
               <ConnectionSection overview={overview} />
               <TeamsSection teams={overview.teams} />
+              <ActionsSection />
               <SyncSection overview={overview} runs={runsQuery.data ?? []} loading={runsQuery.isLoading} />
             </>
           )}
@@ -289,6 +291,138 @@ function TeamsSection({ teams }: { teams: PuzzelTeam[] }) {
       )}
       {teamMut.isError && (
         <p className="mt-2 text-xs text-[#E08A8A]">{apiErrorText(teamMut.error, 'Änderung fehlgeschlagen.')}</p>
+      )}
+    </SettingsRow>
+  );
+}
+
+const ROLE_LABEL: Record<string, string> = {
+  ADMIN: 'Admin',
+  RECEPTION: 'Rezeption',
+  SUPERVISOR: 'Supervisor',
+  HOUSEKEEPER: 'Housekeeping',
+  TECHNICIAN: 'Technik',
+  KITCHEN: 'Küche',
+};
+
+function ActionsSection() {
+  const queryClient = useQueryClient();
+  const settingsQuery = useQuery({
+    queryKey: ['puzzle', 'action-settings'],
+    queryFn: () => api<PuzzelActionSettings>('/puzzle/action-settings'),
+  });
+  const settings = settingsQuery.data;
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [filter, setFilter] = useState('');
+  useEffect(() => {
+    if (settings) setSelected(new Set(settings.actorUserIds));
+  }, [settings]);
+
+  const saveMut = useMutation({
+    mutationFn: (body: { actionsEnabled?: boolean; actorUserIds?: string[] }) =>
+      api<PuzzelActionSettings>('/puzzle/action-settings', { method: 'PATCH', body: JSON.stringify(body) }),
+    onSuccess: (next) => queryClient.setQueryData(['puzzle', 'action-settings'], next),
+  });
+
+  const users = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return (settings?.users ?? []).filter((u) => !q || u.name.toLowerCase().includes(q));
+  }, [settings, filter]);
+  const dirty =
+    !!settings &&
+    (selected.size !== settings.actorUserIds.length || settings.actorUserIds.some((id) => !selected.has(id)));
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <SettingsRow
+      title="Aktionen"
+      hint="Übernehmen, Status ändern und Antworten direkt aus PrizeBern. Alles läuft über das gemeinsame Puzzel-Konto oben; PrizeBern merkt sich, wer geklickt hat."
+    >
+      {settingsQuery.isError ? (
+        <p className="text-[#E08A8A]">{apiErrorText(settingsQuery.error, 'Laden fehlgeschlagen.')}</p>
+      ) : !settings ? (
+        <p className="text-sidebar-muted">Lädt …</p>
+      ) : (
+        <>
+          <label className="inline-flex cursor-pointer items-center gap-2.5 py-1">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-[#3B6FA0]"
+              checked={settings.actionsEnabled}
+              disabled={saveMut.isPending}
+              onChange={(e) => saveMut.mutate({ actionsEnabled: e.target.checked })}
+            />
+            <span className="text-slate-100">Aktionen in Puzzel erlauben</span>
+          </label>
+          <p className="mt-1 text-xs text-sidebar-muted">
+            {settings.actionsEnabled ? (
+              <>
+                <Dot color="bg-success" />
+                eingeschaltet: Berechtigte können Tickets in Puzzel ändern und Antworten senden.
+              </>
+            ) : (
+              <>
+                <Dot color="bg-sidebar-muted" />
+                ausgeschaltet: PrizeBern verändert in Puzzel nichts.
+              </>
+            )}
+          </p>
+
+          <h3 className="mb-1 mt-5 text-xs text-sidebar-muted">Darf in Puzzel handeln</h3>
+          <p className="mb-2 text-xs text-sidebar-muted">Admins dürfen immer. Alle anderen nur, wenn sie hier angehakt sind.</p>
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Name suchen"
+            className={clsx(APP_DARK_INPUT, 'mb-2 w-full max-w-xs py-1.5')}
+          />
+          <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-lg border border-sidebar-border px-3 py-2">
+            {users.length === 0 && <li className="py-1 text-sidebar-muted">Keine Treffer.</li>}
+            {users.map((u) => {
+              const admin = u.role === 'ADMIN';
+              return (
+                <li key={u.id}>
+                  <label className={clsx('inline-flex items-center gap-2.5 py-1', admin ? 'cursor-default' : 'cursor-pointer')}>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[#3B6FA0]"
+                      checked={admin || selected.has(u.id)}
+                      disabled={admin || saveMut.isPending}
+                      onChange={() => toggle(u.id)}
+                    />
+                    <span className="text-slate-100">{u.name}</span>
+                    <span className="text-xs text-sidebar-muted">{ROLE_LABEL[u.role] ?? u.role}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={PRIMARY_BTN}
+              disabled={!dirty || saveMut.isPending}
+              onClick={() => saveMut.mutate({ actorUserIds: [...selected] })}
+            >
+              {saveMut.isPending ? 'Speichert …' : 'Berechtigte speichern'}
+            </button>
+            {dirty && (
+              <button type="button" className={BTN} onClick={() => setSelected(new Set(settings.actorUserIds))}>
+                Verwerfen
+              </button>
+            )}
+            {saveMut.isError && (
+              <span className="text-xs text-[#E08A8A]">{apiErrorText(saveMut.error, 'Speichern fehlgeschlagen.')}</span>
+            )}
+          </div>
+        </>
       )}
     </SettingsRow>
   );
