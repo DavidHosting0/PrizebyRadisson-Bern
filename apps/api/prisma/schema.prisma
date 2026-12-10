@@ -301,15 +301,6 @@ enum ArrivalCheckBernTicketStatus {
   FAILED
 }
 
-/// PrizeBern / Rezeption: Kategorisierung der Puzzel-Tickets (KI).
-enum PuzzelTicketPrizeCategory {
-  SPAM
-  RECHNUNG_ANGEFRAGT
-  RECHNUNGSKORREKTUR
-  MEHRERE_RECHNUNGSANFRAGEN
-  SONSTIGES
-}
-
 model HotelSettings {
   id        String   @id @default(cuid())
   name      String   @default("Prize by Radisson Bern")
@@ -318,69 +309,210 @@ model HotelSettings {
   updatedAt DateTime @updatedAt
 }
 
-/// Rows scraped from CM Puzzel (Radisson-hosted) ticket overview; rebuilt on each successful sync.
+// ---------------------------------------------------------------------------
+// Puzzel ticketing (Radisson's Puzzel Case Management), see docs/PUZZEL-API.md
+// ---------------------------------------------------------------------------
+
+/// Ticket status as Puzzel shows it.
+enum PuzzelTicketStatus {
+  OPEN
+  PENDING
+  ON_HOLD
+  RESOLVED
+  CLOSED
+  ERROR
+  UNKNOWN
+}
+
+enum PuzzelMessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+/// PrizeBern category the AI gives a ticket.
+enum PuzzelTicketCategory {
+  SPAM
+  RECHNUNG_ANGEFRAGT
+  RECHNUNGSKORREKTUR
+  MEHRERE_RECHNUNGSANFRAGEN
+  SONSTIGES
+}
+
+enum PuzzelSyncRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum PuzzelActionType {
+  ASSIGN
+  REPLY
+  RESOLVE
+}
+
+enum PuzzelActionStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// A Puzzel team, one per hotel queue (e.g. "PZ | Billing Bern"). The sync
+/// finds the teams; an admin chooses which ones are synced.
+model PuzzelTeam {
+  id          String         @id @default(cuid())
+  /// Team id in Puzzel.
+  puzzelId    Int            @unique
+  name        String
+  syncEnabled Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  tickets     PuzzelTicket[]
+}
+
+/// A ticket from Puzzel's ticket list.
 model PuzzelTicket {
-  id          String   @id @default(cuid())
-  /// Stable dedup key — prefer ticket href path hash, else deterministic fallback.
-  externalKey String   @unique
-  subject     String
-  reference   String?
-  status      String?
-  /// Relative or absolute link to ticket details in Puzzel (if scraped).
-  detailHref  String?
-  /// Full visible row text (fallback search / auditing).
-  rowSummary  String
-  metadata    Json?
-  scrapedAt   DateTime @default(now())
-  messages    PuzzelTicketMessage[]
-  analysis    PuzzelTicketAnalysis?
+  id                   String                @id @default(cuid())
+  /// Internal Puzzel id.
+  puzzelId             Int                   @unique
+  /// Ticket number shown in Puzzel and used in its URLs (/tickets/{reference}).
+  reference            String                @unique
+  subject              String
+  status               PuzzelTicketStatus
+  priority             String?
+  teamId               String?
+  team                 PuzzelTeam?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  channel              String?
+  /// Sender as shown in the list.
+  fromText             String?
+  assignedPuzzelUserId Int?
+  assignedName         String?
+  tags                 String[]
+  unread               Boolean               @default(false)
+  slaOverdue           Boolean               @default(false)
+  respondBy            DateTime?
+  resolveBy            DateTime?
+  openedAt             DateTime?
+  lastActivityAt       DateTime?
+  lastInboundAt        DateTime?
+  /// List fields not modelled above (Puzzel categories, organisation, ...).
+  extra                Json?
+  /// Hash of the list fields; changes when Puzzel shows new activity.
+  listFingerprint      String
+  /// listFingerprint when the messages were last loaded. Differs: reload.
+  messagesFingerprint  String?
+  messagesLoadedAt     DateTime?
+  /// False when Puzzel has older timeline pages that were not loaded.
+  messagesComplete     Boolean               @default(true)
+  /// Last time a sync saw this ticket in Puzzel.
+  lastSeenAt           DateTime
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  messages             PuzzelTicketMessage[]
+  analysis             PuzzelTicketAnalysis?
+  actions              PuzzelAction[]
 
-  @@index([scrapedAt])
+  @@index([status, lastActivityAt])
+  @@index([teamId, status])
 }
 
-/// Individual timeline email/message rows scraped from a Puzzel ticket detail page.
+/// One email of a ticket.
 model PuzzelTicketMessage {
-  id          String       @id @default(cuid())
-  ticketId    String
-  ticket      PuzzelTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  externalKey String       @unique
-  sentAtText  String?
-  fromText    String?
-  toText      String?
-  direction   String?
-  bodyText    String
-  bodyHtml    String?
-  metadata    Json?
-  scrapedAt   DateTime     @default(now())
+  id              String                 @id @default(cuid())
+  ticketId        String
+  ticket          PuzzelTicket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// Email id in Puzzel (/emails/{id}).
+  puzzelEmailId   Int                    @unique
+  direction       PuzzelMessageDirection
+  sentAt          DateTime?
+  /// Time exactly as Puzzel shows it, kept in case parsing fails.
+  sentAtText      String?
+  subject         String?
+  fromName        String?
+  fromAddress     String?
+  toText          String?
+  ccText          String?
+  bodyText        String
+  bodyHtml        String?
+  attachmentCount Int                    @default(0)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
 
-  @@index([ticketId])
-  @@index([scrapedAt])
+  @@index([ticketId, sentAt])
 }
 
-/// AI-generated summary of a Puzzel ticket: detected request type and extracted booking details.
-/// One row per ticket; rebuilt automatically when the underlying messages change.
+/// AI analysis of a ticket. Made again when the ticket's messages change.
 model PuzzelTicketAnalysis {
-  id                  String       @id @default(cuid())
-  ticketId            String       @unique
-  ticket              PuzzelTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  /// SHA-256 of externalKey + message contents (see `fingerprintMessages`). When new mail arrives or the hash algorithm version bumps, we re-run the AI.
-  messagesFingerprint String
-  /// 'invoice_correction' | 'invoice_resend' | 'invoice_other' | 'unknown'
-  requestType         String
-  /// Reception routing category (PrizeBern UI).
-  prizeCategory       PuzzelTicketPrizeCategory @default(SONSTIGES)
-  /// Short German one-liner that the receptionist sees first.
-  summary             String
-  /// { reservationNumber, roomNumber, checkInDate, checkOutDate, guestName, invoiceNumber, otherDetails }
-  bookingDetails      Json
-  /// Verbose AI rationale + raw extracted fields (for debugging).
-  details             Json
-  /// AI model identifier used for this analysis (e.g. "gpt-4o-mini").
-  model               String
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  id             String               @id @default(cuid())
+  ticketId       String               @unique
+  ticket         PuzzelTicket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// Hash of the messages this analysis was made from.
+  messagesHash   String
+  category       PuzzelTicketCategory
+  /// Short German summary for reception.
+  summary        String
+  /// Draft reply to the guest. Staff check it before sending.
+  suggestedReply String?
+  /// Extracted details (guest, reservation, dates, invoice, company address, urgency, ...).
+  details        Json
+  model          String
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+}
 
-  @@index([ticketId])
+/// One sync run against Puzzel: history and current status.
+model PuzzelSyncRun {
+  id                String              @id @default(cuid())
+  status            PuzzelSyncRunStatus @default(RUNNING)
+  /// "schedule" or "manual"
+  trigger           String
+  /// App user who started a manual run. No relation, so the User model stays unchanged.
+  triggeredByUserId String?
+  startedAt         DateTime            @default(now())
+  finishedAt        DateTime?
+  ticketsSeen       Int                 @default(0)
+  ticketsUpdated    Int                 @default(0)
+  messagesLoaded    Int                 @default(0)
+  error             String?
+
+  @@index([startedAt])
+}
+
+/// A change in Puzzel requested from PrizeBern (assign, reply, resolve).
+/// A job queue runs them one at a time.
+model PuzzelAction {
+  id                String             @id @default(cuid())
+  ticketId          String
+  ticket            PuzzelTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  type              PuzzelActionType
+  status            PuzzelActionStatus @default(QUEUED)
+  /// App user who asked for it. No relation, so the User model stays unchanged.
+  requestedByUserId String
+  /// Reply text, attachment references, ...
+  payload           Json?
+  /// Stops the same action from being queued twice (e.g. a double click on "send").
+  dedupeKey         String?            @unique
+  error             String?
+  createdAt         DateTime           @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+
+  @@index([ticketId, createdAt])
+  @@index([status])
+}
+
+/// Puzzel login state, a single row with id "default". The cookies are
+/// encrypted with SecretCipherService.
+model PuzzelSession {
+  id                String    @id @default("default")
+  cookiesEnc        String?
+  savedAt           DateTime?
+  lastLoginAt       DateTime?
+  /// Failed logins in a row. Logins pause when this gets too high, so the account is not locked.
+  failedLogins      Int       @default(0)
+  lastLoginError    String?
+  loginBlockedUntil DateTime?
+  updatedAt         DateTime  @updatedAt
 }
 
 model User {
