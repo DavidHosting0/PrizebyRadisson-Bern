@@ -1,0 +1,168 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
+import { PuzzelAiService } from './puzzel-ai.service';
+import { PuzzelSessionService } from './puzzel-session.service';
+import { PuzzelSyncService } from './puzzel-sync.service';
+import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, readPuzzelConfig } from './puzzel-sync-logic';
+
+export type PuzzelTicketBucket = 'active' | 'closed' | 'other' | 'all';
+
+export type PuzzelTicketListQuery = {
+  bucket?: PuzzelTicketBucket;
+  teamId?: string;
+  category?: string;
+  q?: string;
+};
+
+const BUCKET_STATUSES: Record<Exclude<PuzzelTicketBucket, 'all'>, PuzzelTicketStatus[]> = {
+  active: ACTIVE_TICKET_STATUSES,
+  closed: CLOSED_TICKET_STATUSES,
+  other: [PuzzelTicketStatus.ERROR, PuzzelTicketStatus.UNKNOWN],
+};
+
+const LIST_LIMIT = 500;
+
+/** Read side for the Puzzel pages: tickets, details, status. */
+@Injectable()
+export class PuzzleService {
+  private readonly config = readPuzzelConfig();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: SettingsService,
+    private readonly session: PuzzelSessionService,
+    private readonly sync: PuzzelSyncService,
+    private readonly ai: PuzzelAiService,
+  ) {}
+
+  async overview() {
+    const [teams, lastRuns, counts, loginMeta, sessionState, aiConfigured] = await Promise.all([
+      this.prisma.puzzelTeam.findMany({ orderBy: { name: 'asc' } }),
+      this.prisma.puzzelSyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 1 }),
+      this.prisma.puzzelTicket.groupBy({
+        by: ['status'],
+        where: { team: { syncEnabled: true } },
+        _count: { _all: true },
+      }),
+      this.settings.getPuzzelLoginMeta(),
+      this.session.getState(),
+      this.ai.isConfigured(),
+    ]);
+    const byStatus = Object.fromEntries(counts.map((c) => [c.status, c._count._all])) as Record<string, number>;
+    const sum = (statuses: PuzzelTicketStatus[]) => statuses.reduce((n, s) => n + (byStatus[s] ?? 0), 0);
+    return {
+      teams: teams.map((t) => ({ id: t.id, puzzelId: t.puzzelId, name: t.name, syncEnabled: t.syncEnabled })),
+      counts: {
+        active: sum(BUCKET_STATUSES.active),
+        closed: sum(BUCKET_STATUSES.closed),
+        other: sum(BUCKET_STATUSES.other),
+      },
+      lastRun: lastRuns[0] ?? null,
+      syncRunning: this.sync.isRunning,
+      login: loginMeta,
+      session: sessionState,
+      aiConfigured,
+      settings: {
+        autoSync: this.config.autoSync,
+        timeZone: this.config.timeZone,
+        closedDays: this.config.closedDays,
+      },
+    };
+  }
+
+  async listTickets(query: PuzzelTicketListQuery) {
+    const where: Prisma.PuzzelTicketWhereInput = query.teamId
+      ? { teamId: query.teamId }
+      : { team: { syncEnabled: true } };
+    const bucket = query.bucket ?? 'active';
+    if (bucket !== 'all') where.status = { in: BUCKET_STATUSES[bucket] ?? BUCKET_STATUSES.active };
+    if (query.category && (Object.values(PuzzelTicketCategory) as string[]).includes(query.category)) {
+      where.analysis = { category: query.category as PuzzelTicketCategory };
+    }
+    const q = query.q?.trim();
+    if (q) {
+      where.OR = [
+        { reference: { contains: q } },
+        { subject: { contains: q, mode: 'insensitive' } },
+        { fromText: { contains: q, mode: 'insensitive' } },
+        { assignedName: { contains: q, mode: 'insensitive' } },
+        { messages: { some: { bodyText: { contains: q, mode: 'insensitive' } } } },
+      ];
+    }
+    return this.prisma.puzzelTicket.findMany({
+      where,
+      orderBy: [{ lastActivityAt: { sort: 'desc', nulls: 'last' } }, { reference: 'desc' }],
+      take: LIST_LIMIT,
+      select: {
+        id: true,
+        reference: true,
+        subject: true,
+        status: true,
+        priority: true,
+        channel: true,
+        fromText: true,
+        assignedName: true,
+        tags: true,
+        unread: true,
+        slaOverdue: true,
+        respondBy: true,
+        resolveBy: true,
+        openedAt: true,
+        lastActivityAt: true,
+        lastInboundAt: true,
+        messagesLoadedAt: true,
+        team: { select: { id: true, name: true } },
+        analysis: { select: { category: true, summary: true, details: true, updatedAt: true } },
+        _count: { select: { messages: true } },
+      },
+    });
+  }
+
+  async getTicket(id: string) {
+    const ticket = await this.prisma.puzzelTicket.findUnique({
+      where: { id },
+      include: {
+        team: { select: { id: true, name: true } },
+        messages: {
+          orderBy: { puzzelEmailId: 'asc' },
+          omit: { bodyHtml: true },
+        },
+        analysis: true,
+        actions: { orderBy: { createdAt: 'desc' }, take: 20 },
+      },
+    });
+    if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    return {
+      ...ticket,
+      ticketUrl: `${this.config.baseUrl}/tickets/${encodeURIComponent(ticket.reference)}`,
+      /** Puzzel shows newer activity than the stored emails. */
+      messagesStale: ticket.messagesFingerprint !== ticket.listFingerprint,
+    };
+  }
+
+  /** Reload the emails of one ticket from Puzzel (read-only). */
+  async refreshTicket(id: string) {
+    const exists = await this.prisma.puzzelTicket.count({ where: { id } });
+    if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    await this.sync.loadTicketMessages(id);
+    return this.getTicket(id);
+  }
+
+  async analyzeTicket(id: string) {
+    const exists = await this.prisma.puzzelTicket.count({ where: { id } });
+    if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    return this.sync.analyzeTicket(id);
+  }
+
+  listRuns() {
+    return this.prisma.puzzelSyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 20 });
+  }
+
+  async setTeamSync(id: string, syncEnabled: boolean) {
+    const team = await this.prisma.puzzelTeam.findUnique({ where: { id } });
+    if (!team) throw new NotFoundException('Puzzel-Team nicht gefunden');
+    return this.prisma.puzzelTeam.update({ where: { id }, data: { syncEnabled } });
+  }
+}

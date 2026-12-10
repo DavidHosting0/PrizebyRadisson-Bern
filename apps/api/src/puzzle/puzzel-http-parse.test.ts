@@ -6,17 +6,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { htmlToText, parseHtml, cleanText, findFirst, byTag } from './puzzel-html';
 import {
-  buildListSearch,
   buildTableRequest,
+  buildTableSearch,
   encodeForm,
-  listRowToScrapedRow,
+  listRowFingerprint,
   parseActivityResponse,
   parseEmailBody,
   parseListRow,
   parseTableResponse,
   parseTicketsPage,
   parseTimeline,
-  timelineEmailToMessage,
+  PUZZEL_ACTIVE_STATUS_NAMES,
+  PUZZEL_CLOSED_STATUS_NAMES,
+  statusIdsFor,
 } from './puzzel-http-parse';
 
 const TICKETS_PAGE = `<!DOCTYPE html><html><head>
@@ -131,18 +133,18 @@ test('parseTicketsPage reads csrf token, stored search, options and saved search
   assert.deepEqual(state.savedSearches.map((s) => s.name), ['My Allocated Tickets', "My Team's Tickets"]);
 });
 
-test('buildListSearch maps team and status names to ids', () => {
+test('statusIdsFor and buildTableSearch use the ids from the ticket page', () => {
   const state = parseTicketsPage(TICKETS_PAGE);
-  const r = buildListSearch(state, { teamName: 'PZ | Billing Bern', statusName: 'Open' });
-  assert.deepEqual(r.teamIds, ['8249']);
-  assert.deepEqual(r.statusIds, ['0']);
-  const several = buildListSearch(state, { teamName: 'Billing Bern, Hamburg-City', statusName: '' });
-  assert.deepEqual(several.teamIds, ['8249', '8255']);
-  assert.deepEqual(several.statusIds, ['0', '1', '6']);
-  const viaSaved = buildListSearch(state, { savedSearchName: "My Team's Tickets", teamName: '' });
-  assert.deepEqual(viaSaved.teamIds, ['2154', '8249']);
-  assert.throws(() => buildListSearch(state, { teamName: 'Billing Paris' }), /nicht gefunden/);
-  assert.throws(() => buildListSearch(state, { teamName: '' }), /Kein Puzzel-Team/);
+  assert.deepEqual(statusIdsFor(state, PUZZEL_ACTIVE_STATUS_NAMES), ['0', '1', '6']);
+  assert.deepEqual(statusIdsFor(state, PUZZEL_CLOSED_STATUS_NAMES), ['2', '3']);
+  assert.throws(() => statusIdsFor(state, ['Archived']), /nicht gefunden/);
+  const search = buildTableSearch({ teamIds: ['8249'], statusIds: ['2', '3'], q: '2900001' }, new Date('2026-12-10T12:00:00Z'));
+  assert.deepEqual(search.team_id, ['8249']);
+  assert.deepEqual(search.status_id, ['2', '3']);
+  assert.equal(search.q, '2900001');
+  assert.equal(search.date_range, 'All Time');
+  assert.ok(Number(search.end_time) > Date.parse('2027-12-01') / 1000);
+  assert.deepEqual(buildTableSearch({ teamIds: [], statusIds: ['0'] }).team_id, []);
 });
 
 test('encodeForm uses Rails bracket keys and sends empty arrays as one empty value', () => {
@@ -152,6 +154,10 @@ test('encodeForm uses Rails bracket keys and sends empty arrays as one empty val
     'draw=1&search[team_id][]=8249&search[user_id][]=&search[q]=a b&search[nested][x]=1',
   );
   assert.match(decodeURIComponent(buildTableRequest({ team_id: ['1'] }, 2, 100, 7)), /^draw=7&order_dir=desc&order_key=respond_by&page=2&per_page=100&/);
+  assert.match(
+    decodeURIComponent(buildTableRequest({}, 1, 50, 8, { key: 'last_activity', dir: 'desc' })),
+    /^draw=8&order_dir=desc&order_key=last_activity&page=1&per_page=50/,
+  );
 });
 
 test('parseTableResponse rejects unexpected payloads', () => {
@@ -179,20 +185,12 @@ test('parseListRow reads text, exact timestamps, assignee and flags', () => {
   assert.equal(parseListRow({ ...LIST_ROW, ticket_ref: '', ticket_ref_link: '', subject: 'x' }), null);
 });
 
-test('listRowToScrapedRow keeps the ticket key format and fills metadata', () => {
-  const scraped = listRowToScrapedRow(parseListRow(LIST_ROW)!, 'https://tenant.example.com/');
-  assert.equal(scraped.externalKey, 'href:/tickets/2900001');
-  assert.equal(scraped.detailHref, 'https://tenant.example.com/tickets/2900001');
-  assert.equal(scraped.status, 'ON HOLD');
-  const meta = scraped.metadata as Record<string, unknown>;
-  assert.equal(meta.team, 'PZ | Billing Bern');
-  assert.equal(meta.lastActivity, 'December 10, 2026 17:05');
-  assert.equal(typeof meta.syncFingerprint, 'string');
-  const changed = listRowToScrapedRow(
-    parseListRow({ ...LIST_ROW, last_activity: '<span title="December 11, 2026 08:00">now</span>' })!,
-    'https://tenant.example.com',
-  );
-  assert.notEqual((changed.metadata as Record<string, unknown>).syncFingerprint, meta.syncFingerprint);
+test('listRowFingerprint changes with new activity but not with the subject', () => {
+  const row = parseListRow(LIST_ROW)!;
+  const same = parseListRow({ ...LIST_ROW, subject: '<a href="/tickets/2900001">Other subject</a>' })!;
+  const newer = parseListRow({ ...LIST_ROW, last_activity: '<span title="December 11, 2026 08:00">now</span>' })!;
+  assert.equal(listRowFingerprint(row), listRowFingerprint(same));
+  assert.notEqual(listRowFingerprint(row), listRowFingerprint(newer));
 });
 
 test('parseTimeline returns emails oldest first with direction and addresses', () => {
@@ -214,15 +212,4 @@ test('parseTimeline returns emails oldest first with direction and addresses', (
   assert.deepEqual(inn.cc, ['a@example.net', 'b@example.net']);
   assert.equal(parseActivityResponse({ timeline: '', last_page: false }).lastPage, false);
   assert.throws(() => parseActivityResponse({}), /kein timeline-HTML/);
-});
-
-test('timelineEmailToMessage builds the stored message shape', () => {
-  const t = parseTimeline(TIMELINE);
-  const msg = timelineEmailToMessage(t.emails[0], { text: 'Hello', html: '<p>Hello</p>' }, 0);
-  assert.equal(msg.externalKey, 'email:253000001');
-  assert.equal(msg.fromText, 'Billing Team by Test Agent <billing@example.org>');
-  assert.equal(msg.toText, 'guest@example.com');
-  assert.equal(msg.direction, 'outbound');
-  const inbound = timelineEmailToMessage(t.emails[1], { text: 'Hi', html: null }, 1);
-  assert.equal(inbound.fromText, 'guest@example.com');
 });

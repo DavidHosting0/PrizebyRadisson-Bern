@@ -1,0 +1,434 @@
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { PuzzelSyncRunStatus, PuzzelTicketStatus, type PuzzelSyncRun, type PuzzelTeam } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { SettingsService } from '../settings/settings.service';
+import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
+import type { PuzzelHttpReader } from './puzzel-http-client';
+import {
+  PUZZEL_ACTIVE_STATUS_NAMES,
+  PUZZEL_CLOSED_STATUS_NAMES,
+  statusIdsFor,
+  type PuzzelListRow,
+  type PuzzelOption,
+} from './puzzel-http-parse';
+import {
+  PuzzelCredentialsMissingError,
+  PuzzelLoginPausedError,
+  PuzzelSessionService,
+} from './puzzel-session.service';
+import {
+  ACTIVE_TICKET_STATUSES,
+  messageDataFromEmail,
+  messagesHash,
+  parsePuzzelTime,
+  readPuzzelConfig,
+  safeErrorText,
+  ticketDataFromRow,
+} from './puzzel-sync-logic';
+
+type TeamLists = { team: PuzzelTeam; active: PuzzelListRow[]; closed: PuzzelListRow[] };
+
+type CollectedLists = {
+  teams: PuzzelTeam[];
+  perTeam: TeamLists[];
+  /** Tickets shown as active here but missing from the lists: their current row, or null if not found. */
+  lookups: Map<string, PuzzelListRow | null>;
+  warnings: string[];
+};
+
+/** Tickets looked up one by one per run when they vanished from the lists. */
+const MAX_LOOKUPS = 50;
+
+const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+function isSessionProblem(e: unknown): boolean {
+  return e instanceof PuzzelLoginPausedError || e instanceof PuzzelCredentialsMissingError;
+}
+
+/**
+ * Pulls tickets and emails from Puzzel into the Puzzel tables and keeps the
+ * AI analyses current. Only reads from Puzzel (the list query is a POST that
+ * Puzzel stores as the account's search; it is restored afterwards).
+ */
+@Injectable()
+export class PuzzelSyncService implements OnModuleInit {
+  private readonly log = new Logger(PuzzelSyncService.name);
+  private readonly config = readPuzzelConfig();
+  private running: { runId: string; promise: Promise<void> } | null = null;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly session: PuzzelSessionService,
+    private readonly ai: PuzzelAiService,
+    private readonly settings: SettingsService,
+  ) {}
+
+  /** A run still marked RUNNING after a restart can never finish. */
+  async onModuleInit() {
+    try {
+      await this.prisma.puzzelSyncRun.updateMany({
+        where: { status: PuzzelSyncRunStatus.RUNNING },
+        data: {
+          status: PuzzelSyncRunStatus.FAILED,
+          finishedAt: new Date(),
+          error: 'Abgebrochen: Die API wurde neu gestartet.',
+        },
+      });
+    } catch (e) {
+      this.log.warn(`[Puzzel] Alte Sync-Läufe konnten nicht geschlossen werden: ${safeErrorText(e)}`);
+    }
+  }
+
+  get isRunning(): boolean {
+    return this.running !== null;
+  }
+
+  /** Start a sync in the background. Returns the running one if a sync is already in progress. */
+  async startSync(
+    trigger: 'schedule' | 'manual',
+    userId?: string,
+  ): Promise<{ run: PuzzelSyncRun; alreadyRunning: boolean }> {
+    if (this.running) {
+      const run = await this.prisma.puzzelSyncRun.findUniqueOrThrow({ where: { id: this.running.runId } });
+      return { run, alreadyRunning: true };
+    }
+    const run = await this.prisma.puzzelSyncRun.create({
+      data: { trigger, triggeredByUserId: userId ?? null },
+    });
+    const promise = this.execute(run.id).finally(() => {
+      this.running = null;
+    });
+    this.running = { runId: run.id, promise };
+    return { run, alreadyRunning: false };
+  }
+
+  /** Cron entry: only with stored credentials, auto sync on, and no login pause without a session. */
+  async runScheduled() {
+    if (!this.config.autoSync || this.running) return;
+    const meta = await this.settings.getPuzzelLoginMeta();
+    if (!meta.email || !meta.hasPassword) return;
+    const state = await this.session.getState();
+    if (state.loginPausedUntil && !state.hasSession) return;
+    await this.startSync('schedule');
+  }
+
+  private async execute(runId: string) {
+    const now = new Date();
+    const warnings: string[] = [];
+    let ticketsSeen = 0;
+    let ticketsUpdated = 0;
+    let messagesLoaded = 0;
+    try {
+      const collected = await this.session.run((reader) => this.readLists(reader, now));
+      warnings.push(...collected.warnings);
+      ({ ticketsSeen, ticketsUpdated } = await this.saveLists(collected, now));
+      await this.prisma.puzzelSyncRun.update({ where: { id: runId }, data: { ticketsSeen, ticketsUpdated } });
+
+      messagesLoaded = await this.loadChangedMessages(warnings);
+      await this.analyzeChangedTickets(warnings);
+
+      await this.prisma.puzzelSyncRun.update({
+        where: { id: runId },
+        data: {
+          status: PuzzelSyncRunStatus.SUCCEEDED,
+          finishedAt: new Date(),
+          ticketsSeen,
+          ticketsUpdated,
+          messagesLoaded,
+          error: warnings.length ? `Hinweise: ${warnings.join(' | ')}`.slice(0, 2000) : null,
+        },
+      });
+      this.log.log(
+        `[Puzzel] Sync fertig: ${ticketsSeen} Tickets gelesen, ${ticketsUpdated} neu oder geändert, ${messagesLoaded} E-Mails geladen`,
+      );
+    } catch (e) {
+      this.log.warn(`[Puzzel] Sync fehlgeschlagen: ${safeErrorText(e)}`);
+      await this.prisma.puzzelSyncRun
+        .update({
+          where: { id: runId },
+          data: {
+            status: PuzzelSyncRunStatus.FAILED,
+            finishedAt: new Date(),
+            ticketsSeen,
+            ticketsUpdated,
+            messagesLoaded,
+            error: safeErrorText(e, 1000),
+          },
+        })
+        .catch(() => undefined);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Lists
+  // -------------------------------------------------------------------------
+
+  private readLists(reader: PuzzelHttpReader, now: Date): Promise<CollectedLists> {
+    return reader.listSession(async ({ page, query }) => {
+      const warnings: string[] = [];
+      const teams = await this.upsertTeams(page.teams);
+      const enabled = teams.filter((t) => t.syncEnabled);
+      if (!enabled.length) warnings.push('Kein Puzzel-Team für den Sync eingeschaltet (Admin → Puzzle).');
+      const activeIds = statusIdsFor(page, PUZZEL_ACTIVE_STATUS_NAMES);
+      const closedIds = statusIdsFor(page, PUZZEL_CLOSED_STATUS_NAMES);
+      const cutoff = new Date(now.getTime() - this.config.closedDays * 24 * 3600_000);
+      const isOld = (row: PuzzelListRow) => {
+        const t = parsePuzzelTime(row.lastActivity, this.config.timeZone);
+        return t !== null && t < cutoff;
+      };
+
+      const perTeam: TeamLists[] = [];
+      for (const team of enabled) {
+        const active = await query({ teamIds: [String(team.puzzelId)], statusIds: activeIds, maxRows: 3000 });
+        if (active.truncated) warnings.push(`${team.name}: mehr als 3000 aktive Tickets, Rest übersprungen.`);
+        let closed: PuzzelListRow[] = [];
+        if (this.config.closedDays > 0) {
+          try {
+            const res = await query({
+              teamIds: [String(team.puzzelId)],
+              statusIds: closedIds,
+              order: { key: 'last_activity', dir: 'desc' },
+              maxRows: 1000,
+              stopAfterPage: (rows) => rows.length > 0 && rows.every(isOld),
+            });
+            closed = res.rows.filter((r) => !isOld(r));
+          } catch (e) {
+            warnings.push(`${team.name}: erledigte Tickets nicht gelesen (${safeErrorText(e, 120)}).`);
+          }
+        }
+        perTeam.push({ team, active: active.rows, closed });
+      }
+
+      // Tickets we still show as active but that are in neither list (resolved long ago, moved, merged …)
+      const seen = new Set(perTeam.flatMap((p) => [...p.active, ...p.closed].map((r) => r.ref)));
+      const stillActive = await this.prisma.puzzelTicket.findMany({
+        where: { status: { in: ACTIVE_TICKET_STATUSES }, teamId: { in: enabled.map((t) => t.id) } },
+        select: { reference: true },
+      });
+      const missing = stillActive.map((t) => t.reference).filter((ref) => !seen.has(ref));
+      if (missing.length > MAX_LOOKUPS) {
+        warnings.push(`${missing.length} Tickets fehlen in den Listen; ${MAX_LOOKUPS} werden pro Lauf nachgeschlagen.`);
+      }
+      const allStatusIds = page.statuses.map((s) => s.id);
+      const lookups = new Map<string, PuzzelListRow | null>();
+      for (const ref of missing.slice(0, MAX_LOOKUPS)) {
+        try {
+          const res = await query({ teamIds: [], statusIds: allStatusIds, q: ref, maxRows: 25 });
+          lookups.set(ref, res.rows.find((r) => r.ref === ref) ?? null);
+        } catch (e) {
+          warnings.push(`Ticket ${ref} nicht nachgeschlagen (${safeErrorText(e, 120)}).`);
+        }
+      }
+      return { teams, perTeam, lookups, warnings };
+    });
+  }
+
+  /**
+   * Keep the team list in step with Puzzel. Until a sync has succeeded once and
+   * while no team is on, the default team is switched on (also when this is
+   * repeated after a re-login).
+   */
+  private async upsertTeams(options: PuzzelOption[]): Promise<PuzzelTeam[]> {
+    const [succeededRuns, enabledTeams] = await Promise.all([
+      this.prisma.puzzelSyncRun.count({ where: { status: PuzzelSyncRunStatus.SUCCEEDED } }),
+      this.prisma.puzzelTeam.count({ where: { syncEnabled: true } }),
+    ]);
+    for (const o of options) {
+      if (!/^\d+$/.test(o.id)) continue;
+      const puzzelId = Number(o.id);
+      await this.prisma.puzzelTeam.upsert({
+        where: { puzzelId },
+        create: { puzzelId, name: o.name },
+        update: { name: o.name },
+      });
+    }
+    if (succeededRuns === 0 && enabledTeams === 0) {
+      const def = options.find((o) => norm(o.name) === norm(this.config.defaultTeamName));
+      if (def && /^\d+$/.test(def.id)) {
+        await this.prisma.puzzelTeam.update({ where: { puzzelId: Number(def.id) }, data: { syncEnabled: true } });
+        this.log.log(`[Puzzel] Erster Sync: Team "${def.name}" eingeschaltet`);
+      }
+    }
+    return this.prisma.puzzelTeam.findMany({ orderBy: { name: 'asc' } });
+  }
+
+  private async saveLists(collected: CollectedLists, now: Date) {
+    let ticketsSeen = 0;
+    let ticketsUpdated = 0;
+    const tz = this.config.timeZone;
+    const save = async (row: PuzzelListRow, teamId: string | null) => {
+      const data = ticketDataFromRow(row, { teamId, timeZone: tz, now });
+      if (!data) return;
+      ticketsSeen++;
+      const existing = await this.prisma.puzzelTicket.findUnique({
+        where: { reference: data.reference },
+        select: { id: true, listFingerprint: true },
+      });
+      if (!existing) {
+        await this.prisma.puzzelTicket.create({ data });
+        ticketsUpdated++;
+      } else {
+        await this.prisma.puzzelTicket.update({ where: { id: existing.id }, data });
+        if (existing.listFingerprint !== data.listFingerprint) ticketsUpdated++;
+      }
+    };
+
+    for (const { team, active, closed } of collected.perTeam) {
+      for (const row of [...active, ...closed]) await save(row, team.id);
+    }
+    const teamByName = new Map(collected.teams.map((t) => [norm(t.name), t.id]));
+    for (const [ref, row] of collected.lookups) {
+      if (row) {
+        await save(row, teamByName.get(norm(row.team)) ?? null);
+      } else {
+        await this.prisma.puzzelTicket.update({
+          where: { reference: ref },
+          data: { status: PuzzelTicketStatus.UNKNOWN },
+        });
+        ticketsUpdated++;
+      }
+    }
+    return { ticketsSeen, ticketsUpdated };
+  }
+
+  // -------------------------------------------------------------------------
+  // Emails
+  // -------------------------------------------------------------------------
+
+  /** Load the newest timeline page of one ticket. Returns the number of emails saved. */
+  async loadTicketMessages(ticketId: string): Promise<number> {
+    const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
+      where: { id: ticketId },
+      select: { id: true, reference: true, listFingerprint: true },
+    });
+    const timeline = await this.session.run((reader) => reader.readTicketTimeline(ticket.reference));
+    let saved = 0;
+    for (const email of timeline.emails) {
+      const data = messageDataFromEmail(email, { ticketId: ticket.id, timeZone: this.config.timeZone });
+      if (!data) continue;
+      await this.prisma.puzzelTicketMessage.upsert({
+        where: { puzzelEmailId: data.puzzelEmailId },
+        create: data,
+        update: data,
+      });
+      saved++;
+    }
+    await this.prisma.puzzelTicket.update({
+      where: { id: ticket.id },
+      data: {
+        messagesFingerprint: ticket.listFingerprint,
+        messagesLoadedAt: new Date(),
+        messagesComplete: timeline.complete,
+      },
+    });
+    return saved;
+  }
+
+  private async loadChangedMessages(warnings: string[]): Promise<number> {
+    const tickets = await this.prisma.puzzelTicket.findMany({
+      where: { status: { in: ACTIVE_TICKET_STATUSES }, team: { syncEnabled: true } },
+      select: { id: true, reference: true, listFingerprint: true, messagesFingerprint: true },
+      orderBy: { lastActivityAt: { sort: 'desc', nulls: 'last' } },
+    });
+    const todo = tickets.filter((t) => t.messagesFingerprint !== t.listFingerprint);
+    if (todo.length > this.config.messageBudget) {
+      warnings.push(`${todo.length} Tickets mit neuen E-Mails; ${this.config.messageBudget} werden pro Lauf geladen.`);
+    }
+    let loaded = 0;
+    for (const t of todo.slice(0, this.config.messageBudget)) {
+      try {
+        loaded += await this.loadTicketMessages(t.id);
+      } catch (e) {
+        if (isSessionProblem(e)) throw e;
+        warnings.push(`Ticket ${t.reference}: E-Mails nicht geladen (${safeErrorText(e, 120)}).`);
+      }
+    }
+    return loaded;
+  }
+
+  // -------------------------------------------------------------------------
+  // AI
+  // -------------------------------------------------------------------------
+
+  /** Analyse one ticket now (also used for "analyse again"). */
+  async analyzeTicket(ticketId: string) {
+    const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
+      where: { id: ticketId },
+      include: { team: true, messages: { orderBy: { puzzelEmailId: 'asc' } } },
+    });
+    if (!ticket.messages.length) {
+      throw new Error('Für dieses Ticket sind noch keine E-Mails geladen.');
+    }
+    const hotel = await this.settings.get();
+    const result = await this.ai.analyze({
+      hotelName: hotel.name,
+      reference: ticket.reference,
+      subject: ticket.subject,
+      teamName: ticket.team?.name ?? null,
+      messages: ticket.messages.map((m) => ({
+        direction: m.direction,
+        sentAtText: m.sentAtText,
+        fromName: m.fromName,
+        fromAddress: m.fromAddress,
+        subject: m.subject,
+        bodyText: m.bodyText,
+        attachmentCount: m.attachmentCount,
+      })),
+    });
+    const data = {
+      messagesHash: messagesHash(ticket.messages),
+      category: result.category,
+      summary: result.summary,
+      suggestedReply: result.suggestedReply,
+      details: result.details,
+      model: result.model,
+    };
+    return this.prisma.puzzelTicketAnalysis.upsert({
+      where: { ticketId },
+      create: { ticketId, ...data },
+      update: data,
+    });
+  }
+
+  private async analyzeChangedTickets(warnings: string[]): Promise<number> {
+    if (this.config.analysisBudget === 0 || !(await this.ai.isConfigured())) return 0;
+    const candidates = await this.prisma.puzzelTicket.findMany({
+      where: {
+        status: { in: ACTIVE_TICKET_STATUSES },
+        team: { syncEnabled: true },
+        messagesLoadedAt: { not: null },
+      },
+      select: {
+        id: true,
+        reference: true,
+        messagesLoadedAt: true,
+        analysis: { select: { updatedAt: true, messagesHash: true } },
+      },
+      orderBy: { lastActivityAt: { sort: 'desc', nulls: 'last' } },
+    });
+    const maybeStale = candidates.filter(
+      (t) => !t.analysis || (t.messagesLoadedAt && t.messagesLoadedAt > t.analysis.updatedAt),
+    );
+    let done = 0;
+    for (const t of maybeStale) {
+      if (done >= this.config.analysisBudget) break;
+      const messages = await this.prisma.puzzelTicketMessage.findMany({
+        where: { ticketId: t.id },
+        select: { puzzelEmailId: true, direction: true, bodyText: true },
+      });
+      if (!messages.length) continue;
+      if (t.analysis?.messagesHash === messagesHash(messages)) {
+        await this.prisma.puzzelTicketAnalysis.update({ where: { ticketId: t.id }, data: { updatedAt: new Date() } });
+        continue;
+      }
+      try {
+        await this.analyzeTicket(t.id);
+        done++;
+      } catch (e) {
+        warnings.push(`Ticket ${t.reference}: KI-Analyse fehlgeschlagen (${safeErrorText(e, 120)}).`);
+        if (e instanceof PuzzelAiNotConfiguredError) break;
+      }
+    }
+    return done;
+  }
+}

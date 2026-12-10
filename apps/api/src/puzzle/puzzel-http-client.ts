@@ -1,30 +1,28 @@
 /**
- * Reads tickets and emails through Puzzel's own HTTP endpoints, using the
- * cookies of the logged-in Playwright browser context. Playwright is only
- * needed for the login; every read here is a plain HTTP request.
+ * Reads tickets and emails through Puzzel's own HTTP endpoints with the
+ * cookies of a logged-in session. Playwright is only needed for the login;
+ * every read here is a plain HTTP request.
  *
  * Read-only by design: the only POST is the list query `table.json`, which
  * Puzzel stores as the account's current list search. The account's previous
- * search is posted back afterwards so a person using the same account keeps
- * their filter.
+ * search is posted back at the end of each list session, so a person using
+ * the same account keeps their filter.
  */
 import type { APIRequestContext } from 'playwright';
 import {
-  buildListSearch,
   buildTableRequest,
-  listRowToScrapedRow,
+  buildTableSearch,
   parseActivityResponse,
   parseEmailBody,
   parseListRow,
   parseTableResponse,
   parseTicketsPage,
   parseTimeline,
-  timelineEmailToMessage,
-  type PuzzelListFilter,
-  type PuzzelScrapedMessage,
-  type PuzzelScrapedRow,
+  type PuzzelListRow,
+  type PuzzelTableOrder,
   type PuzzelTableResponse,
   type PuzzelTicketsPageState,
+  type PuzzelTimelineEmail,
 } from './puzzel-http-parse';
 
 export class PuzzelSessionExpiredError extends Error {}
@@ -33,18 +31,45 @@ export type PuzzelHttpReaderOptions = {
   request: APIRequestContext;
   baseUrl: string;
   ticketsPath?: string;
-  /** Runs the Playwright login (or confirms the session) so cookies are fresh. */
-  relogin: () => Promise<void>;
+  /** Logs in again and returns a request context that carries the new cookies. */
+  relogin: () => Promise<APIRequestContext>;
   progress?: (message: string) => void;
   /** Minimum pause between two requests, to keep the load on Puzzel low. */
   minIntervalMs?: number;
   pageSize?: number;
-  maxTickets?: number;
   timeoutMs?: number;
 };
 
-export type PuzzelTicketMessagesResult = {
-  messages: PuzzelScrapedMessage[];
+export type PuzzelListQuery = {
+  /** Empty: every team the account can see. */
+  teamIds: string[];
+  statusIds: string[];
+  /** Puzzel's full-text search. */
+  q?: string;
+  order?: PuzzelTableOrder;
+  /** Stop after this many rows (default 5000). */
+  maxRows?: number;
+  /** Return true to stop paging after this page (e.g. rows got too old). */
+  stopAfterPage?: (rows: PuzzelListRow[]) => boolean;
+};
+
+export type PuzzelListResult = {
+  rows: PuzzelListRow[];
+  recordsFiltered: number;
+  /** True when paging stopped at maxRows before the end of the list. */
+  truncated: boolean;
+};
+
+export type PuzzelListSession = {
+  page: PuzzelTicketsPageState;
+  query: (q: PuzzelListQuery) => Promise<PuzzelListResult>;
+};
+
+export type PuzzelTicketEmail = PuzzelTimelineEmail & { bodyText: string; bodyHtml: string };
+
+export type PuzzelTicketTimelineResult = {
+  /** Oldest first. */
+  emails: PuzzelTicketEmail[];
   /** False when the timeline has older pages that were not loaded. */
   complete: boolean;
   eventCount: number;
@@ -54,7 +79,8 @@ type Expect = 'json' | 'html';
 
 export class PuzzelHttpReader {
   private readonly baseUrl: string;
-  private readonly ticketsPath: string;
+  readonly ticketsPath: string;
+  private request: APIRequestContext;
   private csrfToken: string | null = null;
   private lastRequestAt = 0;
   private draw = 1;
@@ -63,6 +89,12 @@ export class PuzzelHttpReader {
     this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
     const path = opts.ticketsPath?.trim() || '/tickets';
     this.ticketsPath = path.startsWith('/') ? path.replace(/\/+$/, '') : `/${path.replace(/\/+$/, '')}`;
+    this.request = opts.request;
+  }
+
+  /** The request context in use (it changes after a re-login). */
+  get currentRequest(): APIRequestContext {
+    return this.request;
   }
 
   private progress(message: string) {
@@ -90,7 +122,7 @@ export class PuzzelHttpReader {
       headers['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
       if (this.csrfToken) headers['X-CSRF-Token'] = this.csrfToken;
     }
-    const res = await this.opts.request.fetch(`${this.baseUrl}${path}`, {
+    const res = await this.request.fetch(`${this.baseUrl}${path}`, {
       method,
       headers,
       data: options.form,
@@ -128,9 +160,9 @@ export class PuzzelHttpReader {
       return await fn();
     } catch (e) {
       if (!(e instanceof PuzzelSessionExpiredError)) throw e;
-      this.progress(`[Puzzel] Sitzung nicht gültig (${e.message}) — melde neu an`);
+      this.progress(`Sitzung nicht gültig (${e.message}), melde neu an`);
       this.csrfToken = null;
-      await this.opts.relogin();
+      this.request = await this.opts.relogin();
       return fn();
     }
   }
@@ -145,9 +177,14 @@ export class PuzzelHttpReader {
     return state;
   }
 
-  private async postTable(search: Record<string, unknown>, page: number, perPage: number): Promise<PuzzelTableResponse> {
+  private async postTable(
+    search: Record<string, unknown>,
+    page: number,
+    perPage: number,
+    order?: PuzzelTableOrder,
+  ): Promise<PuzzelTableResponse> {
     const json = await this.send('POST', `${this.ticketsPath}/table.json`, 'json', {
-      form: buildTableRequest(search, page, perPage, this.draw++),
+      form: buildTableRequest(search, page, perPage, this.draw++, order),
       xhr: true,
     });
     return parseTableResponse(json);
@@ -159,63 +196,70 @@ export class PuzzelHttpReader {
       await this.postTable(search, 1, 1);
     } catch (e) {
       this.progress(
-        `[Puzzel] Warnung: Die vorherige Listen-Suche des Kontos konnte nicht wiederhergestellt werden (${(e as Error).message})`,
+        `Warnung: Die vorherige Listen-Suche des Kontos konnte nicht wiederhergestellt werden (${(e as Error).message})`,
       );
     }
   }
 
-  async readTicketList(filter: PuzzelListFilter): Promise<{ rows: PuzzelScrapedRow[]; recordsFiltered: number }> {
+  private async queryTable(q: PuzzelListQuery): Promise<PuzzelListResult> {
     const pageSize = this.opts.pageSize ?? 100;
-    const maxTickets = this.opts.maxTickets ?? 2000;
-    // Remember the account's search from the first attempt, even if a retry follows.
+    const maxRows = q.maxRows ?? 5000;
+    const search = buildTableSearch({ teamIds: q.teamIds, statusIds: q.statusIds, q: q.q });
+    const rows = new Map<string, PuzzelListRow>();
+    let recordsFiltered = 0;
+    let truncated = false;
+    for (let page = 1; ; page++) {
+      const res = await this.postTable(search, page, pageSize, q.order);
+      recordsFiltered = res.recordsFiltered;
+      const pageRows: PuzzelListRow[] = [];
+      for (const raw of res.data) {
+        const row = parseListRow(raw);
+        if (row) pageRows.push(row);
+      }
+      for (const row of pageRows) rows.set(row.ref, row);
+      if (!res.data.length || page * pageSize >= recordsFiltered) break;
+      if (q.stopAfterPage?.(pageRows)) break;
+      if (rows.size >= maxRows) {
+        truncated = true;
+        break;
+      }
+    }
+    return { rows: [...rows.values()], recordsFiltered, truncated };
+  }
+
+  /**
+   * Run several list queries. The account's stored list search is read once
+   * at the start and posted back at the end, also when a query fails.
+   * `fn` may run twice if the session expires on the way, so it should only
+   * collect data.
+   */
+  async listSession<T>(fn: (session: PuzzelListSession) => Promise<T>): Promise<T> {
     let searchToRestore: Record<string, unknown> | null | undefined;
     return this.withSession(async () => {
-      const state = await this.loadTicketsPage();
-      if (searchToRestore === undefined) searchToRestore = state.currentSearch;
-      const { search, teamIds, statusIds } = buildListSearch(state, filter);
-      this.progress(`[Puzzel] Ticketliste per HTTP: Team-IDs ${teamIds.join(', ')}, Status-IDs ${statusIds.join(', ')}`);
-      const rows = new Map<string, PuzzelScrapedRow>();
-      let recordsFiltered = 0;
+      const page = await this.loadTicketsPage();
+      if (searchToRestore === undefined) searchToRestore = page.currentSearch;
       try {
-        for (let page = 1; ; page++) {
-          const res = await this.postTable(search, page, pageSize);
-          recordsFiltered = res.recordsFiltered;
-          for (const raw of res.data) {
-            const row = parseListRow(raw);
-            if (!row) continue;
-            const scraped = listRowToScrapedRow(row, this.baseUrl);
-            rows.set(scraped.externalKey, scraped);
-          }
-          if (!res.data.length || page * pageSize >= recordsFiltered) break;
-          if (rows.size >= maxTickets) {
-            this.progress(`[Puzzel] Warnung: mehr als ${maxTickets} Tickets im Filter — Rest übersprungen`);
-            break;
-          }
-        }
+        return await fn({ page, query: (q) => this.queryTable(q) });
       } finally {
         await this.restoreSearch(searchToRestore ?? null);
       }
-      this.progress(`[Puzzel] Ticketliste per HTTP: ${rows.size} von ${recordsFiltered} Tickets gelesen`);
-      return { rows: [...rows.values()], recordsFiltered };
     });
   }
 
-  async readTicketMessages(ref: string): Promise<PuzzelTicketMessagesResult> {
+  /** The newest timeline page of a ticket, with the body of every email on it. */
+  async readTicketTimeline(ref: string): Promise<PuzzelTicketTimelineResult> {
     if (!/^\d+$/.test(ref)) throw new Error(`Ungültige Puzzel-Ticketnummer: ${ref}`);
     return this.withSession(async () => {
       const json = await this.send('GET', `/tickets/${ref}/activity`, 'json', { xhr: true });
       const { timelineHtml, lastPage } = parseActivityResponse(json);
       const timeline = parseTimeline(timelineHtml, lastPage);
-      const messages: PuzzelScrapedMessage[] = [];
-      for (let i = 0; i < timeline.emails.length; i++) {
-        const email = timeline.emails[i];
+      const emails: PuzzelTicketEmail[] = [];
+      for (const email of timeline.emails) {
         const html = (await this.send('GET', `/emails/${email.emailId}`, 'html')) as string;
-        messages.push(timelineEmailToMessage(email, parseEmailBody(html), i));
+        const body = parseEmailBody(html);
+        emails.push({ ...email, bodyText: body.text, bodyHtml: body.html });
       }
-      if (!lastPage) {
-        this.progress(`[Puzzel] Ticket ${ref}: Die Timeline hat ältere Seiten; nur die neueste wurde gelesen`);
-      }
-      return { messages, complete: lastPage, eventCount: timeline.eventCount };
+      return { emails, complete: lastPage, eventCount: timeline.eventCount };
     });
   }
 }

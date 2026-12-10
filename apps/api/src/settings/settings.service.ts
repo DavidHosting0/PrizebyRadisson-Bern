@@ -7,11 +7,24 @@ import type { UpdateEmmaLoginDto } from './dto/update-emma-login.dto';
 import type { UpdateAiConfigDto } from './dto/update-ai-config.dto';
 import type { UpdateBernTicketLoginDto } from './dto/update-bernticket-login.dto';
 
-/** Stored under HotelSettings.settings JSON key `puzzelLogin` */
+/** Plaintext Puzzel credentials for the server-side login. */
 export type PuzzelLoginStored = {
   email?: string;
   password?: string;
   /** Base32 TOTP secret */
+  totpSecret?: string;
+};
+
+/**
+ * Persisted under HotelSettings.settings JSON key `puzzelLogin`. Password and
+ * seed are AES-GCM ciphertext (base64). `password` / `totpSecret` are the old
+ * plaintext fields; they are re-saved encrypted the first time they are read.
+ */
+type PuzzelLoginPersisted = {
+  email?: string;
+  passwordEnc?: string;
+  totpSecretEnc?: string;
+  password?: string;
   totpSecret?: string;
 };
 
@@ -163,18 +176,28 @@ export class SettingsService {
   }
 
   /**
-   * Full credentials for server-side EMMA HTTP automation.
-   * Do not expose via HTTP to non-admin callers.
+   * Full credentials for the server-side Puzzel login.
+   * Do not expose via HTTP. Old plaintext values are re-saved encrypted here.
    */
   async getPuzzelLoginSecrets(): Promise<PuzzelLoginStored | null> {
     const row = await this.ensureRow();
-    const pl = this.parsePuzzel(this.asRecord(row.settings)[PUZZEL_KEY]);
-    if (!pl?.email?.trim()) return null;
-    return {
-      email: pl.email.trim(),
-      password: typeof pl.password === 'string' ? pl.password : '',
-      totpSecret: typeof pl.totpSecret === 'string' ? pl.totpSecret : '',
-    };
+    const s = this.asRecord(row.settings);
+    const pl = this.parsePuzzel(s[PUZZEL_KEY]);
+    if (!pl.email?.trim()) return null;
+    const password = this.cipher.decryptSafe(pl.passwordEnc) ?? pl.password ?? '';
+    const totpSecret = this.cipher.decryptSafe(pl.totpSecretEnc) ?? pl.totpSecret ?? '';
+    if (pl.password !== undefined || pl.totpSecret !== undefined) {
+      await this.prisma.hotelSettings.update({
+        where: { id: row.id },
+        data: {
+          settings: {
+            ...s,
+            [PUZZEL_KEY]: this.encryptPuzzel({ email: pl.email.trim(), password, totpSecret }),
+          } as object,
+        },
+      });
+    }
+    return { email: pl.email.trim(), password, totpSecret };
   }
 
   async getEmmaRoomStatusSyncMeta(): Promise<EmmaRoomStatusSyncStored> {
@@ -400,52 +423,47 @@ export class SettingsService {
     return {};
   }
 
-  private parsePuzzel(raw: unknown): Partial<PuzzelLoginStored> {
+  private parsePuzzel(raw: unknown): PuzzelLoginPersisted {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    return raw as Partial<PuzzelLoginStored>;
+    const o = raw as Record<string, unknown>;
+    const pickStr = (k: string): string | undefined =>
+      typeof o[k] === 'string' ? (o[k] as string) : undefined;
+    return {
+      email: pickStr('email'),
+      passwordEnc: pickStr('passwordEnc'),
+      totpSecretEnc: pickStr('totpSecretEnc'),
+      password: pickStr('password'),
+      totpSecret: pickStr('totpSecret'),
+    };
   }
 
-  private mergePuzzelInput(
-    prev: Partial<PuzzelLoginStored>,
-    dto: UpdatePuzzleLoginDto,
-  ): PuzzelLoginStored {
-    const next: PuzzelLoginStored = { ...prev };
+  /** Persisted form of plaintext credentials; the old plaintext fields are dropped. */
+  private encryptPuzzel(plain: PuzzelLoginStored): PuzzelLoginPersisted {
+    const out: PuzzelLoginPersisted = { email: plain.email };
+    if (plain.password) out.passwordEnc = this.cipher.encrypt(plain.password);
+    if (plain.totpSecret) out.totpSecretEnc = this.cipher.encrypt(plain.totpSecret);
+    return out;
+  }
+
+  private mergePuzzelInput(prev: PuzzelLoginPersisted, dto: UpdatePuzzleLoginDto): PuzzelLoginPersisted {
+    const current: PuzzelLoginStored = {
+      email: prev.email,
+      password: this.cipher.decryptSafe(prev.passwordEnc) ?? prev.password ?? '',
+      totpSecret: this.cipher.decryptSafe(prev.totpSecretEnc) ?? prev.totpSecret ?? '',
+    };
     if (dto.email !== undefined) {
-      next.email = dto.email.trim();
+      current.email = dto.email.trim();
     }
     if (dto.password !== undefined && dto.password.length > 0) {
-      next.password = dto.password;
+      current.password = dto.password;
     }
     if (dto.totpSecret !== undefined) {
       const t = dto.totpSecret.trim().replace(/\s+/g, '');
       if (t.length > 0) {
-        next.totpSecret = t;
+        current.totpSecret = t;
       }
     }
-    return next;
-  }
-
-  private mergePuzzelPartial(
-    cur: Partial<PuzzelLoginStored>,
-    patch: Record<string, unknown>,
-  ): PuzzelLoginStored {
-    const next: PuzzelLoginStored = { ...cur };
-    const email = patch.email;
-    if (typeof email === 'string') {
-      next.email = email.trim();
-    }
-    const password = patch.password;
-    if (typeof password === 'string' && password.length > 0) {
-      next.password = password;
-    }
-    const totpSecret = patch.totpSecret;
-    if (typeof totpSecret === 'string') {
-      const t = totpSecret.trim().replace(/\s+/g, '');
-      if (t.length > 0) {
-        next.totpSecret = t;
-      }
-    }
-    return next;
+    return this.encryptPuzzel(current);
   }
 
   private mergeHotelSettings(
@@ -454,9 +472,9 @@ export class SettingsService {
   ): Record<string, unknown> {
     const next: Record<string, unknown> = { ...current };
     for (const [key, val] of Object.entries(patch)) {
-      if (key === PUZZEL_KEY && val && typeof val === 'object' && !Array.isArray(val)) {
-        const prevPl = this.parsePuzzel(next[PUZZEL_KEY]);
-        next[PUZZEL_KEY] = this.mergePuzzelPartial(prevPl, val as Record<string, unknown>);
+      if (key === PUZZEL_KEY) {
+        // Encrypted Puzzel blob must go through /settings/puzzle-login.
+        continue;
       } else if (key === EMMA_KEY) {
         // Encrypted EMMA blob is not patchable through the generic settings
         // endpoint — admins must use the dedicated /settings/emma-login route
@@ -500,9 +518,9 @@ export class SettingsService {
   private metaFromPuzzel(raw: unknown) {
     const pl = this.parsePuzzel(raw);
     return {
-      email: typeof pl.email === 'string' && pl.email.trim() ? pl.email.trim() : null,
-      hasPassword: typeof pl.password === 'string' && pl.password.length > 0,
-      hasTotpSecret: typeof pl.totpSecret === 'string' && pl.totpSecret.length > 0,
+      email: pl.email?.trim() ? pl.email.trim() : null,
+      hasPassword: Boolean(pl.passwordEnc || pl.password),
+      hasTotpSecret: Boolean(pl.totpSecretEnc || pl.totpSecret),
     };
   }
 

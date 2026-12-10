@@ -17,29 +17,6 @@ import {
   type HtmlElement,
 } from './puzzel-html';
 
-/** One ticket from the list, in the shape the database layer stores. */
-export type PuzzelScrapedRow = {
-  externalKey: string;
-  subject: string;
-  reference: string | null;
-  status: string | null;
-  detailHref: string | null;
-  rowSummary: string;
-  metadata?: Record<string, unknown>;
-};
-
-/** One email from a ticket's timeline, in the shape the database layer stores. */
-export type PuzzelScrapedMessage = {
-  externalKey: string;
-  sentAtText: string | null;
-  fromText: string | null;
-  toText: string | null;
-  direction: 'inbound' | 'outbound' | null;
-  bodyText: string;
-  bodyHtml: string | null;
-  metadata?: Record<string, unknown>;
-};
-
 // ---------------------------------------------------------------------------
 // GET /tickets (HTML page): CSRF token, stored search, filter options
 // ---------------------------------------------------------------------------
@@ -93,98 +70,56 @@ export function parseTicketsPage(html: string): PuzzelTicketsPageState {
 // Resolving the app's filter settings to a `table.json` search
 // ---------------------------------------------------------------------------
 
-export type PuzzelListFilter = {
-  savedSearchName?: string;
-  teamName?: string;
-  statusName?: string;
-  timePeriod?: string;
-};
-
-/** Used when no status is configured: everything still being worked on. */
-export const DEFAULT_ACTIVE_STATUS_NAMES = ['Open', 'Pending', 'On Hold'];
+/** Puzzel's status names, as the ticket page lists them. */
+export const PUZZEL_ACTIVE_STATUS_NAMES = ['Open', 'Pending', 'On Hold'];
+export const PUZZEL_CLOSED_STATUS_NAMES = ['Resolved', 'Closed'];
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
-function splitNames(raw: string | undefined): string[] {
-  return (raw ?? '')
-    .split(/[,;]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function resolveOptionIds(kind: string, names: string[], options: PuzzelOption[]): string[] {
+/** Status ids for the given names, read from the ticket page's status options. */
+export function statusIdsFor(state: Pick<PuzzelTicketsPageState, 'statuses'>, names: string[]): string[] {
   return names.map((name) => {
-    if (/^\d+$/.test(name)) return name;
-    const wanted = norm(name);
-    const exact = options.find((o) => norm(o.name) === wanted);
-    if (exact) return exact.id;
-    const partial = options.filter((o) => norm(o.name).includes(wanted));
-    if (partial.length === 1) return partial[0].id;
-    const available = options.map((o) => o.name).join(', ') || '(keine)';
-    throw new Error(`Puzzel-${kind} "${name}" nicht gefunden. Verfügbar: ${available}`);
+    const found = state.statuses.find((o) => norm(o.name) === norm(name));
+    if (!found) {
+      const available = state.statuses.map((o) => o.name).join(', ') || '(keine)';
+      throw new Error(`Puzzel-Status "${name}" nicht gefunden. Verfügbar: ${available}`);
+    }
+    return found.id;
   });
 }
 
-function asStringArray(v: unknown): string[] {
-  if (Array.isArray(v)) return v.map((x) => String(x)).filter((x) => x !== '');
-  if (v === undefined || v === null || v === '') return [];
-  return [String(v)];
-}
-
 /**
- * Build the `search[...]` object for `POST /tickets/table.json`.
- * Team and status names come from the app settings; a saved search is only
- * used for the team scope when no team is configured.
+ * Build the `search[...]` object for `POST /tickets/table.json`. An empty
+ * team list means every team the account can see. Always "All Time".
  */
-export function buildListSearch(
-  state: Pick<PuzzelTicketsPageState, 'teams' | 'statuses' | 'savedSearches'>,
-  filter: PuzzelListFilter,
+export function buildTableSearch(
+  input: { teamIds: string[]; statusIds: string[]; q?: string },
   now = new Date(),
-): { search: Record<string, unknown>; teamIds: string[]; statusIds: string[] } {
-  let teamIds = resolveOptionIds('Team', splitNames(filter.teamName), state.teams);
-  if (!teamIds.length && filter.savedSearchName?.trim()) {
-    const saved = state.savedSearches.find((s) => norm(s.name) === norm(filter.savedSearchName!));
-    if (!saved) throw new Error(`Gespeicherte Puzzel-Suche "${filter.savedSearchName}" nicht gefunden.`);
-    teamIds = asStringArray(saved.filters.team_id);
-  }
-  if (!teamIds.length) {
-    throw new Error('Kein Puzzel-Team im Filter eingestellt (Admin → Puzzle → Team).');
-  }
-  const statusNames = splitNames(filter.statusName);
-  const statusIds = resolveOptionIds(
-    'Status',
-    statusNames.length ? statusNames : DEFAULT_ACTIVE_STATUS_NAMES,
-    state.statuses,
-  );
-  // "All Time" is the only period the sync needs; other values are ignored.
+): Record<string, unknown> {
   const endTime = Math.floor(now.getTime() / 1000) + 365 * 24 * 3600;
   return {
-    teamIds,
-    statusIds,
-    search: {
-      q: '',
-      text_search_filter: 'all',
-      operator: 'and',
-      read: '',
-      manual: '',
-      last_activity_type: '',
-      content_types: '',
-      date_range: 'All Time',
-      date_range_type: 'all_time',
-      start_time: '0',
-      end_time: String(endTime),
-      team_id: teamIds,
-      status_id: statusIds,
-      user_id: [],
-      organisation_id: [],
-      organisation_attributes: [],
-      priority_id: [],
-      channels: [],
-      tag_ids: [],
-      form_id: [],
-      form_field_answers: [],
-      category_choice_ids: [],
-    },
+    q: input.q ?? '',
+    text_search_filter: 'all',
+    operator: 'and',
+    read: '',
+    manual: '',
+    last_activity_type: '',
+    content_types: '',
+    date_range: 'All Time',
+    date_range_type: 'all_time',
+    start_time: '0',
+    end_time: String(endTime),
+    team_id: input.teamIds,
+    status_id: input.statusIds,
+    user_id: [],
+    organisation_id: [],
+    organisation_attributes: [],
+    priority_id: [],
+    channels: [],
+    tag_ids: [],
+    form_id: [],
+    form_field_answers: [],
+    category_choice_ids: [],
   };
 }
 
@@ -213,8 +148,16 @@ export function encodeForm(data: Record<string, unknown>): string {
   return parts.join('&');
 }
 
-export function buildTableRequest(search: Record<string, unknown>, page: number, perPage: number, draw: number) {
-  return encodeForm({ draw, order_dir: 'desc', order_key: 'respond_by', page, per_page: perPage, search });
+export type PuzzelTableOrder = { key: string; dir: 'asc' | 'desc' };
+
+export function buildTableRequest(
+  search: Record<string, unknown>,
+  page: number,
+  perPage: number,
+  draw: number,
+  order: PuzzelTableOrder = { key: 'respond_by', dir: 'desc' },
+) {
+  return encodeForm({ draw, order_dir: order.dir, order_key: order.key, page, per_page: perPage, search });
 }
 
 // ---------------------------------------------------------------------------
@@ -327,10 +270,6 @@ export function parseListRow(raw: Record<string, unknown>): PuzzelListRow | null
   };
 }
 
-export function ticketExternalKey(ref: string) {
-  return `href:/tickets/${ref}`;
-}
-
 export function ticketUrl(baseUrl: string, ref: string) {
   return `${baseUrl.replace(/\/+$/, '')}/tickets/${encodeURIComponent(ref)}`;
 }
@@ -348,51 +287,6 @@ export function listRowFingerprint(row: PuzzelListRow): string {
   ]
     .map((v) => v ?? '')
     .join('|');
-}
-
-export function listRowToScrapedRow(row: PuzzelListRow, baseUrl: string): PuzzelScrapedRow {
-  const summary = [
-    row.ref,
-    row.status,
-    row.priority,
-    row.subject,
-    row.from ? `Von: ${row.from}` : null,
-    row.team,
-    row.assignedName ? `Zugewiesen: ${row.assignedName}` : 'Nicht zugewiesen',
-    row.lastActivity ? `Letzte Aktivität: ${row.lastActivity}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return {
-    externalKey: ticketExternalKey(row.ref),
-    subject: row.subject || `Ticket ${row.ref}`,
-    reference: row.ref,
-    status: row.status,
-    detailHref: ticketUrl(baseUrl, row.ref),
-    rowSummary: summary,
-    metadata: {
-      source: 'puzzel-http',
-      puzzelId: row.puzzelId,
-      priority: row.priority,
-      team: row.team,
-      channel: row.channel,
-      tags: row.tags,
-      from: row.from,
-      fromTo: row.fromTo,
-      assignedName: row.assignedName,
-      assignedUserId: row.assignedUserId,
-      responseTarget: row.respondBy,
-      resolveTarget: row.resolveBy,
-      opened: row.opened,
-      lastActivity: row.lastActivity,
-      lastInboundActivity: row.lastInboundActivity,
-      lastOpen: row.lastOpen,
-      unread: row.unread,
-      slaOverdue: row.slaOverdue,
-      categories: row.categories,
-      syncFingerprint: listRowFingerprint(row),
-    },
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -498,31 +392,3 @@ export function parseEmailBody(html: string): { text: string; html: string } {
   };
 }
 
-export function timelineEmailToMessage(
-  email: PuzzelTimelineEmail,
-  body: { text: string; html: string | null },
-  index: number,
-): PuzzelScrapedMessage {
-  const fromText =
-    email.fromName && email.fromAddress
-      ? `${email.fromName} <${email.fromAddress}>`
-      : (email.fromAddress ?? email.fromName);
-  return {
-    externalKey: `email:${email.emailId}`,
-    sentAtText: email.sentAtText,
-    fromText,
-    toText: email.to.length ? email.to.join(', ') : null,
-    direction: email.direction,
-    bodyText: body.text,
-    bodyHtml: body.html,
-    metadata: {
-      source: 'puzzel-http',
-      emailId: email.emailId,
-      subject: email.subject,
-      cc: email.cc,
-      bcc: email.bcc,
-      attachmentCount: email.attachmentCount,
-      index,
-    },
-  };
-}
