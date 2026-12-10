@@ -10,8 +10,8 @@ This page lists the HTTP requests the Puzzel web app sends itself. They were obs
 
 Puzzel is a production system shared by the billing team and holds real guest mail.
 
-- **Read only.** Capture write flows only by watching the network log while a person does a real action. Never send a test action.
-- **`POST /tickets/table.json` is not side-effect free.** After test queries with different filters, the account's ticket-list filters (team, status) had changed. Puzzel probably stores the last search per account.
+- **Read only, except list queries.** Reading data and `POST /tickets/table.json` are fine. Never send an email or reply, and never change a ticket (status, assignee, team, priority). Capture write flows only by watching the network log while a person does a real action.
+- **`POST /tickets/table.json` changes the account's stored list search** (confirmed 2026-12-10). The stored search is in `data-current-saved-search-params` on `GET /tickets`. Posting that object back as `search` restores it. The HTTP reader in `apps/api/src/puzzle/puzzel-http-client.ts` does this after every sync.
 - **`GET /tickets/{ref}/draft_emails/new` creates a draft** on the server, even though it is a GET.
 - Opening ticket pages probably marks tickets as read for the logged-in account (not verified).
 
@@ -25,7 +25,7 @@ Puzzel is a production system shared by the billing team and holds real guest ma
 | Headers | `X-Requested-With: XMLHttpRequest`, `Accept: application/json` |
 | Bodies | `application/x-www-form-urlencoded`. HTML forms use Rails' `_method` override (`patch` / `put`). |
 | `traceId` | The web app appends `?traceId=…` to its requests. Requests without it also returned 200. |
-| Responses | Often JSON whose values are **HTML fragments** (timeline, status labels). They have to be parsed on the server, for example with cheerio. |
+| Responses | Often JSON whose values are **HTML fragments** (timeline, status labels). They are parsed in `apps/api/src/puzzle/puzzel-http-parse.ts` with a small HTML reader (`puzzel-html.ts`), without extra packages. |
 
 ## IDs
 
@@ -94,7 +94,13 @@ Server-rendered HTML, about 180 KB. It contains the attribute forms (see [Write 
 
 Returns JSON `{ timeline: "<li>…</li>…", last_page: boolean }`.
 
-- `li.inbound` / `li.outbound` are emails. Their heading carries `data-email-id`.
+- The list is newest first.
+- `li.inbound` / `li.outbound` are emails. `.panel-heading[data-email-id]` holds the email id.
+  - `.smart-timeline-time` holds the time, e.g. `December 10, 2026 16:44`.
+  - `.email-row-subject` holds the subject.
+  - `dl.dl-horizontal` blocks with `dt` `From:` / `To:` (and `Cc:` when set) hold the addresses. The `dd` has the sender name in `strong` and each address in `em.copy-email-address`. For outbound mail the name reads like "<team> by <agent>".
+  - `[data-attachment-count]` holds the number of attachments.
+- `li.inbound.email-headers` follows each inbound email. It only embeds `/emails/{id}/email_headers` and is not a separate email.
 - `li.timeline-event-level-*` are ticket events: rules applied, user changed, status changed and so on.
 - How to request older pages (when `last_page` is false) is not captured yet.
 
@@ -102,7 +108,7 @@ Returns JSON `{ timeline: "<li>…</li>…", last_page: boolean }`.
 
 | Request | Returns |
 |---|---|
-| `GET /emails/{id}` | rendered email body (HTML) |
+| `GET /emails/{id}` | rendered email body as a full HTML document (`style`, `script`, `title`, then `body`). Its text matches what the ticket page shows. |
 | `GET /emails/{id}/email_headers` | header view |
 | `GET /emails/{id}/download` | **raw `.eml`** (`message/rfc822`) with all attachments. This is the best input for parsing and AI analysis. |
 | `GET /emails/{id}/check_eml_file` | whether the `.eml` download button is available |
@@ -180,7 +186,7 @@ Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets.
 
 Suggested order:
 
-1. Read path over HTTP (list, timeline, `.eml`), with Playwright only for login.
+1. Read path over HTTP (list, timeline, email text), with Playwright only for login. Implemented in `puzzel-http-client.ts` and `puzzel-http-parse.ts` (tests: `puzzel-http-parse.test.ts`). Attachments and `.eml` are not read yet.
 2. Actions as BullMQ jobs, with a pre-send check (reload `/activity`) and an idempotency key per click. Assign and status come first, then reply.
 3. Session persisted encrypted, with a login lockout guard.
 4. A separate PM2 worker process.
@@ -188,7 +194,6 @@ Suggested order:
 ## Open questions
 
 - The attachment upload flow for replies.
-- Whether `table.json` really stores the last search per account.
 - Whether opening a ticket marks it as read for the account.
 - A real reply from Hamburg-City or Wroclaw, to confirm `channel_id` 6393 and 7332.
 - How to request older pages from `/activity`.

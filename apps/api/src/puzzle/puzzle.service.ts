@@ -13,15 +13,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import {
   assignPuzzelTicketToMeOnPage,
-  extractPuzzelMessagesFromPage,
   replyToPuzzelTicketOnPage,
   resolvePuzzelTicketOnPage,
-  scrapePuzzelTicketsOnPage,
   type PuzzelTicketActionOpts,
   type PuzzelScrapedMessage,
   type PuzzelScrapeOpts,
 } from './puzzel-scraper';
-import { PuzzelBrowserSessionService } from './puzzel-session.service';
+import { PuzzelBrowserSessionService, type PuzzelSessionHelpers } from './puzzel-session.service';
+import { PuzzelHttpReader } from './puzzel-http-client';
 import {
   PuzzleAiService,
   defaultInvoiceActionForRequestType,
@@ -108,17 +107,19 @@ export class PuzzleService {
     if (!ticket) {
       throw new Error('Puzzel ticket not found.');
     }
-    const ticketUrl = ticket.detailHref || this.ticketUrlFromReference(ticket.reference);
-    if (!ticketUrl) {
-      throw new Error('Puzzel ticket has no detail URL/reference.');
+    const reference = this.ticketReference(ticket);
+    if (!reference) {
+      throw new Error('Puzzel ticket has no ticket number.');
     }
 
     const opts = await this.buildBaseOpts();
-    const messages = await this.session.run(opts, async ({ gotoLoggedIn, page }) => {
-      await gotoLoggedIn(ticketUrl);
-      this.progress(`[Puzzel] Nachrichten laden für Ticket ${ticket.reference ?? ticket.externalKey}`);
-      return extractPuzzelMessagesFromPage(page);
+    const { messages } = await this.session.run(opts, async (helpers) => {
+      this.progress(`[Puzzel] Nachrichten laden für Ticket ${reference}`);
+      return this.createHttpReader(opts, helpers).readTicketMessages(reference);
     });
+    if (messages.length === 0) {
+      throw new Error('Keine Puzzel-Nachrichten im Ticket gefunden.');
+    }
 
     await this.replaceMessages(ticketId, ticket.externalKey, messages);
 
@@ -266,6 +267,27 @@ export class PuzzleService {
     return this.settings.updatePuzzelTicketFilter(patch);
   }
 
+  /** Puzzel ticket number, from the stored reference or the detail link. */
+  private ticketReference(ticket: { reference: string | null; detailHref: string | null }) {
+    const ref = ticket.reference?.trim();
+    if (ref && /^\d+$/.test(ref)) return ref;
+    const fromHref = ticket.detailHref ? /\/tickets\/(\d+)/.exec(ticket.detailHref)?.[1] : undefined;
+    return fromHref ?? null;
+  }
+
+  /** HTTP reader that uses the cookies of the logged-in Playwright context. */
+  private createHttpReader(opts: PuzzelScrapeOpts, { page, gotoLoggedIn }: PuzzelSessionHelpers) {
+    const baseUrl = opts.baseUrl.replace(/\/+$/, '');
+    const ticketsPath = opts.ticketsPath?.trim() || '/tickets';
+    return new PuzzelHttpReader({
+      request: page.context().request,
+      baseUrl,
+      ticketsPath,
+      relogin: () => gotoLoggedIn(`${baseUrl}${ticketsPath.startsWith('/') ? '' : '/'}${ticketsPath}`),
+      progress: (message) => this.progress(message),
+    });
+  }
+
   private ticketUrlFromReference(reference: string | null) {
     if (!reference) return null;
     const baseUrl = process.env.PUZZEL_BASE_URL ?? 'https://radissonemea.cm.puzzel.com';
@@ -369,8 +391,14 @@ export class PuzzleService {
     try {
       const opts = await this.buildBaseOpts();
 
-      const { rows, staleTargetsToScrape } = await this.session.run(opts, async ({ page, gotoLoggedIn }) => {
-        const scraped = await scrapePuzzelTicketsOnPage(page, opts, gotoLoggedIn);
+      const { rows, staleTargetsToScrape } = await this.session.run(opts, async (helpers) => {
+        const reader = this.createHttpReader(opts, helpers);
+        const { rows: scraped } = await reader.readTicketList({
+          savedSearchName: opts.savedSearchName,
+          teamName: opts.teamName,
+          statusName: opts.statusName,
+          timePeriod: opts.timePeriod,
+        });
 
         const now = new Date();
         this.progress(`[Puzzel] Ticketliste gespeichert/aktualisiert: ${scraped.length} Tickets werden geprüft`);
@@ -381,7 +409,7 @@ export class PuzzleService {
           include: { _count: { select: { messages: true } } },
         });
         const existingByKey = new Map(existing.map((t) => [t.externalKey, t]));
-        const stale: { ticketId: string; externalKey: string; ticketUrl: string }[] = [];
+        const stale: { ticketId: string; externalKey: string; reference: string }[] = [];
 
         for (const r of scraped) {
           const externalKey = r.externalKey.slice(0, 500);
@@ -413,13 +441,13 @@ export class PuzzleService {
             },
           });
 
-          const ticketUrl = saved.detailHref || this.ticketUrlFromReference(saved.reference);
+          const reference = this.ticketReference(saved);
           const needsMessages =
             !previous ||
             previous._count.messages === 0 ||
             (nextFingerprint !== null && previousFingerprint !== null && nextFingerprint !== previousFingerprint);
-          if (needsMessages && ticketUrl) {
-            stale.push({ ticketId: saved.id, externalKey: saved.externalKey, ticketUrl });
+          if (needsMessages && reference) {
+            stale.push({ ticketId: saved.id, externalKey: saved.externalKey, reference });
           }
         }
 
@@ -429,8 +457,7 @@ export class PuzzleService {
           const target = stale[i];
           this.progress(`[Puzzel] Nachrichten-Sync ${i + 1}/${stale.length}: Ticket ${target.externalKey}`);
           try {
-            await gotoLoggedIn(target.ticketUrl);
-            const messages = await extractPuzzelMessagesFromPage(page);
+            const { messages } = await reader.readTicketMessages(target.reference);
             this.progress(`[Puzzel] Nachrichten-Sync ${i + 1}/${stale.length}: ${messages.length} Nachrichten erkannt`);
             if (messages.length > 0) {
               await this.replaceMessages(target.ticketId, target.externalKey, messages, now);
