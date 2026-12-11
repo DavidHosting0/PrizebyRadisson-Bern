@@ -13,7 +13,8 @@ import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { AttachmentPicker, ReplySendDialog, TicketActionPanel, assignedByName } from '@/components/puzzle/TicketActions';
 import { TicketThread } from '@/components/puzzle/TicketThread';
-import { GuestCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
+import { ReservationCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
+import { PreparedReply } from '@/components/puzzle/PreparedReply';
 import {
   PUZZEL_LIST_URL_KEY,
   apiErrorText,
@@ -87,6 +88,24 @@ export default function PuzzelTicketPage() {
     }
   }, [ticket, refreshMut]);
 
+  // Older tickets are not analysed by the sync: do it when someone opens one,
+  // once per set of emails, and only if there is no fitting analysis yet.
+  const autoAnalyzeMut = useMutation({
+    mutationFn: () => api(`/puzzle/tickets/${encodeURIComponent(ticketId)}/analysis?ifDue=1`, { method: 'POST' }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: detailKey });
+      void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
+    },
+  });
+  const analyzedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ticket?.analysisDue || !aiConfigured || refreshMut.isPending || autoAnalyzeMut.isPending) return;
+    const key = ticket.messagesLoadedAt ?? '';
+    if (analyzedFor.current === key) return;
+    analyzedFor.current = key;
+    autoAnalyzeMut.mutate();
+  }, [ticket, aiConfigured, refreshMut.isPending, autoAnalyzeMut]);
+
   if (ticketQuery.isError) {
     return (
       <Shell title={t('detail.title')} backHref={backHref} backLabel={t('detail.back')}>
@@ -109,9 +128,14 @@ export default function PuzzelTicketPage() {
   const loadingEmails = refreshMut.isPending;
   const canSend = ticket.permissions.enabled && ticket.permissions.canAct && ACTIVE.concat('RESOLVED').includes(ticket.status);
   const takenOverBy = assignedByName(ticket);
+  const draft = ticket.draft ?? null;
+  // A legacy analysis (before prepared replies) still offers its suggestion in the manual editor.
+  const legacySuggestion =
+    !draft && !autoAnalyzeMut.isPending && details?.replyKind == null ? (ticket.analysis?.suggestedReply ?? null) : null;
   const openReply = () => {
-    setReplyOpen(true);
-    setTimeout(() => document.getElementById('puzzel-reply')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+    if (!draft?.editable) setReplyOpen(true);
+    const target = draft?.editable ? 'puzzel-draft' : 'puzzel-reply';
+    setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
   };
 
   return (
@@ -167,11 +191,24 @@ export default function PuzzelTicketPage() {
             <TicketThread messages={messages} ticketSubject={ticket.subject} loc={loc} />
           )}
 
-          {(ticket.analysis?.suggestedReply || replyOpen) && (
+          {!draft && autoAnalyzeMut.isPending && (
+            <p className="rounded-lg border border-sidebar-border px-4 py-3 text-sm text-sidebar-muted">{t('draft.preparing')}</p>
+          )}
+          {draft && (
+            <PreparedReply
+              key={`${draft.id}:${draft.updatedAt}`}
+              ticket={ticket}
+              draft={draft}
+              canSend={canSend}
+              actionBusy={actionBusy}
+              loc={loc}
+            />
+          )}
+          {(legacySuggestion || (replyOpen && !draft?.editable)) && (
             <ReplyDraft
               key={ticket.analysis?.updatedAt ?? 'empty'}
-              text={ticket.analysis?.suggestedReply ?? ''}
-              language={ticket.analysis?.suggestedReply ? languageName(details?.guestLanguage, loc) : null}
+              text={legacySuggestion ?? ''}
+              language={legacySuggestion ? languageName(details?.guestLanguage, loc) : null}
               onSend={canSend && !actionBusy ? setSendText : undefined}
               attachmentSlot={
                 canSend ? (
@@ -204,8 +241,14 @@ export default function PuzzelTicketPage() {
 
         <aside className="space-y-3 border-t border-sidebar-border bg-[#141C28] p-4 text-sm md:p-5 lg:border-l lg:border-t-0">
           <TicketActionPanel ticket={ticket} loc={loc} onReply={openReply} />
-          <TaskCard ticket={ticket} aiConfigured={aiConfigured} loc={loc} />
-          <GuestCard details={details} loc={loc} />
+          <TaskCard
+            ticket={ticket}
+            aiConfigured={aiConfigured}
+            analyzing={autoAnalyzeMut.isPending}
+            analyzeError={autoAnalyzeMut.error}
+            loc={loc}
+          />
+          <ReservationCard details={details} found={draft?.reservations ?? null} loc={loc} />
           <TicketInfoCard ticket={ticket} takenOverBy={takenOverBy} loc={loc} />
         </aside>
       </div>

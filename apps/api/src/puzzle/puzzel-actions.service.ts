@@ -3,6 +3,7 @@ import { Interval } from '@nestjs/schedule';
 import {
   PuzzelActionStatus,
   PuzzelActionType,
+  PuzzelDraftStatus,
   type Prisma,
   type PermissionCode,
   type PuzzelAction,
@@ -30,6 +31,7 @@ import {
   checkUpload,
 } from './puzzel-attachments';
 import type { PuzzelHttpWriter } from './puzzel-http-writer';
+import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
@@ -76,6 +78,7 @@ export class PuzzelActionsService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly session: PuzzelSessionService,
     private readonly sync: PuzzelSyncService,
+    private readonly drafts: PuzzelDraftService,
   ) {}
 
   /** Actions cut off by a restart: replies become UNKNOWN, everything else FAILED. Nothing queued runs late. */
@@ -148,6 +151,7 @@ export class PuzzelActionsService implements OnModuleInit {
     await this.assertMayChange(ticketId, user);
     const attachmentIds = type === PuzzelActionType.REPLY ? ((payload.attachmentIds as string[] | undefined) ?? []) : [];
     if (attachmentIds.length) await this.assertAttachmentsUsable(ticketId, attachmentIds);
+    const draftId = type === PuzzelActionType.REPLY && typeof payload.draftId === 'string' ? payload.draftId : null;
     const busy = await this.prisma.puzzelAction.findFirst({
       where: { ticketId, status: { in: [PuzzelActionStatus.QUEUED, PuzzelActionStatus.RUNNING] } },
     });
@@ -174,6 +178,27 @@ export class PuzzelActionsService implements OnModuleInit {
             data: { actionId: created.id },
           });
           if (linked.count !== attachmentIds.length) throw new AttachmentError('Ein Anhang ist nicht mehr verfügbar. Bitte neu anhängen.');
+        }
+        if (draftId) {
+          // The person who sends it is the one who checked it; their text is what went out.
+          const draft = await tx.puzzelReplyDraft.findFirst({
+            where: {
+              id: draftId,
+              ticketId,
+              status: PuzzelDraftStatus.OPEN,
+              OR: [{ sentActionId: null }, { sentAction: { status: PuzzelActionStatus.FAILED } }],
+            },
+            select: { text: true, aiText: true },
+          });
+          if (!draft) throw new AttachmentError('Der Entwurf wurde inzwischen geändert oder gesendet. Bitte die Seite neu laden.');
+          const text = String(payload.text ?? '');
+          await tx.puzzelReplyDraft.update({
+            where: { id: draftId },
+            data: {
+              sentActionId: created.id,
+              ...(text !== draft.text ? { text, ...(text !== draft.aiText ? { editedByUserId: user.id, editedAt: new Date() } : {}) } : {}),
+            },
+          });
         }
         return created;
       });
@@ -220,8 +245,12 @@ export class PuzzelActionsService implements OnModuleInit {
   // Attachments
   // -------------------------------------------------------------------------
 
-  /** Store a file for a reply on this ticket. Only people who may act in Puzzel can upload. */
-  async uploadAttachment(ticketId: string, user: Actor, file: Upload | undefined) {
+  /**
+   * Store a file for a reply on this ticket. Only people who may act in Puzzel
+   * can upload. toDraft: it belongs to the ticket's prepared reply (e.g. the
+   * invoice attached by hand) and stays with it until that is sent.
+   */
+  async uploadAttachment(ticketId: string, user: Actor, file: Upload | undefined, toDraft = false) {
     await this.assertMayChange(ticketId, user);
     let checked: ReturnType<typeof checkUpload>;
     try {
@@ -233,22 +262,28 @@ export class PuzzelActionsService implements OnModuleInit {
       where: { ticketId, uploadedByUserId: user.id, actionId: null, data: { not: null } },
     });
     if (open >= 20) throw new BadRequestException('Zu viele offene Anhänge für dieses Ticket');
+    const draftId = toDraft ? await this.drafts.openDraftId(ticketId) : null;
+    if (toDraft && !draftId) throw new BadRequestException('Für dieses Ticket gibt es keinen offenen Entwurf');
     const row = await this.prisma.puzzelAttachment.create({
-      data: { ticketId, uploadedByUserId: user.id, ...checked },
-      select: { id: true, fileName: true, mimeType: true, size: true, createdAt: true },
+      data: { ticketId, uploadedByUserId: user.id, draftId, ...checked },
+      select: { id: true, fileName: true, mimeType: true, size: true, source: true, createdAt: true },
     });
     this.log.log(`[Puzzel] Anhang ${row.id} gespeichert (${row.mimeType}, ${row.size} Bytes)`);
     return row;
   }
 
-  /** Remove a file that no reply uses (or only a failed one). */
+  /** Remove a file that no reply uses (or only a failed one). Files of a prepared reply are shared by everyone who may act. */
   async deleteAttachment(id: string, user: Actor) {
     const row = await this.prisma.puzzelAttachment.findUnique({
       where: { id },
-      select: { uploadedByUserId: true, action: { select: { status: true } } },
+      select: { ticketId: true, uploadedByUserId: true, draftId: true, action: { select: { status: true } } },
     });
     if (!row) throw new NotFoundException('Anhang nicht gefunden');
-    if (row.uploadedByUserId !== user.id && user.role !== 'ADMIN') throw new ForbiddenException('Nur wer den Anhang hochgeladen hat, kann ihn entfernen');
+    if (row.draftId) {
+      await this.assertMayChange(row.ticketId, user);
+    } else if (row.uploadedByUserId !== user.id && user.role !== 'ADMIN') {
+      throw new ForbiddenException('Nur wer den Anhang hochgeladen hat, kann ihn entfernen');
+    }
     if (row.action && HOLDS_ATTACHMENTS.includes(row.action.status)) {
       throw new BadRequestException('Dieser Anhang gehört zu einer gesendeten oder laufenden Antwort');
     }
@@ -256,17 +291,27 @@ export class PuzzelActionsService implements OnModuleInit {
     return { ok: true };
   }
 
-  /** Content is dropped after 24 h unless a reply is still waiting for it; unused uploads go entirely. */
+  /**
+   * Content is dropped after 24 h unless a reply is still waiting for it or an
+   * open prepared reply holds it; unused uploads go entirely.
+   */
   @Interval(60 * 60 * 1000)
   async cleanupAttachments() {
     try {
       const before = new Date(Date.now() - ATTACHMENT_TTL_MS);
-      const removed = await this.prisma.puzzelAttachment.deleteMany({ where: { actionId: null, createdAt: { lt: before } } });
+      const notOnOpenDraft: Prisma.PuzzelAttachmentWhereInput = {
+        OR: [{ draftId: null }, { draft: { status: { not: PuzzelDraftStatus.OPEN } } }],
+      };
+      const removed = await this.prisma.puzzelAttachment.deleteMany({
+        where: { actionId: null, createdAt: { lt: before }, ...notOnOpenDraft },
+      });
       const cleared = await this.prisma.puzzelAttachment.updateMany({
         where: {
           createdAt: { lt: before },
           data: { not: null },
           action: { status: { notIn: [PuzzelActionStatus.QUEUED, PuzzelActionStatus.RUNNING] } },
+          // A failed send of an open draft can be tried again with the same files.
+          NOT: { action: { status: PuzzelActionStatus.FAILED }, draft: { status: PuzzelDraftStatus.OPEN } },
         },
         data: { data: null },
       });

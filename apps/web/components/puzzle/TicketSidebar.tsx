@@ -11,7 +11,10 @@ import {
   formatDateTimeCompact,
   parseLooseDate,
   relativeTime,
+  type GuestRequest,
+  type LookupKey,
   type PuzzelAnalysisDetails,
+  type PuzzelDraft,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
 
@@ -31,7 +34,20 @@ export function SideCard({ title, aside, children }: { title: string; aside?: Re
 }
 
 /** What the guest wants and what is to do, from the automatic assessment. */
-export function TaskCard({ ticket, aiConfigured, loc }: { ticket: PuzzelTicketDetail; aiConfigured: boolean; loc: string }) {
+export function TaskCard({
+  ticket,
+  aiConfigured,
+  analyzing = false,
+  analyzeError = null,
+  loc,
+}: {
+  ticket: PuzzelTicketDetail;
+  aiConfigured: boolean;
+  /** The page is analysing the ticket because it was opened. */
+  analyzing?: boolean;
+  analyzeError?: unknown;
+  loc: string;
+}) {
   const t = useTranslations('puzzle');
   const queryClient = useQueryClient();
   const analyzeMut = useMutation({
@@ -42,7 +58,11 @@ export function TaskCard({ ticket, aiConfigured, loc }: { ticket: PuzzelTicketDe
     },
   });
   const a = ticket.analysis;
+  const busy = analyzeMut.isPending || analyzing;
+  const error = analyzeMut.error ?? analyzeError;
   const urgency = a?.details?.urgency;
+  const requests = a?.details?.requests ?? [];
+  const missing = a?.details?.missingInfo ?? [];
 
   return (
     <SideCard title={t('detail.task')}>
@@ -58,9 +78,46 @@ export function TaskCard({ ticket, aiConfigured, loc }: { ticket: PuzzelTicketDe
             )}
           </div>
           {a.summary && <p className="mt-3 text-sm leading-relaxed text-slate-300">{a.summary}</p>}
+          {requests.length > 0 && (
+            <ol className="mt-3 space-y-3 border-t border-sidebar-border pt-3">
+              {requests.map((r, i) => (
+                <li key={i}>
+                  <p className="text-sm font-medium text-slate-100">
+                    {requests.length > 1 && <span className="mr-1 text-sidebar-muted">{i + 1}.</span>}
+                    {r.label || t(`invoiceAction.${r.action}`)}
+                  </p>
+                  <p className="text-xs text-sidebar-muted">{t(`invoiceAction.${r.action}`)}</p>
+                  {r.changes.length > 0 && (
+                    <ul className="mt-1.5 space-y-1 text-sm">
+                      {r.changes.map((c, j) => (
+                        <li key={j} className="leading-snug">
+                          <span className="text-sidebar-muted">{t(`change.${c.field}`)}: </span>
+                          <span className="text-slate-100">{c.value ?? '–'}</span>
+                          {c.note && <span className="block text-xs text-sidebar-muted">{c.note}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {r.sendTo && <p className="mt-1 text-xs text-slate-300">{t('detail.sendTo', { email: r.sendTo })}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+          {missing.length > 0 && (
+            <div className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2">
+              <p className="text-xs font-medium text-[#F3D19B]">{t('detail.missingInfo')}</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-slate-200 marker:text-[#F3D19B]">
+                {missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       ) : (
-        <p className="text-sm text-sidebar-muted">{aiConfigured ? t('detail.notAssessed') : t('detail.aiNotConfigured')}</p>
+        <p className="text-sm text-sidebar-muted">
+          {!aiConfigured ? t('detail.aiNotConfigured') : busy ? t('detail.assessing') : t('detail.notAssessed')}
+        </p>
       )}
       {aiConfigured && (
         <div className="mt-3 border-t border-sidebar-border pt-2 text-xs text-sidebar-muted">
@@ -68,63 +125,73 @@ export function TaskCard({ ticket, aiConfigured, loc }: { ticket: PuzzelTicketDe
           <button
             type="button"
             className="text-[#85B7EB] hover:underline disabled:opacity-50"
-            disabled={analyzeMut.isPending || ticket.messages.length === 0}
+            disabled={busy || ticket.messages.length === 0}
             onClick={() => analyzeMut.mutate()}
           >
-            {analyzeMut.isPending ? t('detail.assessing') : a ? t('detail.reassess') : t('detail.assess')}
+            {busy ? t('detail.assessing') : a ? t('detail.reassess') : t('detail.assess')}
           </button>
-          {analyzeMut.isError && <p className="mt-1 text-[#E08A8A]">{apiErrorText(analyzeMut.error, t('actionFailed'))}</p>}
+          {error != null && <p className="mt-1 text-[#E08A8A]">{apiErrorText(error, t('actionFailed'))}</p>}
         </div>
       )}
     </SideCard>
   );
 }
 
-/** Guest, booking and invoice details the assessment read from the emails. */
-export function GuestCard({ details, loc }: { details: PuzzelAnalysisDetails | null; loc: string }) {
+const STRENGTH_DOT: Record<LookupKey['strength'], string> = {
+  exact: 'bg-[#5DCAA5]',
+  strong: 'bg-[#85B7EB]',
+  weak: 'bg-[#F3D19B]',
+};
+
+/** How sure the details find the reservation: the best key, in words. */
+export function lookupVerdict(r: GuestRequest, t: ReturnType<typeof useTranslations>) {
+  const best = r.lookup?.keys[0];
+  if (!best) return { strength: null, text: t('lookup.none') };
+  return { strength: best.strength, text: t(`lookup.${best.strength}`, { by: t(`lookup.kind.${best.kind}`) }) };
+}
+
+/** Everything the emails say that helps to find the reservation, per request. */
+export function ReservationCard({
+  details,
+  found,
+  loc,
+}: {
+  details: PuzzelAnalysisDetails | null;
+  found: PuzzelDraft['reservations'];
+  loc: string;
+}) {
   const t = useTranslations('puzzle');
   if (!details) return null;
-  const b = details.booking ?? {};
-  const company = details.companyBilling;
-  const companyName = company?.extracted?.companyName ?? null;
+  const requests = details.requests ?? [];
   const other = details.otherDetails ?? [];
-
-  const rows: { label: string; value: React.ReactNode }[] = [];
-  if (b.guestName) rows.push({ label: t('detail.guestName'), value: <span className="font-medium text-slate-100">{b.guestName}</span> });
-  if (b.reservationNumber) rows.push({ label: t('detail.reservation'), value: <CopyValue value={b.reservationNumber} /> });
-  const stay = stayText(b.checkInDate, b.checkOutDate, loc);
-  if (stay) {
-    rows.push({
-      label: t('detail.stay'),
-      value: (
-        <>
-          {stay.text}
-          {stay.nights !== null && <span className="text-sidebar-muted"> · {t('detail.nights', { count: stay.nights })}</span>}
-        </>
-      ),
-    });
-  }
-  if (b.roomNumber) rows.push({ label: t('detail.room'), value: b.roomNumber });
-  if (b.invoiceNumber) rows.push({ label: t('detail.invoiceNumber'), value: <CopyValue value={b.invoiceNumber} /> });
-  if (b.bookingPlatform) rows.push({ label: t('detail.bookingPlatform'), value: b.bookingPlatform });
-  if (company?.intent && company.intent !== 'not_mentioned') {
-    rows.push({
-      label: t('detail.company'),
-      value:
-        company.intent === 'yes' && companyName ? (
-          <span className="text-slate-100">{companyName}</span>
-        ) : (
-          [t(`detail.companyIntent.${company.intent}`), companyName].filter(Boolean).join(' · ')
-        ),
-    });
-  }
-  if (!rows.length && !other.length) return null;
+  if (!requests.length && !other.length) return null;
 
   return (
-    <SideCard title={t('detail.sectionGuest')}>
-      {rows.length > 0 && <Rows rows={rows} />}
+    <SideCard title={t('detail.sectionReservation')}>
+      <div className="space-y-4">
+        {requests.map((r, i) => {
+          const v = lookupVerdict(r, t);
+          const hit = found?.find((f) => f.requestIndex === i);
+          return (
+            <div key={i} className={clsx(i > 0 && 'border-t border-sidebar-border pt-3')}>
+              {requests.length > 1 && <p className="mb-2 text-xs font-medium text-sidebar-muted">{t('detail.request', { n: i + 1 })}</p>}
+              <p className="mb-2.5 flex items-start gap-2 text-sm text-slate-100">
+                <span className={clsx('mt-1.5 h-2 w-2 shrink-0 rounded-full', v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20')} />
+                <span>
+                  {hit ? t('lookup.found', { label: hit.label }) : v.text}
+                  {hit?.note && <span className="block text-xs text-sidebar-muted">{hit.note}</span>}
+                  {!hit && r.lookup && !r.lookup.enough && r.lookup.keys.length > 0 && (
+                    <span className="block text-xs text-[#F3D19B]">{t('lookup.notEnough')}</span>
+                  )}
+                </span>
+              </p>
+              <Rows rows={reservationRows(r, t, loc)} />
+            </div>
+          );
+        })}
+      </div>
       {other.length > 0 && (
-        <div className={clsx(rows.length > 0 && 'mt-3 border-t border-sidebar-border pt-3')}>
+        <div className={clsx(requests.length > 0 && 'mt-3 border-t border-sidebar-border pt-3')}>
           <p className="mb-1 text-xs text-sidebar-muted">{t('detail.otherDetails')}</p>
           <ul className="list-disc space-y-0.5 pl-4 text-sm text-slate-300 marker:text-sidebar-muted">
             {other.map((o) => (
@@ -135,6 +202,45 @@ export function GuestCard({ details, loc }: { details: PuzzelAnalysisDetails | n
       )}
     </SideCard>
   );
+}
+
+function reservationRows(r: GuestRequest, t: ReturnType<typeof useTranslations>, loc: string) {
+  const b = r.reservation;
+  const rows: { label: string; value: React.ReactNode }[] = [];
+  if (b.guestName) rows.push({ label: t('detail.guestName'), value: <span className="font-medium text-slate-100">{b.guestName}</span> });
+  if (b.reservationNumber) rows.push({ label: t('detail.reservation'), value: <CopyValue value={b.reservationNumber} /> });
+  if (b.bookingReference) {
+    rows.push({
+      label: t('detail.bookingReference'),
+      value: (
+        <>
+          <CopyValue value={b.bookingReference} />
+          {b.bookingPlatform && <span className="block text-xs text-sidebar-muted">{b.bookingPlatform}</span>}
+        </>
+      ),
+    });
+  } else if (b.bookingPlatform) {
+    rows.push({ label: t('detail.bookingPlatform'), value: b.bookingPlatform });
+  }
+  const stay = stayText(b.arrivalDate, b.departureDate, loc);
+  if (stay) {
+    rows.push({
+      label: t('detail.stay'),
+      value: (
+        <>
+          {stay.text}
+          {stay.nights !== null && <span className="text-sidebar-muted"> · {t('detail.nights', { count: stay.nights })}</span>}
+          {b.datesText && (!b.arrivalDate || !b.departureDate) && <span className="block text-xs text-sidebar-muted">„{b.datesText}“</span>}
+        </>
+      ),
+    });
+  } else if (b.datesText) {
+    rows.push({ label: t('detail.stay'), value: <span>„{b.datesText}“</span> });
+  }
+  if (b.roomNumber) rows.push({ label: t('detail.room'), value: b.roomNumber });
+  if (b.invoiceNumber) rows.push({ label: t('detail.invoiceNumber'), value: <CopyValue value={b.invoiceNumber} /> });
+  if (b.companyName) rows.push({ label: t('detail.company'), value: b.companyName });
+  return rows;
 }
 
 /** Status, deadlines and where the ticket sits in Puzzel. */

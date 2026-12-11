@@ -1,0 +1,436 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeAnalysisDetails,
+  reservationLookup,
+  requestsNeedingInvoice,
+  type GuestRequest,
+  type ReservationKeys,
+} from './puzzel-guest-request';
+import { cleanDraftText, draftState, planDraft, sendStateOf, type DraftPlanInput } from './puzzel-draft-logic';
+import { NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import {
+  findReservation,
+  isPlaceholderName,
+  sameCompany,
+  sameGuest,
+  sameRoom,
+  stayFits,
+  stayWindow,
+  type NumberKind,
+  type ReservationCandidate,
+  type ReservationSource,
+} from './puzzel-reservation-match';
+
+// All names, numbers and addresses below are made up.
+
+const EMPTY: ReservationKeys = {
+  guestName: null,
+  reservationNumber: null,
+  bookingReference: null,
+  bookingPlatform: null,
+  arrivalDate: null,
+  departureDate: null,
+  datesText: null,
+  roomNumber: null,
+  invoiceNumber: null,
+  companyName: null,
+};
+
+const request = (over: Partial<GuestRequest> = {}, res: Partial<ReservationKeys> = {}): GuestRequest => ({
+  action: 'resend_only',
+  label: 'Kopie senden',
+  reservation: { ...EMPTY, ...res },
+  changes: [],
+  sendTo: null,
+  ...over,
+});
+
+// ---------------------------------------------------------------------------
+// Finding the reservation
+// ---------------------------------------------------------------------------
+
+test('reservationLookup lists the best keys first and knows when they are enough', () => {
+  const full = reservationLookup({
+    ...EMPTY,
+    guestName: 'Mia Beispiel',
+    reservationNumber: 'R-1001',
+    invoiceNumber: 'INV-77',
+    bookingReference: '4455667788',
+    bookingPlatform: 'Booking.com',
+    arrivalDate: '2027-03-12',
+    departureDate: '2027-03-14',
+  });
+  assert.deepEqual(
+    full.keys.map((k) => `${k.kind}:${k.strength}`),
+    ['reservationNumber:exact', 'invoiceNumber:exact', 'bookingReference:strong', 'guestArrival:strong'],
+  );
+  assert.deepEqual(full.keys[2].values, { bookingReference: '4455667788', bookingPlatform: 'Booking.com' });
+  assert.deepEqual(full.keys[3].values, { guestName: 'Mia Beispiel', arrivalDate: '2027-03-12', departureDate: '2027-03-14' });
+  assert.equal(full.enough, true);
+
+  const byDeparture = reservationLookup({ ...EMPTY, guestName: 'Mia Beispiel', departureDate: '2027-03-14' });
+  assert.deepEqual(byDeparture.keys.map((k) => k.kind), ['guestDeparture']);
+  assert.equal(byDeparture.enough, true);
+
+  const weak = reservationLookup({ ...EMPTY, guestName: 'Mia Beispiel', datesText: 'mid March', companyName: 'Muster AG' });
+  assert.deepEqual(weak.keys.map((k) => `${k.kind}:${k.strength}`), ['guestName:weak']);
+  assert.deepEqual(weak.keys[0].values, { guestName: 'Mia Beispiel', datesText: 'mid March' });
+  assert.equal(weak.enough, false);
+
+  assert.deepEqual(reservationLookup(EMPTY), { keys: [], enough: false });
+});
+
+test('requestsNeedingInvoice: copies, corrections and new invoices, VAT only with a change', () => {
+  const list = [
+    request({ action: 'resend_only' }),
+    request({ action: 'payment_refund' }),
+    request({ action: 'vat_tax_legal' }),
+    request({ action: 'vat_tax_legal', changes: [{ field: 'vat_number', value: 'CHE-000.000.000', note: null }] }),
+    request({ action: 'correct_and_reissue' }),
+  ];
+  assert.deepEqual(requestsNeedingInvoice(list).map((r) => list.indexOf(r)), [0, 3, 4]);
+});
+
+test('normalizeAnalysisDetails turns an older analysis into one request', () => {
+  const d = normalizeAnalysisDetails({
+    invoiceAction: 'correct_and_reissue',
+    urgency: 'high',
+    issueLabel: 'Firmenadresse ergänzen',
+    booking: { guestName: 'Mia Beispiel', reservationNumber: 'R-1001', checkInDate: '12.03.2027', checkOutDate: '2027-03-14' },
+    companyBilling: {
+      intent: 'yes',
+      requestedOnInvoice: { companyName: true, vatNumber: false },
+      extracted: { companyName: 'Muster AG', street: 'Beispielweg', houseNumber: '1', postalCode: '3000', city: 'Bern' },
+    },
+    guestLanguage: 'en',
+  });
+  assert.equal(d.schemaVersion, 2);
+  assert.equal(d.replyKind, null);
+  assert.equal(d.requests.length, 1);
+  const r = d.requests[0];
+  assert.equal(r.action, 'correct_and_reissue');
+  assert.equal(r.reservation.reservationNumber, 'R-1001');
+  assert.equal(r.reservation.arrivalDate, null, 'not an ISO date');
+  assert.equal(r.reservation.departureDate, '2027-03-14');
+  assert.equal(r.reservation.datesText, '12.03.2027 – 2027-03-14');
+  assert.deepEqual(r.changes, [
+    { field: 'company_name', value: 'Muster AG', note: null },
+    { field: 'address', value: 'Beispielweg 1 3000 Bern', note: null },
+  ]);
+  assert.deepEqual(normalizeAnalysisDetails({}).requests, []);
+  assert.equal(normalizeAnalysisDetails({ schemaVersion: 2, replyKind: 'invoice_attached', requests: [{}] }).requests[0].action, 'unclear');
+});
+
+// ---------------------------------------------------------------------------
+// Draft rules
+// ---------------------------------------------------------------------------
+
+const plan = (over: Partial<DraftPlanInput>) =>
+  planDraft({ existing: null, analysisHash: 'h2', replyText: 'Dear guest', ticketActive: true, latestInbound: true, ...over });
+const open = { status: 'OPEN' as const, messagesHash: 'h1', edited: false, sendState: 'none' as const };
+
+test('planDraft: a draft only when the guest wrote last on an active ticket', () => {
+  assert.equal(plan({}), 'create');
+  assert.equal(plan({ latestInbound: false }), 'keep');
+  assert.equal(plan({ ticketActive: false }), 'keep');
+  assert.equal(plan({ replyText: '  ' }), 'keep');
+});
+
+test('planDraft: a new analysis replaces an untouched draft but keeps an edited one', () => {
+  assert.equal(plan({ existing: open }), 'replace');
+  assert.equal(plan({ existing: { ...open, messagesHash: 'h2' } }), 'keep');
+  assert.equal(plan({ existing: { ...open, edited: true } }), 'keep');
+  assert.equal(plan({ existing: { ...open, edited: true }, force: true }), 'replace');
+});
+
+test('planDraft: answered in Puzzel or closed makes an open draft superseded', () => {
+  assert.equal(plan({ existing: open, latestInbound: false }), 'supersede');
+  assert.equal(plan({ existing: { ...open, edited: true }, ticketActive: false }), 'supersede');
+});
+
+test('planDraft: a sent draft stays until the guest writes again; a sending one is never touched', () => {
+  const sent = { ...open, sendState: 'sent' as const };
+  assert.equal(plan({ existing: sent, latestInbound: false }), 'keep');
+  assert.equal(plan({ existing: sent }), 'replace');
+  assert.equal(plan({ existing: { ...open, sendState: 'pending' }, force: true }), 'keep');
+  assert.equal(plan({ existing: { ...open, status: 'DISCARDED' } }), 'replace');
+  assert.equal(plan({ existing: { ...open, status: 'DISCARDED', messagesHash: 'h2' } }), 'keep');
+  assert.equal(plan({ existing: { ...open, status: 'DISCARDED', messagesHash: 'h2' }, force: true }), 'replace');
+});
+
+test('draftState names what the person has to do next', () => {
+  const base = { status: 'OPEN' as const, invoiceStep: 'NOT_NEEDED' as const, hasInvoiceFile: false, outdated: false, sendState: 'none' as const };
+  assert.equal(draftState(base), 'ready');
+  assert.equal(draftState({ ...base, invoiceStep: 'TODO' }), 'needs_invoice');
+  assert.equal(draftState({ ...base, invoiceStep: 'TODO', hasInvoiceFile: true }), 'ready');
+  assert.equal(draftState({ ...base, invoiceStep: 'RUNNING' }), 'invoice_running');
+  assert.equal(draftState({ ...base, invoiceStep: 'FAILED' }), 'invoice_failed');
+  assert.equal(draftState({ ...base, outdated: true }), 'outdated');
+  assert.equal(draftState({ ...base, sendState: 'failed' }), 'send_failed');
+  assert.equal(draftState({ ...base, sendState: 'pending', outdated: true }), 'sending');
+  assert.equal(draftState({ ...base, sendState: 'sent', status: 'SUPERSEDED' }), 'sent');
+  assert.equal(draftState({ ...base, status: 'DISCARDED' }), 'discarded');
+  assert.equal(sendStateOf('SUCCEEDED'), 'sent');
+  assert.equal(sendStateOf(undefined), 'none');
+});
+
+test('cleanDraftText trims and refuses empty or huge text', () => {
+  assert.equal(cleanDraftText(' Hello  \r\nWorld \n'), 'Hello\nWorld');
+  assert.equal(cleanDraftText('   '), null);
+  assert.equal(cleanDraftText(5), null);
+  assert.equal(cleanDraftText('x'.repeat(20_001)), null);
+});
+
+// ---------------------------------------------------------------------------
+// Matching a reservation
+// ---------------------------------------------------------------------------
+
+test('sameGuest compares names loosely: accents, order, titles, initials', () => {
+  assert.equal(sameGuest('Anna Müller', ['MUELLER, ANNA']), true);
+  assert.equal(sameGuest('Frau Muller', ['Anna Müller']), true);
+  assert.equal(sameGuest('A. Mueller', ['Anna Müller']), true);
+  assert.equal(sameGuest('Jean-Luc Côté', ['COTE/JEAN LUC MR']), true);
+  assert.equal(sameGuest('Anna Maria Müller-Beispiel', ['Anna Müller']), true);
+  assert.equal(sameGuest('Peter Müller', ['Anna Müller']), false, 'another first name');
+  assert.equal(sameGuest('Anna Müller', ['Anna Meier', 'Peter Müller']), false);
+  assert.equal(sameGuest('Web Guest', ['WEB GUEST']), false, 'a placeholder never matches');
+  assert.equal(isPlaceholderName('WEB GUEST'), true);
+  assert.equal(isPlaceholderName('Mr. X'), true);
+  assert.equal(isPlaceholderName('Mia Beispiel'), false);
+});
+
+test('sameRoom and sameCompany ignore labels, zeros and legal forms', () => {
+  assert.equal(sameRoom('Zimmer 0512', '512'), true);
+  assert.equal(sameRoom('512', '513'), false);
+  assert.equal(sameRoom(null, '512'), false);
+  assert.equal(sameCompany('Beispiel AG', 'BEISPIEL'), true);
+  assert.equal(sameCompany('Muster Holding AG', 'Muster Holding'), true);
+  assert.equal(sameCompany('Beispiel AG', 'Muster AG'), false);
+});
+
+test('stayFits allows one day off and a single date inside the stay', () => {
+  const stay = { arrivalDate: '2027-03-12', departureDate: '2027-03-14' };
+  assert.equal(stayFits({ arrivalDate: '2027-03-12', departureDate: '2027-03-14' }, stay), true);
+  assert.equal(stayFits({ arrivalDate: '2027-03-11', departureDate: '2027-03-15' }, stay), true);
+  assert.equal(stayFits({ arrivalDate: '2027-03-10', departureDate: '2027-03-14' }, stay), false);
+  assert.equal(stayFits({ arrivalDate: '2027-03-13', departureDate: null }, { arrivalDate: '2027-03-10', departureDate: '2027-03-15' }), true);
+  assert.equal(stayFits({ arrivalDate: '2027-03-17', departureDate: null }, stay), false);
+  assert.equal(stayFits({ arrivalDate: null, departureDate: '2027-03-14' }, stay), true);
+  assert.equal(stayFits({ arrivalDate: null, departureDate: null }, stay), true);
+  assert.deepEqual(stayWindow({ arrivalDate: '2027-03-01', departureDate: '2027-03-04' }), { from: '2027-02-28', to: '2027-03-05' });
+  assert.deepEqual(stayWindow({ arrivalDate: null, departureDate: '2027-01-01' }), { from: '2026-12-31', to: '2027-01-02' });
+  assert.equal(stayWindow({ arrivalDate: null, departureDate: null }), null);
+});
+
+type FakeReservation = ReservationCandidate & { numbers?: Partial<Record<NumberKind, string>> };
+
+const HOTEL: FakeReservation[] = [
+  {
+    reservationId: 'E1',
+    label: 'Beispiel, 12.–14.03.2027, Zimmer 512',
+    guestNames: ['BEISPIEL, MIA'],
+    arrivalDate: '2027-03-12',
+    departureDate: '2027-03-14',
+    roomNumber: '512',
+    numbers: { reservationNumber: 'R-1001' },
+  },
+  {
+    reservationId: 'E2',
+    label: 'WEB GUEST, 12.–15.03.2027',
+    guestNames: ['WEB GUEST'],
+    arrivalDate: '2027-03-12',
+    departureDate: '2027-03-15',
+    numbers: { bookingReference: '4455667788' },
+  },
+  {
+    reservationId: 'E3',
+    label: 'Müller, 20.–22.03.2027, Zimmer 301',
+    guestNames: ['Anna Müller', 'Peter Müller'],
+    arrivalDate: '2027-03-20',
+    departureDate: '2027-03-22',
+    roomNumber: '301',
+    companyName: 'Muster Holding AG',
+    numbers: { reservationNumber: 'R-2002', invoiceNumber: 'INV-2' },
+  },
+  {
+    reservationId: 'E4',
+    label: 'Müller, 20.–22.03.2027, Zimmer 302',
+    guestNames: ['Anna Müller'],
+    arrivalDate: '2027-03-20',
+    departureDate: '2027-03-22',
+    roomNumber: '302',
+    companyName: 'Muster Holding AG',
+  },
+];
+
+/** A made-up hotel system that answers the two searches like EMMA would. */
+function fakeSource(hotel: FakeReservation[] = HOTEL): ReservationSource & { stayCalls: string[] } {
+  const stayCalls: string[] = [];
+  const plain = ({ numbers: _n, ...c }: FakeReservation): ReservationCandidate => c;
+  return {
+    stayCalls,
+    findByNumber: async (kind, value) => hotel.filter((h) => h.numbers?.[kind] === value).map(plain),
+    findByStay: async (from, to) => {
+      stayCalls.push(`${from}..${to}`);
+      return hotel.filter((h) => h.arrivalDate! <= to && h.departureDate! >= from).map(plain);
+    },
+  };
+}
+
+const keys = (res: Partial<ReservationKeys>): ReservationKeys => ({ ...EMPTY, ...res });
+
+test('findReservation: the reservation number alone is enough', async () => {
+  const out = await findReservation(fakeSource(), keys({ reservationNumber: 'R-1001' }));
+  assert.equal(out.status, 'found');
+  if (out.status !== 'found') return;
+  assert.equal(out.match.reservationId, 'E1');
+  assert.equal(out.via, 'reservationNumber');
+  assert.equal(out.note, null);
+});
+
+test('findReservation: without a number, the name with arrival or departure finds it', async () => {
+  const source = fakeSource();
+  const byArrival = await findReservation(source, keys({ guestName: 'Mia Beispiel', arrivalDate: '2027-03-12', departureDate: '2027-03-14' }));
+  assert.equal(byArrival.status, 'found');
+  if (byArrival.status === 'found') {
+    assert.equal(byArrival.match.reservationId, 'E1');
+    assert.equal(byArrival.via, 'guestArrival');
+    assert.equal(byArrival.note, 'Gefunden über Name und Anreise.');
+  }
+  assert.deepEqual(source.stayCalls, ['2027-03-11..2027-03-15']);
+
+  const byDeparture = await findReservation(fakeSource(), keys({ guestName: 'Frau Beispiel', departureDate: '2027-03-14' }));
+  assert.equal(byDeparture.status === 'found' && byDeparture.match.reservationId, 'E1');
+  assert.equal(byDeparture.status === 'found' && byDeparture.via, 'guestDeparture');
+
+  // One day off, as guests often write it.
+  const offByOne = await findReservation(fakeSource(), keys({ guestName: 'Mia Beispiel', arrivalDate: '2027-03-13' }));
+  assert.equal(offByOne.status === 'found' && offByOne.match.reservationId, 'E1');
+});
+
+test('findReservation: a wrong number falls back to name and dates and says so', async () => {
+  const out = await findReservation(fakeSource(), keys({ reservationNumber: 'R-1010', guestName: 'Mia Beispiel', arrivalDate: '2027-03-12' }));
+  assert.equal(out.status, 'found');
+  if (out.status !== 'found') return;
+  assert.equal(out.match.reservationId, 'E1');
+  assert.equal(out.note, 'Gefunden über Name und Anreise; Reservierungsnummer R-1010 nicht gefunden.');
+});
+
+test('findReservation: a number that belongs to someone else is not taken', async () => {
+  const out = await findReservation(fakeSource(), keys({ reservationNumber: 'R-2002', guestName: 'Mia Beispiel', arrivalDate: '2027-03-12' }));
+  assert.equal(out.status, 'choose');
+  if (out.status !== 'choose') return;
+  assert.deepEqual(out.candidates.map((c) => c.reservationId), ['E1', 'E3']);
+  assert.match(out.note, /Reservierungsnummer R-2002 gehört zu einer Reservierung mit anderem Namen oder anderen Daten/);
+  assert.match(out.note, /widersprechen sich/);
+
+  const alone = await findReservation(fakeSource(), keys({ reservationNumber: 'R-2002', guestName: 'Mia Beispiel' }));
+  assert.equal(alone.status, 'choose');
+  if (alone.status === 'choose') assert.deepEqual(alone.candidates.map((c) => c.reservationId), ['E3']);
+});
+
+test('findReservation: a reservation still on "WEB GUEST" is found by its booking number', async () => {
+  const out = await findReservation(fakeSource(), keys({ bookingReference: '4455667788', guestName: 'Tom Example', arrivalDate: '2027-03-12' }));
+  assert.equal(out.status === 'found' && out.match.reservationId, 'E2');
+  // By name it cannot be found: the hotel system does not know the name yet.
+  const byName = await findReservation(fakeSource(), keys({ guestName: 'Tom Example', arrivalDate: '2027-03-12' }));
+  assert.equal(byName.status, 'not_found');
+  if (byName.status === 'not_found') assert.equal(byName.note, 'Keine passende Reservierung gefunden.');
+});
+
+test('findReservation: two rooms of the same guest need the room number or a person', async () => {
+  const both = await findReservation(fakeSource(), keys({ guestName: 'Anna Müller', arrivalDate: '2027-03-20' }));
+  assert.equal(both.status, 'choose');
+  if (both.status === 'choose') {
+    assert.deepEqual(both.candidates.map((c) => c.reservationId), ['E3', 'E4']);
+    assert.equal(both.note, 'Mehrere Reservierungen passen zu Name und Anreise.');
+  }
+  const withRoom = await findReservation(fakeSource(), keys({ guestName: 'Anna Müller', arrivalDate: '2027-03-20', roomNumber: 'Zimmer 302' }));
+  assert.equal(withRoom.status === 'found' && withRoom.match.reservationId, 'E4');
+});
+
+test('findReservation: weak details only suggest, and a name alone is not searched', async () => {
+  const company = await findReservation(fakeSource(), keys({ companyName: 'Muster Holding', arrivalDate: '2027-03-20' }));
+  assert.equal(company.status, 'choose');
+  if (company.status === 'choose') assert.match(company.note, /Nur über Firma und Anreise gefunden/);
+
+  const source = fakeSource();
+  const nameOnly = await findReservation(source, keys({ guestName: 'Mia Beispiel', datesText: 'mid March' }));
+  assert.deepEqual(nameOnly, {
+    status: 'not_found',
+    note: 'Zu wenig Angaben, es fehlt: An- oder Abreisedatum (oder Reservierungsnummer), um die Reservierung zu finden.',
+  });
+  assert.deepEqual(source.stayCalls, []);
+  assert.equal((await findReservation(fakeSource(), EMPTY)).status, 'not_found');
+});
+
+// ---------------------------------------------------------------------------
+// Invoice step
+// ---------------------------------------------------------------------------
+
+const PDF = Buffer.from('%PDF-1.7\nmade up\n%%EOF');
+
+function fakeBridge(pdf: Buffer = PDF): PuzzelInvoiceBridge & { prepared: string[] } {
+  const prepared: string[] = [];
+  return {
+    ...fakeSource(),
+    name: 'Fake',
+    prepared,
+    isConnected: async () => true,
+    prepareInvoice: async (m) => {
+      prepared.push(m.reservationId);
+      return { fileName: `Rechnung ${m.reservationId}.pdf`, pdf, note: 'Firmenadresse eingetragen.' };
+    },
+  };
+}
+
+test('runInvoiceStep without EMMA asks for the PDF by hand', async () => {
+  const out = await runInvoiceStep(new NotConnectedInvoiceBridge(), [request({}, { reservationNumber: 'R-1001' })]);
+  assert.deepEqual(out, { step: 'TODO', note: NOT_CONNECTED_NOTE });
+});
+
+test('runInvoiceStep attaches one checked PDF per request', async () => {
+  const bridge = fakeBridge();
+  const out = await runInvoiceStep(bridge, [
+    request({ action: 'resend_only' }, { reservationNumber: 'R-1001' }),
+    request({ action: 'payment_refund' }, { reservationNumber: 'R-9' }),
+    request({ action: 'correct_and_reissue' }, { invoiceNumber: 'INV-2' }),
+  ]);
+  assert.equal(out.step, 'DONE');
+  if (out.step !== 'DONE') return;
+  assert.deepEqual(bridge.prepared, ['E1', 'E3'], 'the refund request needs no invoice');
+  assert.deepEqual(out.files.map((f) => [f.fileName, f.mimeType]), [['Rechnung E1.pdf', 'application/pdf'], ['Rechnung E3.pdf', 'application/pdf']]);
+  assert.deepEqual(out.reservations.map((r) => [r.requestIndex, r.reservationId, r.note]), [
+    [0, 'E1', 'Firmenadresse eingetragen.'],
+    [2, 'E3', 'Firmenadresse eingetragen.'],
+  ]);
+});
+
+test('runInvoiceStep finds the reservation by name and dates and tells staff how', async () => {
+  const out = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel', departureDate: '2027-03-14' })]);
+  assert.equal(out.step, 'DONE');
+  if (out.step === 'DONE') assert.equal(out.reservations[0].note, 'Gefunden über Name und Abreise. Firmenadresse eingetragen.');
+});
+
+test('runInvoiceStep leaves the choice to a person when the reservation is not clear', async () => {
+  const none = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel' })]);
+  assert.equal(none.step, 'FAILED');
+  if (none.step === 'FAILED') assert.match(none.note, /Zu wenig Angaben/);
+  const many = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Anna Müller', arrivalDate: '2027-03-20' })]);
+  assert.equal(many.step, 'FAILED');
+  if (many.step === 'FAILED') {
+    assert.equal(
+      many.note,
+      'Mehrere Reservierungen passen zu Name und Anreise. In Frage kommen: Müller, 20.–22.03.2027, Zimmer 301; Müller, 20.–22.03.2027, Zimmer 302. Bitte von Hand wählen.',
+    );
+  }
+  const noKeys = await runInvoiceStep(fakeBridge(), [request()]);
+  assert.equal(noKeys.step, 'FAILED');
+});
+
+test('runInvoiceStep refuses a file that is not a PDF', async () => {
+  const out = await runInvoiceStep(fakeBridge(Buffer.from('<html>')), [request({}, { reservationNumber: 'R-1001' })]);
+  assert.equal(out.step, 'FAILED');
+  if (out.step === 'FAILED') assert.match(out.note, /kein PDF/);
+});
