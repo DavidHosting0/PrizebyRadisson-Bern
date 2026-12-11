@@ -62,6 +62,33 @@ export function parseEmmaDate(raw: string): string | null {
   return null;
 }
 
+const HOTEL_TIME_ZONE = 'Europe/Zurich';
+
+function isoDayInHotelZone(ms: number): string | null {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return null;
+  // en-CA formats as YYYY-MM-DD
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: HOTEL_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+/** OData v2 `/Date(ms)/` or ISO date(time) → hotel calendar day YYYY-MM-DD. */
+export function parseODataDate(v: unknown): string | null {
+  if (v == null || v === '') return null;
+  const s = String(v).trim();
+  const ms = /^\/Date\((-?\d+)(?:[+-]\d{4})?\)\/$/.exec(s);
+  if (ms) return isoDayInHotelZone(parseInt(ms[1], 10));
+  // Plain date or zone-less midnight: already a calendar day
+  const plain = /^(\d{4}-\d{2}-\d{2})(?:T00:00(?::00(?:\.0+)?)?)?$/.exec(s);
+  if (plain) return plain[1];
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? null : isoDayInHotelZone(t);
+}
+
 /** Today's date in the local timezone (front-desk PC), YYYY-MM-DD. */
 export function localTodayIso(): string {
   const d = new Date();
@@ -78,6 +105,13 @@ export function localTomorrowIso(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** YYYY-MM-DD plus `days` calendar days. */
+export function addDaysIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + days));
+  return t.toISOString().slice(0, 10);
 }
 
 export function isDateToday(isoOrRaw: string | null | undefined): boolean {

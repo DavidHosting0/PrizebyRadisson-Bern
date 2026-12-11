@@ -1,6 +1,8 @@
-const HOTEL_ID = 'CHBRNPR';
-const SAP_CLIENT = '100';
-const SERVICE = 'ZEYUI_RSRVS_SRV';
+import {
+  EMMA_HOTEL_ID as HOTEL_ID,
+  EMMA_RSRVS_SERVICE as SERVICE,
+  EMMA_SAP_CLIENT as SAP_CLIENT,
+} from '../lib/emma-odata';
 
 export function padEmmaRoomId(roomNumber: string): string {
   const n = parseInt(roomNumber, 10);

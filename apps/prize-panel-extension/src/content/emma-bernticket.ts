@@ -18,7 +18,8 @@ import {
   getBtTokens,
   toDateInputValue,
 } from '../lib/bernticket-api';
-import { localTodayIso, localTomorrowIso, parseEmmaDate } from '../lib/emma-dates';
+import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
+import { fetchEmmaStayDefaults, isPlaceholderGuestName } from '../lib/emma-odata';
 import {
   getMessages,
   loadExtensionLocale,
@@ -131,36 +132,84 @@ function findCheckinToolbar(): HTMLElement | null {
   return null;
 }
 
+/**
+ * SAP keeps earlier pages and apps in the DOM, hidden (NavContainer, launchpad).
+ * Only what is on screen belongs to the booking being shown.
+ */
+function isShown(el: Element): boolean {
+  return el.getClientRects().length > 0 && !el.closest('[data-prize-bernticket]');
+}
+
+function firstShown<T extends Element>(selector: string): T | null {
+  for (const el of document.querySelectorAll<T>(selector)) {
+    if (isShown(el)) return el;
+  }
+  return null;
+}
+
 function findCheckinHeader(): HTMLElement | null {
   return (
-    document.querySelector<HTMLElement>('[id$="tms.checkinheaderContent"]') ||
-    document.querySelector<HTMLElement>('[id*="checkinheaderContent"]') ||
-    document.querySelector<HTMLElement>('[id*="CheckInDetail"][id*="headerContent"]')
+    firstShown<HTMLElement>('[id$="tms.checkinheaderContent"]') ||
+    firstShown<HTMLElement>('[id*="checkinheaderContent"]') ||
+    firstShown<HTMLElement>('[id*="CheckInDetail"][id*="headerContent"]')
   );
 }
 
-function fieldTextNearLabel(root: ParentNode, labelRe: RegExp): string | null {
-  const labels = root.querySelectorAll('.sapMLabel, label, .sapMLabelTextWrapper, bdi');
-  for (const lab of labels) {
-    const labText = (lab.textContent || '').trim().replace(/:\s*$/, '');
-    if (!labelRe.test(labText)) continue;
+/** Elements that are a field label (also the end of the previous field). */
+const REAL_LABEL = '.sapMLabel, label, .sapMObjectAttributeTitle';
+const LABEL_TEXT = `${REAL_LABEL}, .sapMLabelTextWrapper, bdi`;
+const VALUE_SELECTOR = [
+  '.sapUiCompSmartFieldValue',
+  '.sapMText',
+  '.sapMObjectAttributeText',
+  '.sapMObjStatusText',
+  'a.sapMLnk',
+  'input.sapMInputBaseInner',
+  'input[type="text"]',
+  'textarea',
+].join(', ');
 
-    // Walk up a few levels, then look for the next value field in document order.
-    let scope: Element | null = lab instanceof Element ? lab : null;
+function labelText(el: Element): string {
+  return (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/\s*:\s*$/, '');
+}
+
+/**
+ * Value of the visible field labelled `labelRe`. The value must sit after its
+ * label and before the next label, so an empty field never yields its neighbour's value.
+ */
+function fieldTextNearLabel(root: ParentNode, labelRe: RegExp): string | null {
+  let boundaries: Element[] | null = null;
+  const tried = new Set<Element>();
+  for (const el of root.querySelectorAll(LABEL_TEXT)) {
+    if (el.closest('button, .sapMBtn')) continue;
+    const lab = el.closest(REAL_LABEL) || el;
+    if (tried.has(lab)) continue;
+    tried.add(lab);
+    if (!isShown(lab) || !labelRe.test(labelText(lab))) continue;
+
+    boundaries ??= [...document.querySelectorAll(REAL_LABEL)].filter(isShown);
+    const next =
+      boundaries.find(
+        (b) =>
+          b !== lab &&
+          !lab.contains(b) &&
+          !b.contains(lab) &&
+          Boolean(lab.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING),
+      ) || null;
+
+    let scope: Element | null = lab;
     for (let i = 0; i < 6 && scope; i++) {
-      const candidates = scope.querySelectorAll(
-        '.sapUiCompSmartFieldValue, .sapMText, input.sapMInputBaseInner, input[type="text"], textarea',
-      );
-      for (const c of candidates) {
-        // Prefer fields that appear after the label in the DOM.
-        if (lab.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) {
-          const v =
-            c instanceof HTMLInputElement || c instanceof HTMLTextAreaElement
-              ? c.value
-              : (c.textContent || '');
-          const cleaned = v.trim();
-          if (cleaned && !labelRe.test(cleaned)) return cleaned;
-        }
+      for (const c of scope.querySelectorAll(VALUE_SELECTOR)) {
+        if (lab.contains(c)) continue;
+        if (!(lab.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        if (next && !(next.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING)) continue;
+        if (!isShown(c)) continue;
+        const raw =
+          c instanceof HTMLInputElement || c instanceof HTMLTextAreaElement
+            ? c.value
+            : c.textContent || '';
+        const cleaned = raw.replace(/\s+/g, ' ').trim();
+        if (cleaned && !labelRe.test(cleaned)) return cleaned;
       }
       scope = scope.parentElement;
     }
@@ -168,118 +217,117 @@ function fieldTextNearLabel(root: ParentNode, labelRe: RegExp): string | null {
   return null;
 }
 
-function scrapeStayDates(): { from: string; to: string } {
-  const header = findCheckinHeader() || document.body;
-  const arrivalRaw =
-    fieldTextNearLabel(header, /^Arrival\s*Date$/i) ||
-    fieldTextNearLabel(header, /^Anreise(datum)?$/i);
-  const departureRaw =
-    fieldTextNearLabel(header, /^Departure\s*Date$/i) ||
-    fieldTextNearLabel(header, /^Abreise(datum)?$/i);
-
-  const from = (arrivalRaw && parseEmmaDate(arrivalRaw)) || localTodayIso();
-  const to = (departureRaw && parseEmmaDate(departureRaw)) || localTomorrowIso();
-  return { from, to };
+function scrapeDomStayDates(): { from: string | null; to: string | null } {
+  const root = findCheckinHeader() || document.body;
+  const arrivalRaw = fieldTextNearLabel(root, /^(Arrival(\s*Date)?|Anreise(datum)?|Ankunft)$/i);
+  const departureRaw = fieldTextNearLabel(root, /^(Departure(\s*Date)?|Abreise(datum)?)$/i);
+  return {
+    from: arrivalRaw ? parseEmmaDate(arrivalRaw) : null,
+    to: departureRaw ? parseEmmaDate(departureRaw) : null,
+  };
 }
 
-function scrapePaxCount(): number {
-  const header = findCheckinHeader() || document.body;
+function scrapeDomPax(): number | null {
   const paxRoot =
-    document.querySelector<HTMLElement>('[id*="FolioPaxTypes"]') || header;
+    firstShown<HTMLElement>('[id*="FolioPaxTypes"]') || findCheckinHeader() || document.body;
 
-  // Sum AD + CH + IN (adults / children / infants) from labeled inputs.
+  // Adults + children + infants, each pax type counted once.
   let total = 0;
   let found = false;
-  for (const re of [/^AD$/i, /^CH$/i, /^IN$/i, /^Adults?$/i, /^Children$/i, /^Infants?$/i]) {
+  for (const re of [
+    /^(AD|Adults?|Erwachsene)$/i,
+    /^(CH|Child(ren)?|Kinder?)$/i,
+    /^(IN|Infants?|Kleinkinder?)$/i,
+  ]) {
     const raw = fieldTextNearLabel(paxRoot, re);
-    if (raw == null) continue;
-    const n = parseInt(raw.replace(/[^\d]/g, ''), 10);
-    if (!Number.isNaN(n)) {
+    const n = raw == null ? NaN : parseInt(raw.replace(/[^\d]/g, ''), 10);
+    if (Number.isFinite(n)) {
       total += n;
       found = true;
     }
   }
 
   if (!found) {
-    // Fallback: all numPax smart-field inputs
     for (const input of paxRoot.querySelectorAll<HTMLInputElement>(
       '.numPax input, [class*="numPax"] input',
     )) {
+      if (!isShown(input)) continue;
       const n = parseInt((input.value || '').trim(), 10);
-      if (!Number.isNaN(n)) {
+      if (Number.isFinite(n)) {
         total += n;
         found = true;
       }
     }
   }
 
-  return Math.max(1, found ? total : 1);
+  return found && total > 0 ? total : null;
 }
 
-function scrapeGuestName(): string {
-  // Prefer explicit guest / name fields on the check-in page
+function looksLikeName(v: string): boolean {
+  return (
+    v.length >= 2 &&
+    v.length < 90 &&
+    /\p{L}/u.test(v) &&
+    !/^\d+$/.test(v) &&
+    !isPlaceholderGuestName(v)
+  );
+}
+
+const SHELL_CHROME = '.sapUshellShellHead, .sapUshellShellHeader, .sapFShellBar, [id^="shell-header"]';
+
+/**
+ * EMMA's check-in page heading is the guest ("LASTNAME, Firstname"):
+ * CheckInDetail--tms.checkinHeader. Other detail pages use the same DynamicPage heading.
+ */
+const GUEST_HEADINGS = [
+  '[id*="tms.checkinHeader"] .sapFDynamicPageTitleMainHeading .sapMTitle',
+  '.sapUxAPObjectPageHeaderTitle .sapFDynamicPageTitleMainHeading .sapMTitle',
+  '.sapFDynamicPageTitleMainHeading .sapMTitle',
+];
+// Whole words only: "Broomfield", "Meurer" or "Paxton" are guests.
+const NOT_A_GUEST =
+  /\b(check.?in|please|complete|reservation|reservierung|zimmer|room|folio|arrival|departure|pax|nights|status|chf|eur)\b/i;
+
+function scrapeDomGuestName(): string | null {
+  for (const sel of GUEST_HEADINGS) {
+    const el = firstShown(sel);
+    if (!el || el.closest(SHELL_CHROME)) continue;
+    const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    // "WEB GUEST": EMMA does not know the guest yet. Leave the field empty rather
+    // than take some other title or link (amounts, section names) from the page.
+    if (isPlaceholderGuestName(t)) return null;
+    if (looksLikeName(t) && !NOT_A_GUEST.test(t)) return t;
+    break;
+  }
+
   const header = findCheckinHeader() || document.body;
   for (const re of [
     /^Guest\s*Name$/i,
+    /^(Main|Primary)\s*Guest$/i,
     /^Guest$/i,
-    /^Name$/i,
-    /^Primary\s*Guest$/i,
     /^Gast(name)?$/i,
+    /^Hauptgast$/i,
+    /^Name$/i,
   ]) {
     const v = fieldTextNearLabel(header, re);
-    if (v && v.length >= 2 && /[A-Za-zÄÖÜäöü]/.test(v)) return v.replace(/\s+/g, ' ').trim();
+    if (v && looksLikeName(v)) return v;
   }
 
-  // Dedicated guest name inputs / smart fields
   for (const sel of [
     '[id*="guestName" i] input',
     '[id*="GuestName" i] input',
     '[id*="guest.name" i] input',
-    '[id*="profile.name" i] .sapMText',
-    '[id*="GuestProfile"] .sapMTitle',
-    '[id*="guest"] .sapMTitle',
   ]) {
     try {
-      const el = document.querySelector(sel);
-      if (!el) continue;
-      const v =
-        el instanceof HTMLInputElement ? el.value.trim() : (el.textContent || '').trim();
-      if (v.length >= 3 && /[A-Za-zÄÖÜäöü]/.test(v) && !/^\d+$/.test(v)) {
-        return v.replace(/\s+/g, ' ');
-      }
+      const el = firstShown<HTMLInputElement>(sel);
+      const v = (el?.value || '').replace(/\s+/g, ' ').trim();
+      if (v.length >= 3 && looksLikeName(v)) return v;
     } catch {
       // some browsers reject "i" flag in selectors — ignore
     }
   }
-
-  const prefer = [
-    ...document.querySelectorAll(
-      [
-        '.sapUxAPObjectPageHeaderContent .sapMTitle',
-        '.sapFDynamicPageTitleMainHeading .sapMTitle',
-        '.sapFDynamicPageTitleMain .sapMTitle',
-        '[id*="CheckInDetail"] .sapMTitle',
-        '.sapMObjStatusTitle',
-        'a.sapMLnk',
-      ].join(', '),
-    ),
-  ];
-  for (const el of prefer) {
-    const t = (el.textContent || '').trim().replace(/\s+/g, ' ');
-    if (
-      t.length >= 3 &&
-      t.length < 90 &&
-      /[A-Za-zÄÖÜäöü]/.test(t) &&
-      !/check.?in|please|complete|reservation|zimmer|room|folio|arrival|departure|pax|nights/i.test(
-        t,
-      ) &&
-      !/^\d+$/.test(t)
-    ) {
-      // EMMA often shows "LASTNAME, FIRSTNAME"
-      if (/,/.test(t) || /\s/.test(t)) return t;
-    }
-  }
-  return '';
+  return null;
 }
 
 type CreateDefaults = {
@@ -290,14 +338,26 @@ type CreateDefaults = {
   ticketsAmount: number;
 };
 
-function scrapeCreateDefaults(bookingNumber: string): CreateDefaults {
-  const dates = scrapeStayDates();
+/**
+ * Read when "create" is clicked, not when the button is drawn: SAP fills the
+ * page after the URL already names the booking, and reuses views across bookings.
+ * EMMA's own reservation record first; the visible page only for what it lacks.
+ */
+async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefaults> {
+  const emma = await fetchEmmaStayDefaults(bookingNumber);
+  const needsDom = !emma?.guestName || !emma.from || !emma.to || emma.pax == null;
+  const domDates = needsDom ? scrapeDomStayDates() : { from: null, to: null };
+
+  const from = emma?.from || domDates.from || localTodayIso();
+  let to = emma?.to || domDates.to || addDaysIso(from, 1);
+  if (to < from) to = addDaysIso(from, 1);
+
   return {
-    guestName: scrapeGuestName(),
+    guestName: emma?.guestName || (needsDom ? scrapeDomGuestName() : null) || '',
     bookingNumber,
-    from: dates.from,
-    to: dates.to,
-    ticketsAmount: scrapePaxCount(),
+    from,
+    to,
+    ticketsAmount: emma?.pax ?? (needsDom ? scrapeDomPax() : null) ?? 1,
   };
 }
 
@@ -744,7 +804,6 @@ async function renderForBooking(host: HTMLElement, bookingNumber: string, _compa
       return;
     }
 
-    const defaults = scrapeCreateDefaults(bookingNumber);
     setHostHtml(
       host,
       shellToolbar(
@@ -752,16 +811,26 @@ async function renderForBooking(host: HTMLElement, bookingNumber: string, _compa
       ),
     );
     host.dataset.fetched = '1';
-    host.querySelector('.pb-bt-open-create')?.addEventListener('click', () => {
-      openCreateDialog(host, bookingNumber, defaults, (newCode) => {
-        if (newCode) {
-          putCachedCode(bookingNumber, newCode);
-          paintCode(newCode);
-        } else {
-          host.dataset.fetched = '';
-          lastBooking = null;
-          void renderForBooking(host, bookingNumber, true);
-        }
+    const openBtn = host.querySelector<HTMLButtonElement>('.pb-bt-open-create');
+    openBtn?.addEventListener('click', () => {
+      if (openBtn.disabled) return;
+      openBtn.disabled = true;
+      openBtn.textContent = msgs.common.ellipsis;
+      void collectCreateDefaults(bookingNumber).then((defaults) => {
+        openBtn.disabled = false;
+        openBtn.textContent = msgs.emmaBt.openCreate;
+        // The page moved on to another booking while EMMA answered.
+        if (!openBtn.isConnected || host.dataset.bound !== bookingNumber) return;
+        openCreateDialog(host, bookingNumber, defaults, (newCode) => {
+          if (newCode) {
+            putCachedCode(bookingNumber, newCode);
+            paintCode(newCode);
+          } else {
+            host.dataset.fetched = '';
+            lastBooking = null;
+            void renderForBooking(host, bookingNumber, true);
+          }
+        });
       });
     });
   } catch (e) {
