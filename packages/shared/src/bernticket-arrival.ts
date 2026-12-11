@@ -3,6 +3,8 @@
  * Caps: max 3 persons, max 30 nights (calendar days between arrival and departure).
  */
 
+import { isPlaceholderGuestName } from './room-suggestion';
+
 export const BERN_TICKET_MAX_PAX = 3;
 export const BERN_TICKET_MAX_STAY_DAYS = 30;
 
@@ -60,6 +62,13 @@ export function prepareBernTicketForArrival(
   const guestName = input.guestName?.trim() ?? '';
   if (!guestName) {
     return { ok: false, error: 'Gastname fehlt — BernTicket nicht erstellt.' };
+  }
+  // EMMA keeps "WEB GUEST" on web/OTA bookings until check-in: never ticket that.
+  if (isPlaceholderGuestName(guestName)) {
+    return {
+      ok: false,
+      error: `Gastname fehlt (nur Platzhalter „${guestName}“) — BernTicket nicht erstellt.`,
+    };
   }
 
   const bookingNumber = input.bookingNumber?.trim() ?? '';
