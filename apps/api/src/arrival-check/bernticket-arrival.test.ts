@@ -7,6 +7,7 @@ import {
   prepareBernTicketForArrival,
 } from '@housekeeping/shared';
 import { BERN_TICKET_2FA_REQUIRED, BtApiError } from '../bernticket/bernticket.types';
+import { ArrivalCheckService } from './arrival-check.service';
 
 describe('bernTicketStayDays', () => {
   it('counts calendar days between arrival and departure', () => {
@@ -46,6 +47,22 @@ describe('prepareBernTicketForArrival', () => {
     const result = prepareBernTicketForArrival({ ...base, guestName: '  ' });
     assert.equal(result.ok, false);
     if (!result.ok) assert.match(result.error, /Gastname/);
+  });
+
+  it('fails on EMMA placeholder guest names like a missing name', () => {
+    for (const guestName of ['WEB GUEST', 'web guest', '  Web   Guest ']) {
+      const result = prepareBernTicketForArrival({ ...base, guestName });
+      assert.equal(result.ok, false, guestName);
+      if (!result.ok) assert.match(result.error, /^Gastname fehlt.*BernTicket nicht erstellt\.$/);
+    }
+  });
+
+  it('still accepts real names that contain "guest"', () => {
+    for (const guestName of ['Guest Anna', 'Webb Guestman']) {
+      const result = prepareBernTicketForArrival({ ...base, guestName });
+      assert.equal(result.ok, true, guestName);
+      if (result.ok) assert.equal(result.body.guestName, guestName);
+    }
   });
 
   it('fails when booking number is missing', () => {
@@ -103,6 +120,91 @@ describe('prepareBernTicketForArrival', () => {
     });
     assert.equal(result.ok, false);
     if (!result.ok) assert.match(result.error, /Abreise/);
+  });
+});
+
+describe('ArrivalCheckService BernTicket step', () => {
+  type ItemData = Record<string, unknown>;
+  type BernTicketStep = {
+    createBernTicketForArrivalItem(params: {
+      itemId: string;
+      reservationId: string;
+      guestName: string | null;
+      arrivalDate: string;
+      departureDate: string;
+      numPax: number | null;
+      classifyBase: string;
+      emailNote: string | null;
+    }): Promise<void>;
+  };
+
+  /** Fake Prisma + BernTicket: records item updates and ticket calls, no network. */
+  async function runStep(guestName: string | null) {
+    const updates: ItemData[] = [];
+    const tickets: unknown[] = [];
+    const prisma = {
+      arrivalCheckRunItem: {
+        update: async (args: { data: ItemData }) => {
+          updates.push(args.data);
+          return {};
+        },
+      },
+    };
+    const bernTicket = {
+      createTicket: async (body: unknown) => {
+        tickets.push(body);
+        return { id: 'bt-1' };
+      },
+    };
+    const service = new ArrivalCheckService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      bernTicket as never,
+      {} as never,
+    ) as unknown as BernTicketStep;
+    await service.createBernTicketForArrivalItem({
+      itemId: 'item-1',
+      reservationId: '0175792544',
+      guestName,
+      arrivalDate: '2026-12-11',
+      departureDate: '2026-12-13',
+      numPax: 2,
+      classifyBase: 'OK',
+      emailNote: null,
+    });
+    return { updates, tickets, last: updates[updates.length - 1] };
+  }
+
+  it('issues no ticket for EMMA "WEB GUEST" and records the missing-name message', async () => {
+    const { tickets, last } = await runStep('WEB GUEST');
+    assert.equal(tickets.length, 0);
+    assert.equal(last.bernTicketStatus, 'FAILED');
+    assert.equal(last.bernTicketId, null);
+    assert.match(String(last.bernTicketError), /^Gastname fehlt/);
+    assert.equal(last.statusMessage, 'OK');
+  });
+
+  it('records the same kind of message when the name is missing', async () => {
+    const { tickets, last } = await runStep(null);
+    assert.equal(tickets.length, 0);
+    assert.equal(last.bernTicketStatus, 'FAILED');
+    assert.match(String(last.bernTicketError), /^Gastname fehlt/);
+  });
+
+  it('still creates the ticket for a real guest name', async () => {
+    const { tickets, last } = await runStep('Anna Müller');
+    assert.deepEqual(tickets, [
+      {
+        guestName: 'Anna Müller',
+        bookingNumber: '0175792544',
+        validFrom: '2026-12-11',
+        validTo: '2026-12-13',
+        ticketsAmount: 2,
+      },
+    ]);
+    assert.equal(last.bernTicketStatus, 'CREATED');
+    assert.equal(last.bernTicketId, 'bt-1');
   });
 });
 
