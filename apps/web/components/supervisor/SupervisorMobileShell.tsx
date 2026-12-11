@@ -7,10 +7,12 @@ import { useTranslations } from 'next-intl';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/Button';
-import { IconChat, IconRequests, IconRooms, IconTasks } from '@/components/icons';
+import { IconChat, IconRack, IconRooms, IconTasks } from '@/components/icons';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
+import { useAuth } from '@/lib/auth-context';
+import { hasPermission } from '@/lib/permission-routes';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
 
 export function SupervisorMobileShell({
@@ -23,6 +25,7 @@ export function SupervisorMobileShell({
   titlePrefix?: string | null;
 }) {
   const path = usePathname();
+  const { user } = useAuth();
   const { exitMobile } = useSupervisorMobileMode();
   const tNav = useTranslations('nav');
   const tSup = useTranslations('supervisor');
@@ -32,7 +35,9 @@ export function SupervisorMobileShell({
   const tabs = [
     { href: '/s/m', label: tNav('rooms'), Icon: IconRooms, home: true },
     { href: '/s/m/tasks', label: tNav('openTasks'), Icon: IconTasks, home: false },
-    { href: '/s/m/requests', label: tNav('requests'), Icon: IconRequests, home: false },
+    ...(hasPermission(user, 'ROOMS_READ')
+      ? [{ href: '/s/m/rack', label: tNav('rack'), Icon: IconRack, home: false }]
+      : []),
     { href: '/s/m/chat', label: tNav('chat'), Icon: IconChat, home: false },
   ];
 
@@ -76,8 +81,9 @@ export function SupervisorMobileShell({
         {tabs.map((t) => {
           const active = t.home
             ? path === '/s/m' ||
-              path.startsWith('/s/m/room') ||
-              path.startsWith('/s/m/inspections')
+              path.startsWith('/s/m/room/') ||
+              path.startsWith('/s/m/inspections') ||
+              path.startsWith('/s/m/requests')
             : path === t.href || path.startsWith(`${t.href}/`);
           const Icon = t.Icon;
           return (

@@ -52,6 +52,7 @@
     "reservations": "Reservations",
     "serviceRequests": "Service requests",
     "requests": "Requests",
+    "rack": "Rack",
     "chat": "Chat",
     "lostFound": "Lost & found",
     "damageReports": "Damage reports",
@@ -1045,6 +1046,16 @@
     "descriptionPlaceholder": "What is damaged and where?"
   },
   "supervisor": {
+    "rack": {
+      "subtitle": "All rooms by floor. Tap a room for actions.",
+      "floorSummary": "{count, plural, one {# room} other {# rooms}} · {dirty} dirty",
+      "noRooms": "No rooms found.",
+      "noPermission": "No permission to view rooms.",
+      "loadFailed": "Couldn't load rooms.",
+      "legendLabel": "Status overview",
+      "oooLocked": "This room is out of order. Its status can't be changed here.",
+      "noActions": "No actions are available for this room."
+    },
     "autoAssign": "Room assignment",
     "boardTitle": "Assignment board",
     "unsavedAssignment": "Unsaved room assignment",

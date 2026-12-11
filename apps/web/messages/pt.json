@@ -52,6 +52,7 @@
     "reservations": "Reservas",
     "serviceRequests": "Pedidos de serviço",
     "requests": "Pedidos",
+    "rack": "Rack",
     "chat": "Chat",
     "lostFound": "Objetos perdidos",
     "damageReports": "Relatórios de danos",
@@ -1008,6 +1009,16 @@
     "inspectNotCleanHint": "Este quarto não está com status \"limpo\". Ainda pode inspecionar, reportar achados e perdas ou danos."
   },
   "supervisor": {
+    "rack": {
+      "subtitle": "Todos os quartos por andar. Toque num quarto para ver as ações.",
+      "floorSummary": "{count, plural, one {# quarto} other {# quartos}} · {dirty, plural, one {# sujo} other {# sujos}}",
+      "noRooms": "Nenhum quarto encontrado.",
+      "noPermission": "Sem permissão para ver os quartos.",
+      "loadFailed": "Não foi possível carregar os quartos.",
+      "legendLabel": "Resumo de estados",
+      "oooLocked": "O quarto está fora de serviço. O estado não pode ser alterado aqui.",
+      "noActions": "Não há ações disponíveis para este quarto."
+    },
     "autoAssign": "Atribuição de quartos",
     "boardTitle": "Quadro de atribuições",
     "roleLabel": "Supervisor",

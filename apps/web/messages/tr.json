@@ -52,6 +52,7 @@
     "reservations": "Rezervasyonlar",
     "serviceRequests": "Servis talepleri",
     "requests": "Talepler",
+    "rack": "Rack",
     "chat": "Sohbet",
     "lostFound": "Kayıp eşya",
     "damageReports": "Hasar bildirimleri",
@@ -1008,6 +1009,16 @@
     "inspectNotCleanHint": "Bu oda \"temiz\" durumunda değil. Yine de inceleme, kayıp eşya veya hasar bildirimi yapabilirsiniz."
   },
   "supervisor": {
+    "rack": {
+      "subtitle": "Tüm odalar kata göre. İşlemler için bir odaya dokunun.",
+      "floorSummary": "{count} oda · {dirty} kirli",
+      "noRooms": "Oda bulunamadı.",
+      "noPermission": "Odaları görüntüleme izni yok.",
+      "loadFailed": "Odalar yüklenemedi.",
+      "legendLabel": "Durum özeti",
+      "oooLocked": "Oda arızalı. Durumu burada değiştirilemez.",
+      "noActions": "Bu oda için kullanılabilir işlem yok."
+    },
     "autoAssign": "Oda atama",
     "boardTitle": "Atama panosu",
     "roleLabel": "Supervisor",
