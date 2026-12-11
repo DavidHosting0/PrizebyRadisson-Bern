@@ -93,6 +93,9 @@ enum PermissionCode {
   BREAKFAST_WRITE
   BREAKFAST_WISHES_READ
   BREAKFAST_WISHES_WRITE
+  PUZZEL_ACCESS
+  PUZZEL_TICKETS_READ
+  PUZZEL_TICKETS_WRITE
 }
 
 enum BreakfastEntrySource {
@@ -536,9 +539,8 @@ model PuzzelAttachment {
 model PuzzelSettings {
   id              String   @id @default("default")
   /// Kill switch: assign, status changes and replies reach Puzzel only when this is on.
+  /// Who may act is the PUZZEL_TICKETS_WRITE permission.
   actionsEnabled  Boolean  @default(false)
-  /// App users who may assign, change the status and reply.
-  actorUserIds    String[] @default([])
   updatedByUserId String?
   updatedAt       DateTime @updatedAt
 }

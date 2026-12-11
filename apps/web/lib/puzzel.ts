@@ -117,6 +117,15 @@ export type PuzzelTicketRow = {
   _count: { messages: number };
 };
 
+/** An email split into simple parts by the API (no HTML reaches the page). */
+export type EmailBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'heading'; text: string }
+  | { kind: 'list'; ordered: boolean; items: string[] }
+  | { kind: 'table'; rows: string[][] };
+
+export type EmailBody = { blocks: EmailBlock[]; quoted: EmailBlock[]; notices: string[] };
+
 export type PuzzelMessage = {
   id: string;
   puzzelEmailId: number;
@@ -129,8 +138,40 @@ export type PuzzelMessage = {
   toText: string | null;
   ccText: string | null;
   bodyText: string;
+  /** Formatted body; missing only from an API older than the page. */
+  body?: EmailBody;
   attachmentCount: number;
 };
+
+/** The formatted body, or paragraphs of the plain text as a fallback. */
+export function bodyOf(m: PuzzelMessage): EmailBody {
+  if (m.body) return m.body;
+  const blocks = m.bodyText
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((text): EmailBlock => ({ kind: 'text', text }));
+  return { blocks, quoted: [], notices: [] };
+}
+
+/** Rough length of the visible text, to decide when to fold a long email. */
+export function blocksLength(blocks: EmailBlock[]): number {
+  return blocks.reduce((n, b) => {
+    if (b.kind === 'list') return n + b.items.join(' ').length;
+    if (b.kind === 'table') return n + b.rows.flat().join(' ').length;
+    return n + b.text.length;
+  }, 0);
+}
+
+/** One line of the email for a folded card. */
+export function blocksSnippet(blocks: EmailBlock[], max = 140): string {
+  const text = blocks
+    .map((b) => (b.kind === 'list' ? b.items.join(', ') : b.kind === 'table' ? b.rows.map((r) => r.join(' ')).join(' · ') : b.text))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max).trimEnd()} …` : text;
+}
 
 export type PuzzelActionType = 'ASSIGN' | 'REPLY' | 'STATUS';
 export type PuzzelActionStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN';
@@ -183,11 +224,7 @@ export function mentionsAttachment(text: string): boolean {
   return /\b(anhang|angehängt|beigefügt|beiliegend|attach\w*|enclosed|pièce jointe|ci-joint|allegat\w*|adjunt\w*|anexo|em anexo)\b/i.test(text);
 }
 
-export type PuzzelActionSettings = {
-  actionsEnabled: boolean;
-  actorUserIds: string[];
-  users: { id: string; name: string; role: string }[];
-};
+export type PuzzelActionSettings = { actionsEnabled: boolean };
 
 export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count'> & {
   actions: PuzzelAction[];
@@ -250,6 +287,37 @@ export function formatDateTimeShort(iso: string | null, locale: string): string 
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '–';
   return d.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** "22.12., 12:00"; the year only when it is not this year. */
+export function formatDateTimeCompact(iso: string | null, locale: string): string {
+  if (!iso) return '–';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return d.toLocaleString(locale, { day: '2-digit', month: '2-digit', year, hour: '2-digit', minute: '2-digit' });
+}
+
+/** "in 11 days", "2 hours ago": in the page's language. */
+export function relativeTime(iso: string | null, locale: string, now = Date.now()): string | null {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  const diff = t - now;
+  const abs = Math.abs(diff);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  if (abs < 3_600_000) return rtf.format(Math.round(diff / 60_000), 'minute');
+  if (abs < 86_400_000) return rtf.format(Math.round(diff / 3_600_000), 'hour');
+  return rtf.format(Math.round(diff / 86_400_000), 'day');
+}
+
+/** A date the AI read from an email: "2026-12-10" or "10.12.2026". */
+export function parseLooseDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+  const dmy = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(value.trim());
+  const d = iso ? new Date(+iso[1], +iso[2] - 1, +iso[3]) : dmy ? new Date(+dmy[3], +dmy[2] - 1, +dmy[1]) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
 }
 
 export function languageName(code: string | undefined, locale: string): string | null {

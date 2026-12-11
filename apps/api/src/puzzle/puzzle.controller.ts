@@ -55,13 +55,13 @@ export class PuzzleController {
   ) {}
 
   @Get('overview')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_ACCESS)
   overview() {
     return this.puzzle.overview();
   }
 
   @Get('tickets')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_ACCESS)
   tickets(
     @Query('bucket') bucket?: string,
     @Query('teamId') teamId?: string,
@@ -73,7 +73,7 @@ export class PuzzleController {
   }
 
   @Get('tickets/:id')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   async ticket(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
@@ -83,7 +83,7 @@ export class PuzzleController {
 
   @Post('tickets/:id/assign-to-me')
   @HttpCode(HttpStatus.ACCEPTED)
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   assign(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     const key = checked(() => parseDedupeKey(body?.dedupeKey));
     return this.actions.request(id, user, PuzzelActionType.ASSIGN, {}, key);
@@ -91,7 +91,7 @@ export class PuzzleController {
 
   @Post('tickets/:id/status')
   @HttpCode(HttpStatus.ACCEPTED)
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   setStatus(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     const key = checked(() => parseDedupeKey(body?.dedupeKey));
     const payload = checked(() => parseStatusPayload(body ?? {}));
@@ -100,7 +100,7 @@ export class PuzzleController {
 
   @Post('tickets/:id/reply')
   @HttpCode(HttpStatus.ACCEPTED)
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   reply(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     const key = checked(() => parseDedupeKey(body?.dedupeKey));
     const payload = checked(() => parseReplyPayload(body ?? {}));
@@ -109,7 +109,7 @@ export class PuzzleController {
 
   /** A file for a reply on this ticket (multipart field "file"); sent with the reply's attachmentIds. */
   @Post('tickets/:id/attachments')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 0 } }))
   uploadAttachment(
     @Param('id') id: string,
@@ -120,13 +120,13 @@ export class PuzzleController {
   }
 
   @Delete('attachments/:id')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   deleteAttachment(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.actions.deleteAttachment(id, user);
   }
 
   @Get('tickets/:id/actions')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   ticketActions(@Param('id') id: string) {
     return this.puzzle.listActions(id);
   }
@@ -134,38 +134,37 @@ export class PuzzleController {
   @Get('action-settings')
   @RequirePermissions(PermissionCode.SETTINGS_WRITE)
   actionSettings() {
-    return this.actions.getSettingsForAdmin();
+    return this.actions.getSettings();
   }
 
   @Patch('action-settings')
   @RequirePermissions(PermissionCode.SETTINGS_WRITE)
   updateActionSettings(@Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    // Who may act is the PUZZEL_TICKETS_WRITE permission (Admin → Roles); here only the switch.
     const enabled = body?.actionsEnabled;
-    const ids = body?.actorUserIds;
     if (enabled !== undefined && typeof enabled !== 'boolean') throw new BadRequestException('actionsEnabled muss true/false sein');
-    if (ids !== undefined && (!Array.isArray(ids) || ids.some((v) => typeof v !== 'string') || ids.length > 500)) {
-      throw new BadRequestException('actorUserIds muss eine Liste von Benutzer-IDs sein');
-    }
-    return this.actions.updateSettings({ actionsEnabled: enabled as boolean | undefined, actorUserIds: ids as string[] | undefined }, user.id);
+    return this.actions.updateSettings({ actionsEnabled: enabled as boolean | undefined }, user.id);
   }
 
   /** Reload this ticket's emails from Puzzel (read-only). */
   @Post('tickets/:id/refresh')
   @HttpCode(HttpStatus.OK)
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
-  refresh(@Param('id') id: string) {
-    return this.puzzle.refreshTicket(id);
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
+  async refresh(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    // Same shape as GET tickets/:id: the page replaces its ticket with this answer.
+    const [ticket, permissions] = await Promise.all([this.puzzle.refreshTicket(id), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
   }
 
   @Post('tickets/:id/analysis')
   @HttpCode(HttpStatus.OK)
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   analyze(@Param('id') id: string) {
     return this.puzzle.analyzeTicket(id);
   }
 
   @Get('messages/:id/html')
-  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   messageHtml(@Param('id') id: string) {
     return this.puzzle.messageHtml(id);
   }

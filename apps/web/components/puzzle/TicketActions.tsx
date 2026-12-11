@@ -67,8 +67,8 @@ export function TicketActionPanel({
   if (!enabled) return null;
 
   return (
-    <section>
-      <h3 className="mb-2 text-xs text-sidebar-muted">{t('section')}</h3>
+    <section className="rounded-lg border border-sidebar-border bg-[#1A2332] px-4 pb-4 pt-3">
+      <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{t('section')}</h3>
       {!canAct ? (
         <p className="text-sidebar-muted">{t('notAllowed')}</p>
       ) : !changeable ? (

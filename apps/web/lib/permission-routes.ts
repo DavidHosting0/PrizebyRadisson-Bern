@@ -76,7 +76,7 @@ export const RECEPTION_NAV: NavItem[] = [
 
   { href: '/r/schichtplan', labelKey: 'schichtplan', permission: 'SHIFT_READ' },
 
-  { href: '/r/puzzle', labelKey: 'puzzle', permission: 'SETTINGS_READ' },
+  { href: '/r/puzzle', labelKey: 'puzzle', permission: 'PUZZEL_ACCESS' },
 
   { href: '/r/monitor-map', labelKey: 'monitorMap', permission: 'MONITOR_MAP_READ' },
 

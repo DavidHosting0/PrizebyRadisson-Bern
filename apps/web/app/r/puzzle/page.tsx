@@ -45,6 +45,8 @@ function PuzzelTicketsView() {
   const { locale } = useLocale();
   const loc = intlLocale(locale);
   const canSync = usePermission('SETTINGS_WRITE');
+  // Without it the list stays visible, but tickets do not open.
+  const canOpen = usePermission('PUZZEL_TICKETS_READ');
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -291,8 +293,8 @@ function PuzzelTicketsView() {
                     return (
                       <tr
                         key={r.id}
-                        onClick={() => router.push(href)}
-                        className="cursor-pointer border-b border-[#222d3d] hover:bg-sidebar-hover/50"
+                        onClick={canOpen ? () => router.push(href) : undefined}
+                        className={clsx('border-b border-[#222d3d]', canOpen && 'cursor-pointer hover:bg-sidebar-hover/50')}
                       >
                         <td className="px-4 py-2.5 align-top tabular-nums text-slate-300">
                           <span className="inline-flex items-center gap-1.5">

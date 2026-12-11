@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -296,15 +296,6 @@ function TeamsSection({ teams }: { teams: PuzzelTeam[] }) {
   );
 }
 
-const ROLE_LABEL: Record<string, string> = {
-  ADMIN: 'Admin',
-  RECEPTION: 'Rezeption',
-  SUPERVISOR: 'Supervisor',
-  HOUSEKEEPER: 'Housekeeping',
-  TECHNICIAN: 'Technik',
-  KITCHEN: 'Küche',
-};
-
 function ActionsSection() {
   const queryClient = useQueryClient();
   const settingsQuery = useQuery({
@@ -312,32 +303,11 @@ function ActionsSection() {
     queryFn: () => api<PuzzelActionSettings>('/puzzle/action-settings'),
   });
   const settings = settingsQuery.data;
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState('');
-  useEffect(() => {
-    if (settings) setSelected(new Set(settings.actorUserIds));
-  }, [settings]);
-
   const saveMut = useMutation({
-    mutationFn: (body: { actionsEnabled?: boolean; actorUserIds?: string[] }) =>
+    mutationFn: (body: { actionsEnabled: boolean }) =>
       api<PuzzelActionSettings>('/puzzle/action-settings', { method: 'PATCH', body: JSON.stringify(body) }),
     onSuccess: (next) => queryClient.setQueryData(['puzzle', 'action-settings'], next),
   });
-
-  const users = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (settings?.users ?? []).filter((u) => !q || u.name.toLowerCase().includes(q));
-  }, [settings, filter]);
-  const dirty =
-    !!settings &&
-    (selected.size !== settings.actorUserIds.length || settings.actorUserIds.some((id) => !selected.has(id)));
-  const toggle = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   return (
     <SettingsRow
@@ -373,55 +343,28 @@ function ActionsSection() {
               </>
             )}
           </p>
+          {saveMut.isError && <p className="mt-1 text-xs text-[#E08A8A]">{apiErrorText(saveMut.error, 'Speichern fehlgeschlagen.')}</p>}
 
-          <h3 className="mb-1 mt-5 text-xs text-sidebar-muted">Darf in Puzzel handeln</h3>
-          <p className="mb-2 text-xs text-sidebar-muted">Admins dürfen immer. Alle anderen nur, wenn sie hier angehakt sind.</p>
-          <input
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Name suchen"
-            className={clsx(APP_DARK_INPUT, 'mb-2 w-full max-w-xs py-1.5')}
-          />
-          <ul className="max-h-72 space-y-0.5 overflow-y-auto rounded-lg border border-sidebar-border px-3 py-2">
-            {users.length === 0 && <li className="py-1 text-sidebar-muted">Keine Treffer.</li>}
-            {users.map((u) => {
-              const admin = u.role === 'ADMIN';
-              return (
-                <li key={u.id}>
-                  <label className={clsx('inline-flex items-center gap-2.5 py-1', admin ? 'cursor-default' : 'cursor-pointer')}>
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[#3B6FA0]"
-                      checked={admin || selected.has(u.id)}
-                      disabled={admin || saveMut.isPending}
-                      onChange={() => toggle(u.id)}
-                    />
-                    <span className="text-slate-100">{u.name}</span>
-                    <span className="text-xs text-sidebar-muted">{ROLE_LABEL[u.role] ?? u.role}</span>
-                  </label>
-                </li>
-              );
-            })}
+          <h3 className="mb-1 mt-5 text-xs text-sidebar-muted">Wer was darf</h3>
+          <p className="max-w-prose text-sm leading-relaxed text-slate-300">
+            Das steuerst du unter{' '}
+            <Link href="/a/roles" className="text-[#85B7EB] hover:underline">
+              Rollen
+            </Link>{' '}
+            in der Gruppe „Puzzel tickets“ oder einzeln beim Benutzer:
+          </p>
+          <ul className="mt-2 space-y-1 text-sm text-slate-300">
+            <li>
+              <span className="text-slate-100">See Puzzel</span> – Menüeintrag und Ticketliste
+            </li>
+            <li>
+              <span className="text-slate-100">Open Puzzel tickets</span> – E-Mails, Auswertung und Antwortvorschlag lesen
+            </li>
+            <li>
+              <span className="text-slate-100">Handle Puzzel tickets</span> – übernehmen, Status ändern, antworten (nur wenn oben eingeschaltet)
+            </li>
           </ul>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className={PRIMARY_BTN}
-              disabled={!dirty || saveMut.isPending}
-              onClick={() => saveMut.mutate({ actorUserIds: [...selected] })}
-            >
-              {saveMut.isPending ? 'Speichert …' : 'Berechtigte speichern'}
-            </button>
-            {dirty && (
-              <button type="button" className={BTN} onClick={() => setSelected(new Set(settings.actorUserIds))}>
-                Verwerfen
-              </button>
-            )}
-            {saveMut.isError && (
-              <span className="text-xs text-[#E08A8A]">{apiErrorText(saveMut.error, 'Speichern fehlgeschlagen.')}</span>
-            )}
-          </div>
+          <p className="mt-2 text-xs text-sidebar-muted">Admins dürfen immer alles. Alle anderen sehen Puzzel erst, wenn du ihnen die Rechte gibst – auch „Reception — Full“ hat sie standardmässig nicht.</p>
         </>
       )}
     </SettingsRow>
