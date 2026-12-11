@@ -218,6 +218,27 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
     ],
   },
   {
+    id: 'puzzel',
+    label: 'Puzzel tickets',
+    entries: [
+      {
+        code: PermissionCode.PUZZEL_ACCESS,
+        title: 'See Puzzel',
+        description: 'Show the Puzzel section in the menu and the ticket list. Not included in Reception Full — grant explicitly.',
+      },
+      {
+        code: PermissionCode.PUZZEL_TICKETS_READ,
+        title: 'Open Puzzel tickets',
+        description: 'Read the emails of a ticket, the assessment and the suggested reply.',
+      },
+      {
+        code: PermissionCode.PUZZEL_TICKETS_WRITE,
+        title: 'Handle Puzzel tickets',
+        description: 'Take over, change the status and reply in Puzzel. Only while actions are switched on under Admin → Puzzel.',
+      },
+    ],
+  },
+  {
     id: 'breakfast',
     label: 'Breakfast / kitchen',
     entries: [

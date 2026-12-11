@@ -2,7 +2,7 @@
  * Pure rules for Puzzel actions (assign, status, reply): input checks, who may
  * act, and what an error during a write means. No database, no network.
  */
-import { PuzzelTicketStatus, UserRole } from '@prisma/client';
+import { PermissionCode, PuzzelTicketStatus, UserRole } from '@prisma/client';
 import { PuzzelHttpError, PuzzelSessionExpiredError } from './puzzel-http-client';
 import { AttachmentError, parseAttachmentIds } from './puzzel-attachments';
 import { STATUS_NAME_FOR, type PuzzelStatusName } from './puzzel-write-parse';
@@ -105,12 +105,12 @@ export function canChangeTicket(status: PuzzelTicketStatus): boolean {
   return isSettable(status);
 }
 
-export type ActionSettings = { actionsEnabled: boolean; actorUserIds: string[] };
+export type ActionSettings = { actionsEnabled: boolean };
 
-/** Admins and the users on the admin page's list may act, and only while actions are switched on. */
-export function mayAct(settings: ActionSettings, user: { id: string; role: UserRole }): boolean {
+/** Admins and users with the "handle Puzzel tickets" permission may act, and only while actions are switched on. */
+export function mayAct(settings: ActionSettings, user: { role: UserRole; effectivePermissions?: PermissionCode[] }): boolean {
   if (!settings.actionsEnabled) return false;
-  return user.role === UserRole.ADMIN || settings.actorUserIds.includes(user.id);
+  return user.role === UserRole.ADMIN || (user.effectivePermissions ?? []).includes(PermissionCode.PUZZEL_TICKETS_WRITE);
 }
 
 export function statusName(status: SettableStatus): PuzzelStatusName {

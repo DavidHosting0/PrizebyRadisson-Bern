@@ -21,8 +21,8 @@ const VOID_TAGS = new Set([
   'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr',
 ]);
 const RAW_TEXT_TAGS = new Set(['script', 'style', 'textarea', 'title']);
-const SKIP_TEXT_TAGS = new Set(['script', 'style', 'head', 'title', 'template', 'noscript']);
-const BLOCK_TAGS = new Set([
+export const SKIP_TEXT_TAGS = new Set(['script', 'style', 'head', 'title', 'template', 'noscript']);
+export const BLOCK_TAGS = new Set([
   'address', 'article', 'aside', 'blockquote', 'body', 'center', 'dd', 'div', 'dl', 'dt', 'fieldset', 'figcaption',
   'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'html', 'li', 'main', 'nav', 'ol',
   'p', 'pre', 'section', 'table', 'tbody', 'tfoot', 'thead', 'tr', 'ul',

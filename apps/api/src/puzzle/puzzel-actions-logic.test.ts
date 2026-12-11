@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UserRole } from '@prisma/client';
+import { PermissionCode, UserRole } from '@prisma/client';
 import {
   ActionInputError,
   appStatusFromName,
@@ -61,12 +61,15 @@ test('parseReplyPayload refuses empty text, missing or bad recipients, bad statu
   assert.equal(parseReplyPayload(base).seenEmailId, null);
 });
 
-test('mayAct: only when switched on, then admins and listed users', () => {
-  const on = { actionsEnabled: true, actorUserIds: ['u1'] };
-  assert.ok(mayAct(on, { id: 'u1', role: UserRole.RECEPTION }));
-  assert.ok(mayAct(on, { id: 'admin', role: UserRole.ADMIN }));
-  assert.ok(!mayAct(on, { id: 'u2', role: UserRole.RECEPTION }));
-  assert.ok(!mayAct({ ...on, actionsEnabled: false }, { id: 'admin', role: UserRole.ADMIN }));
+test('mayAct: only when switched on, then admins and holders of the handle permission', () => {
+  const on = { actionsEnabled: true };
+  const handler = { role: UserRole.RECEPTION, effectivePermissions: [PermissionCode.PUZZEL_ACCESS, PermissionCode.PUZZEL_TICKETS_WRITE] };
+  const reader = { role: UserRole.RECEPTION, effectivePermissions: [PermissionCode.PUZZEL_ACCESS, PermissionCode.PUZZEL_TICKETS_READ] };
+  assert.ok(mayAct(on, handler));
+  assert.ok(mayAct(on, { role: UserRole.ADMIN }));
+  assert.ok(!mayAct(on, reader));
+  assert.ok(!mayAct({ actionsEnabled: false }, { role: UserRole.ADMIN }));
+  assert.ok(!mayAct({ actionsEnabled: false }, handler));
 });
 
 test('canChangeTicket: closed, error and unknown tickets stay untouched', () => {

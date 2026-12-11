@@ -5,7 +5,11 @@ import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
+import { emailBody, type EmailBody } from './puzzel-email-body';
 import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, readPuzzelConfig } from './puzzel-sync-logic';
+
+/** Formatted bodies kept between polls of an open ticket page. */
+const BODY_CACHE_MAX = 500;
 
 export type PuzzelTicketBucket = 'active' | 'closed' | 'other' | 'all';
 
@@ -28,6 +32,7 @@ const LIST_LIMIT = 500;
 @Injectable()
 export class PuzzleService {
   private readonly config = readPuzzelConfig();
+  private readonly bodyCache = new Map<string, EmailBody>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -131,21 +136,30 @@ export class PuzzleService {
       where: { id },
       include: {
         team: { select: { id: true, name: true } },
-        messages: {
-          orderBy: { puzzelEmailId: 'asc' },
-          omit: { bodyHtml: true },
-        },
+        messages: { orderBy: { puzzelEmailId: 'asc' } },
         analysis: true,
       },
     });
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     return {
       ...ticket,
+      // The raw HTML stays on the server; the page gets it only for "show original".
+      messages: ticket.messages.map(({ bodyHtml, ...m }) => ({ ...m, body: this.formattedBody(m.id, m.updatedAt, bodyHtml, m.bodyText) })),
       actions: await this.listActions(id),
       ticketUrl: `${this.config.baseUrl}/tickets/${encodeURIComponent(ticket.reference)}`,
       /** Puzzel shows newer activity than the stored emails. */
       messagesStale: ticket.messagesFingerprint !== ticket.listFingerprint,
     };
+  }
+
+  private formattedBody(id: string, updatedAt: Date, html: string | null, text: string): EmailBody {
+    const key = `${id}:${updatedAt.getTime()}`;
+    const hit = this.bodyCache.get(key);
+    if (hit) return hit;
+    const body = emailBody(html, text);
+    if (this.bodyCache.size >= BODY_CACHE_MAX) this.bodyCache.delete(this.bodyCache.keys().next().value as string);
+    this.bodyCache.set(key, body);
+    return body;
   }
 
   /** Reload the emails of one ticket from Puzzel (read-only). */

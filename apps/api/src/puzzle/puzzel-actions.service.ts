@@ -4,6 +4,7 @@ import {
   PuzzelActionStatus,
   PuzzelActionType,
   type Prisma,
+  type PermissionCode,
   type PuzzelAction,
   type UserRole,
 } from '@prisma/client';
@@ -34,7 +35,7 @@ import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
 import { buildKeyFormUpdate, buildReplySend, replyTextToHtml, sameAddresses } from './puzzel-write-parse';
 
-type Actor = { id: string; role: UserRole };
+type Actor = { id: string; role: UserRole; effectivePermissions?: PermissionCode[] };
 type ActionResult = Prisma.InputJsonObject;
 type TicketRef = { id: string; reference: string };
 type Upload = { originalname?: string; size?: number; buffer?: Buffer };
@@ -104,38 +105,19 @@ export class PuzzelActionsService implements OnModuleInit {
 
   async getSettings(): Promise<ActionSettings> {
     const row = await this.prisma.puzzelSettings.findUnique({ where: { id: 'default' } });
-    return { actionsEnabled: row?.actionsEnabled ?? false, actorUserIds: row?.actorUserIds ?? [] };
+    return { actionsEnabled: row?.actionsEnabled ?? false };
   }
 
-  async getSettingsForAdmin() {
-    const [settings, users] = await Promise.all([
-      this.getSettings(),
-      this.prisma.user.findMany({ select: { id: true, name: true, role: true }, orderBy: { name: 'asc' } }),
-    ]);
-    return { ...settings, users };
-  }
-
-  async updateSettings(input: { actionsEnabled?: boolean; actorUserIds?: string[] }, userId: string) {
-    let actorUserIds = input.actorUserIds;
-    if (actorUserIds) {
-      const known = await this.prisma.user.findMany({ where: { id: { in: actorUserIds } }, select: { id: true } });
-      actorUserIds = known.map((u) => u.id);
-    }
+  async updateSettings(input: { actionsEnabled?: boolean }, userId: string) {
     await this.prisma.puzzelSettings.upsert({
       where: { id: 'default' },
-      create: {
-        id: 'default',
-        actionsEnabled: input.actionsEnabled ?? false,
-        actorUserIds: actorUserIds ?? [],
-        updatedByUserId: userId,
-      },
+      create: { id: 'default', actionsEnabled: input.actionsEnabled ?? false, updatedByUserId: userId },
       update: {
         ...(input.actionsEnabled !== undefined ? { actionsEnabled: input.actionsEnabled } : {}),
-        ...(actorUserIds ? { actorUserIds } : {}),
         updatedByUserId: userId,
       },
     });
-    return this.getSettingsForAdmin();
+    return this.getSettings();
   }
 
   /** What this user may do here, and the name their replies are signed with. */
