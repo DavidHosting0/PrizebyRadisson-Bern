@@ -3,10 +3,12 @@ import { PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Pri
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
+import { PuzzelDraftService } from './puzzel-draft.service';
+import { normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
-import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, readPuzzelConfig } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig } from './puzzel-sync-logic';
 
 /** Formatted bodies kept between polls of an open ticket page. */
 const BODY_CACHE_MAX = 500;
@@ -40,6 +42,7 @@ export class PuzzleService {
     private readonly session: PuzzelSessionService,
     private readonly sync: PuzzelSyncService,
     private readonly ai: PuzzelAiService,
+    private readonly drafts: PuzzelDraftService,
   ) {}
 
   async overview() {
@@ -102,7 +105,7 @@ export class PuzzleService {
         { messages: { some: { bodyText: { contains: q, mode: 'insensitive' } } } },
       ];
     }
-    return this.prisma.puzzelTicket.findMany({
+    const rows = await this.prisma.puzzelTicket.findMany({
       where,
       orderBy: [{ lastActivityAt: { sort: 'desc', nulls: 'last' } }, { reference: 'desc' }],
       take: LIST_LIMIT,
@@ -129,6 +132,12 @@ export class PuzzleService {
         _count: { select: { messages: true } },
       },
     });
+    const drafts = await this.drafts.statesFor(rows.map((r) => r.id));
+    return rows.map((r) => ({
+      ...r,
+      analysis: r.analysis ? { ...r.analysis, details: normalizeAnalysisDetails(r.analysis.details) } : null,
+      draftState: drafts.get(r.id) ?? null,
+    }));
   }
 
   async getTicket(id: string) {
@@ -141,8 +150,22 @@ export class PuzzleService {
       },
     });
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    const details = ticket.analysis ? normalizeAnalysisDetails(ticket.analysis.details) : null;
     return {
       ...ticket,
+      analysis: ticket.analysis && details
+        ? {
+            ...ticket.analysis,
+            details: {
+              ...details,
+              // How to find each reservation, best first (the page lists them; EMMA will use them).
+              requests: details.requests.map((r) => ({ ...r, lookup: reservationLookup(r.reservation) })),
+            },
+          }
+        : null,
+      draft: await this.drafts.view(id, ticket.analysis?.messagesHash ?? null),
+      /** No analysis yet, or not for these emails: the page asks for one when it opens the ticket. */
+      analysisDue: analysisDue(ticket.analysis, ticket.messages),
       // The raw HTML stays on the server; the page gets it only for "show original".
       messages: ticket.messages.map(({ bodyHtml, ...m }) => ({ ...m, body: this.formattedBody(m.id, m.updatedAt, bodyHtml, m.bodyText) })),
       actions: await this.listActions(id),
@@ -170,10 +193,17 @@ export class PuzzleService {
     return this.getTicket(id);
   }
 
-  async analyzeTicket(id: string) {
+  async analyzeTicket(id: string, opts: { forceDraft?: boolean } = {}) {
     const exists = await this.prisma.puzzelTicket.count({ where: { id } });
     if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
-    return this.sync.analyzeTicket(id);
+    return this.sync.analyzeTicket(id, opts);
+  }
+
+  /** Analyse an opened ticket only if it has no fitting analysis yet. */
+  async ensureAnalysis(id: string) {
+    const exists = await this.prisma.puzzelTicket.count({ where: { id } });
+    if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    return this.sync.ensureAnalysis(id);
   }
 
   /** Original HTML of one email, for the sandboxed "show original" view. */

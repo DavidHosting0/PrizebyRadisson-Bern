@@ -300,7 +300,7 @@ export function messageDataFromEmail(
 }
 
 /** Version of the AI input; bump it to have every ticket analysed again. */
-export const PUZZEL_ANALYSIS_VERSION = 'v1';
+export const PUZZEL_ANALYSIS_VERSION = 'v2';
 
 /** Changes when the emails an analysis is based on change. */
 export function messagesHash(
@@ -312,4 +312,27 @@ export function messagesHash(
     h.update(`${m.puzzelEmailId}|${m.direction}|${m.bodyText}\n--\n`);
   }
   return h.digest('hex');
+}
+
+/**
+ * Whether a ticket needs a (new) analysis: there are emails, and the stored
+ * analysis is missing, made before prepared replies, or for other emails.
+ */
+export function analysisDue(
+  analysis: { messagesHash: string; details: unknown } | null | undefined,
+  messages: { puzzelEmailId: number; direction: string; bodyText: string }[],
+): boolean {
+  if (!messages.length) return false;
+  if (!analysis) return true;
+  if ((analysis.details as { schemaVersion?: unknown } | null)?.schemaVersion !== 2) return true;
+  return analysis.messagesHash !== messagesHash(messages);
+}
+
+/**
+ * The sync analyses a ticket by itself only when it was opened in Puzzel from
+ * `from` on (or, without an opening time, first seen by PrizeBern from then).
+ * Older tickets are analysed when someone opens them.
+ */
+export function isAutoAnalyzed(ticket: { openedAt: Date | null; createdAt: Date }, from: Date): boolean {
+  return (ticket.openedAt ?? ticket.createdAt).getTime() >= from.getTime();
 }

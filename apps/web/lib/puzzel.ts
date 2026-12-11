@@ -63,30 +63,97 @@ export type PuzzelOverview = {
   settings: { autoSync: boolean; timeZone: string; closedDays: number };
 };
 
+export type ReservationField =
+  | 'guestName'
+  | 'reservationNumber'
+  | 'bookingReference'
+  | 'bookingPlatform'
+  | 'arrivalDate'
+  | 'departureDate'
+  | 'datesText'
+  | 'roomNumber'
+  | 'invoiceNumber'
+  | 'companyName';
+export type ReservationKeys = Record<ReservationField, string | null>;
+
+export type LookupKind =
+  | 'reservationNumber'
+  | 'invoiceNumber'
+  | 'bookingReference'
+  | 'guestArrival'
+  | 'guestDeparture'
+  | 'roomArrival'
+  | 'companyArrival'
+  | 'guestName';
+/** exact: one reservation; strong: almost always one; weak: a person has to pick. */
+export type LookupKey = { kind: LookupKind; strength: 'exact' | 'strong' | 'weak'; values: Partial<ReservationKeys> };
+
+export type InvoiceChange = { field: string; value: string | null; note: string | null };
+
+/** One invoice or booking the guest asks about, as the AI read it. */
+export type GuestRequest = {
+  action: string;
+  label: string;
+  reservation: ReservationKeys;
+  changes: InvoiceChange[];
+  sendTo: string | null;
+  /** How to find the reservation, best first (from the API). */
+  lookup?: { keys: LookupKey[]; enough: boolean };
+};
+
+export type ReplyKind = 'invoice_attached' | 'ask_for_details' | 'answer_only' | 'decline';
+
 export type PuzzelAnalysisDetails = {
+  schemaVersion?: 2;
   invoiceAction?: string;
   urgency?: 'critical' | 'high' | 'normal' | 'low';
   issueLabel?: string;
-  booking?: Partial<
-    Record<
-      | 'guestName'
-      | 'reservationNumber'
-      | 'roomNumber'
-      | 'checkInDate'
-      | 'checkOutDate'
-      | 'invoiceNumber'
-      | 'bookingPlatform',
-      string | null
-    >
-  >;
-  companyBilling?: {
-    intent?: 'yes' | 'no' | 'unclear' | 'not_mentioned';
-    extracted?: Partial<Record<string, string | null>>;
-  };
+  requests?: GuestRequest[];
+  missingInfo?: string[];
   otherDetails?: string[];
   guestLanguage?: string;
+  /** Null for analyses made before prepared replies. */
+  replyKind?: ReplyKind | null;
   rationale?: string;
   confidence?: 'high' | 'medium' | 'low';
+};
+
+/** Where a prepared reply stands; also shown in the ticket list. */
+export type DraftState =
+  | 'ready'
+  | 'needs_invoice'
+  | 'invoice_running'
+  | 'invoice_failed'
+  | 'outdated'
+  | 'sending'
+  | 'sent'
+  | 'send_failed'
+  | 'send_unclear'
+  | 'discarded'
+  | 'superseded';
+
+export type InvoiceStep = 'NOT_NEEDED' | 'TODO' | 'RUNNING' | 'DONE' | 'FAILED';
+
+/** The reply prepared from the analysis. A person checks it and sends it. */
+export type PuzzelDraft = {
+  id: string;
+  state: DraftState;
+  editable: boolean;
+  kind: ReplyKind;
+  text: string;
+  aiText: string;
+  edited: boolean;
+  editedByName: string | null;
+  editedAt: string | null;
+  invoiceStep: InvoiceStep;
+  invoiceNote: string | null;
+  reservations: { requestIndex: number; reservationId: string; label: string; note?: string }[] | null;
+  attachments: PuzzelAttachmentMeta[];
+  closedByName: string | null;
+  closedAt: string | null;
+  sent: { actionId: string; status: PuzzelActionStatus; byName: string | null; finishedAt: string | null; error: string | null } | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type PuzzelTicketRow = {
@@ -115,6 +182,8 @@ export type PuzzelTicketRow = {
     updatedAt: string;
   } | null;
   _count: { messages: number };
+  /** State of the prepared reply, if there is one. */
+  draftState?: DraftState | null;
 };
 
 /** An email split into simple parts by the API (no HTML reaches the page). */
@@ -206,7 +275,14 @@ export function newDedupeKey(): string {
 }
 
 /** A file uploaded for a reply (content stays on the server until the reply is sent). */
-export type PuzzelAttachmentMeta = { id: string; fileName: string; mimeType: string; size: number };
+export type PuzzelAttachmentMeta = {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  /** INVOICE: made by PrizeBern (later from EMMA). */
+  source?: 'UPLOAD' | 'INVOICE';
+};
 
 export const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -226,13 +302,17 @@ export function mentionsAttachment(text: string): boolean {
 
 export type PuzzelActionSettings = { actionsEnabled: boolean };
 
-export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count'> & {
+export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | 'draftState'> & {
   actions: PuzzelAction[];
+  /** Missing only from an API older than the page. */
+  draft?: PuzzelDraft | null;
   /** signatureName: the name Puzzel replies from this user are signed with. */
   permissions: { enabled: boolean; canAct: boolean; signatureName: string };
   assignedPuzzelUserId: number | null;
   messagesComplete: boolean;
   messagesStale: boolean;
+  /** No analysis yet, or not for these emails: opening the ticket asks for one. */
+  analysisDue?: boolean;
   ticketUrl: string;
   messages: PuzzelMessage[];
   analysis: {

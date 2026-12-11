@@ -365,6 +365,35 @@ enum PuzzelActionStatus {
   UNKNOWN
 }
 
+enum PuzzelDraftStatus {
+  /// Waiting for a person to check and send it.
+  OPEN
+  /// A person put it aside.
+  DISCARDED
+  /// No longer needed: answered in Puzzel, or the ticket was closed.
+  SUPERSEDED
+}
+
+/// The invoice that goes with a prepared reply.
+enum PuzzelInvoiceStep {
+  /// The reply needs no invoice.
+  NOT_NEEDED
+  /// An invoice is needed and not prepared yet (EMMA not connected): attach it by hand.
+  TODO
+  RUNNING
+  /// Prepared and attached.
+  DONE
+  /// Could not be prepared (reservation not found or not clear, error); see invoiceNote.
+  FAILED
+}
+
+enum PuzzelAttachmentSource {
+  /// Uploaded by a person.
+  UPLOAD
+  /// Made by PrizeBern for a prepared reply (invoice from EMMA).
+  INVOICE
+}
+
 /// A Puzzel team, one per hotel queue (e.g. "PZ | Billing Bern"). The sync
 /// finds the teams; an admin chooses which ones are synced.
 model PuzzelTeam {
@@ -418,6 +447,7 @@ model PuzzelTicket {
   updatedAt            DateTime              @updatedAt
   messages             PuzzelTicketMessage[]
   analysis             PuzzelTicketAnalysis?
+  draft                PuzzelReplyDraft?
   actions              PuzzelAction[]
   attachments          PuzzelAttachment[]
 
@@ -508,30 +538,73 @@ model PuzzelAction {
   startedAt         DateTime?
   finishedAt        DateTime?
   attachments       PuzzelAttachment[]
+  /// The prepared reply this action sent.
+  sentDraft         PuzzelReplyDraft?
 
   @@index([ticketId, createdAt])
   @@index([status])
 }
 
+/// The reply prepared for a ticket from its AI analysis, with the files to
+/// send. Never sent by itself: a person checks it and sends it from the
+/// ticket page, and the reply is signed with that person's name.
+model PuzzelReplyDraft {
+  id             String             @id @default(cuid())
+  ticketId       String             @unique
+  ticket         PuzzelTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// messagesHash of the analysis it was written from; another one on the analysis: outdated.
+  messagesHash   String
+  status         PuzzelDraftStatus  @default(OPEN)
+  /// invoice_attached, ask_for_details, answer_only or decline.
+  kind           String
+  /// The text as the AI wrote it.
+  aiText         String
+  /// The text to send: the AI text until someone changes it.
+  text           String
+  invoiceStep    PuzzelInvoiceStep
+  /// Why the invoice step is open or failed (German).
+  invoiceNote    String?
+  /// Reservations the invoice step found: [{ requestIndex, reservationId, label, note? }].
+  reservations   Json?
+  /// App users; no relations, so the User model stays unchanged.
+  editedByUserId String?
+  editedAt       DateTime?
+  closedByUserId String?
+  closedAt       DateTime?
+  /// The reply that sent it; the person who asked for it checked the draft.
+  sentActionId   String?            @unique
+  sentAction     PuzzelAction?      @relation(fields: [sentActionId], references: [id], onDelete: SetNull)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  attachments    PuzzelAttachment[]
+}
+
 /// A file attached to a reply in PrizeBern. The content is kept only until the
-/// reply is sent (or for 24 hours when it is not used); name and size stay.
+/// reply is sent (or for 24 hours when it is not used, unless an open prepared
+/// reply holds it); name and size stay.
 model PuzzelAttachment {
-  id               String        @id @default(cuid())
+  id               String                 @id @default(cuid())
   ticketId         String
-  ticket           PuzzelTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  ticket           PuzzelTicket           @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   /// The reply that uses it.
   actionId         String?
-  action           PuzzelAction? @relation(fields: [actionId], references: [id], onDelete: SetNull)
-  uploadedByUserId String
+  action           PuzzelAction?          @relation(fields: [actionId], references: [id], onDelete: SetNull)
+  /// The prepared reply it belongs to, until that is sent.
+  draftId          String?
+  draft            PuzzelReplyDraft?      @relation(fields: [draftId], references: [id], onDelete: SetNull)
+  source           PuzzelAttachmentSource @default(UPLOAD)
+  /// Null for files PrizeBern made itself (source INVOICE).
+  uploadedByUserId String?
   fileName         String
   mimeType         String
   size             Int
   /// File content; null once it is no longer needed.
   data             Bytes?
-  createdAt        DateTime      @default(now())
+  createdAt        DateTime               @default(now())
 
   @@index([ticketId])
   @@index([actionId])
+  @@index([draftId])
   @@index([createdAt])
 }
 
@@ -541,6 +614,9 @@ model PuzzelSettings {
   /// Kill switch: assign, status changes and replies reach Puzzel only when this is on.
   /// Who may act is the PUZZEL_TICKETS_WRITE permission.
   actionsEnabled  Boolean  @default(false)
+  /// The sync analyses only tickets opened in Puzzel from this time on by itself;
+  /// older tickets are analysed when someone opens them. Set when the column is added.
+  autoAnalyzeFrom DateTime @default(now())
   updatedByUserId String?
   updatedAt       DateTime @updatedAt
 }

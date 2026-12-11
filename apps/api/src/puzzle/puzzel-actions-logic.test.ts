@@ -59,6 +59,9 @@ test('parseReplyPayload refuses empty text, missing or bad recipients, bad statu
   assert.throws(() => parseReplyPayload({ ...base, seenEmailId: -1 }), ActionInputError);
   assert.throws(() => parseReplyPayload({ ...base, text: 'x'.repeat(20_001) }), ActionInputError);
   assert.equal(parseReplyPayload(base).seenEmailId, null);
+  assert.equal(parseReplyPayload(base).draftId, undefined);
+  assert.equal(parseReplyPayload({ ...base, draftId: "cmxdraft00000000000000001" }).draftId, "cmxdraft00000000000000001");
+  assert.throws(() => parseReplyPayload({ ...base, draftId: "../x" }), ActionInputError);
 });
 
 test('mayAct: only when switched on, then admins and holders of the handle permission', () => {

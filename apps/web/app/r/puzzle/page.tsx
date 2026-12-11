@@ -12,17 +12,22 @@ import { usePermission } from '@/lib/auth-context';
 import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
+import { DraftStateChip } from '@/components/puzzle/PreparedReply';
 import {
   PUZZEL_CATEGORIES,
   PUZZEL_LIST_URL_KEY,
   STATUS_DOT,
   apiErrorText,
   formatActivity,
+  type DraftState,
   type PuzzelBucket,
   type PuzzelCategory,
   type PuzzelOverview,
   type PuzzelTicketRow,
 } from '@/lib/puzzel';
+
+/** Prepared-reply states worth a chip in the list (what someone has to do). */
+const LIST_DRAFT_STATES: DraftState[] = ['ready', 'needs_invoice', 'invoice_failed', 'outdated', 'sending', 'send_failed', 'send_unclear'];
 
 const BUCKETS: PuzzelBucket[] = ['active', 'closed', 'other'];
 const LIST_LIMIT = 500;
@@ -306,13 +311,18 @@ function PuzzelTicketsView() {
                           </span>
                         </td>
                         <td className="min-w-0 px-2 py-2.5 align-top">
-                          <Link
-                            href={href}
-                            onClick={(e) => e.stopPropagation()}
-                            className={clsx('block truncate text-slate-100 hover:underline', r.unread && 'font-semibold')}
-                          >
-                            {r.subject}
-                          </Link>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Link
+                              href={href}
+                              onClick={(e) => e.stopPropagation()}
+                              className={clsx('min-w-0 truncate text-slate-100 hover:underline', r.unread && 'font-semibold')}
+                            >
+                              {r.subject}
+                            </Link>
+                            {r.draftState && LIST_DRAFT_STATES.includes(r.draftState) && (
+                              <DraftStateChip state={r.draftState} className="shrink-0" />
+                            )}
+                          </div>
                           <div className="truncate text-xs text-sidebar-muted">
                             {overdue && (
                               <span className="text-[#E08A8A]">

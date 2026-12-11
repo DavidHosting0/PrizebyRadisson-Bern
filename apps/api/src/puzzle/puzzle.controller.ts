@@ -26,6 +26,7 @@ import {
 } from './puzzel-actions-logic';
 import { PuzzelActionsService } from './puzzel-actions.service';
 import { MAX_ATTACHMENT_BYTES } from './puzzel-attachments';
+import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
@@ -52,6 +53,7 @@ export class PuzzleController {
     private readonly sync: PuzzelSyncService,
     private readonly session: PuzzelSessionService,
     private readonly actions: PuzzelActionsService,
+    private readonly drafts: PuzzelDraftService,
   ) {}
 
   @Get('overview')
@@ -107,16 +109,52 @@ export class PuzzleController {
     return this.actions.request(id, user, PuzzelActionType.REPLY, payload, key);
   }
 
-  /** A file for a reply on this ticket (multipart field "file"); sent with the reply's attachmentIds. */
+  /**
+   * A file for a reply on this ticket (multipart field "file"); sent with the
+   * reply's attachmentIds. ?draft=1: it belongs to the prepared reply.
+   */
   @Post('tickets/:id/attachments')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 0 } }))
   uploadAttachment(
     @Param('id') id: string,
+    @Query('draft') draft: string | undefined,
     @UploadedFile() file: { originalname?: string; size?: number; buffer?: Buffer } | undefined,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.actions.uploadAttachment(id, user, file);
+    return this.actions.uploadAttachment(id, user, file, draft === '1');
+  }
+
+  // --- Prepared reply (stays in PrizeBern; sending is the reply above with its draftId) ---
+
+  @Patch('tickets/:id/draft')
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
+  updateDraft(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    return this.drafts.updateText(id, user.id, body?.text);
+  }
+
+  @Post('tickets/:id/draft/discard')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
+  discardDraft(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.drafts.discard(id, user.id);
+  }
+
+  /** Analyse the ticket again and write a new draft, also over changes made by staff. */
+  @Post('tickets/:id/draft/regenerate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
+  async regenerateDraft(@Param('id') id: string) {
+    const analysis = await this.puzzle.analyzeTicket(id, { forceDraft: true });
+    return this.drafts.view(id, analysis.messagesHash);
+  }
+
+  /** Run the invoice step again (after a failure, or once EMMA is connected). */
+  @Post('tickets/:id/draft/invoice')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
+  retryDraftInvoice(@Param('id') id: string) {
+    return this.drafts.retryInvoice(id);
   }
 
   @Delete('attachments/:id')
@@ -156,11 +194,15 @@ export class PuzzleController {
     return { ...ticket, permissions };
   }
 
+  /**
+   * Analyse the ticket now. ?ifDue=1 (the page, when a ticket is opened): only
+   * if there is no analysis yet or it no longer fits the emails.
+   */
   @Post('tickets/:id/analysis')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
-  analyze(@Param('id') id: string) {
-    return this.puzzle.analyzeTicket(id);
+  analyze(@Param('id') id: string, @Query('ifDue') ifDue: string | undefined) {
+    return ifDue === '1' ? this.puzzle.ensureAnalysis(id) : this.puzzle.analyzeTicket(id);
   }
 
   @Get('messages/:id/html')

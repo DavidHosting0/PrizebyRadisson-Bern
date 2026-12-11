@@ -1,8 +1,15 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { PuzzelSyncRunStatus, PuzzelTicketStatus, type PuzzelSyncRun, type PuzzelTeam } from '@prisma/client';
+import {
+  PuzzelSyncRunStatus,
+  PuzzelTicketStatus,
+  type PuzzelSyncRun,
+  type PuzzelTeam,
+  type PuzzelTicketAnalysis,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
+import { PuzzelDraftService } from './puzzel-draft.service';
 import type { PuzzelHttpReader } from './puzzel-http-client';
 import {
   PUZZEL_ACTIVE_STATUS_NAMES,
@@ -18,6 +25,8 @@ import {
 } from './puzzel-session.service';
 import {
   ACTIVE_TICKET_STATUSES,
+  analysisDue,
+  isAutoAnalyzed,
   messageDataFromEmail,
   messagesHash,
   parsePuzzelTime,
@@ -55,12 +64,15 @@ export class PuzzelSyncService implements OnModuleInit {
   private readonly log = new Logger(PuzzelSyncService.name);
   private readonly config = readPuzzelConfig();
   private running: { runId: string; promise: Promise<void> } | null = null;
+  /** Analyses in progress per ticket, so two people opening a ticket cost one AI call. */
+  private readonly analyzing = new Map<string, Promise<PuzzelTicketAnalysis>>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly session: PuzzelSessionService,
     private readonly ai: PuzzelAiService,
     private readonly settings: SettingsService,
+    private readonly drafts: PuzzelDraftService,
   ) {}
 
   /** A run still marked RUNNING after a restart can never finish. */
@@ -126,6 +138,7 @@ export class PuzzelSyncService implements OnModuleInit {
 
       messagesLoaded = await this.loadChangedMessages(warnings);
       await this.analyzeChangedTickets(warnings);
+      await this.drafts.supersedeInactive();
 
       await this.prisma.puzzelSyncRun.update({
         where: { id: runId },
@@ -350,8 +363,52 @@ export class PuzzelSyncService implements OnModuleInit {
   // AI
   // -------------------------------------------------------------------------
 
-  /** Analyse one ticket now (also used for "analyse again"). */
-  async analyzeTicket(ticketId: string) {
+  /**
+   * Analyse one ticket now (also used for "analyse again") and bring its
+   * prepared reply up to date. forceDraft: a person asked for a new draft.
+   */
+  async analyzeTicket(ticketId: string, opts: { forceDraft?: boolean } = {}): Promise<PuzzelTicketAnalysis> {
+    const running = this.analyzing.get(ticketId);
+    if (running) {
+      if (!opts.forceDraft) return running;
+      await running.catch(() => undefined);
+    }
+    const job = this.runAnalysis(ticketId, opts).finally(() => {
+      if (this.analyzing.get(ticketId) === job) this.analyzing.delete(ticketId);
+    });
+    this.analyzing.set(ticketId, job);
+    return job;
+  }
+
+  /**
+   * Analyse when someone opens a ticket: only if there is no analysis yet or it
+   * no longer fits the emails. Returns whether the AI was asked.
+   */
+  async ensureAnalysis(ticketId: string): Promise<{ analyzed: boolean }> {
+    const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
+      where: { id: ticketId },
+      select: {
+        analysis: { select: { messagesHash: true, details: true } },
+        messages: { select: { puzzelEmailId: true, direction: true, bodyText: true } },
+      },
+    });
+    if (!analysisDue(ticket.analysis, ticket.messages)) return { analyzed: false };
+    await this.analyzeTicket(ticketId);
+    return { analyzed: true };
+  }
+
+  /** Tickets opened in Puzzel from this time on are analysed by the sync itself. */
+  private async autoAnalyzeFrom(): Promise<Date> {
+    const select = { autoAnalyzeFrom: true } as const;
+    const row =
+      (await this.prisma.puzzelSettings.findUnique({ where: { id: 'default' }, select })) ??
+      (await this.prisma.puzzelSettings
+        .create({ data: { id: 'default' }, select })
+        .catch(() => this.prisma.puzzelSettings.findUniqueOrThrow({ where: { id: 'default' }, select })));
+    return row.autoAnalyzeFrom;
+  }
+
+  private async runAnalysis(ticketId: string, opts: { forceDraft?: boolean }): Promise<PuzzelTicketAnalysis> {
     const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
       where: { id: ticketId },
       include: { team: true, messages: { orderBy: { puzzelEmailId: 'asc' } } },
@@ -365,6 +422,7 @@ export class PuzzelSyncService implements OnModuleInit {
       reference: ticket.reference,
       subject: ticket.subject,
       teamName: ticket.team?.name ?? null,
+      today: new Date().toISOString().slice(0, 10),
       messages: ticket.messages.map((m) => ({
         direction: m.direction,
         sentAtText: m.sentAtText,
@@ -383,31 +441,51 @@ export class PuzzelSyncService implements OnModuleInit {
       details: result.details,
       model: result.model,
     };
-    return this.prisma.puzzelTicketAnalysis.upsert({
+    const analysis = await this.prisma.puzzelTicketAnalysis.upsert({
       where: { ticketId },
       create: { ticketId, ...data },
       update: data,
     });
+    try {
+      await this.drafts.syncFromAnalysis(ticketId, { force: opts.forceDraft });
+    } catch (e) {
+      this.log.warn(`[Puzzel] Ticket ${ticket.reference}: Entwurf nicht aktualisiert: ${safeErrorText(e)}`);
+      if (opts.forceDraft) throw e;
+    }
+    return analysis;
   }
 
+  /**
+   * Analyses changed active tickets that were opened in Puzzel since
+   * autoAnalyzeFrom. Older tickets are analysed only when someone opens them.
+   */
   private async analyzeChangedTickets(warnings: string[]): Promise<number> {
     if (this.config.analysisBudget === 0 || !(await this.ai.isConfigured())) return 0;
+    const from = await this.autoAnalyzeFrom();
     const candidates = await this.prisma.puzzelTicket.findMany({
       where: {
         status: { in: ACTIVE_TICKET_STATUSES },
         team: { syncEnabled: true },
         messagesLoadedAt: { not: null },
+        OR: [{ openedAt: { gte: from } }, { openedAt: null, createdAt: { gte: from } }],
       },
       select: {
         id: true,
         reference: true,
+        openedAt: true,
+        createdAt: true,
         messagesLoadedAt: true,
-        analysis: { select: { updatedAt: true, messagesHash: true } },
+        analysis: { select: { updatedAt: true, messagesHash: true, details: true } },
       },
       orderBy: { lastActivityAt: { sort: 'desc', nulls: 'last' } },
     });
     const maybeStale = candidates.filter(
-      (t) => !t.analysis || (t.messagesLoadedAt && t.messagesLoadedAt > t.analysis.updatedAt),
+      (t) =>
+        isAutoAnalyzed(t, from) &&
+        (!t.analysis ||
+        (t.messagesLoadedAt && t.messagesLoadedAt > t.analysis.updatedAt) ||
+        // Made before prepared replies: analyse again to get requests and a reply kind.
+        (t.analysis.details as { schemaVersion?: unknown } | null)?.schemaVersion !== 2),
     );
     let done = 0;
     for (const t of maybeStale) {

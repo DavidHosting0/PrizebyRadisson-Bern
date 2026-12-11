@@ -38,6 +38,8 @@ export type ReplyPayload = {
   seenEmailId: number | null;
   /** PuzzelAttachment ids, uploaded beforehand. */
   attachmentIds: string[];
+  /** The prepared reply this text comes from, if any. */
+  draftId?: string;
 };
 
 export class ActionInputError extends Error {}
@@ -89,6 +91,10 @@ export function parseReplyPayload(body: Record<string, unknown>): ReplyPayload {
   } catch (e) {
     throw new ActionInputError(e instanceof AttachmentError ? e.message : 'attachmentIds ist ungültig');
   }
+  const draftId = body.draftId;
+  if (draftId !== undefined && draftId !== null && !(typeof draftId === 'string' && /^[a-z0-9]{20,40}$/.test(draftId))) {
+    throw new ActionInputError('draftId ist ungültig');
+  }
   return {
     text,
     to,
@@ -97,6 +103,7 @@ export function parseReplyPayload(body: Record<string, unknown>): ReplyPayload {
     seenStatus: body.seenStatus,
     seenEmailId: (seen as number | null | undefined) ?? null,
     attachmentIds,
+    ...(typeof draftId === 'string' ? { draftId } : {}),
   };
 }
 

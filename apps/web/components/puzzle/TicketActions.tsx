@@ -196,6 +196,7 @@ export function ReplySendDialog({
   ticket,
   text,
   attachments,
+  draftId,
   loc,
   onClose,
   onSent,
@@ -203,6 +204,8 @@ export function ReplySendDialog({
   ticket: PuzzelTicketDetail;
   text: string;
   attachments: PuzzelAttachmentMeta[];
+  /** The prepared reply this text comes from; it is marked as sent by this person. */
+  draftId?: string;
   loc: string;
   onClose: () => void;
   onSent: () => void;
@@ -230,6 +233,7 @@ export function ReplySendDialog({
           seenStatus: ticket.status,
           seenEmailId,
           attachmentIds: attachments.map((a) => a.id),
+          ...(draftId ? { draftId } : {}),
         }),
       }),
     onSuccess: () => {
@@ -327,12 +331,15 @@ export function AttachmentPicker({
   onChange,
   loc,
   disabled,
+  toDraft,
 }: {
   ticketId: string;
   items: PuzzelAttachmentMeta[];
   onChange: (next: PuzzelAttachmentMeta[]) => void;
   loc: string;
   disabled?: boolean;
+  /** Files belong to the ticket's prepared reply (kept until it is sent). */
+  toDraft?: boolean;
 }) {
   const t = useTranslations('puzzle.actions.attachments');
   const tp = useTranslations('puzzle');
@@ -357,7 +364,7 @@ export function AttachmentPicker({
         const body = new FormData();
         body.append('file', file, file.name);
         try {
-          const saved = await api<PuzzelAttachmentMeta>(`/puzzle/tickets/${encodeURIComponent(ticketId)}/attachments`, {
+          const saved = await api<PuzzelAttachmentMeta>(`/puzzle/tickets/${encodeURIComponent(ticketId)}/attachments${toDraft ? '?draft=1' : ''}`, {
             method: 'POST',
             body,
           });
@@ -390,7 +397,10 @@ export function AttachmentPicker({
               <span className="min-w-0 truncate text-slate-200" title={a.fileName}>
                 {a.fileName}
               </span>
-              <span className="shrink-0 text-xs text-sidebar-muted">{formatBytes(a.size, loc)}</span>
+              <span className="shrink-0 text-xs text-sidebar-muted">
+                {formatBytes(a.size, loc)}
+                {a.source === 'INVOICE' && ` · ${t('fromInvoiceStep')}`}
+              </span>
               <button
                 type="button"
                 className="shrink-0 text-xs text-[#85B7EB] hover:underline disabled:opacity-50"
