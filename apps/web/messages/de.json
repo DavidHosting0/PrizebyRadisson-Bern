@@ -52,6 +52,7 @@
     "reservations": "Reservierungen",
     "serviceRequests": "Serviceanfragen",
     "requests": "Anfragen",
+    "rack": "Rack",
     "chat": "Chat",
     "lostFound": "Fundsachen",
     "damageReports": "Schadensmeldungen",
@@ -1045,6 +1046,16 @@
     "descriptionPlaceholder": "Was ist beschädigt und wo?"
   },
   "supervisor": {
+    "rack": {
+      "subtitle": "Alle Zimmer nach Etage. Zimmer antippen für Aktionen.",
+      "floorSummary": "{count} Zimmer · {dirty} schmutzig",
+      "noRooms": "Keine Zimmer gefunden.",
+      "noPermission": "Keine Berechtigung, Zimmer anzuzeigen.",
+      "loadFailed": "Zimmer konnten nicht geladen werden.",
+      "legendLabel": "Statusübersicht",
+      "oooLocked": "Zimmer ist außer Betrieb. Der Status lässt sich hier nicht ändern.",
+      "noActions": "Für dieses Zimmer sind keine Aktionen freigegeben."
+    },
     "autoAssign": "Zimmerzuweisung",
     "boardTitle": "Zuweisungsboard",
     "unsavedAssignment": "Ungespeicherte Zimmerzuweisung",

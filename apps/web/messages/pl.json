@@ -52,6 +52,7 @@
     "reservations": "Rezerwacje",
     "serviceRequests": "Zlecenia serwisowe",
     "requests": "Zlecenia",
+    "rack": "Rack",
     "chat": "Czat",
     "lostFound": "Rzeczy znalezione",
     "damageReports": "Zgłoszenia uszkodzeń",
@@ -1008,6 +1009,16 @@
     "descriptionPlaceholder": "Co jest uszkodzone i gdzie?"
   },
   "supervisor": {
+    "rack": {
+      "subtitle": "Wszystkie pokoje według pięter. Dotknij pokoju, aby zobaczyć działania.",
+      "floorSummary": "{count, plural, one {# pokój} few {# pokoje} many {# pokoi} other {# pokoju}} · {dirty, plural, one {# brudny} few {# brudne} many {# brudnych} other {# brudnych}}",
+      "noRooms": "Nie znaleziono pokoi.",
+      "noPermission": "Brak uprawnień do wyświetlania pokoi.",
+      "loadFailed": "Nie udało się wczytać pokoi.",
+      "legendLabel": "Przegląd statusów",
+      "oooLocked": "Pokój jest wyłączony z użytku. Nie można tu zmienić jego statusu.",
+      "noActions": "Brak dostępnych działań dla tego pokoju."
+    },
     "autoAssign": "Przypisanie pokoi",
     "boardTitle": "Tablica przypisań",
     "unsavedAssignment": "Niezapisane przypisanie pokoi",

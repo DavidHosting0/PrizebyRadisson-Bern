@@ -52,6 +52,7 @@
     "reservations": "Reservas",
     "serviceRequests": "Solicitudes de servicio",
     "requests": "Solicitudes",
+    "rack": "Rack",
     "chat": "Chat",
     "lostFound": "Objetos perdidos",
     "damageReports": "Partes de daños",
@@ -1008,6 +1009,16 @@
     "inspectNotCleanHint": "Esta habitación no está en estado \"limpio\". Aún puede inspeccionar, reportar objetos perdidos o daños."
   },
   "supervisor": {
+    "rack": {
+      "subtitle": "Todas las habitaciones por planta. Toca una habitación para ver las acciones.",
+      "floorSummary": "{count, plural, one {# habitación} other {# habitaciones}} · {dirty, plural, one {# sucia} other {# sucias}}",
+      "noRooms": "No se encontraron habitaciones.",
+      "noPermission": "Sin permiso para ver las habitaciones.",
+      "loadFailed": "No se pudieron cargar las habitaciones.",
+      "legendLabel": "Resumen de estados",
+      "oooLocked": "La habitación está fuera de servicio. Su estado no se puede cambiar aquí.",
+      "noActions": "No hay acciones disponibles para esta habitación."
+    },
     "autoAssign": "Asignación de habitaciones",
     "boardTitle": "Panel de asignación",
     "roleLabel": "Supervisor",
