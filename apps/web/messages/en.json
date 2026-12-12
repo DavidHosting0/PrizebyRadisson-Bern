@@ -906,7 +906,25 @@
       "statusSkipped": "Skipped",
       "statusManual": "Manual",
       "statusFailed": "Failed",
-      "manualReasonFallback": "Manual review required."
+      "manualReasonFallback": "Manual review required.",
+      "watchTitle": "Running until the night audit",
+      "watchText": "New bookings that appear on the arrivals list are processed automatically. Reservations that were already processed are not repeated.",
+      "watchStartedBy": "Started by {name} at {time}",
+      "watchLastCheck": "last checked {time}",
+      "watchAddedCount": "{count, plural, one {# new booking added} other {# new bookings added}}",
+      "watchStop": "Stop running all day",
+      "watchStopping": "Stopping …",
+      "watchIdle": "All done – waiting for new bookings",
+      "watchEnded": "Stopped running all day at {time}: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "stopped by hand",
+      "watchEndCancelled": "run cancelled",
+      "watchEndTakenOver": "a newer run took over",
+      "watchEndTimeout": "safety stop after 36 hours",
+      "autoAdded": "New at {time}",
+      "watchBanner": "Arrival check runs until the night audit (started by {name} at {time})",
+      "watchBannerTakeover": "New bookings are processed automatically. A new start takes over.",
+      "watchOpenRun": "Open run"
     }
   },
   "schedule": {

@@ -154,7 +154,24 @@ export type ArrivalCheckRunItem = {
   bernTicketError: string | null;
   /** Remote BernTicket id when created successfully. */
   bernTicketId: string | null;
+  /** ISO timestamp when the day-long mode added this new booking (null = selected at start). */
+  autoAddedAt: string | null;
 };
+
+/**
+ * Why a run stopped watching for new bookings:
+ * - NIGHT_AUDIT: the EMMA business date moved on.
+ * - STOPPED: a user ended the day-long mode.
+ * - CANCELLED: the run was cancelled.
+ * - TAKEN_OVER: a newer run on the same day took over.
+ * - TIMEOUT: safety stop, the run was older than a day and a half.
+ */
+export type ArrivalCheckWatchEndReason =
+  | 'NIGHT_AUDIT'
+  | 'STOPPED'
+  | 'CANCELLED'
+  | 'TAKEN_OVER'
+  | 'TIMEOUT';
 
 export type ArrivalCheckCategoryCount = {
   source: ArrivalCheckSource;
@@ -188,10 +205,25 @@ export type ArrivalCheckRunSummary = {
   alreadyDoneCount: number;
   /** Aggregated counts grouped by source + scenario for the overview. */
   categoryCounts: ArrivalCheckCategoryCount[];
+  /** True while the run adds new bookings from the arrivals list (until the night audit). */
+  watching: boolean;
+  /** EMMA business date (YYYY-MM-DD) the run was started on. */
+  businessDate: string | null;
+  /** Last time the day-long mode looked for new bookings. */
+  watchLastCheckAt: string | null;
+  watchEndedAt: string | null;
+  watchEndReason: ArrivalCheckWatchEndReason | null;
+  /** Reservations the day-long mode added after the start. */
+  autoAddedCount: number;
 };
 
 export type ArrivalCheckRunDetail = ArrivalCheckRunSummary & {
   items: ArrivalCheckRunItem[];
+};
+
+/** GET /arrival-check/watch */
+export type ArrivalCheckWatchResponse = {
+  run: ArrivalCheckRunSummary | null;
 };
 
 export type CreateArrivalCheckRunBody = {
