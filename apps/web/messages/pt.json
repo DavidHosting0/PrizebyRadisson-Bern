@@ -64,6 +64,7 @@
     "schichtplan": "Horário",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Radar de eventos",
     "assignmentBoard": "Quadro de atribuições",
     "openTasks": "Tarefas abertas",
     "departures": "Partidas",
@@ -1278,6 +1279,7 @@
       "chat": "Chat da equipa",
       "guides": "Guias",
       "monitor-map": "Monitor Map",
+      "event-radar": "Radar de eventos",
       "integrations": "Integrações"
     }
   },
@@ -1851,6 +1853,110 @@
         "mentionedButMissing": "O texto menciona um anexo, mas nenhum está anexado."
       },
       "signedAs": "O Puzzel acrescenta a assinatura da equipa, assinada por «{name}»."
+    }
+  },
+  "eventRadar": {
+    "title": "Radar de eventos",
+    "description": "{count} eventos · Berna, Thun, Friburgo, Interlaken",
+    "lastScan": "Última verificação {time}",
+    "neverScanned": "Ainda não verificado",
+    "firstScanHint": "As fontes são verificadas pela primeira vez pouco depois de a API arrancar e depois a cada 6 horas.",
+    "scanNow": "Verificar agora",
+    "scanning": "A verificar…",
+    "loading": "A carregar o radar de eventos…",
+    "loadError": "Não foi possível carregar os eventos.",
+    "view": {
+      "timeline": "Cronologia",
+      "list": "Lista",
+      "sources": "Fontes"
+    },
+    "range": {
+      "week": "Semana",
+      "threeWeeks": "3 semanas",
+      "month": "Mês",
+      "quarter": "Trimestre"
+    },
+    "nav": {
+      "prev": "Voltar",
+      "next": "Seguinte",
+      "today": "Hoje"
+    },
+    "filter": {
+      "category": "Tipo",
+      "allCategories": "Todos os tipos",
+      "search": "Procurar evento ou local"
+    },
+    "size": {
+      "XL": "Muito grande",
+      "L": "Grande",
+      "M": "Médio",
+      "S": "Pequeno",
+      "INFO": "Feriados e férias"
+    },
+    "city": {
+      "BERN": "Berna",
+      "THUN": "Thun",
+      "FRIBOURG": "Friburgo",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Suíça"
+    },
+    "status": {
+      "CONFIRMED": "Confirmado",
+      "TENTATIVE": "Provisório",
+      "SOLD_OUT": "Esgotado",
+      "CANCELLED": "Cancelado"
+    },
+    "category": {
+      "FAIR": "Feira",
+      "CONGRESS": "Congresso",
+      "SPORT": "Desporto",
+      "CONCERT": "Concerto",
+      "POLITICS": "Política",
+      "FESTIVAL": "Festa e mercado",
+      "CULTURE": "Cultura e espetáculo",
+      "HOLIDAY": "Feriado",
+      "SCHOOL_HOLIDAY": "Férias escolares",
+      "OTHER": "Outros"
+    },
+    "timeline": {
+      "empty": "Sem eventos neste período.",
+      "pressure": "Pressão de eventos por dia",
+      "pressureTip": "Pressão de eventos: {value}"
+    },
+    "list": {
+      "empty": "Sem eventos para estes filtros."
+    },
+    "detail": {
+      "close": "Fechar",
+      "visitors": "Visitantes",
+      "visitorsValue": "cerca de {count}",
+      "capacityValue": "O local comporta cerca de {count}",
+      "unknown": "Desconhecido",
+      "distance": "Distância ao hotel",
+      "km": "{km} km",
+      "days": "Duração",
+      "daysValue": "{count, plural, one {# dia} other {# dias}}",
+      "region": "Região",
+      "firstSeen": "Encontrado pela primeira vez",
+      "lastSeen": "Confirmado pela última vez",
+      "sources": "Fontes",
+      "description": "Descrição",
+      "more": "Mostrar mais",
+      "less": "Mostrar menos",
+      "aiLater": "A avaliação com IA chega mais tarde: impacto na procura, comparação com anos anteriores e sugestão de preço.",
+      "openSource": "Abrir fonte"
+    },
+    "sources": {
+      "active": "Ativa",
+      "lastRun": "Última verificação",
+      "upcoming": "Próximos eventos",
+      "state": {
+        "ok": "A funcionar",
+        "stale": "Mais de 24 horas",
+        "error": "Erro",
+        "never": "Nunca verificada",
+        "off": "Desligada"
+      }
     }
   }
 }

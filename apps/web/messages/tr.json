@@ -64,6 +64,7 @@
     "schichtplan": "Vardiya çizelgesi",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Etkinlik radarı",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
     "departures": "Ayrılışlar",
@@ -1278,6 +1279,7 @@
       "chat": "Ekip sohbeti",
       "guides": "Kılavuzlar",
       "monitor-map": "Monitor Map",
+      "event-radar": "Etkinlik radarı",
       "integrations": "Entegrasyonlar"
     }
   },
@@ -1851,6 +1853,110 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
+    }
+  },
+  "eventRadar": {
+    "title": "Etkinlik radarı",
+    "description": "{count} etkinlik · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Son tarama {time}",
+    "neverScanned": "Henüz taranmadı",
+    "firstScanHint": "Kaynaklar API başladıktan kısa süre sonra ilk kez, ardından 6 saatte bir taranır.",
+    "scanNow": "Şimdi tara",
+    "scanning": "Taranıyor…",
+    "loading": "Etkinlik radarı yükleniyor…",
+    "loadError": "Etkinlikler yüklenemedi.",
+    "view": {
+      "timeline": "Zaman çizelgesi",
+      "list": "Liste",
+      "sources": "Kaynaklar"
+    },
+    "range": {
+      "week": "Hafta",
+      "threeWeeks": "3 hafta",
+      "month": "Ay",
+      "quarter": "Çeyrek"
+    },
+    "nav": {
+      "prev": "Geri",
+      "next": "İleri",
+      "today": "Bugün"
+    },
+    "filter": {
+      "category": "Tür",
+      "allCategories": "Tüm türler",
+      "search": "Etkinlik veya mekân ara"
+    },
+    "size": {
+      "XL": "Çok büyük",
+      "L": "Büyük",
+      "M": "Orta",
+      "S": "Küçük",
+      "INFO": "Tatiller"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "İsviçre"
+    },
+    "status": {
+      "CONFIRMED": "Onaylandı",
+      "TENTATIVE": "Geçici",
+      "SOLD_OUT": "Tükendi",
+      "CANCELLED": "İptal edildi"
+    },
+    "category": {
+      "FAIR": "Fuar",
+      "CONGRESS": "Kongre",
+      "SPORT": "Spor",
+      "CONCERT": "Konser",
+      "POLITICS": "Siyaset",
+      "FESTIVAL": "Festival ve pazar",
+      "CULTURE": "Kültür ve gösteri",
+      "HOLIDAY": "Resmî tatil",
+      "SCHOOL_HOLIDAY": "Okul tatili",
+      "OTHER": "Diğer"
+    },
+    "timeline": {
+      "empty": "Bu dönemde etkinlik yok.",
+      "pressure": "Günlük etkinlik yoğunluğu",
+      "pressureTip": "Etkinlik yoğunluğu: {value}"
+    },
+    "list": {
+      "empty": "Bu filtrelerle etkinlik yok."
+    },
+    "detail": {
+      "close": "Kapat",
+      "visitors": "Ziyaretçi",
+      "visitorsValue": "yaklaşık {count}",
+      "capacityValue": "Mekân kapasitesi yaklaşık {count}",
+      "unknown": "Bilinmiyor",
+      "distance": "Otele uzaklık",
+      "km": "{km} km",
+      "days": "Süre",
+      "daysValue": "{count, plural, one {# gün} other {# gün}}",
+      "region": "Bölge",
+      "firstSeen": "İlk bulunma",
+      "lastSeen": "Son onay",
+      "sources": "Kaynaklar",
+      "description": "Açıklama",
+      "more": "Daha fazla",
+      "less": "Daha az",
+      "aiLater": "Yapay zekâ değerlendirmesi daha sonra gelecek: talebe etkisi, geçmiş yıllarla karşılaştırma ve fiyat önerisi.",
+      "openSource": "Kaynağı aç"
+    },
+    "sources": {
+      "active": "Etkin",
+      "lastRun": "Son tarama",
+      "upcoming": "Yaklaşan etkinlikler",
+      "state": {
+        "ok": "Çalışıyor",
+        "stale": "24 saatten eski",
+        "error": "Hata",
+        "never": "Hiç taranmadı",
+        "off": "Kapalı"
+      }
     }
   }
 }

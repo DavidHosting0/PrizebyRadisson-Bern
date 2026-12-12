@@ -96,6 +96,7 @@ enum PermissionCode {
   PUZZEL_ACCESS
   PUZZEL_TICKETS_READ
   PUZZEL_TICKETS_WRITE
+  EVENT_RADAR_READ
 }
 
 enum BreakfastEntrySource {
@@ -157,6 +158,44 @@ enum GuestComplaintStatus {
 enum MonitorMapFeedKind {
   NEWS
   POLICE
+}
+
+/// Event-Radar: kind of event that can move hotel demand.
+enum EventRadarCategory {
+  FAIR
+  CONGRESS
+  SPORT
+  CONCERT
+  POLITICS
+  FESTIVAL
+  CULTURE
+  HOLIDAY
+  SCHOOL_HOLIDAY
+  OTHER
+}
+
+/// Event-Radar: estimated size (visitors or reach). INFO = public and school holidays.
+enum EventRadarSize {
+  XL
+  L
+  M
+  S
+  INFO
+}
+
+enum EventRadarStatus {
+  CONFIRMED
+  TENTATIVE
+  SOLD_OUT
+  CANCELLED
+}
+
+enum EventRadarCity {
+  BERN
+  THUN
+  FRIBOURG
+  INTERLAKEN
+  CH
 }
 
 enum ChecklistTaskStatus {
@@ -1638,6 +1677,50 @@ model MonitorMapPoliceItem {
 
   @@unique([sourceId, externalId])
   @@index([publishedAt])
+}
+
+/// Event-Radar source: one row per built-in adapter (id = adapter key). Keeps scan status across restarts.
+model EventRadarSource {
+  id            String            @id
+  name          String
+  enabled       Boolean           @default(true)
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?           @db.Text
+  lastCount     Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  events        EventRadarEvent[]
+}
+
+/// Event-Radar event as found by one source. Duplicates across sources are merged when read.
+model EventRadarEvent {
+  id               String             @id @default(cuid())
+  sourceId         String
+  source           EventRadarSource   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  externalId       String
+  title            String
+  description      String?            @db.Text
+  venue            String?
+  city             EventRadarCity
+  latitude         Float?
+  longitude        Float?
+  startsAt         DateTime
+  endsAt           DateTime
+  allDay           Boolean            @default(false)
+  category         EventRadarCategory
+  size             EventRadarSize
+  expectedVisitors Int?
+  status           EventRadarStatus   @default(CONFIRMED)
+  url              String?
+  /// Reserved for the later AI analysis.
+  aiAnalysis       Json?
+  firstSeenAt      DateTime           @default(now())
+  lastSeenAt       DateTime           @default(now())
+
+  @@unique([sourceId, externalId])
+  @@index([startsAt])
+  @@index([endsAt])
 }
 
 model ShiftHandoverTemplateTask {

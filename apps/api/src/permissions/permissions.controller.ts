@@ -134,6 +134,17 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
     ],
   },
   {
+    id: 'event-radar',
+    label: 'Event-Radar',
+    entries: [
+      {
+        code: PermissionCode.EVENT_RADAR_READ,
+        title: 'View Event-Radar',
+        description: 'See fairs, congresses, concerts and games in Bern, Thun, Fribourg and Interlaken.',
+      },
+    ],
+  },
+  {
     id: 'arrival-check',
     label: 'Arrival Check',
     entries: [
