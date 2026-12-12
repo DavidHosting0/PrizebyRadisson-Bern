@@ -89,7 +89,6 @@ const RULES: RouteRule[] = [
   { method: 'PATCH', pattern: /^\/settings$/, action: 'settings.update', label: 'Hotel-Einstellungen geändert', category: ActivityLogCategory.SETTINGS },
   { method: 'PATCH', pattern: /^\/settings\/puzzle-login$/, action: 'settings.puzzle_login', label: 'Puzzle-Login geändert', category: ActivityLogCategory.SETTINGS },
   { method: 'PATCH', pattern: /^\/settings\/emma-login$/, action: 'settings.emma_login', label: 'EMMA-Login geändert', category: ActivityLogCategory.SETTINGS },
-  { method: 'PATCH', pattern: /^\/settings\/bernticket-login$/, action: 'settings.bernticket_login', label: 'BernTicket-Login geändert', category: ActivityLogCategory.SETTINGS },
   { method: 'PATCH', pattern: /^\/settings\/ai-config$/, action: 'settings.ai_config', label: 'KI-Konfiguration geändert', category: ActivityLogCategory.SETTINGS },
 
   // Floor plans
@@ -149,6 +148,18 @@ const RULES: RouteRule[] = [
 
   // Puzzle
   { method: 'PATCH', pattern: /^\/puzzle\/teams\/([^/]+)$/, action: 'puzzle.team.update', label: 'Puzzle-Team für den Sync geändert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_team', resourceIndex: 1 },
+  // BernTicket (Puma)
+  { method: 'POST', pattern: /^\/bernticket\/tickets$/, action: 'bernticket.create', label: 'BernTicket erstellt', category: ActivityLogCategory.INTEGRATION, resourceType: 'bernticket' },
+  { method: 'PUT', pattern: /^\/bernticket\/tickets\/([^/]+)$/, action: 'bernticket.update', label: 'BernTicket bearbeitet', category: ActivityLogCategory.INTEGRATION, resourceType: 'bernticket', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/bernticket\/tickets\/([^/]+)\/invalidate$/, action: 'bernticket.invalidate', label: 'BernTicket annulliert', category: ActivityLogCategory.INTEGRATION, resourceType: 'bernticket', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/bernticket\/tickets\/([^/]+)\/pdf$/, action: 'bernticket.pdf', label: 'BernTicket-PDF heruntergeladen', category: ActivityLogCategory.INTEGRATION, resourceType: 'bernticket', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/bernticket\/imports$/, action: 'bernticket.import', label: 'BernTicket-Import (Excel)', category: ActivityLogCategory.INTEGRATION },
+  { method: 'POST', pattern: /^\/bernticket\/imports\/preview-csv$/, action: 'bernticket.import.preview', label: 'BernTicket-Import: CSV-Vorschau', category: ActivityLogCategory.INTEGRATION },
+  { method: 'POST', pattern: /^\/bernticket\/imports\/([^/]+)\/execute$/, action: 'bernticket.import.execute', label: 'BernTicket-Import zu Puma hochgeladen', category: ActivityLogCategory.INTEGRATION, resourceType: 'bernticket_import', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/bernticket\/pre-auth$/, action: 'bernticket.pre_auth', label: 'BernTicket: Puma-Anmeldung angestossen', category: ActivityLogCategory.INTEGRATION },
+  { method: 'POST', pattern: /^\/bernticket\/complete-2fa$/, action: 'bernticket.2fa', label: 'BernTicket: 2FA-Code eingegeben', category: ActivityLogCategory.INTEGRATION },
+  { method: 'PATCH', pattern: /^\/bernticket\/admin\/puma$/, action: 'settings.bernticket_puma', label: 'BernTicket: Puma-Zugang geändert', category: ActivityLogCategory.SETTINGS },
+  { method: 'POST', pattern: /^\/bernticket\/admin\/sync$/, action: 'bernticket.sync', label: 'BernTicket: Status-Abgleich gestartet', category: ActivityLogCategory.INTEGRATION },
   { method: 'POST', pattern: /^\/puzzle\/connection\/test$/, action: 'puzzle.connection.test', label: 'Puzzle-Verbindung getestet', category: ActivityLogCategory.INTEGRATION },
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/refresh$/, action: 'puzzle.ticket.messages.refresh', label: 'Puzzle-Nachrichten aktualisiert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/assign-to-me$/, action: 'puzzle.ticket.assign', label: 'Puzzle-Ticket übernommen', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },

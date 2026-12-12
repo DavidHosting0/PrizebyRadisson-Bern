@@ -96,6 +96,8 @@ enum PermissionCode {
   PUZZEL_ACCESS
   PUZZEL_TICKETS_READ
   PUZZEL_TICKETS_WRITE
+  BERNTICKET_ACCESS
+  BERNTICKET_WRITE
 }
 
 enum BreakfastEntrySource {
@@ -302,6 +304,83 @@ enum ArrivalCheckBernTicketStatus {
   PENDING
   CREATED
   FAILED
+}
+
+// ---------------------------------------------------------------------------
+// BernTicket: guest tickets on Bern's Puma platform (api.bern.com). Replaces
+// the former bernticket.com gateway; see apps/api/src/bernticket.
+// ---------------------------------------------------------------------------
+
+/// Our own status of a ticket (Puma's own status is BernTicket.platformState).
+enum BernTicketStatus {
+  CREATED
+  PRINTED
+  IMPORTED
+  INVALIDATED
+}
+
+/// How the ticket came in: the form (or the arrival check) or an Excel import.
+enum BernTicketSource {
+  CREATED
+  IMPORTED
+}
+
+model BernTicket {
+  id                     String           @id @default(uuid())
+  /// Puma booking id.
+  externalId             String?
+  guestName              String
+  bookingNumber          String?
+  otaNumber              String?
+  validFrom              DateTime?        @db.Date
+  validTo                DateTime?        @db.Date
+  ticketsAmount          Int              @default(1)
+  /// Activation code from Puma (also inside rawData); its own column for search.
+  activationCode         String?
+  /// Puma's booking response.
+  rawData                Json?
+  status                 BernTicketStatus @default(CREATED)
+  source                 BernTicketSource @default(CREATED)
+  /// Puma: CREATED | REDEEMED | CANCELLED | EXPIRED
+  platformState          String?
+  platformStateUpdatedAt DateTime?
+  /// When the status sync first saw REDEEMED.
+  redeemedAt             DateTime?
+  createdById            String?
+  createdBy              User?            @relation("BernTicketCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Name and e-mail at creation time (old gateway users, arrival check, deleted users).
+  createdByName          String?
+  createdByEmail         String?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  @@index([createdAt(sort: Desc)])
+  @@index([bookingNumber])
+  @@index([externalId])
+  @@index([activationCode])
+  @@index([validTo])
+}
+
+/// One uploaded arrival list (Excel) and the tickets it produced.
+model BernTicketImport {
+  id               String    @id @default(uuid())
+  createdAt        DateTime  @default(now())
+  createdById      String?
+  createdBy        User?     @relation("BernTicketImportCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName    String?
+  createdByEmail   String?
+  originalFileName String?
+  /// SINGLE | GROUP | null (empty: per row, default SINGLE)
+  ticketType       String?
+  rowCount         Int
+  /// Parsed rows (BernImportRow[]).
+  rows             Json
+  /// Set once the rows were sent to Puma.
+  importedAt       DateTime?
+  /// BernTicket ids created by this import.
+  ticketIds        String[]  @default([])
+
+  @@index([createdAt(sort: Desc)])
 }
 
 model HotelSettings {
@@ -695,6 +774,8 @@ model User {
   inspectionDuties         DailyInspectionDuty[]
   workingStaffDuties       DailyWorkingStaff[]
   inspectionTasksClaimed   DailyInspectionTask[]    @relation("InspectionTaskClaimedBy")
+  bernTicketsCreated       BernTicket[]             @relation("BernTicketCreatedBy")
+  bernTicketImports        BernTicketImport[]       @relation("BernTicketImportCreatedBy")
 }
 
 /**

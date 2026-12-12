@@ -5,7 +5,7 @@ import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import type { UpdatePuzzleLoginDto } from './dto/update-puzzle-login.dto';
 import type { UpdateEmmaLoginDto } from './dto/update-emma-login.dto';
 import type { UpdateAiConfigDto } from './dto/update-ai-config.dto';
-import type { UpdateBernTicketLoginDto } from './dto/update-bernticket-login.dto';
+import type { UpdateBernTicketPumaDto } from './dto/update-bernticket-puma.dto';
 
 /** Plaintext Puzzel credentials for the server-side login. */
 export type PuzzelLoginStored = {
@@ -80,17 +80,51 @@ type AiConfigPersisted = {
   openaiModel?: string;
 };
 
-/** Plaintext BernTicket credentials for server-side ticket creation. */
-export type BernTicketLoginStored = {
-  email?: string;
-  password?: string;
+/** Puma (Bern's ticket platform, api.bern.com) access for the server. */
+export type BernTicketPumaConfig = {
+  baseUrl: string;
+  /** Technical Puma account (login + 2FA). */
+  username: string;
+  password: string;
+  /** Host API token: create, import and status work without login / 2FA. */
+  apiToken: string;
+  hostId: string;
+  /** Chrome TLS fingerprint against Cloudflare (BERN_TICKET_USE_CYCLETLS). */
+  useCycleTls: boolean;
 };
 
-/** Persisted shape (password is AES-GCM ciphertext, base64). */
-type BernTicketLoginPersisted = {
-  email?: string;
-  passwordEnc?: string;
+/** Puma login session kept across restarts so a deploy does not ask for a new 2FA code. */
+export type BernTicketPumaSession = {
+  token: string;
+  /** Epoch ms */
+  expiresAt: number;
+  cookies: string[];
+  hostId: string | null;
 };
+
+/** Persisted shape (password and API token are AES-GCM ciphertext, base64). */
+type BernTicketPumaPersisted = {
+  baseUrl?: string;
+  username?: string;
+  passwordEnc?: string;
+  apiTokenEnc?: string;
+  hostId?: string;
+};
+
+const DEFAULT_PUMA_BASE_URL = 'https://api.bern.com';
+
+/** The BERN_TICKET_* variables of the former bernticket.com gateway. */
+function bernTicketPumaEnv() {
+  const flag = process.env.BERN_TICKET_USE_CYCLETLS?.trim().toLowerCase();
+  return {
+    baseUrl: process.env.BERN_TICKET_BASE_URL?.trim() ?? '',
+    username: process.env.BERN_TICKET_USER?.trim() ?? '',
+    password: process.env.BERN_TICKET_PASSWORD ?? '',
+    apiToken: process.env.BERN_TICKET_API_TOKEN?.trim() ?? '',
+    hostId: process.env.BERN_TICKET_HOST_ID?.trim() ?? '',
+    useCycleTls: flag === '1' || flag === 'true',
+  };
+}
 
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
@@ -99,7 +133,10 @@ const EMMA_KEY = 'emmaLogin';
 const EMMA_HTTP_SESSION_KEY = 'emmaHttpSession';
 const EMMA_ROOM_STATUS_SYNC_KEY = 'emmaRoomStatusSync';
 const AI_KEY = 'aiConfig';
-const BERNTICKET_KEY = 'bernTicketLogin';
+const BERNTICKET_KEY = 'bernTicketPuma';
+const BERNTICKET_SESSION_KEY = 'bernTicketPumaSessionEnc';
+/** bernticket.com account of the former arrival-check client; no longer used. */
+const LEGACY_BERNTICKET_LOGIN_KEY = 'bernTicketLogin';
 
 export type EmmaHttpSessionStored = {
   cookies: Array<{ name: string; value: string; domain?: string; path?: string }>;
@@ -286,15 +323,15 @@ export class SettingsService {
     };
   }
 
-  // ------------------------- BernTicket login -----------------------------
+  // ------------------------- BernTicket (Puma) ----------------------------
 
-  /** Public shape for the admin UI (no plaintext password). */
-  async getBernTicketLoginMeta() {
+  /** Public shape for the admin UI (no plaintext secrets). */
+  async getBernTicketPumaMeta() {
     const row = await this.ensureRow();
     return this.metaFromBernTicketRaw(this.asRecord(row.settings)[BERNTICKET_KEY]);
   }
 
-  async updateBernTicketLogin(dto: UpdateBernTicketLoginDto) {
+  async updateBernTicketPuma(dto: UpdateBernTicketPumaDto) {
     const current = await this.ensureRow();
     const s = this.asRecord(current.settings);
     const prev = this.parseBernTicketPersisted(s[BERNTICKET_KEY]);
@@ -306,24 +343,61 @@ export class SettingsService {
         settings: { ...s, [BERNTICKET_KEY]: next } as object,
       },
     });
-    // Password/email change invalidates any in-memory BernTicket session in
-    // BernTicketService (cleared lazily when email no longer matches).
     return this.metaFromBernTicketRaw(this.asRecord(updated.settings)[BERNTICKET_KEY]);
   }
 
   /**
-   * Plaintext BernTicket credentials for server-side ticket creation.
-   * Returns null if email or password is missing.
+   * Puma access for the server: what the admin stored under Admin → BernTicket,
+   * each field falling back to the BERN_TICKET_* variables of the former
+   * bernticket.com gateway (.env).
    */
-  async getBernTicketLoginSecrets(): Promise<BernTicketLoginStored | null> {
+  async getBernTicketPumaConfig(): Promise<BernTicketPumaConfig> {
     const row = await this.ensureRow();
-    const persisted = this.parseBernTicketPersisted(
-      this.asRecord(row.settings)[BERNTICKET_KEY],
-    );
-    const email = persisted.email?.trim();
-    const password = this.cipher.decryptSafe(persisted.passwordEnc);
-    if (!email || !password?.trim()) return null;
-    return { email, password: password.trim() };
+    const p = this.parseBernTicketPersisted(this.asRecord(row.settings)[BERNTICKET_KEY]);
+    const env = bernTicketPumaEnv();
+    return {
+      baseUrl: p.baseUrl?.trim() || env.baseUrl || DEFAULT_PUMA_BASE_URL,
+      username: p.username?.trim() || env.username,
+      password: this.cipher.decryptSafe(p.passwordEnc)?.trim() || env.password,
+      apiToken: this.cipher.decryptSafe(p.apiTokenEnc)?.trim() || env.apiToken,
+      hostId: p.hostId?.trim() || env.hostId,
+      useCycleTls: env.useCycleTls,
+    };
+  }
+
+  /** The Puma login session kept across restarts (encrypted), or null. */
+  async getBernTicketPumaSession(): Promise<BernTicketPumaSession | null> {
+    const row = await this.ensureRow();
+    const enc = this.asRecord(row.settings)[BERNTICKET_SESSION_KEY];
+    if (typeof enc !== 'string' || !enc) return null;
+    try {
+      const plain = this.cipher.decryptSafe(enc);
+      if (!plain) return null;
+      const o = JSON.parse(plain) as BernTicketPumaSession;
+      if (typeof o.token !== 'string' || typeof o.expiresAt !== 'number') return null;
+      return {
+        token: o.token,
+        expiresAt: o.expiresAt,
+        cookies: Array.isArray(o.cookies) ? o.cookies.filter((c) => typeof c === 'string') : [],
+        hostId: typeof o.hostId === 'string' ? o.hostId : null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async saveBernTicketPumaSession(session: BernTicketPumaSession | null) {
+    const current = await this.ensureRow();
+    const s = { ...this.asRecord(current.settings) };
+    if (session) {
+      s[BERNTICKET_SESSION_KEY] = this.cipher.encrypt(JSON.stringify(session));
+    } else {
+      delete s[BERNTICKET_SESSION_KEY];
+    }
+    await this.prisma.hotelSettings.update({
+      where: { id: current.id },
+      data: { settings: s as object },
+    });
   }
 
   /**
@@ -483,8 +557,13 @@ export class SettingsService {
       } else if (key === AI_KEY) {
         // Same rule for the AI/OpenAI key — must go through /settings/ai-config.
         continue;
-      } else if (key === BERNTICKET_KEY) {
-        // Encrypted BernTicket blob must go through /settings/bernticket-login.
+      } else if (
+        key === BERNTICKET_KEY ||
+        key === BERNTICKET_SESSION_KEY ||
+        key === LEGACY_BERNTICKET_LOGIN_KEY
+      ) {
+        // Encrypted Puma access must go through /settings/bernticket-puma; the
+        // session is the server's own.
         continue;
       } else {
         next[key] = val;
@@ -512,6 +591,8 @@ export class SettingsService {
     ) {
       out[BERNTICKET_KEY] = this.metaFromBernTicketRaw(raw[BERNTICKET_KEY]);
     }
+    delete out[BERNTICKET_SESSION_KEY];
+    delete out[LEGACY_BERNTICKET_LOGIN_KEY];
     return out;
   }
 
@@ -656,34 +737,57 @@ export class SettingsService {
 
   // ------------------------- BernTicket helpers ---------------------------
 
-  private parseBernTicketPersisted(raw: unknown): BernTicketLoginPersisted {
+  private parseBernTicketPersisted(raw: unknown): BernTicketPumaPersisted {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const o = raw as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
     return {
-      email: typeof o.email === 'string' ? o.email : undefined,
-      passwordEnc: typeof o.passwordEnc === 'string' ? o.passwordEnc : undefined,
+      baseUrl: str(o.baseUrl),
+      username: str(o.username),
+      passwordEnc: str(o.passwordEnc),
+      apiTokenEnc: str(o.apiTokenEnc),
+      hostId: str(o.hostId),
     };
   }
 
   private mergeBernTicketInput(
-    prev: BernTicketLoginPersisted,
-    dto: UpdateBernTicketLoginDto,
-  ): BernTicketLoginPersisted {
-    const next: BernTicketLoginPersisted = { ...prev };
-    if (dto.email !== undefined) {
-      next.email = dto.email.trim();
-    }
+    prev: BernTicketPumaPersisted,
+    dto: UpdateBernTicketPumaDto,
+  ): BernTicketPumaPersisted {
+    const next: BernTicketPumaPersisted = { ...prev };
+    if (dto.baseUrl !== undefined) next.baseUrl = dto.baseUrl.trim();
+    if (dto.username !== undefined) next.username = dto.username.trim();
+    if (dto.hostId !== undefined) next.hostId = dto.hostId.trim();
     if (dto.password !== undefined && dto.password.length > 0) {
       next.passwordEnc = this.cipher.encrypt(dto.password);
+    }
+    if (dto.clearApiToken) {
+      delete next.apiTokenEnc;
+    } else if (dto.apiToken !== undefined && dto.apiToken.trim().length > 0) {
+      next.apiTokenEnc = this.cipher.encrypt(dto.apiToken.trim());
     }
     return next;
   }
 
+  /** What the admin page shows: stored values, and which ones come from the .env instead. */
   private metaFromBernTicketRaw(raw: unknown) {
     const p = this.parseBernTicketPersisted(raw);
+    const env = bernTicketPumaEnv();
     return {
-      email: typeof p.email === 'string' && p.email.trim() ? p.email.trim() : null,
+      baseUrl: p.baseUrl?.trim() || null,
+      username: p.username?.trim() || null,
       hasPassword: !!p.passwordEnc,
+      hasApiToken: !!p.apiTokenEnc,
+      hostId: p.hostId?.trim() || null,
+      env: {
+        baseUrl: env.baseUrl || null,
+        username: env.username || null,
+        hasPassword: !!env.password,
+        hasApiToken: !!env.apiToken,
+        hostId: env.hostId || null,
+        useCycleTls: env.useCycleTls,
+      },
+      defaultBaseUrl: DEFAULT_PUMA_BASE_URL,
     };
   }
 }
