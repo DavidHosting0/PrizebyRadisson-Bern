@@ -7,7 +7,7 @@ export type SupervisorAreaId = 'start' | 'board' | 'cleaning' | 'rooms' | 'servi
 export type SupervisorAreaDef = { id: SupervisorAreaId; hrefs: string[] };
 
 export const SUPERVISOR_AREAS: SupervisorAreaDef[] = [
-  { id: 'start', hrefs: ['/s', '/s/monitor-map'] },
+  { id: 'start', hrefs: ['/s', '/s/monitor-map', '/s/event-radar'] },
   /** One wide page: the sidebar hides its page list while the board is open. */
   { id: 'board', hrefs: ['/s/board'] },
   { id: 'cleaning', hrefs: ['/s/open-tasks', '/s/departures'] },

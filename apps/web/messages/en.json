@@ -67,6 +67,7 @@
     "schichtplan": "Roster",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Event radar",
     "assignmentBoard": "Assignment board",
     "openTasks": "Open tasks",
     "departures": "Departures",
@@ -1315,6 +1316,7 @@
       "chat": "Team chat",
       "guides": "Guides",
       "monitor-map": "Monitor Map",
+      "event-radar": "Event radar",
       "integrations": "Integrations"
     }
   },
@@ -1888,6 +1890,171 @@
         "mentionedButMissing": "The text mentions an attachment, but none is attached."
       },
       "signedAs": "Puzzel adds the team signature, signed by “{name}”."
+    }
+  },
+  "eventRadar": {
+    "title": "Event radar",
+    "description": "{count} events · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Last scanned {time}",
+    "neverScanned": "Not scanned yet",
+    "firstScanHint": "Sources are scanned for the first time shortly after the API starts, then every 6 hours.",
+    "scanNow": "Scan now",
+    "scanning": "Scanning…",
+    "loading": "Loading event radar…",
+    "loadError": "Events could not be loaded.",
+    "view": {
+      "timeline": "Timeline",
+      "list": "List",
+      "sources": "Sources"
+    },
+    "range": {
+      "week": "Week",
+      "threeWeeks": "3 weeks",
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "nav": {
+      "prev": "Back",
+      "next": "Next",
+      "today": "Today"
+    },
+    "filter": {
+      "category": "Type",
+      "allCategories": "All types",
+      "search": "Search event or venue"
+    },
+    "size": {
+      "XL": "Very large",
+      "L": "Large",
+      "M": "Medium",
+      "S": "Small",
+      "INFO": "Holidays"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Switzerland"
+    },
+    "status": {
+      "CONFIRMED": "Confirmed",
+      "TENTATIVE": "Tentative",
+      "SOLD_OUT": "Sold out",
+      "CANCELLED": "Cancelled"
+    },
+    "category": {
+      "FAIR": "Trade fair",
+      "CONGRESS": "Congress",
+      "SPORT": "Sport",
+      "CONCERT": "Concert",
+      "POLITICS": "Politics",
+      "FESTIVAL": "Festival and market",
+      "CULTURE": "Culture and show",
+      "HOLIDAY": "Public holiday",
+      "SCHOOL_HOLIDAY": "School holidays",
+      "OTHER": "Other"
+    },
+    "timeline": {
+      "empty": "No events in this period.",
+      "pressure": "Event pressure per day",
+      "pressureTip": "Event pressure: {value}",
+      "dayEvents": "{count, plural, =0 {No events} one {# event} other {# events}}",
+      "dayXl": "{count} very large",
+      "dayL": "{count} large",
+      "moreTip": "{count} more events – open the day"
+    },
+    "list": {
+      "empty": "No events for these filters.",
+      "series": "Series",
+      "dates": "{count} dates"
+    },
+    "detail": {
+      "close": "Close",
+      "visitors": "Visitors",
+      "visitorsValue": "about {count}",
+      "capacityValue": "Venue holds about {count}",
+      "unknown": "Unknown",
+      "distance": "Distance to hotel",
+      "km": "{km} km",
+      "days": "Duration",
+      "daysValue": "{count, plural, one {# day} other {# days}}",
+      "region": "Region",
+      "firstSeen": "First found",
+      "lastSeen": "Last confirmed",
+      "sources": "Sources",
+      "description": "Description",
+      "more": "Show more",
+      "less": "Show less",
+      "aiLater": "AI assessment comes later: impact on demand, comparison with past years and a pricing hint.",
+      "openSource": "Open source",
+      "series": "Series · {count} dates",
+      "occupancy": "Occupancy on these days",
+      "occupancyHint": "Right: change in the last 24 hours. Click opens the day."
+    },
+    "sources": {
+      "active": "Active",
+      "lastRun": "Last scan",
+      "upcoming": "Upcoming events",
+      "state": {
+        "ok": "Running",
+        "stale": "Older than 24 hours",
+        "error": "Error",
+        "never": "Never scanned",
+        "off": "Turned off"
+      }
+    },
+    "hover": {
+      "visitors": "visitors",
+      "openDay": "Click for occupancy and all events of the day"
+    },
+    "occupancy": {
+      "row": "Occupancy (EMMA)",
+      "asOf": "as of {time}",
+      "tip": "{confirmed} of {total} rooms sold ({percent} %)",
+      "pickup24hShort": "{value} in 24 h",
+      "noneInRange": "No occupancy data from EMMA for this period yet.",
+      "sourceName": "EMMA occupancy forecast",
+      "running": "Reading…",
+      "schedule": "Hourly, today up to {days} days ahead",
+      "captureNow": "Read now",
+      "lastRun": "Last read",
+      "lastSuccess": "Last successful",
+      "nights": "Nights read",
+      "retention": "Kept for",
+      "retentionValue": "3 months after the date",
+      "state": {
+        "ok": "Running",
+        "stale": "Older than 3 hours",
+        "error": "Error",
+        "never": "Never read"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {No events} one {# event} other {# events}} on this day",
+      "occupancy": "Occupancy",
+      "noOccupancy": "No occupancy data for this day. EMMA is read every hour for today and the next two months.",
+      "roomsSold": "{confirmed} of {total} rooms sold",
+      "free": "Free",
+      "arrivals": "Arrivals",
+      "departures": "Departures",
+      "tentative": "Options",
+      "groups": "Groups",
+      "blocked": "Blocked",
+      "blockedHint": "Rooms out of order or blocked",
+      "pickup24h": "Last 24 hours",
+      "pickup7d": "Last 7 days",
+      "roomsDelta": "{value} rooms",
+      "asOf": "As of {time} · {count} hourly readings stored",
+      "curve": "Booking curve (rooms sold)",
+      "changes": "Bookings received",
+      "changesHint": "Net per hour: new bookings minus cancellations.",
+      "noChanges": "No change since recording started.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Options {value}",
+      "showAll": "Show all {count}",
+      "events": "Events on this day",
+      "noEvents": "No events on this day."
     }
   }
 }

@@ -64,6 +64,7 @@
     "schichtplan": "Vardiya çizelgesi",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Etkinlik radarı",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
     "departures": "Ayrılışlar",
@@ -1278,6 +1279,7 @@
       "chat": "Ekip sohbeti",
       "guides": "Kılavuzlar",
       "monitor-map": "Monitor Map",
+      "event-radar": "Etkinlik radarı",
       "integrations": "Entegrasyonlar"
     }
   },
@@ -1851,6 +1853,171 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
+    }
+  },
+  "eventRadar": {
+    "title": "Etkinlik radarı",
+    "description": "{count} etkinlik · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Son tarama {time}",
+    "neverScanned": "Henüz taranmadı",
+    "firstScanHint": "Kaynaklar API başladıktan kısa süre sonra ilk kez, ardından 6 saatte bir taranır.",
+    "scanNow": "Şimdi tara",
+    "scanning": "Taranıyor…",
+    "loading": "Etkinlik radarı yükleniyor…",
+    "loadError": "Etkinlikler yüklenemedi.",
+    "view": {
+      "timeline": "Zaman çizelgesi",
+      "list": "Liste",
+      "sources": "Kaynaklar"
+    },
+    "range": {
+      "week": "Hafta",
+      "threeWeeks": "3 hafta",
+      "month": "Ay",
+      "quarter": "Çeyrek"
+    },
+    "nav": {
+      "prev": "Geri",
+      "next": "İleri",
+      "today": "Bugün"
+    },
+    "filter": {
+      "category": "Tür",
+      "allCategories": "Tüm türler",
+      "search": "Etkinlik veya mekân ara"
+    },
+    "size": {
+      "XL": "Çok büyük",
+      "L": "Büyük",
+      "M": "Orta",
+      "S": "Küçük",
+      "INFO": "Tatiller"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "İsviçre"
+    },
+    "status": {
+      "CONFIRMED": "Onaylandı",
+      "TENTATIVE": "Geçici",
+      "SOLD_OUT": "Tükendi",
+      "CANCELLED": "İptal edildi"
+    },
+    "category": {
+      "FAIR": "Fuar",
+      "CONGRESS": "Kongre",
+      "SPORT": "Spor",
+      "CONCERT": "Konser",
+      "POLITICS": "Siyaset",
+      "FESTIVAL": "Festival ve pazar",
+      "CULTURE": "Kültür ve gösteri",
+      "HOLIDAY": "Resmî tatil",
+      "SCHOOL_HOLIDAY": "Okul tatili",
+      "OTHER": "Diğer"
+    },
+    "timeline": {
+      "empty": "Bu dönemde etkinlik yok.",
+      "pressure": "Günlük etkinlik yoğunluğu",
+      "pressureTip": "Etkinlik yoğunluğu: {value}",
+      "dayEvents": "{count, plural, =0 {Etkinlik yok} other {# etkinlik}}",
+      "dayXl": "{count} çok büyük",
+      "dayL": "{count} büyük",
+      "moreTip": "{count} etkinlik daha – günü aç"
+    },
+    "list": {
+      "empty": "Bu filtrelerle etkinlik yok.",
+      "series": "Seri",
+      "dates": "{count} tarih"
+    },
+    "detail": {
+      "close": "Kapat",
+      "visitors": "Ziyaretçi",
+      "visitorsValue": "yaklaşık {count}",
+      "capacityValue": "Mekân kapasitesi yaklaşık {count}",
+      "unknown": "Bilinmiyor",
+      "distance": "Otele uzaklık",
+      "km": "{km} km",
+      "days": "Süre",
+      "daysValue": "{count, plural, one {# gün} other {# gün}}",
+      "region": "Bölge",
+      "firstSeen": "İlk bulunma",
+      "lastSeen": "Son onay",
+      "sources": "Kaynaklar",
+      "description": "Açıklama",
+      "more": "Daha fazla",
+      "less": "Daha az",
+      "aiLater": "Yapay zekâ değerlendirmesi daha sonra gelecek: talebe etkisi, geçmiş yıllarla karşılaştırma ve fiyat önerisi.",
+      "openSource": "Kaynağı aç",
+      "series": "Seri · {count} tarih",
+      "occupancy": "Bu günlerde doluluk",
+      "occupancyHint": "Sağda: son 24 saatteki değişim. Tıklama günü açar."
+    },
+    "sources": {
+      "active": "Etkin",
+      "lastRun": "Son tarama",
+      "upcoming": "Yaklaşan etkinlikler",
+      "state": {
+        "ok": "Çalışıyor",
+        "stale": "24 saatten eski",
+        "error": "Hata",
+        "never": "Hiç taranmadı",
+        "off": "Kapalı"
+      }
+    },
+    "hover": {
+      "visitors": "ziyaretçi",
+      "openDay": "Doluluk ve günün tüm etkinlikleri için tıklayın"
+    },
+    "occupancy": {
+      "row": "Doluluk (EMMA)",
+      "asOf": "saat {time}",
+      "tip": "{total} odadan {confirmed} satıldı (% {percent})",
+      "pickup24hShort": "24 saatte {value}",
+      "noneInRange": "Bu dönem için henüz EMMA doluluk verisi yok.",
+      "sourceName": "EMMA doluluk tahmini",
+      "running": "Okunuyor…",
+      "schedule": "Saatlik, bugünden {days} gün ileriye",
+      "captureNow": "Şimdi oku",
+      "lastRun": "Son okuma",
+      "lastSuccess": "Son başarılı",
+      "nights": "Okunan geceler",
+      "retention": "Saklama",
+      "retentionValue": "Tarihten 3 ay sonrasına kadar",
+      "state": {
+        "ok": "Çalışıyor",
+        "stale": "3 saatten eski",
+        "error": "Hata",
+        "never": "Hiç okunmadı"
+      }
+    },
+    "day": {
+      "subtitle": "Bu gün {count, plural, =0 {etkinlik yok} other {# etkinlik}}",
+      "occupancy": "Doluluk",
+      "noOccupancy": "Bu gün için doluluk verisi yok. EMMA bugün ve sonraki iki ay için saatlik okunur.",
+      "roomsSold": "{total} odadan {confirmed} satıldı",
+      "free": "Boş",
+      "arrivals": "Girişler",
+      "departures": "Çıkışlar",
+      "tentative": "Opsiyonlar",
+      "groups": "Gruplar",
+      "blocked": "Bloke",
+      "blockedHint": "Arızalı veya bloke odalar",
+      "pickup24h": "Son 24 saat",
+      "pickup7d": "Son 7 gün",
+      "roomsDelta": "{value} oda",
+      "asOf": "Saat {time} · {count} saatlik okuma kayıtlı",
+      "curve": "Rezervasyon eğrisi (satılan odalar)",
+      "changes": "Gelen rezervasyonlar",
+      "changesHint": "Saat başına net: yeni rezervasyonlar eksi iptaller.",
+      "noChanges": "Kayıt başladığından beri değişiklik yok.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Opsiyonlar {value}",
+      "showAll": "Tümünü göster ({count})",
+      "events": "Bu günün etkinlikleri",
+      "noEvents": "Bu gün etkinlik yok."
     }
   }
 }

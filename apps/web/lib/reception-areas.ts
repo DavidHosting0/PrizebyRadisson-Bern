@@ -17,7 +17,7 @@ export type ReceptionAreaId =
 export type ReceptionAreaDef = { id: ReceptionAreaId; hrefs: string[] };
 
 export const RECEPTION_AREAS: ReceptionAreaDef[] = [
-  { id: 'start', hrefs: ['/r', '/r/monitor-map'] },
+  { id: 'start', hrefs: ['/r', '/r/monitor-map', '/r/event-radar'] },
   {
     id: 'guests',
     hrefs: ['/r/arrivals', '/r/room-suggestions', '/r/in-house', '/r/reservations'],

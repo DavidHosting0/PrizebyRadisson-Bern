@@ -16,6 +16,7 @@ import {
   IconDash,
   IconGuide,
   IconMonitor,
+  IconEventRadar,
   IconPackage,
   IconPerformance,
   IconPuzzle,
@@ -47,6 +48,7 @@ const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a/bernticket': IconTicket,
   '/a/ai': IconPerformance,
   '/a/monitor-map': IconMonitor,
+  '/a/event-radar': IconEventRadar,
 };
 
 type AdminNavDef = {
@@ -108,6 +110,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: '/a/bernticket', label: 'BernTicket' },
           { href: '/a/ai', label: 'AI' },
           { href: '/a/monitor-map', label: 'Monitor Map' },
+          { href: '/a/event-radar', label: 'Event-Radar' },
         ],
       },
     ];

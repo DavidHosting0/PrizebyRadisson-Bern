@@ -64,6 +64,7 @@
     "schichtplan": "Cuadrante",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Radar de eventos",
     "assignmentBoard": "Panel de asignación",
     "openTasks": "Tareas abiertas",
     "departures": "Salidas",
@@ -1278,6 +1279,7 @@
       "chat": "Chat del equipo",
       "guides": "Guías",
       "monitor-map": "Monitor Map",
+      "event-radar": "Radar de eventos",
       "integrations": "Integraciones"
     }
   },
@@ -1851,6 +1853,171 @@
         "mentionedButMissing": "El texto menciona un adjunto, pero no hay ninguno."
       },
       "signedAs": "Puzzel añade la firma del equipo, firmada por «{name}»."
+    }
+  },
+  "eventRadar": {
+    "title": "Radar de eventos",
+    "description": "{count} eventos · Berna, Thun, Friburgo, Interlaken",
+    "lastScan": "Último escaneo {time}",
+    "neverScanned": "Aún sin escanear",
+    "firstScanHint": "Las fuentes se escanean por primera vez poco después de iniciar la API y luego cada 6 horas.",
+    "scanNow": "Escanear ahora",
+    "scanning": "Escaneando…",
+    "loading": "Cargando radar de eventos…",
+    "loadError": "No se pudieron cargar los eventos.",
+    "view": {
+      "timeline": "Cronología",
+      "list": "Lista",
+      "sources": "Fuentes"
+    },
+    "range": {
+      "week": "Semana",
+      "threeWeeks": "3 semanas",
+      "month": "Mes",
+      "quarter": "Trimestre"
+    },
+    "nav": {
+      "prev": "Atrás",
+      "next": "Siguiente",
+      "today": "Hoy"
+    },
+    "filter": {
+      "category": "Tipo",
+      "allCategories": "Todos los tipos",
+      "search": "Buscar evento o lugar"
+    },
+    "size": {
+      "XL": "Muy grande",
+      "L": "Grande",
+      "M": "Mediano",
+      "S": "Pequeño",
+      "INFO": "Festivos y vacaciones"
+    },
+    "city": {
+      "BERN": "Berna",
+      "THUN": "Thun",
+      "FRIBOURG": "Friburgo",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Suiza"
+    },
+    "status": {
+      "CONFIRMED": "Confirmado",
+      "TENTATIVE": "Provisional",
+      "SOLD_OUT": "Agotado",
+      "CANCELLED": "Cancelado"
+    },
+    "category": {
+      "FAIR": "Feria",
+      "CONGRESS": "Congreso",
+      "SPORT": "Deporte",
+      "CONCERT": "Concierto",
+      "POLITICS": "Política",
+      "FESTIVAL": "Fiesta y mercado",
+      "CULTURE": "Cultura y espectáculo",
+      "HOLIDAY": "Festivo",
+      "SCHOOL_HOLIDAY": "Vacaciones escolares",
+      "OTHER": "Otros"
+    },
+    "timeline": {
+      "empty": "No hay eventos en este periodo.",
+      "pressure": "Presión de eventos por día",
+      "pressureTip": "Presión de eventos: {value}",
+      "dayEvents": "{count, plural, =0 {Sin eventos} one {# evento} other {# eventos}}",
+      "dayXl": "{count} muy grande(s)",
+      "dayL": "{count} grande(s)",
+      "moreTip": "{count} eventos más – abrir el día"
+    },
+    "list": {
+      "empty": "No hay eventos con estos filtros.",
+      "series": "Serie",
+      "dates": "{count} fechas"
+    },
+    "detail": {
+      "close": "Cerrar",
+      "visitors": "Visitantes",
+      "visitorsValue": "aprox. {count}",
+      "capacityValue": "El lugar tiene cabida para aprox. {count}",
+      "unknown": "Desconocido",
+      "distance": "Distancia al hotel",
+      "km": "{km} km",
+      "days": "Duración",
+      "daysValue": "{count, plural, one {# día} other {# días}}",
+      "region": "Región",
+      "firstSeen": "Encontrado por primera vez",
+      "lastSeen": "Confirmado por última vez",
+      "sources": "Fuentes",
+      "description": "Descripción",
+      "more": "Ver más",
+      "less": "Ver menos",
+      "aiLater": "La evaluación con IA llegará más adelante: impacto en la demanda, comparación con años anteriores y sugerencia de precio.",
+      "openSource": "Abrir fuente",
+      "series": "Serie · {count} fechas",
+      "occupancy": "Ocupación en estos días",
+      "occupancyHint": "A la derecha: cambio en las últimas 24 horas. Clic abre el día."
+    },
+    "sources": {
+      "active": "Activa",
+      "lastRun": "Último escaneo",
+      "upcoming": "Próximos eventos",
+      "state": {
+        "ok": "Funciona",
+        "stale": "Más de 24 horas",
+        "error": "Error",
+        "never": "Nunca escaneada",
+        "off": "Desactivada"
+      }
+    },
+    "hover": {
+      "visitors": "visitantes",
+      "openDay": "Clic para ver la ocupación y todos los eventos del día"
+    },
+    "occupancy": {
+      "row": "Ocupación (EMMA)",
+      "asOf": "a las {time}",
+      "tip": "{confirmed} de {total} habitaciones vendidas ({percent} %)",
+      "pickup24hShort": "{value} en 24 h",
+      "noneInRange": "Todavía no hay datos de ocupación de EMMA para este periodo.",
+      "sourceName": "Previsión de ocupación EMMA",
+      "running": "Leyendo…",
+      "schedule": "Cada hora, desde hoy hasta {days} días",
+      "captureNow": "Leer ahora",
+      "lastRun": "Última lectura",
+      "lastSuccess": "Última correcta",
+      "nights": "Noches leídas",
+      "retention": "Se guarda",
+      "retentionValue": "3 meses después de la fecha",
+      "state": {
+        "ok": "Funciona",
+        "stale": "Más de 3 horas",
+        "error": "Error",
+        "never": "Nunca leído"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {Sin eventos} one {# evento} other {# eventos}} este día",
+      "occupancy": "Ocupación",
+      "noOccupancy": "No hay datos de ocupación para este día. EMMA se lee cada hora para hoy y los próximos dos meses.",
+      "roomsSold": "{confirmed} de {total} habitaciones vendidas",
+      "free": "Libres",
+      "arrivals": "Llegadas",
+      "departures": "Salidas",
+      "tentative": "Opciones",
+      "groups": "Grupos",
+      "blocked": "Bloqueadas",
+      "blockedHint": "Habitaciones fuera de servicio o bloqueadas",
+      "pickup24h": "Últimas 24 horas",
+      "pickup7d": "Últimos 7 días",
+      "roomsDelta": "{value} habitaciones",
+      "asOf": "A las {time} · {count} lecturas horarias guardadas",
+      "curve": "Curva de reservas (habitaciones vendidas)",
+      "changes": "Reservas recibidas",
+      "changesHint": "Neto por hora: reservas nuevas menos cancelaciones.",
+      "noChanges": "Sin cambios desde que empezó el registro.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Opciones {value}",
+      "showAll": "Mostrar las {count}",
+      "events": "Eventos este día",
+      "noEvents": "No hay eventos este día."
     }
   }
 }

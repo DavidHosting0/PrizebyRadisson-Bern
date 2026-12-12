@@ -64,6 +64,7 @@
     "schichtplan": "Grafik",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Radar wydarzeń",
     "assignmentBoard": "Tablica przypisań",
     "openTasks": "Otwarte zadania",
     "departures": "Wyjazdy",
@@ -1278,6 +1279,7 @@
       "chat": "Czat zespołu",
       "guides": "Poradniki",
       "monitor-map": "Monitor Map",
+      "event-radar": "Radar wydarzeń",
       "integrations": "Integracje"
     }
   },
@@ -1851,6 +1853,171 @@
         "mentionedButMissing": "Tekst wspomina o załączniku, ale żaden nie jest dołączony."
       },
       "signedAs": "Puzzel doda podpis zespołu z nadawcą „{name}”."
+    }
+  },
+  "eventRadar": {
+    "title": "Radar wydarzeń",
+    "description": "{count} wydarzeń · Berno, Thun, Fryburg, Interlaken",
+    "lastScan": "Ostatnie skanowanie {time}",
+    "neverScanned": "Jeszcze nie skanowano",
+    "firstScanHint": "Źródła są skanowane po raz pierwszy wkrótce po starcie API, a potem co 6 godzin.",
+    "scanNow": "Skanuj teraz",
+    "scanning": "Skanowanie…",
+    "loading": "Ładowanie radaru wydarzeń…",
+    "loadError": "Nie udało się wczytać wydarzeń.",
+    "view": {
+      "timeline": "Oś czasu",
+      "list": "Lista",
+      "sources": "Źródła"
+    },
+    "range": {
+      "week": "Tydzień",
+      "threeWeeks": "3 tygodnie",
+      "month": "Miesiąc",
+      "quarter": "Kwartał"
+    },
+    "nav": {
+      "prev": "Wstecz",
+      "next": "Dalej",
+      "today": "Dziś"
+    },
+    "filter": {
+      "category": "Typ",
+      "allCategories": "Wszystkie typy",
+      "search": "Szukaj wydarzenia lub miejsca"
+    },
+    "size": {
+      "XL": "Bardzo duże",
+      "L": "Duże",
+      "M": "Średnie",
+      "S": "Małe",
+      "INFO": "Święta i ferie"
+    },
+    "city": {
+      "BERN": "Berno",
+      "THUN": "Thun",
+      "FRIBOURG": "Fryburg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Szwajcaria"
+    },
+    "status": {
+      "CONFIRMED": "Potwierdzone",
+      "TENTATIVE": "Wstępne",
+      "SOLD_OUT": "Wyprzedane",
+      "CANCELLED": "Odwołane"
+    },
+    "category": {
+      "FAIR": "Targi",
+      "CONGRESS": "Kongres",
+      "SPORT": "Sport",
+      "CONCERT": "Koncert",
+      "POLITICS": "Polityka",
+      "FESTIVAL": "Festyn i jarmark",
+      "CULTURE": "Kultura i show",
+      "HOLIDAY": "Święto",
+      "SCHOOL_HOLIDAY": "Ferie szkolne",
+      "OTHER": "Inne"
+    },
+    "timeline": {
+      "empty": "Brak wydarzeń w tym okresie.",
+      "pressure": "Natężenie wydarzeń dziennie",
+      "pressureTip": "Natężenie wydarzeń: {value}",
+      "dayEvents": "{count, plural, =0 {Brak wydarzeń} one {# wydarzenie} few {# wydarzenia} many {# wydarzeń} other {# wydarzenia}}",
+      "dayXl": "{count} bardzo duże",
+      "dayL": "{count} duże",
+      "moreTip": "Jeszcze {count} – otwórz dzień"
+    },
+    "list": {
+      "empty": "Brak wydarzeń dla tych filtrów.",
+      "series": "Seria",
+      "dates": "{count} terminów"
+    },
+    "detail": {
+      "close": "Zamknij",
+      "visitors": "Odwiedzający",
+      "visitorsValue": "ok. {count}",
+      "capacityValue": "Miejsce mieści ok. {count}",
+      "unknown": "Nieznane",
+      "distance": "Odległość od hotelu",
+      "km": "{km} km",
+      "days": "Czas trwania",
+      "daysValue": "{count, plural, one {# dzień} other {# dni}}",
+      "region": "Region",
+      "firstSeen": "Znalezione po raz pierwszy",
+      "lastSeen": "Ostatnio potwierdzone",
+      "sources": "Źródła",
+      "description": "Opis",
+      "more": "Pokaż więcej",
+      "less": "Pokaż mniej",
+      "aiLater": "Ocena AI pojawi się później: wpływ na popyt, porównanie z poprzednimi latami i wskazówka cenowa.",
+      "openSource": "Otwórz źródło",
+      "series": "Seria · {count} terminów",
+      "occupancy": "Obłożenie w te dni",
+      "occupancyHint": "Po prawej: zmiana w ostatnich 24 godzinach. Kliknięcie otwiera dzień."
+    },
+    "sources": {
+      "active": "Aktywne",
+      "lastRun": "Ostatnie skanowanie",
+      "upcoming": "Nadchodzące wydarzenia",
+      "state": {
+        "ok": "Działa",
+        "stale": "Starsze niż 24 godziny",
+        "error": "Błąd",
+        "never": "Nigdy nie skanowano",
+        "off": "Wyłączone"
+      }
+    },
+    "hover": {
+      "visitors": "odwiedzających",
+      "openDay": "Kliknij, aby zobaczyć obłożenie i wszystkie wydarzenia dnia"
+    },
+    "occupancy": {
+      "row": "Obłożenie (EMMA)",
+      "asOf": "stan {time}",
+      "tip": "Sprzedano {confirmed} z {total} pokoi ({percent} %)",
+      "pickup24hShort": "{value} w 24 h",
+      "noneInRange": "Brak jeszcze danych o obłożeniu z EMMA dla tego okresu.",
+      "sourceName": "Prognoza obłożenia EMMA",
+      "running": "Odczyt trwa…",
+      "schedule": "Co godzinę, od dziś do {days} dni naprzód",
+      "captureNow": "Odczytaj teraz",
+      "lastRun": "Ostatni odczyt",
+      "lastSuccess": "Ostatni udany",
+      "nights": "Odczytane noce",
+      "retention": "Przechowywanie",
+      "retentionValue": "3 miesiące po dacie",
+      "state": {
+        "ok": "Działa",
+        "stale": "Starsze niż 3 godziny",
+        "error": "Błąd",
+        "never": "Nigdy nie odczytano"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {Brak wydarzeń} one {# wydarzenie} few {# wydarzenia} many {# wydarzeń} other {# wydarzenia}} tego dnia",
+      "occupancy": "Obłożenie",
+      "noOccupancy": "Brak danych o obłożeniu dla tego dnia. EMMA jest odczytywana co godzinę na dziś i kolejne dwa miesiące.",
+      "roomsSold": "Sprzedano {confirmed} z {total} pokoi",
+      "free": "Wolne",
+      "arrivals": "Przyjazdy",
+      "departures": "Wyjazdy",
+      "tentative": "Opcje",
+      "groups": "Grupy",
+      "blocked": "Zablokowane",
+      "blockedHint": "Pokoje wyłączone z użytku lub zablokowane",
+      "pickup24h": "Ostatnie 24 godziny",
+      "pickup7d": "Ostatnie 7 dni",
+      "roomsDelta": "{value} pokoi",
+      "asOf": "Stan {time} · zapisano {count} odczytów godzinowych",
+      "curve": "Krzywa rezerwacji (sprzedane pokoje)",
+      "changes": "Napływ rezerwacji",
+      "changesHint": "Netto na godzinę: nowe rezerwacje minus anulacje.",
+      "noChanges": "Bez zmian od początku zapisu.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Opcje {value}",
+      "showAll": "Pokaż wszystkie ({count})",
+      "events": "Wydarzenia tego dnia",
+      "noEvents": "Brak wydarzeń tego dnia."
     }
   }
 }

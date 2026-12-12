@@ -28,6 +28,7 @@ export * from './ota-placeholder-email';
 export * from './bernticket-arrival';
 export * from './occupancy';
 export * from './monitor-map';
+export * from './event-radar';
 export * from './guides';
 export * from './departures';
 export * from './daily-cleaning';

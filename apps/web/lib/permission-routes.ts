@@ -80,6 +80,8 @@ export const RECEPTION_NAV: NavItem[] = [
 
   { href: '/r/monitor-map', labelKey: 'monitorMap', permission: 'MONITOR_MAP_READ' },
 
+  { href: '/r/event-radar', labelKey: 'eventRadar', permission: 'EVENT_RADAR_READ' },
+
   { href: '/r/room-management', labelKey: 'roomManagement', permission: 'ROOM_MANAGEMENT_READ' },
 
   { href: '/r/front-office/backup', labelKey: 'frontOfficeBackup', permission: 'FRONT_OFFICE_READ' },
@@ -140,6 +142,8 @@ export const SUPERVISOR_NAV: NavItem[] = [
   { href: '/s/performance', labelKey: 'performance', permission: 'ANALYTICS_READ' },
 
   { href: '/s/monitor-map', labelKey: 'monitorMap', permission: 'MONITOR_MAP_READ' },
+
+  { href: '/s/event-radar', labelKey: 'eventRadar', permission: 'EVENT_RADAR_READ' },
 
   { href: '/s/room-management', labelKey: 'roomManagement', permission: 'ROOM_MANAGEMENT_READ' },
 
