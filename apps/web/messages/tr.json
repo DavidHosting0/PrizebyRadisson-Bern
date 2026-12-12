@@ -96,8 +96,8 @@
     "reviewAnalyzerAlerts": "Uyarılar",
     "reviewAnalyzerSettings": "Ayarlar",
     "breakfastWishes": "Breakfast wishes",
-    "breakfast": "Breakfast",
-    "breakfastForecast": "Forecast"
+    "breakfast": "Kahvaltı",
+    "breakfastForecast": "Tahmin"
   },
   "frontOfficeBackup": {
     "title": "EMMA yedek — ön büro",
@@ -1453,30 +1453,76 @@
     "installing": "…"
   },
   "kitchen": {
-    "statTotal": "Breakfasts today",
-    "statRemaining": "Still coming",
-    "statPeak": "Peak today",
-    "statPeakEmpty": "—",
-    "statWishes": "Special wishes",
-    "roomList": "Rooms",
-    "roomsCount": "{count} rooms",
-    "emptyList": "No breakfast bookings yet. Add a room with the keypad.",
-    "wishBadge": "Wish",
-    "persons": "{count} persons",
-    "serve": "Done",
-    "undoServe": "Undo",
-    "lookupTitle": "Room lookup",
-    "roomNumber": "Room number",
-    "foundBreakfast": "Room {room}: {count} breakfast(s)",
-    "notFound": "No breakfast for this room yet.",
-    "bookOne": "+ 1 person",
-    "bookTwo": "+ 2 persons",
-    "wishesTitle": "Special wishes",
-    "wishesEmpty": "No open wishes today.",
-    "forecastTitle": "Breakfast forecast",
-    "forecastHint": "Booked breakfasts for upcoming days. EMMA sync comes later.",
-    "forecastEmpty": "No forecast entries yet.",
-    "forecastRooms": "{count} rooms"
+    "wishBadge": "İstek",
+    "persons": "{count, plural, one {# kişi} other {# kişi}}",
+    "forecastTitle": "Kahvaltı tahmini",
+    "forecastHint": "Önümüzdeki günler için rezerve edilmiş kahvaltılar. EMMA senkronizasyonu daha sonra gelecek.",
+    "forecastEmpty": "Henüz tahmin kaydı yok.",
+    "forecastRooms": "{count, plural, one {# oda} other {# oda}}",
+    "board": {
+      "serviceLabel": "Servis özeti",
+      "progress": "<b>{arrived}</b> / {total} misafir geldi",
+      "progressLabel": "Gelen misafirler",
+      "guestsOpen": "Beklenen misafir",
+      "roomsOpen": "Beklenen oda",
+      "allergies": "Alerjiler",
+      "allergiesHint": "Alerjisi olan beklenen odalar",
+      "arrivalsChart": "15 dakikada gelenler",
+      "arrivalsBar": "{time}: {count, plural, one {# misafir} other {# misafir}}",
+      "tomorrow": "Yarın",
+      "guestsCount": "{count, plural, one {<b>#</b> misafir} other {<b>#</b> misafir}}",
+      "filterLabel": "Odaları filtrele",
+      "filterOpen": "Bekleyen",
+      "filterArrived": "Gelen",
+      "filterAll": "Tümü",
+      "emptyOpen": "Rezervasyonlu tüm misafirler geldi.",
+      "emptyArrived": "Henüz kimse gelmedi.",
+      "emptyAll": "Bugün için henüz kahvaltı rezervasyonu yok. Rezervasyon için oda numarası girin.",
+      "loadFailed": "Kahvaltı listesi yüklenemedi.",
+      "stale": "Bağlantı yok – son güncelleme {time}",
+      "roomList": "Oda listesi",
+      "arrivedAt": "{count, plural, one {Geldi} other {Hepsi geldi}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Ekran açık",
+      "keepAwakeHint": "Tabletin uyku moduna geçmesini engeller",
+      "largeText": "Büyük yazı"
+    },
+    "checkIn": {
+      "panelLabel": "Oda gir",
+      "room": "Oda",
+      "idle": "Oda numarasını yazın\nveya bir odaya dokunun",
+      "suggestions": "Eşleşen odalar",
+      "noPrefix": "{input} ile başlayan rezervasyonlu oda yok",
+      "sourceEmma": "EMMA'dan",
+      "sourceManual": "elle eklendi",
+      "booked": "{count, plural, one {# kişilik rezervasyon} other {# kişilik rezervasyon}}",
+      "markAllArrived": "{count, plural, one {Misafir geldi} other {Hepsi geldi (#)}}",
+      "arrivedSince": "{count, plural, one {Geldi} other {Hepsi geldi}} · saat {time}",
+      "arrivedBy": "Kaydeden: {name}",
+      "reset": "Gelişi geri al",
+      "notBooked": "{room} numaralı odanın kahvaltı rezervasyonu yok",
+      "bookFor": "{count, plural, one {# kişi için rezervasyon yap} other {# kişi için rezervasyon yap}}",
+      "personsLess": "Bir kişi azalt",
+      "personsMore": "Bir kişi ekle",
+      "openPad": "Oda numarası gir",
+      "quickArrived": "Geldi",
+      "quickArrivedAria": "Oda {room}: {count, plural, one {misafir geldi} other {# misafirin hepsi geldi}}",
+      "readOnly": "Yalnızca görüntüleme – burada geliş kaydedemezsiniz."
+    },
+    "numpad": {
+      "clear": "Temizle",
+      "backspace": "Son rakamı sil"
+    },
+    "undo": {
+      "arrived": "Oda {room} · {count, plural, one {# misafir geldi} other {# misafir geldi}}",
+      "action": "Geri al"
+    },
+    "error": {
+      "roomNotFound": "{room} numaralı oda yok.",
+      "generic": "Olmadı. Lütfen tekrar deneyin.",
+      "saveFailed": "{room} numaralı oda kaydedilemedi. Lütfen tekrar deneyin."
+    }
   },
   "breakfastWishes": {
     "date": "Service date",
@@ -1499,13 +1545,13 @@
       "ALL": "All"
     },
     "tag": {
-      "glutenfrei": "Gluten-free",
+      "glutenfrei": "Glütensiz",
       "vegan": "Vegan",
-      "vegetarisch": "Vegetarian",
-      "laktosefrei": "Lactose-free",
-      "schweinefleischfrei": "No pork",
-      "allergie": "Allergy",
-      "andere": "Other"
+      "vegetarisch": "Vejetaryen",
+      "laktosefrei": "Laktozsuz",
+      "schweinefleischfrei": "Domuz etsiz",
+      "allergie": "Alerji",
+      "andere": "Diğer"
     }
   },
   "puzzle": {
