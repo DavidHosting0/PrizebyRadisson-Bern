@@ -341,6 +341,8 @@ export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
   '/r/leihartikel': IconPackage,
   '/r/schichtplan': IconCalendar,
   '/r/puzzle': IconPuzzle,
+  '/r/bernticket': IconTicket,
+  '/r/bernticket/import': IconClipboard,
   '/r/monitor-map': IconMonitor,
   '/r/room-management': IconRoomManagement,
   '/r/front-office/backup': IconFrontOfficeBackup,

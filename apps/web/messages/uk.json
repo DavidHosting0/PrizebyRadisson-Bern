@@ -40,6 +40,8 @@
     "welcomeBack": "З поверненням"
   },
   "nav": {
+    "bernTicket": "BernTicket квитки",
+    "bernTicketImport": "Імпорт BernTicket",
     "dashboard": "Панель",
     "floorPlan": "План поверхів",
     "floorPlanDescriptionSupervisor": "Розташування номерів за поверхами. Натисніть на номер, щоб встановити Брудний / Чистий / Перевірений, провести інспекцію або оновити обслуговування.",
@@ -74,6 +76,7 @@
     "roomManagement": "Керування номерами",
     "frontOfficeBackup": "Резерв EMMA",
     "groups": {
+      "bernTicket": "BernTicket",
       "overview": "Огляд",
       "guests": "Гості та бронювання",
       "operations": "Операції",
@@ -1506,6 +1509,148 @@
       "schweinefleischfrei": "No pork",
       "allergie": "Allergy",
       "andere": "Other"
+    }
+  },
+  "bernticket": {
+    "cancel": "Скасувати",
+    "close": "Закрити",
+    "save": "Зберегти",
+    "saving": "Збереження…",
+    "loading": "Завантаження…",
+    "loadError": "Не вдалося завантажити.",
+    "summary": "Усього: {count, plural, one {# квиток} few {# квитки} many {# квитків} other {# квитка}}",
+    "exportCsv": "Експорт CSV",
+    "importLink": "Імпорт з Excel",
+    "newTicket": "Новий квиток",
+    "searchPlaceholder": "Гість, № бронювання, OTA, код активації…",
+    "createdFrom": "Створено з",
+    "createdTo": "по",
+    "resetFilters": "Скинути фільтри",
+    "statusTitle": "Статус",
+    "statusAll": "Усі",
+    "empty": "Квитків ще немає. Створіть новий або імпортуйте список заїздів.",
+    "emptyFiltered": "Немає квитків для цих фільтрів.",
+    "confirmCancel": "Анулювати в Puma?",
+    "confirmYes": "Так, анулювати",
+    "confirmNo": "Ні",
+    "cancelled": "Квиток гостя {name} анульовано.",
+    "cancelFailed": "Не вдалося анулювати.",
+    "saved": "Квиток гостя {name} збережено.",
+    "exportFailed": "Не вдалося експортувати CSV.",
+    "pageOf": "Сторінка {page} з {pages} · {total} квитків",
+    "prev": "Назад",
+    "next": "Далі",
+    "platformLabel": "Puma",
+    "platformCheckedAt": "Остання перевірка: {time}",
+    "status": {
+      "CREATED": "Створено",
+      "PRINTED": "Надруковано",
+      "IMPORTED": "Імпортовано",
+      "INVALIDATED": "Анульовано"
+    },
+    "platform": {
+      "CREATED": "відкритий",
+      "REDEEMED": "використаний",
+      "CANCELLED": "скасований",
+      "EXPIRED": "прострочений"
+    },
+    "source": {
+      "CREATED": "Створено",
+      "IMPORTED": "З імпорту Excel"
+    },
+    "type": {
+      "SINGLE": "Окремі квитки",
+      "GROUP": "Групові квитки"
+    },
+    "col": {
+      "guest": "Гість",
+      "booking": "№ бронювання / OTA",
+      "activationCode": "Код активації",
+      "valid": "Дійсний",
+      "persons": "Осіб",
+      "status": "Статус",
+      "created": "Створено",
+      "actions": "Дії"
+    },
+    "action": {
+      "pdf": "PDF",
+      "edit": "Редагувати",
+      "cancel": "Анулювати",
+      "cancelling": "Анулювання…",
+      "cancelHint": "Анулювати квиток на платформі Bern Ticket"
+    },
+    "form": {
+      "newTitle": "Новий BernTicket",
+      "newHint": "Створюється одразу на платформі Bern Ticket (Puma).",
+      "editTitle": "Редагувати квиток",
+      "editHint": "Зміни надходять безпосередньо в Puma.",
+      "guestName": "Ім'я та прізвище",
+      "bookingNumber": "Номер бронювання",
+      "otaNumber": "Номер OTA",
+      "ticketType": "Тип квитка",
+      "validFrom": "Дійсний з",
+      "validTo": "Дійсний до",
+      "persons": "Осіб",
+      "create": "Створити квиток",
+      "nameRequired": "Введіть ім'я гостя.",
+      "numberRequired": "Потрібен номер бронювання або номер OTA.",
+      "dateOrder": "«Дійсний до» не може бути раніше за «Дійсний з».",
+      "saveFailed": "Не вдалося зберегти.",
+      "createdTitle": "Квиток створено",
+      "createdText": "Квиток створено в Puma."
+    },
+    "pdf": {
+      "title": "PDF квитка",
+      "loading": "Завантаження PDF…",
+      "failed": "Не вдалося завантажити PDF.",
+      "guestsTitle": "Створити квиток і завантажити PDF",
+      "guestsHint": "У цьому бронюванні бракує квитків. Введіть дані гостя для кожного квитка (кількість: {count}).",
+      "guestsIncomplete": "Заповніть ім'я, прізвище та дату народження для всіх квитків (кількість: {count}).",
+      "createAndDownload": "Створити й завантажити",
+      "ticketN": "Квиток {n}",
+      "firstName": "Ім'я",
+      "lastName": "Прізвище",
+      "birthDate": "Дата народження"
+    },
+    "twoFactor": {
+      "title": "Вхід у Bern Ticket",
+      "subtitle": "Puma просить код 2FA (поштою або з застосунку автентифікації).",
+      "code": "Код",
+      "confirm": "Підтвердити",
+      "checking": "Перевірка…",
+      "failed": "Код не прийнято."
+    },
+    "import": {
+      "title": "Імпорт BernTicket",
+      "description": "Завантажте список заїздів (Excel) і надішліть його в Puma як квитки.",
+      "backToList": "До списку квитків",
+      "readOnly": "Ви можете переглядати попередні імпорти, але не можете запускати нові.",
+      "connecting": "З'єднання з платформою Bern Ticket…",
+      "uploadTitle": "Завантажити список заїздів",
+      "dropHint": "Перетягніть файл Excel сюди або натисніть",
+      "typeTitle": "Тип квитка",
+      "typeHint": {
+        "SINGLE": "Один квиток на гостя",
+        "GROUP": "Один квиток на групу"
+      },
+      "run": "Імпортувати",
+      "running": "Імпорт…",
+      "preview": "Попередній перегляд CSV",
+      "previewing": "Створення перегляду…",
+      "noFile": "Виберіть файл Excel.",
+      "failed": "Імпорт не вдався.",
+      "previewFailed": "Не вдалося створити перегляд CSV.",
+      "success": "Імпортовано: {count, plural, one {# квиток} few {# квитки} many {# квитків} other {# квитка}}.",
+      "partialErrors": "Не імпортовано бронювань ({count}):",
+      "historyTitle": "Попередні імпорти",
+      "historyEmpty": "Імпортів ще немає.",
+      "historyTickets": "{count, plural, one {# квиток} few {# квитки} many {# квитків} other {# квитка}}",
+      "notSent": "ще не надіслано в Puma ({rows} рядків)",
+      "showMore": "Показати ще {count}",
+      "detailTitle": "Імпорт",
+      "execute": "Надіслати в Puma",
+      "notSentOwn": "Цей імпорт ще не надіслано в Puma.",
+      "notSentOther": "Цей імпорт ще не надіслано в Puma. Надіслати його може лише той, хто його завантажив."
     }
   },
   "puzzle": {

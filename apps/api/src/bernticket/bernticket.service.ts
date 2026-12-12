@@ -99,9 +99,11 @@ export class BernTicketService {
     if (q.createdById) where.createdById = q.createdById;
     if (q.status) where.status = q.status;
     const createdAt: Prisma.DateTimeFilter = {};
-    if (q.from) createdAt.gte = new Date(q.from);
+    // A plain date means the whole day in the server's time zone.
+    const localDay = (s: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00` : s);
+    if (q.from) createdAt.gte = localDay(q.from);
     if (q.to) {
-      const to = new Date(q.to);
+      const to = localDay(q.to);
       to.setHours(23, 59, 59, 999);
       createdAt.lte = to;
     }

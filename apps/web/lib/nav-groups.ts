@@ -75,6 +75,12 @@ export const RECEPTION_NAV_GROUPS: NavGroupDef[] = [
   },
 
   {
+    id: 'bernTicket',
+    labelKey: 'bernTicket',
+    hrefs: ['/r/bernticket', '/r/bernticket/import'],
+  },
+
+  {
 
     id: 'operations',
 

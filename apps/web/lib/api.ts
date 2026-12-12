@@ -175,6 +175,31 @@ export async function postNdjsonStream(
   }
 }
 
+/**
+ * Like {@link api}, but returns the raw Response (for binary bodies and
+ * response headers). Throws with the body text when the status is not ok.
+ */
+export async function apiResponse(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type') && init.body && typeof init.body === 'string') {
+    headers.set('Content-Type', 'application/json');
+  }
+  const send = (access: string | null) => {
+    if (access) headers.set('Authorization', `Bearer ${access}`);
+    return fetch(`${API_BASE}${path}`, { ...init, headers });
+  };
+  let res = await send(getTokens().access);
+  if (res.status === 401) {
+    const access = await refreshAccess();
+    if (access) res = await send(access);
+  }
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(err || res.statusText);
+  }
+  return res;
+}
+
 /** Authenticated file download (PDF and other attachments). */
 export async function downloadApiFile(path: string, filename: string): Promise<void> {
   const fetchOnce = async (access: string | null) => {
