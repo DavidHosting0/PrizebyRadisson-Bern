@@ -1012,7 +1012,20 @@
       "autoAdded": "Nueva a las {time}",
       "watchBanner": "El check de llegadas está activo hasta el night audit (iniciado por {name} a las {time})",
       "watchBannerTakeover": "Las reservas nuevas se procesan automáticamente. Un nuevo inicio toma el relevo.",
-      "watchOpenRun": "Abrir ejecución"
+      "watchOpenRun": "Abrir ejecución",
+      "morningBriefButton": "Texto de la mañana",
+      "morningBriefTitle": "Texto de la mañana para hotelkit",
+      "morningBriefSubtitle": "Cópialo y pégalo en una publicación de hotelkit.",
+      "morningBriefFiguresAt": "EMMA a las {time}",
+      "morningBriefFiguresMissing": "Cifras de EMMA no disponibles: {error}",
+      "morningBriefNoShifts": "Hoy no hay turnos en el plan de turnos.",
+      "morningBriefCopyImage": "Copiar como imagen",
+      "morningBriefCopyTable": "Copiar como tabla",
+      "morningBriefCopied": "Copiado",
+      "morningBriefDownload": "Descargar imagen",
+      "morningBriefCopyFailed": "No se pudo copiar. Descarga la imagen y pégala en hotelkit.",
+      "morningBriefToRun": "Ir a la ejecución",
+      "morningBriefLoadFailed": "No se pudo cargar el texto de la mañana."
     }
   },
   "schedule": {

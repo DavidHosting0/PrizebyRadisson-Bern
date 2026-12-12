@@ -932,7 +932,20 @@
       "autoAdded": "Yeni, {time}",
       "watchBanner": "Varış kontrolü night audit’e kadar çalışıyor ({name} tarafından {time} saatinde başlatıldı)",
       "watchBannerTakeover": "Yeni rezervasyonlar otomatik işlenir. Yeni bir başlatma devralır.",
-      "watchOpenRun": "Çalışmayı aç"
+      "watchOpenRun": "Çalışmayı aç",
+      "morningBriefButton": "Sabah metni",
+      "morningBriefTitle": "hotelkit için sabah metni",
+      "morningBriefSubtitle": "Kopyalayıp hotelkit gönderisine yapıştırın.",
+      "morningBriefFiguresAt": "EMMA, {time} itibarıyla",
+      "morningBriefFiguresMissing": "EMMA rakamları alınamadı: {error}",
+      "morningBriefNoShifts": "Bugün vardiya planında vardiya yok.",
+      "morningBriefCopyImage": "Resim olarak kopyala",
+      "morningBriefCopyTable": "Tablo olarak kopyala",
+      "morningBriefCopied": "Kopyalandı",
+      "morningBriefDownload": "Resmi indir",
+      "morningBriefCopyFailed": "Kopyalanamadı. Resmi indirip hotelkit’e yapıştırın.",
+      "morningBriefToRun": "Çalıştırmaya git",
+      "morningBriefLoadFailed": "Sabah metni yüklenemedi."
     },
     "damagesPage": {
       "description": "Fotoğraflı kat hizmetleri raporları",

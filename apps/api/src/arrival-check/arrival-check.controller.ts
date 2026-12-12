@@ -4,11 +4,15 @@ import { RequirePermissions } from '../common/decorators/require-permissions.dec
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { CheckInListTab } from '@housekeeping/shared';
 import { ArrivalCheckService } from './arrival-check.service';
+import { MorningBriefService } from './morning-brief.service';
 import { CreateArrivalCheckRunDto } from './dto/create-arrival-check-run.dto';
 
 @Controller('arrival-check')
 export class ArrivalCheckController {
-  constructor(private readonly arrivalCheck: ArrivalCheckService) {}
+  constructor(
+    private readonly arrivalCheck: ArrivalCheckService,
+    private readonly morningBrief: MorningBriefService,
+  ) {}
 
   @Get('arrivals')
   @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
@@ -38,6 +42,13 @@ export class ArrivalCheckController {
       dto.hotelId,
       dto.forceRerun === true,
     );
+  }
+
+  /** Morning post for hotelkit: EMMA House Status Dashboard figures + today's shift plan. */
+  @Get('morning-brief')
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  getMorningBrief() {
+    return this.morningBrief.getBrief();
   }
 
   @Get('runs')

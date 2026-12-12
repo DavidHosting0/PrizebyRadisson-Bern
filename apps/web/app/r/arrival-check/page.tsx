@@ -25,6 +25,7 @@ import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/com
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { ArrivalCheckOpenManualCases } from '@/components/reception/ArrivalCheckOpenManualCases';
+import { MorningBriefDialog } from '@/components/reception/MorningBriefDialog';
 
 export default function ArrivalCheckPage() {
   const tNav = useTranslations('nav');
@@ -45,6 +46,8 @@ export default function ArrivalCheckPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [forceRerun, setForceRerun] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  /** Morning post dialog: `runId` set when it opened after starting a run (closing then goes to the run). */
+  const [morningBrief, setMorningBrief] = useState<{ runId: string | null } | null>(null);
 
   const CHECKIN_TABS: { id: CheckInListTab; label: string; empty: string }[] = useMemo(
     () => [
@@ -115,7 +118,7 @@ export default function ArrivalCheckPage() {
       }),
     onSuccess: (run) => {
       setStartError(null);
-      router.push(`/r/arrival-check/runs/${run.id}`);
+      setMorningBrief({ runId: run.id });
     },
     onError: (err) => {
       setStartError((err as Error).message);
@@ -184,6 +187,13 @@ export default function ArrivalCheckPage() {
         actions={
           <>
             <AppChromeTools onEnterMobile={enterMobile} />
+            <button
+              type="button"
+              onClick={() => setMorningBrief({ runId: null })}
+              className="inline-flex min-h-[40px] items-center justify-center rounded-btn border border-sidebar-border bg-transparent px-4 text-sm font-medium text-white transition hover:bg-white/10"
+            >
+              {t('morningBriefButton')}
+            </button>
             <button
               type="button"
               onClick={() => syncMut.mutate()}
@@ -328,6 +338,16 @@ export default function ArrivalCheckPage() {
           )}
         </div>
       </AppPageBody>
+
+      <MorningBriefDialog
+        open={morningBrief !== null}
+        closeLabel={morningBrief?.runId ? t('morningBriefToRun') : undefined}
+        onClose={() => {
+          const runId = morningBrief?.runId;
+          setMorningBrief(null);
+          if (runId) router.push(`/r/arrival-check/runs/${runId}`);
+        }}
+      />
     </div>
   );
 }
