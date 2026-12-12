@@ -5,6 +5,8 @@
 export type ReceptionAreaId =
   | 'start'
   | 'guests'
+  | 'arrivalCheck'
+  | 'bernticket'
   | 'service'
   | 'rooms'
   | 'inbox'
@@ -18,8 +20,11 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
   { id: 'start', hrefs: ['/r', '/r/monitor-map'] },
   {
     id: 'guests',
-    hrefs: ['/r/arrivals', '/r/room-suggestions', '/r/arrival-check', '/r/in-house', '/r/reservations'],
+    hrefs: ['/r/arrivals', '/r/room-suggestions', '/r/in-house', '/r/reservations'],
   },
+  { id: 'arrivalCheck', hrefs: ['/r/arrival-check'] },
+  /** The BernTicket pages come with feat/bernticket; until then this area has no pages and stays hidden. */
+  { id: 'bernticket', hrefs: ['/r/bernticket', '/r/bernticket/import'] },
   {
     id: 'service',
     hrefs: ['/r/requests', '/r/fruehstueck-sonderwuensche', '/r/leihartikel', '/r/lost', '/r/beschwerden'],
@@ -43,13 +48,3 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
   /** Shown at the bottom of the rail, only when the backup page is visible. */
   { id: 'backup', hrefs: ['/r/front-office/backup'] },
 ];
-
-/** The most specific nav href that matches the current path (`/r` only matches exactly). */
-export function matchNavHref(path: string, hrefs: string[]): string | null {
-  let best: string | null = null;
-  for (const href of hrefs) {
-    const hit = href === '/r' ? path === '/r' : path === href || path.startsWith(`${href}/`);
-    if (hit && (!best || href.length > best.length)) best = href;
-  }
-  return best;
-}
