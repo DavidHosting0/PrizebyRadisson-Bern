@@ -15,6 +15,7 @@ import {
   IconClipboard,
   IconDash,
   IconGuide,
+  IconKey,
   IconMonitor,
   IconEventRadar,
   IconPackage,
@@ -49,6 +50,7 @@ const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a/ai': IconPerformance,
   '/a/monitor-map': IconMonitor,
   '/a/event-radar': IconEventRadar,
+  '/a/data-keys': IconKey,
 };
 
 type AdminNavDef = {
@@ -112,6 +114,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: '/a/monitor-map', label: 'Monitor Map' },
           { href: '/a/event-radar', label: 'Event-Radar' },
         ],
+      },
+      {
+        id: 'data-keys',
+        label: 'Daten-Keys',
+        items: [{ href: '/a/data-keys', label: 'API-Schlüssel' }],
       },
     ];
 

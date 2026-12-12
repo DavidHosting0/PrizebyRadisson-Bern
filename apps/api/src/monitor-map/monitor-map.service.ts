@@ -72,11 +72,9 @@ export class MonitorMapService {
 
   async refreshAviation(): Promise<MonitorMapAircraft[]> {
     try {
-      this.aviationError = null;
       return await this.aviation.refresh();
-    } catch (e) {
-      this.aviationError = (e as Error).message;
-      throw e;
+    } finally {
+      this.aviationError = this.aviation.getLastError();
     }
   }
 

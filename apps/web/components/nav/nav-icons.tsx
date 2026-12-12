@@ -329,6 +329,15 @@ export function IconReviewAnalyzer({ className }: { className?: string }) {
   );
 }
 
+export function IconKey({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="7.5" cy="15.5" r="4.5" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M10.7 12.3 20 3M16.5 6.5l3 3M14 9l2.5 2.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export type NavIcon = ComponentType<{ className?: string }>;
 
 export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
