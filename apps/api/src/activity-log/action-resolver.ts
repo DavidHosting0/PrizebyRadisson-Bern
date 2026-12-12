@@ -126,6 +126,7 @@ const RULES: RouteRule[] = [
   { method: 'POST', pattern: /^\/arrival-check\/runs\/([^/]+)\/execute$/, action: 'arrival_check.run.execute', label: 'Arrival-Check ausgeführt', category: ActivityLogCategory.ARRIVAL_CHECK, resourceType: 'arrival_check_run', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/arrival-check\/runs\/([^/]+)\/retry-failed$/, action: 'arrival_check.run.retry_failed', label: 'Fehlgeschlagene Reservierungen wiederholt', category: ActivityLogCategory.ARRIVAL_CHECK, resourceType: 'arrival_check_run', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/arrival-check\/runs\/([^/]+)\/cancel$/, action: 'arrival_check.run.cancel', label: 'Arrival-Check abgebrochen', category: ActivityLogCategory.ARRIVAL_CHECK, resourceType: 'arrival_check_run', resourceIndex: 1 },
+  { method: 'POST', pattern: /^\/arrival-check\/manual-cases\/([^/]+)\/resolve$/, action: 'arrival_check.manual_case.resolve', label: 'Manueller Arrival-Check-Fall erledigt', category: ActivityLogCategory.ARRIVAL_CHECK, resourceType: 'arrival_check_run_item', resourceIndex: 1 },
 
   // Departures
   { method: 'POST', pattern: /^\/departures\/refresh$/, action: 'departures.refresh', label: 'Abreisen aktualisiert', category: ActivityLogCategory.RESERVATION },

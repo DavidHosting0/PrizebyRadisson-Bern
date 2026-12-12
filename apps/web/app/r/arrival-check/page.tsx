@@ -24,6 +24,7 @@ import {
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
+import { ArrivalCheckOpenManualCases } from '@/components/reception/ArrivalCheckOpenManualCases';
 
 export default function ArrivalCheckPage() {
   const tNav = useTranslations('nav');
@@ -219,6 +220,8 @@ export default function ArrivalCheckPage() {
               </Link>
             </div>
           )}
+
+          <ArrivalCheckOpenManualCases />
 
           <div className={`${APP_DARK_CARD} overflow-hidden`}>
             <div className="flex flex-wrap gap-1 border-b border-sidebar-border/60 bg-sidebar-hover/40 p-2">

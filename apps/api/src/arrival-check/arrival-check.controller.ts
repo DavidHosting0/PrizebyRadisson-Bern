@@ -86,4 +86,19 @@ export class ArrivalCheckController {
   cancelRun(@Param('id') id: string) {
     return this.arrivalCheck.cancelRun(id);
   }
+
+  /** Open manual cases for the start page (from all runs, also automatic ones). */
+  @Get('manual-cases')
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  listOpenManualCases(@Query('hotelId') hotelId?: string) {
+    return this.arrivalCheck.listOpenManualCases(hotelId);
+  }
+
+  /** "Erledigt": handled by hand in EMMA, the case disappears for everyone. */
+  @Post('manual-cases/:itemId/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  resolveManualCase(@Param('itemId') itemId: string, @CurrentUser() user: User) {
+    return this.arrivalCheck.resolveManualCase(itemId, user);
+  }
 }

@@ -719,6 +719,7 @@ model User {
   roleAssignments          UserRoleAssignment[]
   favurMap                 FavurUserMap[]
   arrivalCheckRuns         ArrivalCheckRun[]
+  arrivalCheckManualResolved ArrivalCheckRunItem[] @relation("ArrivalCheckManualResolvedBy")
   guidesCreated            Guide[] @relation("GuideCreatedBy")
   guidesUpdated            Guide[] @relation("GuideUpdatedBy")
   roomHousekeepingEvents   RoomHousekeepingEvent[]
@@ -1687,6 +1688,14 @@ model ArrivalCheckRunItem {
   categoryLabel String?
   statusMessage String?                @db.Text
   manualReason  String?                @db.Text
+  /**
+   * "Erledigt" on the Arrival Check start page: someone handled this manual case
+   * by hand in EMMA, so it is hidden for everyone. Only counts for the outcome it
+   * was set on: if a later check of this item ends manual again, the case is open again.
+   */
+  manualResolvedAt       DateTime?
+  manualResolvedByUserId String?
+  manualResolvedBy       User?     @relation("ArrivalCheckManualResolvedBy", fields: [manualResolvedByUserId], references: [id], onDelete: SetNull)
   movesPlanned  Int                    @default(0)
   movesDone     Int                    @default(0)
   paymentStatus String?
@@ -1709,6 +1718,8 @@ model ArrivalCheckRunItem {
 
   @@unique([runId, reservationId])
   @@index([runId])
+  @@index([hotelId, status])
+  @@index([hotelId, reservationId])
 }
 
 model MonitorMapFeedSource {
