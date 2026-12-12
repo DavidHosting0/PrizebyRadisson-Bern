@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CloseGlyph } from './FeedPanel';
 import type { MapItem } from './monitor-map-items';
-import { formatAgo, formatEventWhen, KindIcon, panelStyle } from './monitor-map-ui';
+import { formatAgo, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import { TransitBoard } from './TransitBoard';
 
 type Props = {
   dark: boolean;
@@ -36,6 +37,15 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
     if (e.distanceKm != null) facts.push([t('detail.distance'), t('detail.km', { km: nf.format(e.distanceKm) })]);
     const url = e.url ?? e.sources.find((src) => src.url)?.url ?? null;
     if (url) link = { href: url, label: t('detail.openSource') };
+  } else if (item.kind === 'disruption' && item.disruption) {
+    const d = item.disruption;
+    if (d.startsAt) facts.push([t('detail.since'), formatMoment(d.startsAt, now, locale)]);
+    if (d.endsAt) facts.push([t('detail.until'), formatMoment(d.endsAt, now, locale)]);
+    if (d.lines.length > 0) facts.push([t('detail.lines'), d.lines.join(', ')]);
+    const places = d.stopNames.length > 0 ? d.stopNames.slice(0, 4).join(', ') : item.locationLabel;
+    if (places) facts.push([t('detail.place'), places]);
+  } else if (item.kind === 'transit') {
+    // The departure board below says it all.
   } else if ((item.kind === 'aircraft' || item.kind === 'helicopter') && item.aircraft) {
     const a = item.aircraft;
     if (a.baroAltitude != null) facts.push([t('detail.altitude'), t('detail.metres', { m: nf.format(Math.round(a.baroAltitude)) })]);
@@ -50,7 +60,7 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
   return (
     <section className={clsx(s.panel, 'p-4', className)} aria-live="polite">
       <div className="flex items-start gap-3">
-        <KindIcon kind={item.kind} className="mt-0.5 h-7 w-7" />
+        <KindIcon kind={item.kind} status={item.status} className="mt-0.5 h-7 w-7" />
         <div className="min-w-0 flex-1">
           <p className={clsx('text-[11px] font-medium uppercase tracking-wide', s.muted)}>
             {item.kind === 'event' && item.event ? te(`category.${item.event.category}`) : t(`kind.${item.kind}`)}
@@ -78,9 +88,26 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
       )}
 
       {item.summary && item.summary !== item.title && (
-        <p className={clsx('mt-2 line-clamp-4 text-sm leading-relaxed', dark ? 'text-slate-300' : 'text-ink/80')}>
+        <p
+          className={clsx(
+            'mt-2 text-sm leading-relaxed',
+            item.kind === 'disruption' ? 'line-clamp-[8]' : 'line-clamp-4',
+            dark ? 'text-slate-300' : 'text-ink/80',
+          )}
+        >
           {item.summary}
         </p>
+      )}
+
+      {item.kind === 'transit' && item.stops && (
+        <>
+          <TransitBoard dark={dark} stops={item.stops} fetchedAt={item.time} now={now} />
+          {(item.disruptionsStatus === 'no-key' || item.disruptionsStatus === 'error') && (
+            <p className={clsx('mt-1 text-[11px]', s.muted)}>
+              {t(item.disruptionsStatus === 'no-key' ? 'transit.disruptionsNoKey' : 'transit.disruptionsError')}
+            </p>
+          )}
+        </>
       )}
 
       {facts.length > 0 && (

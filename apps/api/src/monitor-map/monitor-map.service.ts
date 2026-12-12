@@ -11,12 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AviationService } from './aviation.service';
 import { NewsIngestService } from './news-ingest.service';
 import { PoliceIngestService } from './police-ingest.service';
-
-const HOTEL = {
-  name: 'Prize by Radisson Bern City',
-  latitude: 46.9488,
-  longitude: 7.4401,
-};
+import { MONITOR_MAP_HOTEL as HOTEL } from './hotel';
 
 @Injectable()
 export class MonitorMapService {

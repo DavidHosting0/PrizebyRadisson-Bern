@@ -2071,13 +2071,20 @@
       "eventsMore": "+{count} weitere",
       "eventVisitors": "ca. {count, number} Besucher",
       "aviation": "Luftraum",
-      "aviationValue": "{planes, plural, one {# Flugzeug} other {# Flugzeuge}} · {helicopters, plural, one {# Helikopter} other {# Helikopter}}"
+      "aviationValue": "{planes, plural, one {# Flugzeug} other {# Flugzeuge}} · {helicopters, plural, one {# Helikopter} other {# Helikopter}}",
+      "transit": "ÖV beim Hotel",
+      "transitOk": "Alles pünktlich",
+      "transitDelays": "{count, plural, one {# Verspätung} other {# Verspätungen}}",
+      "transitCancelled": "{count, plural, one {# Ausfall} other {# Ausfälle}}",
+      "transitDisruptions": "{count, plural, one {# Störung im Raum Bern} other {# Störungen im Raum Bern}}",
+      "transitNoData": "Keine Fahrplandaten"
     },
     "views": {
       "label": "Ansicht",
       "all": "Lage",
       "safety": "Sicherheit",
-      "events": "Events"
+      "events": "Events",
+      "transit": "ÖV"
     },
     "range": {
       "label": "Zeitraum",
@@ -2093,7 +2100,8 @@
       "news": "Nachrichten",
       "events": "Events und Messen",
       "aviation": "Luftfahrt",
-      "dangerOnly": "Nur Gefahren"
+      "dangerOnly": "Nur Gefahren",
+      "transit": "ÖV und Störungen"
     },
     "feed": {
       "title": "Jetzt",
@@ -2102,14 +2110,18 @@
       "helicopters": "Helikopter",
       "empty": "Keine Einträge für diese Auswahl.",
       "noPosition": "ohne Ort",
-      "live": "live"
+      "live": "live",
+      "transit": "ÖV",
+      "since": "seit {time}"
     },
     "kind": {
       "police": "Polizei",
       "news": "Nachricht",
       "event": "Event",
       "aircraft": "Flugzeug",
-      "helicopter": "Helikopter"
+      "helicopter": "Helikopter",
+      "transit": "ÖV",
+      "disruption": "ÖV-Störung"
     },
     "dangerType": {
       "demo": "Demo",
@@ -2139,11 +2151,35 @@
       "origin": "Herkunft",
       "openArticle": "Artikel öffnen",
       "openReport": "Meldung öffnen",
-      "openSource": "Zur Quelle"
+      "openSource": "Zur Quelle",
+      "since": "Seit",
+      "until": "Voraussichtlich bis",
+      "lines": "Linien"
     },
     "controls": {
       "hotel": "Zum Hotel",
       "list": "Liste"
+    },
+    "transit": {
+      "hubTitle": "Abfahrten beim Hotel",
+      "tabs": {
+        "train": "Zug",
+        "tram": "Tram",
+        "bus": "Bus"
+      },
+      "platform": "Gl. {platform}",
+      "cancelled": "fällt aus",
+      "occupancy": {
+        "1": "Wenig besetzt",
+        "2": "Mittel besetzt",
+        "3": "Stark besetzt"
+      },
+      "distance": "{m} m",
+      "noDepartures": "Keine Abfahrten in nächster Zeit.",
+      "stopError": "Fahrplan gerade nicht erreichbar.",
+      "source": "Stand {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Störungsmeldungen sind noch nicht eingerichtet.",
+      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar."
     }
   }
 }

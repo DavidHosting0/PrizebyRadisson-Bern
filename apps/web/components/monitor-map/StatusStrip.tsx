@@ -12,14 +12,33 @@ type Props = {
   showEvents: boolean;
   onPickSafety: (top: MapItem | null) => void;
   onPickEvents: (top: MapItem | null) => void;
+  onPickTransit: () => void;
   className?: string;
 };
 
 /** One quiet row on top of the map: what is going on right now, at a glance. */
-export function StatusStrip({ dark, summary, showEvents, onPickSafety, onPickEvents, className }: Props) {
+export function StatusStrip({
+  dark,
+  summary,
+  showEvents,
+  onPickSafety,
+  onPickEvents,
+  onPickTransit,
+  className,
+}: Props) {
   const t = useTranslations('monitorMap.status');
   const te = useTranslations('eventRadar');
-  const { safety, eventsToday, aviation } = summary;
+  const { safety, eventsToday, aviation, transit } = summary;
+
+  const transitProblems = [
+    transit.delayed > 0 ? t('transitDelays', { count: transit.delayed }) : null,
+    transit.cancelled > 0 ? t('transitCancelled', { count: transit.cancelled }) : null,
+  ].filter(Boolean);
+  const transitValue = !transit.available
+    ? t('transitNoData')
+    : transitProblems.length > 0
+      ? transitProblems.join(' · ')
+      : t('transitOk');
 
   const eventTop = eventsToday.top?.event;
   const eventValue = eventTop
@@ -55,6 +74,19 @@ export function StatusStrip({ dark, summary, showEvents, onPickSafety, onPickEve
           }
         />
       )}
+      <Tile
+        dark={dark}
+        onClick={onPickTransit}
+        label={t('transit')}
+        icon={<KindIcon kind="transit" status={transit.status} className="h-5 w-5" />}
+        alert={transit.status === 'disrupted' || transit.topDisruption?.rank === 3}
+        value={transitValue}
+        detail={
+          transit.disruptions > 0
+            ? t('transitDisruptions', { count: transit.disruptions })
+            : undefined
+        }
+      />
       <Tile
         dark={dark}
         label={t('aviation')}

@@ -24,9 +24,11 @@ type KeyDef = {
   id: DataKeyId;
   label: string;
   what: string;
-  /** Phase of the Monitor Map plan that starts using the key; null = used right away. */
-  phase: string | null;
+  /** When the Monitor Map uses the key, shown after the description. */
+  usage: string;
 };
+
+type TestDef = { target: DataKeyTestTarget; label: string; needs: DataKeyId[] };
 
 type ProviderDef = {
   id: string;
@@ -36,7 +38,7 @@ type ProviderDef = {
   link: { href: string; label: string };
   warning?: string;
   keys: KeyDef[];
-  test: { target: DataKeyTestTarget; label: string; needs: DataKeyId[] };
+  tests: TestDef[];
 };
 
 const PROVIDERS: ProviderDef[] = [
@@ -51,21 +53,34 @@ const PROVIDERS: ProviderDef[] = [
       'Schlüssel im Portal nicht widerrufen: Für dieselbe API lässt sich danach kein neuer Schlüssel selbst erstellen.',
     keys: [
       {
+        id: 'otdSiriSx',
+        label: 'SIRI-SX (Unplanned)',
+        what: 'Störungsmeldungen im ÖV rund um Bern',
+        usage: 'wird sofort genutzt',
+      },
+      {
         id: 'otdGtfsRt',
         label: 'GTFS-RT',
-        what: 'Echtzeit-Fahrplan: Verspätungen und Ausfälle, Grundlage für Fahrzeugpositionen',
-        phase: 'Phase 2',
+        what: 'Echtzeit-Fahrplan, Grundlage für die Fahrzeugpositionen',
+        usage: 'wird ab Phase 3 genutzt',
       },
-      { id: 'otdSiriSx', label: 'SIRI-SX (Unplanned)', what: 'Störungsmeldungen im ÖV', phase: 'Phase 2' },
-      { id: 'otdOjp', label: 'OJP 2.0', what: 'Abfahrten ab Bern HB und den Haltestellen beim Hotel', phase: 'Phase 2' },
       {
         id: 'otdTraffic',
         label: 'Verkehrsdaten ASTRA',
         what: 'Verkehrszähler und Verkehrsmeldungen der Autobahnen',
-        phase: 'Phase 4',
+        usage: 'wird ab Phase 4 genutzt',
+      },
+      {
+        id: 'otdOjp',
+        label: 'OJP 2.0',
+        what: 'Reserve für Abfahrten; die Abfahrtstafel kommt im Moment ohne Schlüssel aus',
+        usage: 'nicht nötig',
       },
     ],
-    test: { target: 'otdGtfsRt', label: 'GTFS-RT prüfen', needs: ['otdGtfsRt'] },
+    tests: [
+      { target: 'otdSiriSx', label: 'SIRI-SX prüfen', needs: ['otdSiriSx'] },
+      { target: 'otdGtfsRt', label: 'GTFS-RT prüfen', needs: ['otdGtfsRt'] },
+    ],
   },
   {
     id: 'opensky',
@@ -75,10 +90,15 @@ const PROVIDERS: ProviderDef[] = [
       'Gratis-Konto anlegen und unter «Account» einen API-Client erstellen. Client-ID und Client-Secret hier einfügen.',
     link: { href: 'https://opensky-network.org/my-opensky/account', label: 'OpenSky-Konto öffnen' },
     keys: [
-      { id: 'openskyClientId', label: 'Client-ID', what: 'Name des API-Clients', phase: null },
-      { id: 'openskyClientSecret', label: 'Client-Secret', what: 'Geheimer Teil des API-Clients', phase: null },
+      { id: 'openskyClientId', label: 'Client-ID', what: 'Name des API-Clients', usage: 'wird sofort genutzt' },
+      {
+        id: 'openskyClientSecret',
+        label: 'Client-Secret',
+        what: 'Geheimer Teil des API-Clients',
+        usage: 'wird sofort genutzt',
+      },
     ],
-    test: { target: 'opensky', label: 'Anmeldung prüfen', needs: ['openskyClientId', 'openskyClientSecret'] },
+    tests: [{ target: 'opensky', label: 'Anmeldung prüfen', needs: ['openskyClientId', 'openskyClientSecret'] }],
   },
 ];
 
@@ -165,12 +185,15 @@ function ProviderCard({
     onSuccess: ({ meta }) => queryClient.setQueryData(QUERY_KEY, meta),
   });
 
-  const canTest = provider.test.needs.every((id) => byId.get(id)?.isSet);
-  const lastTest: DataKeyTestResult | null =
-    testMut.data?.result ?? byId.get(provider.test.needs[0])?.lastTest ?? null;
+  const canRun = (test: TestDef) => test.needs.every((id) => byId.get(id)?.isSet);
+  // The server stores each result on the tested keys and returns the new meta.
+  const results = provider.tests
+    .filter(canRun)
+    .map((test) => ({ test, result: byId.get(test.needs[0])?.lastTest ?? null }))
+    .filter((r): r is { test: TestDef; result: DataKeyTestResult } => r.result != null);
 
   const openSkyTest = byId.get('openskyClientId')?.lastTest ?? null;
-  const openSkyNote = !canTest
+  const openSkyNote = !canRun(provider.tests[0])
     ? 'Ohne Konto holt die Monitor Map Flugdaten nur alle 5 Minuten, damit das Gratis-Kontingent den ganzen Tag reicht.'
     : openSkyTest?.ok === true
       ? 'Aktiv: Die Monitor Map holt Flugdaten alle 30 Sekunden mit diesem Konto.'
@@ -236,14 +259,17 @@ function ProviderCard({
           >
             {saveMut.isPending ? 'Speichert…' : 'Speichern'}
           </button>
-          <button
-            type="button"
-            disabled={!canTest || testMut.isPending || saveMut.isPending}
-            onClick={() => testMut.mutate(provider.test.target)}
-            className="rounded-btn border border-sidebar-border px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-action hover:text-white disabled:opacity-40"
-          >
-            {testMut.isPending ? 'Prüft…' : provider.test.label}
-          </button>
+          {provider.tests.map((test) => (
+            <button
+              key={test.target}
+              type="button"
+              disabled={!canRun(test) || testMut.isPending || saveMut.isPending}
+              onClick={() => testMut.mutate(test.target)}
+              className="rounded-btn border border-sidebar-border px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-action hover:text-white disabled:opacity-40"
+            >
+              {testMut.isPending && testMut.variables === test.target ? 'Prüft…' : test.label}
+            </button>
+          ))}
           {saveMut.isSuccess && !saveMut.isPending && !dirty && (
             <span className="text-sm text-emerald-400">Gespeichert.</span>
           )}
@@ -255,20 +281,19 @@ function ProviderCard({
           )}
         </div>
 
-        {lastTest && canTest && (
+        {results.map(({ test, result }) => (
           <p
-            className={clsx(
-              'flex items-start gap-2 text-sm',
-              lastTest.ok ? 'text-emerald-300' : 'text-rose-300',
-            )}
+            key={test.target}
+            className={clsx('flex items-start gap-2 text-sm', result.ok ? 'text-emerald-300' : 'text-rose-300')}
           >
-            <span aria-hidden>{lastTest.ok ? '✓' : '✕'}</span>
+            <span aria-hidden>{result.ok ? '✓' : '✕'}</span>
             <span>
-              {lastTest.message}
-              <span className="ml-2 text-xs text-sidebar-muted">geprüft {formatWhen(lastTest.at)}</span>
+              {provider.tests.length > 1 && <span className="font-medium">{test.label.replace(/ prüfen$/, '')}: </span>}
+              {result.message}
+              <span className="ml-2 text-xs text-sidebar-muted">geprüft {formatWhen(result.at)}</span>
             </span>
           </p>
-        )}
+        ))}
       </form>
     </section>
   );
@@ -307,8 +332,7 @@ function KeyRow({
         </span>
       </div>
       <p className="mt-0.5 text-xs text-sidebar-muted">
-        {def.what}
-        {def.phase ? ` · wird ab ${def.phase} genutzt` : ' · wird sofort genutzt'}
+        {def.what} · {def.usage}
         {isSet && meta?.updatedAt ? ` · gespeichert ${formatWhen(meta.updatedAt)}` : ''}
       </p>
       <div className="mt-2 flex gap-2">

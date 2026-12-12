@@ -11,6 +11,8 @@ import {
   OpenSkyAuthService,
   requestOpenSkyToken,
 } from './opensky-auth.service';
+import { WATCHED_STOPS } from '../monitor-map/transit/stationboard';
+import { fetchSiriSxUnplanned, isNearBern, parseSiriSx } from '../monitor-map/transit/siri-sx';
 
 const GTFS_RT_URL = 'https://api.opentransportdata.swiss/la/gtfs-rt';
 
@@ -24,7 +26,11 @@ export class DataKeyTesterService {
 
   async test(target: DataKeyTestTarget): Promise<{ result: DataKeyTestResult; meta: DataKeysMeta }> {
     const { ids, result } =
-      target === 'opensky' ? await this.testOpenSky() : await this.testGtfsRt();
+      target === 'opensky'
+        ? await this.testOpenSky()
+        : target === 'otdSiriSx'
+          ? await this.testSiriSx()
+          : await this.testGtfsRt();
     const meta = await this.settings.recordDataKeyTest(ids, result);
     return { result, meta };
   }
@@ -72,6 +78,38 @@ export class DataKeyTesterService {
       return { ids, result: this.fail(`Unerwartete Antwort von opentransportdata.swiss (HTTP ${res.status}).`) };
     } catch (e) {
       return { ids, result: this.fail(`Keine Verbindung: ${(e as Error).message}`) };
+    }
+  }
+
+  /** Checks the key and that the parser understands the live feed. */
+  private async testSiriSx(): Promise<{ ids: DataKeyId[]; result: DataKeyTestResult }> {
+    const ids: DataKeyId[] = ['otdSiriSx'];
+    const key = await this.settings.getDataKey('otdSiriSx');
+    if (!key) return { ids, result: this.fail('Kein Schlüssel gespeichert.') };
+    try {
+      const xml = await fetchSiriSxUnplanned(key, OUTBOUND_USER_AGENT);
+      const situations = parseSiriSx(xml);
+      const watched = new Set(WATCHED_STOPS.map((s) => s.id));
+      const near = situations.filter((s) => isNearBern(s, watched)).length;
+      if (situations.length === 0 && !/PtSituationElement/.test(xml)) {
+        return { ids, result: this.pass('Schlüssel funktioniert. Im Moment meldet SIRI-SX keine Störungen.') };
+      }
+      if (situations.length === 0) {
+        return {
+          ids,
+          result: this.fail(
+            'Schlüssel funktioniert, aber keine Meldung liess sich lesen. Falls das so bleibt, bitte melden.',
+          ),
+        };
+      }
+      return {
+        ids,
+        result: this.pass(
+          `Schlüssel funktioniert: ${situations.length} aktuelle Störungen in der Schweiz, ${near} davon im Raum Bern.`,
+        ),
+      };
+    } catch (e) {
+      return { ids, result: this.fail((e as Error).message) };
     }
   }
 

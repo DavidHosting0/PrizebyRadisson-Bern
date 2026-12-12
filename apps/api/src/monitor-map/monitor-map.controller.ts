@@ -13,15 +13,26 @@ import { RequirePermissions } from '../common/decorators/require-permissions.dec
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { MonitorMapService } from './monitor-map.service';
+import { TransitService } from './transit/transit.service';
 
 @Controller('monitor-map')
 export class MonitorMapController {
-  constructor(private readonly monitorMap: MonitorMapService) {}
+  constructor(
+    private readonly monitorMap: MonitorMapService,
+    private readonly transit: TransitService,
+  ) {}
 
   @Get('snapshot')
   @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
   snapshot() {
     return this.monitorMap.getSnapshot();
+  }
+
+  /** Departures around the hotel and public transport disruptions near Bern. */
+  @Get('transit')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  transitStatus() {
+    return this.transit.getTransit();
   }
 
   @Get('admin/status')

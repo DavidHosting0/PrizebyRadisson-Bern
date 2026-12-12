@@ -16,9 +16,20 @@ export const KIND_COLORS = {
   aircraft: '#8C9AAE',
   helicopter: '#E0A458',
   hotel: '#F1F5F9',
+  /** Departures around the hotel; the pin takes the colour of TRANSIT_STATUS_COLORS. */
+  transit: '#5FB58A',
+  disruption: '#E07B4F',
 } as const;
 
-export type Glyph = 'shield' | 'lines' | 'star' | 'house';
+/** On time, some delays, cancellations or long delays, no data. */
+export const TRANSIT_STATUS_COLORS = {
+  ok: '#5FB58A',
+  delays: '#E0A458',
+  disrupted: '#D46A6A',
+  unknown: '#8C9AAE',
+} as const;
+
+export type Glyph = 'shield' | 'lines' | 'star' | 'house' | 'tram' | 'alert';
 
 /** 24 × 24 outline paths, drawn with a round 2px stroke. */
 export const GLYPH_PATHS: Record<Glyph, string[]> = {
@@ -26,6 +37,8 @@ export const GLYPH_PATHS: Record<Glyph, string[]> = {
   lines: ['M7.5 8h9', 'M7.5 12h9', 'M7.5 16h5.5'],
   star: ['M12 4.8l2.2 4.5 4.9.7-3.6 3.4.9 4.9L12 16l-4.4 2.3.9-4.9L4.9 10l4.9-.7z'],
   house: ['M5.5 11.2L12 5.5l6.5 5.7', 'M7.5 9.8v8.7h9V9.8', 'M10.5 18.5v-4h3v4'],
+  tram: ['M8.5 4.5h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z', 'M6.5 11h11', 'M9.5 19.5l1-3', 'M14.5 19.5l-1-3'],
+  alert: ['M12 6.5v7', 'M12 17.5v.01'],
 };
 
 /** Plane seen from above, nose to the north, filled. */
@@ -117,6 +130,11 @@ export const ICON = {
   aircraft: 'mm-aircraft',
   helicopter: 'mm-helicopter',
   hotel: 'mm-hotel',
+  transitOk: 'mm-transit-ok',
+  transitDelays: 'mm-transit-delays',
+  transitDisrupted: 'mm-transit-disrupted',
+  transitUnknown: 'mm-transit-unknown',
+  disruption: 'mm-disruption',
 } as const;
 
 export function addMapIcons(map: MapLibreMap, tone: MapTone) {
@@ -129,6 +147,11 @@ export function addMapIcons(map: MapLibreMap, tone: MapTone) {
     [ICON.hotel, drawPin(tone === 'dark' ? KIND_COLORS.hotel : '#1E293B', ring, 'house', tone === 'dark' ? '#1A2332' : '#FFFFFF')],
     [ICON.aircraft, drawPlane(KIND_COLORS.aircraft, ring)],
     [ICON.helicopter, drawHelicopter(KIND_COLORS.helicopter, ring)],
+    [ICON.transitOk, drawPin(TRANSIT_STATUS_COLORS.ok, ring, 'tram', glyph)],
+    [ICON.transitDelays, drawPin(TRANSIT_STATUS_COLORS.delays, ring, 'tram', glyph)],
+    [ICON.transitDisrupted, drawPin(TRANSIT_STATUS_COLORS.disrupted, ring, 'tram', glyph)],
+    [ICON.transitUnknown, drawPin(TRANSIT_STATUS_COLORS.unknown, ring, 'tram', glyph)],
+    [ICON.disruption, drawPin(KIND_COLORS.disruption, ring, 'alert', glyph)],
   ];
   for (const [id, data] of images) {
     if (!map.hasImage(id)) map.addImage(id, data, { pixelRatio: RATIO });

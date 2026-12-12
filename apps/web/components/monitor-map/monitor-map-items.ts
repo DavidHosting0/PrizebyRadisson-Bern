@@ -6,15 +6,21 @@ import {
   type MonitorMapAircraft,
   type MonitorMapNewsMarker,
   type MonitorMapPoliceMarker,
+  type MonitorMapTransit,
+  type TransitDisruption,
+  type TransitDisruptionsStatus,
+  type TransitStop,
+  type TransitStopStatus,
 } from '@housekeeping/shared';
 import { ICON } from './map-icons';
 
 /**
- * Everything the Monitor Map shows, in one shape: police reports, news, events and aircraft.
+ * Everything the Monitor Map shows, in one shape: police reports, news, events, aircraft and
+ * public transport (departures at the hotel, disruptions).
  * The map, the list and the status row all read these items.
  */
 
-export type MapItemKind = 'police' | 'news' | 'event' | 'aircraft' | 'helicopter';
+export type MapItemKind = 'police' | 'news' | 'event' | 'aircraft' | 'helicopter' | 'transit' | 'disruption';
 
 export type MapItem = {
   id: string;
@@ -35,18 +41,24 @@ export type MapItem = {
   dangerTypes: string[];
   event?: EventRadarEventDto;
   aircraft?: MonitorMapAircraft;
+  /** Departures at the stops around the hotel (kind 'transit'). */
+  stops?: TransitStop[];
+  status?: TransitStopStatus;
+  disruptionsStatus?: TransitDisruptionsStatus;
+  disruption?: TransitDisruption;
 };
 
-export type LayerKey = 'police' | 'news' | 'events' | 'aviation';
+export type LayerKey = 'police' | 'news' | 'events' | 'aviation' | 'transit';
 export type LayerState = Record<LayerKey, boolean>;
-export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'aviation'];
+export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'transit', 'aviation'];
 
-export type ViewKey = 'all' | 'safety' | 'events';
-export const VIEW_KEYS: ViewKey[] = ['all', 'safety', 'events'];
+export type ViewKey = 'all' | 'safety' | 'events' | 'transit';
+export const VIEW_KEYS: ViewKey[] = ['all', 'safety', 'events', 'transit'];
 export const VIEW_LAYERS: Record<ViewKey, LayerState> = {
-  all: { police: true, news: true, events: true, aviation: true },
-  safety: { police: true, news: true, events: false, aviation: true },
-  events: { police: false, news: false, events: true, aviation: false },
+  all: { police: true, news: true, events: true, aviation: true, transit: true },
+  safety: { police: true, news: true, events: false, aviation: true, transit: false },
+  events: { police: false, news: false, events: true, aviation: false, transit: false },
+  transit: { police: false, news: false, events: false, aviation: false, transit: true },
 };
 
 export function viewOf(layers: LayerState): ViewKey | null {
@@ -142,6 +154,63 @@ export function aircraftItem(a: MonitorMapAircraft): MapItem {
   };
 }
 
+export const TRANSIT_HUB_ID = 'transit:hub';
+
+const STATUS_ORDER: TransitStopStatus[] = ['unknown', 'ok', 'delays', 'disrupted'];
+
+/** The worst state of the stops that answered; 'unknown' only when none did. */
+export function worstStatus(stops: TransitStop[]): TransitStopStatus {
+  let worst: TransitStopStatus = 'unknown';
+  for (const s of stops) {
+    if (STATUS_ORDER.indexOf(s.status) > STATUS_ORDER.indexOf(worst)) worst = s.status;
+  }
+  return worst;
+}
+
+/** One marker for all stops at the hotel; they are less than 250 m apart. */
+export function transitHubItem(transit: MonitorMapTransit, title: string): MapItem | null {
+  const anchor = transit.stops[0];
+  if (!anchor) return null;
+  const status = worstStatus(transit.stops);
+  return {
+    id: TRANSIT_HUB_ID,
+    kind: 'transit',
+    title,
+    summary: null,
+    time: transit.departuresFetchedAt,
+    endsAt: null,
+    latitude: anchor.latitude,
+    longitude: anchor.longitude,
+    locationLabel: anchor.name,
+    url: null,
+    rank: status === 'disrupted' ? 3 : 2,
+    pulse: false,
+    dangerTypes: [],
+    stops: transit.stops,
+    status,
+    disruptionsStatus: transit.disruptionsStatus,
+  };
+}
+
+export function disruptionItem(d: TransitDisruption): MapItem {
+  return {
+    id: `disruption:${d.id}`,
+    kind: 'disruption',
+    title: d.title,
+    summary: d.description,
+    time: d.startsAt,
+    endsAt: d.endsAt,
+    latitude: d.latitude,
+    longitude: d.longitude,
+    locationLabel: d.locationLabel,
+    url: null,
+    rank: d.severity === 'major' ? 3 : 2,
+    pulse: false,
+    dangerTypes: [],
+    disruption: d,
+  };
+}
+
 /** Nominatim labels are long ("Bundesplatz, Altstadt, Bern, …, Schweiz"): keep the first two parts. */
 function shortPlace(label: string | null): string | null {
   if (!label) return null;
@@ -181,15 +250,23 @@ export type MapData = {
   police: MonitorMapPoliceMarker[];
   aviation: MonitorMapAircraft[];
   events: EventRadarEventDto[];
+  transit: MonitorMapTransit | null;
 };
 
 export type VisibleItems = {
   reports: MapItem[];
   events: MapItem[];
   aircraft: MapItem[];
+  transitHub: MapItem | null;
+  disruptions: MapItem[];
 };
 
-export function visibleItems(data: MapData, filters: MapFilters, now: number): VisibleItems {
+export function visibleItems(
+  data: MapData,
+  filters: MapFilters,
+  now: number,
+  transitTitle = 'ÖV',
+): VisibleItems {
   const { layers, range, dangerOnly } = filters;
   const reports: MapItem[] = [];
   if (layers.police) {
@@ -215,7 +292,9 @@ export function visibleItems(data: MapData, filters: MapFilters, now: number): V
     : [];
 
   const aircraft = layers.aviation ? data.aviation.map(aircraftItem) : [];
-  return { reports, events, aircraft };
+  const transitHub = layers.transit && data.transit ? transitHubItem(data.transit, transitTitle) : null;
+  const disruptions = layers.transit && data.transit ? data.transit.disruptions.map(disruptionItem) : [];
+  return { reports, events, aircraft, transitHub, disruptions };
 }
 
 /** Running events first, then by start; bigger first on the same start. */
@@ -229,6 +308,14 @@ export type MapSummary = {
   safety: { count: number; top: MapItem | null; urgent: boolean };
   eventsToday: { count: number; top: MapItem | null };
   aviation: { planes: number; helicopters: number };
+  transit: {
+    available: boolean;
+    status: TransitStopStatus;
+    delayed: number;
+    cancelled: number;
+    disruptions: number;
+    topDisruption: MapItem | null;
+  };
 };
 
 /** Status row: independent of the layer switches, so it always tells the whole story. */
@@ -254,10 +341,20 @@ export function summarize(data: MapData, now: number): MapSummary {
     );
 
   const helicopters = data.aviation.filter((a) => a.kind === 'helicopter').length;
+  const stops = data.transit?.stops ?? [];
+  const disruptions = (data.transit?.disruptions ?? []).map(disruptionItem).sort((a, b) => b.rank - a.rank);
   return {
     safety: { count: safety.length, top: safety[0] ?? null, urgent: safety.some((i) => i.rank >= 3) },
     eventsToday: { count: today.length, top: today[0] ?? null },
     aviation: { planes: data.aviation.length - helicopters, helicopters },
+    transit: {
+      available: stops.length > 0,
+      status: worstStatus(stops),
+      delayed: stops.reduce((n, s) => n + s.delayedCount, 0),
+      cancelled: stops.reduce((n, s) => n + s.cancelledCount, 0),
+      disruptions: disruptions.length,
+      topDisruption: disruptions[0] ?? null,
+    },
   };
 }
 
@@ -279,7 +376,20 @@ const ICON_BY_KIND: Record<MapItemKind, string> = {
   event: ICON.event,
   aircraft: ICON.aircraft,
   helicopter: ICON.helicopter,
+  transit: ICON.transitOk,
+  disruption: ICON.disruption,
 };
+
+const TRANSIT_ICON: Record<TransitStopStatus, string> = {
+  ok: ICON.transitOk,
+  delays: ICON.transitDelays,
+  disrupted: ICON.transitDisrupted,
+  unknown: ICON.transitUnknown,
+};
+
+function iconFor(item: MapItem): string {
+  return item.kind === 'transit' ? TRANSIT_ICON[item.status ?? 'unknown'] : ICON_BY_KIND[item.kind];
+}
 
 function shortLabel(title: string): string {
   return title.length > 30 ? `${title.slice(0, 28).trimEnd()}…` : title;
@@ -295,7 +405,7 @@ export function toFeatureCollection(items: MapItem[]): FeatureCollection<Point, 
       properties: {
         id: item.id,
         kind: item.kind,
-        icon: ICON_BY_KIND[item.kind],
+        icon: iconFor(item),
         rank: item.rank,
         pulse: item.pulse,
         label: item.kind === 'event' ? shortLabel(item.title) : '',

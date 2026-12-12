@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePermission } from '@/lib/auth-context';
 import { useMonitorMapSnapshot } from '@/lib/hooks/useMonitorMapSnapshot';
+import { useMonitorMapTransit } from '@/lib/hooks/useMonitorMapTransit';
 import { useEventRadarEvents } from '@/lib/hooks/useEventRadar';
 import { addDays, toDateKey } from '@/components/event-radar/event-radar-dates';
 import { AppPageChrome } from '@/components/nav/AppPageChrome';
@@ -17,6 +18,7 @@ import { LayerPanel } from './LayerPanel';
 import { StatusStrip } from './StatusStrip';
 import {
   summarize,
+  TRANSIT_HUB_ID,
   viewOf,
   visibleItems,
   VIEW_LAYERS,
@@ -75,6 +77,8 @@ export function MonitorMapView({
   const fromKey = toDateKey(today);
   const toKey = toDateKey(addDays(today, 6));
   const eventsQuery = useEventRadarEvents(fromKey, toKey, canSeeEvents);
+  // Always loaded: the status row shows public transport whatever layers are on.
+  const transitQuery = useMonitorMapTransit();
 
   const [layers, setLayers] = useState<LayerState>(VIEW_LAYERS.all);
   const [range, setRange] = useState<RangeKey>('days3');
@@ -90,7 +94,7 @@ export function MonitorMapView({
   }, []);
 
   const available: LayerState = useMemo(
-    () => ({ police: true, news: true, events: canSeeEvents, aviation: true }),
+    () => ({ police: true, news: true, events: canSeeEvents, aviation: true, transit: true }),
     [canSeeEvents],
   );
   const effectiveLayers: LayerState = useMemo(
@@ -106,37 +110,48 @@ export function MonitorMapView({
             police: data.police,
             aviation: data.aviation,
             events: canSeeEvents ? (eventsQuery.data?.events ?? []) : [],
+            transit: transitQuery.data ?? null,
           }
         : null,
-    [data, eventsQuery.data, canSeeEvents],
+    [data, eventsQuery.data, canSeeEvents, transitQuery.data],
   );
 
+  const hubTitle = t('transit.hubTitle');
   const visible = useMemo(
-    () => (mapData ? visibleItems(mapData, { layers: effectiveLayers, range, dangerOnly }, now) : null),
-    [mapData, effectiveLayers, range, dangerOnly, now],
+    () => (mapData ? visibleItems(mapData, { layers: effectiveLayers, range, dangerOnly }, now, hubTitle) : null),
+    [mapData, effectiveLayers, range, dangerOnly, now, hubTitle],
   );
   const summary = useMemo(() => (mapData ? summarize(mapData, now) : null), [mapData, now]);
 
-  const markers = useMemo(() => (visible ? [...visible.reports, ...visible.events] : []), [visible]);
+  const markers = useMemo(
+    () => (visible ? [...visible.reports, ...visible.events, ...visible.disruptions] : []),
+    [visible],
+  );
   const aircraft = visible?.aircraft ?? [];
+  const transitHub = visible?.transitHub ?? null;
   const helicopters = useMemo(() => aircraft.filter((a) => a.kind === 'helicopter'), [aircraft]);
+  const transitList = useMemo(
+    () => (visible ? [...(visible.transitHub ? [visible.transitHub] : []), ...visible.disruptions] : []),
+    [visible],
+  );
 
   const counts: Record<LayerKey, number> = useMemo(() => {
-    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0 };
+    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0, transit: 0 };
     const all = visibleItems(mapData, { layers: VIEW_LAYERS.all, range, dangerOnly }, now);
     return {
       police: all.reports.filter((r) => r.kind === 'police').length,
       news: all.reports.filter((r) => r.kind === 'news').length,
       events: all.events.length,
       aviation: all.aircraft.length,
+      transit: all.disruptions.length,
     };
   }, [mapData, range, dangerOnly, now]);
 
   const byId = useMemo(() => {
     const m = new Map<string, MapItem>();
-    for (const item of [...markers, ...aircraft]) m.set(item.id, item);
+    for (const item of [...markers, ...aircraft, ...transitList]) m.set(item.id, item);
     return m;
-  }, [markers, aircraft]);
+  }, [markers, aircraft, transitList]);
   const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
 
   const flyTo = useCallback((longitude: number, latitude: number, zoom?: number) => {
@@ -167,6 +182,13 @@ export function MonitorMapView({
     [applyView, flyTo],
   );
 
+  // The transit tile opens the ÖV view with the departure board at the hotel.
+  const pickTransit = useCallback(() => {
+    applyView('transit');
+    setSelectedId(TRANSIT_HUB_ID);
+    if (data) flyTo(data.hotel.longitude, data.hotel.latitude, 14);
+  }, [applyView, flyTo, data]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectedId(null);
@@ -175,9 +197,11 @@ export function MonitorMapView({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // On large screens the detail card takes the place of the layer panel, as in other map apps.
+  const cardOnLeft = isLarge && selected != null;
   const padding: MapPadding = useMemo(
-    () => ({ top: 72, right: 0, bottom: 0, left: isLarge && layersOpen ? 284 : 0 }),
-    [isLarge, layersOpen],
+    () => ({ top: 72, right: 0, bottom: 0, left: cardOnLeft ? 376 : isLarge && layersOpen ? 284 : 0 }),
+    [isLarge, layersOpen, cardOnLeft],
   );
 
   const updated = dataUpdatedAt ? formatClock(new Date(dataUpdatedAt).toISOString(), locale) : null;
@@ -207,6 +231,7 @@ export function MonitorMapView({
             tone={tone}
             markers={markers}
             aircraft={aircraft}
+            transitHub={transitHub}
             hotel={data.hotel}
             selectedId={selectedId}
             onSelect={setSelectedId}
@@ -220,26 +245,29 @@ export function MonitorMapView({
             showEvents={canSeeEvents}
             onPickSafety={(top) => pickFromStatus('safety', top)}
             onPickEvents={(top) => pickFromStatus('events', top)}
+            onPickTransit={pickTransit}
             className="absolute left-3 right-3 top-3"
           />
 
-          <LayerPanel
-            dark={dark}
-            open={layersOpen}
-            onOpenChange={setLayersOpen}
-            view={viewOf(effectiveLayers)}
-            onView={applyView}
-            range={range}
-            onRange={setRange}
-            layers={effectiveLayers}
-            available={available}
-            onToggle={toggleLayer}
-            dangerOnly={dangerOnly}
-            onDangerOnly={setDangerOnly}
-            counts={counts}
-            onHotel={() => flyTo(data.hotel.longitude, data.hotel.latitude, 14)}
-            className="absolute left-3 top-[84px] max-h-[calc(100%-96px)] overflow-y-auto"
-          />
+          {!cardOnLeft && (
+            <LayerPanel
+              dark={dark}
+              open={layersOpen}
+              onOpenChange={setLayersOpen}
+              view={viewOf(effectiveLayers)}
+              onView={applyView}
+              range={range}
+              onRange={setRange}
+              layers={effectiveLayers}
+              available={available}
+              onToggle={toggleLayer}
+              dangerOnly={dangerOnly}
+              onDangerOnly={setDangerOnly}
+              counts={counts}
+              onHotel={() => flyTo(data.hotel.longitude, data.hotel.latitude, 14)}
+              className="absolute left-3 top-[84px] max-h-[calc(100%-96px)] overflow-y-auto"
+            />
+          )}
 
           {selected && (
             <DetailCard
@@ -247,7 +275,7 @@ export function MonitorMapView({
               item={selected}
               now={now}
               onClose={() => setSelectedId(null)}
-              className="absolute inset-x-2 bottom-2 z-[2] sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px]"
+              className="absolute inset-x-2 bottom-2 z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[84px] lg:max-h-[calc(100%-96px)]"
             />
           )}
 
@@ -264,7 +292,7 @@ export function MonitorMapView({
             >
               {t('controls.list')}
               <span className={dark ? 'text-sidebar-muted' : 'text-ink-muted'}>
-                {visible.reports.length + visible.events.length + helicopters.length}
+                {visible.reports.length + visible.events.length + transitList.length + helicopters.length}
               </span>
             </button>
           )}
@@ -274,6 +302,7 @@ export function MonitorMapView({
           dark={dark}
           reports={visible.reports}
           events={visible.events}
+          transit={transitList}
           helicopters={helicopters}
           selectedId={selectedId}
           onPick={pick}

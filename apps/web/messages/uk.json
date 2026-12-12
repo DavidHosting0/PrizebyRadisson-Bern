@@ -2034,13 +2034,20 @@
       "eventsMore": "+{count} ще",
       "eventVisitors": "бл. {count, number} відвідувачів",
       "aviation": "Повітряний простір",
-      "aviationValue": "{planes, plural, one {# літак} few {# літаки} many {# літаків} other {# літака}} · {helicopters, plural, one {# гелікоптер} few {# гелікоптери} many {# гелікоптерів} other {# гелікоптера}}"
+      "aviationValue": "{planes, plural, one {# літак} few {# літаки} many {# літаків} other {# літака}} · {helicopters, plural, one {# гелікоптер} few {# гелікоптери} many {# гелікоптерів} other {# гелікоптера}}",
+      "transit": "Транспорт біля готелю",
+      "transitOk": "Усе вчасно",
+      "transitDelays": "{count, plural, one {# затримка} few {# затримки} many {# затримок} other {# затримки}}",
+      "transitCancelled": "{count, plural, one {# скасований} few {# скасовані} many {# скасованих} other {# скасовані}}",
+      "transitDisruptions": "{count, plural, one {# збій біля Берна} few {# збої біля Берна} many {# збоїв біля Берна} other {# збою біля Берна}}",
+      "transitNoData": "Немає даних розкладу"
     },
     "views": {
       "label": "Вигляд",
       "all": "Ситуація",
       "safety": "Безпека",
-      "events": "Події"
+      "events": "Події",
+      "transit": "Транспорт"
     },
     "range": {
       "label": "Період",
@@ -2056,7 +2063,8 @@
       "news": "Новини",
       "events": "Події та ярмарки",
       "aviation": "Авіація",
-      "dangerOnly": "Лише небезпеки"
+      "dangerOnly": "Лише небезпеки",
+      "transit": "Транспорт і збої"
     },
     "feed": {
       "title": "Зараз",
@@ -2065,14 +2073,18 @@
       "helicopters": "Гелікоптери",
       "empty": "Для цього вибору нічого немає.",
       "noPosition": "без місця",
-      "live": "наживо"
+      "live": "наживо",
+      "transit": "Громадський транспорт",
+      "since": "з {time}"
     },
     "kind": {
       "police": "Поліція",
       "news": "Новина",
       "event": "Подія",
       "aircraft": "Літак",
-      "helicopter": "Гелікоптер"
+      "helicopter": "Гелікоптер",
+      "transit": "Громадський транспорт",
+      "disruption": "Збій транспорту"
     },
     "dangerType": {
       "demo": "Демонстрація",
@@ -2102,11 +2114,35 @@
       "origin": "Країна",
       "openArticle": "Відкрити статтю",
       "openReport": "Відкрити повідомлення",
-      "openSource": "Відкрити джерело"
+      "openSource": "Відкрити джерело",
+      "since": "З",
+      "until": "Орієнтовно до",
+      "lines": "Лінії"
     },
     "controls": {
       "hotel": "До готелю",
       "list": "Список"
+    },
+    "transit": {
+      "hubTitle": "Відправлення біля готелю",
+      "tabs": {
+        "train": "Потяг",
+        "tram": "Трамвай",
+        "bus": "Автобус"
+      },
+      "platform": "Кол. {platform}",
+      "cancelled": "скасовано",
+      "occupancy": {
+        "1": "Мало пасажирів",
+        "2": "Середня заповненість",
+        "3": "Багато пасажирів"
+      },
+      "distance": "{m} м",
+      "noDepartures": "Найближчим часом відправлень немає.",
+      "stopError": "Розклад зараз недоступний.",
+      "source": "Станом на {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Повідомлення про збої ще не налаштовані.",
+      "disruptionsError": "Повідомлення про збої зараз недоступні."
     }
   }
 }

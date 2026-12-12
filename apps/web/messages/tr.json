@@ -2034,13 +2034,20 @@
       "eventsMore": "+{count} daha",
       "eventVisitors": "yaklaşık {count, number} ziyaretçi",
       "aviation": "Hava sahası",
-      "aviationValue": "{planes, plural, other {# uçak}} · {helicopters, plural, other {# helikopter}}"
+      "aviationValue": "{planes, plural, other {# uçak}} · {helicopters, plural, other {# helikopter}}",
+      "transit": "Otel çevresinde toplu taşıma",
+      "transitOk": "Hepsi zamanında",
+      "transitDelays": "{count, plural, one {# gecikme} other {# gecikme}}",
+      "transitCancelled": "{count, plural, one {# iptal} other {# iptal}}",
+      "transitDisruptions": "{count, plural, one {Bern çevresinde # aksaklık} other {Bern çevresinde # aksaklık}}",
+      "transitNoData": "Sefer bilgisi yok"
     },
     "views": {
       "label": "Görünüm",
       "all": "Durum",
       "safety": "Güvenlik",
-      "events": "Etkinlikler"
+      "events": "Etkinlikler",
+      "transit": "Toplu taşıma"
     },
     "range": {
       "label": "Dönem",
@@ -2056,7 +2063,8 @@
       "news": "Haberler",
       "events": "Etkinlikler ve fuarlar",
       "aviation": "Havacılık",
-      "dangerOnly": "Yalnızca tehlikeler"
+      "dangerOnly": "Yalnızca tehlikeler",
+      "transit": "Toplu taşıma ve aksaklıklar"
     },
     "feed": {
       "title": "Şimdi",
@@ -2065,14 +2073,18 @@
       "helicopters": "Helikopterler",
       "empty": "Bu seçim için kayıt yok.",
       "noPosition": "konum yok",
-      "live": "canlı"
+      "live": "canlı",
+      "transit": "Toplu taşıma",
+      "since": "{time} itibarıyla"
     },
     "kind": {
       "police": "Polis",
       "news": "Haber",
       "event": "Etkinlik",
       "aircraft": "Uçak",
-      "helicopter": "Helikopter"
+      "helicopter": "Helikopter",
+      "transit": "Toplu taşıma",
+      "disruption": "Toplu taşıma aksaklığı"
     },
     "dangerType": {
       "demo": "Gösteri",
@@ -2102,11 +2114,35 @@
       "origin": "Menşe",
       "openArticle": "Haberi aç",
       "openReport": "Bildirimi aç",
-      "openSource": "Kaynağı aç"
+      "openSource": "Kaynağı aç",
+      "since": "Başlangıç",
+      "until": "Tahmini bitiş",
+      "lines": "Hatlar"
     },
     "controls": {
       "hotel": "Otele git",
       "list": "Liste"
+    },
+    "transit": {
+      "hubTitle": "Otel yakınındaki kalkışlar",
+      "tabs": {
+        "train": "Tren",
+        "tram": "Tramvay",
+        "bus": "Otobüs"
+      },
+      "platform": "Peron {platform}",
+      "cancelled": "iptal",
+      "occupancy": {
+        "1": "Az dolu",
+        "2": "Orta dolu",
+        "3": "Çok dolu"
+      },
+      "distance": "{m} m",
+      "noDepartures": "Yakında kalkış yok.",
+      "stopError": "Sefer bilgisi şu an alınamıyor.",
+      "source": "Güncelleme {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Aksaklık bildirimleri henüz ayarlanmadı.",
+      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor."
     }
   }
 }

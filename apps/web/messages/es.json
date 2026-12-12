@@ -2034,13 +2034,20 @@
       "eventsMore": "+{count} más",
       "eventVisitors": "aprox. {count, number} visitantes",
       "aviation": "Espacio aéreo",
-      "aviationValue": "{planes, plural, one {# avión} other {# aviones}} · {helicopters, plural, one {# helicóptero} other {# helicópteros}}"
+      "aviationValue": "{planes, plural, one {# avión} other {# aviones}} · {helicopters, plural, one {# helicóptero} other {# helicópteros}}",
+      "transit": "Transporte en el hotel",
+      "transitOk": "Todo puntual",
+      "transitDelays": "{count, plural, one {# retraso} other {# retrasos}}",
+      "transitCancelled": "{count, plural, one {# cancelación} other {# cancelaciones}}",
+      "transitDisruptions": "{count, plural, one {# incidencia cerca de Berna} other {# incidencias cerca de Berna}}",
+      "transitNoData": "Sin datos de horarios"
     },
     "views": {
       "label": "Vista",
       "all": "Situación",
       "safety": "Seguridad",
-      "events": "Eventos"
+      "events": "Eventos",
+      "transit": "Transporte"
     },
     "range": {
       "label": "Periodo",
@@ -2056,7 +2063,8 @@
       "news": "Noticias",
       "events": "Eventos y ferias",
       "aviation": "Aviación",
-      "dangerOnly": "Solo peligros"
+      "dangerOnly": "Solo peligros",
+      "transit": "Transporte e incidencias"
     },
     "feed": {
       "title": "Ahora",
@@ -2065,14 +2073,18 @@
       "helicopters": "Helicópteros",
       "empty": "Nada para esta selección.",
       "noPosition": "sin ubicación",
-      "live": "en directo"
+      "live": "en directo",
+      "transit": "Transporte público",
+      "since": "desde las {time}"
     },
     "kind": {
       "police": "Policía",
       "news": "Noticia",
       "event": "Evento",
       "aircraft": "Avión",
-      "helicopter": "Helicóptero"
+      "helicopter": "Helicóptero",
+      "transit": "Transporte público",
+      "disruption": "Incidencia de transporte"
     },
     "dangerType": {
       "demo": "Manifestación",
@@ -2102,11 +2114,35 @@
       "origin": "Origen",
       "openArticle": "Abrir artículo",
       "openReport": "Abrir aviso",
-      "openSource": "Abrir fuente"
+      "openSource": "Abrir fuente",
+      "since": "Desde",
+      "until": "Previsto hasta",
+      "lines": "Líneas"
     },
     "controls": {
       "hotel": "Ir al hotel",
       "list": "Lista"
+    },
+    "transit": {
+      "hubTitle": "Salidas cerca del hotel",
+      "tabs": {
+        "train": "Tren",
+        "tram": "Tranvía",
+        "bus": "Autobús"
+      },
+      "platform": "Vía {platform}",
+      "cancelled": "cancelado",
+      "occupancy": {
+        "1": "Poco ocupado",
+        "2": "Ocupación media",
+        "3": "Muy ocupado"
+      },
+      "distance": "{m} m",
+      "noDepartures": "No hay salidas próximas.",
+      "stopError": "Horarios no disponibles ahora.",
+      "source": "Actualizado a las {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Los avisos de incidencias aún no están configurados.",
+      "disruptionsError": "Avisos de incidencias no disponibles ahora."
     }
   }
 }

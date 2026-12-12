@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import {
+  LAYER_KEYS,
   RANGE_KEYS,
   VIEW_KEYS,
   type LayerKey,
@@ -36,6 +37,7 @@ const LAYER_ICON: Record<LayerKey, MapItemKind> = {
   police: 'police',
   news: 'news',
   events: 'event',
+  transit: 'transit',
   aviation: 'aircraft',
 };
 
@@ -59,7 +61,7 @@ export function LayerPanel({
   const t = useTranslations('monitorMap');
   const s = panelStyle(dark);
   const views = VIEW_KEYS.filter((v) => v !== 'events' || available.events);
-  const layerKeys = (['police', 'news', 'events', 'aviation'] as LayerKey[]).filter((k) => available[k]);
+  const layerKeys = LAYER_KEYS.filter((k) => available[k]);
 
   if (!open) {
     return (
@@ -172,7 +174,12 @@ function Segmented<T extends string>({
   return (
     <div
       role="radiogroup"
-      className={clsx('flex rounded-btn p-0.5', dark ? 'bg-black/20' : 'bg-surface-muted')}
+      className={clsx(
+        'rounded-btn p-0.5',
+        // Four choices do not fit one row in every language: two rows of two.
+        options.length > 3 ? 'grid grid-cols-2 gap-0.5' : 'flex',
+        dark ? 'bg-black/20' : 'bg-surface-muted',
+      )}
     >
       {options.map((o) => {
         const active = o.value === value;

@@ -3,12 +3,14 @@
 import clsx from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MapItem } from './monitor-map-items';
-import { formatAgo, formatEventWhen, KindIcon, panelStyle } from './monitor-map-ui';
+import { formatAgo, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
 
 type Props = {
   dark: boolean;
   reports: MapItem[];
   events: MapItem[];
+  /** Departures at the hotel (one row) followed by disruptions near Bern. */
+  transit: MapItem[];
   helicopters: MapItem[];
   selectedId: string | null;
   onPick: (item: MapItem) => void;
@@ -20,10 +22,21 @@ type Props = {
 const MAX_REPORTS = 40;
 
 /** Everything visible on the map as one list, newest reports first, then events and helicopters. */
-export function FeedPanel({ dark, reports, events, helicopters, selectedId, onPick, onClose, now, className }: Props) {
+export function FeedPanel({
+  dark,
+  reports,
+  events,
+  transit,
+  helicopters,
+  selectedId,
+  onPick,
+  onClose,
+  now,
+  className,
+}: Props) {
   const t = useTranslations('monitorMap');
   const s = panelStyle(dark);
-  const total = reports.length + events.length + helicopters.length;
+  const total = reports.length + events.length + transit.length + helicopters.length;
 
   return (
     <aside
@@ -72,6 +85,18 @@ export function FeedPanel({ dark, reports, events, helicopters, selectedId, onPi
               selected={item.id === selectedId}
               onPick={onPick}
               meta={<EventMeta item={item} now={now} />}
+            />
+          )}
+        </Section>
+        <Section dark={dark} title={t('feed.transit')} items={transit}>
+          {(item) => (
+            <Row
+              key={item.id}
+              dark={dark}
+              item={item}
+              selected={item.id === selectedId}
+              onPick={onPick}
+              meta={<TransitMeta item={item} now={now} />}
             />
           )}
         </Section>
@@ -149,7 +174,7 @@ function Row({
           selected ? s.active : s.hover,
         )}
       >
-        <KindIcon kind={item.kind} className={clsx('mt-0.5', !onMap && 'opacity-50')} />
+        <KindIcon kind={item.kind} status={item.status} className={clsx('mt-0.5', !onMap && 'opacity-50')} />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-sm font-medium leading-snug">{item.title}</span>
           <span className={clsx('mt-0.5 block text-xs', s.muted)}>
@@ -187,6 +212,28 @@ function EventMeta({ item, now }: { item: MapItem; now: number }) {
     formatEventWhen(e, now, locale, (date) => t('when.until', { date })),
     e.venue,
     te(`size.${e.size}`),
+  ];
+  return <>{parts.filter(Boolean).join(' · ')}</>;
+}
+
+function TransitMeta({ item, now }: { item: MapItem; now: number }) {
+  const t = useTranslations('monitorMap');
+  const locale = useLocale();
+  if (item.kind === 'transit') {
+    const stops = item.stops ?? [];
+    const delayed = stops.reduce((n, st) => n + st.delayedCount, 0);
+    const cancelled = stops.reduce((n, st) => n + st.cancelledCount, 0);
+    const parts = [
+      delayed > 0 ? t('status.transitDelays', { count: delayed }) : null,
+      cancelled > 0 ? t('status.transitCancelled', { count: cancelled }) : null,
+    ].filter(Boolean);
+    return <>{parts.length > 0 ? parts.join(' · ') : stops.length > 0 ? t('status.transitOk') : t('status.transitNoData')}</>;
+  }
+  const d = item.disruption;
+  const parts = [
+    d?.startsAt ? t('feed.since', { time: formatMoment(d.startsAt, now, locale, true) }) : null,
+    d && d.lines.length > 0 ? d.lines.slice(0, 3).join(', ') : null,
+    item.locationLabel,
   ];
   return <>{parts.filter(Boolean).join(' · ')}</>;
 }

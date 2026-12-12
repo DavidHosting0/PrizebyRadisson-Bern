@@ -1,8 +1,8 @@
 'use client';
 
 import clsx from 'clsx';
-import type { EventRadarEventDto } from '@housekeeping/shared';
-import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, type Glyph } from './map-icons';
+import type { EventRadarEventDto, TransitStopStatus } from '@housekeeping/shared';
+import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, TRANSIT_STATUS_COLORS, type Glyph } from './map-icons';
 import type { MapItemKind } from './monitor-map-items';
 
 /** Shared look of the floating panels, light and dark. */
@@ -26,16 +26,27 @@ const KIND_GLYPH: Record<MapItemKind, Glyph | 'plane' | 'heli'> = {
   event: 'star',
   aircraft: 'plane',
   helicopter: 'heli',
+  transit: 'tram',
+  disruption: 'alert',
 };
 
-/** Same round pin as on the map, for lists and cards. */
-export function KindIcon({ kind, className }: { kind: MapItemKind; className?: string }) {
+/** Same round pin as on the map, for lists and cards. Transit takes the colour of its status. */
+export function KindIcon({
+  kind,
+  status,
+  className,
+}: {
+  kind: MapItemKind;
+  status?: TransitStopStatus;
+  className?: string;
+}) {
   const glyph = KIND_GLYPH[kind];
+  const color = kind === 'transit' && status ? TRANSIT_STATUS_COLORS[status] : KIND_COLORS[kind];
   return (
     <span
       aria-hidden="true"
       className={clsx('inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full', className)}
-      style={{ backgroundColor: KIND_COLORS[kind] }}
+      style={{ backgroundColor: color }}
     >
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
         {glyph === 'plane' ? (
@@ -67,6 +78,16 @@ export function formatClock(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { timeZone: ZONE, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 }
 
+/**
+ * "14:30" today, otherwise "Morgen 14:30" or "Sa., 14.12. 14:30".
+ * `inline` keeps "gestern"/"morgen" lower case for use inside a sentence ("seit gestern 23:44").
+ */
+export function formatMoment(iso: string, now: number, locale: string, inline = false): string {
+  const date = new Date(iso);
+  if (dayKey(date) === dayKey(new Date(now))) return formatClock(iso, locale);
+  return `${formatDay(date, now, locale, !inline)} ${formatClock(iso, locale)}`;
+}
+
 /** "vor 25 Min.", "vor 3 Std." or a date for older reports. */
 export function formatAgo(iso: string, now: number, locale: string): string {
   const diffMin = Math.round((now - new Date(iso).getTime()) / 60_000);
@@ -84,12 +105,13 @@ export function formatAgo(iso: string, now: number, locale: string): string {
 }
 
 /** "Heute", "Morgen" or "Sa., 14.12." */
-export function formatDay(date: Date, now: number, locale: string): string {
+export function formatDay(date: Date, now: number, locale: string, capitalized = true): string {
   const days = Math.round(
     (Date.parse(`${dayKey(date)}T00:00:00Z`) - Date.parse(`${dayKey(new Date(now))}T00:00:00Z`)) / 86_400_000,
   );
   if (days >= -1 && days <= 1) {
-    return capitalize(new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day'));
+    const word = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(days, 'day');
+    return capitalized ? capitalize(word) : word;
   }
   return new Intl.DateTimeFormat(locale, { timeZone: ZONE, weekday: 'short', day: 'numeric', month: 'numeric' }).format(date);
 }

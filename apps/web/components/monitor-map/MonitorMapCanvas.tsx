@@ -12,9 +12,12 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './monitor-map.css';
-import { addMapIcons, ICON, KIND_COLORS } from './map-icons';
+import { addMapIcons, ICON, KIND_COLORS, TRANSIT_STATUS_COLORS } from './map-icons';
 import { buildMapStyle, MAP_BACKGROUND, MAP_FONT_BOLD, MAP_FONT_REGULAR, type MapTone } from './map-style';
 import { circleLine, toFeatureCollection, type MapItem } from './monitor-map-items';
+
+/** The transit badge sits up and to the right of the hotel pin (pixels), so the two never cover each other. */
+const HUB_OFFSET: [number, number] = [25, -17];
 
 // MapLibre looks for its worker next to its own script, which the bundler moves. The worker is
 // copied to public/vendor by scripts/copy-maplibre-worker.mjs (before dev and build); the version
@@ -29,9 +32,11 @@ export type MapPadding = { top: number; right: number; bottom: number; left: num
 
 type Props = {
   tone: MapTone;
-  /** Police, news and events: clustered when zoomed out. */
+  /** Police, news, events and transit disruptions: clustered when zoomed out. */
   markers: MapItem[];
   aircraft: MapItem[];
+  /** Departures at the hotel: one badge next to the hotel pin. */
+  transitHub: MapItem | null;
   hotel: { name: string; latitude: number; longitude: number };
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -40,7 +45,13 @@ type Props = {
   padding: MapPadding;
 };
 
-const SRC = { markers: 'mm-markers', aircraft: 'mm-aircraft', hotel: 'mm-hotel', ring: 'mm-hotel-ring' } as const;
+const SRC = {
+  markers: 'mm-markers',
+  aircraft: 'mm-aircraft',
+  hotel: 'mm-hotel',
+  ring: 'mm-hotel-ring',
+  transit: 'mm-transit',
+} as const;
 const LAYER = {
   ring: 'mm-hotel-ring',
   halo: 'mm-halo',
@@ -50,9 +61,11 @@ const LAYER = {
   selected: 'mm-selected',
   aircraft: 'mm-aircraft',
   hotel: 'mm-hotel',
+  transitSelected: 'mm-transit-selected',
+  transit: 'mm-transit',
 } as const;
 
-const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft];
+const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit];
 
 function emptyCollection() {
   return { type: 'FeatureCollection' as const, features: [] };
@@ -62,6 +75,7 @@ export function MonitorMapCanvas({
   tone,
   markers,
   aircraft,
+  transitHub,
   hotel,
   selectedId,
   onSelect,
@@ -117,6 +131,7 @@ export function MonitorMapCanvas({
         clusterRadius: 38,
       });
       map.addSource(SRC.aircraft, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.transit, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.hotel, {
         type: 'geojson',
         data: {
@@ -238,6 +253,51 @@ export function MonitorMapCanvas({
           'text-halo-width': 1.6,
         },
       });
+      map.addLayer({
+        id: LAYER.transitSelected,
+        type: 'circle',
+        source: SRC.transit,
+        filter: ['==', ['get', 'selected'], true],
+        paint: {
+          'circle-radius': 17,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': dark ? '#F1F5F9' : '#1E293B',
+          'circle-stroke-width': 2,
+          'circle-translate': HUB_OFFSET,
+        },
+      });
+      map.addLayer({
+        id: LAYER.transit,
+        type: 'symbol',
+        source: SRC.transit,
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-size': 0.92,
+          'icon-offset': [HUB_OFFSET[0] / 0.92, HUB_OFFSET[1] / 0.92],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'text-field': ['get', 'label'],
+          'text-font': MAP_FONT_BOLD,
+          'text-size': 11,
+          'text-anchor': 'left',
+          'text-offset': [(HUB_OFFSET[0] + 15) / 11, HUB_OFFSET[1] / 11],
+          'text-allow-overlap': true,
+          'text-ignore-placement': true,
+        },
+        paint: {
+          'text-color': [
+            'match',
+            ['get', 'status'],
+            'disrupted',
+            TRANSIT_STATUS_COLORS.disrupted,
+            'delays',
+            dark ? TRANSIT_STATUS_COLORS.delays : '#B7791F',
+            dark ? '#E2E8F0' : '#1E293B',
+          ],
+          'text-halo-color': MAP_BACKGROUND[tone],
+          'text-halo-width': 1.6,
+        },
+      });
 
       map.on('click', (e) => {
         const hit = map.queryRenderedFeatures(e.point, { layers: CLICKABLE })[0] as MapGeoJSONFeature | undefined;
@@ -288,6 +348,29 @@ export function MonitorMapCanvas({
     if (!ready || !map) return;
     (map.getSource(SRC.aircraft) as GeoJSONSource | undefined)?.setData(toFeatureCollection(aircraft));
   }, [ready, aircraft]);
+
+  // The badge sits at the hotel; the pin colour and the "+12'" label come from the stops.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const features = transitHub
+      ? toFeatureCollection([{ ...transitHub, latitude: hotel.latitude, longitude: hotel.longitude }]).features.map(
+          (f) => {
+            const maxDelay = Math.max(0, ...(transitHub.stops ?? []).map((s) => s.maxDelayMinutes));
+            return {
+              ...f,
+              properties: {
+                ...f.properties,
+                status: transitHub.status ?? 'unknown',
+                label: maxDelay >= 3 ? `+${maxDelay}'` : '',
+                selected: selectedId === transitHub.id,
+              },
+            };
+          },
+        )
+      : [];
+    (map.getSource(SRC.transit) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+  }, [ready, transitHub, selectedId, hotel.latitude, hotel.longitude]);
 
   useEffect(() => {
     const map = mapRef.current;

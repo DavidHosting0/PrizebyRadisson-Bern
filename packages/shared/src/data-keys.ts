@@ -18,7 +18,7 @@ export function isDataKeyId(value: unknown): value is DataKeyId {
 }
 
 /** Keys that can be checked with a live request from the admin page. */
-export const DATA_KEY_TEST_TARGETS = ['opensky', 'otdGtfsRt'] as const;
+export const DATA_KEY_TEST_TARGETS = ['opensky', 'otdGtfsRt', 'otdSiriSx'] as const;
 
 export type DataKeyTestTarget = (typeof DATA_KEY_TEST_TARGETS)[number];
 
