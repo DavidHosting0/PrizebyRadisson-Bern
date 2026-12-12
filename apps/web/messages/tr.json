@@ -2019,5 +2019,94 @@
       "events": "Bu günün etkinlikleri",
       "noEvents": "Bu gün etkinlik yok."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Canlı · {time} itibarıyla",
+    "loading": "Monitor Map yükleniyor…",
+    "loadError": "Monitor Map yüklenemedi.",
+    "status": {
+      "safety": "Güvenlik · 24 sa",
+      "safetyCount": "{count, plural, other {# bildirim}}",
+      "safetyNone": "Bildirim yok",
+      "eventsToday": "Bugünkü etkinlikler",
+      "eventsNone": "Büyük etkinlik yok",
+      "eventsMore": "+{count} daha",
+      "eventVisitors": "yaklaşık {count, number} ziyaretçi",
+      "aviation": "Hava sahası",
+      "aviationValue": "{planes, plural, other {# uçak}} · {helicopters, plural, other {# helikopter}}"
+    },
+    "views": {
+      "label": "Görünüm",
+      "all": "Durum",
+      "safety": "Güvenlik",
+      "events": "Etkinlikler"
+    },
+    "range": {
+      "label": "Dönem",
+      "today": "Bugün",
+      "days3": "3 gün",
+      "days7": "7 gün"
+    },
+    "layers": {
+      "label": "Katmanlar",
+      "open": "Katmanlar",
+      "close": "Katmanları daralt",
+      "police": "Polis",
+      "news": "Haberler",
+      "events": "Etkinlikler ve fuarlar",
+      "aviation": "Havacılık",
+      "dangerOnly": "Yalnızca tehlikeler"
+    },
+    "feed": {
+      "title": "Şimdi",
+      "reports": "Bildirimler",
+      "events": "Etkinlikler",
+      "helicopters": "Helikopterler",
+      "empty": "Bu seçim için kayıt yok.",
+      "noPosition": "konum yok",
+      "live": "canlı"
+    },
+    "kind": {
+      "police": "Polis",
+      "news": "Haber",
+      "event": "Etkinlik",
+      "aircraft": "Uçak",
+      "helicopter": "Helikopter"
+    },
+    "dangerType": {
+      "demo": "Gösteri",
+      "sperrung": "Yol kapama",
+      "unfall": "Kaza",
+      "brand": "Yangın",
+      "gewalt": "Şiddet",
+      "polizei": "Polis",
+      "konflikt": "Çatışma"
+    },
+    "when": {
+      "until": "{date} tarihine kadar"
+    },
+    "detail": {
+      "close": "Kapat",
+      "time": "Zaman",
+      "place": "Yer",
+      "size": "Büyüklük",
+      "visitors": "Ziyaretçi",
+      "visitorsValue": "yaklaşık {count}",
+      "distance": "Otele uzaklık",
+      "km": "{km} km",
+      "altitude": "İrtifa",
+      "metres": "{m} m",
+      "speed": "Hız",
+      "kmh": "{kmh} km/sa",
+      "origin": "Menşe",
+      "openArticle": "Haberi aç",
+      "openReport": "Bildirimi aç",
+      "openSource": "Kaynağı aç"
+    },
+    "controls": {
+      "hotel": "Otele git",
+      "list": "Liste"
+    }
   }
 }

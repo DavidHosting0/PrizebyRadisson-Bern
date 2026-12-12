@@ -2056,5 +2056,94 @@
       "events": "Events on this day",
       "noEvents": "No events on this day."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Live · as of {time}",
+    "loading": "Loading Monitor Map…",
+    "loadError": "Monitor Map couldn't be loaded.",
+    "status": {
+      "safety": "Safety · 24 h",
+      "safetyCount": "{count, plural, one {# report} other {# reports}}",
+      "safetyNone": "No reports",
+      "eventsToday": "Events today",
+      "eventsNone": "No larger events",
+      "eventsMore": "+{count} more",
+      "eventVisitors": "approx. {count, number} visitors",
+      "aviation": "Airspace",
+      "aviationValue": "{planes, plural, one {# plane} other {# planes}} · {helicopters, plural, one {# helicopter} other {# helicopters}}"
+    },
+    "views": {
+      "label": "View",
+      "all": "Overview",
+      "safety": "Safety",
+      "events": "Events"
+    },
+    "range": {
+      "label": "Period",
+      "today": "Today",
+      "days3": "3 days",
+      "days7": "7 days"
+    },
+    "layers": {
+      "label": "Layers",
+      "open": "Layers",
+      "close": "Collapse layers",
+      "police": "Police",
+      "news": "News",
+      "events": "Events and fairs",
+      "aviation": "Aviation",
+      "dangerOnly": "Hazards only"
+    },
+    "feed": {
+      "title": "Now",
+      "reports": "Reports",
+      "events": "Events",
+      "helicopters": "Helicopters",
+      "empty": "Nothing for this selection.",
+      "noPosition": "no location",
+      "live": "live"
+    },
+    "kind": {
+      "police": "Police",
+      "news": "News",
+      "event": "Event",
+      "aircraft": "Plane",
+      "helicopter": "Helicopter"
+    },
+    "dangerType": {
+      "demo": "Protest",
+      "sperrung": "Closure",
+      "unfall": "Accident",
+      "brand": "Fire",
+      "gewalt": "Violence",
+      "polizei": "Police",
+      "konflikt": "Conflict"
+    },
+    "when": {
+      "until": "until {date}"
+    },
+    "detail": {
+      "close": "Close",
+      "time": "Time",
+      "place": "Place",
+      "size": "Size",
+      "visitors": "Visitors",
+      "visitorsValue": "approx. {count}",
+      "distance": "Distance to hotel",
+      "km": "{km} km",
+      "altitude": "Altitude",
+      "metres": "{m} m",
+      "speed": "Speed",
+      "kmh": "{kmh} km/h",
+      "origin": "Origin",
+      "openArticle": "Open article",
+      "openReport": "Open report",
+      "openSource": "Open source"
+    },
+    "controls": {
+      "hotel": "Go to hotel",
+      "list": "List"
+    }
   }
 }

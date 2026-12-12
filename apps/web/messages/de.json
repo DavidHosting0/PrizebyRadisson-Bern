@@ -2056,5 +2056,94 @@
       "events": "Events an diesem Tag",
       "noEvents": "Keine Events an diesem Tag."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Live · Stand {time}",
+    "loading": "Monitor Map wird geladen…",
+    "loadError": "Monitor Map konnte nicht geladen werden.",
+    "status": {
+      "safety": "Sicherheit · 24 h",
+      "safetyCount": "{count, plural, one {# Meldung} other {# Meldungen}}",
+      "safetyNone": "Keine Meldungen",
+      "eventsToday": "Events heute",
+      "eventsNone": "Keine größeren Events",
+      "eventsMore": "+{count} weitere",
+      "eventVisitors": "ca. {count, number} Besucher",
+      "aviation": "Luftraum",
+      "aviationValue": "{planes, plural, one {# Flugzeug} other {# Flugzeuge}} · {helicopters, plural, one {# Helikopter} other {# Helikopter}}"
+    },
+    "views": {
+      "label": "Ansicht",
+      "all": "Lage",
+      "safety": "Sicherheit",
+      "events": "Events"
+    },
+    "range": {
+      "label": "Zeitraum",
+      "today": "Heute",
+      "days3": "3 Tage",
+      "days7": "7 Tage"
+    },
+    "layers": {
+      "label": "Ebenen",
+      "open": "Ebenen",
+      "close": "Ebenen einklappen",
+      "police": "Polizei",
+      "news": "Nachrichten",
+      "events": "Events und Messen",
+      "aviation": "Luftfahrt",
+      "dangerOnly": "Nur Gefahren"
+    },
+    "feed": {
+      "title": "Jetzt",
+      "reports": "Meldungen",
+      "events": "Events",
+      "helicopters": "Helikopter",
+      "empty": "Keine Einträge für diese Auswahl.",
+      "noPosition": "ohne Ort",
+      "live": "live"
+    },
+    "kind": {
+      "police": "Polizei",
+      "news": "Nachricht",
+      "event": "Event",
+      "aircraft": "Flugzeug",
+      "helicopter": "Helikopter"
+    },
+    "dangerType": {
+      "demo": "Demo",
+      "sperrung": "Sperrung",
+      "unfall": "Unfall",
+      "brand": "Brand",
+      "gewalt": "Gewalt",
+      "polizei": "Polizei",
+      "konflikt": "Konflikt"
+    },
+    "when": {
+      "until": "läuft bis {date}"
+    },
+    "detail": {
+      "close": "Schließen",
+      "time": "Zeit",
+      "place": "Ort",
+      "size": "Größe",
+      "visitors": "Besucher",
+      "visitorsValue": "ca. {count}",
+      "distance": "Distanz zum Hotel",
+      "km": "{km} km",
+      "altitude": "Höhe",
+      "metres": "{m} m",
+      "speed": "Tempo",
+      "kmh": "{kmh} km/h",
+      "origin": "Herkunft",
+      "openArticle": "Artikel öffnen",
+      "openReport": "Meldung öffnen",
+      "openSource": "Zur Quelle"
+    },
+    "controls": {
+      "hotel": "Zum Hotel",
+      "list": "Liste"
+    }
   }
 }

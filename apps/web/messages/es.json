@@ -2019,5 +2019,94 @@
       "events": "Eventos este día",
       "noEvents": "No hay eventos este día."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Berna",
+    "updated": "En directo · a las {time}",
+    "loading": "Cargando el Monitor Map…",
+    "loadError": "No se pudo cargar el Monitor Map.",
+    "status": {
+      "safety": "Seguridad · 24 h",
+      "safetyCount": "{count, plural, one {# aviso} other {# avisos}}",
+      "safetyNone": "Sin avisos",
+      "eventsToday": "Eventos hoy",
+      "eventsNone": "Sin grandes eventos",
+      "eventsMore": "+{count} más",
+      "eventVisitors": "aprox. {count, number} visitantes",
+      "aviation": "Espacio aéreo",
+      "aviationValue": "{planes, plural, one {# avión} other {# aviones}} · {helicopters, plural, one {# helicóptero} other {# helicópteros}}"
+    },
+    "views": {
+      "label": "Vista",
+      "all": "Situación",
+      "safety": "Seguridad",
+      "events": "Eventos"
+    },
+    "range": {
+      "label": "Periodo",
+      "today": "Hoy",
+      "days3": "3 días",
+      "days7": "7 días"
+    },
+    "layers": {
+      "label": "Capas",
+      "open": "Capas",
+      "close": "Plegar capas",
+      "police": "Policía",
+      "news": "Noticias",
+      "events": "Eventos y ferias",
+      "aviation": "Aviación",
+      "dangerOnly": "Solo peligros"
+    },
+    "feed": {
+      "title": "Ahora",
+      "reports": "Avisos",
+      "events": "Eventos",
+      "helicopters": "Helicópteros",
+      "empty": "Nada para esta selección.",
+      "noPosition": "sin ubicación",
+      "live": "en directo"
+    },
+    "kind": {
+      "police": "Policía",
+      "news": "Noticia",
+      "event": "Evento",
+      "aircraft": "Avión",
+      "helicopter": "Helicóptero"
+    },
+    "dangerType": {
+      "demo": "Manifestación",
+      "sperrung": "Corte",
+      "unfall": "Accidente",
+      "brand": "Incendio",
+      "gewalt": "Violencia",
+      "polizei": "Policía",
+      "konflikt": "Conflicto"
+    },
+    "when": {
+      "until": "hasta {date}"
+    },
+    "detail": {
+      "close": "Cerrar",
+      "time": "Hora",
+      "place": "Lugar",
+      "size": "Tamaño",
+      "visitors": "Visitantes",
+      "visitorsValue": "aprox. {count}",
+      "distance": "Distancia al hotel",
+      "km": "{km} km",
+      "altitude": "Altitud",
+      "metres": "{m} m",
+      "speed": "Velocidad",
+      "kmh": "{kmh} km/h",
+      "origin": "Origen",
+      "openArticle": "Abrir artículo",
+      "openReport": "Abrir aviso",
+      "openSource": "Abrir fuente"
+    },
+    "controls": {
+      "hotel": "Ir al hotel",
+      "list": "Lista"
+    }
   }
 }
