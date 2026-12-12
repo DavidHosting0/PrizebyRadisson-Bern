@@ -45,7 +45,11 @@ export type TargetType =
   | 'emmaUpdateRun'
   | 'monitorFeed'
   | 'reviewAlert'
-  | 'mirusUser';
+  | 'mirusUser'
+  | 'arrivalItem'
+  | 'announcement'
+  | 'eventRadarSource'
+  | 'dataKeyTest';
 
 export type TargetSpec = {
   type: TargetType;
@@ -116,6 +120,34 @@ const quoted = (key: string, prefix?: string): TargetSpec => ({ type: 'quoted', 
 const room = param('room', 'roomId');
 const ticket = param('puzzleTicket');
 const reservation = param('reservation', 'reservationId');
+
+/** Names of the API keys on /a/data-keys, as the admin page shows them. */
+export const DATA_KEY_NAMES: ReadonlyMap<string, string> = new Map([
+  ['otdGtfsRt', 'GTFS-RT'],
+  ['otdSiriSx', 'SIRI-SX'],
+  ['otdOjp', 'OJP 2.0'],
+  ['otdTraffic', 'Verkehrsdaten ASTRA'],
+  ['openskyClientId', 'OpenSky Client-ID'],
+  ['openskyClientSecret', 'OpenSky Client-Secret'],
+  ['opensky', 'OpenSky-Anmeldung'],
+]);
+
+function dataKeyNames(ids: unknown[]): string[] {
+  return ids.flatMap((id) => (typeof id === 'string' && DATA_KEY_NAMES.has(id) ? [DATA_KEY_NAMES.get(id)!] : []));
+}
+
+/** Says which keys were set or deleted, never their values. */
+export function dataKeysText(b: Record<string, unknown>): string {
+  const values =
+    b.values && typeof b.values === 'object' && !Array.isArray(b.values) ? (b.values as Record<string, unknown>) : {};
+  const set = dataKeyNames(Object.keys(values).filter((id) => typeof values[id] === 'string' && values[id] !== ''));
+  const cleared = dataKeyNames(Array.isArray(b.clear) ? b.clear : []);
+  const parts = [
+    ...(set.length > 0 ? [`neu: ${set.join(', ')}`] : []),
+    ...(cleared.length > 0 ? [`gelöscht: ${cleared.join(', ')}`] : []),
+  ];
+  return parts.length > 0 ? `hat Daten-Keys geändert (${parts.join('; ')})` : 'hat die Daten-Keys gespeichert';
+}
 
 export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   // ─── Anmeldung ──────────────────────────────────────────────────────────────
@@ -364,6 +396,20 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   'POST /arrival-check/runs/:id/cancel': ev('arrival_check.run.cancel', GUESTS, NORMAL, 'hat {run} abgebrochen', {
     targets: { run: param('arrivalRun') },
   }),
+  'POST /arrival-check/runs/:id/stop-watch': ev(
+    'arrival_check.run.stop_watch',
+    GUESTS,
+    NORMAL,
+    'hat bei {run} das Nachprüfen neuer Buchungen beendet',
+    { targets: { run: param('arrivalRun') } },
+  ),
+  'POST /arrival-check/manual-cases/:itemId/resolve': ev(
+    'arrival_check.manual_case.resolve',
+    GUESTS,
+    NORMAL,
+    'hat den offenen Anreise-Check-Fall zu {item} als erledigt markiert',
+    { targets: { item: param('arrivalItem', 'itemId') } },
+  ),
   'GET /arrival-check/runs/:id': view('arrival_check.run.view', GUESTS, NORMAL, 'hat die Ergebnisse für {run} geöffnet', {
     targets: { run: param('arrivalRun') },
   }),
@@ -445,6 +491,30 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   'DELETE /team-chat/messages/:messageId': ev('team_chat.message.delete', TEAM, NORMAL, 'hat {msg} gelöscht', {
     targets: { msg: param('chatMessage', 'messageId') },
   }),
+  'POST /team-chat/announcements': ev(
+    'team_chat.announcement.create',
+    TEAM,
+    NORMAL,
+    (b) =>
+      Array.isArray(b.pollOptions) && b.pollOptions.length > 0
+        ? 'hat die Ankündigung {title} mit Abstimmung veröffentlicht'
+        : 'hat die Ankündigung {title} veröffentlicht',
+    { targets: { title: quoted('title') }, keep: ['title', 'body', 'expiresAt', 'pollOptions', 'pollMultiple'] },
+  ),
+  // Which option someone picked is not stored, only that they voted.
+  'POST /team-chat/announcements/:id/vote': ev('team_chat.announcement.vote', TEAM, TECHNICAL, 'hat bei der Ankündigung {ann} abgestimmt', {
+    targets: { ann: param('announcement') },
+  }),
+  'POST /team-chat/announcements/:id/dismiss': ev(
+    'team_chat.announcement.dismiss',
+    TEAM,
+    TECHNICAL,
+    'hat die Ankündigung {ann} gelesen und geschlossen',
+    { targets: { ann: param('announcement') } },
+  ),
+  'POST /team-chat/announcements/:id/end': ev('team_chat.announcement.end', TEAM, NORMAL, 'hat die Ankündigung {ann} vorzeitig beendet', {
+    targets: { ann: param('announcement') },
+  }),
 
   'POST /guides': ev('guides.create', TEAM, NORMAL, 'hat {guide} erstellt', {
     targets: { guide: quoted('title', 'Anleitung') },
@@ -506,6 +576,18 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat die Einstellungen der Bewertungsanalyse geändert',
     { keep: 'all' },
   ),
+  'PATCH /review-reply/settings': ev(
+    'review_reply.settings',
+    SETTINGS,
+    IMPORTANT,
+    'hat Stil oder Hotel-Fakten für die Booking-Antworten geändert',
+    { keep: ['style', 'facts'] },
+  ),
+  // Never keeps the body: it holds the pasted API keys. Only the names go into the sentence.
+  'PATCH /data-keys': ev('data_keys.update', SETTINGS, IMPORTANT, dataKeysText),
+  'POST /data-keys/test': ev('data_keys.test', SETTINGS, TECHNICAL, 'hat den Daten-Key {target} geprüft', {
+    targets: { target: body('dataKeyTest', 'target') },
+  }),
 
   'PUT /floor-plans/:floor': ev('floor_plans.update', SETTINGS, NORMAL, 'hat den Grundriss von {floor} bearbeitet', {
     targets: { floor: param('floor', 'floor') },
@@ -645,6 +727,38 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     targets: { feed: param('monitorFeed') },
   }),
   'POST /monitor-map/admin/sync': ev('monitor_map.sync', INTEGRATIONS, NORMAL, 'hat die Monitor-Karte neu geladen'),
+
+  'POST /event-radar/admin/scan': ev(
+    'event_radar.scan',
+    INTEGRATIONS,
+    NORMAL,
+    (b) => (b.sourceId ? 'hat im Event-Radar die Quelle {source} neu geladen' : 'hat das Event-Radar neu geladen'),
+    { targets: { source: body('eventRadarSource', 'sourceId') } },
+  ),
+  'POST /event-radar/admin/occupancy/capture': ev(
+    'event_radar.occupancy.capture',
+    INTEGRATIONS,
+    NORMAL,
+    'hat die Belegungsvorschau aus EMMA neu abgerufen',
+  ),
+  'PATCH /event-radar/admin/sources/:id': ev(
+    'event_radar.source.update',
+    INTEGRATIONS,
+    NORMAL,
+    (b) =>
+      b.enabled === false
+        ? 'hat im Event-Radar die Quelle {source} ausgeschaltet'
+        : 'hat im Event-Radar die Quelle {source} eingeschaltet',
+    { targets: { source: param('eventRadarSource') } },
+  ),
+
+  // The review text is guest content and is not stored.
+  'POST /review-reply/draft': ev(
+    'review_reply.draft',
+    INTEGRATIONS,
+    NORMAL,
+    'hat sich eine Antwort auf eine Booking-Bewertung vorschlagen lassen',
+  ),
 
   'PATCH /review-analyzer/alerts/:id/ack': ev('review_analyzer.alert.ack', INTEGRATIONS, NORMAL, 'hat {alert} als erledigt markiert', {
     targets: { alert: param('reviewAlert') },

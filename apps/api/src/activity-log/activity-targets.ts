@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import type { ActivityEvent, TargetSpec, TargetType } from './activity-events';
+import { DATA_KEY_NAMES, type ActivityEvent, type TargetSpec, type TargetType } from './activity-events';
 import { truncate } from './activity-text';
 
 export type ResolvedTarget = {
@@ -24,7 +24,7 @@ const SHIFT_LABELS: Record<string, string> = {
 };
 
 /** Target types that are a name, not an object with its own history. */
-const NOT_A_RESOURCE = new Set<TargetType>(['plain', 'quoted']);
+const NOT_A_RESOURCE = new Set<TargetType>(['plain', 'quoted', 'dataKeyTest']);
 
 function formatZurich(date: Date): string {
   return date.toLocaleString('de-CH', {
@@ -265,6 +265,20 @@ export class ActivityTargetResolver {
         const alert = await p.reviewAlert.findUnique({ where: { id }, select: { title: true } });
         return alert ? `den Hinweis „${truncate(alert.title, 50)}“` : undefined;
       }
+      case 'arrivalItem': {
+        const item = await p.arrivalCheckRunItem.findUnique({ where: { id }, select: { reservationId: true } });
+        return item ? `Reservierung ${item.reservationId}` : undefined;
+      }
+      case 'announcement': {
+        const row = await p.teamChatAnnouncement.findUnique({ where: { id }, select: { title: true } });
+        return row ? `„${truncate(row.title, 50)}“` : undefined;
+      }
+      case 'eventRadarSource': {
+        const source = await p.eventRadarSource.findUnique({ where: { id }, select: { name: true } });
+        return source ? `„${source.name}“` : undefined;
+      }
+      case 'dataKeyTest':
+        return DATA_KEY_NAMES.get(id) ?? truncate(id, 40);
       case 'mirusUser': {
         const row = await p.favurUserMap.findFirst({
           where: { OR: [{ id }, { favurUserId: id }] },

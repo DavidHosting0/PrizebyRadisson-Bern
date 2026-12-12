@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as ts from 'typescript';
-import { ACTIVITY_EVENTS, actionLabel, routeKey } from './activity-events';
+import { ACTIVITY_EVENTS, actionLabel, dataKeysText, routeKey } from './activity-events';
 import { retentionCutoff } from './activity-log-retention.service';
-import { fillActivityText } from './activity-text';
+import { activityTextFor, fillActivityText, pickBody } from './activity-text';
 import { describeDevice } from './device';
 
 const HTTP_DECORATORS = new Set(['Get', 'Post', 'Put', 'Patch', 'Delete']);
@@ -138,4 +138,20 @@ test('actionLabel gives a short label without the object', () => {
   assert.equal(actionLabel('rooms.mark_clean'), '… als sauber gemeldet');
   assert.equal(actionLabel('auth.login'), 'sich angemeldet');
   assert.equal(actionLabel('nope'), 'nope');
+});
+
+test('saving data keys never stores the pasted values', () => {
+  const event = ACTIVITY_EVENTS['PATCH /data-keys']!;
+  const body = { values: { otdGtfsRt: 'abc-gtfs-key-123', openskyClientId: 'client-1', otdOjp: '' }, clear: ['otdTraffic'] };
+  assert.equal(pickBody(body, event.keep), undefined);
+  const text = activityTextFor(event, body);
+  assert.equal(text, 'hat Daten-Keys geändert (neu: GTFS-RT, OpenSky Client-ID; gelöscht: Verkehrsdaten ASTRA)');
+  assert.ok(!text.includes('abc-gtfs-key-123') && !text.includes('client-1'));
+  assert.equal(dataKeysText({}), 'hat die Daten-Keys gespeichert');
+  assert.equal(dataKeysText({ values: { notAKey: 'x' }, clear: 'otdOjp' }), 'hat die Daten-Keys gespeichert');
+});
+
+test('review replies and votes keep no guest text or vote choice', () => {
+  assert.equal(pickBody({ review: 'Das Zimmer war laut.' }, ACTIVITY_EVENTS['POST /review-reply/draft']!.keep), undefined);
+  assert.equal(pickBody({ optionIds: ['o1'] }, ACTIVITY_EVENTS['POST /team-chat/announcements/:id/vote']!.keep), undefined);
 });

@@ -31,6 +31,7 @@ const FALLBACK_NOUN: Partial<Record<TargetType, string>> = {
   emmaUpdateRun: 'EMMA-Update',
   reviewAlert: 'Hinweis',
   mirusUser: 'Mirus-Person',
+  arrivalItem: 'Reservierung',
 };
 
 export function fillActivityText(
