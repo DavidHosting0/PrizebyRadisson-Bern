@@ -217,10 +217,12 @@ export function MentionComposer({
         rows={1}
         enterKeyHint={newlineOnEnter ? 'enter' : 'send'}
         className={clsx(
-          'box-border w-full resize-none overflow-y-auto overscroll-contain rounded-2xl border border-sidebar-border bg-sidebar text-white placeholder:text-sidebar-muted focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15',
+          // block: an inline-block textarea leaves a gap under it, which pushed the field
+          // above the plus and send buttons.
+          'box-border block w-full resize-none overflow-y-auto overscroll-contain border border-transparent bg-[#222E40] text-[#E2E8F0] placeholder:text-sidebar-muted transition-colors focus:border-action/50 focus:outline-none',
           tablet
-            ? 'min-h-[56px] px-4 py-3.5 text-[17px] leading-snug'
-            : 'min-h-11 px-3.5 py-2.5 text-base leading-snug sm:px-4 sm:text-sm',
+            ? 'min-h-[56px] rounded-[28px] px-5 py-3.5 text-[17px] leading-snug'
+            : 'min-h-11 rounded-[22px] px-4 py-2.5 text-base leading-snug sm:text-sm',
           !tablet && phoneTrailing ? 'pr-12 sm:pr-4' : null,
           className,
         )}

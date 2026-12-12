@@ -356,8 +356,9 @@ function computeIsGroupHead(items: TimelineItem[]): Record<string, boolean> {
 
 /* ---------- component ---------- */
 
+// Same fill as the message bubbles, so the input row reads as part of the chat.
 const composerToolClass =
-  'inline-flex shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-sidebar-muted transition-colors hover:border-action/40 hover:text-white';
+  'inline-flex shrink-0 items-center justify-center rounded-full bg-[#222E40] text-sidebar-muted transition-colors hover:bg-[#2A3850] hover:text-white';
 
 const composerMenuItemClass =
   'flex w-full items-center gap-3 px-3.5 py-3 text-left text-[15px] text-white transition-colors hover:bg-white/5 active:bg-white/10';
@@ -367,7 +368,7 @@ type ComposerIconProps = { size: number; className?: string };
 function ComposerIconPlus({ size, className }: ComposerIconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -378,10 +379,10 @@ function ComposerIconPen({ size, className }: ComposerIconProps) {
       <path
         d="M14.7 6.3a1 1 0 011.4 0l1.6 1.6a1 1 0 010 1.4l-8.5 8.5H6v-1.6l8.7-8.9z"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="1.8"
         strokeLinejoin="round"
       />
-      <path d="M4 20h16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M4 20h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -392,9 +393,9 @@ function ComposerIconCamera({ size, className }: ComposerIconProps) {
       <path
         d="M4 7.5A2.5 2.5 0 016.5 5h2.1l.9-1.4A1.5 1.5 0 0110.75 3h2.5a1.5 1.5 0 011.25.6L15.4 5h2.1A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9z"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="1.8"
       />
-      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   );
 }
@@ -1766,10 +1767,10 @@ export function TeamChatView({
                   onClick={() => setComposerMenuOpen((open) => !open)}
                   onMouseDown={(e) => e.preventDefault()}
                   className={clsx(
-                    'inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors duration-200',
+                    'inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-200',
                     composerMenuOpen
-                      ? 'border-action bg-action text-white'
-                      : 'border-sidebar-border bg-sidebar text-sidebar-muted active:text-white',
+                      ? 'bg-action text-white'
+                      : 'bg-[#222E40] text-sidebar-muted active:bg-[#2A3850] active:text-white',
                   )}
                   aria-label={tChat('composerActions')}
                   aria-haspopup="menu"
@@ -1787,7 +1788,7 @@ export function TeamChatView({
                 {composerMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar py-1 shadow-lift"
+                    className="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[14px] border border-sidebar-border bg-[#1E2836] py-1 shadow-lift"
                   >
                     <button
                       type="button"
@@ -1916,7 +1917,7 @@ export function TeamChatView({
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
                       onMouseDown={(e) => e.preventDefault()}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sidebar-muted active:bg-white/10 active:text-white"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sidebar-muted transition-colors active:bg-white/10 active:text-white"
                       aria-label={tChat('attachPhoto')}
                     >
                       <ComposerIconCamera size={20} />
@@ -1947,7 +1948,7 @@ export function TeamChatView({
                   tablet ? 'h-14 w-14' : 'h-11 w-11',
                   body.trim() || photoFiles.length > 0
                     ? 'bg-action text-white hover:bg-action/90 active:bg-action/95'
-                    : 'bg-white/10 text-sidebar-muted',
+                    : 'bg-[#222E40] text-[#64748B]',
                 )}
                 aria-label={tChat('sendMessage')}
                 onMouseDown={(e) => e.preventDefault()}
@@ -1962,7 +1963,7 @@ export function TeamChatView({
                   <path
                     d="M3.5 3.5l17 8.5-17 8.5 3-8.5-3-8.5z"
                     stroke="currentColor"
-                    strokeWidth="1.7"
+                    strokeWidth="1.8"
                     strokeLinejoin="round"
                   />
                 </svg>
