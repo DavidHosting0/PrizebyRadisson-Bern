@@ -132,6 +132,7 @@ export function TicketFormDialog({
         subtitle={editing ? t('form.editHint') : t('form.newHint')}
         onClose={onClose}
         busy={busy}
+        width="max-w-xl"
         footer={
           <>
             <button type="button" className={BT_BTN_SECONDARY} onClick={onClose} disabled={busy}>
@@ -191,7 +192,7 @@ export function TicketFormDialog({
               </BtField>
             )}
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem]">
             <BtField label={t('form.validFrom')}>
               <DateInput value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
             </BtField>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/i18n';
-import { useAuth, usePermission } from '@/lib/auth-context';
+import { usePermission } from '@/lib/auth-context';
 import {
   BERN_TICKET_2FA_REQUIRED,
   BtApiError,
@@ -285,7 +285,6 @@ function TicketCard({
 export function BernTicketBoard() {
   const { m } = useI18n();
   const qc = useQueryClient();
-  const { user } = useAuth();
   const canWrite = usePermission('BERNTICKET_WRITE');
   const canRead = usePermission('BERNTICKET_ACCESS');
   const [search, setSearch] = useState('');
@@ -377,7 +376,6 @@ export function BernTicketBoard() {
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 py-1.5">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-semibold text-white">{m.bernticket.title}</p>
-          <p className="truncate text-[9px] text-sidebar-muted">{user?.email}</p>
         </div>
       </header>
 

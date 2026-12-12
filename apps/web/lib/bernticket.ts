@@ -6,21 +6,6 @@ import {
 
 export const BT_STATUSES: BernTicketStatus[] = ['CREATED', 'PRINTED', 'IMPORTED', 'INVALIDATED'];
 
-export const BT_STATUS_DOT: Record<BernTicketStatus, string> = {
-  CREATED: 'bg-action',
-  PRINTED: 'bg-success',
-  IMPORTED: 'bg-[#8B7CF6]',
-  INVALIDATED: 'bg-sidebar-muted/60',
-};
-
-/** Puma state from the status sync; unknown states get the neutral dot. */
-export const BT_PLATFORM_DOT: Record<string, string> = {
-  CREATED: 'bg-action',
-  REDEEMED: 'bg-success',
-  CANCELLED: 'bg-danger',
-  EXPIRED: 'bg-sidebar-muted',
-};
-
 export type BtError = { message: string; code: string | null };
 
 /** Nest error bodies are JSON with `message` and (for BernTicket) `code`. */
@@ -43,24 +28,30 @@ export function needs2FA(e: unknown): boolean {
   return btError(e, '').code === BERN_TICKET_2FA_REQUIRED;
 }
 
-/** YYYY-MM-DD → localised short date. */
-export function formatBtDate(iso: string | null, locale: string): string {
+/** YYYY-MM-DD → localised date (`short`: two-digit year, for tables). */
+export function formatBtDate(iso: string | null, locale: string, short = false): string {
   if (!iso) return '–';
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, {
     day: '2-digit',
     month: '2-digit',
-    year: 'numeric',
+    year: short ? '2-digit' : 'numeric',
     timeZone: 'UTC',
   });
 }
 
-export function formatBtDateTime(iso: string | null, locale: string): string {
+export function formatBtDateTime(iso: string | null, locale: string, short = false): string {
   if (!iso) return '–';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '–';
-  return d.toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: short ? '2-digit' : 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export function todayIso(offsetDays = 0): string {

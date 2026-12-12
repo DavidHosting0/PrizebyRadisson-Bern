@@ -19,13 +19,12 @@ import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { DateInput } from '@/components/ui/DateInput';
-import { BtAlert, useTwoFactorGate } from '@/components/bernticket/BtDialog';
+import { BT_BTN_PRIMARY, BT_BTN_SECONDARY, BtAlert, BtDialog, useTwoFactorGate } from '@/components/bernticket/BtDialog';
 import { PdfDialog } from '@/components/bernticket/PdfDialog';
 import { TicketFormDialog } from '@/components/bernticket/TicketFormDialog';
+import { BT_PLATFORM_DOT, BT_STATUS_DOT } from '@/components/bernticket/status-colors';
 import {
-  BT_PLATFORM_DOT,
   BT_STATUSES,
-  BT_STATUS_DOT,
   btError,
   formatBtDate,
   formatBtDateTime,
@@ -38,8 +37,6 @@ const CHROME_BTN =
   'inline-flex items-center gap-1.5 rounded-btn border border-sidebar-border bg-transparent px-3 py-1.5 text-sm text-white hover:bg-white/10 disabled:opacity-50';
 const CHROME_BTN_PRIMARY =
   'inline-flex items-center gap-1.5 rounded-btn bg-action px-3 py-1.5 text-sm font-semibold text-white hover:bg-action/90';
-const ROW_BTN =
-  'rounded-md px-2 py-1 text-xs text-slate-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
 
 export default function BernTicketsPage() {
   return (
@@ -110,7 +107,7 @@ function BernTicketsView() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<BernTicketDto | null>(null);
   const [pdfFor, setPdfFor] = useState<BernTicketDto | null>(null);
-  const [confirmCancel, setConfirmCancel] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<BernTicketDto | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -263,11 +260,10 @@ function BernTicketsView() {
               <p className="px-4 py-10 text-center text-sm text-sidebar-muted">{filtered ? t('emptyFiltered') : t('empty')}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[56rem] border-collapse text-sm">
+                <table className="w-full min-w-[52rem] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-sidebar-border bg-[#1A2332] text-left text-xs text-sidebar-muted">
                       <th className="px-4 py-2 font-normal">{t('col.guest')}</th>
-                      <th className="px-2 py-2 font-normal">{t('col.booking')}</th>
                       <th className="px-2 py-2 font-normal">{t('col.activationCode')}</th>
                       <th className="px-2 py-2 font-normal">{t('col.valid')}</th>
                       <th className="px-2 py-2 text-right font-normal">{t('col.persons')}</th>
@@ -282,28 +278,27 @@ function BernTicketsView() {
                       const platform = tk.platformState;
                       return (
                         <tr key={tk.id} className={clsx('border-b border-[#222d3d]', closed && 'opacity-60')}>
-                          <td className="max-w-[16rem] px-4 py-2.5 align-top">
-                            <div className="truncate text-slate-100">{tk.guestName}</div>
-                            {tk.source === 'IMPORTED' && (
-                              <div className="text-xs text-sidebar-muted">{t('source.IMPORTED')}</div>
-                            )}
-                          </td>
-                          <td className="px-2 py-2.5 align-top tabular-nums text-slate-300">
-                            {tk.bookingNumber ?? tk.otaNumber ?? '–'}
+                          <td className="px-4 py-2.5 align-top">
+                            <div className="max-w-[13rem] truncate text-slate-100" title={tk.guestName}>
+                              {tk.guestName}
+                            </div>
+                            <div className="max-w-[13rem] truncate text-xs tabular-nums text-sidebar-muted">
+                              {[tk.bookingNumber, tk.otaNumber].filter(Boolean).join(' · ') || '–'}
+                            </div>
                           </td>
                           <td className="px-2 py-2.5 align-top font-mono text-slate-200">{tk.activationCode ?? '–'}</td>
                           <td className="whitespace-nowrap px-2 py-2.5 align-top tabular-nums text-slate-300">
-                            {formatBtDate(tk.validFrom, loc)} – {formatBtDate(tk.validTo, loc)}
+                            {formatBtDate(tk.validFrom, loc, true)} – {formatBtDate(tk.validTo, loc, true)}
                           </td>
                           <td className="px-2 py-2.5 text-right align-top tabular-nums text-slate-300">{tk.ticketsAmount}</td>
-                          <td className="px-2 py-2.5 align-top text-slate-300">
+                          <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-300">
                             <span className="inline-flex items-center gap-1.5">
                               <span className={clsx('h-2 w-2 shrink-0 rounded-full', BT_STATUS_DOT[tk.status])} />
                               {t(`status.${tk.status}`)}
                             </span>
                             {platform && (
                               <div
-                                className="mt-0.5 inline-flex items-center gap-1.5 text-xs text-sidebar-muted"
+                                className="mt-0.5 flex items-center gap-1.5 text-xs text-sidebar-muted"
                                 title={
                                   tk.platformStateUpdatedAt
                                     ? t('platformCheckedAt', { time: formatBtDateTime(tk.platformStateUpdatedAt, loc) })
@@ -312,62 +307,40 @@ function BernTicketsView() {
                               >
                                 <span className={clsx('h-1.5 w-1.5 rounded-full', BT_PLATFORM_DOT[platform] ?? 'bg-sidebar-muted')} />
                                 {t('platformLabel')}: {platformLabel(t, platform)}
-                                {platform === 'REDEEMED' && tk.redeemedAt ? ` · ${formatBtDate(tk.redeemedAt.slice(0, 10), loc)}` : ''}
+                                {platform === 'REDEEMED' && tk.redeemedAt ? ` · ${formatBtDate(tk.redeemedAt.slice(0, 10), loc, true)}` : ''}
                               </div>
                             )}
                           </td>
                           <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-300">
-                            <div className="tabular-nums">{formatBtDateTime(tk.createdAt, loc)}</div>
+                            <div className="tabular-nums">{formatBtDateTime(tk.createdAt, loc, true)}</div>
                             <div className="max-w-[10rem] truncate text-xs text-sidebar-muted">{tk.createdBy?.name ?? '–'}</div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-2 text-right align-top">
-                            {confirmCancel === tk.id ? (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="text-xs text-[#F3D19B]">{t('confirmCancel')}</span>
-                                <button
-                                  type="button"
-                                  className={clsx(ROW_BTN, 'text-[#F2B8B8]')}
-                                  onClick={() => void invalidate(tk)}
-                                >
-                                  {t('confirmYes')}
-                                </button>
-                                <button type="button" className={ROW_BTN} onClick={() => setConfirmCancel(null)}>
-                                  {t('confirmNo')}
-                                </button>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-0.5">
-                                <button
-                                  type="button"
-                                  className={ROW_BTN}
+                            <span className="inline-flex items-center gap-0.5">
+                                <RowIcon
+                                  label={t('action.pdf')}
                                   disabled={!tk.externalId || closed}
                                   onClick={() => setPdfFor(tk)}
-                                >
-                                  {t('action.pdf')}
-                                </button>
+                                  path="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"
+                                />
                                 {canWrite && (
                                   <>
-                                    <button
-                                      type="button"
-                                      className={ROW_BTN}
+                                    <RowIcon
+                                      label={t('action.edit')}
                                       disabled={!tk.externalId || closed}
                                       onClick={() => setEditing(tk)}
-                                    >
-                                      {t('action.edit')}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className={ROW_BTN}
+                                      path="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"
+                                    />
+                                    <RowIcon
+                                      label={cancelling === tk.id ? t('action.cancelling') : t('action.cancelHint')}
                                       disabled={!tk.externalId || closed || cancelling === tk.id}
-                                      title={t('action.cancelHint')}
-                                      onClick={() => setConfirmCancel(tk.id)}
-                                    >
-                                      {cancelling === tk.id ? t('action.cancelling') : t('action.cancel')}
-                                    </button>
+                                      onClick={() => setConfirmCancel(tk)}
+                                      path="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8"
+                                      danger
+                                    />
                                   </>
                                 )}
-                              </span>
-                            )}
+                            </span>
                           </td>
                         </tr>
                       );
@@ -425,8 +398,65 @@ function BernTicketsView() {
         />
       )}
       {pdfFor && <PdfDialog ticket={pdfFor} onClose={() => setPdfFor(null)} />}
+      {confirmCancel && (
+        <BtDialog
+          title={t('confirmCancel')}
+          subtitle={confirmCancel.guestName}
+          onClose={() => setConfirmCancel(null)}
+          width="max-w-sm"
+          footer={
+            <>
+              <button type="button" className={BT_BTN_SECONDARY} onClick={() => setConfirmCancel(null)}>
+                {t('confirmNo')}
+              </button>
+              <button
+                type="button"
+                className={clsx(BT_BTN_PRIMARY, '!bg-[#B4474B] hover:!bg-[#9E3D41]')}
+                onClick={() => void invalidate(confirmCancel)}
+              >
+                {t('confirmYes')}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-300">{t('action.cancelHint')}.</p>
+        </BtDialog>
+      )}
       {gate.dialog}
     </div>
+  );
+}
+
+/** Compact row action; the label is the tooltip and the accessible name. */
+function RowIcon({
+  label,
+  path,
+  onClick,
+  disabled,
+  danger,
+}: {
+  label: string;
+  path: string;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={clsx(
+        'rounded-md p-1.5 text-slate-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30',
+        danger ? 'hover:text-[#F2B8B8]' : 'hover:text-white',
+      )}
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <path d={path} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 
