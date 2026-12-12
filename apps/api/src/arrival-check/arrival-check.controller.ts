@@ -46,6 +46,20 @@ export class ArrivalCheckController {
     return this.arrivalCheck.listRuns();
   }
 
+  /** The run that currently adds new bookings until the night audit: `{ run: null }` if none. */
+  @Get('watch')
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  async getWatchingRun(@Query('hotelId') hotelId?: string) {
+    return { run: await this.arrivalCheck.getWatchingRun(hotelId) };
+  }
+
+  @Post('runs/:id/stop-watch')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  stopWatch(@Param('id') id: string) {
+    return this.arrivalCheck.stopWatch(id);
+  }
+
   @Get('runs/:id')
   @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
   getRun(@Param('id') id: string) {

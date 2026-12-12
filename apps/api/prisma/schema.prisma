@@ -1550,9 +1550,23 @@ model ArrivalCheckRun {
   startedAt       DateTime              @default(now())
   finishedAt      DateTime?
   items           ArrivalCheckRunItem[]
+  /**
+   * Day-long mode: until the EMMA business date changes (night audit), new
+   * bookings that show up on the arrivals list are added to this run and processed.
+   */
+  watching            Boolean   @default(false)
+  /** EMMA check-in business date the run was started on. */
+  businessDate        DateTime? @db.Date
+  /** Reservations the run knows about (arrivals list at start + added ones): never added again. */
+  watchKnownIds       String[]  @default([])
+  watchLastCheckAt    DateTime?
+  watchEndedAt        DateTime?
+  /** NIGHT_AUDIT | STOPPED | CANCELLED | TAKEN_OVER | TIMEOUT */
+  watchEndReason      String?
 
   @@index([startedAt])
   @@index([createdByUserId])
+  @@index([watching])
 }
 
 model ArrivalCheckRunItem {
@@ -1588,6 +1602,8 @@ model ArrivalCheckRunItem {
   bernTicketStatus      ArrivalCheckBernTicketStatus?
   bernTicketError       String?                @db.Text
   bernTicketId          String?
+  /** Set when the day-long mode added this new booking to the run. */
+  autoAddedAt           DateTime?
 
   @@unique([runId, reservationId])
   @@index([runId])

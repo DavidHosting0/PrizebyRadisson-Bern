@@ -906,7 +906,25 @@
       "statusSkipped": "Übersprungen",
       "statusManual": "Manuell",
       "statusFailed": "Fehlgeschlagen",
-      "manualReasonFallback": "Manuelle Prüfung erforderlich."
+      "manualReasonFallback": "Manuelle Prüfung erforderlich.",
+      "watchTitle": "Läuft bis zum Night Audit",
+      "watchText": "Neue Buchungen, die auf der Anreiseliste auftauchen, werden automatisch bearbeitet. Reservierungen, die schon einmal dran waren, werden nicht wiederholt.",
+      "watchStartedBy": "Gestartet von {name} um {time}",
+      "watchLastCheck": "zuletzt geprüft {time}",
+      "watchAddedCount": "{count, plural, one {# neue Buchung dazugekommen} other {# neue Buchungen dazugekommen}}",
+      "watchStop": "Weiterlaufen beenden",
+      "watchStopping": "Wird beendet …",
+      "watchIdle": "Alles erledigt – wartet auf neue Buchungen",
+      "watchEnded": "Weiterlaufen beendet um {time}: {reason}",
+      "watchEndNightAudit": "Night Audit",
+      "watchEndStopped": "von Hand beendet",
+      "watchEndCancelled": "Lauf abgebrochen",
+      "watchEndTakenOver": "ein neuerer Lauf hat übernommen",
+      "watchEndTimeout": "Sicherheitsstopp nach 36 Stunden",
+      "autoAdded": "Neu um {time}",
+      "watchBanner": "Anreise-Check läuft bis zum Night Audit (gestartet von {name} um {time})",
+      "watchBannerTakeover": "Neue Buchungen werden automatisch bearbeitet. Ein neuer Start übernimmt das Weiterlaufen.",
+      "watchOpenRun": "Lauf öffnen"
     }
   },
   "schedule": {

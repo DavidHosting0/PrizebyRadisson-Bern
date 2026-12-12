@@ -4,6 +4,7 @@ import { EmmaModule } from '../emma/emma.module';
 import { BernTicketModule } from '../bernticket/bernticket.module';
 import { ReservationsModule } from '../reservations/reservations.module';
 import { ArrivalCheckController } from './arrival-check.controller';
+import { ArrivalCheckScheduler } from './arrival-check.scheduler';
 import { ArrivalCheckService } from './arrival-check.service';
 
 @Module({
@@ -14,7 +15,7 @@ import { ArrivalCheckService } from './arrival-check.service';
     forwardRef(() => ReservationsModule),
   ],
   controllers: [ArrivalCheckController],
-  providers: [ArrivalCheckService],
+  providers: [ArrivalCheckService, ArrivalCheckScheduler],
   exports: [ArrivalCheckService],
 })
 export class ArrivalCheckModule {}

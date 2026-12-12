@@ -869,7 +869,25 @@
       "statusSkipped": "Omitido",
       "statusManual": "Manual",
       "statusFailed": "Fallido",
-      "manualReasonFallback": "Revisión manual requerida."
+      "manualReasonFallback": "Revisión manual requerida.",
+      "watchTitle": "Activo hasta el night audit",
+      "watchText": "Las reservas nuevas que aparecen en la lista de llegadas se procesan automáticamente. Las reservas ya procesadas no se repiten.",
+      "watchStartedBy": "Iniciado por {name} a las {time}",
+      "watchLastCheck": "última revisión {time}",
+      "watchAddedCount": "{count, plural, one {# reserva nueva añadida} other {# reservas nuevas añadidas}}",
+      "watchStop": "Detener el modo continuo",
+      "watchStopping": "Deteniendo …",
+      "watchIdle": "Todo listo – esperando reservas nuevas",
+      "watchEnded": "Modo continuo detenido a las {time}: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "detenido manualmente",
+      "watchEndCancelled": "ejecución cancelada",
+      "watchEndTakenOver": "una ejecución más reciente tomó el relevo",
+      "watchEndTimeout": "parada de seguridad tras 36 horas",
+      "autoAdded": "Nueva a las {time}",
+      "watchBanner": "El check de llegadas está activo hasta el night audit (iniciado por {name} a las {time})",
+      "watchBannerTakeover": "Las reservas nuevas se procesan automáticamente. Un nuevo inicio toma el relevo.",
+      "watchOpenRun": "Abrir ejecución"
     }
   },
   "schedule": {

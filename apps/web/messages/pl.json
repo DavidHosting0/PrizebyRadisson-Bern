@@ -869,7 +869,25 @@
       "statusSkipped": "Pominięte",
       "statusManual": "Ręczne",
       "statusFailed": "Niepowodzenie",
-      "manualReasonFallback": "Wymagana ręczna weryfikacja."
+      "manualReasonFallback": "Wymagana ręczna weryfikacja.",
+      "watchTitle": "Działa do night audit",
+      "watchText": "Nowe rezerwacje, które pojawią się na liście przyjazdów, są przetwarzane automatycznie. Rezerwacje już przetworzone nie są powtarzane.",
+      "watchStartedBy": "Uruchomił(a) {name} o {time}",
+      "watchLastCheck": "ostatnio sprawdzono {time}",
+      "watchAddedCount": "{count, plural, one {Dodano # nową rezerwację} few {Dodano # nowe rezerwacje} many {Dodano # nowych rezerwacji} other {Dodano # nowych rezerwacji}}",
+      "watchStop": "Zakończ tryb całodzienny",
+      "watchStopping": "Kończenie …",
+      "watchIdle": "Wszystko gotowe – czeka na nowe rezerwacje",
+      "watchEnded": "Tryb całodzienny zakończony o {time}: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "zakończono ręcznie",
+      "watchEndCancelled": "przebieg anulowany",
+      "watchEndTakenOver": "nowszy przebieg przejął",
+      "watchEndTimeout": "zatrzymanie bezpieczeństwa po 36 godzinach",
+      "autoAdded": "Nowa o {time}",
+      "watchBanner": "Kontrola przyjazdów działa do night audit (uruchomił(a) {name} o {time})",
+      "watchBannerTakeover": "Nowe rezerwacje są przetwarzane automatycznie. Nowe uruchomienie przejmuje.",
+      "watchOpenRun": "Otwórz przebieg"
     }
   },
   "schedule": {

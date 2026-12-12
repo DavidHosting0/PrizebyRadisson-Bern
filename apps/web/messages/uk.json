@@ -869,7 +869,25 @@
       "statusSkipped": "Пропущено",
       "statusManual": "Вручну",
       "statusFailed": "Невдало",
-      "manualReasonFallback": "Потрібна ручна перевірка."
+      "manualReasonFallback": "Потрібна ручна перевірка.",
+      "watchTitle": "Працює до night audit",
+      "watchText": "Нові бронювання, що з’являються у списку заїздів, обробляються автоматично. Уже оброблені бронювання не повторюються.",
+      "watchStartedBy": "Запустив(ла) {name} о {time}",
+      "watchLastCheck": "остання перевірка {time}",
+      "watchAddedCount": "{count, plural, one {Додано # нове бронювання} few {Додано # нові бронювання} many {Додано # нових бронювань} other {Додано # нових бронювань}}",
+      "watchStop": "Зупинити цілоденний режим",
+      "watchStopping": "Зупинка …",
+      "watchIdle": "Усе готово – очікує нових бронювань",
+      "watchEnded": "Цілоденний режим зупинено о {time}: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "зупинено вручну",
+      "watchEndCancelled": "запуск скасовано",
+      "watchEndTakenOver": "новіший запуск перебрав роботу",
+      "watchEndTimeout": "зупинка безпеки через 36 годин",
+      "autoAdded": "Нове о {time}",
+      "watchBanner": "Перевірка заїздів працює до night audit (запустив(ла) {name} о {time})",
+      "watchBannerTakeover": "Нові бронювання обробляються автоматично. Новий запуск перебирає роботу.",
+      "watchOpenRun": "Відкрити запуск"
     }
   },
   "schedule": {

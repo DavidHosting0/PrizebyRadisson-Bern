@@ -13,7 +13,8 @@ export type ArrivalCheckMockPreset =
   | 'manual-mixed'
   | 'vcc-declined'
   | 'cancelled'
-  | 'all-skipped';
+  | 'all-skipped'
+  | 'watching';
 
 type MockGuest = {
   name: string;
@@ -93,6 +94,7 @@ function mockItem(
     bernTicketStatus: null,
     bernTicketError: null,
     bernTicketId: null,
+    autoAddedAt: null,
     ...overrides,
   };
 }
@@ -121,6 +123,7 @@ function summarize(
   status: ArrivalCheckRunDetail['status'],
   items: ArrivalCheckRunItem[],
   finishedAt: string | null = null,
+  extra: Partial<ArrivalCheckRunDetail> = {},
 ): ArrivalCheckRunDetail {
   const pendingCount = items.filter(
     (i) => i.status === 'PENDING' || i.status === 'IN_PROGRESS',
@@ -152,7 +155,14 @@ function summarize(
     declinedCount,
     alreadyDoneCount,
     categoryCounts: buildCategoryCounts(items),
+    watching: false,
+    businessDate: new Date().toISOString().slice(0, 10),
+    watchLastCheckAt: null,
+    watchEndedAt: null,
+    watchEndReason: null,
+    autoAddedCount: items.filter((i) => Boolean(i.autoAddedAt)).length,
     items,
+    ...extra,
   };
 }
 
@@ -300,6 +310,36 @@ export function buildArrivalCheckMockRun(
       return summarize('COMPLETED', items, new Date().toISOString());
     }
 
+    case 'watching': {
+      for (let i = 0; i < n; i++) {
+        const auto = i >= n - 2;
+        const autoAddedAt = auto
+          ? new Date(Date.now() - (n - i) * 25 * 60_000).toISOString()
+          : null;
+        if (i === n - 1) {
+          items.push(
+            mockItem(i, 'NEEDS_MANUAL', {
+              autoAddedAt,
+              statusMessage: 'Unbekannte Buchungsquelle.',
+              manualReason: 'Unbekannte Buchungsquelle – bitte manuell prüfen.',
+            }),
+          );
+        } else {
+          items.push(
+            mockItem(i, 'COMPLETED', {
+              autoAddedAt,
+              statusMessage: 'Erfolgreich abgeschlossen.',
+              paymentStatus: guestAt(i).scenario === 'VCC' ? 'PAID' : 'NOT_REQUIRED',
+            }),
+          );
+        }
+      }
+      return summarize('COMPLETED', items, new Date().toISOString(), {
+        watching: true,
+        watchLastCheckAt: new Date(Date.now() - 60_000).toISOString(),
+      });
+    }
+
     default:
       return summarize('RUNNING', [mockItem(0, 'PENDING')]);
   }
@@ -374,4 +414,5 @@ export const MOCK_PRESET_LABELS: Record<ArrivalCheckMockPreset, string> = {
   'vcc-declined': 'VCC abgelehnt',
   cancelled: 'Abgebrochen',
   'all-skipped': 'Alle übersprungen',
+  watching: 'Läuft bis Night Audit',
 };
