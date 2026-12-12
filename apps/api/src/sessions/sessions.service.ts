@@ -9,7 +9,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ActivityLogService } from '../activity-log/activity-log.service';
 import type { RequestClient } from '../activity-log/request-client';
-import { groupSessionsByPerson, loginAlerts } from './session-overview';
+import { S3Service } from '../storage/s3.service';
+import { groupSessionsByPerson, loginAlerts, ONLINE_MS } from './session-overview';
 
 /** "Zuletzt aktiv" is written at most this often per session. */
 export const SESSION_TOUCH_MS = 60_000;
@@ -28,6 +29,7 @@ export class SessionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly activityLog: ActivityLogService,
+    private readonly s3: S3Service,
   ) {}
 
   /** New login on a device. */
@@ -165,10 +167,10 @@ export class SessionsService {
     }
   }
 
-  /** Who was signed in between from and to, grouped by person. */
-  async overview(from: Date, to: Date, now = new Date()) {
+  /** Who was signed in between from and to, grouped by person (optionally one person). */
+  async overview(from: Date, to: Date, now = new Date(), userId?: string) {
     const rows = await this.prisma.userSession.findMany({
-      where: { lastSeenAt: { gte: from }, createdAt: { lte: to } },
+      where: { lastSeenAt: { gte: from }, createdAt: { lte: to }, ...(userId ? { userId } : {}) },
       orderBy: { lastSeenAt: 'desc' },
       take: 1000,
       select: {
@@ -185,9 +187,8 @@ export class SessionsService {
     return { now: now.toISOString(), people: groupSessionsByPerson(rows, now) };
   }
 
-  /** Failed logins of the last hours, per e-mail. */
-  async loginAlerts(hours: number, now = new Date()) {
-    const since = new Date(now.getTime() - hours * 3600_000);
+  /** Failed logins since a point in time, per e-mail. */
+  async loginAlerts(since: Date) {
     const rows = await this.prisma.activityLog.findMany({
       where: { action: 'auth.login', success: false, createdAt: { gte: since } },
       orderBy: { createdAt: 'asc' },
@@ -195,6 +196,48 @@ export class SessionsService {
       select: { createdAt: true, actorEmail: true, ipAddress: true, summary: true },
     });
     return { since: since.toISOString(), alerts: loginAlerts(rows) };
+  }
+
+  /**
+   * Everyone with an account, for the person filter and profile pictures, with
+   * when they were last active. No counts of what people did.
+   */
+  async people(now = new Date()) {
+    const [users, lastSeen, online] = await Promise.all([
+      this.prisma.user.findMany({
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, email: true, isActive: true, avatarS3Key: true },
+      }),
+      this.prisma.userSession.groupBy({ by: ['userId'], _max: { lastSeenAt: true } }),
+      this.prisma.userSession.groupBy({
+        by: ['userId'],
+        where: { endedAt: null, lastSeenAt: { gte: new Date(now.getTime() - ONLINE_MS) } },
+        _count: { _all: true },
+      }),
+    ]);
+    const lastSeenBy = new Map(lastSeen.map((r) => [r.userId, r._max.lastSeenAt]));
+    const onlineIds = new Set(online.map((r) => r.userId));
+    const people = await Promise.all(
+      users.map(async (u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        isActive: u.isActive,
+        avatarUrl: await this.avatarUrl(u.avatarS3Key),
+        lastSeenAt: lastSeenBy.get(u.id)?.toISOString() ?? null,
+        online: onlineIds.has(u.id),
+      })),
+    );
+    return { now: now.toISOString(), people };
+  }
+
+  private async avatarUrl(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    try {
+      return (await this.s3.presignGet(key)).url;
+    } catch {
+      return null;
+    }
   }
 
   private markEnded(sessionId: string) {

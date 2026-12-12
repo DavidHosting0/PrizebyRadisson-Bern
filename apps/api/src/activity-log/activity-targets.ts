@@ -70,6 +70,19 @@ export class ActivityTargetResolver {
     };
   }
 
+  /** Account for a typed login e-mail, if there is one. */
+  async userByEmail(email: string): Promise<{ id: string; email: string; name: string } | undefined> {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, name: true },
+      });
+      return user ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Who is logging out: the refresh token is deleted by the request, so look it up first. */
   async actorForRefreshToken(
     raw: unknown,

@@ -43,6 +43,8 @@ export type ActivityLogListOptions = {
   to?: Date;
   actorUserId?: string;
   area?: ActivityLogArea;
+  /** Leave out one area (e.g. logins on the "Wichtiges heute" list). */
+  excludeArea?: ActivityLogArea;
   importance?: ActivityLogImportance;
   kind?: ActivityLogKind;
   /** Default false: technical entries are hidden unless asked for. */
@@ -176,6 +178,7 @@ export class ActivityLogService {
     }
     if (opts.actorUserId) where.actorUserId = opts.actorUserId;
     if (opts.area) where.area = opts.area;
+    else if (opts.excludeArea) where.AND = [{ OR: [{ area: null }, { area: { not: opts.excludeArea } }] }];
     if (opts.importance) where.importance = opts.importance;
     else if (!opts.includeTechnical) where.importance = { not: ActivityLogImportance.TECHNICAL };
     if (opts.kind) where.kind = opts.kind;

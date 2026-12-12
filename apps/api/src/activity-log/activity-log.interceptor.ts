@@ -122,12 +122,12 @@ export class ActivityLogInterceptor implements NestInterceptor {
 
     const record = (outcome: Outcome) => {
       void before
-        .then(([targets, logout]) => {
+        .then(async ([targets, logout]) => {
           const who: Who = req.user
             ? this.who(req)
             : logout
               ? { actor: logout.actor, sessionId: logout.sessionId }
-              : this.loginWho(event, outcome, body);
+              : await this.loginWho(event, outcome, body);
           return this.write(event, req, outcome, targets, who, started);
         })
         .catch(() => undefined);
@@ -215,8 +215,12 @@ export class ActivityLogInterceptor implements NestInterceptor {
     return { actor: req.user, sessionId: req.user?.sessionId };
   }
 
-  /** Login: the person and new session are in the response, or (failed login) only the typed e-mail. */
-  private loginWho(event: ActivityEvent, outcome: Outcome, body: unknown): Who {
+  /**
+   * Login: the person and new session are in the response. A failed login names the
+   * account when the typed e-mail belongs to one (so it shows in that person's history),
+   * otherwise only the typed e-mail.
+   */
+  private async loginWho(event: ActivityEvent, outcome: Outcome, body: unknown): Promise<Who> {
     if (event.action !== 'auth.login') return {};
     const response = outcome.responseBody as
       | { user?: { id: string; email: string; name: string }; sessionId?: string }
@@ -225,6 +229,8 @@ export class ActivityLogInterceptor implements NestInterceptor {
     const email = (body as { email?: unknown } | undefined)?.email;
     if (typeof email === 'string' && email.trim()) {
       const normalized = email.trim().toLowerCase();
+      const account = await this.targets.userByEmail(normalized);
+      if (account) return { actor: account };
       return { actor: { id: null, email: normalized, name: normalized } };
     }
     return {};

@@ -51,6 +51,10 @@ function setup() {
   const calls: string[] = [];
   const prisma = {
     room: { findUnique: async () => ({ roomNumber: '214' }) },
+    user: {
+      findUnique: async ({ where }: { where: { email?: string } }) =>
+        where.email === 'maria@hotel.ch' ? { id: 'u1', email: 'maria@hotel.ch', name: 'Maria Muster' } : null,
+    },
     refreshToken: {
       findFirst: async () => ({ sessionId: 's9', user: { id: 'u2', email: 'bea@hotel.ch', name: 'Bea Beispiel' } }),
     },
@@ -165,6 +169,21 @@ test('a failed login is important, names the typed e-mail and the reason', async
   assert.equal(row.actorEmail, 'someone@hotel.ch');
   assert.equal(row.actorUserId, null);
   assert.equal(JSON.stringify(row.metadata ?? {}).includes('secret'), false);
+});
+
+test('a failed login for an existing account shows up under that person', async () => {
+  const { rows, interceptor } = setup();
+  const ctx = context(FakeAuthController, FakeAuthController.prototype.login, {
+    method: 'POST',
+    body: { email: ' Maria@Hotel.ch ', password: 'wrong' },
+  });
+  await assert.rejects(
+    lastValueFrom(interceptor.intercept(ctx, { handle: () => throwError(() => new LoginFailedException('WRONG_PASSWORD')) })),
+  );
+  await settle();
+  assert.equal(rows[0]!.actorUserId, 'u1');
+  assert.equal(rows[0]!.actorName, 'Maria Muster');
+  assert.equal(rows[0]!.summary, 'konnte sich nicht anmelden (falsches Passwort)');
 });
 
 test('a successful login names the person from the response', async () => {

@@ -106,7 +106,7 @@ function fakeSessions(updateCounts: number[]) {
       },
     },
   };
-  const service = new SessionsService(prisma as never, { record: async () => undefined } as never);
+  const service = new SessionsService(prisma as never, { record: async () => undefined } as never, {} as never);
   return { service, calls };
 }
 

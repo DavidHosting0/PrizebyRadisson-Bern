@@ -16,20 +16,39 @@ function dateOr(raw: string | undefined, fallback: Date): Date {
 export class SessionsController {
   constructor(private readonly sessions: SessionsService) {}
 
-  /** People signed in between from and to (default: the last 24 hours). */
+  /** People signed in between from and to (default: the last 24 hours), optionally one person. */
   @Get()
   @RequirePermissions(PermissionCode.ACTIVITY_LOG_READ)
-  overview(@Query('from') from?: string, @Query('to') to?: string) {
+  overview(@Query('from') from?: string, @Query('to') to?: string, @Query('userId') userId?: string) {
     const now = new Date();
-    return this.sessions.overview(dateOr(from, new Date(now.getTime() - 86400_000)), dateOr(to, now), now);
+    return this.sessions.overview(
+      dateOr(from, new Date(now.getTime() - 86400_000)),
+      dateOr(to, now),
+      now,
+      userId || undefined,
+    );
   }
 
-  /** Failed logins per e-mail (default: the last 24 hours, at most 7 days). */
+  /** Everyone with an account: name, picture, last active. */
+  @Get('people')
+  @RequirePermissions(PermissionCode.ACTIVITY_LOG_READ)
+  people() {
+    return this.sessions.people();
+  }
+
+  /**
+   * Failed logins per e-mail since `from` (or the last `hours`, default 24),
+   * never further back than 7 days.
+   */
   @Get('login-alerts')
   @RequirePermissions(PermissionCode.ACTIVITY_LOG_READ)
-  loginAlerts(@Query('hours') hours?: string) {
+  loginAlerts(@Query('from') from?: string, @Query('hours') hours?: string) {
+    const now = Date.now();
     const h = Math.min(Math.max(parseInt(hours ?? '24', 10) || 24, 1), 168);
-    return this.sessions.loginAlerts(h);
+    const earliest = new Date(now - 168 * 3600_000);
+    let since = dateOr(from, new Date(now - h * 3600_000));
+    if (since < earliest) since = earliest;
+    return this.sessions.loginAlerts(since);
   }
 
   /** Signs a device out: its tokens are removed and requests stop within a minute. */
