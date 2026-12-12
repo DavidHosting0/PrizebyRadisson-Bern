@@ -22,6 +22,7 @@ import { ComplaintsBoard } from '@/components/ComplaintsBoard';
 import { BreakfastWishesBoard } from '@/components/BreakfastWishesBoard';
 import { LoansBoard } from '@/components/LoansBoard';
 import { TeamChatBoard } from '@/components/TeamChatBoard';
+import { AnnouncementGate } from '@/components/team-chat/Announcements';
 import { BernTicketBoard } from '@/components/BernTicketBoard';
 
 const queryClient = new QueryClient({
@@ -493,6 +494,7 @@ function AppInner() {
         <PanelBody view={user ? view : 'home'} onOpen={setView} />
       </main>
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      {user && <AnnouncementGate />}
     </div>
   );
 }
