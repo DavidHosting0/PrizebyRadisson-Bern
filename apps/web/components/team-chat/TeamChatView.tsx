@@ -38,6 +38,7 @@ import {
 } from '@housekeeping/shared';
 import { compressChatVideo } from '@/lib/compress-chat-video';
 import {
+  fetchLatestTeamChatMessages,
   prependTeamChatMessages,
   removeTeamChatMessage,
   TEAM_CHAT_PAGE_SIZE,
@@ -52,11 +53,18 @@ const NEAR_BOTTOM_THRESHOLD_PX = 80;
 const LOAD_OLDER_THRESHOLD_PX = 480;
 
 /**
- * With `flex-col-reverse`, scrollTop === 0 is the visual bottom (newest messages).
+ * With `flex-col-reverse`, the scroll origin is the visual bottom (newest messages):
+ * scrollTop is 0 there and turns negative as you scroll up (current Chrome, Safari and
+ * Firefox; very old engines counted up instead). So always use the absolute value.
  * No scroll-into-view needed on open — the browser starts there.
  */
 function distanceFromLatest(el: HTMLElement): number {
-  return el.scrollTop;
+  return Math.abs(el.scrollTop);
+}
+
+/** Pixels left until the visual top (the oldest loaded message). */
+function distanceFromOldest(el: HTMLElement): number {
+  return el.scrollHeight - el.clientHeight - distanceFromLatest(el);
 }
 
 function isNearLatest(el: HTMLElement, threshold = NEAR_BOTTOM_THRESHOLD_PX): boolean {
@@ -477,7 +485,7 @@ export function TeamChatView({
 
   const { data: messages, isPending: loadingMsg } = useQuery({
     queryKey: ['team-chat-messages', locale],
-    queryFn: () => api<ChatMsg[]>(teamChatMessagesUrl(locale)),
+    queryFn: () => fetchLatestTeamChatMessages<ChatMsg>(qc, locale),
     ...teamChatQueryOptions,
   });
   // Wait until messages query has data (or settled) so cached damages don't flash alone.
@@ -502,24 +510,17 @@ export function TeamChatView({
     if (!oldest?.createdAt) return;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
-    const el = scrollContainerRef.current;
-    const prevHeight = el?.scrollHeight ?? 0;
-    const prevTop = el?.scrollTop ?? 0;
     try {
       const older = await api<ChatMsg[]>(
         teamChatMessagesUrl(locale, { before: oldest.createdAt }),
       );
       if (older.length < TEAM_CHAT_PAGE_SIZE) setHasMoreOlder(false);
       if (older.length === 0) return;
+      // Older messages land at the visual top. The scroll origin is the bottom
+      // (flex-col-reverse), so the view stays on the same message without any fix-up.
       qc.setQueryData<ChatMsg[]>(['team-chat-messages', locale], (old) =>
         prependTeamChatMessages(old, older),
       );
-      requestAnimationFrame(() => {
-        const scroller = scrollContainerRef.current;
-        if (!scroller) return;
-        const delta = scroller.scrollHeight - prevHeight;
-        if (delta > 0) scroller.scrollTop = prevTop + delta;
-      });
     } catch (e: unknown) {
       toast.push(e instanceof Error ? e.message : tChat('loading'), 'warning');
     } finally {
@@ -649,9 +650,7 @@ export function TeamChatView({
     const near = isNearLatest(el);
     isNearLatestRef.current = near;
     setShowJumpToBottom(!near);
-    // flex-col-reverse: oldest end is near max scrollTop
-    const fromOldest = el.scrollHeight - el.clientHeight - el.scrollTop;
-    if (fromOldest < LOAD_OLDER_THRESHOLD_PX) {
+    if (distanceFromOldest(el) < LOAD_OLDER_THRESHOLD_PX) {
       void loadOlderMessages();
     }
   }, [loadOlderMessages]);
