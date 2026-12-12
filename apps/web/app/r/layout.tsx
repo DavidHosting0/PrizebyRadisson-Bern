@@ -276,7 +276,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
           )}
         >
           {children}
-          {canCreateRequest && (
+          {canCreateRequest && !isChat && (
             <div className="fixed bottom-4 right-4 z-20 sm:hidden">
               <Button type="button" variant="action" className="min-h-[52px] rounded-full px-5 shadow-lift" onClick={openNewRequest}>
                 +
