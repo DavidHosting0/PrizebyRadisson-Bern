@@ -62,7 +62,7 @@
     "complaints": "Şikayetler",
     "loans": "Ödünç eşyalar",
     "schichtplan": "Vardiya çizelgesi",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
@@ -82,8 +82,41 @@
       "frontOffice": "Ön büro",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Başlangıç",
+      "guests": "Misafirler",
+      "service": "Servis",
+      "rooms": "Odalar",
+      "inbox": "Gelen",
+      "shift": "Vardiya",
+      "reviews": "Yorumlar",
+      "backup": "Yedek"
+    },
+    "areaDescriptions": {
+      "start": "Günün özeti ve canlı Bern",
+      "guests": "Varışlar, konaklamalar ve rezervasyonlar",
+      "service": "Misafir istekleri ve şikâyetleri",
+      "rooms": "Durum, kat planı ve hasarlar",
+      "inbox": "Ekip sohbeti ve misafir e-postaları",
+      "shift": "Devir, görevler ve vardiya planı",
+      "reviews": "Misafirlerin bizim hakkımızda yazdıkları",
+      "backup": "EMMA çalışmazsa yedek"
+    },
+    "reviewAnalyzerOverview": "Genel bakış",
+    "desk": {
+      "arrivals": "Varışlar",
+      "departures": "Ayrılışlar",
+      "inHouse": "Otelde",
+      "MORNING": "Sabah vardiyası",
+      "LATE": "Geç vardiya",
+      "NIGHT": "Gece vardiyası"
+    },
+    "counts": {
+      "urgent": "{count} acil",
+      "open": "{count} açık"
+    },
     "teamChat": "Ekip sohbeti",
-    "puzzleTickets": "Puzzle biletleri",
+    "puzzleTickets": "Puzzel biletleri",
     "collapse": "Daralt",
     "expandSidebar": "Kenar çubuğunu genişlet",
     "collapseSidebar": "Kenar çubuğunu daralt",

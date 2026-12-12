@@ -62,7 +62,7 @@
     "complaints": "Reclamações",
     "loans": "Artigos emprestados",
     "schichtplan": "Horário",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Quadro de atribuições",
     "openTasks": "Tarefas abertas",
@@ -82,8 +82,41 @@
       "frontOffice": "Front office",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Início",
+      "guests": "Hóspedes",
+      "service": "Serviço",
+      "rooms": "Quartos",
+      "inbox": "Caixa",
+      "shift": "Turno",
+      "reviews": "Avaliações",
+      "backup": "Backup"
+    },
+    "areaDescriptions": {
+      "start": "Resumo do dia e Berna ao vivo",
+      "guests": "Chegadas, estadias e reservas",
+      "service": "Pedidos e queixas dos hóspedes",
+      "rooms": "Estado, planta e danos",
+      "inbox": "Chat da equipa e e-mails dos hóspedes",
+      "shift": "Passagem de turno, tarefas e escala",
+      "reviews": "O que os hóspedes escrevem",
+      "backup": "Alternativa quando o EMMA falha"
+    },
+    "reviewAnalyzerOverview": "Visão geral",
+    "desk": {
+      "arrivals": "Chegadas",
+      "departures": "Partidas",
+      "inHouse": "No hotel",
+      "MORNING": "Turno da manhã",
+      "LATE": "Turno da tarde",
+      "NIGHT": "Turno da noite"
+    },
+    "counts": {
+      "urgent": "{count} urgentes",
+      "open": "{count} abertos"
+    },
     "teamChat": "Chat da equipa",
-    "puzzleTickets": "Tickets Puzzle",
+    "puzzleTickets": "Tickets Puzzel",
     "collapse": "Recolher",
     "expandSidebar": "Expandir barra lateral",
     "collapseSidebar": "Recolher barra lateral",

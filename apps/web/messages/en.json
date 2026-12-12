@@ -65,7 +65,7 @@
     "breakfastForecast": "Forecast",
     "loans": "Loan items",
     "schichtplan": "Roster",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Assignment board",
     "openTasks": "Open tasks",
@@ -85,8 +85,41 @@
       "frontOffice": "Front office",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Home",
+      "guests": "Guests",
+      "service": "Service",
+      "rooms": "Rooms",
+      "inbox": "Inbox",
+      "shift": "Shift",
+      "reviews": "Reviews",
+      "backup": "Backup"
+    },
+    "areaDescriptions": {
+      "start": "Today and what is happening in Bern",
+      "guests": "Arrivals, stays and bookings",
+      "service": "Guest wishes and concerns",
+      "rooms": "Status, floor plan and damage",
+      "inbox": "Team chat and guest e-mail",
+      "shift": "Handover, tasks and roster",
+      "reviews": "What guests write about us",
+      "backup": "Fallback when EMMA is down"
+    },
+    "reviewAnalyzerOverview": "Overview",
+    "desk": {
+      "arrivals": "Arrivals",
+      "departures": "Departures",
+      "inHouse": "In house",
+      "MORNING": "Morning shift",
+      "LATE": "Late shift",
+      "NIGHT": "Night shift"
+    },
+    "counts": {
+      "urgent": "{count} urgent",
+      "open": "{count} open"
+    },
     "teamChat": "Team chat",
-    "puzzleTickets": "Puzzle tickets",
+    "puzzleTickets": "Puzzel tickets",
     "collapse": "Collapse",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",

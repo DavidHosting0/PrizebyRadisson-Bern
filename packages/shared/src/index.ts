@@ -63,3 +63,4 @@ export type NotificationDto = {
   metadata: Record<string, unknown> | null;
   createdAt: string;
 };
+export * from './nav-counts';

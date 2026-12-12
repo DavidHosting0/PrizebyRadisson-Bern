@@ -62,7 +62,7 @@
     "complaints": "Скарги",
     "loans": "Позичені речі",
     "schichtplan": "Графік змін",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Дошка призначень",
     "openTasks": "Відкриті завдання",
@@ -82,8 +82,41 @@
       "frontOffice": "Рецепція",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Старт",
+      "guests": "Гості",
+      "service": "Сервіс",
+      "rooms": "Номери",
+      "inbox": "Вхідні",
+      "shift": "Зміна",
+      "reviews": "Відгуки",
+      "backup": "Резерв"
+    },
+    "areaDescriptions": {
+      "start": "Огляд дня і Берн наживо",
+      "guests": "Заїзди, проживання та бронювання",
+      "service": "Побажання та звернення гостей",
+      "rooms": "Стан, план поверху та пошкодження",
+      "inbox": "Чат команди та листи гостей",
+      "shift": "Передача зміни, завдання та графік",
+      "reviews": "Що пишуть про нас гості",
+      "backup": "Запасний варіант, якщо EMMA не працює"
+    },
+    "reviewAnalyzerOverview": "Огляд",
+    "desk": {
+      "arrivals": "Заїзди",
+      "departures": "Виїзди",
+      "inHouse": "У готелі",
+      "MORNING": "Ранкова зміна",
+      "LATE": "Вечірня зміна",
+      "NIGHT": "Нічна зміна"
+    },
+    "counts": {
+      "urgent": "{count} термінових",
+      "open": "{count} відкритих"
+    },
     "teamChat": "Командний чат",
-    "puzzleTickets": "Тікети Puzzle",
+    "puzzleTickets": "Тікети Puzzel",
     "collapse": "Згорнути",
     "expandSidebar": "Розгорнути бічну панель",
     "collapseSidebar": "Згорнути бічну панель",
