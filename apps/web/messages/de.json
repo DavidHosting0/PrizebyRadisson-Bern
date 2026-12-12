@@ -88,6 +88,8 @@
     "areas": {
       "start": "Start",
       "guests": "Gäste",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
       "service": "Service",
       "rooms": "Zimmer",
       "inbox": "Postfach",
@@ -98,12 +100,40 @@
     "areaDescriptions": {
       "start": "Tagesübersicht und Lage in Bern",
       "guests": "Anreise, Aufenthalt und Buchungen",
+      "arrivalCheck": "Reservierungen vor der Anreise prüfen",
+      "bernticket": "Tickets für Gäste und Import",
       "service": "Wünsche und Anliegen der Gäste",
       "rooms": "Zustand, Grundriss und Schäden",
       "inbox": "Team-Chat und Gäste-E-Mails",
       "shift": "Übergabe, Aufgaben und Schichtplan",
       "reviews": "Was Gäste über uns schreiben",
       "backup": "Ersatz, wenn EMMA ausfällt"
+    },
+    "supervisorAreas": {
+      "start": "Start",
+      "board": "Board",
+      "cleaning": "Reinigung",
+      "rooms": "Zimmer",
+      "service": "Service",
+      "team": "Team",
+      "setup": "Vorgaben"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Tagesübersicht und Lage in Bern",
+      "board": "Zimmer den Reinigungskräften zuteilen",
+      "cleaning": "Offene Zimmer und Abreisen von heute",
+      "rooms": "Zustand, Grundriss und Schäden",
+      "service": "Anfragen, Team-Chat und Fundsachen",
+      "team": "Schichtplan und Leistung",
+      "setup": "Checklisten und Reinigungsintervalle"
+    },
+    "house": {
+      "title": "Haus heute",
+      "dirty": "Schmutzig",
+      "inProgress": "In Arbeit",
+      "toInspect": "Kontrolle",
+      "roomsDone": "{done} von {total} Zimmern fertig",
+      "summary": "{dirty} schmutzig · {inProgress} in Arbeit · {toInspect} zur Kontrolle"
     },
     "reviewAnalyzerOverview": "Übersicht",
     "desk": {
@@ -116,7 +146,8 @@
     },
     "counts": {
       "urgent": "{count} dringend",
-      "open": "{count} offen"
+      "open": "{count} offen",
+      "unassigned": "Nicht zugewiesen: {count}"
     },
     "teamChat": "Team-Chat",
     "puzzleTickets": "Puzzel-Tickets",

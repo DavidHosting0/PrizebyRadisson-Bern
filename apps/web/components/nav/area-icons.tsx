@@ -1,9 +1,10 @@
 import type { ComponentType } from 'react';
 import type { ReceptionAreaId } from '@/lib/reception-areas';
+import type { SupervisorAreaId } from '@/lib/supervisor-areas';
 
 type IconProps = { className?: string };
 
-/** Filled 24×24 icons for the reception sidebar rail. */
+/** Filled 24×24 icons for the reception and supervisor sidebar rails. */
 
 export function AreaIconStart({ className }: IconProps) {
   return (
@@ -83,13 +84,83 @@ export function AreaIconBackup({ className }: IconProps) {
   );
 }
 
+export function AreaIconArrivalCheck({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path
+        fillRule="evenodd"
+        d="M9 2.5h6a1 1 0 011 1V4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2v-.5a1 1 0 011-1zm1 1.5v1.5h4V4h-4zm5.7 7.3a1 1 0 00-1.4 0L11 14.6l-1.3-1.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4a1 1 0 000-1.4z"
+      />
+    </svg>
+  );
+}
+
+export function AreaIconTicket({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path
+        fillRule="evenodd"
+        d="M4 5h16a2 2 0 012 2v2.5a1 1 0 01-.8 1 1.5 1.5 0 000 3 1 1 0 01.8 1V17a2 2 0 01-2 2H4a2 2 0 01-2-2v-2.5a1 1 0 01.8-1 1.5 1.5 0 000-3 1 1 0 01-.8-1V7a2 2 0 012-2zm11 2.5a.75.75 0 00-.75.75v.5a.75.75 0 001.5 0v-.5A.75.75 0 0015 7.5zm0 3.5a.75.75 0 00-.75.75v.5a.75.75 0 001.5 0v-.5A.75.75 0 0015 11zm0 3.5a.75.75 0 00-.75.75v.5a.75.75 0 001.5 0v-.5a.75.75 0 00-.75-.75z"
+      />
+    </svg>
+  );
+}
+
 export const RECEPTION_AREA_ICONS: Record<ReceptionAreaId, ComponentType<IconProps>> = {
   start: AreaIconStart,
   guests: AreaIconGuests,
+  arrivalCheck: AreaIconArrivalCheck,
+  bernticket: AreaIconTicket,
   service: AreaIconService,
   rooms: AreaIconRooms,
   inbox: AreaIconInbox,
   shift: AreaIconShift,
   reviews: AreaIconReviews,
   backup: AreaIconBackup,
+};
+
+export function AreaIconBoard({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <rect x="3" y="4" width="5" height="16" rx="1.5" />
+      <rect x="9.5" y="4" width="5" height="11" rx="1.5" />
+      <rect x="16" y="4" width="5" height="13.5" rx="1.5" />
+    </svg>
+  );
+}
+
+export function AreaIconCleaning({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M7 3a1 1 0 011-1h6.6a1 1 0 01.8.4l1.4 1.9a1 1 0 01-.8 1.7H8a1 1 0 01-1-1V3z" />
+      <path d="M9 7h4v2.2H9z" />
+      <path d="M8.2 10.2h5.6a2.2 2.2 0 012.2 2.2V20a1 1 0 01-1 1H7a1 1 0 01-1-1v-7.6a2.2 2.2 0 012.2-2.2z" />
+      <circle cx="19.5" cy="2.8" r="1" />
+      <circle cx="20.2" cy="6" r="1" />
+      <circle cx="19.3" cy="9.1" r="0.9" />
+    </svg>
+  );
+}
+
+export function AreaIconSetup({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <rect x="3" y="5" width="18" height="2" rx="1" />
+      <circle cx="9" cy="6" r="2.5" />
+      <rect x="3" y="11" width="18" height="2" rx="1" />
+      <circle cx="15.5" cy="12" r="2.5" />
+      <rect x="3" y="17" width="18" height="2" rx="1" />
+      <circle cx="7" cy="18" r="2.5" />
+    </svg>
+  );
+}
+
+export const SUPERVISOR_AREA_ICONS: Record<SupervisorAreaId, ComponentType<IconProps>> = {
+  start: AreaIconStart,
+  board: AreaIconBoard,
+  cleaning: AreaIconCleaning,
+  rooms: AreaIconRooms,
+  service: AreaIconService,
+  team: AreaIconGuests,
+  setup: AreaIconSetup,
 };

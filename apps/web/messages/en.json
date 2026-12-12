@@ -88,6 +88,8 @@
     "areas": {
       "start": "Home",
       "guests": "Guests",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
       "service": "Service",
       "rooms": "Rooms",
       "inbox": "Inbox",
@@ -98,12 +100,40 @@
     "areaDescriptions": {
       "start": "Today and what is happening in Bern",
       "guests": "Arrivals, stays and bookings",
+      "arrivalCheck": "Check reservations before arrival",
+      "bernticket": "Guest tickets and import",
       "service": "Guest wishes and concerns",
       "rooms": "Status, floor plan and damage",
       "inbox": "Team chat and guest e-mail",
       "shift": "Handover, tasks and roster",
       "reviews": "What guests write about us",
       "backup": "Fallback when EMMA is down"
+    },
+    "supervisorAreas": {
+      "start": "Home",
+      "board": "Board",
+      "cleaning": "Cleaning",
+      "rooms": "Rooms",
+      "service": "Service",
+      "team": "Team",
+      "setup": "Standards"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Today and what is happening in Bern",
+      "board": "Assign rooms to cleaners",
+      "cleaning": "Open rooms and today's departures",
+      "rooms": "Status, floor plan and damage",
+      "service": "Requests, team chat and lost and found",
+      "team": "Roster and performance",
+      "setup": "Checklists and cleaning intervals"
+    },
+    "house": {
+      "title": "House today",
+      "dirty": "Dirty",
+      "inProgress": "In progress",
+      "toInspect": "Inspect",
+      "roomsDone": "{done} of {total} rooms done",
+      "summary": "{dirty} dirty · {inProgress} in progress · {toInspect} to inspect"
     },
     "reviewAnalyzerOverview": "Overview",
     "desk": {
@@ -116,7 +146,8 @@
     },
     "counts": {
       "urgent": "{count} urgent",
-      "open": "{count} open"
+      "open": "{count} open",
+      "unassigned": "Unassigned: {count}"
     },
     "teamChat": "Team chat",
     "puzzleTickets": "Puzzel tickets",

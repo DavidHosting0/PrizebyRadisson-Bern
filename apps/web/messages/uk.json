@@ -85,6 +85,8 @@
     "areas": {
       "start": "Старт",
       "guests": "Гості",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
       "service": "Сервіс",
       "rooms": "Номери",
       "inbox": "Вхідні",
@@ -95,12 +97,40 @@
     "areaDescriptions": {
       "start": "Огляд дня і Берн наживо",
       "guests": "Заїзди, проживання та бронювання",
+      "arrivalCheck": "Перевірка бронювань перед заїздом",
+      "bernticket": "Квитки гостей та імпорт",
       "service": "Побажання та звернення гостей",
       "rooms": "Стан, план поверху та пошкодження",
       "inbox": "Чат команди та листи гостей",
       "shift": "Передача зміни, завдання та графік",
       "reviews": "Що пишуть про нас гості",
       "backup": "Запасний варіант, якщо EMMA не працює"
+    },
+    "supervisorAreas": {
+      "start": "Старт",
+      "board": "Дошка",
+      "cleaning": "Чистота",
+      "rooms": "Номери",
+      "service": "Сервіс",
+      "team": "Команда",
+      "setup": "Стандарти"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Огляд дня і Берн наживо",
+      "board": "Розподіл номерів між прибиральниками",
+      "cleaning": "Відкриті номери та виїзди сьогодні",
+      "rooms": "Стан, план поверху та пошкодження",
+      "service": "Запити, чат команди та знахідки",
+      "team": "Графік і продуктивність",
+      "setup": "Чек-листи та інтервали прибирання"
+    },
+    "house": {
+      "title": "Готель сьогодні",
+      "dirty": "Брудні",
+      "inProgress": "У роботі",
+      "toInspect": "Перевірка",
+      "roomsDone": "Готово: {done} з {total}",
+      "summary": "Брудні: {dirty} · У роботі: {inProgress} · На перевірку: {toInspect}"
     },
     "reviewAnalyzerOverview": "Огляд",
     "desk": {
@@ -113,7 +143,8 @@
     },
     "counts": {
       "urgent": "{count} термінових",
-      "open": "{count} відкритих"
+      "open": "{count} відкритих",
+      "unassigned": "Не призначено: {count}"
     },
     "teamChat": "Командний чат",
     "puzzleTickets": "Тікети Puzzel",
