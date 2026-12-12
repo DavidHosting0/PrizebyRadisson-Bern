@@ -15,7 +15,7 @@ import {
   btCreateTicket,
   btComplete2fa,
   getActivationCode,
-  getBtTokens,
+  btSignedIn,
   toDateInputValue,
 } from '../lib/bernticket-api';
 import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
@@ -750,10 +750,10 @@ let renderGen = 0;
 
 async function renderForBooking(host: HTMLElement, bookingNumber: string, _compact: boolean) {
   const gen = ++renderGen;
-  const tokens = await getBtTokens();
+  const signedIn = await btSignedIn();
   if (gen !== renderGen) return;
 
-  if (!tokens.access) {
+  if (!signedIn) {
     setHostHtml(
       host,
       shellToolbar(`<span class="pb-bt-muted">${escapeHtml(msgs.emmaBt.loginHint)}</span>`),

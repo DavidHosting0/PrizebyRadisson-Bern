@@ -85,13 +85,6 @@ export type ExtensionMessages = {
     twoFaCodePlaceholder: string;
     twoFaError: string;
     twoFaConfirm: string;
-    loginHint: string;
-    email: string;
-    password: string;
-    loginError: string;
-    loginSubmit: string;
-    loginPending: string;
-    logout: string;
     guestName: string;
     bookingNumber: string;
     otaNumber: string;

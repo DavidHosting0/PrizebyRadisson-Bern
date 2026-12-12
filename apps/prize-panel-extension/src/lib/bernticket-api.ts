@@ -1,41 +1,21 @@
-import { STORAGE_KEYS, storageGet, storageRemove, storageSet } from './storage';
+import {
+  BERN_TICKET_2FA_REQUIRED,
+  type BernTicketCreateBody,
+  type BernTicketDto,
+  type BernTicketListResponse,
+} from '@housekeeping/shared';
+import { api, hasAccessToken } from './api';
 
-export const BT_API_BASE = 'https://bernticket.com/api';
-export const BERN_TICKET_2FA_REQUIRED = 'BERN_TICKET_2FA_REQUIRED';
+/**
+ * BernTicket through prizebern (/bernticket/…) with the panel's own sign-in.
+ * The separate bernticket.com account is gone: who may see or change tickets
+ * comes from the prizebern permissions BERNTICKET_ACCESS / BERNTICKET_WRITE.
+ */
 
-export type BtUser = {
-  id: string;
-  email: string;
-  name: string;
-  role: string;
-  theme?: string;
-};
+export { BERN_TICKET_2FA_REQUIRED };
 
-export type BtTicket = {
-  id: string;
-  guestName: string;
-  bookingNumber?: string | null;
-  otaNumber?: string | null;
-  validFrom: string;
-  validTo: string;
-  ticketsAmount: number;
-  status: string;
-  platformState?: string | null;
-  externalId?: string | null;
-  rawData?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-export type BtTicketCreateBody = {
-  guestName: string;
-  bookingNumber?: string;
-  otaNumber?: string;
-  validFrom: string;
-  validTo: string;
-  ticketsAmount?: number;
-};
-
+export type BtTicket = BernTicketDto;
+export type BtTicketCreateBody = BernTicketCreateBody;
 export type BtTicketUpdateBody = Partial<BtTicketCreateBody>;
 
 export class BtApiError extends Error {
@@ -51,166 +31,47 @@ export class BtApiError extends Error {
 }
 
 export function getActivationCode(ticket: BtTicket | null | undefined): string | null {
-  if (!ticket?.rawData) return null;
+  return ticket?.activationCode ?? null;
+}
+
+/** The panel is signed in to prizebern (BernTicket uses the same session). */
+export async function btSignedIn(): Promise<boolean> {
+  return hasAccessToken();
+}
+
+/** Nest error bodies: `{ statusCode, message, code? }`. */
+function toBtError(e: unknown): BtApiError {
+  const raw = e instanceof Error ? e.message : String(e ?? '');
   try {
-    const d = JSON.parse(ticket.rawData) as { activationCode?: string; codes?: string[] };
-    if (d.activationCode) return String(d.activationCode);
-    if (Array.isArray(d.codes) && d.codes[0]) return String(d.codes[0]);
+    const body = JSON.parse(raw) as { statusCode?: number; message?: unknown; code?: string };
+    const message = Array.isArray(body.message)
+      ? String(body.message[0] ?? '')
+      : typeof body.message === 'string'
+        ? body.message
+        : '';
+    return new BtApiError(message || 'Anfrage fehlgeschlagen', body.statusCode ?? 0, body.code);
   } catch {
-    // ignore
+    const short = raw && raw.length < 200 && !raw.trimStart().startsWith('<') ? raw : '';
+    return new BtApiError(short || 'Anfrage fehlgeschlagen', 0);
   }
-  return null;
 }
 
-export async function getBtTokens() {
-  const stored = await storageGet([STORAGE_KEYS.btAccessToken, STORAGE_KEYS.btRefreshToken]);
-  return {
-    access: stored.btAccessToken ?? null,
-    refresh: stored.btRefreshToken ?? null,
-  };
-}
-
-export async function setBtTokens(access: string, refresh: string) {
-  await storageSet({
-    [STORAGE_KEYS.btAccessToken]: access,
-    [STORAGE_KEYS.btRefreshToken]: refresh,
-  });
-}
-
-export async function clearBtTokens() {
-  await storageRemove([STORAGE_KEYS.btAccessToken, STORAGE_KEYS.btRefreshToken]);
-}
-
-export async function getBtRememberEmail(): Promise<string | undefined> {
-  const stored = await storageGet([STORAGE_KEYS.btEmail]);
-  return stored.btEmail;
-}
-
-export async function setBtRememberEmail(email: string | null) {
-  if (email) await storageSet({ [STORAGE_KEYS.btEmail]: email });
-  else await storageRemove([STORAGE_KEYS.btEmail]);
-}
-
-let refreshInFlight: Promise<string | null> | null = null;
-
-async function refreshAccess(): Promise<string | null> {
-  if (refreshInFlight) return refreshInFlight;
-  refreshInFlight = (async () => {
-    const { refresh } = await getBtTokens();
-    if (!refresh) return null;
-    try {
-      const res = await fetch(`${BT_API_BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: refresh }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        accessToken?: string;
-        refreshToken?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.accessToken) {
-        await clearBtTokens();
-        return null;
-      }
-      await setBtTokens(data.accessToken, data.refreshToken || refresh);
-      return data.accessToken;
-    } catch {
-      return null;
-    } finally {
-      setTimeout(() => {
-        refreshInFlight = null;
-      }, 50);
-    }
-  })();
-  return refreshInFlight;
-}
-
-export async function btLogin(email: string, password: string): Promise<BtUser> {
-  const res = await fetch(`${BT_API_BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim(), password }),
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    accessToken?: string;
-    refreshToken?: string;
-    user?: BtUser;
-    error?: string;
-  };
-  if (!res.ok || !data.accessToken || !data.refreshToken || !data.user) {
-    throw new BtApiError(data.error || 'Anmeldung fehlgeschlagen', res.status);
-  }
-  await setBtTokens(data.accessToken, data.refreshToken);
-  await setBtRememberEmail(data.user.email);
-  return data.user;
-}
-
-export async function btLogout(): Promise<void> {
+export async function btApi<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
-    const { access } = await getBtTokens();
-    if (access) {
-      await fetch(`${BT_API_BASE}/auth/logout`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${access}`,
-        },
-      });
-    }
-  } catch {
-    // ignore
+    return await api<T>(`/bernticket${path}`, init);
+  } catch (e) {
+    throw toBtError(e);
   }
-  await clearBtTokens();
-}
-
-export async function btMe(): Promise<BtUser | null> {
-  try {
-    return await btApi<BtUser>('/auth/me');
-  } catch {
-    return null;
-  }
-}
-
-export async function btApi<T>(
-  path: string,
-  init: RequestInit & { skipAuth?: boolean } = {},
-): Promise<T> {
-  const { skipAuth, ...rest } = init;
-  const headers = new Headers(rest.headers);
-  if (!headers.has('Content-Type') && rest.body && typeof rest.body === 'string') {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  let { access } = await getBtTokens();
-  if (!skipAuth && access) headers.set('Authorization', `Bearer ${access}`);
-
-  let res = await fetch(`${BT_API_BASE}${path}`, { ...rest, headers });
-
-  if (res.status === 401 && !skipAuth) {
-    access = await refreshAccess();
-    if (access) {
-      headers.set('Authorization', `Bearer ${access}`);
-      res = await fetch(`${BT_API_BASE}${path}`, { ...rest, headers });
-    }
-  }
-
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
-  if (!res.ok) {
-    const errObj = data as { error?: string; code?: string };
-    throw new BtApiError(errObj.error || res.statusText || 'Anfrage fehlgeschlagen', res.status, errObj.code);
-  }
-  return data as T;
 }
 
 export async function btSearchTickets(search: string): Promise<BtTicket[]> {
-  const q = encodeURIComponent(search.trim());
-  const data = await btApi<BtTicket[] | { items: BtTicket[] }>(`/tickets?search=${q}`);
-  return Array.isArray(data) ? data : data.items ?? [];
+  const qs = new URLSearchParams({ search: search.trim(), limit: '30' });
+  const data = await btApi<BernTicketListResponse>(`/tickets?${qs.toString()}`);
+  return data.items ?? [];
 }
 
 export async function btGetTicket(id: string): Promise<BtTicket> {
-  return btApi<BtTicket>(`/tickets/${id}`);
+  return btApi<BtTicket>(`/tickets/${encodeURIComponent(id)}`);
 }
 
 export async function btCreateTicket(body: BtTicketCreateBody): Promise<BtTicket> {
@@ -221,18 +82,18 @@ export async function btCreateTicket(body: BtTicketCreateBody): Promise<BtTicket
 }
 
 export async function btUpdateTicket(id: string, body: BtTicketUpdateBody): Promise<BtTicket> {
-  return btApi<BtTicket>(`/tickets/${id}`, {
+  return btApi<BtTicket>(`/tickets/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(body),
   });
 }
 
-export async function btInvalidateTicket(id: string): Promise<BtTicket> {
-  return btApi<BtTicket>(`/tickets/${id}/invalidate`, { method: 'POST' });
+export async function btInvalidateTicket(id: string): Promise<{ message: string }> {
+  return btApi<{ message: string }>(`/tickets/${encodeURIComponent(id)}/invalidate`, { method: 'POST' });
 }
 
 export async function btComplete2fa(code: string): Promise<void> {
-  await btApi('/bernticket/complete-2fa', {
+  await btApi('/complete-2fa', {
     method: 'POST',
     body: JSON.stringify({ code: code.trim() }),
   });
@@ -245,7 +106,8 @@ export function pickTicketForBooking(tickets: BtTicket[], bookingNumber: string)
   return match ?? tickets[0] ?? null;
 }
 
-export function toDateInputValue(isoOrDate: string): string {
+export function toDateInputValue(isoOrDate: string | null | undefined): string {
+  if (!isoOrDate) return '';
   if (/^\d{4}-\d{2}-\d{2}/.test(isoOrDate)) return isoOrDate.slice(0, 10);
   try {
     return new Date(isoOrDate).toISOString().slice(0, 10);

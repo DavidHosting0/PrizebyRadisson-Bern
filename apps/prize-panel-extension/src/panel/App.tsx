@@ -211,6 +211,7 @@ function CategoryHome({ onOpen }: { onOpen: (v: Exclude<PanelView, 'home'>) => v
   const canBreakfastWishes = usePermission('BREAKFAST_WISHES_READ');
   const canLoans = usePermission('LOANS_READ');
   const canChat = usePermission('TEAM_CHAT_READ');
+  const canBernTicket = usePermission('BERNTICKET_ACCESS');
   const calendarToday = calendarTodayIso();
 
   const handoverQ = useQuery({
@@ -336,7 +337,7 @@ function CategoryHome({ onOpen }: { onOpen: (v: Exclude<PanelView, 'home'>) => v
         <div className="flex flex-col gap-2">
         <CategoryTile
           title={m.nav.bernticketTitle}
-          info={m.nav.bernticketInfo}
+          info={canBernTicket ? m.nav.bernticketInfo : m.nav.noPermission}
           onClick={() => onOpen('bernticket')}
           icon={
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
