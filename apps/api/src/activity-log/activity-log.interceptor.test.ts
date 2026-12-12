@@ -7,6 +7,7 @@ import { lastValueFrom, of, throwError } from 'rxjs';
 import { ActivityLogInterceptor } from './activity-log.interceptor';
 import { ActivityLogService } from './activity-log.service';
 import { ActivityTargetResolver } from './activity-targets';
+import { LoginFailedException } from '../auth/login-failed.exception';
 
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
@@ -50,7 +51,9 @@ function setup() {
   const calls: string[] = [];
   const prisma = {
     room: { findUnique: async () => ({ roomNumber: '214' }) },
-    refreshToken: { findFirst: async () => ({ user: { id: 'u2', email: 'bea@hotel.ch', name: 'Bea Beispiel' } }) },
+    refreshToken: {
+      findFirst: async () => ({ sessionId: 's9', user: { id: 'u2', email: 'bea@hotel.ch', name: 'Bea Beispiel' } }),
+    },
     puzzelTicket: { findFirst: async () => ({ reference: '4711', subject: 'Späte Anreise' }) },
     teamChatMessage: {
       findUnique: async () => {
@@ -94,7 +97,7 @@ function context(
   } as unknown as ExecutionContext;
 }
 
-const maria = { id: 'u1', email: 'maria@hotel.ch', name: 'Maria Muster' };
+const maria = { id: 'u1', email: 'maria@hotel.ch', name: 'Maria Muster', sessionId: 's1' };
 
 async function settle() {
   for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r));
@@ -122,6 +125,7 @@ test('a room marked clean becomes a readable sentence', async () => {
   assert.equal(row.resourceId, 'room-1');
   assert.equal(row.device, 'iPhone · Safari');
   assert.equal(row.ipAddress, '10.0.0.5');
+  assert.equal(row.sessionId, 's1');
 });
 
 test('token refresh is not logged', async () => {
@@ -140,20 +144,21 @@ test('normal page loads (GET) are not logged', async () => {
   assert.equal(rows.length, 0);
 });
 
-test('a failed login is important and names the typed e-mail', async () => {
+test('a failed login is important, names the typed e-mail and the reason', async () => {
   const { rows, interceptor } = setup();
   const ctx = context(FakeAuthController, FakeAuthController.prototype.login, {
     method: 'POST',
     body: { email: 'Someone@Hotel.ch', password: 'secret' },
   });
   await assert.rejects(
-    lastValueFrom(interceptor.intercept(ctx, { handle: () => throwError(() => new UnauthorizedException('Invalid credentials')) })),
+    lastValueFrom(interceptor.intercept(ctx, { handle: () => throwError(() => new LoginFailedException('WRONG_PASSWORD')) })),
   );
   await settle();
 
   assert.equal(rows.length, 1);
   const row = rows[0]!;
-  assert.equal(row.summary, 'konnte sich nicht anmelden');
+  assert.equal(row.summary, 'konnte sich nicht anmelden (falsches Passwort)');
+  assert.equal(row.errorMessage, 'Invalid credentials');
   assert.equal(row.success, false);
   assert.equal(row.statusCode, 401);
   assert.equal(row.importance, 'IMPORTANT');
@@ -168,10 +173,13 @@ test('a successful login names the person from the response', async () => {
     method: 'POST',
     body: { email: 'maria@hotel.ch', password: 'secret' },
   });
-  await lastValueFrom(interceptor.intercept(ctx, { handle: () => of({ user: maria, accessToken: 'x' }) }));
+  await lastValueFrom(
+    interceptor.intercept(ctx, { handle: () => of({ user: maria, accessToken: 'x', sessionId: 's-new' }) }),
+  );
   await settle();
   assert.equal(rows[0]!.summary, 'hat sich angemeldet');
   assert.equal(rows[0]!.actorUserId, 'u1');
+  assert.equal(rows[0]!.sessionId, 's-new');
 });
 
 test('logout knows who it was from the refresh token', async () => {
@@ -184,6 +192,20 @@ test('logout knows who it was from the refresh token', async () => {
   await settle();
   assert.equal(rows[0]!.summary, 'hat sich abgemeldet');
   assert.equal(rows[0]!.actorName, 'Bea Beispiel');
+  assert.equal(rows[0]!.sessionId, 's9');
+});
+
+test('other errors keep the plain failed sentence', async () => {
+  const { rows, interceptor } = setup();
+  const ctx = context(FakeAuthController, FakeAuthController.prototype.login, {
+    method: 'POST',
+    body: { email: 'x@hotel.ch' },
+  });
+  await assert.rejects(
+    lastValueFrom(interceptor.intercept(ctx, { handle: () => throwError(() => new UnauthorizedException('nope')) })),
+  );
+  await settle();
+  assert.equal(rows[0]!.summary, 'konnte sich nicht anmelden');
 });
 
 test('opening a ticket is logged once per 30 minutes', async () => {

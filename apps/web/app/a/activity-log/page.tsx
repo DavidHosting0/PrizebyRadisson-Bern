@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button';
 import { DateInput } from '@/components/ui/DateInput';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
+import { LoginAlertsBanner } from '@/components/activity/LoginAlertsBanner';
+import { SessionsToday } from '@/components/activity/SessionsToday';
 
 type ActivityLogRow = {
   id: string;
@@ -173,6 +175,9 @@ export default function ActivityLogPage() {
       />
       <AppPageBody>
         <div className="space-y-6 p-4 md:p-6">
+          {enabled && <LoginAlertsBanner />}
+          {enabled && <SessionsToday />}
+
           {summary && (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className={APP_DARK_CARD + ' p-4'}>

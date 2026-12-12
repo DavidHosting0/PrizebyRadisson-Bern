@@ -5,6 +5,7 @@ const FALLBACK_NOUN: Partial<Record<TargetType, string>> = {
   room: 'Zimmer',
   roomNumber: 'Zimmer',
   user: 'Person',
+  session: 'Person',
   role: 'Rolle',
   roomType: 'Zimmertyp',
   guide: 'Anleitung',

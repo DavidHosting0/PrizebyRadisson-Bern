@@ -10,4 +10,6 @@ export type AuthenticatedUser = User & {
   permissionGrants: Pick<UserPermissionGrant, 'permission'>[];
   roleAssignments: AuthenticatedRoleAssignment[];
   effectivePermissions: PermissionCode[];
+  /** Login session from the access token (absent for tokens from before sessions existed). */
+  sessionId?: string;
 };

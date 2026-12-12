@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, clearTokens, loginRequest, setTokens, type Me } from './api';
+import { api, loginRequest, logoutRequest, setTokens, type Me } from './api';
 
 type AuthCtx = {
   user: Me | null;
@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    clearTokens();
+    logoutRequest();
     setUser(null);
   }, []);
 

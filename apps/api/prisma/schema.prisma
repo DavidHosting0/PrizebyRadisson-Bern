@@ -168,6 +168,12 @@ enum ActivityLogSource {
   SYSTEM
 }
 
+enum UserSessionEndReason {
+  LOGOUT
+  EXPIRED
+  ENDED_BY_ADMIN
+}
+
 enum ReceptionHandoverShift {
   NIGHT
   MORNING
@@ -684,6 +690,7 @@ model User {
   updatedAt    DateTime        @updatedAt
 
   refreshTokens      RefreshToken[]
+  sessions           UserSession[]
   cleaningSessions   CleaningSession[] @relation("AssignedSessions")
   roomChecklistTasks RoomChecklistTask[]
   roomPhotos         RoomPhoto[]
@@ -786,14 +793,41 @@ model UserPermissionGrant {
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Login session this token belongs to; carried over on every refresh.
+  sessionId String?
+  session   UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   tokenHash String
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   @@index([userId])
+  @@index([sessionId])
+}
+
+/// One login on one device. Kept alive by token refreshes; lastSeenAt is
+/// updated at most once a minute while the app talks to the API.
+model UserSession {
+  id            String                @id @default(cuid())
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime              @default(now())
+  lastSeenAt    DateTime              @default(now())
+  endedAt       DateTime?
+  endReason     UserSessionEndReason?
+  /// Admin who ended the session (endReason ENDED_BY_ADMIN).
+  endedByUserId String?
+  ipAddress     String?
+  userAgent     String?
+  /// Short device description, e.g. "iPhone · Safari".
+  device        String?
+  refreshTokens RefreshToken[]
+
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@index([lastSeenAt(sort: Desc)])
+  @@index([endedAt])
 }
 
 model RoomType {

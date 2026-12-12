@@ -15,7 +15,7 @@ import { ACTIVITY_EVENTS, ActivityEvent, routeKey, unknownEvent } from './activi
 import { ActivityActor, ActivityLogService } from './activity-log.service';
 import { ActivityTargetResolver, ResolvedTarget } from './activity-targets';
 import { activityTextFor, fillActivityText, pickBody } from './activity-text';
-import { describeDevice } from './device';
+import { requestClient } from './request-client';
 import { SKIP_ACTIVITY_LOG_KEY } from './skip-activity-log.decorator';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -24,8 +24,12 @@ type Outcome = {
   success: boolean;
   statusCode: number;
   errorMessage?: string;
+  /** Extra reason from the error, e.g. "falsches Passwort". */
+  note?: string;
   responseBody?: unknown;
 };
+
+type Who = { actor?: ActivityActor; sessionId?: string | null };
 
 /**
  * Writes one activity log entry per request listed in ACTIVITY_EVENTS:
@@ -92,7 +96,7 @@ export class ActivityLogInterceptor implements NestInterceptor {
         void (async () => {
           if (!(await this.activityLog.shouldRecordView(req.user?.id, event.action, rawId))) return;
           const targets = await this.targets.resolveAll(event, { params: this.params(req), body: req.body });
-          await this.write(event, req, { success: true, statusCode: res.statusCode }, targets, req.user, started);
+          await this.write(event, req, { success: true, statusCode: res.statusCode }, targets, this.who(req), started);
         })().catch(() => undefined);
       }),
     );
@@ -118,9 +122,14 @@ export class ActivityLogInterceptor implements NestInterceptor {
 
     const record = (outcome: Outcome) => {
       void before
-        .then(([targets, logoutUser]) =>
-          this.write(event, req, outcome, targets, req.user ?? logoutUser ?? this.loginActor(event, outcome, body), started),
-        )
+        .then(([targets, logout]) => {
+          const who: Who = req.user
+            ? this.who(req)
+            : logout
+              ? { actor: logout.actor, sessionId: logout.sessionId }
+              : this.loginWho(event, outcome, body);
+          return this.write(event, req, outcome, targets, who, started);
+        })
         .catch(() => undefined);
     };
 
@@ -129,14 +138,15 @@ export class ActivityLogInterceptor implements NestInterceptor {
         tap((responseBody) =>
           record({ success: res.statusCode < 400, statusCode: res.statusCode, responseBody }),
         ),
-        catchError((err: { status?: number; message?: string | string[] }) => {
+        catchError((err: { status?: number; message?: string | string[]; activityNote?: unknown }) => {
           const statusCode = typeof err?.status === 'number' ? err.status : 500;
           const errorMessage = Array.isArray(err?.message)
             ? err.message.join(', ')
             : typeof err?.message === 'string'
               ? err.message
               : 'Request failed';
-          record({ success: false, statusCode, errorMessage });
+          const note = typeof err?.activityNote === 'string' ? err.activityNote : undefined;
+          record({ success: false, statusCode, errorMessage, note });
           return throwError(() => err);
         }),
       );
@@ -152,7 +162,7 @@ export class ActivityLogInterceptor implements NestInterceptor {
     req: Request,
     outcome: Outcome,
     targets: Record<string, ResolvedTarget>,
-    actor: ActivityActor | undefined,
+    who: Who,
     started: number,
   ): Promise<void> {
     if (event.importance === 'SKIP') return;
@@ -164,11 +174,17 @@ export class ActivityLogInterceptor implements NestInterceptor {
     }
 
     let summary = fillActivityText(activityTextFor(event, req.body), labels, types);
-    if (!outcome.success) summary = event.failText ?? `${summary} (fehlgeschlagen)`;
+    if (!outcome.success) {
+      const base = event.failText ?? `${summary} (fehlgeschlagen)`;
+      summary = outcome.note
+        ? event.failText
+          ? `${base} (${outcome.note})`
+          : `${summary} (fehlgeschlagen: ${outcome.note})`
+        : base;
+    }
 
     const keptBody = pickBody(req.body, event.keep);
-    const userAgent = req.headers['user-agent'];
-    const origin = req.headers.origin;
+    const client = requestClient(req);
 
     await this.activityLog.record({
       action: event.action,
@@ -177,7 +193,8 @@ export class ActivityLogInterceptor implements NestInterceptor {
       kind: event.kind,
       summary,
       ...this.targets.primary(targets),
-      actor,
+      actor: who.actor,
+      sessionId: who.sessionId ?? undefined,
       method: req.method,
       path: req.originalUrl ?? req.url,
       statusCode: outcome.statusCode,
@@ -187,24 +204,30 @@ export class ActivityLogInterceptor implements NestInterceptor {
         body: keptBody,
         params: event.action === 'unknown' ? this.params(req) : undefined,
       },
-      ipAddress: this.clientIp(req),
-      userAgent,
-      device: describeDevice(userAgent, typeof origin === 'string' ? origin : undefined),
+      ipAddress: client.ipAddress,
+      userAgent: client.userAgent,
+      device: client.device,
       durationMs: Date.now() - started,
     });
   }
 
-  /** Login: the person is in the response, or (failed login) only the typed e-mail. */
-  private loginActor(event: ActivityEvent, outcome: Outcome, body: unknown): ActivityActor | undefined {
-    if (event.action !== 'auth.login') return undefined;
-    const user = (outcome.responseBody as { user?: { id: string; email: string; name: string } } | undefined)?.user;
-    if (user?.id) return user;
+  private who(req: Request & { user?: AuthenticatedUser }): Who {
+    return { actor: req.user, sessionId: req.user?.sessionId };
+  }
+
+  /** Login: the person and new session are in the response, or (failed login) only the typed e-mail. */
+  private loginWho(event: ActivityEvent, outcome: Outcome, body: unknown): Who {
+    if (event.action !== 'auth.login') return {};
+    const response = outcome.responseBody as
+      | { user?: { id: string; email: string; name: string }; sessionId?: string }
+      | undefined;
+    if (response?.user?.id) return { actor: response.user, sessionId: response.sessionId };
     const email = (body as { email?: unknown } | undefined)?.email;
     if (typeof email === 'string' && email.trim()) {
       const normalized = email.trim().toLowerCase();
-      return { id: null, email: normalized, name: normalized };
+      return { actor: { id: null, email: normalized, name: normalized } };
     }
-    return undefined;
+    return {};
   }
 
   private warnUnknown(key: string) {
@@ -219,11 +242,4 @@ export class ActivityLogInterceptor implements NestInterceptor {
     return out;
   }
 
-  private clientIp(req: Request): string | undefined {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.length) {
-      return forwarded.split(',')[0]?.trim();
-    }
-    return req.ip || req.socket?.remoteAddress;
-  }
 }

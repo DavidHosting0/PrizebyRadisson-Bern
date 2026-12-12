@@ -17,6 +17,7 @@ export type TargetType =
   | 'room'
   | 'roomNumber'
   | 'user'
+  | 'session'
   | 'role'
   | 'roomType'
   | 'guide'
@@ -123,6 +124,9 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   }),
   'POST /auth/logout': ev('auth.logout', AUTH, IMPORTANT, 'hat sich abgemeldet'),
   'POST /auth/refresh': skip('auth.refresh', AUTH),
+  'POST /sessions/:id/end': ev('sessions.end', USERS, IMPORTANT, 'hat die Sitzung von {user} beendet', {
+    targets: { user: param('session') },
+  }),
 
   // ─── Benutzer & Rechte ──────────────────────────────────────────────────────
   'POST /users': ev('users.create', USERS, IMPORTANT, 'hat das Konto von {user} angelegt', {

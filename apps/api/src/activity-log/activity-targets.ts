@@ -71,15 +71,17 @@ export class ActivityTargetResolver {
   }
 
   /** Who is logging out: the refresh token is deleted by the request, so look it up first. */
-  async actorForRefreshToken(raw: unknown): Promise<{ id: string; email: string; name: string } | undefined> {
+  async actorForRefreshToken(
+    raw: unknown,
+  ): Promise<{ actor: { id: string; email: string; name: string }; sessionId: string | null } | undefined> {
     if (typeof raw !== 'string' || !raw) return undefined;
     try {
       const tokenHash = createHash('sha256').update(raw).digest('hex');
       const row = await this.prisma.refreshToken.findFirst({
         where: { tokenHash },
-        select: { user: { select: { id: true, email: true, name: true } } },
+        select: { sessionId: true, user: { select: { id: true, email: true, name: true } } },
       });
-      return row?.user ?? undefined;
+      return row ? { actor: row.user, sessionId: row.sessionId ?? null } : undefined;
     } catch {
       return undefined;
     }
@@ -124,6 +126,14 @@ export class ActivityTargetResolver {
         return roomLabel(await p.room.findUnique({ where: { id }, select: { roomNumber: true } }));
       case 'user':
         return (await p.user.findUnique({ where: { id }, select: { name: true } }))?.name;
+      case 'session': {
+        const session = await p.userSession.findUnique({
+          where: { id },
+          select: { device: true, user: { select: { name: true } } },
+        });
+        if (!session) return undefined;
+        return session.device ? `${session.user.name} (${session.device})` : session.user.name;
+      }
       case 'role': {
         const role = await p.role.findUnique({ where: { id }, select: { name: true } });
         return role ? `Rolle „${role.name}“` : undefined;
