@@ -33,36 +33,6 @@ html[data-chat-keyboard='1'] [data-mobile-shell-chat] [data-chat-composer-dock] 
   padding-bottom: 0;
 }
 
-@keyframes hk-chat-tool-widen {
-  from {
-    flex: 0 0 2.5rem;
-    border-radius: 9999px;
-  }
-  to {
-    flex: 1 1 0%;
-    border-radius: 0.75rem;
-  }
-}
-
-@keyframes hk-chat-composer-in {
-  from {
-    opacity: 0.55;
-    transform: translateY(-0.35rem);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-html[data-chat-keyboard='1'] [data-chat-tool] {
-  animation: hk-chat-tool-widen 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-html[data-chat-keyboard='1'] [data-chat-composer-row] {
-  animation: hk-chat-composer-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 html {
   /* Do not reserve a document gutter — app shells scroll inside main/AppPageBody.
      A stable gutter here showed as a white strip beside the page scrollbar. */

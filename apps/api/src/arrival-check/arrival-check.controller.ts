@@ -46,6 +46,20 @@ export class ArrivalCheckController {
     return this.arrivalCheck.listRuns();
   }
 
+  /** The run that currently adds new bookings until the night audit: `{ run: null }` if none. */
+  @Get('watch')
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  async getWatchingRun(@Query('hotelId') hotelId?: string) {
+    return { run: await this.arrivalCheck.getWatchingRun(hotelId) };
+  }
+
+  @Post('runs/:id/stop-watch')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  stopWatch(@Param('id') id: string) {
+    return this.arrivalCheck.stopWatch(id);
+  }
+
   @Get('runs/:id')
   @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
   getRun(@Param('id') id: string) {
@@ -71,5 +85,20 @@ export class ArrivalCheckController {
   @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
   cancelRun(@Param('id') id: string) {
     return this.arrivalCheck.cancelRun(id);
+  }
+
+  /** Open manual cases for the start page (from all runs, also automatic ones). */
+  @Get('manual-cases')
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  listOpenManualCases(@Query('hotelId') hotelId?: string) {
+    return this.arrivalCheck.listOpenManualCases(hotelId);
+  }
+
+  /** "Erledigt": handled by hand in EMMA, the case disappears for everyone. */
+  @Post('manual-cases/:itemId/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  resolveManualCase(@Param('itemId') itemId: string, @CurrentUser() user: User) {
+    return this.arrivalCheck.resolveManualCase(itemId, user);
   }
 }

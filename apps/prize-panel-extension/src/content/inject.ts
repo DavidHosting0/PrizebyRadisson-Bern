@@ -12,6 +12,7 @@ import {
   storageSet,
 } from '../lib/storage';
 import { getMessages, loadExtensionLocale, watchExtensionLocale, type ExtensionMessages } from '../i18n';
+import { startBookingReviewReplyWatcher } from './booking-review-reply';
 import { startChatAlertWatcher } from './chat-alert';
 import { startEmmaBernTicketWatcher } from './emma-bernticket';
 import { startEmmaBernTicketListWatcher } from './emma-bernticket-list';
@@ -190,6 +191,7 @@ function injectPanel() {
   startEmmaBernTicketWatcher();
   startEmmaBernTicketListWatcher();
   startEmmaRoomSuggestWatcher();
+  startBookingReviewReplyWatcher();
 
   void loadExtensionLocale().then((locale) => {
     injectMsgs = getMessages(locale);

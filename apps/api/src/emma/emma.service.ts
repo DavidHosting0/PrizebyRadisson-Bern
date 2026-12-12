@@ -34,6 +34,7 @@ import {
 } from './emma-reservation-sync';
 import { fetchEmmaReservationDetailFromJar } from './emma-reservation-detail-fetch';
 import { fetchEmmaReservationFolioFromJar } from './emma-reservation-folio-fetch';
+import { fetchEmmaOccupancyFromJar, type EmmaOccupancyDay } from './emma-occupancy-fetch';
 import { moveEmmaFolioChargeFromJar, moveEmmaFolioChargesFromJar } from './emma-folio-move-charge';
 import { clearStaleEmmaFolioPostBlock } from './emma-folio-edit-session';
 import { settleEmmaFolioDepositWithVcc } from './emma-folio-deposit';
@@ -708,6 +709,30 @@ export class EmmaService {
       sapClient,
       debug: emmaDebug.verbose ? emmaDebug : undefined,
     });
+  }
+
+  /** Read-only EMMA occupancy forecast (Reports → Occupancy): rooms per night for fromIso..toIso. */
+  async fetchOccupancyForecastFromEmma(range: {
+    fromIso: string;
+    toIso: string;
+  }): Promise<{ hotelId: string; days: EmmaOccupancyDay[] }> {
+    await this.assertIntegrationActive();
+    const creds = await this.settings.getEmmaLoginSecrets();
+    this.assertCredentialsComplete(creds);
+    const hotelId = creds.hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || EMMA_DEFAULT_HOTEL_ID;
+    const sapClient =
+      creds.sapClient?.trim() || process.env.EMMA_SAP_CLIENT?.trim() || EMMA_DEFAULT_SAP_CLIENT;
+    const baseUrl = emmaServerRoot({ baseUrl: creds.baseUrl ?? undefined });
+
+    let jar = await this.loadEmmaHttpJar();
+    const probe = await emmaHttpProbeOData(jar, baseUrl, sapClient);
+    if (!probe.ok) {
+      this.log.warn(`[Occupancy] HTTP session expired (${probe.reason}) — refresh`);
+      await this.refreshHttpSession();
+      jar = await this.loadEmmaHttpJar();
+    }
+    const days = await fetchEmmaOccupancyFromJar(jar, baseUrl, { hotelId, sapClient, ...range });
+    return { hotelId, days };
   }
 
   /** Move one folio charge (Folio Management → MoveCharge). Requires operator login in EMMA settings. */

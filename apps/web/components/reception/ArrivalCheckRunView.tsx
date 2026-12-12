@@ -2,8 +2,12 @@
 
 import Link from 'next/link';
 import clsx from 'clsx';
-import { useTranslations } from 'next-intl';
-import type { ArrivalCheckRunDetail, ArrivalCheckRunItem } from '@housekeeping/shared';
+import { useLocale, useTranslations } from 'next-intl';
+import type {
+  ArrivalCheckRunDetail,
+  ArrivalCheckRunItem,
+  ArrivalCheckWatchEndReason,
+} from '@housekeeping/shared';
 import {
   activeItem,
   computeProgressPct,
@@ -29,7 +33,47 @@ type Props = {
   onContinue?: () => void;
   continuePending?: boolean;
   continueError?: string | null;
+  onStopWatch?: () => void;
+  stopWatchPending?: boolean;
+  stopWatchError?: string | null;
 };
+
+/** HH:MM in the hotel's time zone. */
+function useHotelTime() {
+  const locale = useLocale();
+  return (iso: string | null | undefined): string => {
+    if (!iso) return '—';
+    try {
+      return new Intl.DateTimeFormat(locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Europe/Zurich',
+      }).format(new Date(iso));
+    } catch {
+      return iso.slice(11, 16);
+    }
+  };
+}
+
+function useWatchEndReasonLabel() {
+  const t = useTranslations('reception.arrivalCheck');
+  return (reason: ArrivalCheckWatchEndReason): string => {
+    switch (reason) {
+      case 'NIGHT_AUDIT':
+        return t('watchEndNightAudit');
+      case 'STOPPED':
+        return t('watchEndStopped');
+      case 'CANCELLED':
+        return t('watchEndCancelled');
+      case 'TAKEN_OVER':
+        return t('watchEndTakenOver');
+      case 'TIMEOUT':
+        return t('watchEndTimeout');
+      default:
+        return reason;
+    }
+  };
+}
 
 function StatusDot({ status }: { status: ArrivalCheckRunItem['status'] }) {
   const tone = clsx('h-2 w-2 shrink-0 rounded-full', {
@@ -106,6 +150,7 @@ function StepPills({ item }: { item: ArrivalCheckRunItem }) {
 function RunItemRow({ item, highlight }: { item: ArrivalCheckRunItem; highlight?: boolean }) {
   const t = useTranslations('reception.arrivalCheck');
   const { itemStatusLabel, manualReasonFallback } = useArrivalCheckLabels();
+  const hotelTime = useHotelTime();
   const manualReason =
     item.manualReason ?? item.paymentError ?? item.error ?? manualReasonFallback;
 
@@ -124,6 +169,11 @@ function RunItemRow({ item, highlight }: { item: ArrivalCheckRunItem; highlight?
             <span className="text-xs text-sidebar-muted">{t('roomShort', { room: item.roomId })}</span>
           )}
           <span className="text-xs text-sidebar-muted">{itemStatusLabel(item.status)}</span>
+          {item.autoAddedAt && (
+            <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-200">
+              {t('autoAdded', { time: hotelTime(item.autoAddedAt) })}
+            </span>
+          )}
         </div>
         {item.categoryLabel && (
           <p className="mt-0.5 text-xs text-sidebar-muted">{item.categoryLabel}</p>
@@ -181,9 +231,14 @@ export function ArrivalCheckRunView({
   onContinue,
   continuePending,
   continueError,
+  onStopWatch,
+  stopWatchPending,
+  stopWatchError,
 }: Props) {
   const t = useTranslations('reception.arrivalCheck');
   const { manualReasonFallback } = useArrivalCheckLabels();
+  const hotelTime = useHotelTime();
+  const watchEndReasonLabel = useWatchEndReasonLabel();
   const active = isRunActive(run);
   const paused = runNeedsContinue(run);
   const finished = isRunFinished(run);
@@ -200,7 +255,9 @@ export function ArrivalCheckRunView({
           ? t('cancelled')
           : manualItems.length > 0
             ? t('completedManual')
-            : t('allDone');
+            : run.watching
+              ? t('watchIdle')
+              : t('allDone');
 
   return (
     <div className="w-full min-w-0 space-y-6">
@@ -274,6 +331,49 @@ export function ArrivalCheckRunView({
           {active && <StatChip label={t('statPending')} value={run.pendingCount} tone="neutral" />}
         </div>
       </section>
+
+      {run.watching && (
+        <section className="rounded-xl border border-sky-400/30 bg-sky-500/10 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-sm font-semibold text-sky-100">
+                <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-sky-400" aria-hidden />
+                {t('watchTitle')}
+              </p>
+              <p className="mt-1 text-sm text-sky-100/80">{t('watchText')}</p>
+              <p className="mt-2 text-xs tabular-nums text-sky-200/70">
+                {t('watchStartedBy', { name: run.createdByName, time: hotelTime(run.startedAt) })}
+                {run.watchLastCheckAt
+                  ? ` · ${t('watchLastCheck', { time: hotelTime(run.watchLastCheckAt) })}`
+                  : ''}
+                {run.autoAddedCount > 0
+                  ? ` · ${t('watchAddedCount', { count: run.autoAddedCount })}`
+                  : ''}
+              </p>
+            </div>
+            {onStopWatch && !preview && (
+              <button
+                type="button"
+                onClick={onStopWatch}
+                disabled={stopWatchPending}
+                className="shrink-0 rounded-lg border border-sky-400/40 bg-sidebar px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10 disabled:opacity-50"
+              >
+                {stopWatchPending ? t('watchStopping') : t('watchStop')}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!run.watching && run.watchEndReason && (
+        <p className="text-xs text-sidebar-muted">
+          {t('watchEnded', {
+            reason: watchEndReasonLabel(run.watchEndReason),
+            time: hotelTime(run.watchEndedAt),
+          })}
+          {run.autoAddedCount > 0 ? ` · ${t('watchAddedCount', { count: run.autoAddedCount })}` : ''}
+        </p>
+      )}
 
       {paused && onContinue && !preview && (
         <section className="rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4">
@@ -438,6 +538,7 @@ export function ArrivalCheckRunView({
       {cancelError && <p className="text-sm text-rose-400">{cancelError}</p>}
       {retryFailedError && <p className="text-sm text-rose-400">{retryFailedError}</p>}
       {continueError && <p className="text-sm text-rose-400">{continueError}</p>}
+      {stopWatchError && <p className="text-sm text-rose-400">{stopWatchError}</p>}
     </div>
   );
 }

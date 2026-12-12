@@ -44,6 +44,22 @@ export function clearTokens() {
 }
 
 /**
+ * Logs this device out: forgets the tokens and tells the server, which ends the
+ * session (shown as "abgemeldet" in the activity log). Never blocks the UI.
+ */
+export function logoutRequest() {
+  const { refresh } = getTokens();
+  clearTokens();
+  if (!refresh) return;
+  void fetch(`${API_BASE}/auth/logout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken: refresh }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
+/**
  * In-flight refresh promise, shared across the whole app so that concurrent
  * 401s only trigger one POST /auth/refresh. Without this, two parallel API
  * calls race on the same refresh token: the server invalidates the token after

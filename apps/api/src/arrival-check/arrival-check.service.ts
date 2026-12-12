@@ -11,12 +11,16 @@ import {
 import type {
   ArrivalCheckBernTicketStatus,
   ArrivalCheckCategoryCount,
+  ArrivalCheckManualCaseResolved,
+  ArrivalCheckOpenManualCase,
+  ArrivalCheckOpenManualCasesResponse,
   ArrivalCheckPaymentStatus,
   ArrivalCheckRunDetail,
   ArrivalCheckRunItem,
   ArrivalCheckRunSummary,
   ArrivalCheckScenario,
   ArrivalCheckSource,
+  ArrivalCheckWatchEndReason,
   CheckInListTab,
   EmmaMoveFolioChargeResult,
   ReservationEmmaDetailBundle,
@@ -48,11 +52,34 @@ import { BtApiError } from '../bernticket/bernticket.types';
 import { buildArrivalCheckDecision, FOLIO_3_MANUAL_REASON, type ArrivalCheckDecision } from './arrival-check-rules';
 import { planVccPayment } from './arrival-check-vcc';
 import {
+  OPEN_MANUAL_CASE_STATUSES,
+  addDaysToIsoDate,
+  isManualCaseResolved,
+  isOpenManualCaseStatus,
+  itemCheckedAt,
+  openManualCaseBusinessDate,
+  openManualCaseMinArrivalDate,
+  pickOpenManualCases,
+} from './arrival-check-open-manual';
+import {
   crossCheckFolioAmount,
   folioBundleReservationId,
   isFolioBalanceZero,
 } from './arrival-check-payment-guard';
 import { decryptFolioBundle } from '../reservations/reservation-folio-bundle';
+import {
+  businessDateFromSyncOverview,
+  businessDateIso,
+  initialKnownIds,
+  isArrivalCheckDaylongEnabled,
+  pickNewBookings,
+  watchEndReasonFor,
+} from './arrival-check-daylong';
+
+/** How long a newly started run waits for another run to free EMMA before giving up. */
+const EXECUTE_WAIT_MAX_MS = 15 * 60_000;
+const EXECUTE_WAIT_POLL_MS = 2_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type PaymentPhaseResult = {
   paymentStatus: ArrivalCheckPaymentStatus;
@@ -78,6 +105,9 @@ export class ArrivalCheckService implements OnModuleInit {
    * write calls and corrupt the payment context.
    */
   private executingRunId: string | null = null;
+  /** Serialises day-long bookkeeping (new run taking over, scheduler adding bookings). */
+  private watchLock: Promise<unknown> = Promise.resolve();
+  private watchTickRunning = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -169,35 +199,49 @@ export class ArrivalCheckService implements OnModuleInit {
             .map((s) => [s.reservationId, s] as const),
         );
 
-    const run = await this.prisma.arrivalCheckRun.create({
-      data: {
-        hotelId: hid,
-        createdByUserId: user.id,
-        forceRerun,
-        items: {
-          create: uniqueIds.map((reservationId) => {
-            const prev = previousBySnapshotId.get(reservationId);
-            if (!prev || !prev.arrivalCheckCompletedAt) {
-              return { reservationId, hotelId: hid };
-            }
-            const when = prev.arrivalCheckCompletedAt;
-            return {
-              reservationId,
-              hotelId: hid,
-              status: 'SKIPPED' as const,
-              statusMessage: `Anreise-Check bereits am ${this.formatTimestamp(when)} durchgeführt – übersprungen.`,
-              alreadyCompletedAt: when,
-              alreadyCompletedRunId: prev.arrivalCheckLastRunId,
-              startedAt: new Date(),
-              finishedAt: new Date(),
-            };
-          }),
+    // Day-long mode: every normal run keeps adding new bookings until the night
+    // audit. Force-rerun runs are corrections and stop when their list is done.
+    const businessDate =
+      validSnapshots.find((s) => s.checkInBusinessDate)?.checkInBusinessDate ?? null;
+    const watch = !forceRerun && businessDate != null && isArrivalCheckDaylongEnabled();
+
+    const run = await this.withWatchLock(async () => {
+      const knownIds =
+        watch && businessDate ? await this.prepareWatchForNewRun(hid, businessDate, uniqueIds) : null;
+      return this.prisma.arrivalCheckRun.create({
+        data: {
+          hotelId: hid,
+          createdByUserId: user.id,
+          forceRerun,
+          businessDate,
+          ...(knownIds
+            ? { watching: true, watchKnownIds: knownIds, watchLastCheckAt: new Date() }
+            : {}),
+          items: {
+            create: uniqueIds.map((reservationId) => {
+              const prev = previousBySnapshotId.get(reservationId);
+              if (!prev || !prev.arrivalCheckCompletedAt) {
+                return { reservationId, hotelId: hid };
+              }
+              const when = prev.arrivalCheckCompletedAt;
+              return {
+                reservationId,
+                hotelId: hid,
+                status: 'SKIPPED' as const,
+                statusMessage: `Anreise-Check bereits am ${this.formatTimestamp(when)} durchgeführt – übersprungen.`,
+                alreadyCompletedAt: when,
+                alreadyCompletedRunId: prev.arrivalCheckLastRunId,
+                startedAt: new Date(),
+                finishedAt: new Date(),
+              };
+            }),
+          },
         },
-      },
-      include: {
-        createdBy: { select: { id: true, name: true } },
-        items: true,
-      },
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          items: true,
+        },
+      });
     });
 
     const allSkipped =
@@ -209,16 +253,315 @@ export class ArrivalCheckService implements OnModuleInit {
 
     const hasActionable = run.items.some((i) => i.status === 'PENDING');
     if (hasActionable) {
-      void this.executeRun(run.id).catch((err) => {
-        this.log.error(
-          `[ArrivalCheck] auto-execute failed for ${run.id}: ${
-            err instanceof Error ? err.message : String(err)
-          }`,
-        );
-      });
+      void this.executeWhenFree(run.id);
     }
 
     return this.toDetail(run, validSnapshots);
+  }
+
+  /**
+   * Start a new run as soon as no other run uses EMMA (the day-long mode may be
+   * busy with a new booking). Gives up after EXECUTE_WAIT_MAX_MS; the run page
+   * then offers "continue".
+   */
+  private async executeWhenFree(runId: string): Promise<void> {
+    const deadline = Date.now() + EXECUTE_WAIT_MAX_MS;
+    while (true) {
+      if (!this.executingRunId || this.executingRunId === runId) {
+        try {
+          await this.executeRun(runId);
+          return;
+        } catch (err) {
+          if (!(err instanceof ConflictException)) {
+            this.log.error(
+              `[ArrivalCheck] auto-execute failed for ${runId}: ${
+                err instanceof Error ? err.message : String(err)
+              }`,
+            );
+            return;
+          }
+        }
+      }
+      if (Date.now() > deadline) {
+        this.log.warn(`[ArrivalCheck] run ${runId}: EMMA still busy with another run, not started`);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, EXECUTE_WAIT_POLL_MS));
+    }
+  }
+
+  private withWatchLock<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.watchLock.then(fn, fn);
+    this.watchLock = next.catch(() => undefined);
+    return next;
+  }
+
+  /**
+   * Before a new day-long run is created: end every other watching run of the
+   * hotel and work out which reservations the new run already knows. A run of
+   * the same business date hands over what it knew; older ones just end.
+   * Call inside withWatchLock.
+   */
+  private async prepareWatchForNewRun(
+    hotelId: string,
+    businessDate: Date,
+    selected: string[],
+  ): Promise<string[]> {
+    const dateIso = businessDateIso(businessDate);
+    const active = await this.prisma.arrivalCheckRun.findMany({
+      where: { hotelId, watching: true },
+      select: {
+        id: true,
+        businessDate: true,
+        watchKnownIds: true,
+        items: { select: { reservationId: true } },
+      },
+    });
+    let sameDayFound = false;
+    const handedKnownIds: string[] = [];
+    const handedItemIds: string[] = [];
+    for (const prev of active) {
+      const sameDay = businessDateIso(prev.businessDate) === dateIso;
+      if (sameDay) {
+        sameDayFound = true;
+        handedKnownIds.push(...prev.watchKnownIds);
+        handedItemIds.push(...prev.items.map((i) => i.reservationId));
+      }
+      await this.endWatch(prev.id, sameDay ? 'TAKEN_OVER' : 'NIGHT_AUDIT');
+    }
+    const takeOver = sameDayFound ? { knownIds: handedKnownIds, itemIds: handedItemIds } : null;
+
+    const currentArrivals = takeOver
+      ? []
+      : (
+          await this.prisma.reservationSnapshot.findMany({
+            where: { ...this.checkInArrivalsWhere(hotelId), checkInBusinessDate: businessDate },
+            select: { reservationId: true },
+          })
+        ).map((s) => s.reservationId);
+
+    return initialKnownIds({ currentArrivals, selected, takeOver });
+  }
+
+  /** Stop adding new bookings to this run. No-op when it is not watching. */
+  private async endWatch(runId: string, reason: ArrivalCheckWatchEndReason): Promise<void> {
+    const res = await this.prisma.arrivalCheckRun.updateMany({
+      where: { id: runId, watching: true },
+      data: { watching: false, watchEndedAt: new Date(), watchEndReason: reason },
+    });
+    if (res.count > 0) {
+      this.log.log(`[ArrivalCheck] run ${runId}: day-long mode ended (${reason})`);
+    }
+  }
+
+  /** A user ends the day-long mode of a run; queued items stay in the run. */
+  async stopWatch(runId: string): Promise<ArrivalCheckRunDetail> {
+    const run = await this.prisma.arrivalCheckRun.findUnique({
+      where: { id: runId },
+      select: { id: true },
+    });
+    if (!run) throw new NotFoundException('Anreise-Check-Lauf nicht gefunden.');
+    await this.withWatchLock(() => this.endWatch(runId, 'STOPPED'));
+    return this.getRun(runId);
+  }
+
+  /** The hotel's run that currently watches for new bookings, for the start page. */
+  async getWatchingRun(hotelId?: string): Promise<ArrivalCheckRunSummary | null> {
+    const run = await this.prisma.arrivalCheckRun.findFirst({
+      where: { hotelId: this.defaultHotelId(hotelId), watching: true },
+      orderBy: { startedAt: 'desc' },
+      include: {
+        createdBy: { select: { id: true, name: true } },
+        items: {
+          select: {
+            status: true,
+            source: true,
+            scenario: true,
+            categoryLabel: true,
+            paymentStatus: true,
+            alreadyCompletedAt: true,
+            autoAddedAt: true,
+          },
+        },
+      },
+    });
+    return run ? this.toSummary(run) : null;
+  }
+
+  /**
+   * Day-long mode, run by the scheduler every few minutes (after the EMMA
+   * reservation sync): end watches once the business date moved on, add new
+   * bookings to the watching run, then process them when EMMA is free.
+   */
+  async runWatchTick(now = new Date()): Promise<void> {
+    if (!isArrivalCheckDaylongEnabled()) return;
+    if (this.watchTickRunning) return;
+    this.watchTickRunning = true;
+    try {
+      const watching = await this.prisma.arrivalCheckRun.findMany({
+        where: { watching: true },
+        orderBy: { startedAt: 'asc' },
+        select: { id: true },
+      });
+      if (watching.length === 0) return;
+
+      const latestBusinessDate = await this.latestSyncedBusinessDate();
+      for (const { id } of watching) {
+        try {
+          await this.withWatchLock(() => this.watchStep(id, latestBusinessDate, now));
+        } catch (err) {
+          this.log.warn(
+            `[ArrivalCheck] day-long check failed for run ${id}: ${(err as Error).message}`,
+          );
+        }
+      }
+
+      await this.processWatchingQueues();
+    } finally {
+      this.watchTickRunning = false;
+    }
+  }
+
+  /** EMMA check-in business date of the latest successful reservation sync. */
+  private async latestSyncedBusinessDate(): Promise<string | null> {
+    const last = await this.prisma.reservationSyncRun.findFirst({
+      where: { status: 'ok' },
+      orderBy: { startedAt: 'desc' },
+      select: { overview: true },
+    });
+    return businessDateFromSyncOverview(last?.overview);
+  }
+
+  /** One watching run: end it after the night audit, or add new bookings. Inside withWatchLock. */
+  private async watchStep(
+    runId: string,
+    latestBusinessDate: string | null,
+    now: Date,
+  ): Promise<void> {
+    const run = await this.prisma.arrivalCheckRun.findUnique({
+      where: { id: runId },
+      select: {
+        id: true,
+        hotelId: true,
+        status: true,
+        watching: true,
+        businessDate: true,
+        startedAt: true,
+        watchKnownIds: true,
+      },
+    });
+    if (!run || !run.watching) return;
+    if (run.status === 'CANCELLED') {
+      await this.endWatch(run.id, 'CANCELLED');
+      return;
+    }
+
+    const runDate = businessDateIso(run.businessDate);
+    const endReason = watchEndReasonFor({
+      runBusinessDate: runDate,
+      latestBusinessDate,
+      startedAt: run.startedAt,
+      now,
+    });
+    if (endReason || !runDate) {
+      await this.endWatch(run.id, endReason ?? 'TIMEOUT');
+      // Queue items whose reservation left the arrivals list are skipped here.
+      await this.sealInterruptedRun(run.id);
+      return;
+    }
+
+    const arrivals = await this.prisma.reservationSnapshot.findMany({
+      where: this.checkInArrivalsWhere(run.hotelId),
+      select: { reservationId: true, checkInBusinessDate: true, arrivalCheckCompletedAt: true },
+    });
+    const candidates = pickNewBookings({
+      arrivals: arrivals.map((a) => ({
+        reservationId: a.reservationId,
+        checkInBusinessDate: businessDateIso(a.checkInBusinessDate),
+        arrivalCheckCompletedAt: a.arrivalCheckCompletedAt,
+      })),
+      businessDate: runDate,
+      knownIds: run.watchKnownIds,
+    });
+    if (candidates.length === 0) {
+      await this.prisma.arrivalCheckRun.update({
+        where: { id: run.id },
+        data: { watchLastCheckAt: now },
+      });
+      return;
+    }
+
+    // Never take a reservation that any run already had today (any outcome).
+    const handled = await this.prisma.arrivalCheckRunItem.findMany({
+      where: {
+        hotelId: run.hotelId,
+        reservationId: { in: candidates },
+        run: {
+          OR: [
+            { businessDate: run.businessDate },
+            { startedAt: { gte: new Date(now.getTime() - DAY_MS) } },
+          ],
+        },
+      },
+      select: { reservationId: true },
+    });
+    const handledIds = new Set(handled.map((h) => h.reservationId));
+    const fresh = candidates.filter((id) => !handledIds.has(id));
+    const knownIds = [...new Set([...run.watchKnownIds, ...candidates])].sort();
+
+    await this.prisma.$transaction([
+      ...(fresh.length > 0
+        ? [
+            this.prisma.arrivalCheckRunItem.createMany({
+              data: fresh.map((reservationId) => ({
+                runId: run.id,
+                reservationId,
+                hotelId: run.hotelId,
+                autoAddedAt: now,
+                statusMessage: 'Neue Buchung – wird automatisch bearbeitet.',
+              })),
+              skipDuplicates: true,
+            }),
+          ]
+        : []),
+      this.prisma.arrivalCheckRun.update({
+        where: { id: run.id },
+        data: {
+          watchKnownIds: knownIds,
+          watchLastCheckAt: now,
+          ...(fresh.length > 0 ? { status: 'RUNNING' as const, finishedAt: null } : {}),
+        },
+      }),
+    ]);
+    if (fresh.length > 0) {
+      this.log.log(
+        `[ArrivalCheck] run ${run.id}: ${fresh.length} new booking(s) added (${fresh.join(', ')})`,
+      );
+    }
+  }
+
+  /** Process queued items of watching runs, one run at a time, only while EMMA is free. */
+  private async processWatchingQueues(): Promise<void> {
+    const runs = await this.prisma.arrivalCheckRun.findMany({
+      where: {
+        watching: true,
+        status: { not: 'CANCELLED' },
+        items: { some: { status: 'PENDING' } },
+      },
+      orderBy: { startedAt: 'asc' },
+      select: { id: true },
+    });
+    for (const { id } of runs) {
+      if (this.executingRunId) return; // another run uses EMMA: next tick
+      try {
+        await this.executeRun(id);
+      } catch (err) {
+        if (err instanceof ConflictException) return;
+        this.log.warn(
+          `[ArrivalCheck] day-long processing failed for run ${id}: ${(err as Error).message}`,
+        );
+      }
+    }
   }
 
   private formatTimestamp(date: Date): string {
@@ -247,6 +590,7 @@ export class ArrivalCheckService implements OnModuleInit {
             categoryLabel: true,
             paymentStatus: true,
             alreadyCompletedAt: true,
+            autoAddedAt: true,
           },
         },
       },
@@ -269,8 +613,12 @@ export class ArrivalCheckService implements OnModuleInit {
    * Items left IN_PROGRESS after a process crash / PM2 restart have no live worker.
    * Reset them to PENDING (or seal mid-payment rows) so executeRun can continue.
    */
-  private async resetOrphanedInProgressItems(runId: string): Promise<number> {
-    if (this.executingRunId === runId) return 0;
+  private async resetOrphanedInProgressItems(
+    runId: string,
+    /** True when called by executeRun that already holds the claim for this run. */
+    claimedByCaller = false,
+  ): Promise<number> {
+    if (!claimedByCaller && this.executingRunId === runId) return 0;
 
     const orphans = await this.prisma.arrivalCheckRunItem.findMany({
       where: { runId, status: 'IN_PROGRESS' },
@@ -279,6 +627,8 @@ export class ArrivalCheckService implements OnModuleInit {
 
     let reset = 0;
     for (const item of orphans) {
+      // A worker may have claimed this run while we were reading: its items are live.
+      if (!claimedByCaller && this.executingRunId === runId) break;
       if (item.paymentStatus === 'PLANNED') {
         await this.markItemUnsafeRetry(item.id);
         this.log.warn(
@@ -286,8 +636,8 @@ export class ArrivalCheckService implements OnModuleInit {
         );
         continue;
       }
-      await this.prisma.arrivalCheckRunItem.update({
-        where: { id: item.id },
+      await this.prisma.arrivalCheckRunItem.updateMany({
+        where: { id: item.id, status: 'IN_PROGRESS' },
         data: {
           status: 'PENDING',
           currentStep: null,
@@ -378,44 +728,38 @@ export class ArrivalCheckService implements OnModuleInit {
 
   /** Process pending run items: load folio, move misassigned charges, refresh folio. */
   async executeRun(runId: string): Promise<ArrivalCheckRunDetail> {
-    const run = await this.prisma.arrivalCheckRun.findUnique({
-      where: { id: runId },
-      include: {
-        createdBy: { select: { id: true, name: true } },
-        items: { orderBy: { reservationId: 'asc' } },
-      },
-    });
-    if (!run) throw new NotFoundException('Anreise-Check-Lauf nicht gefunden.');
-    if (run.status === 'CANCELLED') {
-      throw new BadRequestException('Abgebrochener Lauf kann nicht ausgeführt werden.');
+    // Claim EMMA before the first await. The scheduler, a new run and a
+    // "continue" click may call this at the same moment: without the claim up
+    // front two workers could take the same reservation (and charge it twice).
+    if (this.executingRunId === runId) {
+      return this.getRunWithoutResume(runId);
     }
-
-    await this.resetOrphanedInProgressItems(runId);
-
-    const runHotel = await this.prisma.arrivalCheckRun.findUnique({
-      where: { id: runId },
-      select: { hotelId: true },
-    });
-    if (runHotel) {
-      await this.skipItemsNoLongerInArrivals(runId, runHotel.hotelId);
-    }
-
-    if (this.executingRunId && this.executingRunId !== runId) {
+    if (this.executingRunId) {
       throw new ConflictException(
         'Ein anderer Anreise-Check-Lauf wird gerade verarbeitet. Bitte warten.',
       );
     }
-    if (this.executingRunId === runId) {
-      return this.getRunWithoutResume(runId);
-    }
     this.executingRunId = runId;
 
-    await this.prisma.arrivalCheckRun.update({
-      where: { id: runId },
-      data: { status: 'RUNNING' },
-    });
-
     try {
+      const run = await this.prisma.arrivalCheckRun.findUnique({
+        where: { id: runId },
+        select: { status: true, hotelId: true },
+      });
+      if (!run) throw new NotFoundException('Anreise-Check-Lauf nicht gefunden.');
+      if (run.status === 'CANCELLED') {
+        throw new BadRequestException('Abgebrochener Lauf kann nicht ausgeführt werden.');
+      }
+
+      // We hold the claim, so nothing of this run is being worked on right now.
+      await this.resetOrphanedInProgressItems(runId, true);
+      await this.skipItemsNoLongerInArrivals(runId, run.hotelId);
+
+      await this.prisma.arrivalCheckRun.update({
+        where: { id: runId },
+        data: { status: 'RUNNING' },
+      });
+
       while (true) {
         const runState = await this.prisma.arrivalCheckRun.findUnique({
           where: { id: runId },
@@ -570,6 +914,7 @@ export class ArrivalCheckService implements OnModuleInit {
       where: { id: runId },
       data: { status: 'CANCELLED', finishedAt: new Date() },
     });
+    await this.withWatchLock(() => this.endWatch(runId, 'CANCELLED'));
     await this.skipPendingRunItems(runId, 'Lauf abgebrochen – nicht verarbeitet.');
 
     this.log.warn(`[ArrivalCheck] run ${runId} cancelled by user`);
@@ -730,6 +1075,161 @@ export class ArrivalCheckService implements OnModuleInit {
       reservationId,
       moves,
     });
+  }
+
+  /**
+   * Open manual cases for the start page: reservations whose latest check ended
+   * NEEDS_MANUAL or FAILED and that nobody marked as done, from any run (also
+   * automatic ones). Rules: arrival-check-open-manual.ts.
+   */
+  async listOpenManualCases(hotelId?: string): Promise<ArrivalCheckOpenManualCasesResponse> {
+    const hid = this.defaultHotelId(hotelId);
+    const latestSync = await this.prisma.reservationSyncRun.findFirst({
+      where: { status: 'ok' },
+      orderBy: { startedAt: 'desc' },
+      select: { overview: true },
+    });
+    const businessDate = openManualCaseBusinessDate(latestSync?.overview);
+    const minArrivalDate = openManualCaseMinArrivalDate(businessDate);
+    // A reservation is only checked while it is on the arrivals list, so a case
+    // for an arrival inside the window cannot have ended much before it.
+    const since = new Date(`${addDaysToIsoDate(minArrivalDate, -1)}T00:00:00.000Z`);
+
+    const recent = await this.prisma.arrivalCheckRunItem.findMany({
+      where: {
+        hotelId: hid,
+        status: { in: [...OPEN_MANUAL_CASE_STATUSES] },
+        OR: [
+          { finishedAt: { gte: since } },
+          { finishedAt: null, run: { startedAt: { gte: since } } },
+        ],
+      },
+      distinct: ['reservationId'],
+      select: { reservationId: true },
+    });
+    const reservationIds = recent.map((r) => r.reservationId);
+    if (reservationIds.length === 0) return { businessDate, items: [] };
+
+    const [rows, snapshots] = await Promise.all([
+      this.prisma.arrivalCheckRunItem.findMany({
+        where: { hotelId: hid, reservationId: { in: reservationIds } },
+        select: {
+          id: true,
+          runId: true,
+          reservationId: true,
+          status: true,
+          startedAt: true,
+          finishedAt: true,
+          manualReason: true,
+          paymentStatus: true,
+          paymentError: true,
+          error: true,
+          alreadyCompletedAt: true,
+          manualResolvedAt: true,
+          run: { select: { startedAt: true } },
+        },
+      }),
+      this.prisma.reservationSnapshot.findMany({
+        where: { hotelId: hid, reservationId: { in: reservationIds } },
+        select: {
+          reservationId: true,
+          roomId: true,
+          arrivalDate: true,
+          sensitiveEnc: true,
+          arrivalCheckCompletedAt: true,
+        },
+      }),
+    ]);
+
+    const snapshotById = new Map(snapshots.map((s) => [s.reservationId, s]));
+    const picked = pickOpenManualCases({
+      items: rows.map((row) => ({ ...row, checkedAt: itemCheckedAt(row) })),
+      reservations: new Map(
+        snapshots.map((s) => [
+          s.reservationId,
+          {
+            arrivalDate: formatHotelDateOnly(s.arrivalDate),
+            arrivalCheckCompletedAt: s.arrivalCheckCompletedAt,
+          },
+        ]),
+      ),
+      minArrivalDate,
+    });
+
+    const items: ArrivalCheckOpenManualCase[] = picked.map((item) => {
+      const snap = snapshotById.get(item.reservationId);
+      const sensitive = snap ? decryptSensitivePayload(this.cipher, snap.sensitiveEnc) : null;
+      return {
+        id: item.id,
+        runId: item.runId,
+        reservationId: item.reservationId,
+        status: item.status === 'FAILED' ? 'FAILED' : 'NEEDS_MANUAL',
+        mainGuestName: sensitive?.mainGuestName ?? null,
+        roomId: snap?.roomId ?? null,
+        arrivalDate: snap ? formatHotelDateOnly(snap.arrivalDate) : '',
+        manualReason: item.manualReason ?? null,
+        paymentStatus: (item.paymentStatus as ArrivalCheckPaymentStatus | null) ?? null,
+        paymentError: item.paymentError ?? null,
+        error: item.error ?? null,
+        checkedAt: item.checkedAt.toISOString(),
+      };
+    });
+    return { businessDate, items };
+  }
+
+  /**
+   * "Erledigt" on the start page: the case was handled by hand in EMMA and is
+   * hidden for everyone. Clicking an already resolved case again changes nothing.
+   */
+  async resolveManualCase(itemId: string, user: User): Promise<ArrivalCheckManualCaseResolved> {
+    const item = await this.prisma.arrivalCheckRunItem.findUnique({
+      where: { id: itemId },
+      select: {
+        id: true,
+        reservationId: true,
+        status: true,
+        startedAt: true,
+        finishedAt: true,
+        manualResolvedAt: true,
+        run: { select: { startedAt: true } },
+      },
+    });
+    if (!item) throw new NotFoundException('Manueller Fall nicht gefunden.');
+    if (!isOpenManualCaseStatus(item.status)) {
+      throw new BadRequestException(
+        'Nur Reservierungen, die manuell bearbeitet werden müssen, können als erledigt markiert werden.',
+      );
+    }
+    if (
+      item.manualResolvedAt &&
+      isManualCaseResolved({ manualResolvedAt: item.manualResolvedAt, checkedAt: itemCheckedAt(item) })
+    ) {
+      return {
+        id: item.id,
+        reservationId: item.reservationId,
+        resolvedAt: item.manualResolvedAt.toISOString(),
+      };
+    }
+
+    const resolvedAt = new Date();
+    // Only if the outcome is still the one the user saw (not checked again meanwhile).
+    const res = await this.prisma.arrivalCheckRunItem.updateMany({
+      where: {
+        id: item.id,
+        status: { in: [...OPEN_MANUAL_CASE_STATUSES] },
+        finishedAt: item.finishedAt,
+      },
+      data: { manualResolvedAt: resolvedAt, manualResolvedByUserId: user.id },
+    });
+    if (res.count === 0) {
+      throw new ConflictException(
+        'Die Reservierung wurde inzwischen erneut geprüft. Bitte die Liste neu laden.',
+      );
+    }
+    this.log.log(
+      `[ArrivalCheck] manual case ${item.reservationId} (item ${item.id}) marked done by user ${user.id}`,
+    );
+    return { id: item.id, reservationId: item.reservationId, resolvedAt: resolvedAt.toISOString() };
   }
 
   private async processRunItem(hotelId: string, itemId: string): Promise<void> {
@@ -1520,6 +2020,11 @@ export class ArrivalCheckService implements OnModuleInit {
     startedAt: Date;
     finishedAt: Date | null;
     createdBy: { id: string; name: string };
+    watching?: boolean;
+    businessDate?: Date | null;
+    watchLastCheckAt?: Date | null;
+    watchEndedAt?: Date | null;
+    watchEndReason?: string | null;
     items: {
       status: ArrivalCheckRunItem['status'];
       source?: string | null;
@@ -1527,6 +2032,7 @@ export class ArrivalCheckService implements OnModuleInit {
       categoryLabel?: string | null;
       paymentStatus?: string | null;
       alreadyCompletedAt?: Date | null;
+      autoAddedAt?: Date | null;
     }[];
   }): ArrivalCheckRunSummary {
     const pendingCount = run.items.filter(
@@ -1558,6 +2064,12 @@ export class ArrivalCheckService implements OnModuleInit {
       declinedCount,
       alreadyDoneCount,
       categoryCounts: this.buildCategoryCounts(run.items),
+      watching: run.watching ?? false,
+      businessDate: businessDateIso(run.businessDate),
+      watchLastCheckAt: run.watchLastCheckAt?.toISOString() ?? null,
+      watchEndedAt: run.watchEndedAt?.toISOString() ?? null,
+      watchEndReason: (run.watchEndReason as ArrivalCheckWatchEndReason | null) ?? null,
+      autoAddedCount: run.items.filter((i) => Boolean(i.autoAddedAt)).length,
     };
   }
 
@@ -1623,7 +2135,13 @@ export class ArrivalCheckService implements OnModuleInit {
         bernTicketStatus: ArrivalCheckBernTicketStatus | null;
         bernTicketError: string | null;
         bernTicketId: string | null;
+        autoAddedAt: Date | null;
       }[];
+      watching?: boolean;
+      businessDate?: Date | null;
+      watchLastCheckAt?: Date | null;
+      watchEndedAt?: Date | null;
+      watchEndReason?: string | null;
     },
     snapshots: {
       reservationId: string;
@@ -1679,6 +2197,7 @@ export class ArrivalCheckService implements OnModuleInit {
         bernTicketStatus: item.bernTicketStatus ?? null,
         bernTicketError: item.bernTicketError ?? null,
         bernTicketId: item.bernTicketId ?? null,
+        autoAddedAt: item.autoAddedAt?.toISOString() ?? null,
       };
     });
     return { ...summary, items };

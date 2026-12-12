@@ -96,6 +96,8 @@ enum PermissionCode {
   PUZZEL_ACCESS
   PUZZEL_TICKETS_READ
   PUZZEL_TICKETS_WRITE
+  EVENT_RADAR_READ
+  REVIEW_REPLY_DRAFT
 }
 
 enum BreakfastEntrySource {
@@ -138,6 +140,42 @@ enum ActivityLogCategory {
   OTHER
 }
 
+/// Simple areas admins filter by in the activity log.
+enum ActivityLogArea {
+  AUTH
+  ROOMS
+  GUESTS
+  TEAM
+  USERS
+  SETTINGS
+  INTEGRATIONS
+  SYSTEM
+}
+
+/// Drives what is shown by default and how long an entry is kept
+/// (technical 14 days, normal 3 months, important 12 months).
+enum ActivityLogImportance {
+  IMPORTANT
+  NORMAL
+  TECHNICAL
+}
+
+enum ActivityLogKind {
+  CHANGE
+  VIEW
+}
+
+enum ActivityLogSource {
+  USER
+  SYSTEM
+}
+
+enum UserSessionEndReason {
+  LOGOUT
+  EXPIRED
+  ENDED_BY_ADMIN
+}
+
 enum ReceptionHandoverShift {
   NIGHT
   MORNING
@@ -157,6 +195,44 @@ enum GuestComplaintStatus {
 enum MonitorMapFeedKind {
   NEWS
   POLICE
+}
+
+/// Event-Radar: kind of event that can move hotel demand.
+enum EventRadarCategory {
+  FAIR
+  CONGRESS
+  SPORT
+  CONCERT
+  POLITICS
+  FESTIVAL
+  CULTURE
+  HOLIDAY
+  SCHOOL_HOLIDAY
+  OTHER
+}
+
+/// Event-Radar: estimated size (visitors or reach). INFO = public and school holidays.
+enum EventRadarSize {
+  XL
+  L
+  M
+  S
+  INFO
+}
+
+enum EventRadarStatus {
+  CONFIRMED
+  TENTATIVE
+  SOLD_OUT
+  CANCELLED
+}
+
+enum EventRadarCity {
+  BERN
+  THUN
+  FRIBOURG
+  INTERLAKEN
+  CH
 }
 
 enum ChecklistTaskStatus {
@@ -654,6 +730,7 @@ model User {
   updatedAt    DateTime        @updatedAt
 
   refreshTokens      RefreshToken[]
+  sessions           UserSession[]
   cleaningSessions   CleaningSession[] @relation("AssignedSessions")
   roomChecklistTasks RoomChecklistTask[]
   roomPhotos         RoomPhoto[]
@@ -671,12 +748,16 @@ model User {
   teamChatMessagesDeleted  TeamChatMessage[] @relation("TeamChatMessageDeletedBy")
   teamChatMessageReactions TeamChatMessageReaction[]
   teamChatMentions         TeamChatMessageMention[]
+  teamChatAnnouncements    TeamChatAnnouncement[]
+  teamChatAnnouncementVotes TeamChatAnnouncementVote[]
+  teamChatAnnouncementSeen TeamChatAnnouncementSeen[]
   notifications            Notification[]
   pushSubscriptions        PushSubscription[]
   permissionGrants         UserPermissionGrant[]
   roleAssignments          UserRoleAssignment[]
   favurMap                 FavurUserMap[]
   arrivalCheckRuns         ArrivalCheckRun[]
+  arrivalCheckManualResolved ArrivalCheckRunItem[] @relation("ArrivalCheckManualResolvedBy")
   guidesCreated            Guide[] @relation("GuideCreatedBy")
   guidesUpdated            Guide[] @relation("GuideUpdatedBy")
   roomHousekeepingEvents   RoomHousekeepingEvent[]
@@ -756,14 +837,41 @@ model UserPermissionGrant {
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Login session this token belongs to; carried over on every refresh.
+  sessionId String?
+  session   UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   tokenHash String
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   @@index([userId])
+  @@index([sessionId])
+}
+
+/// One login on one device. Kept alive by token refreshes; lastSeenAt is
+/// updated at most once a minute while the app talks to the API.
+model UserSession {
+  id            String                @id @default(cuid())
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime              @default(now())
+  lastSeenAt    DateTime              @default(now())
+  endedAt       DateTime?
+  endReason     UserSessionEndReason?
+  /// Admin who ended the session (endReason ENDED_BY_ADMIN).
+  endedByUserId String?
+  ipAddress     String?
+  userAgent     String?
+  /// Short device description, e.g. "iPhone · Safari".
+  device        String?
+  refreshTokens RefreshToken[]
+
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@index([lastSeenAt(sort: Desc)])
+  @@index([endedAt])
 }
 
 model RoomType {
@@ -1401,6 +1509,66 @@ model TeamChatMessageReaction {
   @@index([messageId])
 }
 
+/// Admin announcement in the team chat: popup once per user, then a red bar at the top of
+/// the chat until expiresAt (or until an admin ends it). Optional poll.
+model TeamChatAnnouncement {
+  id           String   @id @default(cuid())
+  title        String   @db.VarChar(120)
+  /// Optional longer text (may be empty).
+  body         String   @default("") @db.VarChar(2000)
+  authorId     String
+  author       User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  /// Popup and chat bar are shown until this time.
+  expiresAt    DateTime
+  /// Set when an admin ends the announcement early.
+  endedAt      DateTime?
+  /// Poll allows more than one answer per person.
+  pollMultiple Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  options      TeamChatAnnouncementOption[]
+  votes        TeamChatAnnouncementVote[]
+  seenBy       TeamChatAnnouncementSeen[]
+
+  @@index([expiresAt])
+}
+
+model TeamChatAnnouncementOption {
+  id             String               @id @default(cuid())
+  announcementId String
+  announcement   TeamChatAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  label          String               @db.VarChar(120)
+  position       Int
+  votes          TeamChatAnnouncementVote[]
+
+  @@index([announcementId])
+}
+
+model TeamChatAnnouncementVote {
+  id             String                     @id @default(cuid())
+  announcementId String
+  announcement   TeamChatAnnouncement       @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  optionId       String
+  option         TeamChatAnnouncementOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime                   @default(now())
+
+  @@unique([optionId, userId])
+  @@index([announcementId, userId])
+}
+
+/// Popup closed by this user (so it is not shown again on any device).
+model TeamChatAnnouncementSeen {
+  announcementId String
+  announcement   TeamChatAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dismissedAt    DateTime             @default(now())
+
+  @@id([announcementId, userId])
+  @@index([userId])
+}
+
 model ReservationSnapshot {
   id            String   @id @default(cuid())
   hotelId       String
@@ -1550,9 +1718,23 @@ model ArrivalCheckRun {
   startedAt       DateTime              @default(now())
   finishedAt      DateTime?
   items           ArrivalCheckRunItem[]
+  /**
+   * Day-long mode: until the EMMA business date changes (night audit), new
+   * bookings that show up on the arrivals list are added to this run and processed.
+   */
+  watching            Boolean   @default(false)
+  /** EMMA check-in business date the run was started on. */
+  businessDate        DateTime? @db.Date
+  /** Reservations the run knows about (arrivals list at start + added ones): never added again. */
+  watchKnownIds       String[]  @default([])
+  watchLastCheckAt    DateTime?
+  watchEndedAt        DateTime?
+  /** NIGHT_AUDIT | STOPPED | CANCELLED | TAKEN_OVER | TIMEOUT */
+  watchEndReason      String?
 
   @@index([startedAt])
   @@index([createdByUserId])
+  @@index([watching])
 }
 
 model ArrivalCheckRunItem {
@@ -1571,6 +1753,14 @@ model ArrivalCheckRunItem {
   categoryLabel String?
   statusMessage String?                @db.Text
   manualReason  String?                @db.Text
+  /**
+   * "Erledigt" on the Arrival Check start page: someone handled this manual case
+   * by hand in EMMA, so it is hidden for everyone. Only counts for the outcome it
+   * was set on: if a later check of this item ends manual again, the case is open again.
+   */
+  manualResolvedAt       DateTime?
+  manualResolvedByUserId String?
+  manualResolvedBy       User?     @relation("ArrivalCheckManualResolvedBy", fields: [manualResolvedByUserId], references: [id], onDelete: SetNull)
   movesPlanned  Int                    @default(0)
   movesDone     Int                    @default(0)
   paymentStatus String?
@@ -1588,9 +1778,13 @@ model ArrivalCheckRunItem {
   bernTicketStatus      ArrivalCheckBernTicketStatus?
   bernTicketError       String?                @db.Text
   bernTicketId          String?
+  /** Set when the day-long mode added this new booking to the run. */
+  autoAddedAt           DateTime?
 
   @@unique([runId, reservationId])
   @@index([runId])
+  @@index([hotelId, status])
+  @@index([hotelId, reservationId])
 }
 
 model MonitorMapFeedSource {
@@ -1638,6 +1832,92 @@ model MonitorMapPoliceItem {
 
   @@unique([sourceId, externalId])
   @@index([publishedAt])
+}
+
+/// Event-Radar source: one row per built-in adapter (id = adapter key). Keeps scan status across restarts.
+model EventRadarSource {
+  id            String            @id
+  name          String
+  enabled       Boolean           @default(true)
+  lastRunAt     DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?           @db.Text
+  lastCount     Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  events        EventRadarEvent[]
+}
+
+/// Event-Radar event as found by one source. Duplicates across sources are merged when read.
+model EventRadarEvent {
+  id               String             @id @default(cuid())
+  sourceId         String
+  source           EventRadarSource   @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  externalId       String
+  title            String
+  description      String?            @db.Text
+  venue            String?
+  city             EventRadarCity
+  latitude         Float?
+  longitude        Float?
+  startsAt         DateTime
+  endsAt           DateTime
+  allDay           Boolean            @default(false)
+  category         EventRadarCategory
+  size             EventRadarSize
+  expectedVisitors Int?
+  status           EventRadarStatus   @default(CONFIRMED)
+  url              String?
+  /// Reserved for the later AI analysis.
+  aiAnalysis       Json?
+  firstSeenAt      DateTime           @default(now())
+  lastSeenAt       DateTime           @default(now())
+
+  @@unique([sourceId, externalId])
+  @@index([startsAt])
+  @@index([endsAt])
+}
+
+/// One night of the EMMA occupancy forecast as read at capturedAt. Read every hour, so the
+/// booking pace per night can be looked up later. Kept until 3 months after the night.
+model OccupancyForecastSnapshot {
+  id                    String   @id @default(cuid())
+  hotelId               String
+  /// Night the numbers are for (hotel calendar day).
+  stayDate              DateTime @db.Date
+  /// When the forecast was read from EMMA (all nights of one run share it).
+  capturedAt            DateTime
+  confirmed             Int
+  tentative             Int
+  available             Int
+  blocked               Int
+  arrivals              Int
+  departures            Int
+  individualConfirmed   Int
+  individualProvisional Int
+  groupConfirmed        Int
+  groupProvisional      Int
+  occupancyPercent      Int
+  guests                Int?
+
+  @@unique([hotelId, stayDate, capturedAt])
+  @@index([capturedAt])
+}
+
+/// One hourly read of the occupancy forecast (status for the sources view).
+model OccupancyForecastRun {
+  id         String    @id @default(cuid())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// running | ok | failed
+  status     String
+  trigger    String
+  fromDate   DateTime? @db.Date
+  toDate     DateTime? @db.Date
+  rowCount   Int?
+  error      String?   @db.Text
+
+  @@index([startedAt])
 }
 
 model ShiftHandoverTemplateTask {
@@ -1810,13 +2090,27 @@ model Guide {
 }
 
 model ActivityLog {
-  id           String              @id @default(cuid())
-  createdAt    DateTime            @default(now())
+  id           String                @id @default(cuid())
+  createdAt    DateTime              @default(now())
   action       String
+  /// Legacy short label; new rows store the same text as `summary`.
   label        String
-  category     ActivityLogCategory
+  /// Legacy fine-grained category (rows before 2026-12-12). New rows use `area`.
+  category     ActivityLogCategory?
+  area         ActivityLogArea?
+  importance   ActivityLogImportance @default(NORMAL)
+  kind         ActivityLogKind       @default(CHANGE)
+  source       ActivityLogSource     @default(USER)
+  /// Sentence without the person, e.g. "hat Zimmer 214 als sauber gemeldet".
+  summary      String?
+  /// Human name of what was touched, e.g. "Zimmer 214" or "Ticket #4711".
+  targetLabel  String?
+  /// Short device description, e.g. "iPhone · Safari".
+  device       String?
+  /// Login session (filled once sessions exist).
+  sessionId    String?
   actorUserId  String?
-  actor        User?               @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actor        User?                 @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   actorEmail   String?
   actorName    String?
   method       String
@@ -1824,7 +2118,7 @@ model ActivityLog {
   resourceType String?
   resourceId   String?
   statusCode   Int?
-  success      Boolean             @default(true)
+  success      Boolean               @default(true)
   errorMessage String?
   metadata     Json?
   ipAddress    String?
@@ -1832,9 +2126,11 @@ model ActivityLog {
   durationMs   Int?
 
   @@index([createdAt(sort: Desc)])
-  @@index([actorUserId])
+  @@index([actorUserId, createdAt(sort: Desc)])
   @@index([action])
   @@index([category])
+  @@index([area, createdAt(sort: Desc)])
+  @@index([importance, createdAt])
   @@index([resourceType, resourceId])
 }
 

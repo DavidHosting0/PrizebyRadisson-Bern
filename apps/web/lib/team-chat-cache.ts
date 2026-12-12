@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import {
+  keepOlderTeamChatPages,
   localizeTeamChatMessage,
   mergeTeamChatMessage,
   type TeamChatMergeMsg,
@@ -45,27 +46,34 @@ export function removeTeamChatMessage(qc: QueryClient, messageId: string) {
   );
 }
 
+/**
+ * Fetch the newest page and keep the older pages already loaded by scrolling up.
+ * Use this as the chat query's queryFn so a refetch never cuts the history short.
+ */
+export async function fetchLatestTeamChatMessages<T extends { id: string; createdAt: string }>(
+  qc: QueryClient,
+  locale: string,
+): Promise<T[]> {
+  const latest = await api<T[]>(teamChatMessagesUrl(locale));
+  return keepOlderTeamChatPages(
+    qc.getQueryData<T[]>(teamChatMessagesQueryKey(locale)),
+    latest,
+    TEAM_CHAT_PAGE_SIZE,
+  );
+}
+
 /** Warm the chat list so opening /chat does not flash an empty/side-feed-only timeline. */
 export function prefetchTeamChatMessages(qc: QueryClient, locale: string) {
   return qc.prefetchQuery({
     queryKey: teamChatMessagesQueryKey(locale),
-    queryFn: () => api<TeamChatMergeMsg[]>(teamChatMessagesUrl(locale)),
+    queryFn: () => fetchLatestTeamChatMessages<TeamChatMergeMsg & { createdAt: string }>(qc, locale),
     staleTime: CHAT_STALE_MS,
     gcTime: CHAT_GC_MS,
   });
 }
 
 /** Prepend older messages (chronological) without dropping ones already cached. */
-export function prependTeamChatMessages<T extends { id: string; createdAt: string }>(
-  existing: T[] | undefined,
-  older: T[],
-): T[] {
-  if (!older.length) return existing ?? [];
-  const have = new Set((existing ?? []).map((m) => m.id));
-  const fresh = older.filter((m) => !have.has(m.id));
-  if (!fresh.length) return existing ?? [];
-  return [...fresh, ...(existing ?? [])];
-}
+export { prependTeamChatMessages } from '@housekeeping/shared';
 
 export const teamChatQueryOptions = {
   staleTime: CHAT_STALE_MS,

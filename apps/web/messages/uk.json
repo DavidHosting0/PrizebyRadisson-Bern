@@ -62,8 +62,9 @@
     "complaints": "Скарги",
     "loans": "Позичені речі",
     "schichtplan": "Графік змін",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Радар подій",
     "assignmentBoard": "Дошка призначень",
     "openTasks": "Відкриті завдання",
     "departures": "Виїзди",
@@ -82,8 +83,72 @@
       "frontOffice": "Рецепція",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Старт",
+      "guests": "Гості",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
+      "service": "Сервіс",
+      "rooms": "Номери",
+      "inbox": "Вхідні",
+      "shift": "Зміна",
+      "reviews": "Відгуки",
+      "backup": "Резерв"
+    },
+    "areaDescriptions": {
+      "start": "Огляд дня і Берн наживо",
+      "guests": "Заїзди, проживання та бронювання",
+      "arrivalCheck": "Перевірка бронювань перед заїздом",
+      "bernticket": "Квитки гостей та імпорт",
+      "service": "Побажання та звернення гостей",
+      "rooms": "Стан, план поверху та пошкодження",
+      "inbox": "Чат команди та листи гостей",
+      "shift": "Передача зміни, завдання та графік",
+      "reviews": "Що пишуть про нас гості",
+      "backup": "Запасний варіант, якщо EMMA не працює"
+    },
+    "supervisorAreas": {
+      "start": "Старт",
+      "board": "Дошка",
+      "cleaning": "Чистота",
+      "rooms": "Номери",
+      "service": "Сервіс",
+      "team": "Команда",
+      "setup": "Стандарти"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Огляд дня і Берн наживо",
+      "board": "Розподіл номерів між прибиральниками",
+      "cleaning": "Відкриті номери та виїзди сьогодні",
+      "rooms": "Стан, план поверху та пошкодження",
+      "service": "Запити, чат команди та знахідки",
+      "team": "Графік і продуктивність",
+      "setup": "Чек-листи та інтервали прибирання"
+    },
+    "house": {
+      "title": "Готель сьогодні",
+      "dirty": "Брудні",
+      "inProgress": "У роботі",
+      "toInspect": "Перевірка",
+      "roomsDone": "Готово: {done} з {total}",
+      "summary": "Брудні: {dirty} · У роботі: {inProgress} · На перевірку: {toInspect}"
+    },
+    "reviewAnalyzerOverview": "Огляд",
+    "desk": {
+      "arrivals": "Заїзди",
+      "departures": "Виїзди",
+      "inHouse": "У готелі",
+      "MORNING": "Ранкова зміна",
+      "LATE": "Вечірня зміна",
+      "NIGHT": "Нічна зміна"
+    },
+    "counts": {
+      "urgent": "{count} термінових",
+      "open": "{count} відкритих",
+      "unassigned": "Не призначено: {count}"
+    },
     "teamChat": "Командний чат",
-    "puzzleTickets": "Тікети Puzzle",
+    "puzzleTickets": "Тікети Puzzel",
     "collapse": "Згорнути",
     "expandSidebar": "Розгорнути бічну панель",
     "collapseSidebar": "Згорнути бічну панель",
@@ -96,8 +161,8 @@
     "reviewAnalyzerAlerts": "Сповіщення",
     "reviewAnalyzerSettings": "Налаштування",
     "breakfastWishes": "Breakfast wishes",
-    "breakfast": "Breakfast",
-    "breakfastForecast": "Forecast"
+    "breakfast": "Сніданок",
+    "breakfastForecast": "Прогноз"
   },
   "frontOfficeBackup": {
     "title": "Резерв EMMA — рецепція",
@@ -369,7 +434,17 @@
     "sendFailed": "Не вдалося надіслати повідомлення",
     "room": "Номер {roomNumber}",
     "markDone": "Позначити виконаним",
+    "openStripRequests": "{count, plural, one {# відкритий запит} few {# відкриті запити} many {# відкритих запитів} other {# відкритих запитів}}",
+    "openStripDamages": "{count, plural, one {# пошкодження} few {# пошкодження} many {# пошкоджень} other {# пошкоджень}}",
+    "openStripShow": "показати",
+    "openStripHide": "сховати",
+    "urgent": "Терміново",
+    "toggleDetails": "Показати або сховати деталі",
+    "requestShort": "Запит {roomNumber}",
+    "damageShort": "Пошкодження {roomNumber}",
     "requestStatus": {
+      "openShort": "Відкрито",
+      "inProgressShort": "У роботі",
       "open": "Відкритий — ще не взято",
       "claimed": "Взято",
       "claimedBy": "Взято {prefix} · {name}",
@@ -418,6 +493,48 @@
       "photoNotSupported": "Цей тип файлу не підтримується. Виберіть фото або відео."
     },
     "attachPhoto": "Додати фото або відео",
+    "composerActions": "Інші дії",
+    "announcement": {
+      "label": "Оголошення",
+      "newTitle": "Нове оголошення",
+      "titleLabel": "Заголовок",
+      "titlePlaceholder": "напр. Різдвяна вечірка 20 грудня",
+      "bodyLabel": "Текст",
+      "bodyPlaceholder": "Що мають знати всі?",
+      "durationLabel": "Показувати в чаті",
+      "duration1d": "1 день",
+      "duration3d": "3 дні",
+      "duration1w": "1 тиждень",
+      "duration2w": "2 тижні",
+      "durationCustom": "До дати",
+      "untilLabel": "Показувати до",
+      "pollAdd": "Додати голосування",
+      "pollRemove": "Прибрати",
+      "pollLabel": "Голосування",
+      "pollOption": "Відповідь {n}",
+      "pollAddOption": "Додати відповідь",
+      "pollRemoveOption": "Прибрати відповідь",
+      "pollMultiple": "Дозволити кілька відповідей",
+      "pollMultipleHint": "можна вибрати кілька відповідей",
+      "pollBadge": "Голосування",
+      "hint": "Усі побачать оголошення у вікні під час наступного відкриття PrizeBern, а потім червоним угорі чату.",
+      "publish": "Опублікувати",
+      "publishing": "Публікація…",
+      "errorTitle": "Введіть заголовок.",
+      "errorPoll": "Для голосування потрібно щонайменше 2 відповіді.",
+      "errorUntil": "Кінець має бути щонайменше через 5 хвилин.",
+      "errorGeneric": "Не вдалося опублікувати оголошення.",
+      "closeIn": "Закрити через {seconds}",
+      "gotIt": "Зрозуміло",
+      "byAuthor": "від {name}",
+      "remainingDays": "{count, plural, one {ще # день} few {ще # дні} other {ще # днів}}",
+      "remainingHours": "{count, plural, one {ще # година} few {ще # години} other {ще # годин}}",
+      "remainingMinutes": "{count, plural, one {ще # хвилина} few {ще # хвилини} other {ще # хвилин}}",
+      "voters": "{count, plural, =0 {Ще немає голосів} one {# людина проголосувала} few {# людини проголосували} other {# людей проголосували}}",
+      "voteFailed": "Не вдалося зберегти голос",
+      "end": "Завершити оголошення",
+      "endConfirm": "Завершити зараз?"
+    },
     "removePhoto": "Прибрати фото",
     "photoAlt": "Фото в чаті",
     "photoMessage": "Фото",
@@ -855,6 +972,11 @@
       "roomShort": "Ном. {room}",
       "vccDeclined": "VCC відхилено",
       "openReservation": "Відкрити",
+      "openManualTitle": "Відкриті ручні випадки ({count})",
+      "openManualHint": "Опрацюйте їх вручну в EMMA, потім натисніть «Виконано» – випадок зникне для всіх.",
+      "openManualCheckedAt": "перевірено {time}",
+      "openManualResolve": "Виконано",
+      "openManualResolveError": "Не вдалося позначити {guest} як виконане: {message}",
       "failedRetry": "{count, plural, one {# бронювання} few {# бронювання} many {# бронювань} other {# бронювання}} з технічною помилкою — повторити після перевірки.",
       "retrying": "Повтор…",
       "retryFailed": "Повторити невдалі",
@@ -869,7 +991,25 @@
       "statusSkipped": "Пропущено",
       "statusManual": "Вручну",
       "statusFailed": "Невдало",
-      "manualReasonFallback": "Потрібна ручна перевірка."
+      "manualReasonFallback": "Потрібна ручна перевірка.",
+      "watchTitle": "Працює до night audit",
+      "watchText": "Нові бронювання, що з’являються у списку заїздів, обробляються автоматично. Уже оброблені бронювання не повторюються.",
+      "watchStartedBy": "Запустив(ла) {name} о {time}",
+      "watchLastCheck": "остання перевірка {time}",
+      "watchAddedCount": "{count, plural, one {Додано # нове бронювання} few {Додано # нові бронювання} many {Додано # нових бронювань} other {Додано # нових бронювань}}",
+      "watchStop": "Зупинити цілоденний режим",
+      "watchStopping": "Зупинка …",
+      "watchIdle": "Усе готово – очікує нових бронювань",
+      "watchEnded": "Цілоденний режим зупинено о {time}: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "зупинено вручну",
+      "watchEndCancelled": "запуск скасовано",
+      "watchEndTakenOver": "новіший запуск перебрав роботу",
+      "watchEndTimeout": "зупинка безпеки через 36 годин",
+      "autoAdded": "Нове о {time}",
+      "watchBanner": "Перевірка заїздів працює до night audit (запустив(ла) {name} о {time})",
+      "watchBannerTakeover": "Нові бронювання обробляються автоматично. Новий запуск перебирає роботу.",
+      "watchOpenRun": "Відкрити запуск"
     }
   },
   "schedule": {
@@ -1214,6 +1354,7 @@
       "chat": "Командний чат",
       "guides": "Інструкції",
       "monitor-map": "Monitor Map",
+      "event-radar": "Радар подій",
       "integrations": "Інтеграції"
     }
   },
@@ -1453,30 +1594,76 @@
     "installing": "…"
   },
   "kitchen": {
-    "statTotal": "Breakfasts today",
-    "statRemaining": "Still coming",
-    "statPeak": "Peak today",
-    "statPeakEmpty": "—",
-    "statWishes": "Special wishes",
-    "roomList": "Rooms",
-    "roomsCount": "{count} rooms",
-    "emptyList": "No breakfast bookings yet. Add a room with the keypad.",
-    "wishBadge": "Wish",
-    "persons": "{count} persons",
-    "serve": "Done",
-    "undoServe": "Undo",
-    "lookupTitle": "Room lookup",
-    "roomNumber": "Room number",
-    "foundBreakfast": "Room {room}: {count} breakfast(s)",
-    "notFound": "No breakfast for this room yet.",
-    "bookOne": "+ 1 person",
-    "bookTwo": "+ 2 persons",
-    "wishesTitle": "Special wishes",
-    "wishesEmpty": "No open wishes today.",
-    "forecastTitle": "Breakfast forecast",
-    "forecastHint": "Booked breakfasts for upcoming days. EMMA sync comes later.",
-    "forecastEmpty": "No forecast entries yet.",
-    "forecastRooms": "{count} rooms"
+    "wishBadge": "Побажання",
+    "persons": "{count, plural, one {# особа} few {# особи} many {# осіб} other {# особи}}",
+    "forecastTitle": "Прогноз сніданків",
+    "forecastHint": "Заброньовані сніданки на найближчі дні. Синхронізація з EMMA з'явиться пізніше.",
+    "forecastEmpty": "Ще немає записів прогнозу.",
+    "forecastRooms": "{count, plural, one {# номер} few {# номери} many {# номерів} other {# номера}}",
+    "board": {
+      "serviceLabel": "Огляд сервісу",
+      "progress": "На місці: <b>{arrived}</b> / {total}",
+      "progressLabel": "Гості на місці",
+      "guestsOpen": "Очікувані гості",
+      "roomsOpen": "Очікувані номери",
+      "allergies": "Алергії",
+      "allergiesHint": "Очікувані номери з алергією",
+      "arrivalsChart": "Прибуття за 15 хв",
+      "arrivalsBar": "{time}: {count, plural, one {# гість} few {# гості} many {# гостей} other {# гостя}}",
+      "tomorrow": "Завтра",
+      "guestsCount": "{count, plural, one {<b>#</b> гість} few {<b>#</b> гості} many {<b>#</b> гостей} other {<b>#</b> гостя}}",
+      "filterLabel": "Фільтр номерів",
+      "filterOpen": "Чекаємо",
+      "filterArrived": "Прийшли",
+      "filterAll": "Усі",
+      "emptyOpen": "Усі заброньовані гості вже на місці.",
+      "emptyArrived": "Ще ніхто не прийшов.",
+      "emptyAll": "На сьогодні ще немає заброньованих сніданків. Введіть номер кімнати, щоб забронювати.",
+      "loadFailed": "Не вдалося завантажити список сніданків.",
+      "stale": "Немає з'єднання – дані на {time}",
+      "roomList": "Список номерів",
+      "arrivedAt": "{count, plural, one {На місці} other {Усі на місці}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Екран увімкнено",
+      "keepAwakeHint": "Не дає планшету переходити в режим сну",
+      "largeText": "Великий текст"
+    },
+    "checkIn": {
+      "panelLabel": "Введення номера",
+      "room": "Номер",
+      "idle": "Введіть номер кімнати\nабо торкніться номера",
+      "suggestions": "Відповідні номери",
+      "noPrefix": "Немає заброньованого номера, що починається з {input}",
+      "sourceEmma": "з EMMA",
+      "sourceManual": "додано вручну",
+      "booked": "Заброньовано: {count, plural, one {# особа} few {# особи} many {# осіб} other {# особи}}",
+      "markAllArrived": "{count, plural, one {Гість на місці} other {Усі на місці (#)}}",
+      "arrivedSince": "{count, plural, one {На місці} other {Усі на місці}} · з {time}",
+      "arrivedBy": "Відмітив(-ла): {name}",
+      "reset": "Скасувати прихід",
+      "notBooked": "Для номера {room} сніданок не заброньовано",
+      "bookFor": "Забронювати на {count, plural, one {# особу} few {# особи} many {# осіб} other {# особи}}",
+      "personsLess": "На одну особу менше",
+      "personsMore": "На одну особу більше",
+      "openPad": "Ввести номер",
+      "quickArrived": "Тут",
+      "quickArrivedAria": "Номер {room}: {count, plural, one {гість на місці} other {усі гості на місці (#)}}",
+      "readOnly": "Лише перегляд – тут не можна відмічати прихід."
+    },
+    "numpad": {
+      "clear": "Очистити",
+      "backspace": "Видалити останню цифру"
+    },
+    "undo": {
+      "arrived": "Номер {room} · {count, plural, one {# гість на місці} few {# гості на місці} many {# гостей на місці} other {# гостя на місці}}",
+      "action": "Скасувати"
+    },
+    "error": {
+      "roomNotFound": "Номера {room} не існує.",
+      "generic": "Не вдалося. Спробуйте ще раз.",
+      "saveFailed": "Не вдалося зберегти номер {room}. Спробуйте ще раз."
+    }
   },
   "breakfastWishes": {
     "date": "Service date",
@@ -1499,13 +1686,13 @@
       "ALL": "All"
     },
     "tag": {
-      "glutenfrei": "Gluten-free",
-      "vegan": "Vegan",
-      "vegetarisch": "Vegetarian",
-      "laktosefrei": "Lactose-free",
-      "schweinefleischfrei": "No pork",
-      "allergie": "Allergy",
-      "andere": "Other"
+      "glutenfrei": "Без глютену",
+      "vegan": "Веганське",
+      "vegetarisch": "Вегетаріанське",
+      "laktosefrei": "Без лактози",
+      "schweinefleischfrei": "Без свинини",
+      "allergie": "Алергія",
+      "andere": "Інше"
     }
   },
   "puzzle": {
@@ -1787,6 +1974,295 @@
         "mentionedButMissing": "У тексті згадано вкладення, але його не додано."
       },
       "signedAs": "Puzzel додасть підпис команди з іменем «{name}»."
+    }
+  },
+  "eventRadar": {
+    "title": "Радар подій",
+    "description": "{count} подій · Берн, Тун, Фрібур, Інтерлакен",
+    "lastScan": "Останнє сканування {time}",
+    "neverScanned": "Ще не скановано",
+    "firstScanHint": "Джерела скануються вперше невдовзі після запуску API, а потім кожні 6 годин.",
+    "scanNow": "Сканувати зараз",
+    "scanning": "Сканування…",
+    "loading": "Завантаження радару подій…",
+    "loadError": "Не вдалося завантажити події.",
+    "view": {
+      "timeline": "Шкала часу",
+      "list": "Список",
+      "sources": "Джерела"
+    },
+    "range": {
+      "week": "Тиждень",
+      "threeWeeks": "3 тижні",
+      "month": "Місяць",
+      "quarter": "Квартал"
+    },
+    "nav": {
+      "prev": "Назад",
+      "next": "Далі",
+      "today": "Сьогодні"
+    },
+    "filter": {
+      "category": "Тип",
+      "allCategories": "Усі типи",
+      "search": "Пошук події або місця"
+    },
+    "size": {
+      "XL": "Дуже велика",
+      "L": "Велика",
+      "M": "Середня",
+      "S": "Мала",
+      "INFO": "Свята та канікули"
+    },
+    "city": {
+      "BERN": "Берн",
+      "THUN": "Тун",
+      "FRIBOURG": "Фрібур",
+      "INTERLAKEN": "Інтерлакен",
+      "CH": "Швейцарія"
+    },
+    "status": {
+      "CONFIRMED": "Підтверджено",
+      "TENTATIVE": "Попередньо",
+      "SOLD_OUT": "Розпродано",
+      "CANCELLED": "Скасовано"
+    },
+    "category": {
+      "FAIR": "Ярмарок",
+      "CONGRESS": "Конгрес",
+      "SPORT": "Спорт",
+      "CONCERT": "Концерт",
+      "POLITICS": "Політика",
+      "FESTIVAL": "Свято та ринок",
+      "CULTURE": "Культура та шоу",
+      "HOLIDAY": "Державне свято",
+      "SCHOOL_HOLIDAY": "Шкільні канікули",
+      "OTHER": "Інше"
+    },
+    "timeline": {
+      "empty": "У цей період подій немає.",
+      "pressure": "Навантаження подіями за день",
+      "pressureTip": "Навантаження подіями: {value}",
+      "dayEvents": "{count, plural, =0 {Немає подій} one {# подія} few {# події} many {# подій} other {# події}}",
+      "dayXl": "{count} дуже великі",
+      "dayL": "{count} великі",
+      "moreTip": "Ще {count} – відкрити день"
+    },
+    "list": {
+      "empty": "Немає подій для цих фільтрів.",
+      "series": "Серія",
+      "dates": "{count} дат"
+    },
+    "detail": {
+      "close": "Закрити",
+      "visitors": "Відвідувачі",
+      "visitorsValue": "близько {count}",
+      "capacityValue": "Місткість місця близько {count}",
+      "unknown": "Невідомо",
+      "distance": "Відстань до готелю",
+      "km": "{km} км",
+      "days": "Тривалість",
+      "daysValue": "{count, plural, one {# день} few {# дні} many {# днів} other {# дня}}",
+      "region": "Регіон",
+      "firstSeen": "Уперше знайдено",
+      "lastSeen": "Востаннє підтверджено",
+      "sources": "Джерела",
+      "description": "Опис",
+      "more": "Показати більше",
+      "less": "Показати менше",
+      "aiLater": "Оцінка ШІ з’явиться пізніше: вплив на попит, порівняння з минулими роками та підказка щодо ціни.",
+      "openSource": "Відкрити джерело",
+      "series": "Серія · {count} дат",
+      "occupancy": "Завантаженість у ці дні",
+      "occupancyHint": "Праворуч: зміна за останні 24 години. Натискання відкриває день."
+    },
+    "sources": {
+      "active": "Активне",
+      "lastRun": "Останнє сканування",
+      "upcoming": "Майбутні події",
+      "state": {
+        "ok": "Працює",
+        "stale": "Понад 24 години",
+        "error": "Помилка",
+        "never": "Ще не скановано",
+        "off": "Вимкнено"
+      }
+    },
+    "hover": {
+      "visitors": "відвідувачів",
+      "openDay": "Натисніть, щоб побачити завантаженість і всі події дня"
+    },
+    "occupancy": {
+      "row": "Завантаженість (EMMA)",
+      "asOf": "станом на {time}",
+      "tip": "Продано {confirmed} з {total} номерів ({percent} %)",
+      "pickup24hShort": "{value} за 24 год",
+      "noneInRange": "Для цього періоду ще немає даних про завантаженість з EMMA.",
+      "sourceName": "Прогноз завантаженості EMMA",
+      "running": "Читання…",
+      "schedule": "Щогодини, від сьогодні до {days} днів наперед",
+      "captureNow": "Прочитати зараз",
+      "lastRun": "Останнє читання",
+      "lastSuccess": "Останнє успішне",
+      "nights": "Прочитано ночей",
+      "retention": "Зберігання",
+      "retentionValue": "3 місяці після дати",
+      "state": {
+        "ok": "Працює",
+        "stale": "Старше 3 годин",
+        "error": "Помилка",
+        "never": "Ще не читалося"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {Немає подій} one {# подія} few {# події} many {# подій} other {# події}} цього дня",
+      "occupancy": "Завантаженість",
+      "noOccupancy": "Для цього дня немає даних про завантаженість. EMMA читається щогодини на сьогодні й наступні два місяці.",
+      "roomsSold": "Продано {confirmed} з {total} номерів",
+      "free": "Вільні",
+      "arrivals": "Заїзди",
+      "departures": "Виїзди",
+      "tentative": "Опції",
+      "groups": "Групи",
+      "blocked": "Заблоковані",
+      "blockedHint": "Номери не в роботі або заблоковані",
+      "pickup24h": "Останні 24 години",
+      "pickup7d": "Останні 7 днів",
+      "roomsDelta": "{value} номерів",
+      "asOf": "Станом на {time} · збережено {count} погодинних значень",
+      "curve": "Крива бронювань (продані номери)",
+      "changes": "Надходження бронювань",
+      "changesHint": "Нетто за годину: нові бронювання мінус скасування.",
+      "noChanges": "Без змін від початку запису.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Опції {value}",
+      "showAll": "Показати всі ({count})",
+      "events": "Події цього дня",
+      "noEvents": "Цього дня немає подій."
+    }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Берн",
+    "updated": "Наживо · станом на {time}",
+    "loading": "Monitor Map завантажується…",
+    "loadError": "Не вдалося завантажити Monitor Map.",
+    "status": {
+      "safety": "Безпека · 24 год",
+      "safetyCount": "{count, plural, one {# повідомлення} few {# повідомлення} many {# повідомлень} other {# повідомлення}}",
+      "safetyNone": "Повідомлень немає",
+      "eventsToday": "Події сьогодні",
+      "eventsNone": "Великих подій немає",
+      "eventsMore": "+{count} ще",
+      "eventVisitors": "бл. {count, number} відвідувачів",
+      "aviation": "Повітряний простір",
+      "aviationValue": "{planes, plural, one {# літак} few {# літаки} many {# літаків} other {# літака}} · {helicopters, plural, one {# гелікоптер} few {# гелікоптери} many {# гелікоптерів} other {# гелікоптера}}",
+      "transit": "Транспорт біля готелю",
+      "transitOk": "Усе вчасно",
+      "transitDelays": "{count, plural, one {# затримка} few {# затримки} many {# затримок} other {# затримки}}",
+      "transitCancelled": "{count, plural, one {# скасований} few {# скасовані} many {# скасованих} other {# скасовані}}",
+      "transitDisruptions": "{count, plural, one {# збій біля Берна} few {# збої біля Берна} many {# збоїв біля Берна} other {# збою біля Берна}}",
+      "transitNoData": "Немає даних розкладу"
+    },
+    "views": {
+      "label": "Вигляд",
+      "all": "Ситуація",
+      "safety": "Безпека",
+      "events": "Події",
+      "transit": "Транспорт"
+    },
+    "range": {
+      "label": "Період",
+      "today": "Сьогодні",
+      "days3": "3 дні",
+      "days7": "7 днів"
+    },
+    "layers": {
+      "label": "Шари",
+      "open": "Шари",
+      "close": "Згорнути шари",
+      "police": "Поліція",
+      "news": "Новини",
+      "events": "Події та ярмарки",
+      "aviation": "Авіація",
+      "dangerOnly": "Лише небезпеки",
+      "transit": "Транспорт і збої"
+    },
+    "feed": {
+      "title": "Зараз",
+      "reports": "Повідомлення",
+      "events": "Події",
+      "helicopters": "Гелікоптери",
+      "empty": "Для цього вибору нічого немає.",
+      "noPosition": "без місця",
+      "live": "наживо",
+      "transit": "Громадський транспорт",
+      "since": "з {time}"
+    },
+    "kind": {
+      "police": "Поліція",
+      "news": "Новина",
+      "event": "Подія",
+      "aircraft": "Літак",
+      "helicopter": "Гелікоптер",
+      "transit": "Громадський транспорт",
+      "disruption": "Збій транспорту"
+    },
+    "dangerType": {
+      "demo": "Демонстрація",
+      "sperrung": "Перекриття",
+      "unfall": "ДТП",
+      "brand": "Пожежа",
+      "gewalt": "Насильство",
+      "polizei": "Поліція",
+      "konflikt": "Конфлікт"
+    },
+    "when": {
+      "until": "до {date}"
+    },
+    "detail": {
+      "close": "Закрити",
+      "time": "Час",
+      "place": "Місце",
+      "size": "Розмір",
+      "visitors": "Відвідувачі",
+      "visitorsValue": "бл. {count}",
+      "distance": "Відстань до готелю",
+      "km": "{km} км",
+      "altitude": "Висота",
+      "metres": "{m} м",
+      "speed": "Швидкість",
+      "kmh": "{kmh} км/год",
+      "origin": "Країна",
+      "openArticle": "Відкрити статтю",
+      "openReport": "Відкрити повідомлення",
+      "openSource": "Відкрити джерело",
+      "since": "З",
+      "until": "Орієнтовно до",
+      "lines": "Лінії"
+    },
+    "controls": {
+      "hotel": "До готелю",
+      "list": "Список"
+    },
+    "transit": {
+      "hubTitle": "Відправлення біля готелю",
+      "tabs": {
+        "train": "Потяг",
+        "tram": "Трамвай",
+        "bus": "Автобус"
+      },
+      "platform": "Кол. {platform}",
+      "cancelled": "скасовано",
+      "occupancy": {
+        "1": "Мало пасажирів",
+        "2": "Середня заповненість",
+        "3": "Багато пасажирів"
+      },
+      "noDepartures": "Найближчим часом відправлень немає.",
+      "stopError": "Розклад зараз недоступний.",
+      "source": "Станом на {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Повідомлення про збої ще не налаштовані.",
+      "disruptionsError": "Повідомлення про збої зараз недоступні."
     }
   }
 }

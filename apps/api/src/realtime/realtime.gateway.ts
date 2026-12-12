@@ -67,6 +67,10 @@ export class RealtimeGateway implements OnGatewayConnection {
     this.server?.emit('team_chat.deleted', payload);
   }
 
+  emitTeamChatAnnouncement(payload: unknown) {
+    this.server?.emit('team_chat.announcement', payload);
+  }
+
   emitDamageReport(event: string, payload: unknown) {
     this.server?.emit(event, payload);
   }

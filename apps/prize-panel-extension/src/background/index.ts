@@ -6,6 +6,9 @@ import {
   storageGet,
   storageSet,
 } from '../lib/storage';
+import { registerReviewReplyHandlers } from './review-reply';
+
+registerReviewReplyHandlers();
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.get([STORAGE_KEYS.apiBase], (result) => {

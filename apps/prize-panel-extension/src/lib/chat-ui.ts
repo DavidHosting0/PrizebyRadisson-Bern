@@ -1,6 +1,6 @@
 import { resolveLocale, type SupportedLocale } from '@housekeeping/shared';
 
-export type ChatUiStrings = {
+type BaseChatUiStrings = {
   title: string;
   subtitle: string;
   loading: string;
@@ -132,8 +132,355 @@ const DAMAGE_TYPES: Record<SupportedLocale, Record<string, string>> = {
   },
 };
 
+type PluralForms = { one: string; few?: string; many?: string; other: string };
+
+/** Open-items strip, the + menu and the create forms (service request, damage report). */
+type ChatExtraRaw = {
+  openRequests: PluralForms;
+  openDamages: PluralForms;
+  show: string;
+  hide: string;
+  urgent: string;
+  toggleDetails: string;
+  requestShort: string;
+  damageShort: string;
+  damageLabel: string;
+  requestOpenShort: string;
+  requestInProgressShort: string;
+  createMenu: string;
+  newRequest: string;
+  newRequestHint: string;
+  newDamage: string;
+  newDamageHint: string;
+  sendPhoto: string;
+  sendPhotoHint: string;
+  roomLabel: string;
+  roomPlaceholder: string;
+  typeLabel: string;
+  typePlaceholder: string;
+  priorityLabel: string;
+  priorityNormal: string;
+  priorityUrgent: string;
+  descriptionLabel: string;
+  descriptionOptional: string;
+  damageTypeLabel: string;
+  photoOptional: string;
+  addPhoto: string;
+  changePhoto: string;
+  create: string;
+  creating: string;
+  requestCreated: string;
+  damageCreated: string;
+  chooseRoom: string;
+  chooseType: string;
+  descriptionRequired: string;
+};
+
+type ChatExtraStrings = Omit<ChatExtraRaw, 'openRequests' | 'openDamages' | 'requestShort' | 'damageShort'> & {
+  openRequests: (n: number) => string;
+  openDamages: (n: number) => string;
+  requestShort: (roomNumber: string) => string;
+  damageShort: (roomNumber: string) => string;
+};
+
+export type ChatUiStrings = BaseChatUiStrings & ChatExtraStrings;
+
+const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
+  de: {
+    openRequests: { one: '{n} offene Anfrage', other: '{n} offene Anfragen' },
+    openDamages: { one: '{n} Schaden', other: '{n} Schäden' },
+    show: 'anzeigen',
+    hide: 'ausblenden',
+    urgent: 'Dringend',
+    toggleDetails: 'Details ein- oder ausblenden',
+    requestShort: 'Anfrage {room}',
+    damageShort: 'Schaden {room}',
+    damageLabel: 'Schaden',
+    requestOpenShort: 'Offen',
+    requestInProgressShort: 'In Arbeit',
+    createMenu: 'Neu erstellen',
+    newRequest: 'Serviceanfrage',
+    newRequestHint: 'Zimmer, Typ, Priorität',
+    newDamage: 'Schadensmeldung',
+    newDamageHint: 'Zimmer, Art, Foto',
+    sendPhoto: 'Foto senden',
+    sendPhotoHint: 'in den Chat',
+    roomLabel: 'Zimmer',
+    roomPlaceholder: 'Zimmer wählen…',
+    typeLabel: 'Typ',
+    typePlaceholder: 'Typ wählen…',
+    priorityLabel: 'Priorität',
+    priorityNormal: 'Normal',
+    priorityUrgent: 'Dringend',
+    descriptionLabel: 'Beschreibung',
+    descriptionOptional: 'Beschreibung (optional)',
+    damageTypeLabel: 'Art des Schadens',
+    photoOptional: 'Foto (optional)',
+    addPhoto: 'Foto hinzufügen',
+    changePhoto: 'Anderes Foto',
+    create: 'Erstellen',
+    creating: 'Wird erstellt…',
+    requestCreated: 'Serviceanfrage erstellt.',
+    damageCreated: 'Schadensmeldung erstellt.',
+    chooseRoom: 'Bitte ein Zimmer wählen.',
+    chooseType: 'Bitte einen Typ wählen.',
+    descriptionRequired: 'Bitte den Schaden kurz beschreiben.',
+  },
+  en: {
+    openRequests: { one: '{n} open request', other: '{n} open requests' },
+    openDamages: { one: '{n} damage report', other: '{n} damage reports' },
+    show: 'show',
+    hide: 'hide',
+    urgent: 'Urgent',
+    toggleDetails: 'Show or hide details',
+    requestShort: 'Request {room}',
+    damageShort: 'Damage {room}',
+    damageLabel: 'Damage',
+    requestOpenShort: 'Open',
+    requestInProgressShort: 'In progress',
+    createMenu: 'Create new',
+    newRequest: 'Service request',
+    newRequestHint: 'Room, type, priority',
+    newDamage: 'Damage report',
+    newDamageHint: 'Room, type, photo',
+    sendPhoto: 'Send photo',
+    sendPhotoHint: 'to the chat',
+    roomLabel: 'Room',
+    roomPlaceholder: 'Choose a room…',
+    typeLabel: 'Type',
+    typePlaceholder: 'Choose a type…',
+    priorityLabel: 'Priority',
+    priorityNormal: 'Normal',
+    priorityUrgent: 'Urgent',
+    descriptionLabel: 'Description',
+    descriptionOptional: 'Description (optional)',
+    damageTypeLabel: 'Kind of damage',
+    photoOptional: 'Photo (optional)',
+    addPhoto: 'Add photo',
+    changePhoto: 'Other photo',
+    create: 'Create',
+    creating: 'Creating…',
+    requestCreated: 'Service request created.',
+    damageCreated: 'Damage report created.',
+    chooseRoom: 'Please choose a room.',
+    chooseType: 'Please choose a type.',
+    descriptionRequired: 'Please describe the damage briefly.',
+  },
+  es: {
+    openRequests: { one: '{n} solicitud abierta', other: '{n} solicitudes abiertas' },
+    openDamages: { one: '{n} daño', other: '{n} daños' },
+    show: 'mostrar',
+    hide: 'ocultar',
+    urgent: 'Urgente',
+    toggleDetails: 'Mostrar u ocultar detalles',
+    requestShort: 'Solicitud {room}',
+    damageShort: 'Daño {room}',
+    damageLabel: 'Daño',
+    requestOpenShort: 'Abierta',
+    requestInProgressShort: 'En curso',
+    createMenu: 'Crear nuevo',
+    newRequest: 'Solicitud de servicio',
+    newRequestHint: 'Habitación, tipo, prioridad',
+    newDamage: 'Parte de daños',
+    newDamageHint: 'Habitación, tipo, foto',
+    sendPhoto: 'Enviar foto',
+    sendPhotoHint: 'al chat',
+    roomLabel: 'Habitación',
+    roomPlaceholder: 'Elegir habitación…',
+    typeLabel: 'Tipo',
+    typePlaceholder: 'Elegir tipo…',
+    priorityLabel: 'Prioridad',
+    priorityNormal: 'Normal',
+    priorityUrgent: 'Urgente',
+    descriptionLabel: 'Descripción',
+    descriptionOptional: 'Descripción (opcional)',
+    damageTypeLabel: 'Tipo de daño',
+    photoOptional: 'Foto (opcional)',
+    addPhoto: 'Añadir foto',
+    changePhoto: 'Otra foto',
+    create: 'Crear',
+    creating: 'Creando…',
+    requestCreated: 'Solicitud creada.',
+    damageCreated: 'Parte de daños creado.',
+    chooseRoom: 'Elige una habitación.',
+    chooseType: 'Elige un tipo.',
+    descriptionRequired: 'Describe brevemente el daño.',
+  },
+  pl: {
+    openRequests: { one: '{n} otwarte zlecenie', few: '{n} otwarte zlecenia', many: '{n} otwartych zleceń', other: '{n} otwartych zleceń' },
+    openDamages: { one: '{n} szkoda', few: '{n} szkody', many: '{n} szkód', other: '{n} szkód' },
+    show: 'pokaż',
+    hide: 'ukryj',
+    urgent: 'Pilne',
+    toggleDetails: 'Pokaż lub ukryj szczegóły',
+    requestShort: 'Zlecenie {room}',
+    damageShort: 'Szkoda {room}',
+    damageLabel: 'Szkoda',
+    requestOpenShort: 'Otwarte',
+    requestInProgressShort: 'W toku',
+    createMenu: 'Utwórz nowe',
+    newRequest: 'Zlecenie serwisowe',
+    newRequestHint: 'Pokój, typ, priorytet',
+    newDamage: 'Zgłoszenie uszkodzenia',
+    newDamageHint: 'Pokój, rodzaj, zdjęcie',
+    sendPhoto: 'Wyślij zdjęcie',
+    sendPhotoHint: 'na czat',
+    roomLabel: 'Pokój',
+    roomPlaceholder: 'Wybierz pokój…',
+    typeLabel: 'Typ',
+    typePlaceholder: 'Wybierz typ…',
+    priorityLabel: 'Priorytet',
+    priorityNormal: 'Normalny',
+    priorityUrgent: 'Pilny',
+    descriptionLabel: 'Opis',
+    descriptionOptional: 'Opis (opcjonalnie)',
+    damageTypeLabel: 'Rodzaj uszkodzenia',
+    photoOptional: 'Zdjęcie (opcjonalnie)',
+    addPhoto: 'Dodaj zdjęcie',
+    changePhoto: 'Inne zdjęcie',
+    create: 'Utwórz',
+    creating: 'Tworzenie…',
+    requestCreated: 'Zlecenie utworzone.',
+    damageCreated: 'Zgłoszenie uszkodzenia utworzone.',
+    chooseRoom: 'Wybierz pokój.',
+    chooseType: 'Wybierz typ.',
+    descriptionRequired: 'Krótko opisz uszkodzenie.',
+  },
+  pt: {
+    openRequests: { one: '{n} pedido aberto', other: '{n} pedidos abertos' },
+    openDamages: { one: '{n} dano', other: '{n} danos' },
+    show: 'mostrar',
+    hide: 'ocultar',
+    urgent: 'Urgente',
+    toggleDetails: 'Mostrar ou ocultar detalhes',
+    requestShort: 'Pedido {room}',
+    damageShort: 'Dano {room}',
+    damageLabel: 'Dano',
+    requestOpenShort: 'Aberto',
+    requestInProgressShort: 'Em curso',
+    createMenu: 'Criar novo',
+    newRequest: 'Pedido de serviço',
+    newRequestHint: 'Quarto, tipo, prioridade',
+    newDamage: 'Registo de dano',
+    newDamageHint: 'Quarto, tipo, foto',
+    sendPhoto: 'Enviar foto',
+    sendPhotoHint: 'para o chat',
+    roomLabel: 'Quarto',
+    roomPlaceholder: 'Escolher quarto…',
+    typeLabel: 'Tipo',
+    typePlaceholder: 'Escolher tipo…',
+    priorityLabel: 'Prioridade',
+    priorityNormal: 'Normal',
+    priorityUrgent: 'Urgente',
+    descriptionLabel: 'Descrição',
+    descriptionOptional: 'Descrição (opcional)',
+    damageTypeLabel: 'Tipo de dano',
+    photoOptional: 'Foto (opcional)',
+    addPhoto: 'Adicionar foto',
+    changePhoto: 'Outra foto',
+    create: 'Criar',
+    creating: 'A criar…',
+    requestCreated: 'Pedido criado.',
+    damageCreated: 'Registo de dano criado.',
+    chooseRoom: 'Escolha um quarto.',
+    chooseType: 'Escolha um tipo.',
+    descriptionRequired: 'Descreva brevemente o dano.',
+  },
+  tr: {
+    openRequests: { one: '{n} açık talep', other: '{n} açık talep' },
+    openDamages: { one: '{n} hasar', other: '{n} hasar' },
+    show: 'göster',
+    hide: 'gizle',
+    urgent: 'Acil',
+    toggleDetails: 'Ayrıntıları göster veya gizle',
+    requestShort: 'Talep {room}',
+    damageShort: 'Hasar {room}',
+    damageLabel: 'Hasar',
+    requestOpenShort: 'Açık',
+    requestInProgressShort: 'Devam ediyor',
+    createMenu: 'Yeni oluştur',
+    newRequest: 'Servis talebi',
+    newRequestHint: 'Oda, tür, öncelik',
+    newDamage: 'Hasar bildirimi',
+    newDamageHint: 'Oda, tür, fotoğraf',
+    sendPhoto: 'Fotoğraf gönder',
+    sendPhotoHint: 'sohbete',
+    roomLabel: 'Oda',
+    roomPlaceholder: 'Oda seçin…',
+    typeLabel: 'Tür',
+    typePlaceholder: 'Tür seçin…',
+    priorityLabel: 'Öncelik',
+    priorityNormal: 'Normal',
+    priorityUrgent: 'Acil',
+    descriptionLabel: 'Açıklama',
+    descriptionOptional: 'Açıklama (isteğe bağlı)',
+    damageTypeLabel: 'Hasar türü',
+    photoOptional: 'Fotoğraf (isteğe bağlı)',
+    addPhoto: 'Fotoğraf ekle',
+    changePhoto: 'Başka fotoğraf',
+    create: 'Oluştur',
+    creating: 'Oluşturuluyor…',
+    requestCreated: 'Servis talebi oluşturuldu.',
+    damageCreated: 'Hasar bildirimi oluşturuldu.',
+    chooseRoom: 'Lütfen bir oda seçin.',
+    chooseType: 'Lütfen bir tür seçin.',
+    descriptionRequired: 'Lütfen hasarı kısaca açıklayın.',
+  },
+  uk: {
+    openRequests: { one: '{n} відкритий запит', few: '{n} відкриті запити', many: '{n} відкритих запитів', other: '{n} відкритих запитів' },
+    openDamages: { one: '{n} пошкодження', few: '{n} пошкодження', many: '{n} пошкоджень', other: '{n} пошкоджень' },
+    show: 'показати',
+    hide: 'сховати',
+    urgent: 'Терміново',
+    toggleDetails: 'Показати або сховати деталі',
+    requestShort: 'Запит {room}',
+    damageShort: 'Пошкодження {room}',
+    damageLabel: 'Пошкодження',
+    requestOpenShort: 'Відкрито',
+    requestInProgressShort: 'У роботі',
+    createMenu: 'Створити',
+    newRequest: 'Сервісний запит',
+    newRequestHint: 'Номер, тип, пріоритет',
+    newDamage: 'Повідомлення про пошкодження',
+    newDamageHint: 'Номер, вид, фото',
+    sendPhoto: 'Надіслати фото',
+    sendPhotoHint: 'у чат',
+    roomLabel: 'Номер',
+    roomPlaceholder: 'Оберіть номер…',
+    typeLabel: 'Тип',
+    typePlaceholder: 'Оберіть тип…',
+    priorityLabel: 'Пріоритет',
+    priorityNormal: 'Звичайний',
+    priorityUrgent: 'Терміново',
+    descriptionLabel: 'Опис',
+    descriptionOptional: 'Опис (необов’язково)',
+    damageTypeLabel: 'Вид пошкодження',
+    photoOptional: 'Фото (необов’язково)',
+    addPhoto: 'Додати фото',
+    changePhoto: 'Інше фото',
+    create: 'Створити',
+    creating: 'Створення…',
+    requestCreated: 'Запит створено.',
+    damageCreated: 'Повідомлення про пошкодження створено.',
+    chooseRoom: 'Оберіть номер.',
+    chooseType: 'Оберіть тип.',
+    descriptionRequired: 'Коротко опишіть пошкодження.',
+  },
+};
+
+function plural(locale: SupportedLocale, forms: PluralForms, n: number): string {
+  const cat = new Intl.PluralRules(locale).select(n) as keyof PluralForms;
+  return (forms[cat] ?? forms.other).replace('{n}', String(n));
+}
+
+/** Damage kinds for the create form, in the API's order. */
+export function damageTypeOptions(preferredLocale?: string | null): { value: string; label: string }[] {
+  const types = DAMAGE_TYPES[resolveLocale(preferredLocale)];
+  return Object.entries(types).map(([value, label]) => ({ value, label }));
+}
+
 type RawStrings = Omit<
-  ChatUiStrings,
+  BaseChatUiStrings,
   'replyingTo' | 'room' | 'requestClaimedBy' | 'requestInProgressBy' | 'damageType'
 > & {
   replyingTo: string;
@@ -499,8 +846,14 @@ export function chatUi(preferredLocale?: string | null): ChatUiStrings {
   const locale = resolveLocale(preferredLocale);
   const s = STRINGS[locale];
   const types = DAMAGE_TYPES[locale];
+  const x = EXTRA[locale];
   return {
     ...s,
+    ...x,
+    openRequests: (n: number) => plural(locale, x.openRequests, n),
+    openDamages: (n: number) => plural(locale, x.openDamages, n),
+    requestShort: (roomNumber: string) => x.requestShort.replace('{room}', roomNumber),
+    damageShort: (roomNumber: string) => x.damageShort.replace('{room}', roomNumber),
     replyingTo: (name: string) => s.replyingTo.replace('{name}', name),
     room: (roomNumber: string) => s.room.replace('{roomNumber}', roomNumber),
     requestClaimedBy: (who: string) => s.requestClaimedBy.replace('{who}', who),
