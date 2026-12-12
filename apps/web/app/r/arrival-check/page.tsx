@@ -1,10 +1,16 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
-import type { ArrivalCheckRunDetail, CheckInListTab, ReservationListItem } from '@housekeeping/shared';
+import { useLocale, useTranslations } from 'next-intl';
+import type {
+  ArrivalCheckRunDetail,
+  ArrivalCheckWatchResponse,
+  CheckInListTab,
+  ReservationListItem,
+} from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import { getFirstAllowedPath, RECEPTION_NAV } from '@/lib/permission-routes';
@@ -68,6 +74,23 @@ export default function ArrivalCheckPage() {
     refetchOnMount: 'always',
     refetchInterval: 60_000,
   });
+
+  const locale = useLocale();
+  const watchQuery = useQuery({
+    queryKey: ['arrival-check', 'watch'],
+    queryFn: () => api<ArrivalCheckWatchResponse>('/arrival-check/watch'),
+    enabled: canArrivalCheck,
+    staleTime: 0,
+    refetchInterval: 30_000,
+  });
+  const watchingRun = watchQuery.data?.run ?? null;
+  const watchStartTime = watchingRun
+    ? new Intl.DateTimeFormat(locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Europe/Zurich',
+      }).format(new Date(watchingRun.startedAt))
+    : '';
 
   const syncMut = useMutation({
     mutationFn: () =>
@@ -174,6 +197,29 @@ export default function ArrivalCheckPage() {
 
       <AppPageBody>
         <div className="w-full space-y-6 p-4 md:p-6">
+          {watchingRun && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-sm font-semibold text-sky-100">
+                  <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-sky-400" aria-hidden />
+                  {t('watchBanner', { name: watchingRun.createdByName, time: watchStartTime })}
+                </p>
+                <p className="mt-0.5 text-xs text-sky-200/70">
+                  {watchingRun.autoAddedCount > 0
+                    ? `${t('watchAddedCount', { count: watchingRun.autoAddedCount })} · `
+                    : ''}
+                  {t('watchBannerTakeover')}
+                </p>
+              </div>
+              <Link
+                href={`/r/arrival-check/runs/${watchingRun.id}`}
+                className="shrink-0 rounded-lg border border-sky-400/40 bg-sidebar px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10"
+              >
+                {t('watchOpenRun')}
+              </Link>
+            </div>
+          )}
+
           <div className={`${APP_DARK_CARD} overflow-hidden`}>
             <div className="flex flex-wrap gap-1 border-b border-sidebar-border/60 bg-sidebar-hover/40 p-2">
               {CHECKIN_TABS.map((tab) => (

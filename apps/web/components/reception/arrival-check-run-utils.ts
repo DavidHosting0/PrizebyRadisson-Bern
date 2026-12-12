@@ -37,6 +37,16 @@ export function runNeedsContinue(run: ArrivalCheckRunDetail): boolean {
   );
 }
 
+/**
+ * How often the run page reloads: every second while it works, every 20 seconds
+ * while it waits for new bookings (day-long mode), otherwise not at all.
+ */
+export function runRefetchIntervalMs(run: ArrivalCheckRunDetail | undefined): number | false {
+  if (isRunActive(run)) return 1000;
+  if (run?.watching) return 20_000;
+  return false;
+}
+
 export function isRunFinished(run: ArrivalCheckRunDetail): boolean {
   return run.status === 'COMPLETED' || run.status === 'FAILED' || run.status === 'CANCELLED';
 }

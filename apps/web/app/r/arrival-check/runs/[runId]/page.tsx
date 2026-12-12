@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import { getFirstAllowedPath, RECEPTION_NAV } from '@/lib/permission-routes';
 import { ArrivalCheckRunView } from '@/components/reception/ArrivalCheckRunView';
-import { isRunActive } from '@/components/reception/arrival-check-run-utils';
+import { runRefetchIntervalMs } from '@/components/reception/arrival-check-run-utils';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
@@ -45,6 +45,18 @@ export default function ArrivalCheckRunPage() {
     },
   });
 
+  const stopWatchMut = useMutation({
+    mutationFn: () =>
+      api<ArrivalCheckRunDetail>(`/arrival-check/runs/${runId}/stop-watch`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['arrival-check', 'run', runId], data);
+      void queryClient.invalidateQueries({ queryKey: ['arrival-check', 'watch'] });
+    },
+  });
+
   const continueMut = useMutation({
     mutationFn: () =>
       api<ArrivalCheckRunDetail>(`/arrival-check/runs/${runId}/execute`, {
@@ -70,7 +82,7 @@ export default function ArrivalCheckRunPage() {
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     refetchInterval: (query) =>
-      isRunActive(query.state.data as ArrivalCheckRunDetail | undefined) ? 1000 : false,
+      runRefetchIntervalMs(query.state.data as ArrivalCheckRunDetail | undefined),
   });
 
   const run = runQuery.data;
@@ -123,6 +135,9 @@ export default function ArrivalCheckRunPage() {
               onContinue={() => continueMut.mutate()}
               continuePending={continueMut.isPending}
               continueError={continueMut.isError ? (continueMut.error as Error).message : null}
+              onStopWatch={() => stopWatchMut.mutate()}
+              stopWatchPending={stopWatchMut.isPending}
+              stopWatchError={stopWatchMut.isError ? (stopWatchMut.error as Error).message : null}
             />
           )}
         </div>
