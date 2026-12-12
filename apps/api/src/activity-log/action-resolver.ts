@@ -160,6 +160,10 @@ const RULES: RouteRule[] = [
   { method: 'POST', pattern: /^\/puzzle\/sync$/, action: 'puzzle.sync', label: 'Puzzle-Sync gestartet', category: ActivityLogCategory.INTEGRATION },
   { method: 'POST', pattern: /^\/puzzle\/tickets\/([^/]+)\/analysis$/, action: 'puzzle.ticket.analysis', label: 'Puzzle-KI-Analyse aktualisiert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_ticket', resourceIndex: 1 },
 
+  // Booking review replies (extension on admin.booking.com, admin page)
+  { method: 'POST', pattern: /^\/review-reply\/draft$/, action: 'review_reply.draft', label: 'Booking-Antwort von der KI vorgeschlagen', category: ActivityLogCategory.INTEGRATION },
+  { method: 'PATCH', pattern: /^\/review-reply\/settings$/, action: 'review_reply.settings', label: 'Booking-Antworten: Stil oder Hotel-Fakten geändert', category: ActivityLogCategory.SETTINGS },
+
   // Notifications / push
   { method: 'POST', pattern: /^\/push\/subscriptions$/, action: 'push.subscribe', label: 'Push-Benachrichtigung aktiviert', category: ActivityLogCategory.NOTIFICATION },
   { method: 'DELETE', pattern: /^\/push\/subscriptions$/, action: 'push.unsubscribe', label: 'Push-Benachrichtigung deaktiviert', category: ActivityLogCategory.NOTIFICATION },
@@ -194,6 +198,7 @@ const CATEGORY_BY_PREFIX: Record<string, ActivityLogCategory> = {
   'monitor-map': ActivityLogCategory.MONITOR_MAP,
   'room-management': ActivityLogCategory.ROOM_MANAGEMENT,
   puzzle: ActivityLogCategory.INTEGRATION,
+  'review-reply': ActivityLogCategory.INTEGRATION,
   push: ActivityLogCategory.NOTIFICATION,
   notifications: ActivityLogCategory.NOTIFICATION,
   'front-office': ActivityLogCategory.RESERVATION,

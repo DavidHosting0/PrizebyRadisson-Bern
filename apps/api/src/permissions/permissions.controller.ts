@@ -298,6 +298,18 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
       },
     ],
   },
+  {
+    id: 'review-replies',
+    label: 'Booking review replies',
+    entries: [
+      {
+        code: PermissionCode.REVIEW_REPLY_DRAFT,
+        title: 'Suggest Booking replies',
+        description:
+          'Show the "Suggest reply" button in the PrizeBern extension on admin.booking.com. The AI only fills the reply field; the person checks and sends it. Not included in any role except Admin — grant explicitly.',
+      },
+    ],
+  },
 ];
 
 const LABELS: Record<PermissionCode, string> = Object.fromEntries(

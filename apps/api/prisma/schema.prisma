@@ -96,6 +96,7 @@ enum PermissionCode {
   PUZZEL_ACCESS
   PUZZEL_TICKETS_READ
   PUZZEL_TICKETS_WRITE
+  REVIEW_REPLY_DRAFT
 }
 
 enum BreakfastEntrySource {
