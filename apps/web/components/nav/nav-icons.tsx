@@ -181,6 +181,17 @@ export function IconMonitor({ className }: { className?: string }) {
   );
 }
 
+/** Event-Radar: calendar with a radar wave. */
+export function IconEventRadar({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M8 3v4M16 3v4M3 10h18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+      <path d="M8 17.5a4 4 0 018 0M10.4 17.5a1.6 1.6 0 013.2 0" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconChat({ className }: { className?: string }) {
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -342,6 +353,7 @@ export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
   '/r/schichtplan': IconCalendar,
   '/r/puzzle': IconPuzzle,
   '/r/monitor-map': IconMonitor,
+  '/r/event-radar': IconEventRadar,
   '/r/room-management': IconRoomManagement,
   '/r/front-office/backup': IconFrontOfficeBackup,
   '/r/review-analyzer': IconReviewAnalyzer,
@@ -369,5 +381,6 @@ export const SUPERVISOR_NAV_ICONS: Record<string, NavIcon> = {
   '/s/schichtplan': IconCalendar,
   '/s/performance': IconPerformance,
   '/s/monitor-map': IconMonitor,
+  '/s/event-radar': IconEventRadar,
   '/s/room-management': IconRoomManagement,
 };

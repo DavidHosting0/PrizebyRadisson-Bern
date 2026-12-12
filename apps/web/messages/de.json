@@ -67,6 +67,7 @@
     "schichtplan": "Schichtplan",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Event-Radar",
     "assignmentBoard": "Zuweisungsboard",
     "openTasks": "Offene Aufgaben",
     "departures": "Abreisen",
@@ -1315,6 +1316,7 @@
       "chat": "Team-Chat",
       "guides": "Anleitungen",
       "monitor-map": "Monitor Map",
+      "event-radar": "Event-Radar",
       "integrations": "Integrationen"
     }
   },
@@ -1888,6 +1890,110 @@
         "mentionedButMissing": "Der Text erwähnt einen Anhang, es ist aber keiner angehängt."
       },
       "signedAs": "Puzzel hängt die Team-Signatur an, mit „{name}“ als Absender."
+    }
+  },
+  "eventRadar": {
+    "title": "Event-Radar",
+    "description": "{count} Events · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Zuletzt gescannt {time}",
+    "neverScanned": "Noch nicht gescannt",
+    "firstScanHint": "Die Quellen werden kurz nach dem Start der API zum ersten Mal gescannt, danach alle 6 Stunden.",
+    "scanNow": "Jetzt scannen",
+    "scanning": "Scan läuft…",
+    "loading": "Event-Radar wird geladen…",
+    "loadError": "Events konnten nicht geladen werden.",
+    "view": {
+      "timeline": "Zeitleiste",
+      "list": "Liste",
+      "sources": "Quellen"
+    },
+    "range": {
+      "week": "Woche",
+      "threeWeeks": "3 Wochen",
+      "month": "Monat",
+      "quarter": "Quartal"
+    },
+    "nav": {
+      "prev": "Zurück",
+      "next": "Weiter",
+      "today": "Heute"
+    },
+    "filter": {
+      "category": "Typ",
+      "allCategories": "Alle Typen",
+      "search": "Event oder Ort suchen"
+    },
+    "size": {
+      "XL": "Sehr groß",
+      "L": "Groß",
+      "M": "Mittel",
+      "S": "Klein",
+      "INFO": "Feiertage und Ferien"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Schweiz"
+    },
+    "status": {
+      "CONFIRMED": "Bestätigt",
+      "TENTATIVE": "Vorläufig",
+      "SOLD_OUT": "Ausverkauft",
+      "CANCELLED": "Abgesagt"
+    },
+    "category": {
+      "FAIR": "Messe",
+      "CONGRESS": "Kongress",
+      "SPORT": "Sport",
+      "CONCERT": "Konzert",
+      "POLITICS": "Politik",
+      "FESTIVAL": "Fest und Markt",
+      "CULTURE": "Kultur und Show",
+      "HOLIDAY": "Feiertag",
+      "SCHOOL_HOLIDAY": "Schulferien",
+      "OTHER": "Sonstiges"
+    },
+    "timeline": {
+      "empty": "Keine Events in diesem Zeitraum.",
+      "pressure": "Event-Druck pro Tag",
+      "pressureTip": "Event-Druck: {value}"
+    },
+    "list": {
+      "empty": "Keine Events für diese Filter."
+    },
+    "detail": {
+      "close": "Schließen",
+      "visitors": "Besucher",
+      "visitorsValue": "ca. {count}",
+      "capacityValue": "Ort fasst ca. {count}",
+      "unknown": "Unbekannt",
+      "distance": "Distanz zum Hotel",
+      "km": "{km} km",
+      "days": "Dauer",
+      "daysValue": "{count, plural, one {# Tag} other {# Tage}}",
+      "region": "Region",
+      "firstSeen": "Zuerst gefunden",
+      "lastSeen": "Zuletzt bestätigt",
+      "sources": "Quellen",
+      "description": "Beschreibung",
+      "more": "Mehr anzeigen",
+      "less": "Weniger anzeigen",
+      "aiLater": "KI-Einschätzung folgt später: Einfluss auf die Nachfrage, Vergleich mit Vorjahren und Preis-Hinweis.",
+      "openSource": "Zur Quelle"
+    },
+    "sources": {
+      "active": "Aktiv",
+      "lastRun": "Letzter Scan",
+      "upcoming": "Kommende Events",
+      "state": {
+        "ok": "Läuft",
+        "stale": "Älter als 24 Stunden",
+        "error": "Fehler",
+        "never": "Noch nie gescannt",
+        "off": "Ausgeschaltet"
+      }
     }
   }
 }

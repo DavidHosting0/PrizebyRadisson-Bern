@@ -146,6 +146,8 @@ const RULES: RouteRule[] = [
   { method: 'PATCH', pattern: /^\/monitor-map\/admin\/feeds\/([^/]+)$/, action: 'monitor_map.feed.update', label: 'Monitor-Map Feed bearbeitet', category: ActivityLogCategory.MONITOR_MAP, resourceType: 'monitor_map_feed', resourceIndex: 1 },
   { method: 'DELETE', pattern: /^\/monitor-map\/admin\/feeds\/([^/]+)$/, action: 'monitor_map.feed.delete', label: 'Monitor-Map Feed gelöscht', category: ActivityLogCategory.MONITOR_MAP, resourceType: 'monitor_map_feed', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/monitor-map\/admin\/sync$/, action: 'monitor_map.sync', label: 'Monitor-Map Sync gestartet', category: ActivityLogCategory.MONITOR_MAP },
+  { method: 'POST', pattern: /^\/event-radar\/admin\/scan$/, action: 'event_radar.scan', label: 'Event-Radar Scan gestartet', category: ActivityLogCategory.INTEGRATION },
+  { method: 'PATCH', pattern: /^\/event-radar\/admin\/sources\/([^/]+)$/, action: 'event_radar.source.update', label: 'Event-Radar Quelle geändert', category: ActivityLogCategory.INTEGRATION, resourceType: 'event_radar_source', resourceIndex: 1 },
 
   // Puzzle
   { method: 'PATCH', pattern: /^\/puzzle\/teams\/([^/]+)$/, action: 'puzzle.team.update', label: 'Puzzle-Team für den Sync geändert', category: ActivityLogCategory.INTEGRATION, resourceType: 'puzzle_team', resourceIndex: 1 },
@@ -192,6 +194,7 @@ const CATEGORY_BY_PREFIX: Record<string, ActivityLogCategory> = {
   guides: ActivityLogCategory.GUIDE,
   'shift-handover': ActivityLogCategory.SHIFT_HANDOVER,
   'monitor-map': ActivityLogCategory.MONITOR_MAP,
+  'event-radar': ActivityLogCategory.INTEGRATION,
   'room-management': ActivityLogCategory.ROOM_MANAGEMENT,
   puzzle: ActivityLogCategory.INTEGRATION,
   push: ActivityLogCategory.NOTIFICATION,

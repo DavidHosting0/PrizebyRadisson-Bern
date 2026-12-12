@@ -67,6 +67,7 @@
     "schichtplan": "Roster",
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Event radar",
     "assignmentBoard": "Assignment board",
     "openTasks": "Open tasks",
     "departures": "Departures",
@@ -1315,6 +1316,7 @@
       "chat": "Team chat",
       "guides": "Guides",
       "monitor-map": "Monitor Map",
+      "event-radar": "Event radar",
       "integrations": "Integrations"
     }
   },
@@ -1888,6 +1890,110 @@
         "mentionedButMissing": "The text mentions an attachment, but none is attached."
       },
       "signedAs": "Puzzel adds the team signature, signed by “{name}”."
+    }
+  },
+  "eventRadar": {
+    "title": "Event radar",
+    "description": "{count} events · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Last scanned {time}",
+    "neverScanned": "Not scanned yet",
+    "firstScanHint": "Sources are scanned for the first time shortly after the API starts, then every 6 hours.",
+    "scanNow": "Scan now",
+    "scanning": "Scanning…",
+    "loading": "Loading event radar…",
+    "loadError": "Events could not be loaded.",
+    "view": {
+      "timeline": "Timeline",
+      "list": "List",
+      "sources": "Sources"
+    },
+    "range": {
+      "week": "Week",
+      "threeWeeks": "3 weeks",
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "nav": {
+      "prev": "Back",
+      "next": "Next",
+      "today": "Today"
+    },
+    "filter": {
+      "category": "Type",
+      "allCategories": "All types",
+      "search": "Search event or venue"
+    },
+    "size": {
+      "XL": "Very large",
+      "L": "Large",
+      "M": "Medium",
+      "S": "Small",
+      "INFO": "Holidays"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Switzerland"
+    },
+    "status": {
+      "CONFIRMED": "Confirmed",
+      "TENTATIVE": "Tentative",
+      "SOLD_OUT": "Sold out",
+      "CANCELLED": "Cancelled"
+    },
+    "category": {
+      "FAIR": "Trade fair",
+      "CONGRESS": "Congress",
+      "SPORT": "Sport",
+      "CONCERT": "Concert",
+      "POLITICS": "Politics",
+      "FESTIVAL": "Festival and market",
+      "CULTURE": "Culture and show",
+      "HOLIDAY": "Public holiday",
+      "SCHOOL_HOLIDAY": "School holidays",
+      "OTHER": "Other"
+    },
+    "timeline": {
+      "empty": "No events in this period.",
+      "pressure": "Event pressure per day",
+      "pressureTip": "Event pressure: {value}"
+    },
+    "list": {
+      "empty": "No events for these filters."
+    },
+    "detail": {
+      "close": "Close",
+      "visitors": "Visitors",
+      "visitorsValue": "about {count}",
+      "capacityValue": "Venue holds about {count}",
+      "unknown": "Unknown",
+      "distance": "Distance to hotel",
+      "km": "{km} km",
+      "days": "Duration",
+      "daysValue": "{count, plural, one {# day} other {# days}}",
+      "region": "Region",
+      "firstSeen": "First found",
+      "lastSeen": "Last confirmed",
+      "sources": "Sources",
+      "description": "Description",
+      "more": "Show more",
+      "less": "Show less",
+      "aiLater": "AI assessment comes later: impact on demand, comparison with past years and a pricing hint.",
+      "openSource": "Open source"
+    },
+    "sources": {
+      "active": "Active",
+      "lastRun": "Last scan",
+      "upcoming": "Upcoming events",
+      "state": {
+        "ok": "Running",
+        "stale": "Older than 24 hours",
+        "error": "Error",
+        "never": "Never scanned",
+        "off": "Turned off"
+      }
     }
   }
 }

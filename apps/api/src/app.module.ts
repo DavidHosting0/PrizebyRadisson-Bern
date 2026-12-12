@@ -31,6 +31,7 @@ import { ArrivalCheckModule } from './arrival-check/arrival-check.module';
 import { DeparturesModule } from './departures/departures.module';
 import { NavCountsModule } from './nav-counts/nav-counts.module';
 import { MonitorMapModule } from './monitor-map/monitor-map.module';
+import { EventRadarModule } from './event-radar/event-radar.module';
 import { GuidesModule } from './guides/guides.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PushModule } from './push/push.module';
@@ -82,6 +83,7 @@ import configuration from './config/configuration';
     DeparturesModule,
     NavCountsModule,
     MonitorMapModule,
+    EventRadarModule,
     GuidesModule,
     NotificationsModule,
     PushModule,
