@@ -1,8 +1,24 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ActivityLogCategory, PermissionCode } from '@prisma/client';
+import {
+  ActivityLogArea,
+  ActivityLogImportance,
+  ActivityLogKind,
+  PermissionCode,
+} from '@prisma/client';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
-import { ACTIVITY_CATEGORY_LABELS } from './action-resolver';
+import { ACTIVITY_AREA_LABELS, ACTIVITY_IMPORTANCE_LABELS } from './activity-events';
 import { ActivityLogService } from './activity-log.service';
+import { ACTIVITY_RETENTION } from './activity-log-retention.service';
+
+function oneOf<T extends string>(values: Record<string, T>, raw?: string): T | undefined {
+  return raw && (Object.values(values) as string[]).includes(raw) ? (raw as T) : undefined;
+}
+
+function dateOrUndefined(raw?: string): Date | undefined {
+  if (!raw) return undefined;
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
 
 @Controller('activity-log')
 export class ActivityLogController {
@@ -14,7 +30,10 @@ export class ActivityLogController {
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('actorUserId') actorUserId?: string,
-    @Query('category') category?: ActivityLogCategory,
+    @Query('area') area?: string,
+    @Query('importance') importance?: string,
+    @Query('kind') kind?: string,
+    @Query('includeTechnical') includeTechnical?: string,
     @Query('action') action?: string,
     @Query('resourceType') resourceType?: string,
     @Query('resourceId') resourceId?: string,
@@ -24,10 +43,13 @@ export class ActivityLogController {
     @Query('limit') limit?: string,
   ) {
     return this.activityLog.list({
-      from: from ? new Date(from) : undefined,
-      to: to ? new Date(to) : undefined,
+      from: dateOrUndefined(from),
+      to: dateOrUndefined(to),
       actorUserId: actorUserId || undefined,
-      category,
+      area: oneOf(ActivityLogArea, area),
+      importance: oneOf(ActivityLogImportance, importance),
+      kind: oneOf(ActivityLogKind, kind),
+      includeTechnical: includeTechnical === 'true',
       action: action || undefined,
       resourceType: resourceType || undefined,
       resourceId: resourceId || undefined,
@@ -40,22 +62,22 @@ export class ActivityLogController {
 
   @Get('summary')
   @RequirePermissions(PermissionCode.ACTIVITY_LOG_READ)
-  summary(
-    @Query('from') from?: string,
-    @Query('to') to?: string,
-  ) {
-    const end = to ? new Date(to) : new Date();
-    const start = from ? new Date(from) : new Date(end.getTime() - 7 * 86400_000);
+  summary(@Query('from') from?: string, @Query('to') to?: string) {
+    const end = dateOrUndefined(to) ?? new Date();
+    const start = dateOrUndefined(from) ?? new Date(end.getTime() - 7 * 86400_000);
     return this.activityLog.summary(start, end);
   }
 
-  @Get('categories')
+  /** Filter options and retention rules for the admin page. */
+  @Get('options')
   @RequirePermissions(PermissionCode.ACTIVITY_LOG_READ)
-  categories() {
+  options() {
     return {
-      categories: Object.entries(ACTIVITY_CATEGORY_LABELS).map(([code, label]) => ({
+      areas: Object.entries(ACTIVITY_AREA_LABELS).map(([code, label]) => ({ code, label })),
+      importance: Object.entries(ACTIVITY_IMPORTANCE_LABELS).map(([code, label]) => ({
         code,
         label,
+        keep: ACTIVITY_RETENTION[code as ActivityLogImportance],
       })),
     };
   }

@@ -2,21 +2,43 @@ import {
   CallHandler,
   ExecutionContext,
   Injectable,
+  Logger,
   NestInterceptor,
 } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { Observable, catchError, tap, throwError } from 'rxjs';
+import { ActivityLogKind } from '@prisma/client';
+import { Observable, catchError, from, switchMap, tap, throwError } from 'rxjs';
 import type { Request, Response } from 'express';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
-import { ActivityLogService } from './activity-log.service';
+import { ACTIVITY_EVENTS, ActivityEvent, routeKey, unknownEvent } from './activity-events';
+import { ActivityActor, ActivityLogService } from './activity-log.service';
+import { ActivityTargetResolver, ResolvedTarget } from './activity-targets';
+import { activityTextFor, fillActivityText, pickBody } from './activity-text';
+import { describeDevice } from './device';
 import { SKIP_ACTIVITY_LOG_KEY } from './skip-activity-log.decorator';
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+type Outcome = {
+  success: boolean;
+  statusCode: number;
+  errorMessage?: string;
+  responseBody?: unknown;
+};
+
+/**
+ * Writes one activity log entry per request listed in ACTIVITY_EVENTS:
+ * every write request, plus opening sensitive guest data (GET routes in the catalogue).
+ */
 @Injectable()
 export class ActivityLogInterceptor implements NestInterceptor {
+  private readonly log = new Logger(ActivityLogInterceptor.name);
+  private readonly warnedUnknown = new Set<string>();
+
   constructor(
     private readonly activityLog: ActivityLogService,
+    private readonly targets: ActivityTargetResolver,
     private readonly reflector: Reflector,
   ) {}
 
@@ -32,63 +54,169 @@ export class ActivityLogInterceptor implements NestInterceptor {
     const http = context.switchToHttp();
     const req = http.getRequest<Request & { user?: AuthenticatedUser }>();
     const res = http.getResponse<Response>();
+    const method = req.method.toUpperCase();
 
-    if (!MUTATING_METHODS.has(req.method.toUpperCase())) {
-      return next.handle();
+    const key = routeKey(
+      method,
+      Reflect.getMetadata(PATH_METADATA, context.getClass()) as string | string[] | undefined,
+      Reflect.getMetadata(PATH_METADATA, context.getHandler()) as string | string[] | undefined,
+    );
+    if (key.startsWith(`${method} /activity-log`)) return next.handle();
+
+    let event = ACTIVITY_EVENTS[key];
+    if (!event) {
+      if (!MUTATING_METHODS.has(method)) return next.handle();
+      this.warnUnknown(key);
+      event = unknownEvent(key);
     }
+    if (event.importance === 'SKIP') return next.handle();
 
-    const path = req.originalUrl ?? req.url;
-    if (this.activityLog.shouldSkipPath(path)) {
-      return next.handle();
-    }
+    return event.kind === ActivityLogKind.VIEW
+      ? this.handleView(event, req, res, next)
+      : this.handleChange(event, req, res, next);
+  }
 
+  /** Opening sensitive data: logged only when it worked, once per 30 minutes per person and object. */
+  private handleView(
+    event: ActivityEvent,
+    req: Request & { user?: AuthenticatedUser },
+    res: Response,
+    next: CallHandler,
+  ): Observable<unknown> {
     const started = Date.now();
-    const actor = req.user;
-    const ipAddress = this.clientIp(req);
-    const userAgent = req.headers['user-agent'];
-
     return next.handle().pipe(
-      tap((responseBody) => {
-        void this.activityLog.record({
-          method: req.method,
-          path,
-          actor: this.resolveActor(actor, path, responseBody, req.body),
-          statusCode: res.statusCode,
-          success: res.statusCode < 400,
-          body: req.body,
-          params: req.params as Record<string, string>,
-          query: req.query as Record<string, unknown>,
-          ipAddress,
-          userAgent,
-          durationMs: Date.now() - started,
-        });
-      }),
-      catchError((err: { status?: number; message?: string | string[] }) => {
-        const statusCode = typeof err?.status === 'number' ? err.status : 500;
-        const message = Array.isArray(err?.message)
-          ? err.message.join(', ')
-          : typeof err?.message === 'string'
-            ? err.message
-            : 'Request failed';
-
-        void this.activityLog.record({
-          method: req.method,
-          path,
-          actor: this.resolveActor(actor, path, undefined, req.body),
-          statusCode,
-          success: false,
-          errorMessage: message,
-          body: req.body,
-          params: req.params as Record<string, string>,
-          query: req.query as Record<string, unknown>,
-          ipAddress,
-          userAgent,
-          durationMs: Date.now() - started,
-        });
-
-        return throwError(() => err);
+      tap(() => {
+        if (res.statusCode >= 400) return;
+        const firstSpec = Object.values(event.targets ?? {})[0];
+        const rawId = firstSpec?.from === 'param' ? this.params(req)[firstSpec.key] : undefined;
+        void (async () => {
+          if (!(await this.activityLog.shouldRecordView(req.user?.id, event.action, rawId))) return;
+          const targets = await this.targets.resolveAll(event, { params: this.params(req), body: req.body });
+          await this.write(event, req, { success: true, statusCode: res.statusCode }, targets, req.user, started);
+        })().catch(() => undefined);
       }),
     );
+  }
+
+  private handleChange(
+    event: ActivityEvent,
+    req: Request & { user?: AuthenticatedUser },
+    res: Response,
+    next: CallHandler,
+  ): Observable<unknown> {
+    const started = Date.now();
+    const body: unknown = req.body;
+
+    // Names are looked up while the request runs; for deletes (and logout, which deletes
+    // the token that tells us who it is) they must be read before the request changes them.
+    const before = Promise.all([
+      this.targets.resolveAll(event, { params: this.params(req), body }),
+      event.action === 'auth.logout'
+        ? this.targets.actorForRefreshToken((body as { refreshToken?: unknown } | undefined)?.refreshToken)
+        : Promise.resolve(undefined),
+    ]);
+
+    const record = (outcome: Outcome) => {
+      void before
+        .then(([targets, logoutUser]) =>
+          this.write(event, req, outcome, targets, req.user ?? logoutUser ?? this.loginActor(event, outcome, body), started),
+        )
+        .catch(() => undefined);
+    };
+
+    const run = () =>
+      next.handle().pipe(
+        tap((responseBody) =>
+          record({ success: res.statusCode < 400, statusCode: res.statusCode, responseBody }),
+        ),
+        catchError((err: { status?: number; message?: string | string[] }) => {
+          const statusCode = typeof err?.status === 'number' ? err.status : 500;
+          const errorMessage = Array.isArray(err?.message)
+            ? err.message.join(', ')
+            : typeof err?.message === 'string'
+              ? err.message
+              : 'Request failed';
+          record({ success: false, statusCode, errorMessage });
+          return throwError(() => err);
+        }),
+      );
+
+    if (req.method.toUpperCase() === 'DELETE' || event.action === 'auth.logout') {
+      return from(before.catch(() => undefined)).pipe(switchMap(run));
+    }
+    return run();
+  }
+
+  private async write(
+    event: ActivityEvent,
+    req: Request,
+    outcome: Outcome,
+    targets: Record<string, ResolvedTarget>,
+    actor: ActivityActor | undefined,
+    started: number,
+  ): Promise<void> {
+    if (event.importance === 'SKIP') return;
+    const labels: Record<string, string | undefined> = {};
+    const types: Record<string, ResolvedTarget['type']> = {};
+    for (const [name, t] of Object.entries(targets)) {
+      labels[name] = t.label;
+      types[name] = t.type;
+    }
+
+    let summary = fillActivityText(activityTextFor(event, req.body), labels, types);
+    if (!outcome.success) summary = event.failText ?? `${summary} (fehlgeschlagen)`;
+
+    const keptBody = pickBody(req.body, event.keep);
+    const userAgent = req.headers['user-agent'];
+    const origin = req.headers.origin;
+
+    await this.activityLog.record({
+      action: event.action,
+      area: event.area,
+      importance: event.importance,
+      kind: event.kind,
+      summary,
+      ...this.targets.primary(targets),
+      actor,
+      method: req.method,
+      path: req.originalUrl ?? req.url,
+      statusCode: outcome.statusCode,
+      success: outcome.success,
+      errorMessage: outcome.errorMessage,
+      details: {
+        body: keptBody,
+        params: event.action === 'unknown' ? this.params(req) : undefined,
+      },
+      ipAddress: this.clientIp(req),
+      userAgent,
+      device: describeDevice(userAgent, typeof origin === 'string' ? origin : undefined),
+      durationMs: Date.now() - started,
+    });
+  }
+
+  /** Login: the person is in the response, or (failed login) only the typed e-mail. */
+  private loginActor(event: ActivityEvent, outcome: Outcome, body: unknown): ActivityActor | undefined {
+    if (event.action !== 'auth.login') return undefined;
+    const user = (outcome.responseBody as { user?: { id: string; email: string; name: string } } | undefined)?.user;
+    if (user?.id) return user;
+    const email = (body as { email?: unknown } | undefined)?.email;
+    if (typeof email === 'string' && email.trim()) {
+      const normalized = email.trim().toLowerCase();
+      return { id: null, email: normalized, name: normalized };
+    }
+    return undefined;
+  }
+
+  private warnUnknown(key: string) {
+    if (this.warnedUnknown.has(key)) return;
+    this.warnedUnknown.add(key);
+    this.log.warn(`Route ${key} is missing in ACTIVITY_EVENTS (activity-events.ts); logged as technical.`);
+  }
+
+  private params(req: Request): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(req.params ?? {})) out[k] = Array.isArray(v) ? v.join('/') : String(v);
+    return out;
   }
 
   private clientIp(req: Request): string | undefined {
@@ -97,29 +225,5 @@ export class ActivityLogInterceptor implements NestInterceptor {
       return forwarded.split(',')[0]?.trim();
     }
     return req.ip || req.socket?.remoteAddress;
-  }
-
-  private resolveActor(
-    actor: AuthenticatedUser | undefined,
-    path: string,
-    responseBody?: unknown,
-    requestBody?: unknown,
-  ): Pick<AuthenticatedUser, 'id' | 'email' | 'name'> | undefined {
-    if (actor) return actor;
-
-    const normalized = path.split('?')[0]?.replace(/^\/api\/v1/, '') ?? path;
-    if (normalized === '/auth/login' && responseBody && typeof responseBody === 'object') {
-      const user = (responseBody as { user?: { id: string; email: string; name: string } }).user;
-      if (user?.id) return user;
-    }
-
-    if (normalized === '/auth/login' && requestBody && typeof requestBody === 'object') {
-      const email = (requestBody as { email?: unknown }).email;
-      if (typeof email === 'string' && email.trim()) {
-        return { id: '', email: email.toLowerCase(), name: email.toLowerCase() };
-      }
-    }
-
-    return undefined;
   }
 }
