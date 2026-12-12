@@ -22,6 +22,7 @@ import {
   IconPerformance,
   IconPuzzle,
   IconReservations,
+  IconReviewAnalyzer,
   IconTicket,
   type NavIcon,
 } from '@/components/nav/nav-icons';
@@ -48,6 +49,7 @@ const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a/puzzle': IconPuzzle,
   '/a/bernticket': IconTicket,
   '/a/ai': IconPerformance,
+  '/a/booking-antworten': IconReviewAnalyzer,
   '/a/monitor-map': IconMonitor,
   '/a/event-radar': IconEventRadar,
   '/a/data-keys': IconKey,
@@ -111,6 +113,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: '/a/puzzle', label: 'Puzzle' },
           { href: '/a/bernticket', label: 'BernTicket' },
           { href: '/a/ai', label: 'AI' },
+          { href: '/a/booking-antworten', label: 'Booking-Antworten' },
           { href: '/a/monitor-map', label: 'Monitor Map' },
           { href: '/a/event-radar', label: 'Event-Radar' },
         ],

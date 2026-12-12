@@ -69,6 +69,7 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
   PermissionCode.PUZZEL_TICKETS_READ,
   PermissionCode.PUZZEL_TICKETS_WRITE,
   PermissionCode.EVENT_RADAR_READ,
+  PermissionCode.REVIEW_REPLY_DRAFT,
 ];
 
 export function addCleanerBase(s: Set<PermissionCode>) {

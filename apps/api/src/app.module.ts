@@ -45,6 +45,7 @@ import { LoansModule } from './loans/loans.module';
 import { BreakfastModule } from './breakfast/breakfast.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ReviewAnalyzerModule } from './review-analyzer/review-analyzer.module';
+import { ReviewReplyModule } from './review-reply/review-reply.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -98,6 +99,7 @@ import configuration from './config/configuration';
     BreakfastModule,
     ActivityLogModule,
     ReviewAnalyzerModule,
+    ReviewReplyModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
