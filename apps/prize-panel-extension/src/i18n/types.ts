@@ -230,6 +230,23 @@ export type ExtensionMessages = {
     departure: string;
     persons: string;
     bookingLabel: string;
+    loadingGuest: string;
+    validity: string;
+    sourceEmma: string;
+    sourcePage: string;
+    sourceCheck: string;
+    guestPlaceholderHint: string;
+    guestMissingHint: string;
+    nightsOne: string;
+    nightsMany: string;
+    sameDay: string;
+    rangeInvalid: string;
+    fewer: string;
+    more: string;
+    createdTitle: string;
+    activationCode: string;
+    done: string;
+    creating: string;
   };
   emmaRoom: {
     title: string;
