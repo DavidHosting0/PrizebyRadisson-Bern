@@ -2137,7 +2137,6 @@
         "2": "Średnie obłożenie",
         "3": "Duże obłożenie"
       },
-      "distance": "{m} m",
       "noDepartures": "Brak najbliższych odjazdów.",
       "stopError": "Rozkład jest teraz niedostępny.",
       "source": "Stan na {time} · transport.opendata.ch",

@@ -2174,7 +2174,6 @@
         "2": "Mittel besetzt",
         "3": "Stark besetzt"
       },
-      "distance": "{m} m",
       "noDepartures": "Keine Abfahrten in nächster Zeit.",
       "stopError": "Fahrplan gerade nicht erreichbar.",
       "source": "Stand {time} · transport.opendata.ch",

@@ -1,7 +1,8 @@
 import type { EventRadarCity } from '@housekeeping/shared';
+import { MONITOR_MAP_HOTEL } from '../monitor-map/hotel';
 
 /** Prize by Radisson Bern City (same point as the Monitor Map). */
-export const HOTEL_LOCATION = { latitude: 46.9488, longitude: 7.4401 };
+export const HOTEL_LOCATION = { latitude: MONITOR_MAP_HOTEL.latitude, longitude: MONITOR_MAP_HOTEL.longitude };
 
 export const CITY_CENTERS: Record<EventRadarCity, { latitude: number; longitude: number } | null> = {
   BERN: { latitude: 46.948, longitude: 7.4474 },

@@ -2174,7 +2174,6 @@
         "2": "Medium occupancy",
         "3": "High occupancy"
       },
-      "distance": "{m} m",
       "noDepartures": "No departures coming up.",
       "stopError": "Timetable not reachable right now.",
       "source": "As of {time} · transport.opendata.ch",

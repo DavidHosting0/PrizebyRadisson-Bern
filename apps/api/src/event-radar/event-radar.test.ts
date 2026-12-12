@@ -106,7 +106,7 @@ test('guessCategory and venue matching', () => {
   assert.equal(matchVenue(null, 'Konzert im KKThun')?.city, 'THUN');
   assert.equal(matchVenue('BCF Arena')?.city, 'FRIBOURG');
   const d = distanceKm(HOTEL_LOCATION, matchVenue('Stadion Wankdorf')!);
-  assert.ok(d > 2 && d < 4, `Wankdorf is about 3 km away, got ${d}`);
+  assert.ok(d > 0.8 && d < 1.8, `Wankdorf is about 1.2 km from the Schönburg, got ${d}`);
 });
 
 test('mergeDuplicates keeps the higher-priority source and collects the others', () => {

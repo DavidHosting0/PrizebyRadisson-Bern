@@ -167,9 +167,12 @@ export function worstStatus(stops: TransitStop[]): TransitStopStatus {
   return worst;
 }
 
-/** One marker for all stops at the hotel; they are less than 250 m apart. */
+/** One marker for all stops around the hotel; it sits next to the hotel pin, the list jumps to the nearest stop. */
 export function transitHubItem(transit: MonitorMapTransit, title: string): MapItem | null {
-  const anchor = transit.stops[0];
+  const anchor = transit.stops.reduce<TransitStop | null>(
+    (best, s) => (!best || s.distanceMeters < best.distanceMeters ? s : best),
+    null,
+  );
   if (!anchor) return null;
   const status = worstStatus(transit.stops);
   return {

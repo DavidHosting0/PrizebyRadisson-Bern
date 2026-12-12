@@ -2137,7 +2137,6 @@
         "2": "Orta dolu",
         "3": "Çok dolu"
       },
-      "distance": "{m} m",
       "noDepartures": "Yakında kalkış yok.",
       "stopError": "Sefer bilgisi şu an alınamıyor.",
       "source": "Güncelleme {time} · transport.opendata.ch",

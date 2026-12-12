@@ -2137,7 +2137,6 @@
         "2": "Ocupación media",
         "3": "Muy ocupado"
       },
-      "distance": "{m} m",
       "noDepartures": "No hay salidas próximas.",
       "stopError": "Horarios no disponibles ahora.",
       "source": "Actualizado a las {time} · transport.opendata.ch",

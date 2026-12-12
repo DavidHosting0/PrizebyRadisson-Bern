@@ -78,7 +78,7 @@ export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
 
       <div className={clsx('-mx-1 mt-2 max-h-[42vh] overflow-y-auto px-1', dark && 'sidebar-scroll')}>
         {shown.map((stop) => (
-          <StopBoard key={stop.id} dark={dark} stop={stop} now={now} showName={shown.length > 1} />
+          <StopBoard key={stop.id} dark={dark} stop={stop} now={now} />
         ))}
       </div>
 
@@ -91,7 +91,14 @@ export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
   );
 }
 
-function StopBoard({ dark, stop, now, showName }: { dark: boolean; stop: TransitStop; now: number; showName: boolean }) {
+/** "75 m" or "1,5 km", in the format of the language. */
+function formatDistance(metres: number, locale: string): string {
+  return metres < 1000
+    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'meter' }).format(Math.round(metres / 10) * 10)
+    : new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilometer', maximumFractionDigits: 1 }).format(metres / 1000);
+}
+
+function StopBoard({ dark, stop, now }: { dark: boolean; stop: TransitStop; now: number }) {
   const t = useTranslations('monitorMap.transit');
   const locale = useLocale();
   const s = panelStyle(dark);
@@ -105,12 +112,10 @@ function StopBoard({ dark, stop, now, showName }: { dark: boolean; stop: Transit
 
   return (
     <section className="py-1">
-      {showName && (
-        <p className={clsx('flex items-baseline justify-between pb-1 pt-1.5 text-xs font-medium', s.muted)}>
-          <span>{stop.name}</span>
-          <span className="tabular-nums">{t('distance', { m: Math.round(stop.distanceMeters / 10) * 10 })}</span>
-        </p>
-      )}
+      <p className={clsx('flex items-baseline justify-between pb-1 pt-1.5 text-xs font-medium', s.muted)}>
+        <span>{stop.name}</span>
+        <span className="tabular-nums">{formatDistance(stop.distanceMeters, locale)}</span>
+      </p>
       {upcoming.length === 0 ? (
         <p className={clsx('py-2 text-sm', s.muted)}>{stop.error ? t('stopError') : t('noDepartures')}</p>
       ) : (

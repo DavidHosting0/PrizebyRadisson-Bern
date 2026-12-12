@@ -48,7 +48,7 @@ const board = {
 
 test('stationboardUrl asks for one mode and keeps cancelled journeys', () => {
   const url = new URL(stationboardUrl(tramStop));
-  assert.equal(url.searchParams.get('id'), '8576646');
+  assert.equal(url.searchParams.get('id'), '8590021');
   assert.deepEqual(url.searchParams.getAll('transportations[]'), ['tram']);
   assert.equal(url.searchParams.get('showCancelled'), '1');
 });

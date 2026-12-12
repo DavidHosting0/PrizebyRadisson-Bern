@@ -19,14 +19,14 @@ export type WatchedStop = {
 };
 
 /**
- * The stops a guest walks to from the hotel (Laupenstrasse side of Bern station).
- * Ids and positions from transport.opendata.ch /v1/locations around 46.9488, 7.4401.
+ * The stops that matter for guests of the hotel at the Schönburg: bus 10 at the door (to Bern
+ * Bahnhof), tram 9 at Viktoriaplatz, and the trains at Bern Bahnhof where most guests arrive.
+ * Ids and positions from transport.opendata.ch /v1/locations around 46.953045, 7.457874.
  */
 export const WATCHED_STOPS: WatchedStop[] = [
   { id: '8507000', name: 'Bern Bahnhof', mode: 'train', latitude: 46.948831, longitude: 7.439129, limit: 14 },
-  { id: '8576646', name: 'Bahnhof', mode: 'tram', latitude: 46.948107, longitude: 7.440207, limit: 12 },
-  { id: '8507785', name: 'Hauptbahnhof', mode: 'bus', latitude: 46.948997, longitude: 7.438527, limit: 10 },
-  { id: '8581351', name: 'Schanzenstrasse', mode: 'bus', latitude: 46.947942, longitude: 7.43717, limit: 8 },
+  { id: '8590021', name: 'Viktoriaplatz', mode: 'tram', latitude: 46.954988, longitude: 7.451247, limit: 12 },
+  { id: '8587484', name: 'Schönburg', mode: 'bus', latitude: 46.953583, longitude: 7.45731, limit: 12 },
 ];
 
 const STATIONBOARD_URL = 'https://transport.opendata.ch/v1/stationboard';
