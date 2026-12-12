@@ -2019,5 +2019,129 @@
       "events": "Події цього дня",
       "noEvents": "Цього дня немає подій."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Берн",
+    "updated": "Наживо · станом на {time}",
+    "loading": "Monitor Map завантажується…",
+    "loadError": "Не вдалося завантажити Monitor Map.",
+    "status": {
+      "safety": "Безпека · 24 год",
+      "safetyCount": "{count, plural, one {# повідомлення} few {# повідомлення} many {# повідомлень} other {# повідомлення}}",
+      "safetyNone": "Повідомлень немає",
+      "eventsToday": "Події сьогодні",
+      "eventsNone": "Великих подій немає",
+      "eventsMore": "+{count} ще",
+      "eventVisitors": "бл. {count, number} відвідувачів",
+      "aviation": "Повітряний простір",
+      "aviationValue": "{planes, plural, one {# літак} few {# літаки} many {# літаків} other {# літака}} · {helicopters, plural, one {# гелікоптер} few {# гелікоптери} many {# гелікоптерів} other {# гелікоптера}}",
+      "transit": "Транспорт біля готелю",
+      "transitOk": "Усе вчасно",
+      "transitDelays": "{count, plural, one {# затримка} few {# затримки} many {# затримок} other {# затримки}}",
+      "transitCancelled": "{count, plural, one {# скасований} few {# скасовані} many {# скасованих} other {# скасовані}}",
+      "transitDisruptions": "{count, plural, one {# збій біля Берна} few {# збої біля Берна} many {# збоїв біля Берна} other {# збою біля Берна}}",
+      "transitNoData": "Немає даних розкладу"
+    },
+    "views": {
+      "label": "Вигляд",
+      "all": "Ситуація",
+      "safety": "Безпека",
+      "events": "Події",
+      "transit": "Транспорт"
+    },
+    "range": {
+      "label": "Період",
+      "today": "Сьогодні",
+      "days3": "3 дні",
+      "days7": "7 днів"
+    },
+    "layers": {
+      "label": "Шари",
+      "open": "Шари",
+      "close": "Згорнути шари",
+      "police": "Поліція",
+      "news": "Новини",
+      "events": "Події та ярмарки",
+      "aviation": "Авіація",
+      "dangerOnly": "Лише небезпеки",
+      "transit": "Транспорт і збої"
+    },
+    "feed": {
+      "title": "Зараз",
+      "reports": "Повідомлення",
+      "events": "Події",
+      "helicopters": "Гелікоптери",
+      "empty": "Для цього вибору нічого немає.",
+      "noPosition": "без місця",
+      "live": "наживо",
+      "transit": "Громадський транспорт",
+      "since": "з {time}"
+    },
+    "kind": {
+      "police": "Поліція",
+      "news": "Новина",
+      "event": "Подія",
+      "aircraft": "Літак",
+      "helicopter": "Гелікоптер",
+      "transit": "Громадський транспорт",
+      "disruption": "Збій транспорту"
+    },
+    "dangerType": {
+      "demo": "Демонстрація",
+      "sperrung": "Перекриття",
+      "unfall": "ДТП",
+      "brand": "Пожежа",
+      "gewalt": "Насильство",
+      "polizei": "Поліція",
+      "konflikt": "Конфлікт"
+    },
+    "when": {
+      "until": "до {date}"
+    },
+    "detail": {
+      "close": "Закрити",
+      "time": "Час",
+      "place": "Місце",
+      "size": "Розмір",
+      "visitors": "Відвідувачі",
+      "visitorsValue": "бл. {count}",
+      "distance": "Відстань до готелю",
+      "km": "{km} км",
+      "altitude": "Висота",
+      "metres": "{m} м",
+      "speed": "Швидкість",
+      "kmh": "{kmh} км/год",
+      "origin": "Країна",
+      "openArticle": "Відкрити статтю",
+      "openReport": "Відкрити повідомлення",
+      "openSource": "Відкрити джерело",
+      "since": "З",
+      "until": "Орієнтовно до",
+      "lines": "Лінії"
+    },
+    "controls": {
+      "hotel": "До готелю",
+      "list": "Список"
+    },
+    "transit": {
+      "hubTitle": "Відправлення біля готелю",
+      "tabs": {
+        "train": "Потяг",
+        "tram": "Трамвай",
+        "bus": "Автобус"
+      },
+      "platform": "Кол. {platform}",
+      "cancelled": "скасовано",
+      "occupancy": {
+        "1": "Мало пасажирів",
+        "2": "Середня заповненість",
+        "3": "Багато пасажирів"
+      },
+      "noDepartures": "Найближчим часом відправлень немає.",
+      "stopError": "Розклад зараз недоступний.",
+      "source": "Станом на {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Повідомлення про збої ще не налаштовані.",
+      "disruptionsError": "Повідомлення про збої зараз недоступні."
+    }
   }
 }

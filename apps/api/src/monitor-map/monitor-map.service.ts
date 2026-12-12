@@ -11,12 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AviationService } from './aviation.service';
 import { NewsIngestService } from './news-ingest.service';
 import { PoliceIngestService } from './police-ingest.service';
-
-const HOTEL = {
-  name: 'Prize by Radisson Bern City',
-  latitude: 46.9488,
-  longitude: 7.4401,
-};
+import { MONITOR_MAP_HOTEL as HOTEL } from './hotel';
 
 @Injectable()
 export class MonitorMapService {
@@ -72,11 +67,9 @@ export class MonitorMapService {
 
   async refreshAviation(): Promise<MonitorMapAircraft[]> {
     try {
-      this.aviationError = null;
       return await this.aviation.refresh();
-    } catch (e) {
-      this.aviationError = (e as Error).message;
-      throw e;
+    } finally {
+      this.aviationError = this.aviation.getLastError();
     }
   }
 

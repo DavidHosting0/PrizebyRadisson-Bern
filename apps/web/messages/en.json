@@ -2056,5 +2056,129 @@
       "events": "Events on this day",
       "noEvents": "No events on this day."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Live · as of {time}",
+    "loading": "Loading Monitor Map…",
+    "loadError": "Monitor Map couldn't be loaded.",
+    "status": {
+      "safety": "Safety · 24 h",
+      "safetyCount": "{count, plural, one {# report} other {# reports}}",
+      "safetyNone": "No reports",
+      "eventsToday": "Events today",
+      "eventsNone": "No larger events",
+      "eventsMore": "+{count} more",
+      "eventVisitors": "approx. {count, number} visitors",
+      "aviation": "Airspace",
+      "aviationValue": "{planes, plural, one {# plane} other {# planes}} · {helicopters, plural, one {# helicopter} other {# helicopters}}",
+      "transit": "Transit at the hotel",
+      "transitOk": "All on time",
+      "transitDelays": "{count, plural, one {# delay} other {# delays}}",
+      "transitCancelled": "{count, plural, one {# cancellation} other {# cancellations}}",
+      "transitDisruptions": "{count, plural, one {# disruption near Bern} other {# disruptions near Bern}}",
+      "transitNoData": "No timetable data"
+    },
+    "views": {
+      "label": "View",
+      "all": "Overview",
+      "safety": "Safety",
+      "events": "Events",
+      "transit": "Transit"
+    },
+    "range": {
+      "label": "Period",
+      "today": "Today",
+      "days3": "3 days",
+      "days7": "7 days"
+    },
+    "layers": {
+      "label": "Layers",
+      "open": "Layers",
+      "close": "Collapse layers",
+      "police": "Police",
+      "news": "News",
+      "events": "Events and fairs",
+      "aviation": "Aviation",
+      "dangerOnly": "Hazards only",
+      "transit": "Transit and disruptions"
+    },
+    "feed": {
+      "title": "Now",
+      "reports": "Reports",
+      "events": "Events",
+      "helicopters": "Helicopters",
+      "empty": "Nothing for this selection.",
+      "noPosition": "no location",
+      "live": "live",
+      "transit": "Public transport",
+      "since": "since {time}"
+    },
+    "kind": {
+      "police": "Police",
+      "news": "News",
+      "event": "Event",
+      "aircraft": "Plane",
+      "helicopter": "Helicopter",
+      "transit": "Public transport",
+      "disruption": "Transit disruption"
+    },
+    "dangerType": {
+      "demo": "Protest",
+      "sperrung": "Closure",
+      "unfall": "Accident",
+      "brand": "Fire",
+      "gewalt": "Violence",
+      "polizei": "Police",
+      "konflikt": "Conflict"
+    },
+    "when": {
+      "until": "until {date}"
+    },
+    "detail": {
+      "close": "Close",
+      "time": "Time",
+      "place": "Place",
+      "size": "Size",
+      "visitors": "Visitors",
+      "visitorsValue": "approx. {count}",
+      "distance": "Distance to hotel",
+      "km": "{km} km",
+      "altitude": "Altitude",
+      "metres": "{m} m",
+      "speed": "Speed",
+      "kmh": "{kmh} km/h",
+      "origin": "Origin",
+      "openArticle": "Open article",
+      "openReport": "Open report",
+      "openSource": "Open source",
+      "since": "Since",
+      "until": "Expected until",
+      "lines": "Lines"
+    },
+    "controls": {
+      "hotel": "Go to hotel",
+      "list": "List"
+    },
+    "transit": {
+      "hubTitle": "Departures near the hotel",
+      "tabs": {
+        "train": "Train",
+        "tram": "Tram",
+        "bus": "Bus"
+      },
+      "platform": "Pl. {platform}",
+      "cancelled": "cancelled",
+      "occupancy": {
+        "1": "Low occupancy",
+        "2": "Medium occupancy",
+        "3": "High occupancy"
+      },
+      "noDepartures": "No departures coming up.",
+      "stopError": "Timetable not reachable right now.",
+      "source": "As of {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Disruption reports are not set up yet.",
+      "disruptionsError": "Disruption reports not reachable right now."
+    }
   }
 }

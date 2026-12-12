@@ -2019,5 +2019,129 @@
       "events": "Wydarzenia tego dnia",
       "noEvents": "Brak wydarzeń tego dnia."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Berno",
+    "updated": "Na żywo · stan na {time}",
+    "loading": "Wczytywanie Monitor Map…",
+    "loadError": "Nie udało się wczytać Monitor Map.",
+    "status": {
+      "safety": "Bezpieczeństwo · 24 h",
+      "safetyCount": "{count, plural, one {# zgłoszenie} few {# zgłoszenia} many {# zgłoszeń} other {# zgłoszenia}}",
+      "safetyNone": "Brak zgłoszeń",
+      "eventsToday": "Wydarzenia dziś",
+      "eventsNone": "Brak większych wydarzeń",
+      "eventsMore": "+{count} więcej",
+      "eventVisitors": "ok. {count, number} odwiedzających",
+      "aviation": "Przestrzeń powietrzna",
+      "aviationValue": "{planes, plural, one {# samolot} few {# samoloty} many {# samolotów} other {# samolotu}} · {helicopters, plural, one {# śmigłowiec} few {# śmigłowce} many {# śmigłowców} other {# śmigłowca}}",
+      "transit": "Komunikacja przy hotelu",
+      "transitOk": "Wszystko punktualnie",
+      "transitDelays": "{count, plural, one {# opóźnienie} few {# opóźnienia} many {# opóźnień} other {# opóźnienia}}",
+      "transitCancelled": "{count, plural, one {# odwołany} few {# odwołane} many {# odwołanych} other {# odwołane}}",
+      "transitDisruptions": "{count, plural, one {# utrudnienie koło Berna} few {# utrudnienia koło Berna} many {# utrudnień koło Berna} other {# utrudnienia koło Berna}}",
+      "transitNoData": "Brak danych rozkładu"
+    },
+    "views": {
+      "label": "Widok",
+      "all": "Sytuacja",
+      "safety": "Bezpieczeństwo",
+      "events": "Wydarzenia",
+      "transit": "Komunikacja"
+    },
+    "range": {
+      "label": "Okres",
+      "today": "Dziś",
+      "days3": "3 dni",
+      "days7": "7 dni"
+    },
+    "layers": {
+      "label": "Warstwy",
+      "open": "Warstwy",
+      "close": "Zwiń warstwy",
+      "police": "Policja",
+      "news": "Wiadomości",
+      "events": "Wydarzenia i targi",
+      "aviation": "Lotnictwo",
+      "dangerOnly": "Tylko zagrożenia",
+      "transit": "Komunikacja i utrudnienia"
+    },
+    "feed": {
+      "title": "Teraz",
+      "reports": "Zgłoszenia",
+      "events": "Wydarzenia",
+      "helicopters": "Śmigłowce",
+      "empty": "Brak wpisów dla tego wyboru.",
+      "noPosition": "bez lokalizacji",
+      "live": "na żywo",
+      "transit": "Komunikacja publiczna",
+      "since": "od {time}"
+    },
+    "kind": {
+      "police": "Policja",
+      "news": "Wiadomość",
+      "event": "Wydarzenie",
+      "aircraft": "Samolot",
+      "helicopter": "Śmigłowiec",
+      "transit": "Komunikacja publiczna",
+      "disruption": "Utrudnienie w komunikacji"
+    },
+    "dangerType": {
+      "demo": "Demonstracja",
+      "sperrung": "Blokada",
+      "unfall": "Wypadek",
+      "brand": "Pożar",
+      "gewalt": "Przemoc",
+      "polizei": "Policja",
+      "konflikt": "Konflikt"
+    },
+    "when": {
+      "until": "do {date}"
+    },
+    "detail": {
+      "close": "Zamknij",
+      "time": "Czas",
+      "place": "Miejsce",
+      "size": "Wielkość",
+      "visitors": "Odwiedzający",
+      "visitorsValue": "ok. {count}",
+      "distance": "Odległość od hotelu",
+      "km": "{km} km",
+      "altitude": "Wysokość",
+      "metres": "{m} m",
+      "speed": "Prędkość",
+      "kmh": "{kmh} km/h",
+      "origin": "Kraj",
+      "openArticle": "Otwórz artykuł",
+      "openReport": "Otwórz zgłoszenie",
+      "openSource": "Otwórz źródło",
+      "since": "Od",
+      "until": "Przewidywany koniec",
+      "lines": "Linie"
+    },
+    "controls": {
+      "hotel": "Do hotelu",
+      "list": "Lista"
+    },
+    "transit": {
+      "hubTitle": "Odjazdy przy hotelu",
+      "tabs": {
+        "train": "Pociąg",
+        "tram": "Tramwaj",
+        "bus": "Autobus"
+      },
+      "platform": "Peron {platform}",
+      "cancelled": "odwołany",
+      "occupancy": {
+        "1": "Małe obłożenie",
+        "2": "Średnie obłożenie",
+        "3": "Duże obłożenie"
+      },
+      "noDepartures": "Brak najbliższych odjazdów.",
+      "stopError": "Rozkład jest teraz niedostępny.",
+      "source": "Stan na {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Komunikaty o utrudnieniach nie są jeszcze skonfigurowane.",
+      "disruptionsError": "Komunikaty o utrudnieniach są teraz niedostępne."
+    }
   }
 }

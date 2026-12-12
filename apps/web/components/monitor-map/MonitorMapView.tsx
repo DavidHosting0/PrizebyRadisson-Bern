@@ -1,51 +1,61 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import {
-  isNewsSafetyRelevant,
-  isPoliceSafetyRelevant,
-  MONITOR_MAP_DANGER_TYPE_LABELS,
-  type MonitorMapNewsMarker,
-  type MonitorMapPoliceMarker,
-} from '@housekeeping/shared';
+import { useLocale, useTranslations } from 'next-intl';
+import { usePermission } from '@/lib/auth-context';
 import { useMonitorMapSnapshot } from '@/lib/hooks/useMonitorMapSnapshot';
-import { LayerControls } from './LayerControls';
-import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
+import { useMonitorMapTransit } from '@/lib/hooks/useMonitorMapTransit';
+import { useEventRadarEvents } from '@/lib/hooks/useEventRadar';
+import { addDays, toDateKey } from '@/components/event-radar/event-radar-dates';
+import { AppPageChrome } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
+import type { FocusRequest, MapPadding } from './MonitorMapCanvas';
+import { DetailCard } from './DetailCard';
+import { FeedPanel } from './FeedPanel';
+import { LayerPanel } from './LayerPanel';
+import { StatusStrip } from './StatusStrip';
+import {
+  summarize,
+  TRANSIT_HUB_ID,
+  viewOf,
+  visibleItems,
+  VIEW_LAYERS,
+  type LayerKey,
+  type LayerState,
+  type MapData,
+  type MapItem,
+  type RangeKey,
+  type ViewKey,
+} from './monitor-map-items';
+import { formatClock } from './monitor-map-ui';
 
-const BernMap = dynamic(() => import('./BernMap').then((m) => m.BernMap), {
+const MonitorMapCanvas = dynamic(() => import('./MonitorMapCanvas').then((m) => m.MonitorMapCanvas), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full items-center justify-center bg-surface-muted">
-      <p className="text-sm text-ink-muted">Karte wird geladen…</p>
-    </div>
-  ),
+  loading: () => <div className="h-full w-full bg-[#121a26]" />,
 });
 
-function formatTime(iso: string | null) {
-  if (!iso) return '–';
-  return new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' });
+/** Re-render once a minute so "vor 5 Min." and the time windows stay right. */
+function useNow(intervalMs: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
+  return now;
 }
 
-function DangerBadges({ dangerTypes, dark }: { dangerTypes: string[]; dark?: boolean }) {
-  if (dangerTypes.length === 0) return null;
-  return (
-    <div className="mt-1 flex flex-wrap gap-1">
-      {dangerTypes.map((type) => (
-        <span
-          key={type}
-          className={clsx(
-            'rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide',
-            dark ? 'bg-rose-500/15 text-rose-200' : 'bg-red-100 text-red-800',
-          )}
-        >
-          {MONITOR_MAP_DANGER_TYPE_LABELS[type] ?? type}
-        </span>
-      ))}
-    </div>
-  );
+function useIsLarge() {
+  const [large, setLarge] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setLarge(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return large;
 }
 
 export function MonitorMapView({
@@ -56,210 +66,283 @@ export function MonitorMapView({
   onEnterMobile?: () => void;
 } = {}) {
   const dark = tone === 'dark';
+  const t = useTranslations('monitorMap');
+  const locale = useLocale();
+  const now = useNow(60_000);
+  const isLarge = useIsLarge();
+
+  const canSeeEvents = usePermission('EVENT_RADAR_READ');
   const { data, isLoading, error, dataUpdatedAt } = useMonitorMapSnapshot();
-  const [layers, setLayers] = useState({ news: true, police: true, aviation: true });
+  const today = useMemo(() => new Date(now), [now]);
+  const fromKey = toDateKey(today);
+  const toKey = toDateKey(addDays(today, 6));
+  const eventsQuery = useEventRadarEvents(fromKey, toKey, canSeeEvents);
+  // Always loaded: the status row shows public transport whatever layers are on.
+  const transitQuery = useMonitorMapTransit();
+
+  const [layers, setLayers] = useState<LayerState>(VIEW_LAYERS.all);
+  const [range, setRange] = useState<RangeKey>('days3');
   const [dangerOnly, setDangerOnly] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focus, setFocus] = useState<FocusRequest | null>(null);
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [listOpen, setListOpen] = useState(false);
 
-  const filteredNews = useMemo(() => {
-    if (!data) return [];
-    const items = layers.news ? data.news : [];
-    return dangerOnly ? items.filter(isNewsSafetyRelevant) : items;
-  }, [data, layers.news, dangerOnly]);
+  // Small screens start with the panel folded so the map has room.
+  useEffect(() => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) setLayersOpen(false);
+  }, []);
 
-  const filteredPolice = useMemo(() => {
-    if (!data) return [];
-    const items = layers.police ? data.police : [];
-    return dangerOnly ? items.filter(isPoliceSafetyRelevant) : items;
-  }, [data, layers.police, dangerOnly]);
+  const available: LayerState = useMemo(
+    () => ({ police: true, news: true, events: canSeeEvents, aviation: true, transit: true }),
+    [canSeeEvents],
+  );
+  const effectiveLayers: LayerState = useMemo(
+    () => ({ ...layers, events: layers.events && canSeeEvents }),
+    [layers, canSeeEvents],
+  );
 
-  const sidebarItems = useMemo(() => {
-    if (!data) return [];
-    const items: Array<
-      | { type: 'news'; item: MonitorMapNewsMarker }
-      | { type: 'police'; item: MonitorMapPoliceMarker }
-      | { type: 'aviation'; item: (typeof data.aviation)[0] }
-    > = [];
-    filteredNews.forEach((item) => items.push({ type: 'news', item }));
-    filteredPolice.forEach((item) => items.push({ type: 'police', item }));
-    if (layers.aviation) data.aviation.forEach((item) => items.push({ type: 'aviation', item }));
-    items.sort((a, b) => {
-      const ta = a.type === 'aviation' ? 0 : new Date(a.item.publishedAt).getTime();
-      const tb = b.type === 'aviation' ? 0 : new Date(b.item.publishedAt).getTime();
-      return tb - ta;
-    });
-    return items.slice(0, 40);
-  }, [data, filteredNews, filteredPolice, layers.aviation]);
+  const mapData: MapData | null = useMemo(
+    () =>
+      data
+        ? {
+            news: data.news,
+            police: data.police,
+            aviation: data.aviation,
+            events: canSeeEvents ? (eventsQuery.data?.events ?? []) : [],
+            transit: transitQuery.data ?? null,
+          }
+        : null,
+    [data, eventsQuery.data, canSeeEvents, transitQuery.data],
+  );
 
-  const toggleLayer = (key: keyof typeof layers) => {
-    setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const hubTitle = t('transit.hubTitle');
+  const visible = useMemo(
+    () => (mapData ? visibleItems(mapData, { layers: effectiveLayers, range, dangerOnly }, now, hubTitle) : null),
+    [mapData, effectiveLayers, range, dangerOnly, now, hubTitle],
+  );
+  const summary = useMemo(() => (mapData ? summarize(mapData, now) : null), [mapData, now]);
 
+  const markers = useMemo(
+    () => (visible ? [...visible.reports, ...visible.events, ...visible.disruptions] : []),
+    [visible],
+  );
+  const aircraft = visible?.aircraft ?? [];
+  const transitHub = visible?.transitHub ?? null;
+  const helicopters = useMemo(() => aircraft.filter((a) => a.kind === 'helicopter'), [aircraft]);
+  const transitList = useMemo(
+    () => (visible ? [...(visible.transitHub ? [visible.transitHub] : []), ...visible.disruptions] : []),
+    [visible],
+  );
+
+  const counts: Record<LayerKey, number> = useMemo(() => {
+    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0, transit: 0 };
+    const all = visibleItems(mapData, { layers: VIEW_LAYERS.all, range, dangerOnly }, now);
+    return {
+      police: all.reports.filter((r) => r.kind === 'police').length,
+      news: all.reports.filter((r) => r.kind === 'news').length,
+      events: all.events.length,
+      aviation: all.aircraft.length,
+      transit: all.disruptions.length,
+    };
+  }, [mapData, range, dangerOnly, now]);
+
+  const byId = useMemo(() => {
+    const m = new Map<string, MapItem>();
+    for (const item of [...markers, ...aircraft, ...transitList]) m.set(item.id, item);
+    return m;
+  }, [markers, aircraft, transitList]);
+  const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
+
+  const flyTo = useCallback((longitude: number, latitude: number, zoom?: number) => {
+    setFocus({ longitude, latitude, zoom, nonce: Date.now() });
+  }, []);
+
+  const pick = useCallback(
+    (item: MapItem) => {
+      setSelectedId(item.id);
+      if (item.latitude != null && item.longitude != null) flyTo(item.longitude, item.latitude);
+      if (!isLarge) setListOpen(false);
+    },
+    [flyTo, isLarge],
+  );
+
+  const applyView = useCallback((view: ViewKey) => setLayers(VIEW_LAYERS[view]), []);
+  const toggleLayer = useCallback((key: LayerKey) => setLayers((prev) => ({ ...prev, [key]: !prev[key] })), []);
+
+  // A tile in the status row opens the matching view and shows its top item.
+  const pickFromStatus = useCallback(
+    (view: ViewKey, top: MapItem | null) => {
+      applyView(view);
+      if (top) {
+        setSelectedId(top.id);
+        if (top.latitude != null && top.longitude != null) flyTo(top.longitude, top.latitude);
+      }
+    },
+    [applyView, flyTo],
+  );
+
+  // The transit tile opens the ÖV view with the departure board at the hotel.
+  const pickTransit = useCallback(() => {
+    applyView('transit');
+    setSelectedId(TRANSIT_HUB_ID);
+    if (data) flyTo(data.hotel.longitude, data.hotel.latitude, 14);
+  }, [applyView, flyTo, data]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // On large screens the detail card takes the place of the layer panel, as in other map apps.
+  const cardOnLeft = isLarge && selected != null;
+  const padding: MapPadding = useMemo(
+    () => ({ top: 72, right: 0, bottom: 0, left: cardOnLeft ? 376 : isLarge && layersOpen ? 284 : 0 }),
+    [isLarge, layersOpen, cardOnLeft],
+  );
+
+  const updated = dataUpdatedAt ? formatClock(new Date(dataUpdatedAt).toISOString(), locale) : null;
+  const description = updated ? t('updated', { time: updated }) : t('loading');
+
+  let body: React.ReactNode;
   if (isLoading && !data) {
-    return (
-      <div className="flex h-[calc(100dvh-8rem)] items-center justify-center">
-        <p className={clsx('text-sm', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>Monitor Map wird geladen…</p>
+    body = (
+      <div className="flex flex-1 items-center justify-center">
+        <p className={clsx('text-sm', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>{t('loading')}</p>
       </div>
     );
-  }
-
-  if (error || !data) {
-    return (
+  } else if (error || !data || !visible || !summary) {
+    body = (
       <div className="p-6">
-        <p className={clsx('text-sm', dark ? 'text-red-400' : 'text-red-600')}>
-          Monitor Map konnte nicht geladen werden.{error instanceof Error ? ` ${error.message}` : ''}
+        <p className={clsx('text-sm', dark ? 'text-red-300' : 'text-red-600')}>
+          {t('loadError')}
+          {error instanceof Error ? ` ${error.message}` : ''}
         </p>
       </div>
     );
-  }
+  } else {
+    body = (
+      <div className={clsx('relative flex min-h-0 flex-1', dark ? 'bg-[#121a26]' : 'bg-surface-muted')}>
+        <div className="relative min-w-0 flex-1">
+          <MonitorMapCanvas
+            tone={tone}
+            markers={markers}
+            aircraft={aircraft}
+            transitHub={transitHub}
+            hotel={data.hotel}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            focus={focus}
+            padding={padding}
+          />
 
-  const counts = {
-    news: filteredNews.filter((n) => n.latitude != null).length,
-    police: filteredPolice.filter((p) => p.latitude != null).length,
-    aviation: data.aviation.length,
-  };
+          <StatusStrip
+            dark={dark}
+            summary={summary}
+            showEvents={canSeeEvents}
+            onPickSafety={(top) => pickFromStatus('safety', top)}
+            onPickEvents={(top) => pickFromStatus('events', top)}
+            onPickTransit={pickTransit}
+            className="absolute left-3 right-3 top-3"
+          />
 
-  const dangerOnlyToggle = (
-    <label className={clsx('inline-flex cursor-pointer items-center gap-2 text-sm', dark && 'text-sidebar-muted')}>
-      <input
-        type="checkbox"
-        checked={dangerOnly}
-        onChange={(e) => setDangerOnly(e.target.checked)}
-        className={dark ? 'rounded border-sidebar-border' : 'rounded border-border'}
-      />
-      <span>Nur Gefahren</span>
-    </label>
-  );
+          {!cardOnLeft && (
+            <LayerPanel
+              dark={dark}
+              open={layersOpen}
+              onOpenChange={setLayersOpen}
+              view={viewOf(effectiveLayers)}
+              onView={applyView}
+              range={range}
+              onRange={setRange}
+              layers={effectiveLayers}
+              available={available}
+              onToggle={toggleLayer}
+              dangerOnly={dangerOnly}
+              onDangerOnly={setDangerOnly}
+              counts={counts}
+              onHotel={() => flyTo(data.hotel.longitude, data.hotel.latitude, 14)}
+              className="absolute left-3 top-[84px] max-h-[calc(100%-96px)] overflow-y-auto"
+            />
+          )}
 
-  const mapAndSidebar = (
-    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <div className="min-h-[280px] flex-1 lg:min-h-0">
-        <BernMap
-          snapshot={data}
-          layers={layers}
-          filteredNews={filteredNews}
-          filteredPolice={filteredPolice}
-          onSelectItem={(sel) => setSelectedId(sel.id)}
+          {selected && (
+            <DetailCard
+              dark={dark}
+              item={selected}
+              now={now}
+              onClose={() => setSelectedId(null)}
+              className="absolute inset-x-2 bottom-2 z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[84px] lg:max-h-[calc(100%-96px)]"
+            />
+          )}
+
+          {!listOpen && !selected && (
+            <button
+              type="button"
+              onClick={() => setListOpen(true)}
+              className={clsx(
+                'absolute bottom-3 left-3 flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium lg:hidden',
+                dark
+                  ? 'border-sidebar-border/70 bg-[#1A2332]/95 text-slate-100'
+                  : 'border-border bg-white text-ink shadow-card',
+              )}
+            >
+              {t('controls.list')}
+              <span className={dark ? 'text-sidebar-muted' : 'text-ink-muted'}>
+                {visible.reports.length + visible.events.length + transitList.length + helicopters.length}
+              </span>
+            </button>
+          )}
+        </div>
+
+        <FeedPanel
+          dark={dark}
+          reports={visible.reports}
+          events={visible.events}
+          transit={transitList}
+          helicopters={helicopters}
+          selectedId={selectedId}
+          onPick={pick}
+          onClose={() => setListOpen(false)}
+          now={now}
+          className={clsx(
+            'z-[3] lg:static lg:flex lg:h-auto lg:w-80 lg:rounded-none lg:border-0 lg:border-l xl:w-96',
+            dark ? 'lg:border-sidebar-border/60' : 'lg:border-border',
+            listOpen
+              ? clsx(
+                  'absolute inset-x-0 bottom-0 flex h-[60%] rounded-t-card border-t',
+                  dark ? 'border-sidebar-border/70' : 'border-border',
+                )
+              : 'hidden',
+          )}
         />
       </div>
-      <aside
-        className={clsx(
-          'flex max-h-64 w-full shrink-0 flex-col lg:max-h-none lg:w-80',
-          dark
-            ? 'border-t border-sidebar-border/60 bg-[#1A2332] lg:border-l lg:border-t-0'
-            : 'border-t border-border bg-surface lg:border-l lg:border-t-0',
-        )}
-      >
-        <div className={clsx('border-b px-3 py-2', dark ? 'border-sidebar-border/60' : 'border-border')}>
-          <p className={clsx('text-xs font-semibold uppercase tracking-wide', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-            Ereignisse
-          </p>
-        </div>
-        <ul className="flex-1 overflow-y-auto">
-          {sidebarItems.length === 0 && (
-            <li className={clsx('px-3 py-4 text-sm', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-              {dangerOnly
-                ? 'Keine Gefahrenmeldungen für die gewählten Layer.'
-                : 'Keine Einträge für die gewählten Layer.'}
-            </li>
-          )}
-          {sidebarItems.map((entry) => {
-            if (entry.type === 'aviation') {
-              const ac = entry.item;
-              const id = ac.icao24;
-              const selected = selectedId === id;
-              return (
-                <li
-                  key={id}
-                  className={clsx(
-                    'border-b px-3 py-2 text-sm',
-                    dark
-                      ? clsx('border-sidebar-border/40', selected && 'bg-white/5', 'text-white')
-                      : clsx('border-border', selected && 'bg-surface-muted'),
-                  )}
-                >
-                  <p className="font-medium">{ac.callsign ?? ac.icao24}</p>
-                  <p className={clsx('text-xs', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-                    {ac.kind === 'helicopter' ? 'Helikopter' : 'Flugzeug'} · live
-                  </p>
-                </li>
-              );
-            }
-            const item = entry.item;
-            const id = item.id;
-            const hasGeo = item.latitude != null;
-            const dangerTypes =
-              entry.type === 'news' ? (entry.item.aiAnalysis?.dangerTypes ?? []) : [];
-            const selected = selectedId === id;
-            return (
-              <li
-                key={id}
-                className={clsx(
-                  'border-b px-3 py-2 text-sm',
-                  dark
-                    ? clsx('border-sidebar-border/40', selected && 'bg-white/5', 'text-white')
-                    : clsx('border-border', selected && 'bg-surface-muted'),
-                )}
-              >
-                <p className="line-clamp-2 font-medium">{item.title}</p>
-                <p className={clsx('text-xs', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-                  {entry.type === 'news' ? 'Nachricht' : 'Polizei'} · {formatTime(item.publishedAt)}
-                  {!hasGeo && ' · ohne Kartenposition'}
-                </p>
-                {entry.type === 'news' && <DangerBadges dangerTypes={dangerTypes} dark={dark} />}
-                {'aiAnalysis' in item && item.aiAnalysis?.summaryDe && (
-                  <p className={clsx('mt-1 line-clamp-2 text-xs', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-                    {item.aiAnalysis.summaryDe}
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </aside>
-    </div>
-  );
+    );
+  }
 
   if (dark) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <AppPageChrome
-          title="Monitor Map · Bern"
-          description={`Live: Nachrichten, Polizei, Luftfahrt · Aktualisiert ${
-            dataUpdatedAt ? formatTime(new Date(dataUpdatedAt).toISOString()) : '–'
-          }`}
+          title={t('title')}
+          description={description}
           actions={<AppChromeTools onEnterMobile={onEnterMobile} />}
-          toolbar={
-            <div className="flex flex-wrap items-center gap-3">
-              {dangerOnlyToggle}
-              <LayerControls dark layers={layers} onToggle={toggleLayer} counts={counts} />
-            </div>
-          }
         />
-        <AppPageBody className="flex flex-col overflow-hidden">{mapAndSidebar}</AppPageBody>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{body}</div>
       </div>
     );
   }
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] flex-col md:h-[calc(100dvh-4rem)]">
-      <div className="shrink-0 space-y-3 border-b border-border bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 className="text-lg font-semibold text-ink">Monitor Map · Bern</h1>
-            <p className="text-xs text-ink-muted">
-              Live: Nachrichten, Polizei, Luftfahrt · Aktualisiert{' '}
-              {dataUpdatedAt ? formatTime(new Date(dataUpdatedAt).toISOString()) : '–'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {dangerOnlyToggle}
-            <LayerControls layers={layers} onToggle={toggleLayer} counts={counts} />
-          </div>
-        </div>
+      <div className="shrink-0 border-b border-border bg-surface px-4 py-3">
+        <h1 className="text-lg font-semibold text-ink">{t('title')}</h1>
+        <p className="text-xs text-ink-muted">{description}</p>
       </div>
-
-      {mapAndSidebar}
+      {body}
     </div>
   );
 }

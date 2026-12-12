@@ -2019,5 +2019,129 @@
       "events": "Bu günün etkinlikleri",
       "noEvents": "Bu gün etkinlik yok."
     }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Canlı · {time} itibarıyla",
+    "loading": "Monitor Map yükleniyor…",
+    "loadError": "Monitor Map yüklenemedi.",
+    "status": {
+      "safety": "Güvenlik · 24 sa",
+      "safetyCount": "{count, plural, other {# bildirim}}",
+      "safetyNone": "Bildirim yok",
+      "eventsToday": "Bugünkü etkinlikler",
+      "eventsNone": "Büyük etkinlik yok",
+      "eventsMore": "+{count} daha",
+      "eventVisitors": "yaklaşık {count, number} ziyaretçi",
+      "aviation": "Hava sahası",
+      "aviationValue": "{planes, plural, other {# uçak}} · {helicopters, plural, other {# helikopter}}",
+      "transit": "Otel çevresinde toplu taşıma",
+      "transitOk": "Hepsi zamanında",
+      "transitDelays": "{count, plural, one {# gecikme} other {# gecikme}}",
+      "transitCancelled": "{count, plural, one {# iptal} other {# iptal}}",
+      "transitDisruptions": "{count, plural, one {Bern çevresinde # aksaklık} other {Bern çevresinde # aksaklık}}",
+      "transitNoData": "Sefer bilgisi yok"
+    },
+    "views": {
+      "label": "Görünüm",
+      "all": "Durum",
+      "safety": "Güvenlik",
+      "events": "Etkinlikler",
+      "transit": "Toplu taşıma"
+    },
+    "range": {
+      "label": "Dönem",
+      "today": "Bugün",
+      "days3": "3 gün",
+      "days7": "7 gün"
+    },
+    "layers": {
+      "label": "Katmanlar",
+      "open": "Katmanlar",
+      "close": "Katmanları daralt",
+      "police": "Polis",
+      "news": "Haberler",
+      "events": "Etkinlikler ve fuarlar",
+      "aviation": "Havacılık",
+      "dangerOnly": "Yalnızca tehlikeler",
+      "transit": "Toplu taşıma ve aksaklıklar"
+    },
+    "feed": {
+      "title": "Şimdi",
+      "reports": "Bildirimler",
+      "events": "Etkinlikler",
+      "helicopters": "Helikopterler",
+      "empty": "Bu seçim için kayıt yok.",
+      "noPosition": "konum yok",
+      "live": "canlı",
+      "transit": "Toplu taşıma",
+      "since": "{time} itibarıyla"
+    },
+    "kind": {
+      "police": "Polis",
+      "news": "Haber",
+      "event": "Etkinlik",
+      "aircraft": "Uçak",
+      "helicopter": "Helikopter",
+      "transit": "Toplu taşıma",
+      "disruption": "Toplu taşıma aksaklığı"
+    },
+    "dangerType": {
+      "demo": "Gösteri",
+      "sperrung": "Yol kapama",
+      "unfall": "Kaza",
+      "brand": "Yangın",
+      "gewalt": "Şiddet",
+      "polizei": "Polis",
+      "konflikt": "Çatışma"
+    },
+    "when": {
+      "until": "{date} tarihine kadar"
+    },
+    "detail": {
+      "close": "Kapat",
+      "time": "Zaman",
+      "place": "Yer",
+      "size": "Büyüklük",
+      "visitors": "Ziyaretçi",
+      "visitorsValue": "yaklaşık {count}",
+      "distance": "Otele uzaklık",
+      "km": "{km} km",
+      "altitude": "İrtifa",
+      "metres": "{m} m",
+      "speed": "Hız",
+      "kmh": "{kmh} km/sa",
+      "origin": "Menşe",
+      "openArticle": "Haberi aç",
+      "openReport": "Bildirimi aç",
+      "openSource": "Kaynağı aç",
+      "since": "Başlangıç",
+      "until": "Tahmini bitiş",
+      "lines": "Hatlar"
+    },
+    "controls": {
+      "hotel": "Otele git",
+      "list": "Liste"
+    },
+    "transit": {
+      "hubTitle": "Otel yakınındaki kalkışlar",
+      "tabs": {
+        "train": "Tren",
+        "tram": "Tramvay",
+        "bus": "Otobüs"
+      },
+      "platform": "Peron {platform}",
+      "cancelled": "iptal",
+      "occupancy": {
+        "1": "Az dolu",
+        "2": "Orta dolu",
+        "3": "Çok dolu"
+      },
+      "noDepartures": "Yakında kalkış yok.",
+      "stopError": "Sefer bilgisi şu an alınamıyor.",
+      "source": "Güncelleme {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Aksaklık bildirimleri henüz ayarlanmadı.",
+      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor."
+    }
   }
 }
