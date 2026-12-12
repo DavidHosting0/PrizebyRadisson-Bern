@@ -11,6 +11,9 @@ import {
 import type {
   ArrivalCheckBernTicketStatus,
   ArrivalCheckCategoryCount,
+  ArrivalCheckManualCaseResolved,
+  ArrivalCheckOpenManualCase,
+  ArrivalCheckOpenManualCasesResponse,
   ArrivalCheckPaymentStatus,
   ArrivalCheckRunDetail,
   ArrivalCheckRunItem,
@@ -47,6 +50,16 @@ import { BernTicketService } from '../bernticket/bernticket.service';
 import { BtApiError } from '../bernticket/bernticket.types';
 import { buildArrivalCheckDecision, FOLIO_3_MANUAL_REASON, type ArrivalCheckDecision } from './arrival-check-rules';
 import { planVccPayment } from './arrival-check-vcc';
+import {
+  OPEN_MANUAL_CASE_STATUSES,
+  addDaysToIsoDate,
+  isManualCaseResolved,
+  isOpenManualCaseStatus,
+  itemCheckedAt,
+  openManualCaseBusinessDate,
+  openManualCaseMinArrivalDate,
+  pickOpenManualCases,
+} from './arrival-check-open-manual';
 import {
   crossCheckFolioAmount,
   folioBundleReservationId,
@@ -730,6 +743,161 @@ export class ArrivalCheckService implements OnModuleInit {
       reservationId,
       moves,
     });
+  }
+
+  /**
+   * Open manual cases for the start page: reservations whose latest check ended
+   * NEEDS_MANUAL or FAILED and that nobody marked as done, from any run (also
+   * automatic ones). Rules: arrival-check-open-manual.ts.
+   */
+  async listOpenManualCases(hotelId?: string): Promise<ArrivalCheckOpenManualCasesResponse> {
+    const hid = this.defaultHotelId(hotelId);
+    const latestSync = await this.prisma.reservationSyncRun.findFirst({
+      where: { status: 'ok' },
+      orderBy: { startedAt: 'desc' },
+      select: { overview: true },
+    });
+    const businessDate = openManualCaseBusinessDate(latestSync?.overview);
+    const minArrivalDate = openManualCaseMinArrivalDate(businessDate);
+    // A reservation is only checked while it is on the arrivals list, so a case
+    // for an arrival inside the window cannot have ended much before it.
+    const since = new Date(`${addDaysToIsoDate(minArrivalDate, -1)}T00:00:00.000Z`);
+
+    const recent = await this.prisma.arrivalCheckRunItem.findMany({
+      where: {
+        hotelId: hid,
+        status: { in: [...OPEN_MANUAL_CASE_STATUSES] },
+        OR: [
+          { finishedAt: { gte: since } },
+          { finishedAt: null, run: { startedAt: { gte: since } } },
+        ],
+      },
+      distinct: ['reservationId'],
+      select: { reservationId: true },
+    });
+    const reservationIds = recent.map((r) => r.reservationId);
+    if (reservationIds.length === 0) return { businessDate, items: [] };
+
+    const [rows, snapshots] = await Promise.all([
+      this.prisma.arrivalCheckRunItem.findMany({
+        where: { hotelId: hid, reservationId: { in: reservationIds } },
+        select: {
+          id: true,
+          runId: true,
+          reservationId: true,
+          status: true,
+          startedAt: true,
+          finishedAt: true,
+          manualReason: true,
+          paymentStatus: true,
+          paymentError: true,
+          error: true,
+          alreadyCompletedAt: true,
+          manualResolvedAt: true,
+          run: { select: { startedAt: true } },
+        },
+      }),
+      this.prisma.reservationSnapshot.findMany({
+        where: { hotelId: hid, reservationId: { in: reservationIds } },
+        select: {
+          reservationId: true,
+          roomId: true,
+          arrivalDate: true,
+          sensitiveEnc: true,
+          arrivalCheckCompletedAt: true,
+        },
+      }),
+    ]);
+
+    const snapshotById = new Map(snapshots.map((s) => [s.reservationId, s]));
+    const picked = pickOpenManualCases({
+      items: rows.map((row) => ({ ...row, checkedAt: itemCheckedAt(row) })),
+      reservations: new Map(
+        snapshots.map((s) => [
+          s.reservationId,
+          {
+            arrivalDate: formatHotelDateOnly(s.arrivalDate),
+            arrivalCheckCompletedAt: s.arrivalCheckCompletedAt,
+          },
+        ]),
+      ),
+      minArrivalDate,
+    });
+
+    const items: ArrivalCheckOpenManualCase[] = picked.map((item) => {
+      const snap = snapshotById.get(item.reservationId);
+      const sensitive = snap ? decryptSensitivePayload(this.cipher, snap.sensitiveEnc) : null;
+      return {
+        id: item.id,
+        runId: item.runId,
+        reservationId: item.reservationId,
+        status: item.status === 'FAILED' ? 'FAILED' : 'NEEDS_MANUAL',
+        mainGuestName: sensitive?.mainGuestName ?? null,
+        roomId: snap?.roomId ?? null,
+        arrivalDate: snap ? formatHotelDateOnly(snap.arrivalDate) : '',
+        manualReason: item.manualReason ?? null,
+        paymentStatus: (item.paymentStatus as ArrivalCheckPaymentStatus | null) ?? null,
+        paymentError: item.paymentError ?? null,
+        error: item.error ?? null,
+        checkedAt: item.checkedAt.toISOString(),
+      };
+    });
+    return { businessDate, items };
+  }
+
+  /**
+   * "Erledigt" on the start page: the case was handled by hand in EMMA and is
+   * hidden for everyone. Clicking an already resolved case again changes nothing.
+   */
+  async resolveManualCase(itemId: string, user: User): Promise<ArrivalCheckManualCaseResolved> {
+    const item = await this.prisma.arrivalCheckRunItem.findUnique({
+      where: { id: itemId },
+      select: {
+        id: true,
+        reservationId: true,
+        status: true,
+        startedAt: true,
+        finishedAt: true,
+        manualResolvedAt: true,
+        run: { select: { startedAt: true } },
+      },
+    });
+    if (!item) throw new NotFoundException('Manueller Fall nicht gefunden.');
+    if (!isOpenManualCaseStatus(item.status)) {
+      throw new BadRequestException(
+        'Nur Reservierungen, die manuell bearbeitet werden müssen, können als erledigt markiert werden.',
+      );
+    }
+    if (
+      item.manualResolvedAt &&
+      isManualCaseResolved({ manualResolvedAt: item.manualResolvedAt, checkedAt: itemCheckedAt(item) })
+    ) {
+      return {
+        id: item.id,
+        reservationId: item.reservationId,
+        resolvedAt: item.manualResolvedAt.toISOString(),
+      };
+    }
+
+    const resolvedAt = new Date();
+    // Only if the outcome is still the one the user saw (not checked again meanwhile).
+    const res = await this.prisma.arrivalCheckRunItem.updateMany({
+      where: {
+        id: item.id,
+        status: { in: [...OPEN_MANUAL_CASE_STATUSES] },
+        finishedAt: item.finishedAt,
+      },
+      data: { manualResolvedAt: resolvedAt, manualResolvedByUserId: user.id },
+    });
+    if (res.count === 0) {
+      throw new ConflictException(
+        'Die Reservierung wurde inzwischen erneut geprüft. Bitte die Liste neu laden.',
+      );
+    }
+    this.log.log(
+      `[ArrivalCheck] manual case ${item.reservationId} (item ${item.id}) marked done by user ${user.id}`,
+    );
+    return { id: item.id, reservationId: item.reservationId, resolvedAt: resolvedAt.toISOString() };
   }
 
   private async processRunItem(hotelId: string, itemId: string): Promise<void> {

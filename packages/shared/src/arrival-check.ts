@@ -200,3 +200,40 @@ export type CreateArrivalCheckRunBody = {
   /** Re-run even if an earlier arrival check marked these reservations as completed. */
   forceRerun?: boolean;
 };
+
+/**
+ * Open manual case on the Arrival Check start page: a reservation whose latest
+ * check ended NEEDS_MANUAL or FAILED and that nobody has marked as done yet.
+ */
+export type ArrivalCheckOpenManualCase = {
+  /** Run item id (used to mark the case as done). */
+  id: string;
+  runId: string;
+  reservationId: string;
+  status: Extract<ArrivalCheckItemStatus, 'NEEDS_MANUAL' | 'FAILED'>;
+  mainGuestName: string | null;
+  roomId: string | null;
+  /** YYYY-MM-DD ('' when the reservation is no longer stored). */
+  arrivalDate: string;
+  manualReason: string | null;
+  paymentStatus: ArrivalCheckPaymentStatus | null;
+  paymentError: string | null;
+  error: string | null;
+  /** ISO timestamp when the check ended on this case. */
+  checkedAt: string;
+};
+
+/** GET /arrival-check/manual-cases */
+export type ArrivalCheckOpenManualCasesResponse = {
+  /** EMMA business date (YYYY-MM-DD) the list is based on. */
+  businessDate: string;
+  /** Newest first. */
+  items: ArrivalCheckOpenManualCase[];
+};
+
+/** POST /arrival-check/manual-cases/:id/resolve */
+export type ArrivalCheckManualCaseResolved = {
+  id: string;
+  reservationId: string;
+  resolvedAt: string;
+};
