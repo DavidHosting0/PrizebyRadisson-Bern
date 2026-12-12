@@ -47,6 +47,7 @@ import {
   prepareUploadImage,
   type CreateKind,
 } from '@/components/team-chat/ChatCreate';
+import { AnnouncementBanner } from '@/components/team-chat/Announcements';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 const MORE_EMOJIS = [
@@ -1005,6 +1006,7 @@ export function TeamChatBoard() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-sidebar">
+      <AnnouncementBanner />
       {chatReady && (
         <OpenStrip requests={openRequests} damages={openDamages} ui={ui} onJump={jumpToFeedItem} />
       )}

@@ -22,6 +22,9 @@ import {
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { MentionText } from '@/components/team-chat/MentionText';
 import { MentionComposer } from '@/components/team-chat/MentionComposer';
+import { AnnouncementBanner } from '@/components/team-chat/announcements/AnnouncementBanner';
+import { AnnouncementComposerModal } from '@/components/team-chat/announcements/AnnouncementComposerModal';
+import { IconMegaphone } from '@/components/team-chat/announcements/AnnouncementParts';
 import {
   ChatAuthorLine,
   DamageFeedCard,
@@ -418,6 +421,7 @@ export function TeamChatView({
   const damageLabel = useDamageTypeLabel();
   const canCreateRequest = usePermission('SERVICE_REQUEST_CREATE');
   const canCreateDamage = usePermission('DAMAGE_REPORT_CREATE');
+  const canAnnounce = user?.role === 'ADMIN';
   const canPost = usePermission('TEAM_CHAT_POST');
   const canDelete = usePermission('TEAM_CHAT_DELETE');
   const canReadDamage = usePermission('DAMAGE_REPORT_READ');
@@ -446,6 +450,7 @@ export function TeamChatView({
   const [profileOpen, setProfileOpen] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
   const [composerMenuOpen, setComposerMenuOpen] = useState(false);
+  const [announceOpen, setAnnounceOpen] = useState(false);
   const composerMenuRef = useRef<HTMLDivElement>(null);
   const composerBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerFormRef = useRef<HTMLFormElement>(null);
@@ -1190,6 +1195,7 @@ export function TeamChatView({
         className,
       )}
     >
+      <AnnouncementBanner tablet={tablet} />
       {chatReady && (
         <OpenItemsStrip
           requests={openRequests}
@@ -1830,6 +1836,20 @@ export function TeamChatView({
                         {tChat('newMaintenanceReport')}
                       </button>
                     )}
+                    {canAnnounce && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={composerMenuItemClass}
+                        onClick={() => {
+                          setComposerMenuOpen(false);
+                          setAnnounceOpen(true);
+                        }}
+                      >
+                        <IconMegaphone size={20} className="shrink-0 text-[#FDA4AF]" />
+                        {tChat('announcement.newTitle')}
+                      </button>
+                    )}
                     <div className="my-1 border-t border-sidebar-border/70" />
                     <button
                       type="button"
@@ -1887,6 +1907,23 @@ export function TeamChatView({
                   onMouseDown={(e) => e.preventDefault()}
                 >
                   <ComposerIconPen size={tablet ? 22 : 18} />
+                </button>
+              )}
+
+              {canAnnounce && (
+                <button
+                  type="button"
+                  onClick={() => setAnnounceOpen(true)}
+                  className={clsx(
+                    composerToolClass,
+                    tablet ? 'h-12 w-12' : 'h-11 w-11',
+                    'hover:text-rose-200',
+                  )}
+                  aria-label={tChat('announcement.newTitle')}
+                  title={tChat('announcement.newTitle')}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <IconMegaphone size={tablet ? 22 : 18} />
                 </button>
               )}
 
@@ -1974,6 +2011,9 @@ export function TeamChatView({
       )}
 
       {canCreateRequest && <NewRequestModal open={newReqOpen} onClose={() => setNewReqOpen(false)} />}
+      {canAnnounce && (
+        <AnnouncementComposerModal open={announceOpen} onClose={() => setAnnounceOpen(false)} />
+      )}
       {canCreateDamage && (
         <DamageReportModal open={newDmgOpen} onClose={() => setNewDmgOpen(false)} pickRoom />
       )}
