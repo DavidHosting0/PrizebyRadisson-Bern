@@ -62,7 +62,7 @@
     "complaints": "Skargi",
     "loans": "Wypożyczenia",
     "schichtplan": "Grafik",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Tablica przypisań",
     "openTasks": "Otwarte zadania",
@@ -82,8 +82,72 @@
       "frontOffice": "Recepcja",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Start",
+      "guests": "Goście",
+      "arrivalCheck": "Kontrola przyjazdu",
+      "bernticket": "BernTicket",
+      "service": "Serwis",
+      "rooms": "Pokoje",
+      "inbox": "Skrzynka",
+      "shift": "Zmiana",
+      "reviews": "Opinie",
+      "backup": "Kopia"
+    },
+    "areaDescriptions": {
+      "start": "Przegląd dnia i Berno na żywo",
+      "guests": "Przyjazdy, pobyty i rezerwacje",
+      "arrivalCheck": "Sprawdzanie rezerwacji przed przyjazdem",
+      "bernticket": "Bilety gości i import",
+      "service": "Życzenia i sprawy gości",
+      "rooms": "Stan, plan piętra i szkody",
+      "inbox": "Czat zespołu i e-maile gości",
+      "shift": "Przekazanie, zadania i grafik",
+      "reviews": "Co piszą o nas goście",
+      "backup": "Zapas na wypadek awarii EMMA"
+    },
+    "supervisorAreas": {
+      "start": "Start",
+      "board": "Tablica",
+      "cleaning": "Sprzątanie",
+      "rooms": "Pokoje",
+      "service": "Serwis",
+      "team": "Zespół",
+      "setup": "Standardy"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Przegląd dnia i Berno na żywo",
+      "board": "Przydzielanie pokoi sprzątającym",
+      "cleaning": "Otwarte pokoje i dzisiejsze wyjazdy",
+      "rooms": "Stan, plan piętra i szkody",
+      "service": "Zgłoszenia, czat zespołu i rzeczy znalezione",
+      "team": "Grafik i wydajność",
+      "setup": "Listy kontrolne i częstotliwość sprzątania"
+    },
+    "house": {
+      "title": "Hotel dziś",
+      "dirty": "Brudne",
+      "inProgress": "W trakcie",
+      "toInspect": "Kontrola",
+      "roomsDone": "Gotowe: {done} z {total}",
+      "summary": "Brudne: {dirty} · W trakcie: {inProgress} · Do kontroli: {toInspect}"
+    },
+    "reviewAnalyzerOverview": "Przegląd",
+    "desk": {
+      "arrivals": "Przyjazdy",
+      "departures": "Wyjazdy",
+      "inHouse": "W hotelu",
+      "MORNING": "Zmiana poranna",
+      "LATE": "Zmiana popołudniowa",
+      "NIGHT": "Zmiana nocna"
+    },
+    "counts": {
+      "urgent": "{count} pilne",
+      "open": "{count} otwarte",
+      "unassigned": "Nieprzydzielone: {count}"
+    },
     "teamChat": "Czat zespołu",
-    "puzzleTickets": "Zgłoszenia Puzzle",
+    "puzzleTickets": "Zgłoszenia Puzzel",
     "collapse": "Zwiń",
     "expandSidebar": "Rozwiń pasek boczny",
     "collapseSidebar": "Zwiń pasek boczny",

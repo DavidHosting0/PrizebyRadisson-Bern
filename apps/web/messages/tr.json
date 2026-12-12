@@ -62,7 +62,7 @@
     "complaints": "Şikayetler",
     "loans": "Ödünç eşyalar",
     "schichtplan": "Vardiya çizelgesi",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
@@ -82,8 +82,72 @@
       "frontOffice": "Ön büro",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Başlangıç",
+      "guests": "Misafirler",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
+      "service": "Servis",
+      "rooms": "Odalar",
+      "inbox": "Gelen",
+      "shift": "Vardiya",
+      "reviews": "Yorumlar",
+      "backup": "Yedek"
+    },
+    "areaDescriptions": {
+      "start": "Günün özeti ve canlı Bern",
+      "guests": "Varışlar, konaklamalar ve rezervasyonlar",
+      "arrivalCheck": "Rezervasyonları varıştan önce kontrol et",
+      "bernticket": "Misafir biletleri ve içe aktarma",
+      "service": "Misafir istekleri ve şikâyetleri",
+      "rooms": "Durum, kat planı ve hasarlar",
+      "inbox": "Ekip sohbeti ve misafir e-postaları",
+      "shift": "Devir, görevler ve vardiya planı",
+      "reviews": "Misafirlerin bizim hakkımızda yazdıkları",
+      "backup": "EMMA çalışmazsa yedek"
+    },
+    "supervisorAreas": {
+      "start": "Başlangıç",
+      "board": "Pano",
+      "cleaning": "Temizlik",
+      "rooms": "Odalar",
+      "service": "Servis",
+      "team": "Ekip",
+      "setup": "Kurallar"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Günün özeti ve canlı Bern",
+      "board": "Odaları temizlik personeline ata",
+      "cleaning": "Açık odalar ve bugünkü ayrılışlar",
+      "rooms": "Durum, kat planı ve hasarlar",
+      "service": "Talepler, ekip sohbeti ve kayıp eşya",
+      "team": "Vardiya planı ve performans",
+      "setup": "Kontrol listeleri ve temizlik aralıkları"
+    },
+    "house": {
+      "title": "Bugün otel",
+      "dirty": "Kirli",
+      "inProgress": "Devam eden",
+      "toInspect": "Kontrol",
+      "roomsDone": "Hazır: {done} / {total}",
+      "summary": "Kirli: {dirty} · Devam eden: {inProgress} · Kontrol bekleyen: {toInspect}"
+    },
+    "reviewAnalyzerOverview": "Genel bakış",
+    "desk": {
+      "arrivals": "Varışlar",
+      "departures": "Ayrılışlar",
+      "inHouse": "Otelde",
+      "MORNING": "Sabah vardiyası",
+      "LATE": "Geç vardiya",
+      "NIGHT": "Gece vardiyası"
+    },
+    "counts": {
+      "urgent": "{count} acil",
+      "open": "{count} açık",
+      "unassigned": "Atanmamış: {count}"
+    },
     "teamChat": "Ekip sohbeti",
-    "puzzleTickets": "Puzzle biletleri",
+    "puzzleTickets": "Puzzel biletleri",
     "collapse": "Daralt",
     "expandSidebar": "Kenar çubuğunu genişlet",
     "collapseSidebar": "Kenar çubuğunu daralt",

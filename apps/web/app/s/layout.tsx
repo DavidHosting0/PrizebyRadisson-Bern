@@ -14,14 +14,11 @@ import {
   hasPermission,
   SUPERVISOR_NAV,
 } from '@/lib/permission-routes';
-import { SUPERVISOR_NAV_GROUPS } from '@/lib/nav-groups';
-import { useSidebarGroups } from '@/lib/use-sidebar-groups';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/Button';
-import { AppSidebar } from '@/components/nav/AppSidebar';
+import { SupervisorSidebar } from '@/components/nav/SupervisorSidebar';
 import { APP_TOP_BAR_CLASS } from '@/components/nav/app-top-bar';
-import { SUPERVISOR_NAV_ICONS } from '@/components/nav/nav-icons';
 import { SupervisorMobileModeProvider, useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
 import { SupervisorMobileShell } from '@/components/supervisor/SupervisorMobileShell';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -32,6 +29,7 @@ import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigge
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
 import { SidebarSettingsButton } from '@/components/nav/SidebarSettingsButton';
 import { useRoomsRealtime } from '@/lib/hooks/useRoomsRealtime';
+import { useNavCounts } from '@/lib/hooks/useNavCounts';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
 
 /** Mobile supervisor routes live under `/s/m/` — not `/s/monitor-map` etc. */
@@ -55,8 +53,8 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const t = useTranslations('common');
   const nav = filterNavByPermission(user, baseNav);
-  const sidebarGroups = useSidebarGroups(SUPERVISOR_NAV_GROUPS, nav, SUPERVISOR_NAV_ICONS);
   const { mobileUi, hydrated, enterMobile } = useSupervisorMobileMode();
+  const { data: navCounts } = useNavCounts(!!user && hydrated && !mobileUi);
   const [profileOpen, setProfileOpen] = useState(false);
   useRoomsRealtime();
 
@@ -141,17 +139,19 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
       )}
     >
       <NotificationsRuntime />
-      <AppSidebar
-        groups={sidebarGroups}
+      <SupervisorSidebar
+        nav={nav}
         path={path}
-        className="md:sticky md:top-0 md:h-dvh md:self-start"
-        header={<BrandLogo className="brightness-0 invert" />}
+        counts={navCounts}
+        canReadReservations={hasPermission(user, 'RESERVATIONS_READ')}
+        railTools={
+          <>
+            <NotificationBell variant="onDark" />
+            <SidebarSettingsButton onClick={() => setProfileOpen(true)} />
+          </>
+        }
         footer={
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <SidebarSettingsButton onClick={() => setProfileOpen(true)} />
-              <NotificationBell variant="onDark" />
-            </div>
+          <div className="space-y-2">
             <div>
               <p className="truncate text-sm font-medium text-white">
                 {formatUserWithTitlePrefix(user.name, user.titlePrefix)}

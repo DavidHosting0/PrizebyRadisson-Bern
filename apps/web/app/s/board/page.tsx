@@ -19,6 +19,7 @@ import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
 import { useToast } from '@/components/toast/ToastProvider';
 import { useTranslations } from 'next-intl';
+import { useNavCounts } from '@/lib/hooks/useNavCounts';
 
 type AssignmentRow = {
   id: string;
@@ -108,6 +109,10 @@ export default function SupervisorBoardPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const t = useTranslations('supervisor');
+  const tHouse = useTranslations('nav.house');
+  // Whole-house numbers, shared with the sidebar (the page list is hidden on the board).
+  const { data: navCounts } = useNavCounts(true);
+  const houseRooms = navCounts?.rooms ?? null;
   const today = hotelTodayIso();
   const { enterMobile } = useSupervisorMobileMode();
   const [floor, setFloor] = useState<string>('');
@@ -525,6 +530,15 @@ export default function SupervisorBoardPage() {
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col md:h-full">
       <AppPageChrome
         title="Room assignment"
+        description={
+          houseRooms
+            ? tHouse('summary', {
+                dirty: houseRooms.dirty,
+                inProgress: houseRooms.inProgress,
+                toInspect: houseRooms.toInspect,
+              })
+            : undefined
+        }
         status={
           <>
             {plan?.status === 'SAVED' && plan.savedAt && (

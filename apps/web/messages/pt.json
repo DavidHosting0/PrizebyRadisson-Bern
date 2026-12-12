@@ -62,7 +62,7 @@
     "complaints": "Reclamações",
     "loans": "Artigos emprestados",
     "schichtplan": "Horário",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Quadro de atribuições",
     "openTasks": "Tarefas abertas",
@@ -82,8 +82,72 @@
       "frontOffice": "Front office",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Início",
+      "guests": "Hóspedes",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
+      "service": "Serviço",
+      "rooms": "Quartos",
+      "inbox": "Caixa",
+      "shift": "Turno",
+      "reviews": "Avaliações",
+      "backup": "Backup"
+    },
+    "areaDescriptions": {
+      "start": "Resumo do dia e Berna ao vivo",
+      "guests": "Chegadas, estadias e reservas",
+      "arrivalCheck": "Verificar reservas antes da chegada",
+      "bernticket": "Bilhetes de hóspedes e importação",
+      "service": "Pedidos e queixas dos hóspedes",
+      "rooms": "Estado, planta e danos",
+      "inbox": "Chat da equipa e e-mails dos hóspedes",
+      "shift": "Passagem de turno, tarefas e escala",
+      "reviews": "O que os hóspedes escrevem",
+      "backup": "Alternativa quando o EMMA falha"
+    },
+    "supervisorAreas": {
+      "start": "Início",
+      "board": "Quadro",
+      "cleaning": "Limpeza",
+      "rooms": "Quartos",
+      "service": "Serviço",
+      "team": "Equipa",
+      "setup": "Normas"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Resumo do dia e Berna ao vivo",
+      "board": "Atribuir quartos à equipa de limpeza",
+      "cleaning": "Quartos em aberto e partidas de hoje",
+      "rooms": "Estado, planta e danos",
+      "service": "Pedidos, chat da equipa e perdidos e achados",
+      "team": "Escala e desempenho",
+      "setup": "Listas de verificação e intervalos de limpeza"
+    },
+    "house": {
+      "title": "Hotel hoje",
+      "dirty": "Sujos",
+      "inProgress": "Em curso",
+      "toInspect": "Inspeção",
+      "roomsDone": "Prontos: {done} de {total}",
+      "summary": "Sujos: {dirty} · Em curso: {inProgress} · Para inspeção: {toInspect}"
+    },
+    "reviewAnalyzerOverview": "Visão geral",
+    "desk": {
+      "arrivals": "Chegadas",
+      "departures": "Partidas",
+      "inHouse": "No hotel",
+      "MORNING": "Turno da manhã",
+      "LATE": "Turno da tarde",
+      "NIGHT": "Turno da noite"
+    },
+    "counts": {
+      "urgent": "{count} urgentes",
+      "open": "{count} abertos",
+      "unassigned": "Por atribuir: {count}"
+    },
     "teamChat": "Chat da equipa",
-    "puzzleTickets": "Tickets Puzzle",
+    "puzzleTickets": "Tickets Puzzel",
     "collapse": "Recolher",
     "expandSidebar": "Expandir barra lateral",
     "collapseSidebar": "Recolher barra lateral",

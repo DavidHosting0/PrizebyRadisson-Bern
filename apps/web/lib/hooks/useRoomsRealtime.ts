@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { ROOMS_LIST_QUERY_KEY } from '@/lib/rooms-query';
 import { getSocket } from '@/lib/socket';
+import { NAV_COUNTS_QUERY_KEY } from '@/lib/hooks/useNavCounts';
 
 type RoomStatusPayload = {
   id: string;
@@ -36,6 +37,8 @@ export function useRoomsRealtime() {
     if (!socket) return undefined;
 
     const onRoom = (payload: unknown) => {
+      // Supervisor sidebar: house numbers and the board's "not assigned" count.
+      void qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
       const room = payload as Partial<RoomStatusPayload>;
       if (!room?.id || !room.derivedStatus) {
         void qc.invalidateQueries({ queryKey: ['rooms'] });
