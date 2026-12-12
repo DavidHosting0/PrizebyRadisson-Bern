@@ -139,6 +139,42 @@ enum ActivityLogCategory {
   OTHER
 }
 
+/// Simple areas admins filter by in the activity log.
+enum ActivityLogArea {
+  AUTH
+  ROOMS
+  GUESTS
+  TEAM
+  USERS
+  SETTINGS
+  INTEGRATIONS
+  SYSTEM
+}
+
+/// Drives what is shown by default and how long an entry is kept
+/// (technical 14 days, normal 3 months, important 12 months).
+enum ActivityLogImportance {
+  IMPORTANT
+  NORMAL
+  TECHNICAL
+}
+
+enum ActivityLogKind {
+  CHANGE
+  VIEW
+}
+
+enum ActivityLogSource {
+  USER
+  SYSTEM
+}
+
+enum UserSessionEndReason {
+  LOGOUT
+  EXPIRED
+  ENDED_BY_ADMIN
+}
+
 enum ReceptionHandoverShift {
   NIGHT
   MORNING
@@ -693,6 +729,7 @@ model User {
   updatedAt    DateTime        @updatedAt
 
   refreshTokens      RefreshToken[]
+  sessions           UserSession[]
   cleaningSessions   CleaningSession[] @relation("AssignedSessions")
   roomChecklistTasks RoomChecklistTask[]
   roomPhotos         RoomPhoto[]
@@ -799,14 +836,41 @@ model UserPermissionGrant {
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Login session this token belongs to; carried over on every refresh.
+  sessionId String?
+  session   UserSession? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   tokenHash String
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   @@index([userId])
+  @@index([sessionId])
+}
+
+/// One login on one device. Kept alive by token refreshes; lastSeenAt is
+/// updated at most once a minute while the app talks to the API.
+model UserSession {
+  id            String                @id @default(cuid())
+  userId        String
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime              @default(now())
+  lastSeenAt    DateTime              @default(now())
+  endedAt       DateTime?
+  endReason     UserSessionEndReason?
+  /// Admin who ended the session (endReason ENDED_BY_ADMIN).
+  endedByUserId String?
+  ipAddress     String?
+  userAgent     String?
+  /// Short device description, e.g. "iPhone · Safari".
+  device        String?
+  refreshTokens RefreshToken[]
+
+  @@index([userId, lastSeenAt(sort: Desc)])
+  @@index([lastSeenAt(sort: Desc)])
+  @@index([endedAt])
 }
 
 model RoomType {
@@ -2025,13 +2089,27 @@ model Guide {
 }
 
 model ActivityLog {
-  id           String              @id @default(cuid())
-  createdAt    DateTime            @default(now())
+  id           String                @id @default(cuid())
+  createdAt    DateTime              @default(now())
   action       String
+  /// Legacy short label; new rows store the same text as `summary`.
   label        String
-  category     ActivityLogCategory
+  /// Legacy fine-grained category (rows before 2026-12-12). New rows use `area`.
+  category     ActivityLogCategory?
+  area         ActivityLogArea?
+  importance   ActivityLogImportance @default(NORMAL)
+  kind         ActivityLogKind       @default(CHANGE)
+  source       ActivityLogSource     @default(USER)
+  /// Sentence without the person, e.g. "hat Zimmer 214 als sauber gemeldet".
+  summary      String?
+  /// Human name of what was touched, e.g. "Zimmer 214" or "Ticket #4711".
+  targetLabel  String?
+  /// Short device description, e.g. "iPhone · Safari".
+  device       String?
+  /// Login session (filled once sessions exist).
+  sessionId    String?
   actorUserId  String?
-  actor        User?               @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actor        User?                 @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
   actorEmail   String?
   actorName    String?
   method       String
@@ -2039,7 +2117,7 @@ model ActivityLog {
   resourceType String?
   resourceId   String?
   statusCode   Int?
-  success      Boolean             @default(true)
+  success      Boolean               @default(true)
   errorMessage String?
   metadata     Json?
   ipAddress    String?
@@ -2047,9 +2125,11 @@ model ActivityLog {
   durationMs   Int?
 
   @@index([createdAt(sort: Desc)])
-  @@index([actorUserId])
+  @@index([actorUserId, createdAt(sort: Desc)])
   @@index([action])
   @@index([category])
+  @@index([area, createdAt(sort: Desc)])
+  @@index([importance, createdAt])
   @@index([resourceType, resourceId])
 }
 
