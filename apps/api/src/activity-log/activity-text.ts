@@ -29,6 +29,8 @@ const FALLBACK_NOUN: Partial<Record<TargetType, string>> = {
   reservation: 'Reservierung',
   arrivalRun: 'Anreise-Check',
   emmaUpdateRun: 'EMMA-Update',
+  bernTicket: 'BernTicket',
+  bernTicketImport: 'Anreiseliste',
   reviewAlert: 'Hinweis',
   mirusUser: 'Mirus-Person',
   arrivalItem: 'Reservierung',

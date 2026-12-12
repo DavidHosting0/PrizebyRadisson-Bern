@@ -261,6 +261,20 @@ export class ActivityTargetResolver {
         const feed = await p.monitorMapFeedSource.findUnique({ where: { id }, select: { name: true } });
         return feed ? `„${feed.name}“` : undefined;
       }
+      case 'bernTicket': {
+        const row = await p.bernTicket.findUnique({ where: { id }, select: { guestName: true } });
+        return row ? `das BernTicket für ${truncate(row.guestName, 50)}` : undefined;
+      }
+      case 'bernTicketImport': {
+        const row = await p.bernTicketImport.findUnique({
+          where: { id },
+          select: { originalFileName: true, rowCount: true },
+        });
+        if (!row) return undefined;
+        return row.originalFileName
+          ? `die Anreiseliste „${truncate(row.originalFileName, 50)}“`
+          : `die Anreiseliste mit ${row.rowCount} Zeilen`;
+      }
       case 'reviewAlert': {
         const alert = await p.reviewAlert.findUnique({ where: { id }, select: { title: true } });
         return alert ? `den Hinweis „${truncate(alert.title, 50)}“` : undefined;
