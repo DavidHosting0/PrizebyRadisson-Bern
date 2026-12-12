@@ -62,7 +62,7 @@
     "complaints": "Skargi",
     "loans": "Wypożyczenia",
     "schichtplan": "Grafik",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "assignmentBoard": "Tablica przypisań",
     "openTasks": "Otwarte zadania",
@@ -82,8 +82,41 @@
       "frontOffice": "Recepcja",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Start",
+      "guests": "Goście",
+      "service": "Serwis",
+      "rooms": "Pokoje",
+      "inbox": "Skrzynka",
+      "shift": "Zmiana",
+      "reviews": "Opinie",
+      "backup": "Kopia"
+    },
+    "areaDescriptions": {
+      "start": "Przegląd dnia i Berno na żywo",
+      "guests": "Przyjazdy, pobyty i rezerwacje",
+      "service": "Życzenia i sprawy gości",
+      "rooms": "Stan, plan piętra i szkody",
+      "inbox": "Czat zespołu i e-maile gości",
+      "shift": "Przekazanie, zadania i grafik",
+      "reviews": "Co piszą o nas goście",
+      "backup": "Zapas na wypadek awarii EMMA"
+    },
+    "reviewAnalyzerOverview": "Przegląd",
+    "desk": {
+      "arrivals": "Przyjazdy",
+      "departures": "Wyjazdy",
+      "inHouse": "W hotelu",
+      "MORNING": "Zmiana poranna",
+      "LATE": "Zmiana popołudniowa",
+      "NIGHT": "Zmiana nocna"
+    },
+    "counts": {
+      "urgent": "{count} pilne",
+      "open": "{count} otwarte"
+    },
     "teamChat": "Czat zespołu",
-    "puzzleTickets": "Zgłoszenia Puzzle",
+    "puzzleTickets": "Zgłoszenia Puzzel",
     "collapse": "Zwiń",
     "expandSidebar": "Rozwiń pasek boczny",
     "collapseSidebar": "Zwiń pasek boczny",
