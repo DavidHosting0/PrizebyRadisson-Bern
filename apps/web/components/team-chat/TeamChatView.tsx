@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
 import { NewRequestModal } from '@/components/reception/NewRequestModal';
 import { DamageReportModal } from '@/components/housekeeper/DamageReportModal';
-import { PriorityBadge } from '@/components/PriorityBadge';
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
 import { useToast } from '@/components/toast/ToastProvider';
 import {
@@ -23,6 +22,21 @@ import {
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { MentionText } from '@/components/team-chat/MentionText';
 import { MentionComposer } from '@/components/team-chat/MentionComposer';
+import {
+  ChatAuthorLine,
+  DamageFeedCard,
+  FeedSlimLine,
+  OpenItemsStrip,
+  RequestFeedCard,
+  damageStatusLabel,
+  feedIndent,
+  isDamageOpen,
+  isRequestOpen,
+  requestStatusLabel,
+  type DamageStatus,
+  type DmgRow,
+  type ReqRow,
+} from '@/components/team-chat/FeedCards';
 import {
   MessageContextMenu,
   MessageMenuScrim,
@@ -213,7 +227,7 @@ function ChatMessageBody({
             <span
               className={clsx(
                 'min-w-0 flex-1 truncate text-right leading-none tracking-wide',
-                tablet ? 'text-[10px]' : 'text-[7px]',
+                tablet ? 'text-xs' : 'text-[11px]',
                 mine ? 'text-white/40' : 'text-sidebar-muted/65',
               )}
             >
@@ -251,27 +265,6 @@ function ChatMessageBody({
   );
 }
 
-type ReqRow = {
-  id: string;
-  createdAt: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
-
-type DmgRow = {
-  id: string;
-  reportedAt: string;
-  status: string;
-  damageType: string;
-  description: string;
-  photoUrl: string | null;
-  room: { roomNumber: string };
-  reportedBy: { name: string; titlePrefix: string };
-};
-
 type ReplyTarget = {
   id: string;
   body: string;
@@ -301,48 +294,6 @@ function formatClock(iso: string): string {
   } catch {
     return iso;
   }
-}
-
-type ChatT = ReturnType<typeof useTranslations<'chat'>>;
-
-function statusLine(r: ReqRow, t: ChatT): string {
-  const s = r.status;
-  if (s === 'OPEN' || s === 'CREATED') return t('requestStatus.open');
-  if (s === 'CLAIMED') {
-    return r.claimedBy
-      ? t('requestStatus.claimedBy', {
-          prefix: userTitlePrefixLabel(r.claimedBy.titlePrefix),
-          name: r.claimedBy.name,
-        })
-      : t('requestStatus.claimed');
-  }
-  if (s === 'IN_PROGRESS') {
-    return r.claimedBy
-      ? t('requestStatus.inProgressBy', {
-          prefix: userTitlePrefixLabel(r.claimedBy.titlePrefix),
-          name: r.claimedBy.name,
-        })
-      : t('requestStatus.inProgress');
-  }
-  if (s === 'RESOLVED') return t('requestStatus.done');
-  if (s === 'CANCELLED') return t('requestStatus.cancelled');
-  return s.replace(/_/g, ' ');
-}
-
-function damageStatusLine(d: DmgRow, t: ChatT): string {
-  const s = d.status;
-  if (s === 'REPORTED') return t('damageStatus.reported');
-  if (s === 'ACKNOWLEDGED') return t('damageStatus.acknowledged');
-  if (s === 'RESOLVED') return t('damageStatus.resolved');
-  return s.charAt(0) + s.slice(1).toLowerCase();
-}
-
-const DAMAGE_STATUSES = ['REPORTED', 'ACKNOWLEDGED', 'RESOLVED'] as const;
-
-function damageStatusOptionLabel(status: (typeof DAMAGE_STATUSES)[number], t: ChatT): string {
-  if (status === 'REPORTED') return t('damageStatus.reportedOption');
-  if (status === 'ACKNOWLEDGED') return t('damageStatus.acknowledgedOption');
-  return t('damageStatus.resolvedOption');
 }
 
 function truncateBody(s: string, max = 100) {
@@ -474,6 +425,10 @@ export function TeamChatView({
   const loadingOlderRef = useRef(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  /** Finished requests / damage reports opened again from their one-line form. */
+  const [expandedFeed, setExpandedFeed] = useState<Set<string>>(() => new Set());
+  /** Card briefly outlined after jumping to it from the open-items strip. */
+  const [flashKey, setFlashKey] = useState<string | null>(null);
 
   const { data: messages, isPending: loadingMsg } = useQuery({
     queryKey: ['team-chat-messages', locale],
@@ -586,6 +541,8 @@ export function TeamChatView({
 
   const groupTails = useMemo(() => computeIsGroupTail(timeline), [timeline]);
   const groupHeads = useMemo(() => computeIsGroupHead(timeline), [timeline]);
+  const openRequests = useMemo(() => requests.filter(isRequestOpen), [requests]);
+  const openDamages = useMemo(() => damages.filter(isDamageOpen), [damages]);
 
   useEffect(() => {
     if (!embedOperationsSocket) return;
@@ -955,6 +912,23 @@ export function TeamChatView({
   }
 
   const closeMenu = useCallback(() => setMenu(null), []);
+
+  const toggleFeed = useCallback((key: string) => {
+    setExpandedFeed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const jumpToFeedItem = useCallback((key: string) => {
+    const el = scrollContainerRef.current?.querySelector<HTMLElement>(`[data-feed-key="${key}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlashKey(key);
+    window.setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 1800);
+  }, []);
   const closeReactionInfo = useCallback(() => {
     if (reactionHoverTimer.current) {
       clearTimeout(reactionHoverTimer.current);
@@ -1156,6 +1130,14 @@ export function TeamChatView({
         className,
       )}
     >
+      {chatReady && (
+        <OpenItemsStrip
+          requests={openRequests}
+          damages={openDamages}
+          tablet={tablet}
+          onJump={jumpToFeedItem}
+        />
+      )}
       <div
         className={clsx(
           'relative flex h-0 min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain [overflow-anchor:none]',
@@ -1197,7 +1179,12 @@ export function TeamChatView({
                   key={item.key}
                   className="my-3 flex justify-center [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
                 >
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-sidebar-muted ring-1 ring-white/10">
+                  <span
+                    className={clsx(
+                      'rounded-full bg-white/[0.06] px-3 py-1 font-medium text-sidebar-muted',
+                      tablet ? 'text-sm' : 'text-[11px]',
+                    )}
+                  >
                     {item.label}
                   </span>
                 </li>
@@ -1206,62 +1193,94 @@ export function TeamChatView({
 
             if (item.kind === 'req') {
               const r = item.req;
-              const active = r.status !== 'RESOLVED' && r.status !== 'CANCELLED';
+              const active = isRequestOpen(r);
+              const flash = flashKey === item.key;
+              if (!active && !expandedFeed.has(item.key)) {
+                return (
+                  <li
+                    key={item.key}
+                    data-feed-key={item.key}
+                    className="mt-2 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
+                  >
+                    <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
+                      <div className={feedIndent(tablet)}>
+                        <FeedSlimLine
+                          label={`${tChat('requestShort', { roomNumber: r.room.roomNumber })} · ${r.type.label}`}
+                          status={requestStatusLabel(r.status, tChat)}
+                          done={r.status === 'RESOLVED'}
+                          tablet={tablet}
+                          flash={flash}
+                          onClick={() => toggleFeed(item.key)}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                );
+              }
+              const creator = r.createdBy;
+              const buttonSize = tablet ? 'min-h-11 px-4 text-sm' : 'min-h-[32px] px-3 text-xs';
+              const actions =
+                isHk && active ? (
+                  <>
+                    {(r.status === 'OPEN' || r.status === 'CREATED') && (
+                      <Button
+                        type="button"
+                        variant="action"
+                        className={buttonSize}
+                        disabled={claim.isPending}
+                        onClick={() => claim.mutate(r.id)}
+                      >
+                        {tChat('claim')}
+                      </Button>
+                    )}
+                    {r.claimedBy?.id === user?.id &&
+                      (r.status === 'CLAIMED' || r.status === 'IN_PROGRESS') && (
+                        <Button
+                          type="button"
+                          variant="action"
+                          className={buttonSize}
+                          disabled={resolve.isPending}
+                          onClick={() => resolve.mutate(r.id)}
+                        >
+                          {tChat('markDone')}
+                        </Button>
+                      )}
+                  </>
+                ) : null;
               return (
                 <li
                   key={item.key}
-                  className="my-2 flex justify-center [content-visibility:auto] [contain-intrinsic-size:auto_7rem]"
+                  data-feed-key={item.key}
+                  className="mt-3 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_7rem]"
                 >
-                  <div
-                    className={clsx(
-                      'w-full max-w-xl rounded-2xl border px-4 py-3 shadow-none',
-                      active
-                        ? 'border-amber-400/30 bg-amber-500/10'
-                        : 'border-sidebar-border/60 bg-white/5 text-sidebar-muted',
-                    )}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                          {tChat('serviceRequest')}
-                        </p>
-                        <p className="mt-1 text-base font-semibold text-white">
-                          {tChat('room', { roomNumber: r.room.roomNumber })}
-                          <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
-                        </p>
-                        <p className="mt-1 text-sm text-sidebar-muted">{statusLine(r, tChat)}</p>
-                        <div className="mt-2 flex items-center gap-2">
-                          <PriorityBadge priority={r.priority} />
-                          <span className="text-[10px] text-sidebar-muted/80">{formatClock(r.createdAt)}</span>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap gap-2">
-                        {isHk && active && (r.status === 'OPEN' || r.status === 'CREATED') && (
-                          <Button
-                            type="button"
-                            variant="action"
-                            className="min-h-[36px] px-3 text-xs"
-                            disabled={claim.isPending}
-                            onClick={() => claim.mutate(r.id)}
-                          >
-                            {tChat('claim')}
-                          </Button>
+                  <div className={clsx('flex w-full flex-col', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
+                    {creator ? (
+                      <ChatAuthorLine
+                        name={creator.name}
+                        titlePrefix={creator.chatTitlePrefix ?? creator.titlePrefix}
+                        avatarUrl={creator.avatarUrl}
+                        time={formatClock(r.createdAt)}
+                        tablet={tablet}
+                      />
+                    ) : (
+                      <p
+                        className={clsx(
+                          'mb-1 tabular-nums text-[#7C8AA0]',
+                          feedIndent(tablet),
+                          tablet ? 'text-[13px]' : 'text-[11px]',
                         )}
-                        {isHk &&
-                          active &&
-                          r.claimedBy?.id === user?.id &&
-                          (r.status === 'CLAIMED' || r.status === 'IN_PROGRESS') && (
-                            <Button
-                              type="button"
-                              variant="action"
-                              className="min-h-[36px] px-3 text-xs"
-                              disabled={resolve.isPending}
-                              onClick={() => resolve.mutate(r.id)}
-                            >
-                              {tChat('markDone')}
-                            </Button>
-                          )}
-                      </div>
+                      >
+                        {formatClock(r.createdAt)}
+                      </p>
+                    )}
+                    <div className={feedIndent(tablet)}>
+                      <RequestFeedCard
+                        req={r}
+                        tablet={tablet}
+                        flash={flash}
+                        actions={actions}
+                        onCollapse={!active ? () => toggleFeed(item.key) : undefined}
+                      />
                     </div>
                   </div>
                 </li>
@@ -1270,68 +1289,55 @@ export function TeamChatView({
 
             if (item.kind === 'dmg') {
               const d = item.dmg;
-              const active = d.status !== 'RESOLVED';
+              const active = isDamageOpen(d);
+              const flash = flashKey === item.key;
+              if (!active && !expandedFeed.has(item.key)) {
+                return (
+                  <li
+                    key={item.key}
+                    data-feed-key={item.key}
+                    className="mt-2 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
+                  >
+                    <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
+                      <div className={feedIndent(tablet)}>
+                        <FeedSlimLine
+                          label={`${tChat('damageShort', { roomNumber: d.room.roomNumber })} · ${damageLabel(d.damageType)}`}
+                          status={damageStatusLabel(d.status, tChat)}
+                          done={d.status === 'RESOLVED'}
+                          tablet={tablet}
+                          flash={flash}
+                          onClick={() => toggleFeed(item.key)}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                );
+              }
               return (
                 <li
                   key={item.key}
-                  className="my-2 flex justify-center [content-visibility:auto] [contain-intrinsic-size:auto_14rem]"
+                  data-feed-key={item.key}
+                  className="mt-3 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_14rem]"
                 >
-                  <div
-                    className={clsx(
-                      'w-full max-w-xl overflow-hidden rounded-2xl border shadow-none',
-                      active
-                        ? 'border-rose-400/30 bg-rose-500/10'
-                        : 'border-sidebar-border/60 bg-white/5 text-sidebar-muted',
-                    )}
-                  >
-                    {d.photoUrl && (
-                      <div className="aspect-[16/9] max-h-40 bg-white/5">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={d.photoUrl}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    )}
-                    <div className="px-4 py-3">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                            {tChat('damageReport')}
-                          </p>
-                          <p className="mt-1 text-base font-semibold text-white">
-                            {tChat('room', { roomNumber: d.room.roomNumber })}
-                            <span className="font-normal text-sidebar-muted"> · {damageLabel(d.damageType)}</span>
-                          </p>
-                          <p className="mt-1 text-sm leading-snug text-white">{truncateBody(d.description, 160)}</p>
-                          <p className="mt-1 text-sm text-sidebar-muted">
-                            {formatUserWithTitlePrefix(d.reportedBy.name, d.reportedBy.titlePrefix)} ·{' '}
-                            {damageStatusLine(d, tChat)}
-                          </p>
-                          <span className="mt-2 inline-block text-[10px] text-sidebar-muted/80">
-                            {formatClock(d.reportedAt)}
-                          </span>
-                        </div>
-                        {canUpdateDamage && (
-                          <select
-                            className="min-h-[36px] shrink-0 rounded-btn border border-sidebar-border bg-sidebar px-2 text-xs text-white"
-                            value={d.status}
-                            disabled={patchDamageStatus.isPending}
-                            onChange={(e) =>
-                              patchDamageStatus.mutate({ id: d.id, status: e.target.value })
-                            }
-                          >
-                            {DAMAGE_STATUSES.map((s) => (
-                              <option key={s} value={s}>
-                                {damageStatusOptionLabel(s, tChat)}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </div>
+                  <div className={clsx('flex w-full flex-col', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
+                    <ChatAuthorLine
+                      name={d.reportedBy.name}
+                      titlePrefix={d.reportedBy.chatTitlePrefix ?? d.reportedBy.titlePrefix}
+                      avatarUrl={d.reportedBy.avatarUrl}
+                      time={formatClock(d.reportedAt)}
+                      tablet={tablet}
+                    />
+                    <div className={feedIndent(tablet)}>
+                      <DamageFeedCard
+                        dmg={d}
+                        tablet={tablet}
+                        canUpdate={canUpdateDamage}
+                        pending={patchDamageStatus.isPending}
+                        flash={flash}
+                        onStatus={(status: DamageStatus) => patchDamageStatus.mutate({ id: d.id, status })}
+                        onOpenPhoto={(url) => openPhotoLightbox([url], 0)}
+                        onCollapse={!active ? () => toggleFeed(item.key) : undefined}
+                      />
                     </div>
                   </div>
                 </li>
@@ -1349,7 +1355,7 @@ export function TeamChatView({
                 className={clsx(
                   'group relative flex w-full touch-pan-y [content-visibility:auto] [contain-intrinsic-size:auto_4.5rem]',
                   mine ? 'justify-end' : 'justify-start',
-                  isHead ? 'mt-3' : 'mt-0.5',
+                  isHead ? 'mt-3' : 'mt-1',
                   (m.reactions ?? []).length > 0 && 'mb-1.5',
                   menu?.message.id === m.id && 'z-10',
                 )}
@@ -1361,73 +1367,50 @@ export function TeamChatView({
               >
                 <div
                   className={clsx(
-                    'flex items-end gap-2',
+                    'flex min-w-0 flex-col',
                     tablet ? 'max-w-[88%] sm:max-w-[78%]' : 'max-w-[85%] sm:max-w-[72%]',
-                    mine ? 'flex-row-reverse' : 'flex-row',
+                    mine ? 'items-end' : 'items-stretch',
                   )}
                 >
-                  <div className={clsx('shrink-0', tablet ? 'w-11' : 'w-8')}>
-                    {!mine && isTail ? (
-                      <Avatar
-                        name={m.author.name}
-                        url={m.author.avatarUrl}
-                        size={tablet ? 44 : 32}
-                      />
-                    ) : null}
-                  </div>
-
-                  <div className="relative min-w-0">
+                  {!mine && isHead && (
+                    <ChatAuthorLine
+                      name={m.author.name}
+                      titlePrefix={m.author.titlePrefix}
+                      avatarUrl={m.author.avatarUrl}
+                      time={formatClock(m.createdAt)}
+                      tablet={tablet}
+                    />
+                  )}
+                  <div className={clsx('relative min-w-0', !mine && clsx('self-start', feedIndent(tablet)))}>
                     <div
+                      title={!mine && !isHead ? formatClock(m.createdAt) : undefined}
                       className={clsx(
-                        'relative select-none shadow-none',
-                        tablet ? 'min-w-[72px] px-4 py-2.5 text-base' : 'min-w-[56px] px-3.5 py-2 text-sm',
-                        mine
-                          ? 'bg-indigo-500/20 text-white'
-                          : 'bg-white/5 text-white border border-sidebar-border/60',
+                        'relative select-none',
+                        tablet ? 'min-w-[72px] px-4 py-2.5 text-base' : 'min-w-[48px] px-2.5 py-1.5 text-sm',
+                        mine ? 'bg-action text-white' : 'bg-[#222E40] text-[#E2E8F0]',
                         mine
                           ? isTail
-                            ? 'rounded-2xl rounded-br-md'
-                            : 'rounded-2xl'
-                          : isTail
-                            ? 'rounded-2xl rounded-bl-md'
-                            : 'rounded-2xl',
+                            ? 'rounded-[14px] rounded-br-[4px]'
+                            : 'rounded-[14px]'
+                          : isHead
+                            ? 'rounded-[14px] rounded-tl-[4px]'
+                            : 'rounded-[14px]',
                         menu?.message.id === m.id && 'ring-2 ring-action/35',
                         m.id.startsWith('temp-') && 'opacity-70',
                       )}
                     >
-                      {!mine && isHead && (
-                        <div className="mb-0.5 flex items-baseline gap-1.5">
-                          <span
-                            className={clsx(
-                              'font-semibold text-white',
-                              tablet ? 'text-[15px]' : 'text-[12px]',
-                            )}
-                          >
-                            {m.author.name}
-                          </span>
-                          <span
-                            className={clsx(
-                              'font-medium uppercase tracking-wide text-sidebar-muted',
-                              tablet ? 'text-xs' : 'text-[10px]',
-                            )}
-                          >
-                            {userTitlePrefixLabel(m.author.titlePrefix)}
-                          </span>
-                        </div>
-                      )}
-
                       {m.replyTo != null && (
                         <div
                           className={clsx(
                             'mb-1.5 rounded-md border-l-[3px] px-2 py-1',
                             tablet ? 'text-sm' : 'text-[11px]',
                             mine
-                              ? 'border-white/30 bg-white/5'
+                              ? 'border-white/50 bg-black/15'
                               : 'border-action/60 bg-action/10',
                           )}
                         >
                           <span className="font-semibold text-white">{m.replyTo.author.name}</span>
-                          <p className="mt-0.5 truncate text-sidebar-muted">
+                          <p className={clsx('mt-0.5 truncate', mine ? 'text-white/80' : 'text-sidebar-muted')}>
                             {m.replyTo.deleted
                               ? tChat('deletedMessage')
                               : m.replyTo.body.trim()
@@ -1447,14 +1430,16 @@ export function TeamChatView({
                         tablet={tablet}
                       />
 
-                      <span
-                        className={clsx(
-                          'mt-0.5 block text-right leading-none text-sidebar-muted/80 tabular-nums',
-                          tablet ? 'text-xs' : 'text-[10px]',
-                        )}
-                      >
-                        {formatClock(m.createdAt)}
-                      </span>
+                      {mine && (
+                        <span
+                          className={clsx(
+                            'mt-0.5 block text-right leading-none tabular-nums text-[#CFE0F1]',
+                            tablet ? 'text-xs' : 'text-[11px]',
+                          )}
+                        >
+                          {formatClock(m.createdAt)}
+                        </span>
+                      )}
                     </div>
 
                     {(m.reactions ?? []).length > 0 && (
@@ -1663,7 +1648,7 @@ export function TeamChatView({
                         onClick={() => removePhotoAt(i)}
                         className={clsx(
                           'absolute right-0.5 top-0.5 inline-flex items-center justify-center rounded-full bg-black/70 text-white',
-                          tablet ? 'h-7 w-7 text-xs' : 'h-5 w-5 text-[10px]',
+                          tablet ? 'h-7 w-7 text-xs' : 'h-5 w-5 text-[11px]',
                         )}
                         aria-label={tChat('removePhoto')}
                       >
@@ -2095,7 +2080,7 @@ function ReactionReactorsPopover({
                 <p className="truncate text-[13px] font-medium text-white">
                   {u.name}
                   {u.isYou ? (
-                    <span className="ml-1.5 rounded-md bg-action/20 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-action">
+                    <span className="ml-1.5 rounded-md bg-action/20 px-1.5 py-px text-[11px] font-semibold text-action">
                       {youLabel}
                     </span>
                   ) : null}

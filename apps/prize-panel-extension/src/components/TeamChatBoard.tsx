@@ -13,13 +13,36 @@ import {
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import imageCompression from 'browser-image-compression';
 import { api } from '@/lib/api';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/Button';
 import { chatUi, dayLabel, type ChatUiStrings } from '@/lib/chat-ui';
-import { mergeTeamChatMessage, rejectTeamChatImageFile } from '@housekeeping/shared';
+import { mergeTeamChatMessage } from '@housekeeping/shared';
+import {
+  AuthorLine,
+  DamageCard,
+  OpenStrip,
+  RequestCard,
+  SlimLine,
+  damageStatusLabel,
+  formatAuthor,
+  isDamageOpen,
+  isRequestOpen,
+  requestStatusLabel,
+  type DamageStatus,
+  type DmgRow,
+  type ReqRow,
+} from '@/components/team-chat/ChatFeed';
+import {
+  CHAT_PHOTO_ACCEPT,
+  CreateDamageSheet,
+  CreateMenuButton,
+  CreateRequestSheet,
+  photoRejectMessage,
+  prepareUploadImage,
+  type CreateKind,
+} from '@/components/team-chat/ChatCreate';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 const MORE_EMOJIS = [
@@ -73,67 +96,11 @@ type Mentionable = {
 
 type ReplyTarget = { id: string; body: string; photoUrl?: string | null; author: ChatAuthor };
 
-type ReqRow = {
-  id: string;
-  createdAt: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
-
-type DmgRow = {
-  id: string;
-  reportedAt: string;
-  status: string;
-  damageType: string;
-  description: string;
-  photoUrl: string | null;
-  room: { roomNumber: string };
-  reportedBy: { name: string; titlePrefix: string };
-};
-
 type TimelineItem =
   | { kind: 'day'; key: string; at: string; label: string }
   | { kind: 'msg'; key: string; at: string; msg: ChatMsg }
   | { kind: 'req'; key: string; at: string; req: ReqRow }
   | { kind: 'dmg'; key: string; at: string; dmg: DmgRow };
-
-const DAMAGE_STATUSES = ['REPORTED', 'ACKNOWLEDGED', 'RESOLVED'] as const;
-const PHOTO_COMPRESS_MS = 20_000;
-const CHAT_PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif';
-
-function withTimeout<T>(promise: Promise<T>, ms: number, error: Error): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const id = setTimeout(() => reject(error), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(id);
-        resolve(value);
-      },
-      (err) => {
-        clearTimeout(id);
-        reject(err);
-      },
-    );
-  });
-}
-
-const TITLE_LABELS: Record<string, string> = {
-  CLEANER: 'Cleaner',
-  HOUSEKEEPING_SUPERVISOR: 'Housekeeping Supervisor',
-  RECEPTION: 'Reception',
-  HTC_IN_TRAINING: 'HTC in Training',
-  HTC: 'HTC',
-  ADMIN: 'Admin',
-  TECHNICIAN: 'Technician',
-};
-
-function formatAuthor(name: string, titlePrefix?: string | null) {
-  const p = titlePrefix ? TITLE_LABELS[titlePrefix] ?? titlePrefix.replace(/_/g, ' ') : '';
-  return p ? `${p} · ${name}` : name;
-}
 
 function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -160,36 +127,6 @@ function formatClock(iso: string, locale: string) {
 function truncateBody(s: string, max = 80) {
   const t = s.trim();
   return t.length <= max ? t : `${t.slice(0, max)}…`;
-}
-
-function requestStatusLine(r: ReqRow, ui: ChatUiStrings) {
-  if (r.status === 'OPEN' || r.status === 'CREATED') return ui.requestOpen;
-  if (r.status === 'CLAIMED') {
-    return r.claimedBy
-      ? ui.requestClaimedBy(formatAuthor(r.claimedBy.name, r.claimedBy.titlePrefix))
-      : ui.requestClaimed;
-  }
-  if (r.status === 'IN_PROGRESS') {
-    return r.claimedBy
-      ? ui.requestInProgressBy(formatAuthor(r.claimedBy.name, r.claimedBy.titlePrefix))
-      : ui.requestInProgress;
-  }
-  if (r.status === 'RESOLVED') return ui.requestDone;
-  if (r.status === 'CANCELLED') return ui.requestCancelled;
-  return r.status.replace(/_/g, ' ');
-}
-
-function damageStatusLine(d: DmgRow, ui: ChatUiStrings) {
-  if (d.status === 'REPORTED') return ui.damageReported;
-  if (d.status === 'ACKNOWLEDGED') return ui.damageAcknowledged;
-  if (d.status === 'RESOLVED') return ui.damageResolved;
-  return d.status.replace(/_/g, ' ');
-}
-
-function damageStatusOptionLabel(status: (typeof DAMAGE_STATUSES)[number], ui: ChatUiStrings) {
-  if (status === 'REPORTED') return ui.damageReportedOption;
-  if (status === 'ACKNOWLEDGED') return ui.damageAcknowledgedOption;
-  return ui.damageResolvedOption;
 }
 
 function MentionText({
@@ -480,10 +417,10 @@ function MessageMenu({
             ) : (
               <div>
                 <div className="mb-1 flex items-center justify-between px-1">
-                  <span className="text-[9px] font-semibold uppercase text-sidebar-muted">{ui.emojis}</span>
+                  <span className="text-[11px] font-semibold text-sidebar-muted">{ui.emojis}</span>
                   <button
                     type="button"
-                    className="text-[9px] text-sky-300"
+                    className="text-[11px] text-sky-300"
                     onClick={() => setShowMore(false)}
                   >
                     {ui.back}
@@ -616,12 +553,12 @@ function MessageBody({
           )
         : null}
       {hasText && (
-        <MentionText body={displayBody} mentions={mentions} className="text-[11px] leading-snug" />
+        <MentionText body={displayBody} mentions={mentions} className="text-[13px] leading-snug" />
       )}
       {hasTranslation && hasText && (
         <div className="mt-0.5 flex items-center gap-0.5">
           {!showOriginal ? (
-            <span className="min-w-0 flex-1 truncate text-right text-[6.5px] leading-none text-sidebar-muted/70">
+            <span className="min-w-0 flex-1 truncate text-right text-[11px] leading-none text-sidebar-muted/80">
               {ui.aiTranslated}
             </span>
           ) : (
@@ -656,6 +593,8 @@ export function TeamChatBoard() {
   const canDelete = usePermission('TEAM_CHAT_DELETE');
   const canReadDamage = usePermission('DAMAGE_REPORT_READ');
   const canUpdateDamage = usePermission('DAMAGE_REPORT_UPDATE');
+  const canCreateRequest = usePermission('SERVICE_REQUEST_CREATE');
+  const canCreateDamage = usePermission('DAMAGE_REPORT_CREATE');
   const qc = useQueryClient();
   const locale = user?.preferredLocale || 'de';
   const ui = useMemo(() => chatUi(locale), [locale]);
@@ -675,6 +614,11 @@ export function TeamChatBoard() {
   const [err, setErr] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ message: ChatMsg; x: number; y: number } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  /** Finished requests / damage reports opened again from their one-line form. */
+  const [expandedFeed, setExpandedFeed] = useState<Set<string>>(() => new Set());
+  /** Card briefly outlined after jumping to it from the open-items strip. */
+  const [flashKey, setFlashKey] = useState<string | null>(null);
+  const [createKind, setCreateKind] = useState<CreateKind | null>(null);
 
   const { data: messages, isPending: loadingMsg } = useQuery({
     queryKey: ['team-chat-messages', locale],
@@ -725,22 +669,7 @@ export function TeamChatBoard() {
     }) => {
       let photoS3Key: string | undefined;
       if (payload.photo) {
-        const skipCompress =
-          payload.photo.size <= 500_000 && /image\/(jpeg|jpg|png|webp)/i.test(payload.photo.type);
-        const compressed = skipCompress
-          ? payload.photo
-          : await withTimeout(
-              imageCompression(payload.photo, {
-                maxSizeMB: 0.6,
-                maxWidthOrHeight: 1600,
-                useWebWorker: true,
-              }),
-              PHOTO_COMPRESS_MS,
-              new Error(ui.photoUploadFailed),
-            );
-        const rawType = compressed.type || payload.photo.type || 'image/jpeg';
-        const contentType =
-          rawType.startsWith('image/') && !/heic|heif/i.test(rawType) ? rawType : 'image/jpeg';
+        const { blob: compressed, contentType } = await prepareUploadImage(payload.photo, ui.photoUploadFailed);
         const presign = await api<{ uploadUrl: string; key: string }>('/team-chat/presign', {
           method: 'POST',
           body: JSON.stringify({ contentType }),
@@ -921,6 +850,26 @@ export function TeamChatBoard() {
     [timeline],
   );
 
+  const openRequests = useMemo(() => requests.filter(isRequestOpen), [requests]);
+  const openDamages = useMemo(() => damages.filter(isDamageOpen), [damages]);
+
+  const toggleFeed = useCallback((key: string) => {
+    setExpandedFeed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const jumpToFeedItem = useCallback((key: string) => {
+    const el = scrollerRef.current?.querySelector<HTMLElement>(`[data-feed-key="${key}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFlashKey(key);
+    window.setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 1800);
+  }, []);
+
   const groupHeads = useMemo(() => {
     const heads: Record<string, boolean> = {};
     let prevMsg: ChatMsg | null = null;
@@ -982,18 +931,15 @@ export function TeamChatBoard() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 py-1.5">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold text-white">{ui.title}</p>
-          <p className="truncate text-[9px] text-sidebar-muted">{ui.subtitle}</p>
-        </div>
-      </header>
+    <div className="relative flex h-full min-h-0 flex-col bg-sidebar">
+      {chatReady && (
+        <OpenStrip requests={openRequests} damages={openDamages} ui={ui} onJump={jumpToFeedItem} />
+      )}
 
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
+        className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 pt-1"
       >
         {!chatReady && (
           <p className="py-4 text-center text-[11px] text-sidebar-muted">{ui.loading}</p>
@@ -1002,13 +948,13 @@ export function TeamChatBoard() {
           <p className="py-6 text-center text-[11px] text-sidebar-muted">{ui.empty}</p>
         )}
 
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col">
           {chatReady
             ? timeline.map((item) => {
             if (item.kind === 'day') {
               return (
-                <li key={item.key} className="my-1.5 flex justify-center">
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-sidebar-muted">
+                <li key={item.key} className="mb-1 mt-2.5 flex justify-center">
+                  <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-sidebar-muted">
                     {item.label}
                   </span>
                 </li>
@@ -1017,60 +963,71 @@ export function TeamChatBoard() {
 
             if (item.kind === 'req') {
               const r = item.req;
-              const active = r.status !== 'RESOLVED' && r.status !== 'CANCELLED';
+              const active = isRequestOpen(r);
+              if (!active && !expandedFeed.has(item.key)) {
+                return (
+                  <li key={item.key} data-feed-key={item.key} className="mt-1.5 pl-7">
+                    <SlimLine
+                      label={`${ui.requestShort(r.room.roomNumber)} · ${r.type.label}`}
+                      status={requestStatusLabel(r.status, ui)}
+                      done={r.status === 'RESOLVED'}
+                      flash={flashKey === item.key}
+                      title={ui.toggleDetails}
+                      onClick={() => toggleFeed(item.key)}
+                    />
+                  </li>
+                );
+              }
+              const btn = 'min-h-[28px] px-2.5 text-[12px]';
+              const actions =
+                isHk && active ? (
+                  <>
+                    {(r.status === 'OPEN' || r.status === 'CREATED') && (
+                      <Button
+                        type="button"
+                        variant="action"
+                        className={btn}
+                        disabled={claim.isPending}
+                        onClick={() => claim.mutate(r.id)}
+                      >
+                        {ui.claim}
+                      </Button>
+                    )}
+                    {r.claimedBy?.id === user?.id && (r.status === 'CLAIMED' || r.status === 'IN_PROGRESS') && (
+                      <Button
+                        type="button"
+                        variant="action"
+                        className={btn}
+                        disabled={resolve.isPending}
+                        onClick={() => resolve.mutate(r.id)}
+                      >
+                        {ui.markDone}
+                      </Button>
+                    )}
+                  </>
+                ) : null;
               return (
-                <li key={item.key} className="my-1.5">
-                  <div
-                    className={clsx(
-                      'overflow-hidden rounded-xl border px-2.5 py-2',
-                      active
-                        ? 'border-amber-400/30 bg-amber-500/10'
-                        : 'border-sidebar-border/60 bg-white/5 text-sidebar-muted',
-                    )}
-                  >
-                    <p className="text-[8px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                      {ui.serviceRequest}
+                <li key={item.key} data-feed-key={item.key} className="mt-2.5">
+                  {r.createdBy ? (
+                    <AuthorLine
+                      name={r.createdBy.name}
+                      titlePrefix={r.createdBy.titlePrefix}
+                      avatarUrl={r.createdBy.avatarUrl}
+                      time={formatClock(r.createdAt, locale)}
+                    />
+                  ) : (
+                    <p className="mb-[3px] pl-7 text-[11px] tabular-nums text-[#7C8AA0]">
+                      {formatClock(r.createdAt, locale)}
                     </p>
-                    <p className="mt-0.5 text-[11px] font-semibold text-white">
-                      {ui.room(r.room.roomNumber)}
-                      <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
-                    </p>
-                    <p className="mt-0.5 text-[9px] text-sidebar-muted">{requestStatusLine(r, ui)}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded bg-white/10 px-1.5 py-px text-[8px] font-medium text-slate-200">
-                        {r.priority}
-                      </span>
-                      <span className="text-[8px] text-sidebar-muted/80">
-                        {formatClock(r.createdAt, locale)}
-                      </span>
-                    </div>
-                    {isHk && active && (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {(r.status === 'OPEN' || r.status === 'CREATED') && (
-                          <Button
-                            type="button"
-                            variant="action"
-                            className="min-h-[26px] px-2 text-[10px]"
-                            disabled={claim.isPending}
-                            onClick={() => claim.mutate(r.id)}
-                          >
-                            {ui.claim}
-                          </Button>
-                        )}
-                        {r.claimedBy?.id === user?.id &&
-                          (r.status === 'CLAIMED' || r.status === 'IN_PROGRESS') && (
-                            <Button
-                              type="button"
-                              variant="action"
-                              className="min-h-[26px] px-2 text-[10px]"
-                              disabled={resolve.isPending}
-                              onClick={() => resolve.mutate(r.id)}
-                            >
-                              {ui.markDone}
-                            </Button>
-                          )}
-                      </div>
-                    )}
+                  )}
+                  <div className="pl-7">
+                    <RequestCard
+                      req={r}
+                      ui={ui}
+                      flash={flashKey === item.key}
+                      actions={actions}
+                      onCollapse={!active ? () => toggleFeed(item.key) : undefined}
+                    />
                   </div>
                 </li>
               );
@@ -1078,70 +1035,39 @@ export function TeamChatBoard() {
 
             if (item.kind === 'dmg') {
               const d = item.dmg;
-              const active = d.status !== 'RESOLVED';
+              const active = isDamageOpen(d);
+              if (!active && !expandedFeed.has(item.key)) {
+                return (
+                  <li key={item.key} data-feed-key={item.key} className="mt-1.5 pl-7">
+                    <SlimLine
+                      label={`${ui.damageShort(d.room.roomNumber)} · ${ui.damageType(d.damageType)}`}
+                      status={damageStatusLabel(d.status, ui)}
+                      done={d.status === 'RESOLVED'}
+                      flash={flashKey === item.key}
+                      title={ui.toggleDetails}
+                      onClick={() => toggleFeed(item.key)}
+                    />
+                  </li>
+                );
+              }
               return (
-                <li key={item.key} className="my-1.5">
-                  <div
-                    className={clsx(
-                      'overflow-hidden rounded-xl border',
-                      active
-                        ? 'border-rose-400/30 bg-rose-500/10'
-                        : 'border-sidebar-border/60 bg-white/5 text-sidebar-muted',
-                    )}
-                  >
-                    {d.photoUrl ? (
-                      <a
-                        href={d.photoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block aspect-[16/9] max-h-28 bg-white/5"
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={d.photoUrl} alt="" className="h-full w-full object-cover" />
-                      </a>
-                    ) : null}
-                    <div className="px-2.5 py-2">
-                      <p className="text-[8px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                        {ui.damageReport}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-semibold text-white">
-                        {ui.room(d.room.roomNumber)}
-                        <span className="font-normal text-sidebar-muted">
-                          {' '}
-                          · {ui.damageType(d.damageType)}
-                        </span>
-                      </p>
-                      {d.description.trim() ? (
-                        <p className="mt-0.5 text-[10px] leading-snug text-slate-200">
-                          {truncateBody(d.description, 120)}
-                        </p>
-                      ) : null}
-                      <p className="mt-0.5 text-[9px] text-sidebar-muted">
-                        {formatAuthor(d.reportedBy.name, d.reportedBy.titlePrefix)} ·{' '}
-                        {damageStatusLine(d, ui)}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="text-[8px] text-sidebar-muted/80">
-                          {formatClock(d.reportedAt, locale)}
-                        </span>
-                        {canUpdateDamage && (
-                          <select
-                            className="min-h-[26px] max-w-[46%] rounded-md border border-sidebar-border bg-sidebar px-1 text-[9px] text-white"
-                            value={d.status}
-                            disabled={patchDamageStatus.isPending}
-                            onChange={(e) =>
-                              patchDamageStatus.mutate({ id: d.id, status: e.target.value })
-                            }
-                          >
-                            {DAMAGE_STATUSES.map((s) => (
-                              <option key={s} value={s}>
-                                {damageStatusOptionLabel(s, ui)}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </div>
-                    </div>
+                <li key={item.key} data-feed-key={item.key} className="mt-2.5">
+                  <AuthorLine
+                    name={d.reportedBy.name}
+                    titlePrefix={d.reportedBy.titlePrefix}
+                    avatarUrl={d.reportedBy.avatarUrl}
+                    time={formatClock(d.reportedAt, locale)}
+                  />
+                  <div className="pl-7">
+                    <DamageCard
+                      dmg={d}
+                      ui={ui}
+                      canUpdate={canUpdateDamage}
+                      pending={patchDamageStatus.isPending}
+                      flash={flashKey === item.key}
+                      onStatus={(status: DamageStatus) => patchDamageStatus.mutate({ id: d.id, status })}
+                      onCollapse={!active ? () => toggleFeed(item.key) : undefined}
+                    />
                   </div>
                 </li>
               );
@@ -1150,61 +1076,54 @@ export function TeamChatBoard() {
             const m = item.msg;
             const mine = user?.id === m.author.id;
             const isHead = groupHeads[m.id];
+            const isTemp = m.id.startsWith('temp-');
 
             return (
               <li
                 key={item.key}
-                className={clsx('flex gap-1.5', mine ? 'flex-row-reverse' : 'flex-row')}
+                className={clsx('flex flex-col', mine ? 'items-end' : 'items-stretch', isHead ? 'mt-2.5' : 'mt-[3px]')}
               >
-                <div className="w-6 shrink-0">
-                  {isHead && !mine ? (
-                    <Avatar name={m.author.name} url={m.author.avatarUrl} size={22} />
-                  ) : null}
-                </div>
-                <div className={clsx('min-w-0 max-w-[82%]', mine && 'items-end')}>
-                  {isHead && (
-                    <div
-                      className={clsx(
-                        'mb-0.5 flex flex-wrap items-baseline gap-x-1',
-                        mine ? 'justify-end' : 'justify-start',
-                      )}
-                    >
-                      <span className="truncate text-[9px] font-semibold text-slate-200">
-                        {formatAuthor(m.author.name, m.author.titlePrefix)}
-                      </span>
-                      <span className="text-[8px] text-sidebar-muted">{formatClock(m.createdAt, locale)}</span>
-                    </div>
-                  )}
+                {!mine && isHead && (
+                  <AuthorLine
+                    name={m.author.name}
+                    titlePrefix={m.author.titlePrefix}
+                    avatarUrl={m.author.avatarUrl}
+                    time={formatClock(m.createdAt, locale)}
+                  />
+                )}
+                <div className={clsx('flex min-w-0 flex-col', mine ? 'max-w-[82%] items-end' : 'max-w-[calc(100%-36px)] items-start pl-7')}>
                   <button
                     type="button"
+                    title={!mine && !isHead ? formatClock(m.createdAt, locale) : undefined}
                     onContextMenu={(e) => {
-                      if (m.id.startsWith('temp-')) return;
+                      if (isTemp) return;
                       e.preventDefault();
                       setMenu({ message: m, x: e.clientX, y: e.clientY });
                     }}
                     onClick={(e) => {
-                      if (m.id.startsWith('temp-')) return;
+                      if (isTemp) return;
                       if ((e.target as HTMLElement).closest('[data-reaction]')) return;
                       setMenu({ message: m, x: e.clientX, y: e.clientY });
                     }}
                     className={clsx(
-                      'w-full rounded-xl px-2.5 py-1.5 text-left transition',
+                      'min-w-[44px] max-w-full px-2.5 py-1.5 text-left transition',
                       mine
-                        ? 'rounded-tr-sm bg-action text-white'
-                        : 'rounded-tl-sm border border-white/10 bg-white/[0.08] text-slate-100',
-                      m.id.startsWith('temp-') && 'opacity-70',
+                        ? 'rounded-[14px] rounded-br-[4px] bg-action text-white'
+                        : clsx('bg-[#222E40] text-[#E2E8F0]', isHead ? 'rounded-[14px] rounded-tl-[4px]' : 'rounded-[14px]'),
+                      menu?.message.id === m.id && 'ring-2 ring-action/40',
+                      isTemp && 'opacity-70',
                     )}
                   >
                     {m.replyTo && (
                       <div
                         className={clsx(
-                          'mb-1 rounded-md border-l-2 px-1.5 py-0.5 text-[9px]',
+                          'mb-1 rounded-md border-l-2 px-1.5 py-0.5 text-[12px]',
                           mine
                             ? 'border-white/50 bg-black/15 text-white/80'
                             : 'border-sky-400/60 bg-black/20 text-sidebar-muted',
                         )}
                       >
-                        <p className="font-semibold">
+                        <p className="font-medium">
                           {m.replyTo.deleted
                             ? ui.deletedMessage
                             : formatAuthor(m.replyTo.author.name, m.replyTo.author.titlePrefix)}
@@ -1221,57 +1140,39 @@ export function TeamChatBoard() {
                       </div>
                     )}
                     <MessageBody msg={m} mentions={m.mentions} ui={ui} />
+                    {mine && (
+                      <span className="mt-0.5 block text-right text-[11px] leading-none tabular-nums text-[#CFE0F1]">
+                        {formatClock(m.createdAt, locale)}
+                      </span>
+                    )}
                   </button>
                   {m.reactions.length > 0 && (
-                    <div
-                      className={clsx(
-                        'mt-1.5 flex flex-wrap gap-0.5',
-                        mine ? 'justify-end' : 'justify-start',
-                      )}
-                    >
+                    <div className={clsx('mt-1 flex flex-wrap gap-0.5', mine ? 'justify-end' : 'justify-start')}>
                       {m.reactions.map((r) => {
                         const names = (r.users ?? [])
-                          .map((u) =>
-                            u.id === user?.id
-                              ? 'You'
-                              : u.titlePrefix
-                                ? `${u.titlePrefix} · ${u.name}`
-                                : u.name,
-                          )
+                          .map((u) => (u.id === user?.id ? 'You' : formatAuthor(u.name, u.titlePrefix)))
                           .join(', ');
                         return (
-                        <button
-                          key={r.emoji}
-                          type="button"
-                          data-reaction
-                          title={names ? `${r.emoji} — ${names}` : r.emoji}
-                          disabled={!canPost}
-                          onClick={() =>
-                            toggleReaction.mutate({ messageId: m.id, emoji: r.emoji })
-                          }
-                          className={clsx(
-                            'inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[9px] ring-1',
-                            r.me
-                              ? 'bg-action/30 text-white ring-action/50'
-                              : 'bg-white/10 text-slate-200 ring-white/15',
-                          )}
-                        >
-                          <span>{r.emoji}</span>
-                          <span>{r.count}</span>
-                        </button>
+                          <button
+                            key={r.emoji}
+                            type="button"
+                            data-reaction
+                            title={names ? `${r.emoji} — ${names}` : r.emoji}
+                            disabled={!canPost}
+                            onClick={() => toggleReaction.mutate({ messageId: m.id, emoji: r.emoji })}
+                            className={clsx(
+                              'inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[11px] ring-1',
+                              r.me
+                                ? 'bg-action/30 text-white ring-action/50'
+                                : 'bg-white/10 text-slate-200 ring-white/15',
+                            )}
+                          >
+                            <span>{r.emoji}</span>
+                            <span>{r.count}</span>
+                          </button>
                         );
                       })}
                     </div>
-                  )}
-                  {!isHead && (
-                    <p
-                      className={clsx(
-                        'mt-0.5 text-[7px] text-sidebar-muted',
-                        mine ? 'text-right' : 'text-left',
-                      )}
-                    >
-                      {formatClock(m.createdAt, locale)}
-                    </p>
                   )}
                 </div>
               </li>
@@ -1285,10 +1186,10 @@ export function TeamChatBoard() {
       {replyTo && (
         <div className="flex shrink-0 items-start gap-2 border-t border-sidebar-border bg-white/[0.04] px-2 py-1.5">
           <div className="min-w-0 flex-1 border-l-2 border-action pl-2">
-            <p className="truncate text-[9px] font-semibold text-sky-300">
+            <p className="truncate text-[11px] font-medium text-sky-300">
               {ui.replyingTo(formatAuthor(replyTo.author.name, replyTo.author.titlePrefix))}
             </p>
-            <p className="truncate text-[9px] text-sidebar-muted">
+            <p className="truncate text-[11px] text-sidebar-muted">
               {replyTo.body.trim()
                 ? truncateBody(replyTo.body)
                 : replyTo.photoUrl
@@ -1298,7 +1199,7 @@ export function TeamChatBoard() {
           </div>
           <button
             type="button"
-            className="text-[10px] text-sidebar-muted hover:text-white"
+            className="text-[12px] text-sidebar-muted hover:text-white"
             onClick={() => setReplyTo(null)}
           >
             ✕
@@ -1314,7 +1215,7 @@ export function TeamChatBoard() {
             <button
               type="button"
               onClick={clearPhoto}
-              className="absolute right-0 top-0 inline-flex h-4 w-4 items-center justify-center rounded-bl bg-black/70 text-[9px] text-white"
+              className="absolute right-0 top-0 inline-flex h-5 w-5 items-center justify-center rounded-bl bg-black/70 text-[11px] text-white"
               aria-label={ui.removePhoto}
             >
               ✕
@@ -1335,15 +1236,9 @@ export function TeamChatBoard() {
                 const file = e.target.files?.[0];
                 e.target.value = '';
                 if (!file) return;
-                const reason = rejectTeamChatImageFile(file);
-                if (reason) {
-                  setErr(
-                    reason === 'video'
-                      ? ui.videoNotAllowed
-                      : reason === 'tooLarge'
-                        ? ui.photoTooLarge
-                        : ui.photoNotSupported,
-                  );
+                const reject = photoRejectMessage(file, ui);
+                if (reject) {
+                  setErr(reject);
                   return;
                 }
                 setErr(null);
@@ -1354,22 +1249,14 @@ export function TeamChatBoard() {
                 });
               }}
             />
-            <button
-              type="button"
-              onClick={() => photoInputRef.current?.click()}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 text-sidebar-muted hover:text-white"
-              aria-label={ui.attachPhoto}
-              title={ui.attachPhoto}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path
-                  d="M4 7.5A2.5 2.5 0 016.5 5h2.1l.9-1.4A1.5 1.5 0 0110.75 3h2.5a1.5 1.5 0 011.25.6L15.4 5h2.1A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9z"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                />
-                <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-              </svg>
-            </button>
+            <CreateMenuButton
+              ui={ui}
+              canRequest={canCreateRequest}
+              canDamage={canCreateDamage && canReadDamage}
+              canPhoto
+              onPick={setCreateKind}
+              onPhoto={() => photoInputRef.current?.click()}
+            />
             <MentionComposer
               value={body}
               onChange={setBody}
@@ -1387,12 +1274,32 @@ export function TeamChatBoard() {
               →
             </Button>
           </div>
-          {err && <p className="mt-1 text-[9px] text-red-300">{err}</p>}
+          {err && <p className="mt-1 text-[12px] text-red-300">{err}</p>}
         </form>
       ) : (
-        <p className="shrink-0 border-t border-sidebar-border px-2 py-2 text-center text-[10px] text-sidebar-muted">
-          {ui.noPostPermission}
-        </p>
+        <div className="flex shrink-0 items-center gap-2 border-t border-sidebar-border px-2 py-1.5">
+          <CreateMenuButton
+            ui={ui}
+            canRequest={canCreateRequest}
+            canDamage={canCreateDamage && canReadDamage}
+            canPhoto={false}
+            onPick={setCreateKind}
+            onPhoto={() => undefined}
+          />
+          <p className="min-w-0 flex-1 text-center text-[11px] text-sidebar-muted">{ui.noPostPermission}</p>
+        </div>
+      )}
+
+      {createKind === 'request' && (
+        <CreateRequestSheet ui={ui} onClose={() => setCreateKind(null)} onCreated={() => setCreateKind(null)} />
+      )}
+      {createKind === 'damage' && (
+        <CreateDamageSheet
+          ui={ui}
+          locale={locale}
+          onClose={() => setCreateKind(null)}
+          onCreated={() => setCreateKind(null)}
+        />
       )}
 
       <MessageMenu

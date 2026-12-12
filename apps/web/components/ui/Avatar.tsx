@@ -34,10 +34,31 @@ function initialsFor(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function colorFor(name: string): string {
+/** Text colors in the same order as PALETTE, for names shown next to an avatar. */
+const NAME_COLORS = [
+  'text-rose-300',
+  'text-amber-300',
+  'text-emerald-300',
+  'text-teal-300',
+  'text-sky-300',
+  'text-indigo-300',
+  'text-fuchsia-300',
+  'text-lime-300',
+];
+
+function hashName(name: string): number {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return PALETTE[h % PALETTE.length];
+  return h;
+}
+
+function colorFor(name: string): string {
+  return PALETTE[hashName(name) % PALETTE.length];
+}
+
+/** Same hue as the person's initials avatar, as a text color (e.g. their name in the chat). */
+export function nameColorFor(name: string): string {
+  return NAME_COLORS[hashName(name) % NAME_COLORS.length];
 }
 
 export function Avatar({ name, url, size = 36, className, ring }: Props) {
