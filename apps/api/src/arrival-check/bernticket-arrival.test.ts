@@ -135,13 +135,17 @@ describe('ArrivalCheckService BernTicket step', () => {
       numPax: number | null;
       classifyBase: string;
       emailNote: string | null;
+      creator: { id: string | null; name: string | null; email: string | null };
     }): Promise<void>;
   };
+
+  const STARTER = { id: 'user-7', name: 'Anna Rezeption', email: 'anna@example.test' };
 
   /** Fake Prisma + BernTicket: records item updates and ticket calls, no network. */
   async function runStep(guestName: string | null) {
     const updates: ItemData[] = [];
     const tickets: unknown[] = [];
+    const actors: unknown[] = [];
     const prisma = {
       arrivalCheckRunItem: {
         update: async (args: { data: ItemData }) => {
@@ -151,8 +155,9 @@ describe('ArrivalCheckService BernTicket step', () => {
       },
     };
     const bernTicket = {
-      createTicket: async (body: unknown) => {
+      createTicket: async (body: unknown, actor: unknown) => {
         tickets.push(body);
+        actors.push(actor);
         return { id: 'bt-1' };
       },
     };
@@ -172,8 +177,9 @@ describe('ArrivalCheckService BernTicket step', () => {
       numPax: 2,
       classifyBase: 'OK',
       emailNote: null,
+      creator: STARTER,
     });
-    return { updates, tickets, last: updates[updates.length - 1] };
+    return { updates, tickets, actors, last: updates[updates.length - 1] };
   }
 
   it('issues no ticket for EMMA "WEB GUEST" and records the missing-name message', async () => {
@@ -205,6 +211,11 @@ describe('ArrivalCheckService BernTicket step', () => {
     ]);
     assert.equal(last.bernTicketStatus, 'CREATED');
     assert.equal(last.bernTicketId, 'bt-1');
+  });
+
+  it('creates the ticket as the user who started the run', async () => {
+    const { actors } = await runStep('Anna Müller');
+    assert.deepEqual(actors, [STARTER]);
   });
 });
 

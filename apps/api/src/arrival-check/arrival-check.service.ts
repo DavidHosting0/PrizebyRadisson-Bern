@@ -43,7 +43,7 @@ import {
 import { decryptDetailBundle } from '../reservations/reservation-detail-bundle';
 import { EmmaService } from '../emma/emma.service';
 import { buildEmmaRequestObjectKey } from '../emma/emma-odata-client';
-import { BernTicketService } from '../bernticket/bernticket.service';
+import { BernTicketService, type BernTicketActor } from '../bernticket/bernticket.service';
 import { BtApiError } from '../bernticket/bernticket.types';
 import { buildArrivalCheckDecision, FOLIO_3_MANUAL_REASON, type ArrivalCheckDecision } from './arrival-check-rules';
 import { planVccPayment } from './arrival-check-vcc';
@@ -735,7 +735,14 @@ export class ArrivalCheckService implements OnModuleInit {
   private async processRunItem(hotelId: string, itemId: string): Promise<void> {
     const item = await this.prisma.arrivalCheckRunItem.findUnique({
       where: { id: itemId },
-      include: { run: { select: { forceRerun: true } } },
+      include: {
+        run: {
+          select: {
+            forceRerun: true,
+            createdBy: { select: { id: true, name: true, email: true } },
+          },
+        },
+      },
     });
     if (!item) return;
 
@@ -857,6 +864,7 @@ export class ArrivalCheckService implements OnModuleInit {
         numPax: snap?.numPax ?? null,
         classifyBase: this.classifyMessage(decision, categoryLabel),
         emailNote,
+        creator: item.run.createdBy,
       });
 
       if (hasArrivalCheckForbiddenFolioActivity(folio)) {
@@ -1311,6 +1319,8 @@ export class ArrivalCheckService implements OnModuleInit {
     numPax: number | null;
     classifyBase: string;
     emailNote: string | null;
+    /** The user who started the run: the ticket's creator. */
+    creator: BernTicketActor;
   }): Promise<void> {
     const statusSuffix = params.emailNote ? ` ${params.emailNote}` : '';
     const restoreMessage = `${params.classifyBase}${statusSuffix}`.trim();
@@ -1347,7 +1357,7 @@ export class ArrivalCheckService implements OnModuleInit {
         return;
       }
 
-      const ticket = await this.bernTicket.createTicket(prepared.body);
+      const ticket = await this.bernTicket.createTicket(prepared.body, params.creator);
       await this.prisma.arrivalCheckRunItem.update({
         where: { id: params.itemId },
         data: {

@@ -19,10 +19,8 @@ import { BtApiError } from './bernticket.types';
 import { PumaClientService, type PumaImportResult } from './puma-client.service';
 import { toIsoDateOrNull } from './puma-logic';
 
-/** Who did it: a signed-in user, or a server job (arrival check). */
+/** Who did it: the signed-in user, or for the arrival check the user who started the run. */
 export type BernTicketActor = { id: string | null; name: string | null; email: string | null };
-
-export const ARRIVAL_CHECK_ACTOR: BernTicketActor = { id: null, name: 'Anreise-Check', email: null };
 
 type TicketWithCreator = BernTicket & { createdBy: { id: string; name: string; email: string } | null };
 
@@ -206,10 +204,13 @@ export class BernTicketService {
     return this.toDto(ticket);
   }
 
-  /** For the arrival check: same as the form, as "Anreise-Check". Throws BtApiError. */
-  async createTicket(body: BernTicketCreateBody): Promise<BernTicketDto> {
+  /**
+   * For the arrival check: same as the form, created by the user who started
+   * the run. Throws BtApiError.
+   */
+  async createTicket(body: BernTicketCreateBody, actor: BernTicketActor): Promise<BernTicketDto> {
     try {
-      return await this.create(body, ARRIVAL_CHECK_ACTOR);
+      return await this.create(body, actor);
     } catch (e) {
       if (e instanceof BtApiError) throw e;
       const message = e instanceof Error ? e.message : 'BernTicket-Erstellung fehlgeschlagen.';
