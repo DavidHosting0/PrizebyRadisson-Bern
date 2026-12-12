@@ -96,8 +96,8 @@
     "reviewAnalyzerAlerts": "Сповіщення",
     "reviewAnalyzerSettings": "Налаштування",
     "breakfastWishes": "Breakfast wishes",
-    "breakfast": "Breakfast",
-    "breakfastForecast": "Forecast"
+    "breakfast": "Сніданок",
+    "breakfastForecast": "Прогноз"
   },
   "frontOfficeBackup": {
     "title": "Резерв EMMA — рецепція",
@@ -1453,30 +1453,76 @@
     "installing": "…"
   },
   "kitchen": {
-    "statTotal": "Breakfasts today",
-    "statRemaining": "Still coming",
-    "statPeak": "Peak today",
-    "statPeakEmpty": "—",
-    "statWishes": "Special wishes",
-    "roomList": "Rooms",
-    "roomsCount": "{count} rooms",
-    "emptyList": "No breakfast bookings yet. Add a room with the keypad.",
-    "wishBadge": "Wish",
-    "persons": "{count} persons",
-    "serve": "Done",
-    "undoServe": "Undo",
-    "lookupTitle": "Room lookup",
-    "roomNumber": "Room number",
-    "foundBreakfast": "Room {room}: {count} breakfast(s)",
-    "notFound": "No breakfast for this room yet.",
-    "bookOne": "+ 1 person",
-    "bookTwo": "+ 2 persons",
-    "wishesTitle": "Special wishes",
-    "wishesEmpty": "No open wishes today.",
-    "forecastTitle": "Breakfast forecast",
-    "forecastHint": "Booked breakfasts for upcoming days. EMMA sync comes later.",
-    "forecastEmpty": "No forecast entries yet.",
-    "forecastRooms": "{count} rooms"
+    "wishBadge": "Побажання",
+    "persons": "{count, plural, one {# особа} few {# особи} many {# осіб} other {# особи}}",
+    "forecastTitle": "Прогноз сніданків",
+    "forecastHint": "Заброньовані сніданки на найближчі дні. Синхронізація з EMMA з'явиться пізніше.",
+    "forecastEmpty": "Ще немає записів прогнозу.",
+    "forecastRooms": "{count, plural, one {# номер} few {# номери} many {# номерів} other {# номера}}",
+    "board": {
+      "serviceLabel": "Огляд сервісу",
+      "progress": "На місці: <b>{arrived}</b> / {total}",
+      "progressLabel": "Гості на місці",
+      "guestsOpen": "Очікувані гості",
+      "roomsOpen": "Очікувані номери",
+      "allergies": "Алергії",
+      "allergiesHint": "Очікувані номери з алергією",
+      "arrivalsChart": "Прибуття за 15 хв",
+      "arrivalsBar": "{time}: {count, plural, one {# гість} few {# гості} many {# гостей} other {# гостя}}",
+      "tomorrow": "Завтра",
+      "guestsCount": "{count, plural, one {<b>#</b> гість} few {<b>#</b> гості} many {<b>#</b> гостей} other {<b>#</b> гостя}}",
+      "filterLabel": "Фільтр номерів",
+      "filterOpen": "Чекаємо",
+      "filterArrived": "Прийшли",
+      "filterAll": "Усі",
+      "emptyOpen": "Усі заброньовані гості вже на місці.",
+      "emptyArrived": "Ще ніхто не прийшов.",
+      "emptyAll": "На сьогодні ще немає заброньованих сніданків. Введіть номер кімнати, щоб забронювати.",
+      "loadFailed": "Не вдалося завантажити список сніданків.",
+      "stale": "Немає з'єднання – дані на {time}",
+      "roomList": "Список номерів",
+      "arrivedAt": "{count, plural, one {На місці} other {Усі на місці}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Екран увімкнено",
+      "keepAwakeHint": "Не дає планшету переходити в режим сну",
+      "largeText": "Великий текст"
+    },
+    "checkIn": {
+      "panelLabel": "Введення номера",
+      "room": "Номер",
+      "idle": "Введіть номер кімнати\nабо торкніться номера",
+      "suggestions": "Відповідні номери",
+      "noPrefix": "Немає заброньованого номера, що починається з {input}",
+      "sourceEmma": "з EMMA",
+      "sourceManual": "додано вручну",
+      "booked": "Заброньовано: {count, plural, one {# особа} few {# особи} many {# осіб} other {# особи}}",
+      "markAllArrived": "{count, plural, one {Гість на місці} other {Усі на місці (#)}}",
+      "arrivedSince": "{count, plural, one {На місці} other {Усі на місці}} · з {time}",
+      "arrivedBy": "Відмітив(-ла): {name}",
+      "reset": "Скасувати прихід",
+      "notBooked": "Для номера {room} сніданок не заброньовано",
+      "bookFor": "Забронювати на {count, plural, one {# особу} few {# особи} many {# осіб} other {# особи}}",
+      "personsLess": "На одну особу менше",
+      "personsMore": "На одну особу більше",
+      "openPad": "Ввести номер",
+      "quickArrived": "Тут",
+      "quickArrivedAria": "Номер {room}: {count, plural, one {гість на місці} other {усі гості на місці (#)}}",
+      "readOnly": "Лише перегляд – тут не можна відмічати прихід."
+    },
+    "numpad": {
+      "clear": "Очистити",
+      "backspace": "Видалити останню цифру"
+    },
+    "undo": {
+      "arrived": "Номер {room} · {count, plural, one {# гість на місці} few {# гості на місці} many {# гостей на місці} other {# гостя на місці}}",
+      "action": "Скасувати"
+    },
+    "error": {
+      "roomNotFound": "Номера {room} не існує.",
+      "generic": "Не вдалося. Спробуйте ще раз.",
+      "saveFailed": "Не вдалося зберегти номер {room}. Спробуйте ще раз."
+    }
   },
   "breakfastWishes": {
     "date": "Service date",
@@ -1499,13 +1545,13 @@
       "ALL": "All"
     },
     "tag": {
-      "glutenfrei": "Gluten-free",
-      "vegan": "Vegan",
-      "vegetarisch": "Vegetarian",
-      "laktosefrei": "Lactose-free",
-      "schweinefleischfrei": "No pork",
-      "allergie": "Allergy",
-      "andere": "Other"
+      "glutenfrei": "Без глютену",
+      "vegan": "Веганське",
+      "vegetarisch": "Вегетаріанське",
+      "laktosefrei": "Без лактози",
+      "schweinefleischfrei": "Без свинини",
+      "allergie": "Алергія",
+      "andere": "Інше"
     }
   },
   "puzzle": {

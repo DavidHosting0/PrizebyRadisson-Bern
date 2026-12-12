@@ -17,7 +17,7 @@ import {
 import { useTranslatedNav } from '@/lib/use-translated-nav';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { BrandLogo } from '@/components/BrandLogo';
-import { IconBreakfast, IconChat, IconForecast } from '@/components/icons';
+import { IconBreakfast, IconForecast, IconMessageCircle } from '@/components/icons';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -27,7 +27,7 @@ import { PushPermissionBanner } from '@/components/notifications/PushPermissionB
 const TAB_ICONS: Record<string, typeof IconBreakfast> = {
   '/k/breakfast': IconBreakfast,
   '/k/forecast': IconForecast,
-  '/k/chat': IconChat,
+  '/k/chat': IconMessageCircle,
 };
 
 export default function KitchenLayout({ children }: { children: React.ReactNode }) {
@@ -75,6 +75,9 @@ export default function KitchenLayout({ children }: { children: React.ReactNode 
   }
 
   const isChat = path === '/k/chat' || path.startsWith('/k/chat/');
+  /** The breakfast board scrolls inside its own panes so the numpad never leaves the screen. */
+  const isBoard = path === '/k/breakfast';
+  const fullHeight = isChat || isBoard;
   const tabs = translatedTabs.map((tab) => ({
     ...tab,
     Icon: TAB_ICONS[tab.href] ?? IconBreakfast,
@@ -84,7 +87,7 @@ export default function KitchenLayout({ children }: { children: React.ReactNode 
     <div
       className={clsx(
         'flex flex-col bg-[#121a26]',
-        isChat ? 'h-dvh overflow-hidden' : 'min-h-screen pb-[calc(5.5rem+var(--safe-bottom))]',
+        fullHeight ? 'h-dvh overflow-hidden' : 'min-h-screen pb-[calc(5.5rem+var(--safe-bottom))]',
       )}
       {...(isChat ? { 'data-mobile-shell-chat': '' } : {})}
     >
@@ -105,7 +108,7 @@ export default function KitchenLayout({ children }: { children: React.ReactNode 
       <main
         className={clsx(
           'flex min-h-0 min-w-0 flex-1 flex-col bg-[#121a26]',
-          isChat && 'overflow-hidden',
+          fullHeight && 'overflow-hidden',
         )}
       >
         {children}

@@ -96,8 +96,8 @@
     "reviewAnalyzerAlerts": "Alerty",
     "reviewAnalyzerSettings": "Ustawienia",
     "breakfastWishes": "Breakfast wishes",
-    "breakfast": "Breakfast",
-    "breakfastForecast": "Forecast"
+    "breakfast": "Śniadanie",
+    "breakfastForecast": "Prognoza"
   },
   "frontOfficeBackup": {
     "title": "Kopia EMMA — recepcja",
@@ -1453,30 +1453,76 @@
     "installing": "…"
   },
   "kitchen": {
-    "statTotal": "Breakfasts today",
-    "statRemaining": "Still coming",
-    "statPeak": "Peak today",
-    "statPeakEmpty": "—",
-    "statWishes": "Special wishes",
-    "roomList": "Rooms",
-    "roomsCount": "{count} rooms",
-    "emptyList": "No breakfast bookings yet. Add a room with the keypad.",
-    "wishBadge": "Wish",
-    "persons": "{count} persons",
-    "serve": "Done",
-    "undoServe": "Undo",
-    "lookupTitle": "Room lookup",
-    "roomNumber": "Room number",
-    "foundBreakfast": "Room {room}: {count} breakfast(s)",
-    "notFound": "No breakfast for this room yet.",
-    "bookOne": "+ 1 person",
-    "bookTwo": "+ 2 persons",
-    "wishesTitle": "Special wishes",
-    "wishesEmpty": "No open wishes today.",
-    "forecastTitle": "Breakfast forecast",
-    "forecastHint": "Booked breakfasts for upcoming days. EMMA sync comes later.",
-    "forecastEmpty": "No forecast entries yet.",
-    "forecastRooms": "{count} rooms"
+    "wishBadge": "Życzenie",
+    "persons": "{count, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}}",
+    "forecastTitle": "Prognoza śniadań",
+    "forecastHint": "Zarezerwowane śniadania na najbliższe dni. Synchronizacja z EMMA pojawi się później.",
+    "forecastEmpty": "Brak prognoz.",
+    "forecastRooms": "{count, plural, one {# pokój} few {# pokoje} many {# pokoi} other {# pokoju}}",
+    "board": {
+      "serviceLabel": "Przegląd serwisu",
+      "progress": "Na miejscu: <b>{arrived}</b> / {total}",
+      "progressLabel": "Goście na miejscu",
+      "guestsOpen": "Oczekiwani goście",
+      "roomsOpen": "Oczekiwane pokoje",
+      "allergies": "Alergie",
+      "allergiesHint": "Oczekiwane pokoje z alergią",
+      "arrivalsChart": "Przyjścia co 15 min",
+      "arrivalsBar": "{time}: {count, plural, one {# gość} few {# gości} many {# gości} other {# gościa}}",
+      "tomorrow": "Jutro",
+      "guestsCount": "{count, plural, one {<b>#</b> gość} few {<b>#</b> gości} many {<b>#</b> gości} other {<b>#</b> gościa}}",
+      "filterLabel": "Filtruj pokoje",
+      "filterOpen": "Czekamy",
+      "filterArrived": "Są",
+      "filterAll": "Wszystkie",
+      "emptyOpen": "Wszyscy zarezerwowani goście są na miejscu.",
+      "emptyArrived": "Jeszcze nikt nie przyszedł.",
+      "emptyAll": "Na dziś nie ma jeszcze zarezerwowanych śniadań. Wpisz numer pokoju, aby zarezerwować.",
+      "loadFailed": "Nie udało się wczytać listy śniadań.",
+      "stale": "Brak połączenia – stan z {time}",
+      "roomList": "Lista pokoi",
+      "arrivedAt": "{count, plural, one {Na miejscu} other {Wszyscy na miejscu}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Ekran włączony",
+      "keepAwakeHint": "Zapobiega usypianiu tabletu",
+      "largeText": "Duży tekst"
+    },
+    "checkIn": {
+      "panelLabel": "Wpisz pokój",
+      "room": "Pokój",
+      "idle": "Wpisz numer pokoju\nlub dotknij pokoju",
+      "suggestions": "Pasujące pokoje",
+      "noPrefix": "Żaden zarezerwowany pokój nie zaczyna się od {input}",
+      "sourceEmma": "z EMMA",
+      "sourceManual": "dodano ręcznie",
+      "booked": "Rezerwacja: {count, plural, one {# osoba} few {# osoby} many {# osób} other {# osoby}}",
+      "markAllArrived": "{count, plural, one {Gość na miejscu} other {Wszyscy na miejscu (#)}}",
+      "arrivedSince": "{count, plural, one {Na miejscu} other {Wszyscy na miejscu}} · od {time}",
+      "arrivedBy": "Zapisano przez: {name}",
+      "reset": "Cofnij przyjście",
+      "notBooked": "Pokój {room} nie ma rezerwacji śniadania",
+      "bookFor": "Zarezerwuj dla {count, plural, one {# osoby} few {# osób} many {# osób} other {# osoby}}",
+      "personsLess": "Jedna osoba mniej",
+      "personsMore": "Jedna osoba więcej",
+      "openPad": "Wpisz numer pokoju",
+      "quickArrived": "Jest",
+      "quickArrivedAria": "Pokój {room}: {count, plural, one {gość na miejscu} other {wszyscy goście na miejscu (#)}}",
+      "readOnly": "Tylko podgląd – nie możesz tu zapisywać przyjść."
+    },
+    "numpad": {
+      "clear": "Wyczyść",
+      "backspace": "Usuń ostatnią cyfrę"
+    },
+    "undo": {
+      "arrived": "Pokój {room} · {count, plural, one {# gość na miejscu} few {# gości na miejscu} many {# gości na miejscu} other {# gościa na miejscu}}",
+      "action": "Cofnij"
+    },
+    "error": {
+      "roomNotFound": "Pokój {room} nie istnieje.",
+      "generic": "Nie udało się. Spróbuj ponownie.",
+      "saveFailed": "Nie udało się zapisać pokoju {room}. Spróbuj ponownie."
+    }
   },
   "breakfastWishes": {
     "date": "Service date",
@@ -1499,13 +1545,13 @@
       "ALL": "All"
     },
     "tag": {
-      "glutenfrei": "Gluten-free",
-      "vegan": "Vegan",
-      "vegetarisch": "Vegetarian",
-      "laktosefrei": "Lactose-free",
-      "schweinefleischfrei": "No pork",
-      "allergie": "Allergy",
-      "andere": "Other"
+      "glutenfrei": "Bezglutenowe",
+      "vegan": "Wegańskie",
+      "vegetarisch": "Wegetariańskie",
+      "laktosefrei": "Bez laktozy",
+      "schweinefleischfrei": "Bez wieprzowiny",
+      "allergie": "Alergia",
+      "andere": "Inne"
     }
   },
   "puzzle": {
