@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ChangeEvent,
   type FocusEvent,
+  type ReactNode,
 } from 'react';
 import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
@@ -31,8 +32,8 @@ type Props = {
   placeholder?: string;
   maxLength?: number;
   className?: string;
-  /** Taller auto-grow while the mobile composer is focused. */
-  expanded?: boolean;
+  /** Shown inside the field on the right, below the sm breakpoint only (phone camera). */
+  phoneTrailing?: ReactNode;
   /** Larger type / min height for iPad kitchen chat. */
   density?: 'default' | 'tablet';
   onSubmitShortcut?: () => void;
@@ -57,7 +58,7 @@ export function MentionComposer({
   placeholder,
   maxLength = 2000,
   className,
-  expanded = false,
+  phoneTrailing,
   density = 'default',
   onSubmitShortcut,
   onFocus,
@@ -69,9 +70,27 @@ export function MentionComposer({
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [newlineOnEnter, setNewlineOnEnter] = useState(false);
   const tablet = density === 'tablet';
-  // Start as a single line; grow with content up to max (don't jump to a tall box on focus).
-  const maxHeightPx = tablet ? (expanded ? 280 : 180) : expanded ? 220 : 120;
+  // Start as a single line and grow with the text up to a fixed height (about 5 lines on a
+  // phone). Past that the field keeps its size and scrolls inside.
+  const maxHeightPx = tablet ? 180 : 132;
   const minHeightPx = tablet ? 56 : 44;
+
+  const fitHeight = useCallback(
+    (el: HTMLTextAreaElement, text: string) => {
+      // Empty field must stay single-line. Measuring scrollHeight with a wrapped
+      // placeholder otherwise leaves a tall empty box after blur.
+      if (!text) {
+        el.style.height = `${minHeightPx}px`;
+        return;
+      }
+      // Collapsing to 0 to measure can reset the inner scroll position; keep it.
+      const scrollTop = el.scrollTop;
+      el.style.height = '0px';
+      el.style.height = `${Math.max(Math.min(el.scrollHeight, maxHeightPx), minHeightPx)}px`;
+      el.scrollTop = scrollTop;
+    },
+    [maxHeightPx, minHeightPx],
+  );
 
   useEffect(() => {
     setNewlineOnEnter(preferNewlineOnEnter());
@@ -83,21 +102,12 @@ export function MentionComposer({
 
   const resizeToContent = useCallback(() => {
     const el = textareaRef.current;
-    if (!el) return;
-    // Empty field must stay single-line. Measuring scrollHeight with a wrapped
-    // placeholder (narrow idle layout) otherwise leaves a tall empty box after blur.
-    if (!value) {
-      el.style.height = `${minHeightPx}px`;
-      return;
-    }
-    el.style.height = '0px';
-    const next = Math.min(el.scrollHeight, maxHeightPx);
-    el.style.height = `${Math.max(next, minHeightPx)}px`;
-  }, [value, maxHeightPx, minHeightPx]);
+    if (el) fitHeight(el, value);
+  }, [value, fitHeight]);
 
   useLayoutEffect(() => {
     resizeToContent();
-  }, [value, expanded, resizeToContent]);
+  }, [value, resizeToContent]);
 
   const { data: suggestions = [] } = useQuery({
     queryKey: ['team-chat-mentionables', mentionQuery ?? ''],
@@ -150,12 +160,7 @@ export function MentionComposer({
     onChange(next);
 
     const el = e.target;
-    if (!next) {
-      el.style.height = `${minHeightPx}px`;
-    } else {
-      el.style.height = '0px';
-      el.style.height = `${Math.max(Math.min(el.scrollHeight, maxHeightPx), minHeightPx)}px`;
-    }
+    fitHeight(el, next);
 
     const pos = el.selectionStart ?? next.length;
     const before = next.slice(0, pos);
@@ -212,10 +217,11 @@ export function MentionComposer({
         rows={1}
         enterKeyHint={newlineOnEnter ? 'enter' : 'send'}
         className={clsx(
-          'box-border w-full resize-none overflow-y-auto rounded-2xl border border-sidebar-border bg-sidebar text-white placeholder:text-sidebar-muted focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15',
+          'box-border w-full resize-none overflow-y-auto overscroll-contain rounded-2xl border border-sidebar-border bg-sidebar text-white placeholder:text-sidebar-muted focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15',
           tablet
             ? 'min-h-[56px] px-4 py-3.5 text-[17px] leading-snug'
             : 'min-h-11 px-3.5 py-2.5 text-base leading-snug sm:px-4 sm:text-sm',
+          !tablet && phoneTrailing ? 'pr-12 sm:pr-4' : null,
           className,
         )}
         style={{ maxHeight: maxHeightPx }}
@@ -235,6 +241,10 @@ export function MentionComposer({
         maxLength={maxLength}
         autoComplete="off"
       />
+
+      {!tablet && phoneTrailing && (
+        <div className="absolute bottom-0 right-1 flex h-11 items-center sm:hidden">{phoneTrailing}</div>
+      )}
 
       {mentionQuery !== null && suggestions.length > 0 && (
         <ul

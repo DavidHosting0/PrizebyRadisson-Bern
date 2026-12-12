@@ -428,6 +428,7 @@
       "photoNotSupported": "Bu dosya türü desteklenmiyor. Lütfen fotoğraf veya video seçin."
     },
     "attachPhoto": "Fotoğraf veya video ekle",
+    "composerActions": "Diğer işlemler",
     "removePhoto": "Fotoğrafı kaldır",
     "photoAlt": "Sohbet fotoğrafı",
     "photoMessage": "Fotoğraf",

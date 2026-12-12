@@ -428,6 +428,7 @@
       "photoNotSupported": "Tipo de archivo no compatible. Elige una foto o un vídeo."
     },
     "attachPhoto": "Adjuntar foto o vídeo",
+    "composerActions": "Más acciones",
     "removePhoto": "Quitar foto",
     "photoAlt": "Foto del chat",
     "photoMessage": "Foto",

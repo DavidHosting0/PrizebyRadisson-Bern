@@ -356,6 +356,49 @@ function computeIsGroupHead(items: TimelineItem[]): Record<string, boolean> {
 
 /* ---------- component ---------- */
 
+const composerToolClass =
+  'inline-flex shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar text-sidebar-muted transition-colors hover:border-action/40 hover:text-white';
+
+const composerMenuItemClass =
+  'flex w-full items-center gap-3 px-3.5 py-3 text-left text-[15px] text-white transition-colors hover:bg-white/5 active:bg-white/10';
+
+type ComposerIconProps = { size: number; className?: string };
+
+function ComposerIconPlus({ size, className }: ComposerIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ComposerIconPen({ size, className }: ComposerIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M14.7 6.3a1 1 0 011.4 0l1.6 1.6a1 1 0 010 1.4l-8.5 8.5H6v-1.6l8.7-8.9z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d="M4 20h16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ComposerIconCamera({ size, className }: ComposerIconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <path
+        d="M4 7.5A2.5 2.5 0 016.5 5h2.1l.9-1.4A1.5 1.5 0 0110.75 3h2.5a1.5 1.5 0 011.25.6L15.4 5h2.1A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
 export function TeamChatView({
   className,
   embedOperationsSocket = true,
@@ -401,6 +444,8 @@ export function TeamChatView({
   const [newDmgOpen, setNewDmgOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [composerMenuOpen, setComposerMenuOpen] = useState(false);
+  const composerMenuRef = useRef<HTMLDivElement>(null);
   const composerBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerFormRef = useRef<HTMLFormElement>(null);
   const [composerFormHeight, setComposerFormHeight] = useState(0);
@@ -408,8 +453,6 @@ export function TeamChatView({
   const pinComposer = !tablet && composerFocused;
   const keyboardInset = useKeyboardBottomInset(pinComposer);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
-  const phoneWide =
-    !tablet && (composerFocused || body.length > 0 || photoFiles.length > 0 || !!replyTo);
   const [menu, setMenu] = useState<{
     message: ChatMsg;
     x: number;
@@ -1091,6 +1134,23 @@ export function TeamChatView({
     };
   }, [composerFocused]);
 
+  // Phone plus menu: close on a tap outside it or on Escape.
+  useEffect(() => {
+    if (!composerMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!composerMenuRef.current?.contains(e.target as Node)) setComposerMenuOpen(false);
+    };
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setComposerMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [composerMenuOpen]);
+
   useEffect(() => {
     return () => {
       if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
@@ -1688,188 +1748,227 @@ export function TeamChatView({
           />
 
           {/*
-            Idle (phone): one row — round icons | textarea | send.
-            Focused (phone): short wide rectangular tool bars above; full-width textarea below.
-            Morph is CSS-animated (width / height / radius).
-            Tablet / desktop: always a single horizontal row.
+            Phone (below sm): one plus that opens a small menu | text field with camera | send.
+            Tablet / desktop: avatar, request, maintenance and photo buttons stay in the row.
           */}
-          {(() => {
-            // Keep the wide (icons-above) layout after keyboard dismiss if a draft remains.
-            const phoneFocus = phoneWide;
-            const toolMorph =
-              'inline-flex items-center justify-center border border-sidebar-border bg-sidebar text-sidebar-muted transition-[flex,width,height,border-radius,color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-action/40 hover:text-white';
-            // Idle + send + textarea all share 44px (h-11). Wide: short wide bars.
-            const toolShape = tablet
-              ? 'h-12 w-12 shrink-0 rounded-full'
-              : phoneFocus
-                ? 'h-8 min-h-[2rem] flex-1 basis-0 rounded-xl sm:h-11 sm:w-11 sm:flex-none sm:basis-auto sm:rounded-full'
-                : 'h-11 w-11 shrink-0 rounded-full';
-
-            return (
-              <div
-                className={clsx(
-                  'mx-auto flex w-full transition-[gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                  tablet
-                    ? 'max-w-4xl flex-row items-center gap-3 px-4 py-3'
-                    : clsx(
-                        'max-w-3xl px-3 py-2 sm:flex-row sm:items-center sm:gap-2 sm:px-4 sm:py-2.5',
-                        phoneFocus ? 'flex-col items-stretch gap-2' : 'flex-row items-center gap-2',
-                      ),
-                )}
-              >
-                <div
+          <div
+            className={clsx(
+              'mx-auto flex w-full',
+              tablet
+                ? 'max-w-4xl items-center gap-3 px-4 py-3'
+                : 'max-w-3xl items-end gap-2 px-3 py-2 sm:px-4 sm:py-2.5',
+            )}
+          >
+            {!tablet && (
+              <div ref={composerMenuRef} className="relative shrink-0 sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => setComposerMenuOpen((open) => !open)}
+                  onMouseDown={(e) => e.preventDefault()}
                   className={clsx(
-                    'flex items-center transition-[width,gap] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                    tablet
-                      ? 'shrink-0 gap-2'
-                      : phoneFocus
-                        ? 'w-full gap-1.5 sm:w-auto sm:shrink-0 sm:gap-1.5'
-                        : 'h-11 shrink-0 gap-1.5',
+                    'inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors duration-200',
+                    composerMenuOpen
+                      ? 'border-action bg-action text-white'
+                      : 'border-sidebar-border bg-sidebar text-sidebar-muted active:text-white',
                   )}
+                  aria-label={tChat('composerActions')}
+                  aria-haspopup="menu"
+                  aria-expanded={composerMenuOpen}
                 >
-                  <button
-                    type="button"
-                    data-chat-tool={composerFocused ? '' : undefined}
-                    onClick={() => setProfileOpen(true)}
-                    className={clsx(toolMorph, toolShape, 'overflow-hidden p-0')}
-                    aria-label={tChat('editProfilePhoto')}
-                    title={tChat('yourProfilePhoto')}
-                    onMouseDown={(e) => e.preventDefault()}
-                  >
-                    <Avatar
-                      name={user?.name ?? '?'}
-                      url={user?.avatarUrl}
-                      size={tablet ? 48 : phoneFocus ? 26 : 44}
-                    />
-                  </button>
-
-                  {canCreateRequest && (
-                    <button
-                      type="button"
-                      data-chat-tool={composerFocused ? '' : undefined}
-                      onClick={() => setNewReqOpen(true)}
-                      className={clsx(toolMorph, toolShape)}
-                      aria-label={tChat('newServiceRequest')}
-                      title={tChat('newServiceRequest')}
-                      onMouseDown={(e) => e.preventDefault()}
-                    >
-                      <svg width={tablet ? 22 : 18} height={tablet ? 22 : 18} viewBox="0 0 24 24" fill="none" aria-hidden>
-                        <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                      </svg>
-                    </button>
-                  )}
-
-                  {canCreateDamage && (
-                    <button
-                      type="button"
-                      data-chat-tool={composerFocused ? '' : undefined}
-                      onClick={() => setNewDmgOpen(true)}
-                      className={clsx(toolMorph, toolShape, 'hover:border-rose-400/40 hover:text-rose-200')}
-                      aria-label={tChat('newMaintenanceReport')}
-                      title={tChat('newMaintenanceReport')}
-                      onMouseDown={(e) => e.preventDefault()}
-                    >
-                      <svg width={tablet ? 22 : 18} height={tablet ? 22 : 18} viewBox="0 0 24 24" fill="none" aria-hidden>
-                        <path
-                          d="M14.7 6.3a1 1 0 011.4 0l1.6 1.6a1 1 0 010 1.4l-8.5 8.5H6v-1.6l8.7-8.9z"
-                          stroke="currentColor"
-                          strokeWidth="1.7"
-                          strokeLinejoin="round"
-                        />
-                        <path d="M4 20h16" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                      </svg>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    data-chat-tool={composerFocused ? '' : undefined}
-                    onClick={() => photoInputRef.current?.click()}
-                    className={clsx(toolMorph, toolShape)}
-                    aria-label={tChat('attachPhoto')}
-                    title={tChat('attachPhoto')}
-                    onMouseDown={(e) => e.preventDefault()}
-                  >
-                    <svg width={tablet ? 22 : 18} height={tablet ? 22 : 18} viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <path
-                        d="M4 7.5A2.5 2.5 0 016.5 5h2.1l.9-1.4A1.5 1.5 0 0110.75 3h2.5a1.5 1.5 0 011.25.6L15.4 5h2.1A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9z"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                      />
-                      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-                    </svg>
-                  </button>
-                </div>
-
-                <div
-                  data-chat-composer-row={composerFocused ? '' : undefined}
-                  className={clsx(
-                    'flex min-w-0 transition-[width,flex-grow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                    phoneFocus || body.includes('\n') ? 'items-end' : 'items-center',
-                    tablet ? 'flex-1 gap-3' : phoneFocus ? 'w-full gap-2 sm:flex-1' : 'h-11 min-w-0 flex-1 gap-2',
-                  )}
-                >
-                  <MentionComposer
-                    value={body}
-                    onChange={setBody}
-                    mentionUserIds={mentionUserIds}
-                    onMentionUserIdsChange={setMentionUserIds}
-                    placeholder={replyTo ? tChat('placeholderReply') : tChat('placeholderMessage')}
-                    maxLength={2000}
-                    expanded={phoneWide}
-                    density={tablet ? 'tablet' : 'default'}
-                    className={
-                      phoneFocus
-                        ? 'transition-[box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus:shadow-[0_0_0_1px_rgba(59,111,160,0.35)]'
-                        : undefined
-                    }
-                    onFocus={() => {
-                      if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
-                      setComposerFocused(true);
-                    }}
-                    onBlur={() => {
-                      if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
-                      composerBlurTimerRef.current = setTimeout(() => setComposerFocused(false), 180);
-                    }}
-                    onSubmitShortcut={() => {
-                      const t = body.trim();
-                      if ((!t && photoFiles.length === 0) || !canPost) return;
-                      send.mutate({ text: t, replyToId: replyTo?.id, mentionUserIds, photos: photoFiles });
-                    }}
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={!body.trim() && photoFiles.length === 0}
+                  <ComposerIconPlus
+                    size={20}
                     className={clsx(
-                      'inline-flex shrink-0 items-center justify-center rounded-full shadow-none transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-                      tablet ? 'h-14 w-14' : 'h-11 w-11',
-                      body.trim() || photoFiles.length > 0
-                        ? 'bg-action text-white hover:bg-action/90 active:bg-action/95'
-                        : 'bg-white/10 text-sidebar-muted',
+                      'transition-transform duration-200 ease-out',
+                      composerMenuOpen && 'rotate-45',
                     )}
-                    aria-label={tChat('sendMessage')}
-                    onMouseDown={(e) => e.preventDefault()}
+                  />
+                </button>
+
+                {composerMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar py-1 shadow-lift"
                   >
-                    <svg
-                      width={tablet ? 24 : 20}
-                      height={tablet ? 24 : 20}
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      aria-hidden
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={composerMenuItemClass}
+                      onClick={() => {
+                        setComposerMenuOpen(false);
+                        photoInputRef.current?.click();
+                      }}
                     >
-                      <path
-                        d="M3.5 3.5l17 8.5-17 8.5 3-8.5-3-8.5z"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </button>
-                </div>
+                      <ComposerIconCamera size={20} className="shrink-0 text-sidebar-muted" />
+                      {tChat('attachPhoto')}
+                    </button>
+                    {canCreateRequest && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={composerMenuItemClass}
+                        onClick={() => {
+                          setComposerMenuOpen(false);
+                          setNewReqOpen(true);
+                        }}
+                      >
+                        <ComposerIconPlus size={20} className="shrink-0 text-sidebar-muted" />
+                        {tChat('newServiceRequest')}
+                      </button>
+                    )}
+                    {canCreateDamage && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={composerMenuItemClass}
+                        onClick={() => {
+                          setComposerMenuOpen(false);
+                          setNewDmgOpen(true);
+                        }}
+                      >
+                        <ComposerIconPen size={20} className="shrink-0 text-rose-300/80" />
+                        {tChat('newMaintenanceReport')}
+                      </button>
+                    )}
+                    <div className="my-1 border-t border-sidebar-border/70" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={composerMenuItemClass}
+                      onClick={() => {
+                        setComposerMenuOpen(false);
+                        setProfileOpen(true);
+                      }}
+                    >
+                      <Avatar name={user?.name ?? '?'} url={user?.avatarUrl} size={22} />
+                      {tChat('editProfilePhoto')}
+                    </button>
+                  </div>
+                )}
               </div>
-            );
-          })()}
+            )}
+
+            <div className={clsx('flex shrink-0 items-center', tablet ? 'gap-2' : 'hidden gap-1.5 sm:flex')}>
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                className={clsx(composerToolClass, tablet ? 'h-12 w-12' : 'h-11 w-11', 'overflow-hidden p-0')}
+                aria-label={tChat('editProfilePhoto')}
+                title={tChat('yourProfilePhoto')}
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                <Avatar name={user?.name ?? '?'} url={user?.avatarUrl} size={tablet ? 48 : 44} />
+              </button>
+
+              {canCreateRequest && (
+                <button
+                  type="button"
+                  onClick={() => setNewReqOpen(true)}
+                  className={clsx(composerToolClass, tablet ? 'h-12 w-12' : 'h-11 w-11')}
+                  aria-label={tChat('newServiceRequest')}
+                  title={tChat('newServiceRequest')}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <ComposerIconPlus size={tablet ? 22 : 18} />
+                </button>
+              )}
+
+              {canCreateDamage && (
+                <button
+                  type="button"
+                  onClick={() => setNewDmgOpen(true)}
+                  className={clsx(
+                    composerToolClass,
+                    tablet ? 'h-12 w-12' : 'h-11 w-11',
+                    'hover:border-rose-400/40 hover:text-rose-200',
+                  )}
+                  aria-label={tChat('newMaintenanceReport')}
+                  title={tChat('newMaintenanceReport')}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <ComposerIconPen size={tablet ? 22 : 18} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className={clsx(composerToolClass, tablet ? 'h-12 w-12' : 'h-11 w-11')}
+                aria-label={tChat('attachPhoto')}
+                title={tChat('attachPhoto')}
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                <ComposerIconCamera size={tablet ? 22 : 18} />
+              </button>
+            </div>
+
+            <div className={clsx('flex min-w-0 flex-1 items-end', tablet ? 'gap-3' : 'gap-2')}>
+              <MentionComposer
+                value={body}
+                onChange={setBody}
+                mentionUserIds={mentionUserIds}
+                onMentionUserIdsChange={setMentionUserIds}
+                placeholder={replyTo ? tChat('placeholderReply') : tChat('placeholderMessage')}
+                maxLength={2000}
+                density={tablet ? 'tablet' : 'default'}
+                phoneTrailing={
+                  !tablet && !body ? (
+                    <button
+                      type="button"
+                      onClick={() => photoInputRef.current?.click()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sidebar-muted active:bg-white/10 active:text-white"
+                      aria-label={tChat('attachPhoto')}
+                    >
+                      <ComposerIconCamera size={20} />
+                    </button>
+                  ) : undefined
+                }
+                onFocus={() => {
+                  if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
+                  setComposerFocused(true);
+                  setComposerMenuOpen(false);
+                }}
+                onBlur={() => {
+                  if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
+                  composerBlurTimerRef.current = setTimeout(() => setComposerFocused(false), 180);
+                }}
+                onSubmitShortcut={() => {
+                  const t = body.trim();
+                  if ((!t && photoFiles.length === 0) || !canPost) return;
+                  send.mutate({ text: t, replyToId: replyTo?.id, mentionUserIds, photos: photoFiles });
+                }}
+              />
+
+              <button
+                type="submit"
+                disabled={!body.trim() && photoFiles.length === 0}
+                className={clsx(
+                  'inline-flex shrink-0 items-center justify-center rounded-full shadow-none transition-colors duration-200',
+                  tablet ? 'h-14 w-14' : 'h-11 w-11',
+                  body.trim() || photoFiles.length > 0
+                    ? 'bg-action text-white hover:bg-action/90 active:bg-action/95'
+                    : 'bg-white/10 text-sidebar-muted',
+                )}
+                aria-label={tChat('sendMessage')}
+                onMouseDown={(e) => e.preventDefault()}
+              >
+                <svg
+                  width={tablet ? 24 : 20}
+                  height={tablet ? 24 : 20}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden
+                >
+                  <path
+                    d="M3.5 3.5l17 8.5-17 8.5 3-8.5-3-8.5z"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
         </form>
       )}
 

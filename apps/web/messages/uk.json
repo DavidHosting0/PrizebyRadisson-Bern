@@ -428,6 +428,7 @@
       "photoNotSupported": "Цей тип файлу не підтримується. Виберіть фото або відео."
     },
     "attachPhoto": "Додати фото або відео",
+    "composerActions": "Інші дії",
     "removePhoto": "Прибрати фото",
     "photoAlt": "Фото в чаті",
     "photoMessage": "Фото",
