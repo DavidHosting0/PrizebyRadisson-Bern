@@ -18,7 +18,11 @@ import { useAuth, usePermission } from '@/lib/auth-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/Button';
 import { chatUi, dayLabel, type ChatUiStrings } from '@/lib/chat-ui';
-import { mergeTeamChatMessage } from '@housekeeping/shared';
+import {
+  keepOlderTeamChatPages,
+  mergeTeamChatMessage,
+  prependTeamChatMessages,
+} from '@housekeeping/shared';
 import {
   AuthorLine,
   DamageCard,
@@ -587,6 +591,11 @@ function MessageBody({
   );
 }
 
+/** Messages per request: the newest page on open, then one more page each time you reach the top. */
+const CHAT_PAGE_SIZE = 60;
+/** Start loading the next older page this close to the top of the list. */
+const LOAD_OLDER_THRESHOLD_PX = 200;
+
 export function TeamChatBoard() {
   const { user } = useAuth();
   const canPost = usePermission('TEAM_CHAT_POST');
@@ -619,16 +628,69 @@ export function TeamChatBoard() {
   /** Card briefly outlined after jumping to it from the open-items strip. */
   const [flashKey, setFlashKey] = useState<string | null>(null);
   const [createKind, setCreateKind] = useState<CreateKind | null>(null);
+  const [hasMoreOlder, setHasMoreOlder] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadingOlderRef = useRef(false);
+  /** Scroll size before an older page was added, to keep the same message in view. */
+  const prependAnchorRef = useRef<{ height: number; top: number } | null>(null);
 
   const { data: messages, isPending: loadingMsg } = useQuery({
     queryKey: ['team-chat-messages', locale],
-    queryFn: () => api<ChatMsg[]>(`/team-chat/messages?limit=60&lang=${locale}`),
+    // Polling only fetches the newest page; keep the older pages loaded by scrolling up.
+    queryFn: async () => {
+      const latest = await api<ChatMsg[]>(
+        `/team-chat/messages?limit=${CHAT_PAGE_SIZE}&lang=${locale}`,
+      );
+      return keepOlderTeamChatPages(
+        qc.getQueryData<ChatMsg[]>(['team-chat-messages', locale]),
+        latest,
+        CHAT_PAGE_SIZE,
+      );
+    },
     staleTime: 60_000,
     gcTime: 30 * 60_000,
     refetchInterval: 20_000,
   });
   const chatReady = !loadingMsg;
   const messageList = messages ?? [];
+
+  useEffect(() => {
+    setHasMoreOlder(true);
+  }, [locale]);
+
+  useEffect(() => {
+    // A first page shorter than a full page is the whole history.
+    if (chatReady && messageList.length < CHAT_PAGE_SIZE) setHasMoreOlder(false);
+  }, [chatReady, messageList.length]);
+
+  const loadOlder = useCallback(async () => {
+    if (loadingOlderRef.current || !hasMoreOlder) return;
+    const oldest = messageList[0];
+    if (!oldest?.createdAt) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const params = new URLSearchParams({
+        limit: String(CHAT_PAGE_SIZE),
+        lang: locale,
+        before: oldest.createdAt,
+      });
+      const older = await api<ChatMsg[]>(`/team-chat/messages?${params.toString()}`);
+      if (older.length < CHAT_PAGE_SIZE) setHasMoreOlder(false);
+      if (older.length > 0) {
+        const el = scrollerRef.current;
+        if (el) prependAnchorRef.current = { height: el.scrollHeight, top: el.scrollTop };
+        qc.setQueryData<ChatMsg[]>(['team-chat-messages', locale], (old) =>
+          prependTeamChatMessages(old, older),
+        );
+      }
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [hasMoreOlder, locale, messageList, qc]);
 
   const { data: requests = [], isLoading: loadingReq } = useQuery({
     queryKey: ['service-requests'],
@@ -892,6 +954,16 @@ export function TeamChatBoard() {
     return heads;
   }, [timeline]);
 
+  // Older messages were added above: move down by the added height so the same message
+  // stays in view instead of jumping to the new top.
+  useLayoutEffect(() => {
+    const anchor = prependAnchorRef.current;
+    const el = scrollerRef.current;
+    if (!anchor || !el) return;
+    prependAnchorRef.current = null;
+    el.scrollTop = anchor.top + (el.scrollHeight - anchor.height);
+  }, [feedCount]);
+
   useLayoutEffect(() => {
     const el = scrollerRef.current;
     if (!el || isLoading) return;
@@ -917,6 +989,7 @@ export function TeamChatBoard() {
     const el = scrollerRef.current;
     if (!el) return;
     nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 60;
+    if (hasPinnedRef.current && el.scrollTop < LOAD_OLDER_THRESHOLD_PX) void loadOlder();
   }
 
   function doSend() {
@@ -948,6 +1021,9 @@ export function TeamChatBoard() {
           <p className="py-6 text-center text-[11px] text-sidebar-muted">{ui.empty}</p>
         )}
 
+        {loadingOlder && (
+          <p className="pb-1 text-center text-[10px] text-sidebar-muted">{ui.loading}</p>
+        )}
         <ul className="flex flex-col">
           {chatReady
             ? timeline.map((item) => {
