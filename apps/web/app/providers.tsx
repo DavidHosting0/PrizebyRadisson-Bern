@@ -7,6 +7,7 @@ import { LocaleProvider } from '@/lib/locale-context';
 import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { CommandPaletteHost } from '@/components/command/CommandPaletteHost';
+import { AnnouncementGate } from '@/components/team-chat/announcements/AnnouncementGate';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient());
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <ToastProvider>
             <ServiceWorkerRegister />
             <CommandPaletteHost />
+            <AnnouncementGate />
             {children}
           </ToastProvider>
         </LocaleProvider>

@@ -671,6 +671,9 @@ model User {
   teamChatMessagesDeleted  TeamChatMessage[] @relation("TeamChatMessageDeletedBy")
   teamChatMessageReactions TeamChatMessageReaction[]
   teamChatMentions         TeamChatMessageMention[]
+  teamChatAnnouncements    TeamChatAnnouncement[]
+  teamChatAnnouncementVotes TeamChatAnnouncementVote[]
+  teamChatAnnouncementSeen TeamChatAnnouncementSeen[]
   notifications            Notification[]
   pushSubscriptions        PushSubscription[]
   permissionGrants         UserPermissionGrant[]
@@ -1399,6 +1402,66 @@ model TeamChatMessageReaction {
 
   @@unique([messageId, userId, emoji])
   @@index([messageId])
+}
+
+/// Admin announcement in the team chat: popup once per user, then a red bar at the top of
+/// the chat until expiresAt (or until an admin ends it). Optional poll.
+model TeamChatAnnouncement {
+  id           String   @id @default(cuid())
+  title        String   @db.VarChar(120)
+  /// Optional longer text (may be empty).
+  body         String   @default("") @db.VarChar(2000)
+  authorId     String
+  author       User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  /// Popup and chat bar are shown until this time.
+  expiresAt    DateTime
+  /// Set when an admin ends the announcement early.
+  endedAt      DateTime?
+  /// Poll allows more than one answer per person.
+  pollMultiple Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  options      TeamChatAnnouncementOption[]
+  votes        TeamChatAnnouncementVote[]
+  seenBy       TeamChatAnnouncementSeen[]
+
+  @@index([expiresAt])
+}
+
+model TeamChatAnnouncementOption {
+  id             String               @id @default(cuid())
+  announcementId String
+  announcement   TeamChatAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  label          String               @db.VarChar(120)
+  position       Int
+  votes          TeamChatAnnouncementVote[]
+
+  @@index([announcementId])
+}
+
+model TeamChatAnnouncementVote {
+  id             String                     @id @default(cuid())
+  announcementId String
+  announcement   TeamChatAnnouncement       @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  optionId       String
+  option         TeamChatAnnouncementOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime                   @default(now())
+
+  @@unique([optionId, userId])
+  @@index([announcementId, userId])
+}
+
+/// Popup closed by this user (so it is not shown again on any device).
+model TeamChatAnnouncementSeen {
+  announcementId String
+  announcement   TeamChatAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dismissedAt    DateTime             @default(now())
+
+  @@id([announcementId, userId])
+  @@index([userId])
 }
 
 model ReservationSnapshot {
