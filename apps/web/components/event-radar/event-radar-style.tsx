@@ -152,3 +152,11 @@ export function IconSparkles({ className }: IconProps) {
     </Svg>
   );
 }
+
+/** Occupancy bars: brighter = fuller (kept apart from the red…green event sizes). */
+export function occupancyColor(percent: number): { bar: string; text: string } {
+  if (percent >= 95) return { bar: '#67E8F9', text: 'text-cyan-200' };
+  if (percent >= 80) return { bar: '#0EA5E9', text: 'text-sky-300' };
+  if (percent >= 50) return { bar: '#0369A1', text: 'text-sky-400/90' };
+  return { bar: '#475569', text: 'text-slate-400' };
+}

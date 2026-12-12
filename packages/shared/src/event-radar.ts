@@ -116,4 +116,78 @@ export type EventRadarEventsResponse = {
 export type EventRadarSourcesResponse = {
   sources: EventRadarSourceDto[];
   scanning: boolean;
+  /** Hourly EMMA occupancy forecast read (shown with the sources). */
+  occupancy?: OccupancyStatusDto;
+};
+
+/** One night of the EMMA occupancy forecast, newest reading. */
+export type OccupancyDayDto = {
+  /** YYYY-MM-DD (hotel calendar day). */
+  date: string;
+  /** Sellable plus blocked rooms (confirmed + available + blocked). */
+  totalRooms: number;
+  confirmed: number;
+  tentative: number;
+  available: number;
+  blocked: number;
+  arrivals: number;
+  departures: number;
+  groupRooms: number;
+  occupancyPercent: number;
+  guests: number | null;
+  /** When this reading was taken. */
+  capturedAt: string;
+  /** Net change of confirmed rooms in the last 24 h / 7 days (null without an older reading). */
+  pickup24h: number | null;
+  pickup7d: number | null;
+};
+
+export type OccupancyRunDto = {
+  startedAt: string;
+  finishedAt: string | null;
+  status: 'running' | 'ok' | 'failed';
+  rowCount: number | null;
+  error: string | null;
+};
+
+export type OccupancyStatusDto = {
+  /** Nights read ahead on every run (from today). */
+  horizonDays: number;
+  lastRun: OccupancyRunDto | null;
+  lastSuccessAt: string | null;
+  running: boolean;
+};
+
+export type OccupancyOverviewResponse = {
+  from: string;
+  to: string;
+  days: OccupancyDayDto[];
+  status: OccupancyStatusDto;
+};
+
+/** Confirmed rooms changed between two hourly readings (bookings minus cancellations). */
+export type OccupancyChangeDto = {
+  /** Reading that showed the change; the booking came in after `previousAt`. */
+  at: string;
+  previousAt: string;
+  confirmed: number;
+  delta: number;
+  tentativeDelta: number;
+};
+
+export type OccupancyHistoryPointDto = {
+  at: string;
+  confirmed: number;
+  tentative: number;
+};
+
+export type OccupancyDayHistoryResponse = {
+  date: string;
+  current: OccupancyDayDto | null;
+  /** First reading, every reading with a change, and the last reading. */
+  points: OccupancyHistoryPointDto[];
+  /** Newest first. */
+  changes: OccupancyChangeDto[];
+  /** Number of hourly readings stored for this night. */
+  readings: number;
 };

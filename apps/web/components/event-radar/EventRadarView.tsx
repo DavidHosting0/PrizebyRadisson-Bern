@@ -13,10 +13,11 @@ import {
   type EventRadarCategory,
   type EventRadarCity,
   type EventRadarSize,
+  type OccupancyDayDto,
 } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { useEventRadarEvents, useEventRadarSources } from '@/lib/hooks/useEventRadar';
+import { useEventRadarEvents, useEventRadarOccupancy, useEventRadarSources } from '@/lib/hooks/useEventRadar';
 import { AppPageBody, AppPageChrome, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { Button } from '@/components/ui/Button';
@@ -24,6 +25,8 @@ import { EventTimeline } from './EventTimeline';
 import { EventList } from './EventList';
 import { EventDetailPanel } from './EventDetailPanel';
 import { SourceStatusList } from './SourceStatusList';
+import { DayPanel } from './DayPanel';
+import { buildSeries } from './event-series';
 import { CITY_KEY, SIZE_KEY, SIZE_STYLE } from './event-radar-style';
 import { addDays, RANGE_MODES, rangeFor, shiftAnchor, startOfDay, toDateKey, type RangeMode } from './event-radar-dates';
 
@@ -87,6 +90,15 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   const [category, setCategory] = useState<EventRadarCategory | 'ALL'>('ALL');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const selectEvent = (id: string | null) => {
+    setSelectedId(id);
+    if (id) setSelectedDay(null);
+  };
+  const selectDay = (key: string | null) => {
+    setSelectedDay(key);
+    if (key) setSelectedId(null);
+  };
 
   const { start, days } = rangeFor(mode, anchor);
   const end = addDays(start, days - 1);
@@ -94,8 +106,24 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   const toKey = toDateKey(end);
 
   const eventsQuery = useEventRadarEvents(fromKey, toKey);
+  const occupancyQuery = useEventRadarOccupancy(fromKey, toKey, view !== 'sources');
   const sourcesQuery = useEventRadarSources();
   const scanning = sourcesQuery.data?.scanning ?? false;
+  const occupancyRunning = sourcesQuery.data?.occupancy?.running ?? false;
+
+  const occupancyMap = useMemo(() => {
+    if (!occupancyQuery.data) return null;
+    return new Map<string, OccupancyDayDto>(occupancyQuery.data.days.map((d) => [d.date, d]));
+  }, [occupancyQuery.data]);
+
+  const wasCapturing = useRef(false);
+  useEffect(() => {
+    if (wasCapturing.current && !occupancyRunning) {
+      void queryClient.invalidateQueries({ queryKey: ['event-radar-occupancy'] });
+      void queryClient.invalidateQueries({ queryKey: ['event-radar-occupancy-day'] });
+    }
+    wasCapturing.current = occupancyRunning;
+  }, [occupancyRunning, queryClient]);
 
   const wasScanning = useRef(false);
   useEffect(() => {
@@ -107,6 +135,10 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
 
   const scanMutation = useMutation({
     mutationFn: () => api('/event-radar/admin/scan', { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-radar-sources'] }),
+  });
+  const captureMutation = useMutation({
+    mutationFn: () => api('/event-radar/admin/occupancy/capture', { method: 'POST', body: JSON.stringify({}) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-radar-sources'] }),
   });
   const toggleMutation = useMutation({
@@ -136,6 +168,16 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   }, [preFiltered]);
 
   const selected = visible.find((ev) => ev.id === selectedId) ?? null;
+  const series = useMemo(() => buildSeries(visible), [visible]);
+  const dayEvents = useMemo(() => {
+    if (!selectedDay) return [];
+    const [y, m, d] = selectedDay.split('-').map(Number);
+    const dayStart = new Date(y, m - 1, d).getTime();
+    const dayEnd = new Date(y, m - 1, d + 1).getTime();
+    return visible
+      .filter((ev) => new Date(ev.startsAt).getTime() < dayEnd && new Date(ev.endsAt).getTime() >= dayStart)
+      .sort((a, b) => (a.size === 'INFO' ? 1 : 0) - (b.size === 'INFO' ? 1 : 0) || a.startsAt.localeCompare(b.startsAt));
+  }, [selectedDay, visible]);
 
   const rangeLabel = useMemo(() => {
     if (mode === 'month') return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(start);
@@ -281,10 +323,13 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
     main = sourcesQuery.data ? (
       <SourceStatusList
         sources={sourcesQuery.data.sources}
+        occupancy={sourcesQuery.data.occupancy}
         locale={locale}
         isAdmin={isAdmin}
         busy={toggleMutation.isPending}
         onToggle={(id, enabled) => toggleMutation.mutate({ id, enabled })}
+        onCaptureOccupancy={() => captureMutation.mutate()}
+        capturingOccupancy={captureMutation.isPending}
       />
     ) : (
       <p className="p-6 text-sm text-sidebar-muted">{t('loading')}</p>
@@ -303,7 +348,11 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
             days={days}
             mode={mode}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={selectEvent}
+            selectedDay={selectedDay}
+            onSelectDay={selectDay}
+            occupancy={occupancyQuery.isError ? new Map() : occupancyMap}
+            occupancyAt={occupancyQuery.data?.status.lastSuccessAt ?? null}
             locale={locale}
           />
         </div>
@@ -311,11 +360,25 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
       </div>
     );
   } else {
-    main = <EventList events={visible} selectedId={selectedId} onSelect={setSelectedId} locale={locale} />;
+    main = <EventList events={visible} series={series} selectedId={selectedId} onSelect={selectEvent} locale={locale} />;
   }
 
+  const closeDetail = () => {
+    setSelectedId(null);
+    setSelectedDay(null);
+  };
   const detail = selected ? (
-    <EventDetailPanel event={selected} locale={locale} onClose={() => setSelectedId(null)} />
+    <EventDetailPanel
+      event={selected}
+      locale={locale}
+      onClose={closeDetail}
+      series={series.get(selected.id)}
+      onSelectEvent={selectEvent}
+      occupancy={occupancyMap}
+      onSelectDay={selectDay}
+    />
+  ) : selectedDay ? (
+    <DayPanel dateKey={selectedDay} events={dayEvents} locale={locale} onClose={closeDetail} onSelectEvent={selectEvent} />
   ) : null;
 
   return (
@@ -350,7 +413,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
             </aside>
             <div
               className="fixed inset-0 z-40 flex justify-end bg-black/50 lg:hidden"
-              onClick={() => setSelectedId(null)}
+              onClick={closeDetail}
               role="presentation"
             >
               <div

@@ -147,6 +147,7 @@ const RULES: RouteRule[] = [
   { method: 'DELETE', pattern: /^\/monitor-map\/admin\/feeds\/([^/]+)$/, action: 'monitor_map.feed.delete', label: 'Monitor-Map Feed gelöscht', category: ActivityLogCategory.MONITOR_MAP, resourceType: 'monitor_map_feed', resourceIndex: 1 },
   { method: 'POST', pattern: /^\/monitor-map\/admin\/sync$/, action: 'monitor_map.sync', label: 'Monitor-Map Sync gestartet', category: ActivityLogCategory.MONITOR_MAP },
   { method: 'POST', pattern: /^\/event-radar\/admin\/scan$/, action: 'event_radar.scan', label: 'Event-Radar Scan gestartet', category: ActivityLogCategory.INTEGRATION },
+  { method: 'POST', pattern: /^\/event-radar\/admin\/occupancy\/capture$/, action: 'event_radar.occupancy.capture', label: 'Belegungsvorschau aus EMMA abgerufen', category: ActivityLogCategory.INTEGRATION },
   { method: 'PATCH', pattern: /^\/event-radar\/admin\/sources\/([^/]+)$/, action: 'event_radar.source.update', label: 'Event-Radar Quelle geändert', category: ActivityLogCategory.INTEGRATION, resourceType: 'event_radar_source', resourceIndex: 1 },
 
   // Puzzle

@@ -1723,6 +1723,48 @@ model EventRadarEvent {
   @@index([endsAt])
 }
 
+/// One night of the EMMA occupancy forecast as read at capturedAt. Read every hour, so the
+/// booking pace per night can be looked up later. Kept until 3 months after the night.
+model OccupancyForecastSnapshot {
+  id                    String   @id @default(cuid())
+  hotelId               String
+  /// Night the numbers are for (hotel calendar day).
+  stayDate              DateTime @db.Date
+  /// When the forecast was read from EMMA (all nights of one run share it).
+  capturedAt            DateTime
+  confirmed             Int
+  tentative             Int
+  available             Int
+  blocked               Int
+  arrivals              Int
+  departures            Int
+  individualConfirmed   Int
+  individualProvisional Int
+  groupConfirmed        Int
+  groupProvisional      Int
+  occupancyPercent      Int
+  guests                Int?
+
+  @@unique([hotelId, stayDate, capturedAt])
+  @@index([capturedAt])
+}
+
+/// One hourly read of the occupancy forecast (status for the sources view).
+model OccupancyForecastRun {
+  id         String    @id @default(cuid())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// running | ok | failed
+  status     String
+  trigger    String
+  fromDate   DateTime? @db.Date
+  toDate     DateTime? @db.Date
+  rowCount   Int?
+  error      String?   @db.Text
+
+  @@index([startedAt])
+}
+
 model ShiftHandoverTemplateTask {
   id        String                 @id @default(cuid())
   shift     ReceptionHandoverShift

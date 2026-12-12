@@ -3,9 +3,18 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import type { EventRadarEventDto } from '@housekeeping/shared';
-import { CategoryIcon, CITY_KEY, IconExternal, IconSparkles, SIZE_KEY, SIZE_STYLE, STATUS_KEY } from './event-radar-style';
-import { dayDiff } from './event-radar-dates';
+import type { EventRadarEventDto, OccupancyDayDto } from '@housekeeping/shared';
+import {
+  CategoryIcon,
+  CITY_KEY,
+  IconExternal,
+  IconSparkles,
+  occupancyColor,
+  SIZE_KEY,
+  SIZE_STYLE,
+  STATUS_KEY,
+} from './event-radar-style';
+import { addDays, dayDiff, startOfDay, toDateKey } from './event-radar-dates';
 
 export function formatEventRange(ev: EventRadarEventDto, locale: string): string {
   const start = new Date(ev.startsAt);
@@ -31,10 +40,19 @@ export function EventDetailPanel({
   event,
   locale,
   onClose,
+  series,
+  onSelectEvent,
+  occupancy,
+  onSelectDay,
 }: {
   event: EventRadarEventDto;
   locale: string;
   onClose: () => void;
+  /** All dates of the series this event belongs to (by start), if any. */
+  series?: EventRadarEventDto[];
+  onSelectEvent?: (id: string) => void;
+  occupancy?: Map<string, OccupancyDayDto> | null;
+  onSelectDay?: (dateKey: string) => void;
 }) {
   const t = useTranslations('eventRadar');
   const [expanded, setExpanded] = useState(false);
@@ -49,6 +67,16 @@ export function EventDetailPanel({
       ? `${timeFmt.format(new Date(event.startsAt))} – ${timeFmt.format(new Date(event.endsAt))}`
       : t('detail.daysValue', { count: nights });
   const place = [event.venue, event.city !== 'CH' ? t(CITY_KEY[event.city]) : null].filter(Boolean).join(' · ');
+  const seriesFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'numeric' });
+  // Occupancy of the event's nights (at most two weeks), where EMMA readings exist.
+  const occDays = (() => {
+    if (!occupancy || occupancy.size === 0) return [];
+    const first = startOfDay(new Date(event.startsAt));
+    const n = Math.min(14, dayDiff(first, new Date(event.endsAt)) + 1);
+    return Array.from({ length: n }, (_, i) => addDays(first, i))
+      .map((d) => ({ d, occ: occupancy.get(toDateKey(d)) }))
+      .filter((x): x is { d: Date; occ: OccupancyDayDto } => !!x.occ);
+  })();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -113,6 +141,70 @@ export function EventDetailPanel({
           <Fact label={t('detail.firstSeen')}>{dateFmt.format(new Date(event.firstSeenAt))}</Fact>
           <Fact label={t('detail.lastSeen')}>{dateFmt.format(new Date(event.lastSeenAt))}</Fact>
         </dl>
+
+        {series && series.length > 1 && (
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-sidebar-muted">
+              {t('detail.series', { count: series.length })}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {series.map((ev) => (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => onSelectEvent?.(ev.id)}
+                  className={clsx(
+                    'rounded-full border px-2.5 py-1 text-xs capitalize tabular-nums transition-colors duration-tap',
+                    ev.id === event.id
+                      ? 'border-white/70 bg-white/15 text-white'
+                      : 'border-sidebar-border text-slate-300 hover:bg-white/10',
+                  )}
+                >
+                  {seriesFmt.format(new Date(ev.startsAt))}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {occDays.length > 0 && (
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-sidebar-muted">{t('detail.occupancy')}</p>
+            <ul className="mt-1.5 space-y-1">
+              {occDays.map(({ d, occ }) => {
+                const c = occupancyColor(occ.occupancyPercent);
+                return (
+                  <li key={occ.date}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectDay?.(occ.date)}
+                      className="grid w-full grid-cols-[5.5rem_1fr_auto_auto] items-center gap-2.5 rounded-lg px-2 py-1 text-left text-xs hover:bg-white/[0.06]"
+                    >
+                      <span className="capitalize text-slate-300">{seriesFmt.format(d)}</span>
+                      <span className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                        <span
+                          className="block h-full rounded-full"
+                          style={{ width: `${Math.min(100, occ.occupancyPercent)}%`, backgroundColor: c.bar }}
+                        />
+                      </span>
+                      <span className="w-10 text-right font-semibold tabular-nums text-slate-100">{occ.occupancyPercent}%</span>
+                      <span
+                        className={clsx(
+                          'w-14 text-right tabular-nums',
+                          !occ.pickup24h ? 'text-sidebar-muted' : occ.pickup24h > 0 ? 'text-emerald-300' : 'text-rose-300',
+                        )}
+                        title={t('day.pickup24h')}
+                      >
+                        {occ.pickup24h ? (occ.pickup24h > 0 ? `+${occ.pickup24h}` : `−${Math.abs(occ.pickup24h)}`) : '±0'}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-1 text-[11px] text-sidebar-muted">{t('detail.occupancyHint')}</p>
+          </div>
+        )}
 
         <div>
           <p className="text-[11px] uppercase tracking-wide text-sidebar-muted">{t('detail.sources')}</p>

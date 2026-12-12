@@ -1958,10 +1958,16 @@
     "timeline": {
       "empty": "Keine Events in diesem Zeitraum.",
       "pressure": "Event-Druck pro Tag",
-      "pressureTip": "Event-Druck: {value}"
+      "pressureTip": "Event-Druck: {value}",
+      "dayEvents": "{count, plural, =0 {Keine Events} one {# Event} other {# Events}}",
+      "dayXl": "{count} sehr groß",
+      "dayL": "{count} groß",
+      "moreTip": "{count} weitere Events – Tag öffnen"
     },
     "list": {
-      "empty": "Keine Events für diese Filter."
+      "empty": "Keine Events für diese Filter.",
+      "series": "Serie",
+      "dates": "{count} Termine"
     },
     "detail": {
       "close": "Schließen",
@@ -1981,7 +1987,10 @@
       "more": "Mehr anzeigen",
       "less": "Weniger anzeigen",
       "aiLater": "KI-Einschätzung folgt später: Einfluss auf die Nachfrage, Vergleich mit Vorjahren und Preis-Hinweis.",
-      "openSource": "Zur Quelle"
+      "openSource": "Zur Quelle",
+      "series": "Serie · {count} Termine",
+      "occupancy": "Belegung an diesen Tagen",
+      "occupancyHint": "Rechts: Veränderung der letzten 24 Stunden. Klick öffnet den Tag."
     },
     "sources": {
       "active": "Aktiv",
@@ -1994,6 +2003,58 @@
         "never": "Noch nie gescannt",
         "off": "Ausgeschaltet"
       }
+    },
+    "hover": {
+      "visitors": "Besucher",
+      "openDay": "Klicken für Belegung und alle Events des Tages"
+    },
+    "occupancy": {
+      "row": "Belegung (EMMA)",
+      "asOf": "Stand {time}",
+      "tip": "{confirmed} von {total} Zimmern verkauft ({percent} %)",
+      "pickup24hShort": "{value} in 24 h",
+      "noneInRange": "Für diesen Zeitraum gibt es noch keine Belegungsdaten aus EMMA.",
+      "sourceName": "EMMA Belegungsvorschau",
+      "running": "Abruf läuft…",
+      "schedule": "Stündlich, heute bis {days} Tage voraus",
+      "captureNow": "Jetzt abrufen",
+      "lastRun": "Letzter Abruf",
+      "lastSuccess": "Letzter erfolgreicher",
+      "nights": "Nächte gelesen",
+      "retention": "Aufbewahrung",
+      "retentionValue": "3 Monate nach dem Datum",
+      "state": {
+        "ok": "Läuft",
+        "stale": "Älter als 3 Stunden",
+        "error": "Fehler",
+        "never": "Noch nie abgerufen"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {Keine Events} one {# Event} other {# Events}} an diesem Tag",
+      "occupancy": "Belegung",
+      "noOccupancy": "Für diesen Tag gibt es keine Belegungsdaten. EMMA wird stündlich für heute und die nächsten zwei Monate gelesen.",
+      "roomsSold": "{confirmed} von {total} Zimmern verkauft",
+      "free": "Frei",
+      "arrivals": "Ankünfte",
+      "departures": "Abreisen",
+      "tentative": "Optionen",
+      "groups": "Gruppen",
+      "blocked": "Gesperrt",
+      "blockedHint": "Zimmer außer Betrieb oder blockiert",
+      "pickup24h": "Letzte 24 Stunden",
+      "pickup7d": "Letzte 7 Tage",
+      "roomsDelta": "{value} Zimmer",
+      "asOf": "Stand {time} · {count} Stundenwerte gespeichert",
+      "curve": "Buchungskurve (verkaufte Zimmer)",
+      "changes": "Buchungseingänge",
+      "changesHint": "Netto pro Stunde: neue Buchungen minus Stornierungen.",
+      "noChanges": "Seit Beginn der Aufzeichnung keine Änderung.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Optionen {value}",
+      "showAll": "Alle {count} anzeigen",
+      "events": "Events an diesem Tag",
+      "noEvents": "Keine Events an diesem Tag."
     }
   }
 }

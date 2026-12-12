@@ -1958,10 +1958,16 @@
     "timeline": {
       "empty": "No events in this period.",
       "pressure": "Event pressure per day",
-      "pressureTip": "Event pressure: {value}"
+      "pressureTip": "Event pressure: {value}",
+      "dayEvents": "{count, plural, =0 {No events} one {# event} other {# events}}",
+      "dayXl": "{count} very large",
+      "dayL": "{count} large",
+      "moreTip": "{count} more events – open the day"
     },
     "list": {
-      "empty": "No events for these filters."
+      "empty": "No events for these filters.",
+      "series": "Series",
+      "dates": "{count} dates"
     },
     "detail": {
       "close": "Close",
@@ -1981,7 +1987,10 @@
       "more": "Show more",
       "less": "Show less",
       "aiLater": "AI assessment comes later: impact on demand, comparison with past years and a pricing hint.",
-      "openSource": "Open source"
+      "openSource": "Open source",
+      "series": "Series · {count} dates",
+      "occupancy": "Occupancy on these days",
+      "occupancyHint": "Right: change in the last 24 hours. Click opens the day."
     },
     "sources": {
       "active": "Active",
@@ -1994,6 +2003,58 @@
         "never": "Never scanned",
         "off": "Turned off"
       }
+    },
+    "hover": {
+      "visitors": "visitors",
+      "openDay": "Click for occupancy and all events of the day"
+    },
+    "occupancy": {
+      "row": "Occupancy (EMMA)",
+      "asOf": "as of {time}",
+      "tip": "{confirmed} of {total} rooms sold ({percent} %)",
+      "pickup24hShort": "{value} in 24 h",
+      "noneInRange": "No occupancy data from EMMA for this period yet.",
+      "sourceName": "EMMA occupancy forecast",
+      "running": "Reading…",
+      "schedule": "Hourly, today up to {days} days ahead",
+      "captureNow": "Read now",
+      "lastRun": "Last read",
+      "lastSuccess": "Last successful",
+      "nights": "Nights read",
+      "retention": "Kept for",
+      "retentionValue": "3 months after the date",
+      "state": {
+        "ok": "Running",
+        "stale": "Older than 3 hours",
+        "error": "Error",
+        "never": "Never read"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {No events} one {# event} other {# events}} on this day",
+      "occupancy": "Occupancy",
+      "noOccupancy": "No occupancy data for this day. EMMA is read every hour for today and the next two months.",
+      "roomsSold": "{confirmed} of {total} rooms sold",
+      "free": "Free",
+      "arrivals": "Arrivals",
+      "departures": "Departures",
+      "tentative": "Options",
+      "groups": "Groups",
+      "blocked": "Blocked",
+      "blockedHint": "Rooms out of order or blocked",
+      "pickup24h": "Last 24 hours",
+      "pickup7d": "Last 7 days",
+      "roomsDelta": "{value} rooms",
+      "asOf": "As of {time} · {count} hourly readings stored",
+      "curve": "Booking curve (rooms sold)",
+      "changes": "Bookings received",
+      "changesHint": "Net per hour: new bookings minus cancellations.",
+      "noChanges": "No change since recording started.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Options {value}",
+      "showAll": "Show all {count}",
+      "events": "Events on this day",
+      "noEvents": "No events on this day."
     }
   }
 }
