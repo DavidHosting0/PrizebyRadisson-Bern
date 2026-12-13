@@ -1,11 +1,23 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { PermissionCode, Prisma } from '@prisma/client';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { PermissionCode, Prisma, UserRole } from '@prisma/client';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
 import { userPublicSelect } from '../common/user-public.select';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGuideDto } from './dto/create-guide.dto';
 import { ReorderGuidesDto } from './dto/reorder-guides.dto';
 import { UpdateGuideDto } from './dto/update-guide.dto';
+import { GuideDocumentStore, guideRootCandidates, type GuideDocumentEntry } from './guide-documents';
+import type { GuideDocumentAccessDto, GuideDocumentDto } from '@housekeeping/shared';
+import {
+  canSeeGuide,
+  defaultGuideAccess,
+  isAdminGuide,
+  normalizeGuideAccess,
+  sameGuideAccess,
+  type GuideAccessRule,
+  type GuideAccessViewer,
+} from './guide-access';
+import type { SetGuideDocumentAccessDto } from './dto/set-guide-document-access.dto';
 
 const guideListSelect = {
   id: true,
@@ -35,7 +47,104 @@ function slugify(title: string): string {
 
 @Injectable()
 export class GuidesService {
+  private readonly documents = new GuideDocumentStore(
+    guideRootCandidates(__dirname, process.cwd(), process.env.GUIDES_DIR),
+  );
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Printed guides this user may see, without file paths. */
+  async listDocuments(user: AuthenticatedUser): Promise<GuideDocumentDto[]> {
+    const rules = await this.accessRules();
+    const viewer = this.viewer(user);
+    return this.documents
+      .list()
+      .filter((doc) => canSeeGuide(rules.get(doc.code) ?? defaultGuideAccess(doc), viewer))
+      .map(({ pdfPath: _pdfPath, ...doc }) => doc);
+  }
+
+  /** One printed guide, or null when it does not exist or the user may not see it. */
+  async findDocument(code: string, user: AuthenticatedUser): Promise<GuideDocumentEntry | null> {
+    const doc = this.documents.find(code);
+    if (!doc) return null;
+    const rules = await this.accessRules(doc.code);
+    return canSeeGuide(rules.get(doc.code) ?? defaultGuideAccess(doc), this.viewer(user)) ? doc : null;
+  }
+
+  /** Admin view: every printed guide with the roles that see it. */
+  async documentAccess(): Promise<GuideDocumentAccessDto> {
+    const [roles, rules] = await Promise.all([
+      this.prisma.role.findMany({
+        orderBy: [{ position: 'desc' }, { name: 'asc' }],
+        select: { id: true, name: true, color: true, _count: { select: { members: true } } },
+      }),
+      this.accessRules(),
+    ]);
+    const roleIds = new Set(roles.map((r) => r.id));
+    return {
+      roles: roles.map((r) => ({ id: r.id, name: r.name, color: r.color, memberCount: r._count.members })),
+      guides: this.documents.list().map((doc) => {
+        const custom = rules.get(doc.code);
+        const rule = custom ?? defaultGuideAccess(doc);
+        return {
+          code: doc.code,
+          title: doc.title,
+          topic: doc.topic,
+          topicName: doc.topicName,
+          color: doc.color,
+          topicOrder: doc.topicOrder,
+          audience: doc.audience,
+          everyone: rule.everyone,
+          roleIds: rule.roleIds.filter((id) => roleIds.has(id)),
+          adminGuide: isAdminGuide(doc),
+          isDefault: !custom,
+        };
+      }),
+    };
+  }
+
+  /** Saves who sees the given guides. A guide set back to its default loses its row. */
+  async setDocumentAccess(dto: SetGuideDocumentAccessDto, user: AuthenticatedUser): Promise<GuideDocumentAccessDto> {
+    const docs = new Map(this.documents.list().map((doc) => [doc.code, doc]));
+    const unknown = dto.items.map((i) => i.code).filter((code) => !docs.has(code));
+    if (unknown.length) throw new BadRequestException(`Unbekannte Anleitung: ${unknown.join(', ')}`);
+    const existingRoles = new Set(
+      (await this.prisma.role.findMany({ select: { id: true } })).map((r) => r.id),
+    );
+    const items = new Map(dto.items.map((i) => [i.code, i]));
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of items.values()) {
+        const rule = normalizeGuideAccess({
+          everyone: item.everyone,
+          roleIds: item.roleIds.filter((id) => existingRoles.has(id)),
+        });
+        if (sameGuideAccess(rule, defaultGuideAccess(docs.get(item.code)!))) {
+          await tx.guideDocumentAccess.deleteMany({ where: { code: item.code } });
+          continue;
+        }
+        const roles = rule.roleIds.map((roleId) => ({ roleId }));
+        await tx.guideDocumentAccess.upsert({
+          where: { code: item.code },
+          create: { code: item.code, everyone: rule.everyone, updatedByUserId: user.id, roles: { create: roles } },
+          update: { everyone: rule.everyone, updatedByUserId: user.id, roles: { deleteMany: {}, create: roles } },
+        });
+      }
+    });
+    return this.documentAccess();
+  }
+
+  private viewer(user: AuthenticatedUser): GuideAccessViewer {
+    return { isAdmin: user.role === UserRole.ADMIN, roleIds: user.roleAssignments.map((a) => a.role.id) };
+  }
+
+  /** Rules admins have changed, by guide code. */
+  private async accessRules(code?: string): Promise<Map<string, GuideAccessRule>> {
+    const rows = await this.prisma.guideDocumentAccess.findMany({
+      where: code ? { code } : undefined,
+      select: { code: true, everyone: true, roles: { select: { roleId: true } } },
+    });
+    return new Map(rows.map((r) => [r.code, { everyone: r.everyone, roleIds: r.roles.map((x) => x.roleId) }]));
+  }
 
   private canWrite(user: AuthenticatedUser): boolean {
     return user.effectivePermissions.includes(PermissionCode.GUIDE_WRITE);

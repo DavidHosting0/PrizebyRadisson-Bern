@@ -1387,7 +1387,13 @@
     "backToGuides": "← Voltar aos guias",
     "notFound": "Guia não encontrado ou já não disponível.",
     "lastUpdated": "Última atualização {date}",
-    "onThisPage": "Nesta página"
+    "onThisPage": "Nesta página",
+    "forAudience": "Para {audience}",
+    "pages": "{count} páginas",
+    "openPdf": "Abrir PDF",
+    "opening": "A abrir…",
+    "openFailed": "Não foi possível abrir o guia. Tente novamente.",
+    "moreGuides": "Mais guias"
   },
   "commandPalette": {
     "title": "Pesquisar",
@@ -1729,6 +1735,8 @@
     "next": "Seguinte",
     "platformLabel": "Puma",
     "platformCheckedAt": "Última verificação: {time}",
+    "copyCode": "Clique para copiar",
+    "copied": "Copiado ✓",
     "status": {
       "CREATED": "Criado",
       "PRINTED": "Impresso",

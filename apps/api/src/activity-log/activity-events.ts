@@ -546,6 +546,12 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     targets: { guide: quoted('title', 'Anleitung') },
   }),
   'PATCH /guides/reorder': ev('guides.reorder', TEAM, NORMAL, 'hat die Reihenfolge der Anleitungen geändert'),
+  'PUT /guides/documents/access': ev(
+    'guides.documents.access',
+    USERS,
+    IMPORTANT,
+    'hat festgelegt, welche Rollen welche Anleitungen sehen',
+  ),
   'PATCH /guides/:id': ev('guides.update', TEAM, NORMAL, 'hat {guide} bearbeitet', {
     targets: { guide: param('guide') },
   }),

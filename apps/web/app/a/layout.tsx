@@ -39,6 +39,7 @@ const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a/roles': IconBuilding,
   '/a/floor-plans': IconBuilding,
   '/a/guides': IconGuide,
+  '/a/guide-access': IconGuide,
   '/a/schichtuebergabe': IconClipboard,
   '/a/leihartikel': IconPackage,
   '/a/reservations-stats': IconReservations,
@@ -91,6 +92,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         items: [
           { href: '/a/floor-plans', label: 'Floor plans' },
           { href: '/a/guides', label: 'Guides' },
+          { href: '/a/guide-access', label: 'Anleitungen: Zugriff' },
           { href: '/a/schichtuebergabe', label: 'To-Do-Vorlagen' },
           { href: '/a/leihartikel', label: 'Leihartikel' },
         ],

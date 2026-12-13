@@ -22,7 +22,12 @@ import { DateInput } from '@/components/ui/DateInput';
 import { BT_BTN_PRIMARY, BT_BTN_SECONDARY, BtAlert, BtDialog, useTwoFactorGate } from '@/components/bernticket/BtDialog';
 import { PdfDialog } from '@/components/bernticket/PdfDialog';
 import { TicketFormDialog } from '@/components/bernticket/TicketFormDialog';
-import { BT_PLATFORM_DOT, BT_STATUS_DOT } from '@/components/bernticket/status-colors';
+import {
+  BT_CODE_PILL,
+  BT_CODE_PILL_CLOSED,
+  BT_PLATFORM_TEXT,
+  BT_STATUS_DOT,
+} from '@/components/bernticket/status-colors';
 import {
   BT_STATUSES,
   btError,
@@ -109,6 +114,14 @@ function BernTicketsView() {
   const [pdfFor, setPdfFor] = useState<BernTicketDto | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<BernTicketDto | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyCode = (tk: BernTicketDto) => {
+    if (!tk.activationCode) return;
+    void navigator.clipboard?.writeText(tk.activationCode).then(() => {
+      setCopiedId(tk.id);
+      window.setTimeout(() => setCopiedId((cur) => (cur === tk.id ? null : cur)), 1500);
+    });
+  };
   const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -260,16 +273,18 @@ function BernTicketsView() {
               <p className="px-4 py-10 text-center text-sm text-sidebar-muted">{filtered ? t('emptyFiltered') : t('empty')}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[52rem] border-collapse text-sm">
+                <table className="w-full min-w-[56rem] border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-sidebar-border bg-[#1A2332] text-left text-xs text-sidebar-muted">
-                      <th className="px-4 py-2 font-normal">{t('col.guest')}</th>
-                      <th className="px-2 py-2 font-normal">{t('col.activationCode')}</th>
-                      <th className="px-2 py-2 font-normal">{t('col.valid')}</th>
-                      <th className="px-2 py-2 text-right font-normal">{t('col.persons')}</th>
-                      <th className="px-2 py-2 font-normal">{t('col.status')}</th>
-                      <th className="px-2 py-2 font-normal">{t('col.created')}</th>
-                      <th className="px-4 py-2 text-right font-normal">{t('col.actions')}</th>
+                    <tr className="border-b border-sidebar-border bg-[#1A2332] text-left text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
+                      <th className="px-4 py-2.5">{t('col.guest')}</th>
+                      <th className="px-2 py-2.5">{t('col.activationCode')}</th>
+                      <th className="px-2 py-2.5">{t('col.valid')}</th>
+                      <th className="px-2 py-2.5 text-center">{t('col.persons')}</th>
+                      <th className="px-2 py-2.5">{t('col.status')}</th>
+                      <th className="px-2 py-2.5">{t('col.created')}</th>
+                      <th className="px-4 py-2.5 text-right">
+                        <span className="sr-only">{t('col.actions')}</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -277,45 +292,76 @@ function BernTicketsView() {
                       const closed = isTicketClosed(tk);
                       const platform = tk.platformState;
                       return (
-                        <tr key={tk.id} className={clsx('border-b border-[#222d3d]', closed && 'opacity-60')}>
-                          <td className="px-4 py-2.5 align-top">
-                            <div className="max-w-[13rem] truncate text-slate-100" title={tk.guestName}>
+                        <tr
+                          key={tk.id}
+                          className={clsx(
+                            'border-b border-[#222d3d] transition-colors odd:bg-white/[0.015] hover:bg-white/[0.04]',
+                            closed && 'text-sidebar-muted',
+                          )}
+                        >
+                          <td className="py-3 pl-4 pr-2 align-middle">
+                            <div
+                              className={clsx(
+                                'max-w-[15rem] truncate text-[15px] font-medium',
+                                closed ? 'text-sidebar-muted' : 'text-white',
+                              )}
+                              title={tk.guestName}
+                            >
                               {tk.guestName}
                             </div>
-                            <div className="max-w-[13rem] truncate text-xs tabular-nums text-sidebar-muted">
+                            <div className="mt-0.5 max-w-[15rem] truncate text-xs tabular-nums text-sidebar-muted">
                               {[tk.bookingNumber, tk.otaNumber].filter(Boolean).join(' · ') || '–'}
                             </div>
                           </td>
-                          <td className="px-2 py-2.5 align-top font-mono text-slate-200">{tk.activationCode ?? '–'}</td>
-                          <td className="whitespace-nowrap px-2 py-2.5 align-top tabular-nums text-slate-300">
-                            {formatBtDate(tk.validFrom, loc, true)} – {formatBtDate(tk.validTo, loc, true)}
+                          <td className="px-2 py-3 align-middle">
+                            {tk.activationCode ? (
+                              <button
+                                type="button"
+                                onClick={() => copyCode(tk)}
+                                title={t('copyCode')}
+                                className={closed ? BT_CODE_PILL_CLOSED : BT_CODE_PILL}
+                              >
+                                {copiedId === tk.id ? t('copied') : tk.activationCode}
+                              </button>
+                            ) : (
+                              <span className="text-sidebar-muted">–</span>
+                            )}
                           </td>
-                          <td className="px-2 py-2.5 text-right align-top tabular-nums text-slate-300">{tk.ticketsAmount}</td>
-                          <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-300">
-                            <span className="inline-flex items-center gap-1.5">
+                          <td className="whitespace-nowrap px-2 py-3 align-middle tabular-nums text-slate-200">
+                            {formatBtDate(tk.validFrom, loc, true)}
+                            <span className="px-1 text-sidebar-muted">→</span>
+                            {formatBtDate(tk.validTo, loc, true)}
+                          </td>
+                          <td className="px-2 py-3 text-center align-middle">
+                            <span className="tabular-nums text-slate-200">{tk.ticketsAmount}</span>
+                          </td>
+                          <td className="whitespace-nowrap px-2 py-3 align-middle">
+                            <div className={clsx('flex items-center gap-2', closed ? 'text-sidebar-muted' : 'text-slate-200')}>
                               <span className={clsx('h-2 w-2 shrink-0 rounded-full', BT_STATUS_DOT[tk.status])} />
                               {t(`status.${tk.status}`)}
-                            </span>
+                            </div>
                             {platform && (
                               <div
-                                className="mt-0.5 flex items-center gap-1.5 text-xs text-sidebar-muted"
+                                className="mt-0.5 pl-4 text-xs text-sidebar-muted"
                                 title={
                                   tk.platformStateUpdatedAt
                                     ? t('platformCheckedAt', { time: formatBtDateTime(tk.platformStateUpdatedAt, loc) })
                                     : undefined
                                 }
                               >
-                                <span className={clsx('h-1.5 w-1.5 rounded-full', BT_PLATFORM_DOT[platform] ?? 'bg-sidebar-muted')} />
-                                {t('platformLabel')}: {platformLabel(t, platform)}
-                                {platform === 'REDEEMED' && tk.redeemedAt ? ` · ${formatBtDate(tk.redeemedAt.slice(0, 10), loc, true)}` : ''}
+                                {t('platformLabel')}{' '}
+                                <span className={BT_PLATFORM_TEXT[platform] ?? ''}>{platformLabel(t, platform)}</span>
+                                {platform === 'REDEEMED' && tk.redeemedAt
+                                  ? ` ${formatBtDate(tk.redeemedAt.slice(0, 10), loc, true)}`
+                                  : ''}
                               </div>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-300">
-                            <div className="tabular-nums">{formatBtDateTime(tk.createdAt, loc, true)}</div>
-                            <div className="max-w-[10rem] truncate text-xs text-sidebar-muted">{tk.createdBy?.name ?? '–'}</div>
+                          <td className="whitespace-nowrap px-2 py-3 align-middle">
+                            <div className="tabular-nums text-slate-200">{formatBtDateTime(tk.createdAt, loc, true)}</div>
+                            <div className="mt-0.5 max-w-[10rem] truncate text-xs text-sidebar-muted">{tk.createdBy?.name ?? '–'}</div>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2 text-right align-top">
+                          <td className="whitespace-nowrap py-3 pl-2 pr-4 text-right align-middle">
                             <span className="inline-flex items-center gap-0.5">
                                 <RowIcon
                                   label={t('action.pdf')}
