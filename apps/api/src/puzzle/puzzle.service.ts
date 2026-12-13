@@ -80,6 +80,7 @@ export class PuzzleService {
       aiConfigured,
       settings: {
         autoSync: this.config.autoSync,
+        syncMinutes: this.config.syncMinutes,
         timeZone: this.config.timeZone,
         closedDays: this.config.closedDays,
       },
