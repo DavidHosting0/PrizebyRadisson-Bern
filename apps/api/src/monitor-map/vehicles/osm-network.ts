@@ -91,19 +91,23 @@ export function classifyWay(tags: Record<string, string>): { kinds: NetworkKind[
   return { kinds, oneway, cost };
 }
 
+/**
+ * Ways meet where they share a point. "out tags geom" leaves out the node numbers (smaller
+ * answer), so points are matched by their coordinates, which OpenStreetMap gives to 7 decimals.
+ */
 export function parseOverpass(json: { elements?: OverpassWay[] }, bbox: Bbox): OsmNetwork {
-  const index = new Map<number, number>();
+  const index = new Map<string, number>();
   const lat: number[] = [];
   const lon: number[] = [];
   const ways: OsmNetwork['ways'] = [];
   for (const el of json.elements ?? []) {
-    if (el.type !== 'way' || !el.nodes || !el.geometry || el.nodes.length < 2) continue;
+    if (el.type !== 'way' || !el.geometry || el.geometry.length < 2) continue;
     const kind = classifyWay(el.tags ?? {});
     if (!kind) continue;
     const nodes: number[] = [];
-    el.nodes.forEach((id, i) => {
-      const g = el.geometry![i];
+    el.geometry.forEach((g, i) => {
       if (!g) return;
+      const id = el.nodes?.[i] != null ? `n${el.nodes[i]}` : `${Math.round(g.lat * 1e7)}:${Math.round(g.lon * 1e7)}`;
       let idx = index.get(id);
       if (idx === undefined) {
         idx = lat.push(Math.round(g.lat * 1e6)) - 1;

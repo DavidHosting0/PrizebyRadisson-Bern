@@ -365,11 +365,10 @@ test('heading: direction of the current stretch, the next one while waiting at a
 
 // --------------------------------------------------------------- routes on streets and tracks
 
-/** A tiny network: an L-shaped tram track from Zytglogge to Viktoriaplatz and on to Wankdorf, a railway leaving west. */
+/** Like the real Overpass answer: geometry only, no node numbers. A tiny network: an L-shaped tram track from Zytglogge to Viktoriaplatz and on to Wankdorf, a railway leaving west. */
 function miniNetwork(): OsmNetwork {
   const way = (railway: string, coords: Array<[number, number]>, tags: Record<string, string> = {}) => ({
     type: 'way',
-    nodes: coords.map(([lat, lon]) => Math.round(lat * 1e5) * 1e6 + Math.round(lon * 1e5)),
     geometry: coords.map(([lat, lon]) => ({ lat, lon })),
     tags: { railway, ...tags },
   });
@@ -427,8 +426,8 @@ test('routes: the tram follows its track round the corner, the train leaves the 
   assert.equal(shapes['tram|F|Z'], undefined, 'trips entirely outside Bern are not in the timetable');
   const ic = decodeShape(shapes['train|F|A']);
   assert.ok(
-    Array.from(ic.lon).some((lon, i) => Math.abs(lon - 7.4404) < 1e-4 && Math.abs(ic.lat[i] - 46.948) < 1e-4),
-    'reaches Bern on the railway from the west',
+    Array.from(ic.lon).some((lon, i) => lon < 7.4415 && Math.abs(ic.lat[i] - 46.948) < 1e-4),
+    'follows the railway west to the edge of the network (last 80 m)',
   );
 
   const index = new RegionIndex(region);

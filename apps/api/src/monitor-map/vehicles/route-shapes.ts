@@ -27,8 +27,15 @@ const MIN_COST = 0.9;
 const MAX_DETOUR_FACTOR = 2.6;
 const MAX_DETOUR_EXTRA_M = 400;
 const MAX_EXPAND = 250_000;
+/** Street or track points looked at near each stop, and routes tried between them. */
+const SNAP_CANDIDATES = 8;
+/** Long straight pieces get extra points, so a stop finds its street or track close by. */
+const MAX_EDGE_M = 20;
+const ROUTE_TRIES = 6;
 /** Nodes this close to the edge of the network count as ways out of the map area. */
-const EXIT_MARGIN_M = 350;
+const EXIT_MARGIN_M = 80;
+/** Beyond the network the straight line counts a bit more, so routes stay on their line up to the edge. */
+const OFF_NETWORK_FACTOR = 1.5;
 
 class Heap {
   private keys: number[] = [];
@@ -95,6 +102,8 @@ export class RouteGraph {
   private readonly len: Float32Array;
   private readonly grid = new Map<string, number[]>();
   private readonly exit: Uint8Array;
+  /** Connected part of the network each node belongs to (tracks of different railways often do not meet). */
+  readonly part: Int32Array;
   // Search state, reused between searches (a generation stamp marks what is current).
   private readonly g: Float64Array;
   private readonly prev: Int32Array;
@@ -129,14 +138,26 @@ export class RouteGraph {
         const b = remap[n];
         const forward = !respectOneway || oneway >= 0;
         const backward = !respectOneway || oneway <= 0;
-        if (forward) {
-          edges.push(a, b);
-          costs.push(cost);
+        const link = (from: number, to: number) => {
+          if (forward) {
+            edges.push(from, to);
+            costs.push(cost);
+          }
+          if (backward) {
+            edges.push(to, from);
+            costs.push(cost);
+          }
+        };
+        const pieces = Math.ceil(distanceM(lat[a], lon[a], lat[b], lon[b]) / MAX_EDGE_M);
+        let previous = a;
+        for (let k = 1; k < pieces; k++) {
+          const f = k / pieces;
+          const extra = lat.push(lat[a] + (lat[b] - lat[a]) * f) - 1;
+          lon.push(lon[a] + (lon[b] - lon[a]) * f);
+          link(previous, extra);
+          previous = extra;
         }
-        if (backward) {
-          edges.push(b, a);
-          costs.push(cost);
-        }
+        link(previous, b);
       }
     }
     const n = lat.length;
@@ -156,6 +177,22 @@ export class RouteGraph {
       this.to[slot] = b;
       this.len[slot] = distanceM(this.lat[a], this.lon[a], this.lat[b], this.lon[b]) * costs[i / 2];
     }
+    // Connected parts (union–find over all edges, direction ignored).
+    const root = Int32Array.from({ length: n }, (_, i) => i);
+    const find = (i: number): number => {
+      while (root[i] !== i) {
+        root[i] = root[root[i]];
+        i = root[i];
+      }
+      return i;
+    };
+    for (let i = 0; i < edges.length; i += 2) {
+      const a = find(edges[i]);
+      const b = find(edges[i + 1]);
+      if (a !== b) root[a] = b;
+    }
+    this.part = new Int32Array(n);
+    for (let i = 0; i < n; i++) this.part[i] = find(i);
     this.exit = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const key = this.cell(this.lat[i], this.lon[i]);
@@ -266,7 +303,7 @@ export class RouteGraph {
       if (u < 0) return this.path(-u - 1);
       if (++expanded > MAX_EXPAND) return null;
       const gu = this.g[u];
-      if (this.exit[u]) this.heap.push(gu + distanceM(this.lat[u], this.lon[u], lat, lon), -u - 1);
+      if (this.exit[u]) this.heap.push(gu + distanceM(this.lat[u], this.lon[u], lat, lon) * OFF_NETWORK_FACTOR, -u - 1);
       for (let e = this.start[u]; e < this.start[u + 1]; e++) {
         const v = this.to[e];
         const gv = gu + this.len[e];
@@ -363,8 +400,9 @@ function nodePoints(graph: RouteGraph, nodes: number[]): Array<[number, number]>
 }
 
 /**
- * Route between two stops on one network. Tries the nearest street or track first, then the
- * next candidates, then ignores one-way rules (tracks are sometimes mapped one way only).
+ * Route between two stops on one network, from the street or track beside the first stop to the
+ * one beside the second (vehicles stop on the track, not on the platform). Ignores one-way rules
+ * only when nothing else works (tracks are sometimes mapped one way only).
  */
 export function routeStops(
   graphs: Graphs,
@@ -384,17 +422,31 @@ export function routeStops(
     if (straight < 15) return null;
     const limit = straight * MAX_DETOUR_FACTOR + MAX_DETOUR_EXTRA_M;
     for (const graph of [directed, undirected]) {
-      const from = graph.nearest(a.lat, a.lon, radius);
-      const to = graph.nearest(b.lat, b.lon, radius);
-      const tries: Array<[number, number]> = [];
-      for (const f of from) for (const t of to) tries.push([f, t]);
-      for (const [f, t] of tries.slice(0, 5)) {
-        if (f === t) continue;
-        const found = graph.route(f, t);
-        if (found && found.length <= limit) {
-          return [[a.lon, a.lat], ...nodePoints(graph, found.nodes), [b.lon, b.lat]];
+      const snap = (stop: { lat: number; lon: number }) =>
+        graph.nearest(stop.lat, stop.lon, radius, SNAP_CANDIDATES).map((node) => ({
+          node,
+          gap: distanceM(stop.lat, stop.lon, graph.lat[node], graph.lon[node]),
+        }));
+      const from = snap(a);
+      const to = snap(b);
+      // Pairs on the same connected network, closest to the stops first (the platform may lie
+      // nearer to another railway's track, e.g. the RBS station under the SBB tracks in Bern).
+      const tries: Array<{ f: number; t: number; gap: number }> = [];
+      for (const f of from) {
+        for (const t of to) {
+          if (f.node !== t.node && graph.part[f.node] === graph.part[t.node]) tries.push({ f: f.node, t: t.node, gap: f.gap + t.gap });
         }
       }
+      tries.sort((x, y) => x.gap - y.gap);
+      // The shortest of a few: a stop may snap to the track of the other direction first.
+      let best: { nodes: number[]; total: number } | null = null;
+      for (const { f, t, gap } of tries.slice(0, ROUTE_TRIES)) {
+        const found = graph.route(f, t);
+        if (!found || found.length > limit) continue;
+        const total = found.length + gap;
+        if (!best || total < best.total) best = { nodes: found.nodes, total };
+      }
+      if (best && best.nodes.length >= 2) return nodePoints(graph, best.nodes);
     }
     return null;
   }
@@ -410,7 +462,7 @@ export function routeStops(
   const via =
     undirected.lengthOf(nodes) + distanceM(undirected.lat[last], undirected.lon[last], outside.lat, outside.lon);
   if (via > distanceM(inside.lat, inside.lon, outside.lat, outside.lon) * 1.5 + 1000) return null;
-  const points: Array<[number, number]> = [[inside.lon, inside.lat], ...nodePoints(undirected, nodes), [outside.lon, outside.lat]];
+  const points: Array<[number, number]> = [...nodePoints(undirected, nodes), [outside.lon, outside.lat]];
   return aIn ? points : points.reverse();
 }
 

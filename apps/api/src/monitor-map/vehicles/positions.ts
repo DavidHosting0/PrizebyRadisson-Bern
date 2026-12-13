@@ -346,9 +346,14 @@ export function computeVehicles(
         }
       }
       if (atStop < 0 && moving < 0) continue;
-      const stopPoint = (i: number): [number, number] => [region.stops[stops[i]][2], region.stops[stops[i]][1]];
+      // At a stop the vehicle stands where its route arrived (on the track beside the platform).
+      const standPoint = (i: number): [number, number] => {
+        const s = i > 0 ? shapes[i - 1] : shapes[0];
+        const k = i > 0 ? s.lon.length - 1 : 0;
+        return [s.lon[k], s.lat[k]];
+      };
       const [lon, lat] =
-        atStop >= 0 ? stopPoint(atStop) : positionInStretch(shapes[moving], depAt[moving], arrAt[moving + 1], now);
+        atStop >= 0 ? standPoint(atStop) : positionInStretch(shapes[moving], depAt[moving], arrAt[moving + 1], now);
       if (!inBbox(options.displayBbox, lat, lon)) continue;
 
       const path: VehiclePathPoint[] = [[lon, lat, now]];
@@ -362,7 +367,7 @@ export function computeVehicles(
         }
         const next = stretch + 1;
         if (path[path.length - 1][2] <= horizonEnd && depAt[next] > arrAt[next] && next < n - 1) {
-          const [sl, sa] = stopPoint(next);
+          const [sl, sa] = standPoint(next);
           path.push([sl, sa, depAt[next]]);
         }
         stretch++;
