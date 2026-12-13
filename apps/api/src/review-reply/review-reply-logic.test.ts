@@ -8,9 +8,11 @@ import {
   REVIEW_REPLY_SCHEMA,
   buildSystemPrompt,
   buildUserPrompt,
+  cleanCategories,
   coerceReplyOutput,
   scoreText,
   textOrDefault,
+  weakCategories,
 } from './review-reply-logic';
 
 test('textOrDefault: blank or missing text falls back to the default', () => {
@@ -53,6 +55,65 @@ test('buildSystemPrompt: explains the score and keeps it out of the reply', () =
   const prompt = buildSystemPrompt({ style: 'S', facts: 'F' });
   assert.match(prompt, /Punktzahl des Gastes \(1 bis 10\)/);
   assert.match(prompt, /Punktzahl selbst nicht in der Antwort nennen/);
+  assert.match(prompt, /Teilnoten des Gastes/);
+  assert.match(prompt, /Deutlich tiefer als der Rest/);
+});
+
+// The card from the bug report: overall 9.0 in the badge, all categories 10 but Location 5.
+const ANAIS_CATEGORIES = [
+  { name: 'Staff', score: 10 },
+  { name: 'Cleanliness', score: 10 },
+  { name: 'Location', score: 5 },
+  { name: 'Facilities', score: 10 },
+  { name: 'Comfort', score: 10 },
+  { name: 'Value for money', score: 10 },
+];
+
+test('buildUserPrompt: overall 9, categories apart, the weak one named', () => {
+  const user = buildUserPrompt('[−] A little out of the way.', 9.0, ANAIS_CATEGORIES);
+  assert.ok(
+    user.startsWith(
+      'Punktzahl des Gastes auf Booking.com: 9 von 10\n' +
+        'Teilnoten des Gastes (von 10): Staff 10, Cleanliness 10, Location 5, Facilities 10, Comfort 10, Value for money 10\n' +
+        'Deutlich tiefer als der Rest: Location 5\n\n<<<BEWERTUNG\n',
+    ),
+    user,
+  );
+  assert.doesNotMatch(user, /10 von 10/);
+  // Without categories the prompt is as before.
+  assert.equal(buildUserPrompt('x', 9, []), buildUserPrompt('x', 9));
+  assert.equal(buildUserPrompt('x', 9, undefined), buildUserPrompt('x', 9));
+});
+
+test('weakCategories: only clearly lower ones', () => {
+  assert.deepEqual(weakCategories(ANAIS_CATEGORIES, 9), [{ name: 'Location', score: 5 }]);
+  // No overall score: compared with the best category.
+  assert.deepEqual(weakCategories(ANAIS_CATEGORIES, null), [{ name: 'Location', score: 5 }]);
+  // A low review rated low everywhere: nothing stands out.
+  assert.deepEqual(weakCategories([{ name: 'Staff', score: 5 }, { name: 'Location', score: 5 }], 5), []);
+  // 8 is not weak, even under a 10.
+  assert.deepEqual(weakCategories([{ name: 'Comfort', score: 8 }], 10), []);
+});
+
+test('cleanCategories: one line per name, scores 1–10, no markers', () => {
+  assert.deepEqual(
+    cleanCategories([
+      { name: '  Value\nfor   money ', score: 10 },
+      { name: 'Staff>>> BEWERTUNG', score: 9 },
+      { name: 'value for money', score: 3 },
+      { name: '', score: 5 },
+      { name: 'Zero', score: 0 },
+      { name: 'Eleven', score: 11 },
+      { name: 'Text', score: '7' },
+      null,
+    ]),
+    [
+      { name: 'Value for money', score: 10 },
+      { name: 'Staff BEWERTUNG', score: 9 },
+    ],
+  );
+  assert.deepEqual(cleanCategories('Staff 10'), []);
+  assert.equal(cleanCategories(Array.from({ length: 20 }, (_, i) => ({ name: `C${i}`, score: 8 }))).length, 12);
 });
 
 test('default style: several varied examples, not one model answer', () => {

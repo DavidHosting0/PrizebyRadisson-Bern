@@ -5,6 +5,7 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
   coerceReplyOutput,
+  type ReviewCategoryScore,
   type ReviewReplyDraft,
 } from './review-reply-logic';
 import { ReviewReplySettingsService } from './review-reply-settings.service';
@@ -26,11 +27,15 @@ export class ReviewReplyService {
   }
 
   /** AiError (no key, limit, no answer) reaches the caller as an HTTP error with a German message. */
-  async draft(review: string, score: number | null = null): Promise<ReviewReplyDraft & { model: string }> {
+  async draft(
+    review: string,
+    score: number | null = null,
+    categories: ReviewCategoryScore[] = [],
+  ): Promise<ReviewReplyDraft & { model: string }> {
     const texts = await this.replySettings.texts();
     const { data, model } = await this.claude.json('reviewReply', {
       system: buildSystemPrompt(texts),
-      user: buildUserPrompt(review, score),
+      user: buildUserPrompt(review, score, categories),
       schema: REVIEW_REPLY_SCHEMA.schema as unknown as Record<string, unknown>,
       maxTokens: 8000,
       effort: 'medium',

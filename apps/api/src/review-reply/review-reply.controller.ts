@@ -21,7 +21,7 @@ export class ReviewReplyController {
   @HttpCode(200)
   @RequirePermissions(PermissionCode.REVIEW_REPLY_DRAFT)
   draft(@Body() dto: DraftReviewReplyDto) {
-    return this.replies.draft(dto.review, dto.score ?? null);
+    return this.replies.draft(dto.review, dto.score ?? null, dto.categories ?? []);
   }
 
   @Get('settings')
