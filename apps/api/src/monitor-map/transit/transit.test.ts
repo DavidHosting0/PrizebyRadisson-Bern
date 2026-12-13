@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  KNOWN_STOPS,
   WATCHED_STOPS,
   distanceMeters,
   lineLabel,
@@ -13,8 +14,17 @@ import {
 } from './stationboard';
 import { isNearBern, parseSiriSx, stopRefToNumber } from './siri-sx';
 
-const trainStop = WATCHED_STOPS[0];
-const tramStop = WATCHED_STOPS[1];
+const trainStop = KNOWN_STOPS.find((s) => s.mode === 'train')!;
+const tramStop = KNOWN_STOPS.find((s) => s.mode === 'tram')!;
+
+test('departures at the hotel: only the stop at the door (Schönburg, bus 15)', () => {
+  assert.deepEqual(
+    WATCHED_STOPS.map((s) => [s.id, s.mode]),
+    [['8587484', 'bus']],
+  );
+  const [stop] = WATCHED_STOPS;
+  assert.ok(distanceMeters(46.953045, 7.457874, stop.latitude, stop.longitude) < 100);
+});
 
 const stop = (departure: string, extra: Record<string, unknown> = {}) => ({
   departure,
@@ -171,7 +181,7 @@ const SIRI = `<?xml version="1.0" encoding="UTF-8"?>
 </siri:Siri>`;
 
 const now = new Date('2026-12-13T08:00:00Z');
-const watched = new Set(WATCHED_STOPS.map((s) => s.id));
+const watched = new Set(KNOWN_STOPS.map((s) => s.id));
 
 test('parseSiriSx reads the general German text and skips closed or expired situations', () => {
   const list = parseSiriSx(SIRI, now);

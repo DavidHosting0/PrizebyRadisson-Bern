@@ -932,7 +932,20 @@
       "autoAdded": "Yeni, {time}",
       "watchBanner": "Varış kontrolü night audit’e kadar çalışıyor ({name} tarafından {time} saatinde başlatıldı)",
       "watchBannerTakeover": "Yeni rezervasyonlar otomatik işlenir. Yeni bir başlatma devralır.",
-      "watchOpenRun": "Çalışmayı aç"
+      "watchOpenRun": "Çalışmayı aç",
+      "morningBriefButton": "Sabah metni",
+      "morningBriefTitle": "hotelkit için sabah metni",
+      "morningBriefSubtitle": "Kopyalayıp hotelkit gönderisine yapıştırın.",
+      "morningBriefFiguresAt": "EMMA, {time} itibarıyla",
+      "morningBriefFiguresMissing": "EMMA rakamları alınamadı: {error}",
+      "morningBriefNoShifts": "Bugün vardiya planında vardiya yok.",
+      "morningBriefCopyImage": "Resim olarak kopyala",
+      "morningBriefCopyTable": "Tablo olarak kopyala",
+      "morningBriefCopied": "Kopyalandı",
+      "morningBriefDownload": "Resmi indir",
+      "morningBriefCopyFailed": "Kopyalanamadı. Resmi indirip hotelkit’e yapıştırın.",
+      "morningBriefToRun": "Çalıştırmaya git",
+      "morningBriefLoadFailed": "Sabah metni yüklenemedi."
     },
     "damagesPage": {
       "description": "Fotoğraflı kat hizmetleri raporları",
@@ -1852,7 +1865,6 @@
     "updatedAt": "Güncellendi: {time}",
     "syncNow": "Şimdi senkronize et",
     "syncing": "Senkronize ediliyor…",
-    "teamAll": "Tüm ekipler",
     "viewsTitle": "Görünüm",
     "view": {
       "active": "Açık",
@@ -1870,7 +1882,7 @@
       "SONSTIGES": "Diğer",
       "SPAM": "Spam"
     },
-    "teamTitle": "Ekip",
+    "hotelTitle": "Otel",
     "searchPlaceholder": "Numara, konu, gönderen veya metinle ara",
     "notConnected": "Puzzel henüz bağlı değil. Bir yönetici giriş bilgilerini Admin → Puzzel altında girebilir.",
     "noTeam": "Hiçbir Puzzel ekibi açık değil. Bir yönetici bunu Admin → Puzzel altında değiştirebilir.",
@@ -2223,11 +2235,57 @@
       "description": "Açıklama",
       "more": "Daha fazla",
       "less": "Daha az",
-      "aiLater": "Yapay zekâ değerlendirmesi daha sonra gelecek: talebe etkisi, geçmiş yıllarla karşılaştırma ve fiyat önerisi.",
       "openSource": "Kaynağı aç",
       "series": "Seri · {count} tarih",
       "occupancy": "Bu günlerde doluluk",
       "occupancyHint": "Sağda: son 24 saatteki değişim. Tıklama günü açar."
+    },
+    "ai": {
+      "short": "YZ",
+      "title": "Yapay zekâ değerlendirmesi",
+      "visitors": "Ziyaretçi (en yoğun gün)",
+      "hotelImpact": "Otel için önemi",
+      "audience": "Kitle",
+      "confidence": "Kesinlik",
+      "impact": {
+        "none": "Yok",
+        "low": "Düşük",
+        "medium": "Orta",
+        "high": "Yüksek"
+      },
+      "audienceValue": {
+        "local": "Yerel",
+        "regional": "Bölgesel",
+        "national": "Tüm İsviçre",
+        "international": "Uluslararası"
+      },
+      "confidenceValue": {
+        "low": "Belirsiz",
+        "medium": "Orta",
+        "high": "Yüksek"
+      },
+      "hotelShort": "Otel: {impact}",
+      "usedForSize": "Radardaki büyüklük bu tahminden geliyor",
+      "notUsedForSize": "Radardaki büyüklük kaynaktan veya kurallardan geliyor",
+      "estimatedAt": "{date} tarihinde tahmin edildi",
+      "none": "Bu etkinlik için henüz yapay zekâ değerlendirmesi yok. {days} gün ilerisine kadar olan etkinlikler her taramadan sonra değerlendirilir.",
+      "notConfigured": "Yapay zekâ değerlendirmesi henüz kurulmadı. Bir yönetici, Yönetim → YZ altında «Event-Radar» modülüne bir Claude anahtarı ekler.",
+      "sourceName": "Yapay zekâ değerlendirmesi (Claude)",
+      "schedule": "Her taramadan sonra, {days} gün ilerisine kadar etkinlikler",
+      "analyseNow": "Şimdi değerlendir",
+      "lastRun": "Son çalışma",
+      "analysedCount": "Değerlendirilen",
+      "pending": "Bekleyen",
+      "failed": "Başarısız",
+      "setupHint": "Henüz Claude anahtarı kayıtlı değil. Anahtar olmadan her şey eskisi gibi kalır (büyüklük kurallara göre).",
+      "setupLink": "Yönetim → YZ aç",
+      "state": {
+        "off": "Kurulmadı",
+        "running": "Değerlendiriliyor…",
+        "error": "Son çalışmada hata",
+        "never": "Henüz çalışmadı",
+        "ok": "Hazır"
+      }
     },
     "sources": {
       "active": "Etkin",
@@ -2338,7 +2396,9 @@
       "events": "Etkinlikler ve fuarlar",
       "aviation": "Havacılık",
       "dangerOnly": "Yalnızca tehlikeler",
-      "transit": "Toplu taşıma ve aksaklıklar"
+      "transit": "Toplu taşıma ve aksaklıklar",
+      "vehicles": "Canlı araçlar",
+      "stops": "Duraklar"
     },
     "feed": {
       "title": "Şimdi",
@@ -2358,7 +2418,9 @@
       "aircraft": "Uçak",
       "helicopter": "Helikopter",
       "transit": "Toplu taşıma",
-      "disruption": "Toplu taşıma aksaklığı"
+      "disruption": "Toplu taşıma aksaklığı",
+      "vehicle": "Araç",
+      "station": "Durak"
     },
     "dangerType": {
       "demo": "Gösteri",
@@ -2391,11 +2453,19 @@
       "openSource": "Kaynağı aç",
       "since": "Başlangıç",
       "until": "Tahmini bitiş",
-      "lines": "Hatlar"
+      "lines": "Hatlar",
+      "position": "Konum",
+      "fromHotel": "Otelden",
+      "heading": "Yön",
+      "compass": "K,KD,D,GD,G,GB,B,KB"
     },
     "controls": {
       "hotel": "Otele git",
-      "list": "Liste"
+      "list": "Liste",
+      "threeD": "3B görünüm",
+      "twoD": "2B görünüm",
+      "hideList": "Listeyi gizle",
+      "showList": "Listeyi göster"
     },
     "transit": {
       "hubTitle": "Otel yakınındaki kalkışlar",
@@ -2415,7 +2485,71 @@
       "stopError": "Sefer bilgisi şu an alınamıyor.",
       "source": "Güncelleme {time} · transport.opendata.ch",
       "disruptionsNoKey": "Aksaklık bildirimleri henüz ayarlanmadı.",
-      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor."
+      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor.",
+      "edge": "Peron {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Tren",
+        "tram": "Tramvay",
+        "bus": "Otobüs",
+        "other": "Araç"
+      },
+      "nextStop": "Sonraki durak",
+      "delay": "Gecikme",
+      "late": "+{min} dk",
+      "onTime": "zamanında",
+      "noRealtime": "yalnızca tarife",
+      "operator": "İşletmeci",
+      "estimated": "Konum, tarife ve güncel gecikmeden tahmin edilir.",
+      "estimatedTimetable": "Konum tarifeden tahmin edilir.",
+      "preparing": "Tarife hazırlanıyor; ilk seferde birkaç dakika sürer.",
+      "timetableError": "Tarife şu anda kullanılamıyor.",
+      "noKey": "GTFS-RT anahtarı olmadan yalnızca tarife saatleri.",
+      "realtimeError": "Gecikmeler şu anda alınamıyor; konumlar tarifeye göre.",
+      "loadError": "Araçlar yüklenemedi."
+    },
+    "search": {
+      "button": "Ara",
+      "placeholder": "Bildirimler, etkinlikler, hatlar, yerler …",
+      "empty": "Hiçbir şey bulunamadı.",
+      "hint": "↑↓ seç · Enter oraya gider · Esc kapatır"
+    },
+    "sources": {
+      "title": "Veri kaynakları",
+      "button": "Kaynaklar",
+      "state": {
+        "ok": "OK",
+        "stale": "eski",
+        "error": "Hata",
+        "off": "kapalı"
+      },
+      "name": {
+        "police": "Polis",
+        "news": "Haberler",
+        "aviation": "Hava sahası",
+        "events": "Etkinlik radarı",
+        "departures": "Kalkışlar",
+        "disruptions": "Aksaklıklar",
+        "timetable": "Tarife",
+        "realtime": "Gerçek zaman"
+      },
+      "items": "{count, plural, one {# kayıt} other {# kayıt}}",
+      "never": "henüz veri yok",
+      "noKey": "anahtar yok",
+      "layerOff": "katman kapalı",
+      "ago": "{age} önce"
+    },
+    "stations": {
+      "perDay": "Günlük kalkış",
+      "departures": "Sonraki kalkışlar",
+      "loading": "Kalkışlar yükleniyor …",
+      "error": "Kalkışlar yüklenemedi.",
+      "none": "Önümüzdeki saatlerde buradan kalkış yok.",
+      "live": "Gecikmeli tarife · {time} itibarıyla",
+      "scheduleOnly": "Saatler tarifeye göre, gecikmesiz.",
+      "showVehicle": "Haritada göster",
+      "moreLines": "+{count} daha"
     }
   }
 }

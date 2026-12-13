@@ -5,6 +5,25 @@
   box-shadow: 0 1px 2px rgba(26, 35, 50, 0.06), 0 4px 12px rgba(26, 35, 50, 0.06);
 }
 
+/* 2D/3D switch: text instead of an icon, in the style of the zoom buttons. */
+.monitor-map .mm-ctrl-3d {
+  font: 600 11px/29px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #334155;
+  letter-spacing: 0.02em;
+}
+
+.monitor-map--dark .mm-ctrl-3d {
+  color: #cbd5e1;
+}
+
+.monitor-map .mm-ctrl-3d[aria-pressed='true'] {
+  color: #2f8f83;
+}
+
+.monitor-map--dark .mm-ctrl-3d[aria-pressed='true'] {
+  color: #5fd1c1;
+}
+
 .monitor-map .maplibregl-ctrl-attrib {
   font-size: 10px;
 }

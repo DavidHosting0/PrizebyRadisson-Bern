@@ -12,6 +12,7 @@ import {
   btCreateTicket,
   getActivationCode,
   toDateInputValue,
+  type BtTicket,
 } from '../lib/bernticket-api';
 import type { ExtensionMessages } from '../i18n';
 import { interpolate } from '../i18n/types';
@@ -152,11 +153,12 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .code-label{margin-top:10px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#64748B}
 .code-btn{
   appearance:none;cursor:pointer;display:inline-flex;align-items:center;gap:10px;
-  font:inherit;font-size:24px;font-weight:750;letter-spacing:.08em;font-variant-numeric:tabular-nums;
-  color:#aa0808;background:#ffebeb;border:1px solid #f5c1c1;border-radius:12px;padding:10px 18px;
+  font-family:ui-monospace,"Cascadia Mono","SF Mono",Consolas,Menlo,monospace;font-size:24px;font-weight:600;letter-spacing:.12em;
+  color:#9E2F2F;background:#FBEEEE;border:1px solid #F0D3D3;border-radius:12px;padding:10px 18px;
 }
 .code-btn svg{width:18px;height:18px;opacity:.6}
-.code-btn.copied{color:#256f3a;background:#f5fae5;border-color:#99cc33}
+.code-btn:hover{background:#F8E4E4}
+.code-btn.copied{color:#2F7A53;background:#EAF5EE;border-color:#CBE6D5;font-family:inherit;letter-spacing:0;font-size:18px}
 
 .alert{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:11px;background:#FCEEED;color:#9E3F3F;font-size:13px}
 .alert svg{margin-top:1px}
@@ -208,8 +210,8 @@ function nightsBetween(from: string, to: string): number | null {
 export function openCreateDialog(opts: {
   bookingNumber: string;
   msgs: ExtensionMessages;
-  /** Called once a ticket exists: its activation code, or null when none came back. */
-  onCreated: (code: string | null) => void;
+  /** Called once the ticket exists on Puma (its code may still be missing). */
+  onCreated: (ticket: BtTicket | null) => void;
   /** Focus goes back here when the dialog closes. */
   returnFocus?: HTMLElement | null;
 }): CreateDialog {
@@ -444,7 +446,7 @@ export function openCreateDialog(opts: {
     try {
       const ticket = await btCreateTicket(body);
       createdCode = getActivationCode(ticket);
-      onCreated(createdCode);
+      onCreated(ticket);
       if (closed) return;
       if (!createdCode) {
         close();

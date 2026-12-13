@@ -28,7 +28,17 @@ import { SourceStatusList } from './SourceStatusList';
 import { DayPanel } from './DayPanel';
 import { buildSeries } from './event-series';
 import { CITY_KEY, SIZE_KEY, SIZE_STYLE } from './event-radar-style';
-import { addDays, RANGE_MODES, rangeFor, shiftAnchor, startOfDay, toDateKey, type RangeMode } from './event-radar-dates';
+import {
+  addDays,
+  dataWindow,
+  isPageStart,
+  RANGE_MODES,
+  rangeFor,
+  shiftAnchor,
+  startOfDay,
+  toDateKey,
+  type RangeMode,
+} from './event-radar-dates';
 
 type View = 'timeline' | 'list' | 'sources';
 
@@ -78,7 +88,10 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
 
   const [view, setView] = useState<View>('timeline');
   const [mode, setMode] = useState<RangeMode>('threeWeeks');
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
+  // First visible day and how many days fill the width. Panning moves start; the toolbar (arrows,
+  // today, range) also bumps seq so the timeline jumps there.
+  const [win, setWin] = useState(() => ({ ...rangeFor('threeWeeks', startOfDay(new Date())), seq: 0 }));
+  const [today] = useState(() => startOfDay(new Date()));
   const [sizes, setSizes] = useState<Record<EventRadarSize, boolean>>({ XL: true, L: true, M: true, S: true, INFO: true });
   const [cities, setCities] = useState<Record<EventRadarCity, boolean>>({
     BERN: true,
@@ -100,16 +113,34 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
     if (key) setSelectedId(null);
   };
 
-  const { start, days } = rangeFor(mode, anchor);
+  const { start, days } = win;
   const end = addDays(start, days - 1);
-  const fromKey = toDateKey(start);
-  const toKey = toDateKey(end);
+  const goTo = (m: RangeMode, anchorDay: Date) => {
+    const r = rangeFor(m, anchorDay);
+    setWin((w) => ({ start: r.start, days: r.days, seq: w.seq + 1 }));
+  };
+  const changeMode = (m: RangeMode) => {
+    setMode(m);
+    goTo(m, start);
+  };
+  // Back goes to the start of the current page first when the view was panned off it.
+  const goPrev = () => goTo(mode, isPageStart(mode, start) ? shiftAnchor(mode, start, -1) : start);
+  const goNext = () => goTo(mode, shiftAnchor(mode, rangeFor(mode, start).start, 1));
+  const onPan = (first: Date) => setWin((w) => ({ ...w, start: first }));
 
-  const eventsQuery = useEventRadarEvents(fromKey, toKey);
-  const occupancyQuery = useEventRadarOccupancy(fromKey, toKey, view !== 'sources');
+  // Events for the visible days plus a margin on both sides, so panning finds them already loaded.
+  const data = dataWindow(mode, start, days);
+  const eventsQuery = useEventRadarEvents(toDateKey(data.from), toDateKey(data.to));
+  // Readings exist from about 3 months back to the forecast horizon: load that span once.
+  const occupancyQuery = useEventRadarOccupancy(
+    toDateKey(addDays(today, -100)),
+    toDateKey(addDays(today, 125)),
+    view !== 'sources',
+  );
   const sourcesQuery = useEventRadarSources();
   const scanning = sourcesQuery.data?.scanning ?? false;
   const occupancyRunning = sourcesQuery.data?.occupancy?.running ?? false;
+  const aiRunning = sourcesQuery.data?.ai?.running ?? false;
 
   const occupancyMap = useMemo(() => {
     if (!occupancyQuery.data) return null;
@@ -125,6 +156,15 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
     wasCapturing.current = occupancyRunning;
   }, [occupancyRunning, queryClient]);
 
+  // New AI estimates change sizes and the detail panel: reload the events when a run ends.
+  const wasAnalysing = useRef(false);
+  useEffect(() => {
+    if (wasAnalysing.current && !aiRunning) {
+      void queryClient.invalidateQueries({ queryKey: ['event-radar-events'] });
+    }
+    wasAnalysing.current = aiRunning;
+  }, [aiRunning, queryClient]);
+
   const wasScanning = useRef(false);
   useEffect(() => {
     if (wasScanning.current && !scanning) {
@@ -139,6 +179,10 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   });
   const captureMutation = useMutation({
     mutationFn: () => api('/event-radar/admin/occupancy/capture', { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-radar-sources'] }),
+  });
+  const analyseMutation = useMutation({
+    mutationFn: () => api('/event-radar/admin/ai/analyse', { method: 'POST', body: JSON.stringify({}) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-radar-sources'] }),
   });
   const toggleMutation = useMutation({
@@ -160,12 +204,23 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
         (!q || `${ev.title} ${ev.venue ?? ''} ${ev.description ?? ''}`.toLowerCase().includes(q)),
     );
   }, [allEvents, cities, category, search]);
+  /** All loaded events that pass the filters (the timeline also draws the margin it pans into). */
   const visible = useMemo(() => preFiltered.filter((ev) => sizes[ev.size]), [preFiltered, sizes]);
+  const startKey = toDateKey(start);
+  const endKey = toDateKey(end);
+  const inRange = useMemo(() => {
+    const from = new Date(`${startKey}T00:00:00`);
+    const to = addDays(new Date(`${endKey}T00:00:00`), 1);
+    return (ev: { startsAt: string; endsAt: string }) =>
+      new Date(ev.startsAt).getTime() < to.getTime() && new Date(ev.endsAt).getTime() >= from.getTime();
+  }, [startKey, endKey]);
+  /** Events on the visible days, for the list, the counts and the description. */
+  const inView = useMemo(() => visible.filter(inRange), [visible, inRange]);
   const sizeCounts = useMemo(() => {
     const c: Record<EventRadarSize, number> = { XL: 0, L: 0, M: 0, S: 0, INFO: 0 };
-    preFiltered.forEach((ev) => (c[ev.size] += 1));
+    preFiltered.filter(inRange).forEach((ev) => (c[ev.size] += 1));
     return c;
-  }, [preFiltered]);
+  }, [preFiltered, inRange]);
 
   const selected = visible.find((ev) => ev.id === selectedId) ?? null;
   const series = useMemo(() => buildSeries(visible), [visible]);
@@ -180,8 +235,9 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   }, [selectedDay, visible]);
 
   const rangeLabel = useMemo(() => {
-    if (mode === 'month') return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(start);
-    if (mode === 'quarter') {
+    const paged = isPageStart(mode, start);
+    if (mode === 'month' && paged) return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(start);
+    if (mode === 'quarter' && paged) {
       const f = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' });
       return `${f.format(start)} – ${f.format(end)}`;
     }
@@ -195,7 +251,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
     : null;
 
   const description = [
-    t('description', { count: visible.filter((e) => e.size !== 'INFO').length }),
+    t('description', { count: inView.filter((e) => e.size !== 'INFO').length }),
     lastScan ? t('lastScan', { time: lastScan }) : t('neverScanned'),
   ].join(' · ');
 
@@ -217,7 +273,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
               <button
                 type="button"
                 aria-label={t('nav.prev')}
-                onClick={() => setAnchor((a) => shiftAnchor(mode, a, -1))}
+                onClick={goPrev}
                 className="flex h-9 w-9 items-center justify-center rounded-btn border border-sidebar-border text-sidebar-muted hover:bg-white/10 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
@@ -226,7 +282,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
               </button>
               <button
                 type="button"
-                onClick={() => setAnchor(startOfDay(new Date()))}
+                onClick={() => goTo(mode, startOfDay(new Date()))}
                 className="h-9 rounded-btn border border-sidebar-border px-3 text-xs font-medium text-sidebar-muted hover:bg-white/10 hover:text-white"
               >
                 {t('nav.today')}
@@ -234,7 +290,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
               <button
                 type="button"
                 aria-label={t('nav.next')}
-                onClick={() => setAnchor((a) => shiftAnchor(mode, a, 1))}
+                onClick={goNext}
                 className="flex h-9 w-9 items-center justify-center rounded-btn border border-sidebar-border text-sidebar-muted hover:bg-white/10 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
@@ -246,7 +302,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
             <div className="ml-auto">
               <Segmented<RangeMode>
                 value={mode}
-                onChange={setMode}
+                onChange={changeMode}
                 options={RANGE_MODES.map((m) => ({ value: m, label: t(`range.${m}`) }))}
               />
             </div>
@@ -330,6 +386,9 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
         onToggle={(id, enabled) => toggleMutation.mutate({ id, enabled })}
         onCaptureOccupancy={() => captureMutation.mutate()}
         capturingOccupancy={captureMutation.isPending}
+        ai={sourcesQuery.data.ai}
+        onAnalyse={() => analyseMutation.mutate()}
+        startingAi={analyseMutation.isPending}
       />
     ) : (
       <p className="p-6 text-sm text-sidebar-muted">{t('loading')}</p>
@@ -346,6 +405,8 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
             events={visible}
             start={start}
             days={days}
+            navSeq={win.seq}
+            onPan={onPan}
             mode={mode}
             selectedId={selectedId}
             onSelect={selectEvent}
@@ -360,7 +421,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
       </div>
     );
   } else {
-    main = <EventList events={visible} series={series} selectedId={selectedId} onSelect={selectEvent} locale={locale} />;
+    main = <EventList events={inView} series={series} selectedId={selectedId} onSelect={selectEvent} locale={locale} />;
   }
 
   const closeDetail = () => {
@@ -376,6 +437,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
       onSelectEvent={selectEvent}
       occupancy={occupancyMap}
       onSelectDay={selectDay}
+      aiStatus={sourcesQuery.data?.ai}
     />
   ) : selectedDay ? (
     <DayPanel dateKey={selectedDay} events={dayEvents} locale={locale} onClose={closeDetail} onSelectEvent={selectEvent} />

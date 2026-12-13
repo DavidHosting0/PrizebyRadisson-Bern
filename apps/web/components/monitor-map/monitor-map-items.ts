@@ -6,7 +6,9 @@ import {
   type MonitorMapAircraft,
   type MonitorMapNewsMarker,
   type MonitorMapPoliceMarker,
+  type MonitorMapStation,
   type MonitorMapTransit,
+  type MonitorMapVehicle,
   type TransitDisruption,
   type TransitDisruptionsStatus,
   type TransitStop,
@@ -20,7 +22,16 @@ import { ICON } from './map-icons';
  * The map, the list and the status row all read these items.
  */
 
-export type MapItemKind = 'police' | 'news' | 'event' | 'aircraft' | 'helicopter' | 'transit' | 'disruption';
+export type MapItemKind =
+  | 'police'
+  | 'news'
+  | 'event'
+  | 'aircraft'
+  | 'helicopter'
+  | 'transit'
+  | 'disruption'
+  | 'vehicle'
+  | 'station';
 
 export type MapItem = {
   id: string;
@@ -46,19 +57,25 @@ export type MapItem = {
   status?: TransitStopStatus;
   disruptionsStatus?: TransitDisruptionsStatus;
   disruption?: TransitDisruption;
+  /** Bus, tram or train with its computed position (kind 'vehicle'). */
+  vehicle?: MonitorMapVehicle;
+  /** Station or stop; its departures are loaded when the card opens (kind 'station'). */
+  station?: MonitorMapStation;
 };
 
-export type LayerKey = 'police' | 'news' | 'events' | 'aviation' | 'transit';
+export type LayerKey = 'police' | 'news' | 'events' | 'aviation' | 'transit' | 'stops' | 'vehicles';
 export type LayerState = Record<LayerKey, boolean>;
-export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'transit', 'aviation'];
+export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'transit', 'stops', 'vehicles', 'aviation'];
 
 export type ViewKey = 'all' | 'safety' | 'events' | 'transit';
 export const VIEW_KEYS: ViewKey[] = ['all', 'safety', 'events', 'transit'];
 export const VIEW_LAYERS: Record<ViewKey, LayerState> = {
-  all: { police: true, news: true, events: true, aviation: true, transit: true },
-  safety: { police: true, news: true, events: false, aviation: true, transit: false },
-  events: { police: false, news: false, events: true, aviation: false, transit: false },
-  transit: { police: false, news: false, events: false, aviation: false, transit: true },
+  // Moving vehicles would crowd the overview: they belong to the ÖV view.
+  // Stations show up only once zoomed in, so they stay on in the overview.
+  all: { police: true, news: true, events: true, aviation: true, transit: true, stops: true, vehicles: false },
+  safety: { police: true, news: true, events: false, aviation: true, transit: false, stops: false, vehicles: false },
+  events: { police: false, news: false, events: true, aviation: false, transit: false, stops: false, vehicles: false },
+  transit: { police: false, news: false, events: false, aviation: false, transit: true, stops: true, vehicles: true },
 };
 
 export function viewOf(layers: LayerState): ViewKey | null {
@@ -192,6 +209,56 @@ export function transitHubItem(transit: MonitorMapTransit, title: string): MapIt
     stops: transit.stops,
     status,
     disruptionsStatus: transit.disruptionsStatus,
+  };
+}
+
+export const VEHICLE_ID_PREFIX = 'vehicle:';
+
+/** A bus, tram or train for the detail card; on the map vehicles have their own moving layer. */
+export function vehicleItem(v: MonitorMapVehicle): MapItem {
+  const [lon, lat] = v.path[0] ?? [null, null];
+  return {
+    id: `${VEHICLE_ID_PREFIX}${v.id}`,
+    kind: 'vehicle',
+    title: v.destination ? `${v.line} → ${v.destination}` : v.line,
+    summary: null,
+    time: null,
+    endsAt: new Date(v.endsAt).toISOString(),
+    latitude: lat,
+    longitude: lon,
+    locationLabel: null,
+    url: null,
+    rank: 1,
+    pulse: false,
+    dangerTypes: [],
+    vehicle: v,
+  };
+}
+
+export const STATION_ID_PREFIX = 'station:';
+
+/** "Bern, Viktoriaplatz" reads as "Viktoriaplatz" on a map of Bern; railway stations keep their name. */
+export function stationLabel(s: MonitorMapStation): string {
+  return s.modes.includes('train') ? s.name : s.name.replace(/^Bern,\s*/, '') || s.name;
+}
+
+/** A station or stop; on the map stations have their own layer that fills in while zooming in. */
+export function stationItem(s: MonitorMapStation): MapItem {
+  return {
+    id: `${STATION_ID_PREFIX}${s.id}`,
+    kind: 'station',
+    title: s.name,
+    summary: null,
+    time: null,
+    endsAt: null,
+    latitude: s.latitude,
+    longitude: s.longitude,
+    locationLabel: s.lines.slice(0, 8).join(' '),
+    url: null,
+    rank: 1,
+    pulse: false,
+    dangerTypes: [],
+    station: s,
   };
 }
 
@@ -381,6 +448,8 @@ const ICON_BY_KIND: Record<MapItemKind, string> = {
   helicopter: ICON.helicopter,
   transit: ICON.transitOk,
   disruption: ICON.disruption,
+  vehicle: ICON.transitOk,
+  station: ICON.transitOk,
 };
 
 const TRANSIT_ICON: Record<TransitStopStatus, string> = {

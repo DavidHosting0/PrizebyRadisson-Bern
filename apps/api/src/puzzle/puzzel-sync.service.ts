@@ -11,6 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { hotelNameForTeam } from './puzzel-hotels';
 import type { PuzzelHttpReader } from './puzzel-http-client';
 import {
   PUZZEL_ACTIVE_STATUS_NAMES,
@@ -65,6 +66,8 @@ export class PuzzelSyncService implements OnModuleInit {
   private readonly log = new Logger(PuzzelSyncService.name);
   private readonly config = readPuzzelConfig();
   private running: { runId: string; promise: Promise<void> } | null = null;
+  /** Start of the last sync (manual or scheduled), so the schedule counts from there. */
+  private lastStartedAt = 0;
   /** Analyses in progress per ticket, so two people opening a ticket cost one AI call. */
   private readonly analyzing = new Map<string, Promise<PuzzelTicketAnalysis>>();
 
@@ -112,12 +115,18 @@ export class PuzzelSyncService implements OnModuleInit {
       this.running = null;
     });
     this.running = { runId: run.id, promise };
+    this.lastStartedAt = Date.now();
     return { run, alreadyRunning: false };
   }
 
-  /** Cron entry: only with stored credentials, auto sync on, and no login pause without a session. */
+  /**
+   * Cron entry, called every minute: starts a sync once PUZZEL_SYNC_MINUTES have passed since
+   * the last start, only with stored credentials, auto sync on, and no login pause without a session.
+   */
   async runScheduled() {
     if (!this.config.autoSync || this.running) return;
+    // 30 s slack: the cron fires on the minute, the last start was a little after it.
+    if (Date.now() - this.lastStartedAt < this.config.syncMinutes * 60_000 - 30_000) return;
     const meta = await this.settings.getPuzzelLoginMeta();
     if (!meta.email || !meta.hasPassword) return;
     const state = await this.session.getState();
@@ -419,7 +428,8 @@ export class PuzzelSyncService implements OnModuleInit {
     }
     const hotel = await this.settings.get();
     const result = await this.ai.analyze({
-      hotelName: hotel.name,
+      // A Hamburg-City ticket is answered for Hamburg-City, not for the hotel in the settings (Bern).
+      hotelName: hotelNameForTeam(ticket.team?.name, this.config.defaultTeamName, hotel.name),
       reference: ticket.reference,
       subject: ticket.subject,
       teamName: ticket.team?.name ?? null,

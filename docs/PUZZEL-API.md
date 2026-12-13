@@ -4,7 +4,7 @@ Puzzel Case Management (`radissonemea.cm.puzzel.com`) is a Rails web app built o
 
 The requests on this page were observed on **2026-12-10** in a logged-in browser. The attachment upload was captured the same day while a person sent a real reply.
 
-> **Status:** reads are in use (sync every 15 minutes). Writes (assign, status, reply with attachment and signed name) ran once against live Puzzel on **2026-12-11**, on a test ticket, and all succeeded. Only the assign write itself is still unproven: the test ticket was already on the team account, so PrizeBern did not need to write. These are internal endpoints, not a published API, and Puzzel can change them without notice. A tenant-specific Swagger doc may exist under *Help → API Documentation* inside Puzzel. That route has not been checked yet.
+> **Status:** reads are in use (sync every 5 minutes by default, `PUZZEL_SYNC_MINUTES`). Writes (assign, status, reply with attachment and signed name) ran once against live Puzzel on **2026-12-11**, on a test ticket, and all succeeded. Only the assign write itself is still unproven: the test ticket was already on the team account, so PrizeBern did not need to write. These are internal endpoints, not a published API, and Puzzel can change them without notice. A tenant-specific Swagger doc may exist under *Help → API Documentation* inside Puzzel. That route has not been checked yet.
 
 ## Rules for live investigation
 

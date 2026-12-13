@@ -58,25 +58,27 @@ export class PuzzleController {
 
   @Get('overview')
   @RequirePermissions(PermissionCode.PUZZEL_ACCESS)
-  overview() {
-    return this.puzzle.overview();
+  overview(@CurrentUser() user: AuthenticatedUser) {
+    return this.puzzle.overview(user);
   }
 
   @Get('tickets')
   @RequirePermissions(PermissionCode.PUZZEL_ACCESS)
   tickets(
-    @Query('bucket') bucket?: string,
-    @Query('teamId') teamId?: string,
-    @Query('category') category?: string,
-    @Query('q') q?: string,
+    @Query('bucket') bucket: string | undefined,
+    @Query('teamId') teamId: string | undefined,
+    @Query('category') category: string | undefined,
+    @Query('q') q: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     const b = BUCKETS.includes(bucket as PuzzelTicketBucket) ? (bucket as PuzzelTicketBucket) : 'active';
-    return this.puzzle.listTickets({ bucket: b, teamId: teamId || undefined, category, q: q?.slice(0, 200) });
+    return this.puzzle.listTickets({ bucket: b, teamId: teamId || undefined, category, q: q?.slice(0, 200) }, user);
   }
 
   @Get('tickets/:id')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   async ticket(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
   }
@@ -86,26 +88,29 @@ export class PuzzleController {
   @Post('tickets/:id/assign-to-me')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  assign(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+  async assign(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    await this.puzzle.assertTicketAccess(id, user);
     return this.actions.request(id, user, PuzzelActionType.ASSIGN, {}, key);
   }
 
   @Post('tickets/:id/status')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  setStatus(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+  async setStatus(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     const key = checked(() => parseDedupeKey(body?.dedupeKey));
     const payload = checked(() => parseStatusPayload(body ?? {}));
+    await this.puzzle.assertTicketAccess(id, user);
     return this.actions.request(id, user, PuzzelActionType.STATUS, payload, key);
   }
 
   @Post('tickets/:id/reply')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  reply(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+  async reply(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     const key = checked(() => parseDedupeKey(body?.dedupeKey));
     const payload = checked(() => parseReplyPayload(body ?? {}));
+    await this.puzzle.assertTicketAccess(id, user);
     return this.actions.request(id, user, PuzzelActionType.REPLY, payload, key);
   }
 
@@ -116,12 +121,13 @@ export class PuzzleController {
   @Post('tickets/:id/attachments')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 0 } }))
-  uploadAttachment(
+  async uploadAttachment(
     @Param('id') id: string,
     @Query('draft') draft: string | undefined,
     @UploadedFile() file: { originalname?: string; size?: number; buffer?: Buffer } | undefined,
     @CurrentUser() user: AuthenticatedUser,
   ) {
+    await this.puzzle.assertTicketAccess(id, user);
     return this.actions.uploadAttachment(id, user, file, draft === '1');
   }
 
@@ -129,14 +135,16 @@ export class PuzzleController {
 
   @Patch('tickets/:id/draft')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  updateDraft(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+  async updateDraft(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     return this.drafts.updateText(id, user.id, body?.text);
   }
 
   @Post('tickets/:id/draft/discard')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  discardDraft(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+  async discardDraft(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     return this.drafts.discard(id, user.id);
   }
 
@@ -144,7 +152,8 @@ export class PuzzleController {
   @Post('tickets/:id/draft/regenerate')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  async regenerateDraft(@Param('id') id: string) {
+  async regenerateDraft(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     const analysis = await this.puzzle.analyzeTicket(id, { forceDraft: true });
     return this.drafts.view(id, analysis.messagesHash);
   }
@@ -153,19 +162,22 @@ export class PuzzleController {
   @Post('tickets/:id/draft/invoice')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  retryDraftInvoice(@Param('id') id: string) {
+  async retryDraftInvoice(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     return this.drafts.retryInvoice(id);
   }
 
   @Delete('attachments/:id')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
-  deleteAttachment(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+  async deleteAttachment(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertAttachmentAccess(id, user);
     return this.actions.deleteAttachment(id, user);
   }
 
   @Get('tickets/:id/actions')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
-  ticketActions(@Param('id') id: string) {
+  async ticketActions(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     return this.puzzle.listActions(id);
   }
 
@@ -189,6 +201,7 @@ export class PuzzleController {
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   async refresh(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     // Same shape as GET tickets/:id: the page replaces its ticket with this answer.
     const [ticket, permissions] = await Promise.all([this.puzzle.refreshTicket(id), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
@@ -201,13 +214,15 @@ export class PuzzleController {
   @Post('tickets/:id/analysis')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
-  analyze(@Param('id') id: string, @Query('ifDue') ifDue: string | undefined) {
+  async analyze(@Param('id') id: string, @Query('ifDue') ifDue: string | undefined, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
     return ifDue === '1' ? this.puzzle.ensureAnalysis(id) : this.puzzle.analyzeTicket(id);
   }
 
   @Get('messages/:id/html')
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
-  messageHtml(@Param('id') id: string) {
+  async messageHtml(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertMessageAccess(id, user);
     return this.puzzle.messageHtml(id);
   }
 

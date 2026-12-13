@@ -5,6 +5,7 @@ import {
   emmaHttpPostBatch,
 } from './emma-http-auth';
 import type { EmmaSyncDebug } from './emma-sync-debug';
+import { fetchEmmaInHouseRoomCount } from './emma-inhouse-report';
 import {
   buildODataBatchBody,
   EMMA_DEFAULT_HOTEL_ID,
@@ -354,6 +355,43 @@ export async function fetchEmmaHotelOverview(
   return null;
 }
 
+/**
+ * HotelOverview.InHouse can be 0 while guests are in the house; the In House
+ * report counted per room is what the reception means. If the report cannot
+ * be read, EMMA's own number stays.
+ */
+async function withInHouseRoomCount(
+  jar: EmmaCookieJar,
+  baseUrl: string,
+  hotelId: string,
+  sapClient: string,
+  overview: EmmaHotelOverview | null,
+  debug?: EmmaSyncDebug,
+): Promise<EmmaHotelOverview | null> {
+  try {
+    const count = await fetchEmmaInHouseRoomCount(jar, baseUrl, { hotelId, sapClient, debug });
+    log.log(
+      `[Reservations] in-house report ${count.dateIso}: rooms=${count.rooms} guestRows=${count.guestRows} (HotelOverview.InHouse=${overview?.inHouse ?? 'n/a'})`,
+    );
+    return {
+      ...(overview ?? {
+        hotelId,
+        checkInDone: 0,
+        checkInQueue: 0,
+        checkInPending: 0,
+        arrivals: 0,
+        checkOutDone: 0,
+        checkOutToday: 0,
+        departures: 0,
+      }),
+      inHouse: count.rooms,
+    };
+  } catch (err) {
+    log.warn(`[Reservations] in-house report failed, keeping HotelOverview.InHouse: ${(err as Error).message}`);
+    return overview;
+  }
+}
+
 export function mapEmmaReservationRowToUpsert(
   row: Record<string, unknown>,
   cipher: SecretCipherService,
@@ -522,7 +560,7 @@ export async function syncEmmaReservationsFromJar(
     merged.set(id, prev ? { ...prev, ...row, CheckIn: true } : { ...row, CheckIn: true });
   }
 
-  const overviewAfterSync = overview;
+  const overviewAfterSync = await withInHouseRoomCount(jar, baseUrl, hotelId, sapClient, overview, opts.debug);
 
   const rows: ReservationUpsertRow[] = [];
   let skipped = 0;

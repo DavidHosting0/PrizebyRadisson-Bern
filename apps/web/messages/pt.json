@@ -1012,7 +1012,20 @@
       "autoAdded": "Nova às {time}",
       "watchBanner": "O check de chegadas está ativo até ao night audit (iniciado por {name} às {time})",
       "watchBannerTakeover": "As novas reservas são processadas automaticamente. Um novo início assume.",
-      "watchOpenRun": "Abrir execução"
+      "watchOpenRun": "Abrir execução",
+      "morningBriefButton": "Texto da manhã",
+      "morningBriefTitle": "Texto da manhã para o hotelkit",
+      "morningBriefSubtitle": "Copie e cole numa publicação do hotelkit.",
+      "morningBriefFiguresAt": "EMMA às {time}",
+      "morningBriefFiguresMissing": "Números do EMMA indisponíveis: {error}",
+      "morningBriefNoShifts": "Hoje não há turnos no plano de turnos.",
+      "morningBriefCopyImage": "Copiar como imagem",
+      "morningBriefCopyTable": "Copiar como tabela",
+      "morningBriefCopied": "Copiado",
+      "morningBriefDownload": "Transferir imagem",
+      "morningBriefCopyFailed": "Não foi possível copiar. Transfira a imagem e cole-a no hotelkit.",
+      "morningBriefToRun": "Ir para a execução",
+      "morningBriefLoadFailed": "Não foi possível carregar o texto da manhã."
     }
   },
   "schedule": {
@@ -1852,7 +1865,6 @@
     "updatedAt": "Atualizado {time}",
     "syncNow": "Sincronizar agora",
     "syncing": "A sincronizar…",
-    "teamAll": "Todas as equipas",
     "viewsTitle": "Vista",
     "view": {
       "active": "Abertos",
@@ -1870,7 +1882,7 @@
       "SONSTIGES": "Outros",
       "SPAM": "Spam"
     },
-    "teamTitle": "Equipa",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Pesquisar por número, assunto, remetente ou texto",
     "notConnected": "O Puzzel ainda não está ligado. Um administrador pode introduzir o acesso em Admin → Puzzel.",
     "noTeam": "Nenhuma equipa do Puzzel está ativada. Um administrador pode alterar isto em Admin → Puzzel.",
@@ -2223,11 +2235,57 @@
       "description": "Descrição",
       "more": "Mostrar mais",
       "less": "Mostrar menos",
-      "aiLater": "A avaliação com IA chega mais tarde: impacto na procura, comparação com anos anteriores e sugestão de preço.",
       "openSource": "Abrir fonte",
       "series": "Série · {count} datas",
       "occupancy": "Ocupação nestes dias",
       "occupancyHint": "À direita: variação nas últimas 24 horas. Clique abre o dia."
+    },
+    "ai": {
+      "short": "IA",
+      "title": "Avaliação com IA",
+      "visitors": "Visitantes (dia mais movimentado)",
+      "hotelImpact": "Importância para o hotel",
+      "audience": "Público",
+      "confidence": "Certeza",
+      "impact": {
+        "none": "Nenhuma",
+        "low": "Baixa",
+        "medium": "Média",
+        "high": "Alta"
+      },
+      "audienceValue": {
+        "local": "Local",
+        "regional": "Regional",
+        "national": "Toda a Suíça",
+        "international": "Internacional"
+      },
+      "confidenceValue": {
+        "low": "Incerta",
+        "medium": "Média",
+        "high": "Alta"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "O tamanho no radar vem desta estimativa",
+      "notUsedForSize": "O tamanho no radar vem da fonte ou das regras",
+      "estimatedAt": "estimado em {date}",
+      "none": "Ainda não há avaliação com IA para este evento. São avaliados eventos até {days} dias à frente, depois de cada análise.",
+      "notConfigured": "A avaliação com IA ainda não está configurada. Um administrador adiciona uma chave Claude em Admin → IA, no módulo «Event-Radar».",
+      "sourceName": "Avaliação com IA (Claude)",
+      "schedule": "Depois de cada análise, eventos até {days} dias à frente",
+      "analyseNow": "Avaliar agora",
+      "lastRun": "Última execução",
+      "analysedCount": "Avaliados",
+      "pending": "Por avaliar",
+      "failed": "Falhados",
+      "setupHint": "Ainda não há chave Claude guardada. Sem chave tudo fica como antes (tamanho segundo regras).",
+      "setupLink": "Abrir Admin → IA",
+      "state": {
+        "off": "Não configurada",
+        "running": "A avaliar…",
+        "error": "Erro na última execução",
+        "never": "Ainda não executada",
+        "ok": "Pronta"
+      }
     },
     "sources": {
       "active": "Ativa",
@@ -2338,7 +2396,9 @@
       "events": "Eventos e feiras",
       "aviation": "Aviação",
       "dangerOnly": "Só perigos",
-      "transit": "Transportes e perturbações"
+      "transit": "Transportes e perturbações",
+      "vehicles": "Veículos em direto",
+      "stops": "Paragens"
     },
     "feed": {
       "title": "Agora",
@@ -2358,7 +2418,9 @@
       "aircraft": "Avião",
       "helicopter": "Helicóptero",
       "transit": "Transportes públicos",
-      "disruption": "Perturbação nos transportes"
+      "disruption": "Perturbação nos transportes",
+      "vehicle": "Veículo",
+      "station": "Paragem"
     },
     "dangerType": {
       "demo": "Manifestação",
@@ -2391,11 +2453,19 @@
       "openSource": "Abrir fonte",
       "since": "Desde",
       "until": "Previsto até",
-      "lines": "Linhas"
+      "lines": "Linhas",
+      "position": "Posição",
+      "fromHotel": "Desde o hotel",
+      "heading": "Direção",
+      "compass": "N,NE,E,SE,S,SO,O,NO"
     },
     "controls": {
       "hotel": "Ir para o hotel",
-      "list": "Lista"
+      "list": "Lista",
+      "threeD": "Vista 3D",
+      "twoD": "Vista 2D",
+      "hideList": "Ocultar lista",
+      "showList": "Mostrar lista"
     },
     "transit": {
       "hubTitle": "Partidas perto do hotel",
@@ -2415,7 +2485,71 @@
       "stopError": "Horários indisponíveis de momento.",
       "source": "Atualizado às {time} · transport.opendata.ch",
       "disruptionsNoKey": "Os avisos de perturbações ainda não estão configurados.",
-      "disruptionsError": "Avisos de perturbações indisponíveis de momento."
+      "disruptionsError": "Avisos de perturbações indisponíveis de momento.",
+      "edge": "Cais {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Comboio",
+        "tram": "Elétrico",
+        "bus": "Autocarro",
+        "other": "Veículo"
+      },
+      "nextStop": "Próxima paragem",
+      "delay": "Atraso",
+      "late": "+{min} min",
+      "onTime": "a horas",
+      "noRealtime": "só horário",
+      "operator": "Operador",
+      "estimated": "Posição estimada a partir do horário e do atraso atual.",
+      "estimatedTimetable": "Posição estimada a partir do horário.",
+      "preparing": "A preparar o horário; da primeira vez demora alguns minutos.",
+      "timetableError": "Horário indisponível de momento.",
+      "noKey": "Sem chave GTFS-RT: apenas horas do horário.",
+      "realtimeError": "Atrasos indisponíveis de momento; posições segundo o horário.",
+      "loadError": "Não foi possível carregar os veículos."
+    },
+    "search": {
+      "button": "Pesquisar",
+      "placeholder": "Ocorrências, eventos, linhas, locais …",
+      "empty": "Nada encontrado.",
+      "hint": "↑↓ escolher · Enter vai lá · Esc fecha"
+    },
+    "sources": {
+      "title": "Fontes de dados",
+      "button": "Fontes",
+      "state": {
+        "ok": "OK",
+        "stale": "desatualizado",
+        "error": "Erro",
+        "off": "desligado"
+      },
+      "name": {
+        "police": "Polícia",
+        "news": "Notícias",
+        "aviation": "Espaço aéreo",
+        "events": "Radar de eventos",
+        "departures": "Partidas",
+        "disruptions": "Perturbações",
+        "timetable": "Horário",
+        "realtime": "Tempo real"
+      },
+      "items": "{count, plural, one {# registo} other {# registos}}",
+      "never": "ainda sem dados",
+      "noKey": "sem chave",
+      "layerOff": "camada desligada",
+      "ago": "há {age}"
+    },
+    "stations": {
+      "perDay": "Partidas por dia",
+      "departures": "Próximas partidas",
+      "loading": "A carregar partidas …",
+      "error": "Não foi possível carregar as partidas.",
+      "none": "Nada parte daqui nas próximas horas.",
+      "live": "Horário com atrasos · às {time}",
+      "scheduleOnly": "Horas segundo o horário, sem atrasos.",
+      "showVehicle": "Mostrar no mapa",
+      "moreLines": "+{count} mais"
     }
   }
 }

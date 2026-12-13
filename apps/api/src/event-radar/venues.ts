@@ -28,7 +28,7 @@ export type KnownVenue = {
  * gives no visitor number.
  */
 export const KNOWN_VENUES: KnownVenue[] = [
-  { name: 'Stadion Wankdorf', city: 'BERN', match: /stadion\s*wankdorf|wankdorf\s*stadion|wankdorfstadion/i, latitude: 46.9633, longitude: 7.4646, capacity: 31_100 },
+  { name: 'Stadion Wankdorf', city: 'BERN', match: /stadion\s*wankdorf(?!,?\s*400)|wankdorf\s*stadion|wankdorfstadion/i, latitude: 46.9633, longitude: 7.4646, capacity: 31_100 },
   { name: 'PostFinance Arena', city: 'BERN', match: /postfinance[\s-]*arena/i, latitude: 46.9581, longitude: 7.4703, capacity: 17_031 },
   { name: 'Festhalle Bern', city: 'BERN', match: /festhalle/i, latitude: 46.9589, longitude: 7.4671, capacity: 9_000 },
   { name: 'BERNEXPO', city: 'BERN', match: /bernexpo|messe\s*bern|\bbea\b/i, latitude: 46.9594, longitude: 7.4669, capacity: null },
@@ -53,6 +53,18 @@ export function matchVenue(...texts: Array<string | null | undefined>): KnownVen
   return KNOWN_VENUES.find((v) => v.match.test(hay)) ?? null;
 }
 
+/**
+ * Size hint for entries from event databases (guidle, Eventfrog): small, unless a known hall
+ * with a capacity or a fair ground says otherwise. Squares and parks host big and tiny events
+ * alike, so they do not count.
+ */
+export function databaseSizeHint(venue: string | null | undefined, title: string): 'S' | undefined {
+  const known = matchVenue(venue, title);
+  if (!known) return 'S';
+  if (known.capacity != null || /expo/i.test(known.name)) return undefined;
+  return 'S';
+}
+
 /** Great-circle distance in km, rounded to 0.1. */
 export function distanceKm(
   a: { latitude: number; longitude: number },
@@ -65,4 +77,19 @@ export function distanceKm(
   const lat2 = (b.latitude * Math.PI) / 180;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 10) / 10;
+}
+
+/** Radar city whose centre is closest to the point, if it lies within that city's radius. */
+export function nearestRadarCity(
+  point: { latitude: number; longitude: number },
+  radiusKm: Partial<Record<EventRadarCity, number>>,
+): EventRadarCity | null {
+  let best: { city: EventRadarCity; km: number } | null = null;
+  for (const [city, radius] of Object.entries(radiusKm) as Array<[EventRadarCity, number]>) {
+    const center = CITY_CENTERS[city];
+    if (!center) continue;
+    const km = distanceKm(center, point);
+    if (km <= radius && (!best || km < best.km)) best = { city, km };
+  }
+  return best?.city ?? null;
 }

@@ -61,6 +61,7 @@ export const bernBigEventsSource: RadarSourceAdapter = {
   city: 'BERN',
   homepage: BERN_PAGE,
   priority: 5,
+  curatedSize: true,
   async fetch(now) {
     return parseBernBigEvents(await fetchText(BERN_PAGE), now);
   },
@@ -109,6 +110,7 @@ export const topEventsSource: RadarSourceAdapter = {
   city: 'INTERLAKEN',
   homepage: TOP_PAGE,
   priority: 6,
+  curatedSize: true,
   async fetch(now) {
     return parseTopEvents(await fetchText(TOP_PAGE), now);
   },

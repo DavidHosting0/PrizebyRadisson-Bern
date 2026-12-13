@@ -1,369 +1,196 @@
-import { FormEvent, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Button } from '@/components/ui/Button';
-import { useI18n } from '@/i18n';
+import { interpolate, useI18n } from '@/i18n';
 import { usePermission } from '@/lib/auth-context';
 import {
-  BERN_TICKET_2FA_REQUIRED,
-  BtApiError,
-  type BtTicket,
-  type BtTicketCreateBody,
-  btComplete2fa,
   btCreateTicket,
   btInvalidateTicket,
   btSearchTickets,
+  btStats,
+  btTwoFaPending,
   btUpdateTicket,
-  getActivationCode,
+  needs2fa,
   toDateInputValue,
+  type BtTicket,
 } from '@/lib/bernticket-api';
+import { addDaysIso, localTodayIso } from '@/lib/emma-dates';
+import { Alert, Icon } from '@/components/bernticket/bt-ui';
+import { AddButton, AreaHeader } from '@/components/ui/panel-ui';
+import { TicketCard, TicketRow } from '@/components/bernticket/TicketItem';
+import { TicketForm, type TicketFormValues } from '@/components/bernticket/TicketForm';
+import { CancelSheet, PdfSheet, TwoFaSheet } from '@/components/bernticket/BtSheets';
 
-type Mode = 'list' | 'create' | 'edit';
+type View = { kind: 'list' } | { kind: 'create'; initial: TicketFormValues } | { kind: 'edit'; ticket: BtTicket };
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
+/** null = default (first search hit open), 'none' = everything closed. */
+type OpenId = string | null | 'none';
+
+function emptyForm(prefill?: Partial<TicketFormValues>): TicketFormValues {
+  const today = localTodayIso();
+  return {
+    guestName: '',
+    bookingNumber: '',
+    otaNumber: '',
+    validFrom: today,
+    validTo: addDaysIso(today, 1),
+    ticketsAmount: 1,
+    ...prefill,
+  };
 }
 
-function tomorrowIso() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
+function errorText(e: unknown, fallback: string): string {
+  return e instanceof Error && e.message ? e.message : fallback;
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+function SkeletonRows() {
   return (
-    <label className="flex flex-col gap-0.5">
-      <span className="text-[9px] font-semibold uppercase tracking-wide text-sidebar-muted">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-const inputClass =
-  'min-h-[30px] rounded-lg border border-white/15 bg-white/5 px-2 text-[11px] text-white placeholder:text-sidebar-muted/70';
-
-function TwoFaPrompt({
-  open,
-  onClose,
-  onDone,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onDone: () => Promise<void>;
-}) {
-  const { m } = useI18n();
-  const [code, setCode] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setPending(true);
-    setErr(null);
-    try {
-      await btComplete2fa(code);
-      await onDone();
-      setCode('');
-      onClose();
-    } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : m.bernticket.twoFaError);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  if (!open) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end bg-black/55 p-2" role="dialog" aria-modal>
-      <form
-        onSubmit={(e) => void submit(e)}
-        className="w-full rounded-2xl border border-white/10 bg-sidebar p-3 shadow-lift"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-xs font-semibold text-white">{m.bernticket.twoFaTitle}</h3>
-        <p className="mt-1 text-[10px] text-sidebar-muted">{m.bernticket.twoFaDescription}</p>
-        <input
-          className={clsx(inputClass, 'mt-2 w-full')}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder={m.bernticket.twoFaCodePlaceholder}
-          autoFocus
-        />
-        {err && <p className="mt-1.5 text-[11px] text-rose-300">{err}</p>}
-        <div className="mt-2 flex justify-end gap-1.5">
-          <Button type="button" variant="secondary" className="min-h-[28px] px-2" onClick={onClose}>
-            {m.common.cancel}
-          </Button>
-          <Button type="submit" variant="action" className="min-h-[28px] px-2" disabled={pending || !code.trim()}>
-            {m.bernticket.twoFaConfirm}
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-function TicketForm({
-  initial,
-  submitLabel,
-  pending,
-  error,
-  onSubmit,
-  onCancel,
-}: {
-  initial?: Partial<BtTicketCreateBody>;
-  submitLabel: string;
-  pending: boolean;
-  error: string | null;
-  onSubmit: (body: BtTicketCreateBody) => void;
-  onCancel: () => void;
-}) {
-  const { m } = useI18n();
-  const [guestName, setGuestName] = useState(initial?.guestName ?? '');
-  const [bookingNumber, setBookingNumber] = useState(initial?.bookingNumber ?? '');
-  const [otaNumber, setOtaNumber] = useState(initial?.otaNumber ?? '');
-  const [validFrom, setValidFrom] = useState(initial?.validFrom ? toDateInputValue(initial.validFrom) : todayIso());
-  const [validTo, setValidTo] = useState(initial?.validTo ? toDateInputValue(initial.validTo) : tomorrowIso());
-  const [ticketsAmount, setTicketsAmount] = useState(String(initial?.ticketsAmount ?? 1));
-
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (!bookingNumber.trim() && !otaNumber.trim()) return;
-    onSubmit({
-      guestName: guestName.trim(),
-      bookingNumber: bookingNumber.trim() || undefined,
-      otaNumber: otaNumber.trim() || undefined,
-      validFrom,
-      validTo,
-      ticketsAmount: Math.max(1, parseInt(ticketsAmount, 10) || 1),
-    });
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-2 p-2.5">
-      <Field label={m.bernticket.guestName}>
-        <input className={inputClass} value={guestName} onChange={(e) => setGuestName(e.target.value)} required />
-      </Field>
-      <Field label={m.bernticket.bookingNumber}>
-        <input className={inputClass} value={bookingNumber} onChange={(e) => setBookingNumber(e.target.value)} />
-      </Field>
-      <Field label={m.bernticket.otaNumber}>
-        <input className={inputClass} value={otaNumber} onChange={(e) => setOtaNumber(e.target.value)} />
-      </Field>
-      <div className="grid grid-cols-2 gap-1.5">
-        <Field label={m.bernticket.validFrom}>
-          <input
-            className={inputClass}
-            type="date"
-            value={validFrom}
-            onChange={(e) => setValidFrom(e.target.value)}
-            required
-          />
-        </Field>
-        <Field label={m.bernticket.validTo}>
-          <input
-            className={inputClass}
-            type="date"
-            value={validTo}
-            onChange={(e) => setValidTo(e.target.value)}
-            required
-          />
-        </Field>
-      </div>
-      <Field label={m.bernticket.ticketsAmount}>
-        <input
-          className={inputClass}
-          type="number"
-          min={1}
-          value={ticketsAmount}
-          onChange={(e) => setTicketsAmount(e.target.value)}
-        />
-      </Field>
-      {error && <p className="text-[11px] text-rose-300">{error}</p>}
-      <div className="flex gap-1.5">
-        <Button type="button" variant="secondary" className="min-h-[30px] flex-1" onClick={onCancel}>
-          {m.common.cancel}
-        </Button>
-        <Button
-          type="submit"
-          variant="action"
-          className="min-h-[30px] flex-1"
-          disabled={pending || !guestName.trim() || (!bookingNumber.trim() && !otaNumber.trim())}
-        >
-          {pending ? m.common.ellipsis : submitLabel}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function TicketCard({
-  ticket,
-  canWrite,
-  onEdit,
-  onInvalidate,
-  invalidating,
-}: {
-  ticket: BtTicket;
-  canWrite: boolean;
-  onEdit: () => void;
-  onInvalidate: () => void;
-  invalidating: boolean;
-}) {
-  const { m } = useI18n();
-  const code = getActivationCode(ticket);
-  const [copied, setCopied] = useState(false);
-
-  async function copyCode() {
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    } catch {
-      // ignore
-    }
-  }
-
-  return (
-    <li className="rounded-xl border border-white/10 bg-white/[0.05] p-2.5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-[12px] font-semibold text-white">{ticket.guestName}</p>
-          <p className="mt-0.5 truncate text-[10px] text-sidebar-muted">
-            {ticket.bookingNumber || ticket.otaNumber || '—'} · {ticket.status}
-          </p>
-        </div>
-        <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[8px] font-semibold uppercase text-slate-200">
-          {ticket.ticketsAmount}×
-        </span>
-      </div>
-      {code ? (
-        <button
-          type="button"
-          onClick={() => void copyCode()}
-          className="mt-2 w-full rounded-lg border border-rose-400/30 bg-rose-500/15 px-2 py-1.5 font-mono text-[13px] font-bold tracking-wide text-rose-100"
-          title={m.bernticket.copyCode}
-        >
-          {copied ? m.bernticket.copied : code}
-        </button>
-      ) : (
-        <p className="mt-2 rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-center text-[10px] text-sidebar-muted">
-          {m.bernticket.noActivationCode}
-        </p>
-      )}
-      <p className="mt-1.5 text-[9px] text-sidebar-muted">
-        {toDateInputValue(ticket.validFrom)} → {toDateInputValue(ticket.validTo)}
-      </p>
-      {canWrite && ticket.status !== 'INVALIDATED' && ticket.externalId && (
-        <div className="mt-2 flex gap-1.5">
-          <Button type="button" variant="secondary" className="min-h-[26px] flex-1 text-[10px]" onClick={onEdit}>
-            {m.bernticket.edit}
-          </Button>
-          <Button
-            type="button"
-            variant="danger"
-            className="min-h-[26px] flex-1 text-[10px]"
-            disabled={invalidating}
-            onClick={onInvalidate}
-          >
-            {m.bernticket.invalidate}
-          </Button>
-        </div>
-      )}
-    </li>
+    <ul aria-hidden className="animate-pulse">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="flex items-center gap-2.5 border-t border-[#243044] px-3 py-3">
+          <span className="h-[7px] w-[7px] rounded-full bg-white/10" />
+          <span className="flex-1 space-y-1.5">
+            <span className="block h-2.5 w-2/3 rounded bg-white/10" />
+            <span className="block h-2 w-1/3 rounded bg-white/[0.06]" />
+          </span>
+          <span className="h-4 w-14 rounded-[7px] bg-white/[0.07]" />
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function BernTicketBoard() {
   const { m } = useI18n();
+  const b = m.bernticket;
   const qc = useQueryClient();
   const canWrite = usePermission('BERNTICKET_WRITE');
   const canRead = usePermission('BERNTICKET_ACCESS');
+
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<Mode>('list');
-  const [editing, setEditing] = useState<BtTicket | null>(null);
+  const [view, setView] = useState<View>({ kind: 'list' });
+  const [openId, setOpenId] = useState<OpenId>(null);
+  const [formPending, setFormPending] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [show2fa, setShow2fa] = useState(false);
-  const [pendingRetry, setPendingRetry] = useState<null | (() => Promise<unknown>)>(null);
+  const [cancelFor, setCancelFor] = useState<BtTicket | null>(null);
+  const [cancelPending, setCancelPending] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [pdfFor, setPdfFor] = useState<BtTicket | null>(null);
+  const [twoFa, setTwoFa] = useState<{ retry: () => void } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const listQ = useQuery({
+  // Search while typing: at once when cleared, after a short pause otherwise.
+  useEffect(() => {
+    const s = search.trim();
+    if (s === query) return;
+    if (!s) {
+      setQuery('');
+      return;
+    }
+    if (s.length < 2) return;
+    const id = window.setTimeout(() => setQuery(s), 300);
+    return () => window.clearTimeout(id);
+  }, [search, query]);
+
+  useEffect(() => setOpenId(null), [query]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const id = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [notice]);
+
+  const searchQ = useQuery({
     queryKey: ['bt-tickets', query],
     queryFn: () => btSearchTickets(query),
-    enabled: canRead && query.trim().length > 0,
+    enabled: canRead && query.length > 0,
   });
 
-  const createMut = useMutation({
-    mutationFn: btCreateTicket,
-    onSuccess: () => {
-      setMode('list');
-      setFormError(null);
-      qc.invalidateQueries({ queryKey: ['bt-tickets'] });
-    },
+  const recentQ = useQuery({
+    queryKey: ['bt-stats'],
+    queryFn: btStats,
+    enabled: canRead && !query,
+    staleTime: 15_000,
+    refetchInterval: 60_000,
   });
 
-  const updateMut = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: BtTicketCreateBody }) => btUpdateTicket(id, body),
-    onSuccess: () => {
-      setMode('list');
-      setEditing(null);
-      setFormError(null);
-      qc.invalidateQueries({ queryKey: ['bt-tickets'] });
-    },
+  const twoFaQ = useQuery({
+    queryKey: ['bt-2fa'],
+    queryFn: btTwoFaPending,
+    enabled: canRead,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
   });
 
-  const invalidateMut = useMutation({
-    mutationFn: btInvalidateTicket,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['bt-tickets'] }),
-  });
+  const refresh = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ['bt-tickets'] });
+    void qc.invalidateQueries({ queryKey: ['bt-stats'] });
+  }, [qc]);
 
-  const tickets = useMemo(() => listQ.data ?? [], [listQ.data]);
+  /** Puma wants a 2FA code: ask for it, then run `retry`. */
+  const askTwoFa = useCallback((retry: () => void) => setTwoFa({ retry }), []);
 
-  async function handleCreate(body: BtTicketCreateBody) {
+  async function submitForm(values: TicketFormValues) {
+    if (view.kind === 'list') return;
+    setFormPending(true);
     setFormError(null);
     try {
-      await createMut.mutateAsync(body);
-    } catch (e) {
-      if (e instanceof BtApiError && e.code === BERN_TICKET_2FA_REQUIRED) {
-        setPendingRetry(() => () => createMut.mutateAsync(body));
-        setShow2fa(true);
-        return;
+      if (view.kind === 'create') {
+        const created = await btCreateTicket({
+          guestName: values.guestName,
+          bookingNumber: values.bookingNumber.trim() || undefined,
+          otaNumber: values.otaNumber.trim() || undefined,
+          validFrom: values.validFrom,
+          validTo: values.validTo,
+          ticketsAmount: values.ticketsAmount,
+        });
+        const find = created.bookingNumber || created.otaNumber || created.guestName;
+        setSearch(find);
+        setQuery(find);
+        setNotice(interpolate(b.created, { name: created.guestName }));
+        setView({ kind: 'list' });
+        refresh();
+        // After the query reset above, open the new ticket.
+        window.setTimeout(() => setOpenId(created.id), 0);
+      } else {
+        const saved = await btUpdateTicket(view.ticket.id, {
+          guestName: values.guestName,
+          bookingNumber: values.bookingNumber.trim() || undefined,
+          validFrom: values.validFrom,
+          validTo: values.validTo,
+          ticketsAmount: values.ticketsAmount,
+        });
+        setNotice(interpolate(b.saved, { name: saved.guestName }));
+        setView({ kind: 'list' });
+        setOpenId(saved.id);
+        refresh();
       }
-      setFormError(e instanceof Error ? e.message : m.bernticket.createError);
+    } catch (e) {
+      if (needs2fa(e)) {
+        askTwoFa(() => void submitForm(values));
+      } else {
+        setFormError(errorText(e, view.kind === 'create' ? b.createError : b.saveError));
+      }
+    } finally {
+      setFormPending(false);
     }
   }
 
-  async function handleUpdate(body: BtTicketCreateBody) {
-    if (!editing) return;
-    setFormError(null);
+  async function confirmCancel(ticket: BtTicket) {
+    setCancelPending(true);
+    setCancelError(null);
     try {
-      await updateMut.mutateAsync({ id: editing.id, body });
+      await btInvalidateTicket(ticket.id);
+      setCancelFor(null);
+      setNotice(interpolate(b.cancelled, { name: ticket.guestName }));
+      refresh();
     } catch (e) {
-      if (e instanceof BtApiError && e.code === BERN_TICKET_2FA_REQUIRED) {
-        setPendingRetry(() => () => updateMut.mutateAsync({ id: editing.id, body }));
-        setShow2fa(true);
-        return;
-      }
-      setFormError(e instanceof Error ? e.message : m.bernticket.saveError);
-    }
-  }
-
-  async function handleInvalidate(id: string) {
-    try {
-      await invalidateMut.mutateAsync(id);
-    } catch (e) {
-      if (e instanceof BtApiError && e.code === BERN_TICKET_2FA_REQUIRED) {
-        setPendingRetry(() => () => invalidateMut.mutateAsync(id));
-        setShow2fa(true);
-      }
+      if (needs2fa(e)) askTwoFa(() => void confirmCancel(ticket));
+      else setCancelError(errorText(e, b.cancelFailed));
+    } finally {
+      setCancelPending(false);
     }
   }
 
@@ -371,149 +198,228 @@ export function BernTicketBoard() {
     return <p className="p-3 text-[11px] text-sidebar-muted">{m.nav.noPermission}</p>;
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 py-1.5">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold text-white">{m.bernticket.title}</p>
+  const sheets = (
+    <>
+      {cancelFor && (
+        <CancelSheet
+          ticket={cancelFor}
+          busy={cancelPending}
+          error={cancelError}
+          onConfirm={() => void confirmCancel(cancelFor)}
+          onClose={() => setCancelFor(null)}
+        />
+      )}
+      {pdfFor && (
+        <PdfSheet
+          ticket={pdfFor}
+          onNeedTwoFa={askTwoFa}
+          onDone={() => {
+            setPdfFor(null);
+            setNotice(b.pdfDone);
+            refresh();
+          }}
+          onClose={() => setPdfFor(null)}
+        />
+      )}
+      {twoFa && (
+        <TwoFaSheet
+          onClose={() => setTwoFa(null)}
+          onDone={() => {
+            const { retry } = twoFa;
+            setTwoFa(null);
+            void qc.invalidateQueries({ queryKey: ['bt-2fa'] });
+            retry();
+          }}
+        />
+      )}
+      {notice && (
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex items-center gap-2 rounded-xl border border-[#2F5443] bg-[#1F332B] px-3 py-2 text-[12px] text-[#CDEBDA] shadow-lift"
+        >
+          <Icon name="check" size={14} className="text-[#7FCFA0]" />
+          <span className="min-w-0 truncate">{notice}</span>
         </div>
-      </header>
+      )}
+    </>
+  );
 
-      {mode === 'create' && (
+  if (view.kind !== 'list') {
+    const initial =
+      view.kind === 'create'
+        ? view.initial
+        : emptyForm({
+            guestName: view.ticket.guestName,
+            bookingNumber: view.ticket.bookingNumber ?? '',
+            otaNumber: view.ticket.otaNumber ?? '',
+            validFrom: toDateInputValue(view.ticket.validFrom) || localTodayIso(),
+            validTo: toDateInputValue(view.ticket.validTo) || addDaysIso(localTodayIso(), 1),
+            ticketsAmount: Math.max(1, view.ticket.ticketsAmount),
+          });
+    return (
+      <div className="flex h-full min-h-0 flex-col bg-sidebar">
         <TicketForm
-          submitLabel={m.bernticket.create}
-          pending={createMut.isPending}
+          key={view.kind === 'edit' ? view.ticket.id : 'create'}
+          mode={view.kind}
+          initial={initial}
+          pending={formPending}
           error={formError}
-          onSubmit={(body) => void handleCreate(body)}
+          onSubmit={(values) => void submitForm(values)}
           onCancel={() => {
-            setMode('list');
+            setView({ kind: 'list' });
             setFormError(null);
           }}
         />
-      )}
+        {sheets}
+      </div>
+    );
+  }
 
-      {mode === 'edit' && editing && (
-        <TicketForm
-          initial={{
-            guestName: editing.guestName,
-            bookingNumber: editing.bookingNumber ?? undefined,
-            otaNumber: editing.otaNumber ?? undefined,
-            validFrom: editing.validFrom ?? undefined,
-            validTo: editing.validTo ?? undefined,
-            ticketsAmount: editing.ticketsAmount,
-          }}
-          submitLabel={m.bernticket.save}
-          pending={updateMut.isPending}
-          error={formError}
-          onSubmit={(body) => void handleUpdate(body)}
-          onCancel={() => {
-            setMode('list');
-            setEditing(null);
-            setFormError(null);
-          }}
-        />
-      )}
+  const startCreate = (prefill?: Partial<TicketFormValues>) => {
+    setFormError(null);
+    setView({ kind: 'create', initial: emptyForm(prefill) });
+  };
 
-      {mode === 'list' && (
-        <>
-          <div className="shrink-0 space-y-1.5 border-b border-sidebar-border px-2.5 py-2">
-            <form
-              className="flex gap-1.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setQuery(search.trim());
-              }}
-            >
-              <input
-                className={clsx(inputClass, 'min-w-0 flex-1')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={m.bernticket.searchPlaceholder}
-              />
-              <Button type="submit" variant="action" className="min-h-[30px] px-2.5">
-                {m.bernticket.search}
-              </Button>
-            </form>
-            {canWrite && (
-              <Button
-                type="button"
-                variant="secondary"
-                fullWidth
-                className="min-h-[28px] text-[10px]"
-                onClick={() => {
-                  setMode('create');
-                  setFormError(null);
-                }}
-              >
-                {m.bernticket.newTicket}
-              </Button>
-            )}
-          </div>
+  const results = searchQ.data ?? [];
+  const list = query ? results : recentQ.data?.recent ?? [];
+  const autoId = query ? results[0]?.id ?? null : null;
+  const expandedId = openId === 'none' ? null : openId ?? autoId;
+  const loading = query ? searchQ.isLoading : recentQ.isLoading;
+  const failed = query ? searchQ.isError : recentQ.isError;
+  const failure = query ? searchQ.error : recentQ.error;
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2">
-            {!query && (
-              <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.bernticket.emptyHint}</p>
-            )}
-            {query && listQ.isLoading && (
-              <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.bernticket.searching}</p>
-            )}
-            {query && listQ.isError && (
-              <p className="py-4 text-center text-[11px] text-rose-300">
-                {(listQ.error as Error).message || m.bernticket.searchError}
-              </p>
-            )}
-            {query && !listQ.isLoading && tickets.length === 0 && (
-              <div className="space-y-2 py-4 text-center">
-                <p className="text-[11px] text-sidebar-muted">{m.bernticket.notFound}</p>
-                {canWrite && (
-                  <Button
-                    type="button"
-                    variant="action"
-                    className="min-h-[28px] text-[10px]"
-                    onClick={() => {
-                      setMode('create');
-                      setFormError(null);
-                    }}
-                  >
-                    {m.bernticket.createTicket}
-                  </Button>
-                )}
-              </div>
-            )}
-            <ul className="flex flex-col gap-2">
-              {tickets.map((t) => (
-                <TicketCard
-                  key={t.id}
-                  ticket={t}
-                  canWrite={canWrite}
-                  invalidating={invalidateMut.isPending}
-                  onEdit={() => {
-                    setEditing(t);
-                    setMode('edit');
-                    setFormError(null);
-                  }}
-                  onInvalidate={() => void handleInvalidate(t.id)}
-                />
-              ))}
-            </ul>
-          </div>
-        </>
-      )}
-
-      <TwoFaPrompt
-        open={show2fa}
-        onClose={() => {
-          setShow2fa(false);
-          setPendingRetry(null);
+  const renderTicket = (t: BtTicket) =>
+    t.id === expandedId ? (
+      <TicketCard
+        key={t.id}
+        ticket={t}
+        canWrite={canWrite}
+        onCollapse={() => setOpenId('none')}
+        onPdf={() => setPdfFor(t)}
+        onEdit={() => {
+          setFormError(null);
+          setView({ kind: 'edit', ticket: t });
         }}
-        onDone={async () => {
-          if (pendingRetry) await pendingRetry();
-          setPendingRetry(null);
-          setMode('list');
-          setEditing(null);
-          qc.invalidateQueries({ queryKey: ['bt-tickets'] });
+        onCancel={() => {
+          setCancelError(null);
+          setCancelFor(t);
         }}
       />
+    ) : (
+      <TicketRow key={t.id} ticket={t} onOpen={() => setOpenId(t.id)} />
+    );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+      <AreaHeader
+        title={b.title}
+        actions={
+          <>
+          {twoFaQ.data && (
+            <button
+              type="button"
+              onClick={() => askTwoFa(() => undefined)}
+              title={b.twoFaPending}
+              aria-label={b.twoFaPending}
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-[#3A3222] px-2 text-[11px] font-medium text-[#F2D49B] transition hover:bg-[#4A3F2A]"
+            >
+              <Icon name="lock" size={11} />
+              2FA
+            </button>
+          )}
+          {canWrite && <AddButton label={b.newTicket} onClick={() => startCreate()} />}
+          </>
+        }
+      />
+      <div className="shrink-0 border-b border-[#243044] px-3 py-2.5">
+        <form
+          className="flex gap-1.5"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setQuery(search.trim());
+          }}
+        >
+          <label className="relative flex min-w-0 flex-1 items-center">
+            <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 text-sidebar-muted" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={b.searchPlaceholder}
+              aria-label={b.searchPlaceholder}
+              className="h-9 w-full min-w-0 rounded-[10px] border border-white/[0.12] bg-white/[0.05] pl-8 pr-8 text-[12px] text-white placeholder:text-sidebar-muted/80 transition hover:border-white/20 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label={b.clearSearch}
+                className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-sidebar-muted transition hover:bg-white/10 hover:text-white"
+              >
+                <Icon name="x" size={12} />
+              </button>
+            )}
+          </label>
+        </form>
+      </div>
+
+      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain pb-14">
+        {!query && <p className="px-3 pb-1.5 pt-3 text-[11px] font-medium text-sidebar-muted">{b.recent}</p>}
+
+        {loading ? (
+          <SkeletonRows />
+        ) : failed ? (
+          <div className="space-y-2 px-3 py-4">
+            <Alert>{errorText(failure, query ? b.searchError : b.loadError)}</Alert>
+            <button
+              type="button"
+              onClick={() => void (query ? searchQ.refetch() : recentQ.refetch())}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 text-[12px] text-slate-100 transition hover:bg-white/[0.09]"
+            >
+              <Icon name="refresh" size={13} />
+              {m.common.retry}
+            </button>
+          </div>
+        ) : list.length === 0 ? (
+          query ? (
+            <div className="flex flex-col items-center px-4 py-8 text-center">
+              <span className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-sidebar-muted">
+                <Icon name="ticket" size={18} />
+              </span>
+              <p className="text-[12px] text-slate-300">{interpolate(b.notFound, { query })}</p>
+              {canWrite && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    startCreate(/^\d+$/.test(query) ? { bookingNumber: query } : { guestName: query })
+                  }
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-action px-3 text-[12px] font-semibold text-white transition hover:bg-[#4a82b5]"
+                >
+                  <Icon name="plus" size={13} />
+                  {b.createTicket}
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="px-3 py-6 text-center text-[12px] text-sidebar-muted">{b.recentEmpty}</p>
+          )
+        ) : (
+          <ul className={clsx(query && 'pt-1.5')}>
+            {query && expandedId === results[0]?.id && results.length > 1 ? (
+              <>
+                {renderTicket(results[0])}
+                <li className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-sidebar-muted">{b.moreResults}</li>
+                {results.slice(1).map(renderTicket)}
+              </>
+            ) : (
+              list.map(renderTicket)
+            )}
+          </ul>
+        )}
+      </div>
+
+      {sheets}
     </div>
   );
 }

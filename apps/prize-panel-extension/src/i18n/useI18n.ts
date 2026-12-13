@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { intlLocale, resolveLocale, type SupportedLocale } from '@housekeeping/shared';
-import { getMessages, loadExtensionLocale, persistPreferredLocale, type ExtensionMessages } from '@/i18n/core';
+import { getMessages, loadExtensionLocale, persistPreferredLocale } from '@/i18n/core';
+import type { ExtensionMessages } from '@/i18n/types';
 import { useAuth } from '@/lib/auth-context';
 
 /** Messages for the signed-in user's preferredLocale (or browser/storage fallback). */

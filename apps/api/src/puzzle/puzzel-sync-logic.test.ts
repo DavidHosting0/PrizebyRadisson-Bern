@@ -111,6 +111,9 @@ test('readPuzzelConfig falls back to safe defaults', () => {
   assert.equal(c.closedDays, 14);
   assert.equal(c.messageBudget, 500);
   assert.equal(c.autoSync, true);
+  assert.equal(c.syncMinutes, 5);
+  assert.equal(readPuzzelConfig({ PUZZEL_SYNC_MINUTES: '0' }).syncMinutes, 1);
+  assert.equal(readPuzzelConfig({ PUZZEL_SYNC_MINUTES: '15' }).syncMinutes, 15);
   assert.equal(c.baseUrl, 'https://radissonemea.cm.puzzel.com');
   assert.equal(readPuzzelConfig({ PUZZEL_AUTO_SYNC: 'false', PUZZEL_BASE_URL: 'https://x.example.com/' }).baseUrl, 'https://x.example.com');
   assert.equal(readPuzzelConfig({ PUZZEL_AUTO_SYNC: 'false' }).autoSync, false);

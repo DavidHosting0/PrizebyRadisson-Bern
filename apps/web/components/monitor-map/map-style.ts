@@ -27,6 +27,8 @@ type Palette = {
   waterway: string;
   building: string;
   buildingOutline: string;
+  /** Walls and roofs of the 3D buildings (lit from above, so the roof reads lighter). */
+  building3d: string;
   path: string;
   roadMinor: string;
   roadMajor: string;
@@ -49,6 +51,7 @@ const DARK: Palette = {
   waterway: '#223853',
   building: '#1A2331',
   buildingOutline: '#212C3C',
+  building3d: '#2A3749',
   path: '#1F2939',
   roadMinor: '#243043',
   roadMajor: '#2F3D55',
@@ -70,6 +73,7 @@ const LIGHT: Palette = {
   waterway: '#C9DAE8',
   building: '#E7E6E2',
   buildingOutline: '#DCDBD6',
+  building3d: '#DEDCD6',
   path: '#E2E2DE',
   roadMinor: '#FFFFFF',
   roadMajor: '#FFFFFF',
@@ -83,6 +87,9 @@ const LIGHT: Palette = {
 };
 
 export const MAP_BACKGROUND: Record<MapTone, string> = { dark: DARK.background, light: LIGHT.background };
+
+/** Buildings as blocks with their height from OpenStreetMap; shown only in the 3D view. */
+export const BUILDINGS_3D_LAYER = 'building-3d';
 
 const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:de'], ['get', 'name_de'], ['get', 'name']];
 
@@ -284,6 +291,26 @@ export function buildMapStyle(tone: MapTone): StyleSpecification {
       paint: { 'text-color': p.labelCity, 'text-halo-color': p.halo, 'text-halo-width': 1.5 },
     },
   ];
+
+  // 3D buildings sit above the roads and below the labels, hidden until the 3D view is on.
+  const firstLabel = layers.findIndex((l) => l.type === 'symbol');
+  layers.splice(firstLabel < 0 ? layers.length : firstLabel, 0, {
+    id: BUILDINGS_3D_LAYER,
+    type: 'fill-extrusion',
+    source: 'omt',
+    'source-layer': 'building',
+    minzoom: 14,
+    filter: ['!=', ['get', 'hide_3d'], true],
+    layout: { visibility: 'none' },
+    paint: {
+      'fill-extrusion-color': p.building3d,
+      // Grow out of the ground between zoom 14 and 15 instead of popping up.
+      'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, ['coalesce', ['get', 'render_height'], 8]],
+      'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 14, 0, 15, ['coalesce', ['get', 'render_min_height'], 0]],
+      'fill-extrusion-opacity': 0.9,
+      'fill-extrusion-vertical-gradient': true,
+    },
+  });
 
   return {
     version: 8,

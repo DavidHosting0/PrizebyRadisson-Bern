@@ -33,6 +33,7 @@ import {
   type ReservationUpsertRow,
 } from './emma-reservation-sync';
 import { fetchEmmaReservationDetailFromJar } from './emma-reservation-detail-fetch';
+import { fetchEmmaHouseStatusFromJar } from './emma-house-status-fetch';
 import { fetchEmmaReservationFolioFromJar } from './emma-reservation-folio-fetch';
 import { fetchEmmaOccupancyFromJar, type EmmaOccupancyDay } from './emma-occupancy-fetch';
 import { moveEmmaFolioChargeFromJar, moveEmmaFolioChargesFromJar } from './emma-folio-move-charge';
@@ -675,6 +676,37 @@ export class EmmaService {
     return fetchEmmaReservationDetailFromJar(jar, baseUrl, this.cipher, {
       hotelId: hid,
       reservationId,
+      sapClient,
+      debug: emmaDebug.verbose ? emmaDebug : undefined,
+    });
+  }
+
+  /** Read-only House Status Dashboard figures for one hotel day (arrivals, departures, occupancy). */
+  async fetchHouseStatusFromEmma(todayIso: string, hotelId?: string) {
+    await this.assertIntegrationActive();
+    const creds = await this.settings.getEmmaLoginSecrets();
+    this.assertCredentialsComplete(creds);
+    const hid =
+      hotelId?.trim() ||
+      creds.hotelId?.trim() ||
+      process.env.EMMA_HOTEL_ID?.trim() ||
+      EMMA_DEFAULT_HOTEL_ID;
+    const sapClient =
+      creds.sapClient?.trim() || process.env.EMMA_SAP_CLIENT?.trim() || EMMA_DEFAULT_SAP_CLIENT;
+    const baseUrl = emmaServerRoot({ baseUrl: creds.baseUrl ?? undefined });
+
+    let jar = await this.loadEmmaHttpJar();
+    const probe = await emmaHttpProbeOData(jar, baseUrl, sapClient);
+    if (!probe.ok) {
+      this.log.warn(`[Dashboard] HTTP session expired (${probe.reason}) — refresh`);
+      await this.refreshHttpSession();
+      jar = await this.loadEmmaHttpJar();
+    }
+
+    const emmaDebug = createEmmaSyncDebug(this.log);
+    return fetchEmmaHouseStatusFromJar(jar, baseUrl, {
+      todayIso,
+      hotelId: hid,
       sapClient,
       debug: emmaDebug.verbose ? emmaDebug : undefined,
     });

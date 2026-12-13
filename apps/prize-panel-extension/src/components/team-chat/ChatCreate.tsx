@@ -5,7 +5,8 @@ import imageCompression from 'browser-image-compression';
 import { rejectTeamChatImageFile } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { damageTypeOptions, type ChatUiStrings } from '@/lib/chat-ui';
-import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { btnPrimary, btnSecondary } from '@/components/ui/panel-ui';
 import { DarkSelect } from '@/components/ui/DarkSelect';
 
 /* "+" menu in the chat composer and the two create forms (service request, damage report). */
@@ -83,7 +84,7 @@ function MenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-white/5 [&+&]:border-t [&+&]:border-sidebar-border"
+      className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left hover:bg-white/[0.06]"
     >
       <span className={clsx('inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg', tint)}>
         {icon}
@@ -143,10 +144,8 @@ export function CreateMenuButton({
         aria-label={ui.createMenu}
         title={ui.createMenu}
         className={clsx(
-          'inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors',
-          open
-            ? 'border-action bg-action/20 text-white'
-            : 'border-white/10 text-sidebar-muted hover:text-white',
+          'inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors',
+          open ? 'bg-[#22344A] text-white' : 'text-sidebar-muted hover:bg-white/[0.06] hover:text-white',
         )}
       >
         <span className={clsx('transition-transform', open && 'rotate-45')}>
@@ -156,61 +155,42 @@ export function CreateMenuButton({
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-40 mb-1.5 w-[224px] overflow-hidden rounded-xl border border-sidebar-border bg-[#1A2332] shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+          className="absolute bottom-full left-0 z-40 mb-1.5 w-[232px] overflow-hidden rounded-xl border border-sidebar-border bg-[#202A39] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
         >
           {canRequest && (
             <MenuItem
-              tint="bg-action/25 text-[#8DB4DA]"
+              tint="bg-[#22344A] text-[#9CC3E6]"
               label={ui.newRequest}
               hint={ui.newRequestHint}
               onClick={() => {
                 setOpen(false);
                 onPick('request');
               }}
-              icon={
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M6 4h9l3 3v13H6z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                  <path d="M9 11h6M9 15h4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
-              }
+              icon={<Icon name="concierge" size={15} />}
             />
           )}
           {canDamage && (
             <MenuItem
-              tint="bg-[rgba(194,65,58,0.22)] text-[#F09595]"
+              tint="bg-[#3A2B35] text-[#F0B4B4]"
               label={ui.newDamage}
               hint={ui.newDamageHint}
               onClick={() => {
                 setOpen(false);
                 onPick('damage');
               }}
-              icon={
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M12 4l9 16H3z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-                  <path d="M12 10v4M12 17h.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                </svg>
-              }
+              icon={<Icon name="wrench" size={15} />}
             />
           )}
           {canPhoto && (
             <MenuItem
-              tint="bg-white/10 text-slate-200"
+              tint="bg-white/[0.06] text-slate-200"
               label={ui.sendPhoto}
               hint={ui.sendPhotoHint}
               onClick={() => {
                 setOpen(false);
                 onPhoto();
               }}
-              icon={
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path
-                    d="M4 7.5A2.5 2.5 0 016.5 5h2.1l.9-1.4A1.5 1.5 0 0110.75 3h2.5a1.5 1.5 0 011.25.6L15.4 5h2.1A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9z"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                  />
-                  <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.7" />
-                </svg>
-              }
+              icon={<Icon name="photo" size={15} />}
             />
           )}
         </div>
@@ -240,7 +220,7 @@ function useRoomOptions() {
 
 const fieldLabel = 'mb-1 mt-2.5 block text-[12px] text-sidebar-muted';
 const textareaClass =
-  'w-full resize-none rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-[13px] text-white placeholder:text-sidebar-muted focus:border-action focus:outline-none';
+  'w-full resize-none rounded-[10px] border border-white/[0.12] bg-white/[0.05] px-2.5 py-2 text-[12.5px] text-white placeholder:text-sidebar-muted/80 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25';
 
 function Chip({ active, tone = 'blue', onClick, children }: { active: boolean; tone?: 'blue' | 'red'; onClick: () => void; children: ReactNode }) {
   return (
@@ -252,9 +232,9 @@ function Chip({ active, tone = 'blue', onClick, children }: { active: boolean; t
         'rounded-full border px-2.5 py-1 text-[12px] transition-colors',
         active
           ? tone === 'red'
-            ? 'border-[#C2413A] bg-[rgba(194,65,58,0.22)] text-[#F09595]'
-            : 'border-action bg-action/25 text-white'
-          : 'border-sidebar-border text-slate-300 hover:bg-white/5',
+            ? 'border-[#7A4049] bg-[#3A2B35] text-[#F0B4B4]'
+            : 'border-[#3B6FA0] bg-[#22344A] text-[#CFE0F1]'
+          : 'border-white/[0.12] text-slate-300 hover:border-white/25 hover:text-white',
       )}
     >
       {children}
@@ -272,24 +252,23 @@ function SheetFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end">
-      <button type="button" aria-label={title} className="absolute inset-0 bg-black/55" onClick={onClose} tabIndex={-1} />
+    <div className="absolute inset-0 z-50 flex flex-col justify-end p-2">
+      <button type="button" aria-label={title} className="absolute inset-0 bg-[#0A0F18]/60" onClick={onClose} tabIndex={-1} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative max-h-[88%] overflow-y-auto rounded-t-2xl border-t border-sidebar-border bg-[#1A2332] px-3 pb-3 pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.4)]"
+        className="panel-scroll-hidden relative max-h-[88%] overflow-y-auto overscroll-contain rounded-2xl border border-sidebar-border bg-[#202A39] p-4 shadow-lift"
       >
-        <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/15" aria-hidden />
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[14px] font-medium text-white">{title}</h3>
+          <h3 className="text-[14px] font-semibold text-white">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label={title}
-            className="inline-flex h-6 w-6 items-center justify-center rounded-md text-sidebar-muted hover:bg-white/10 hover:text-white"
+            className="-mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-sidebar-muted hover:bg-white/10 hover:text-white"
           >
-            ✕
+            <Icon name="x" size={14} />
           </button>
         </div>
         {children}
@@ -300,18 +279,13 @@ function SheetFrame({
 
 function FormButtons({ ui, pending, onCancel }: { ui: ChatUiStrings; pending: boolean; onCancel: () => void }) {
   return (
-    <div className="mt-3 flex gap-2">
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={pending}
-        className="min-h-[32px] flex-1 rounded-btn border border-sidebar-border text-[13px] text-slate-200 hover:bg-white/5"
-      >
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" onClick={onCancel} disabled={pending} className={btnSecondary}>
         {ui.cancel}
       </button>
-      <Button type="submit" variant="action" disabled={pending} className="min-h-[32px] flex-1 text-[13px]">
+      <button type="submit" disabled={pending} className={btnPrimary}>
         {pending ? ui.creating : ui.create}
-      </Button>
+      </button>
     </div>
   );
 }
@@ -366,9 +340,9 @@ export function CreateRequestSheet({ ui, onClose, onCreated }: { ui: ChatUiStrin
     <SheetFrame title={ui.newRequest} onClose={onClose}>
       <form onSubmit={submit}>
         <label className={fieldLabel}>{ui.roomLabel}</label>
-        <DarkSelect value={roomId} onChange={setRoomId} options={rooms.options} placeholder={ui.roomPlaceholder} />
+        <DarkSelect value={roomId} onChange={setRoomId} options={rooms.options} placeholder={ui.roomPlaceholder} maxListHeight={140} inline />
         <label className={fieldLabel}>{ui.typeLabel}</label>
-        <DarkSelect value={typeId} onChange={setTypeId} options={typeOptions} placeholder={ui.typePlaceholder} />
+        <DarkSelect value={typeId} onChange={setTypeId} options={typeOptions} placeholder={ui.typePlaceholder} maxListHeight={140} inline />
         <span className={fieldLabel}>{ui.priorityLabel}</span>
         <div className="flex gap-1.5">
           <Chip active={priority === 'NORMAL'} onClick={() => setPriority('NORMAL')}>
@@ -465,7 +439,7 @@ export function CreateDamageSheet({
     <SheetFrame title={ui.newDamage} onClose={onClose}>
       <form onSubmit={submit}>
         <label className={fieldLabel}>{ui.roomLabel}</label>
-        <DarkSelect value={roomId} onChange={setRoomId} options={rooms.options} placeholder={ui.roomPlaceholder} />
+        <DarkSelect value={roomId} onChange={setRoomId} options={rooms.options} placeholder={ui.roomPlaceholder} maxListHeight={140} inline />
         <span className={fieldLabel}>{ui.damageTypeLabel}</span>
         <div className="flex flex-wrap gap-1.5">
           {types.map((t) => (

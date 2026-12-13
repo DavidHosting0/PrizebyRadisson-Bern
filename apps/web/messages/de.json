@@ -1049,7 +1049,20 @@
       "autoAdded": "Neu um {time}",
       "watchBanner": "Anreise-Check läuft bis zum Night Audit (gestartet von {name} um {time})",
       "watchBannerTakeover": "Neue Buchungen werden automatisch bearbeitet. Ein neuer Start übernimmt das Weiterlaufen.",
-      "watchOpenRun": "Lauf öffnen"
+      "watchOpenRun": "Lauf öffnen",
+      "morningBriefButton": "Morgentext",
+      "morningBriefTitle": "Morgentext für hotelkit",
+      "morningBriefSubtitle": "Kopieren und in den hotelkit-Beitrag einfügen.",
+      "morningBriefFiguresAt": "Stand EMMA {time}",
+      "morningBriefFiguresMissing": "EMMA-Zahlen nicht verfügbar: {error}",
+      "morningBriefNoShifts": "Heute stehen keine Schichten im Dienstplan.",
+      "morningBriefCopyImage": "Als Bild kopieren",
+      "morningBriefCopyTable": "Als Tabelle kopieren",
+      "morningBriefCopied": "Kopiert",
+      "morningBriefDownload": "Bild herunterladen",
+      "morningBriefCopyFailed": "Kopieren hat nicht geklappt. Lade das Bild herunter und füge es in hotelkit ein.",
+      "morningBriefToRun": "Zum Lauf",
+      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden."
     }
   },
   "schedule": {
@@ -1889,7 +1902,6 @@
     "updatedAt": "Stand {time}",
     "syncNow": "Jetzt synchronisieren",
     "syncing": "Synchronisiert…",
-    "teamAll": "Alle Teams",
     "viewsTitle": "Ansicht",
     "view": {
       "active": "Offen",
@@ -1907,7 +1919,7 @@
       "SONSTIGES": "Sonstiges",
       "SPAM": "Spam"
     },
-    "teamTitle": "Team",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Suchen nach Nummer, Betreff, Absender oder Text",
     "notConnected": "Puzzel ist noch nicht verbunden. Ein Administrator kann die Zugangsdaten unter Admin → Puzzel eintragen.",
     "noTeam": "Es ist kein Puzzel-Team eingeschaltet. Ein Administrator kann das unter Admin → Puzzel ändern.",
@@ -2260,11 +2272,57 @@
       "description": "Beschreibung",
       "more": "Mehr anzeigen",
       "less": "Weniger anzeigen",
-      "aiLater": "KI-Einschätzung folgt später: Einfluss auf die Nachfrage, Vergleich mit Vorjahren und Preis-Hinweis.",
       "openSource": "Zur Quelle",
       "series": "Serie · {count} Termine",
       "occupancy": "Belegung an diesen Tagen",
       "occupancyHint": "Rechts: Veränderung der letzten 24 Stunden. Klick öffnet den Tag."
+    },
+    "ai": {
+      "short": "KI",
+      "title": "KI-Einschätzung",
+      "visitors": "Besucher (stärkster Tag)",
+      "hotelImpact": "Bedeutung fürs Hotel",
+      "audience": "Publikum",
+      "confidence": "Sicherheit",
+      "impact": {
+        "none": "Keine",
+        "low": "Gering",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "audienceValue": {
+        "local": "Lokal",
+        "regional": "Regional",
+        "national": "Ganze Schweiz",
+        "international": "International"
+      },
+      "confidenceValue": {
+        "low": "Unsicher",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "Die Größe im Radar kommt aus dieser Schätzung",
+      "notUsedForSize": "Die Größe im Radar kommt aus der Quelle oder den Regeln",
+      "estimatedAt": "geschätzt am {date}",
+      "none": "Für dieses Event gibt es noch keine KI-Einschätzung. Eingeschätzt werden Events bis {days} Tage voraus, jeweils nach dem Scan.",
+      "notConfigured": "Die KI-Einschätzung ist noch nicht eingerichtet. Dafür hinterlegt ein Admin einen Claude-Key unter Admin → KI beim Modul «Event-Radar».",
+      "sourceName": "KI-Einschätzung (Claude)",
+      "schedule": "Nach jedem Scan, Events bis {days} Tage voraus",
+      "analyseNow": "Jetzt einschätzen",
+      "lastRun": "Letzter Lauf",
+      "analysedCount": "Eingeschätzt",
+      "pending": "Noch offen",
+      "failed": "Fehlgeschlagen",
+      "setupHint": "Noch kein Claude-Key hinterlegt. Ohne Key bleibt alles wie bisher (Größe nach Regeln).",
+      "setupLink": "Admin → KI öffnen",
+      "state": {
+        "off": "Nicht eingerichtet",
+        "running": "Schätzt gerade…",
+        "error": "Fehler beim letzten Lauf",
+        "never": "Noch nicht gelaufen",
+        "ok": "Bereit"
+      }
     },
     "sources": {
       "active": "Aktiv",
@@ -2375,7 +2433,9 @@
       "events": "Events und Messen",
       "aviation": "Luftfahrt",
       "dangerOnly": "Nur Gefahren",
-      "transit": "ÖV und Störungen"
+      "transit": "ÖV und Störungen",
+      "vehicles": "Fahrzeuge live",
+      "stops": "Haltestellen"
     },
     "feed": {
       "title": "Jetzt",
@@ -2395,7 +2455,9 @@
       "aircraft": "Flugzeug",
       "helicopter": "Helikopter",
       "transit": "ÖV",
-      "disruption": "ÖV-Störung"
+      "disruption": "ÖV-Störung",
+      "vehicle": "Fahrzeug",
+      "station": "Haltestelle"
     },
     "dangerType": {
       "demo": "Demo",
@@ -2428,11 +2490,19 @@
       "openSource": "Zur Quelle",
       "since": "Seit",
       "until": "Voraussichtlich bis",
-      "lines": "Linien"
+      "lines": "Linien",
+      "position": "Position",
+      "fromHotel": "Vom Hotel",
+      "heading": "Richtung",
+      "compass": "N,NO,O,SO,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Zum Hotel",
-      "list": "Liste"
+      "list": "Liste",
+      "threeD": "3D-Ansicht",
+      "twoD": "2D-Ansicht",
+      "hideList": "Liste ausblenden",
+      "showList": "Liste einblenden"
     },
     "transit": {
       "hubTitle": "Abfahrten beim Hotel",
@@ -2452,7 +2522,71 @@
       "stopError": "Fahrplan gerade nicht erreichbar.",
       "source": "Stand {time} · transport.opendata.ch",
       "disruptionsNoKey": "Störungsmeldungen sind noch nicht eingerichtet.",
-      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar."
+      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar.",
+      "edge": "Kante {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Zug",
+        "tram": "Tram",
+        "bus": "Bus",
+        "other": "Fahrzeug"
+      },
+      "nextStop": "Nächster Halt",
+      "delay": "Verspätung",
+      "late": "+{min} Min.",
+      "onTime": "pünktlich",
+      "noRealtime": "nur Fahrplan",
+      "operator": "Betreiber",
+      "estimated": "Position geschätzt aus Fahrplan und aktueller Verspätung.",
+      "estimatedTimetable": "Position geschätzt aus dem Fahrplan.",
+      "preparing": "Fahrplan wird vorbereitet, das dauert beim ersten Mal ein paar Minuten.",
+      "timetableError": "Fahrplan gerade nicht verfügbar.",
+      "noKey": "Ohne GTFS-RT-Schlüssel nur nach Fahrplan.",
+      "realtimeError": "Verspätungen gerade nicht verfügbar, Positionen nach Fahrplan.",
+      "loadError": "Fahrzeuge konnten nicht geladen werden."
+    },
+    "search": {
+      "button": "Suchen",
+      "placeholder": "Meldungen, Events, Linien, Orte …",
+      "empty": "Nichts gefunden.",
+      "hint": "↑↓ wählen · Enter springt hin · Esc schließt"
+    },
+    "sources": {
+      "title": "Datenquellen",
+      "button": "Quellen",
+      "state": {
+        "ok": "OK",
+        "stale": "veraltet",
+        "error": "Fehler",
+        "off": "aus"
+      },
+      "name": {
+        "police": "Polizei",
+        "news": "Nachrichten",
+        "aviation": "Luftraum",
+        "events": "Event-Radar",
+        "departures": "ÖV-Abfahrten",
+        "disruptions": "ÖV-Störungen",
+        "timetable": "Fahrplan",
+        "realtime": "Echtzeit"
+      },
+      "items": "{count, plural, one {# Eintrag} other {# Einträge}}",
+      "never": "noch keine Daten",
+      "noKey": "kein Schlüssel",
+      "layerOff": "Ebene aus",
+      "ago": "vor {age}"
+    },
+    "stations": {
+      "perDay": "Abfahrten am Tag",
+      "departures": "Nächste Abfahrten",
+      "loading": "Abfahrten werden geladen …",
+      "error": "Abfahrten konnten nicht geladen werden.",
+      "none": "In den nächsten Stunden fährt hier nichts.",
+      "live": "Fahrplan mit Verspätungen · Stand {time}",
+      "scheduleOnly": "Zeiten nach Fahrplan, ohne Verspätungen.",
+      "showVehicle": "Auf der Karte zeigen",
+      "moreLines": "+{count} weitere"
     }
   }
 }

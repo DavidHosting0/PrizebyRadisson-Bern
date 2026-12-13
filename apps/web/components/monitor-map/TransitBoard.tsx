@@ -12,10 +12,10 @@ import {
   type TransitStop,
 } from '@housekeeping/shared';
 import { TRANSIT_STATUS_COLORS } from './map-icons';
-import { formatClock, panelStyle } from './monitor-map-ui';
+import { formatClock, formatDistance, panelStyle } from './monitor-map-ui';
 
 const MODES: TransitMode[] = ['train', 'tram', 'bus'];
-const ROWS_PER_STOP = 8;
+const ROWS_PER_STOP = 10;
 
 type Props = {
   dark: boolean;
@@ -24,7 +24,7 @@ type Props = {
   now: number;
 };
 
-/** Departure board for the stops around the hotel, one tab per kind of transport. */
+/** Departure board for the stops at the hotel; tabs only when there is more than one kind of transport. */
 export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
   const t = useTranslations('monitorMap.transit');
   const locale = useLocale();
@@ -37,46 +37,50 @@ export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
 
   return (
     <div className="mt-3">
-      <div role="tablist" className={clsx('flex rounded-btn p-0.5', dark ? 'bg-black/20' : 'bg-surface-muted')}>
-        {modes.map((m) => {
-          const selected = m === active;
-          const worst = stops
-            .filter((st) => st.mode === m)
-            .reduce<'ok' | 'delays' | 'disrupted'>(
-              (w, st) => (st.status === 'disrupted' ? 'disrupted' : st.status === 'delays' && w === 'ok' ? 'delays' : w),
-              'ok',
+      {modes.length > 1 && (
+        <div role="tablist" className={clsx('flex rounded-btn p-0.5', dark ? 'bg-black/20' : 'bg-surface-muted')}>
+          {modes.map((m) => {
+            const selected = m === active;
+            const worst = stops
+              .filter((st) => st.mode === m)
+              .reduce<'ok' | 'delays' | 'disrupted'>(
+                (w, st) => (st.status === 'disrupted' ? 'disrupted' : st.status === 'delays' && w === 'ok' ? 'delays' : w),
+                'ok',
+              );
+            return (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setMode(m)}
+                className={clsx(
+                  'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1 text-xs font-medium transition-colors duration-tap',
+                  s.focus,
+                  selected
+                    ? dark
+                      ? 'bg-white/[0.12] text-white'
+                      : 'bg-white text-ink shadow-card'
+                    : clsx(s.muted, dark ? 'hover:text-white' : 'hover:text-ink'),
+                )}
+              >
+                {t(`tabs.${m}`)}
+                {worst !== 'ok' && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: TRANSIT_STATUS_COLORS[worst] }}
+                  />
+                )}
+              </button>
             );
-          return (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setMode(m)}
-              className={clsx(
-                'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1 text-xs font-medium transition-colors duration-tap',
-                s.focus,
-                selected
-                  ? dark
-                    ? 'bg-white/[0.12] text-white'
-                    : 'bg-white text-ink shadow-card'
-                  : clsx(s.muted, dark ? 'hover:text-white' : 'hover:text-ink'),
-              )}
-            >
-              {t(`tabs.${m}`)}
-              {worst !== 'ok' && (
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: TRANSIT_STATUS_COLORS[worst] }}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
+          })}
+        </div>
+      )}
 
-      <div className={clsx('-mx-1 mt-2 max-h-[42vh] overflow-y-auto px-1', dark && 'sidebar-scroll')}>
+      <div
+        className={clsx('-mx-1 max-h-[42vh] overflow-y-auto px-1', modes.length > 1 && 'mt-2', dark && 'sidebar-scroll')}
+      >
         {shown.map((stop) => (
           <StopBoard key={stop.id} dark={dark} stop={stop} now={now} />
         ))}
@@ -89,13 +93,6 @@ export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
       )}
     </div>
   );
-}
-
-/** "75 m" or "1,5 km", in the format of the language. */
-function formatDistance(metres: number, locale: string): string {
-  return metres < 1000
-    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'meter' }).format(Math.round(metres / 10) * 10)
-    : new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilometer', maximumFractionDigits: 1 }).format(metres / 1000);
 }
 
 function StopBoard({ dark, stop, now }: { dark: boolean; stop: TransitStop; now: number }) {
@@ -129,16 +126,25 @@ function StopBoard({ dark, stop, now }: { dark: boolean; stop: TransitStop; now:
   );
 }
 
-function DepartureRow({
+/** One departure: time, line, destination, then delay or cancellation and the platform. */
+export function DepartureRow({
   dark,
   departure: d,
   mode,
   locale,
+  showEdge = false,
+  onClick,
+  actionLabel,
 }: {
   dark: boolean;
   departure: TransitDeparture;
   mode: TransitMode;
   locale: string;
+  /** Trams and buses: show the stop edge ("Kante A") as well; the hotel board leaves it out. */
+  showEdge?: boolean;
+  /** Makes the row a button, e.g. to show the vehicle on the map. */
+  onClick?: () => void;
+  actionLabel?: string;
 }) {
   const t = useTranslations('monitorMap.transit');
   const s = panelStyle(dark);
@@ -154,8 +160,8 @@ function DepartureRow({
           : 'text-[#B7791F]'
         : s.muted;
 
-  return (
-    <li className="flex items-center gap-2.5 py-1.5 text-sm">
+  const inner = (
+    <>
       <span className={clsx('w-11 shrink-0 tabular-nums', d.cancelled && 'line-through opacity-60')}>
         {formatClock(d.scheduledAt, locale)}
       </span>
@@ -176,13 +182,30 @@ function DepartureRow({
         <>
           {delay > 0 && <span className={clsx('shrink-0 text-xs font-semibold tabular-nums', delayClass)}>+{delay}&prime;</span>}
           {d.occupancy && <OccupancyMeter level={d.occupancy} label={t(`occupancy.${d.occupancy}`)} />}
-          {mode === 'train' && d.platform && (
-            <span className={clsx('w-12 shrink-0 text-right text-xs tabular-nums', s.muted)}>
-              {t('platform', { platform: d.platform })}
+          {d.platform && (mode === 'train' || showEdge) && (
+            <span className={clsx('w-14 shrink-0 truncate text-right text-xs tabular-nums', s.muted)}>
+              {t(mode === 'train' ? 'platform' : 'edge', { platform: d.platform })}
             </span>
           )}
         </>
       )}
+    </>
+  );
+  if (!onClick) return <li className="flex items-center gap-2.5 py-1.5 text-sm">{inner}</li>;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        title={actionLabel}
+        className={clsx(
+          '-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm',
+          s.hover,
+          s.focus,
+        )}
+      >
+        {inner}
+      </button>
     </li>
   );
 }

@@ -3,7 +3,7 @@ import type { InputHTMLAttributes } from 'react';
 
 type DateInputType = 'date' | 'datetime-local' | 'month' | 'time';
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   type?: DateInputType;
   size?: 'sm' | 'md';
 };

@@ -61,8 +61,8 @@ const PROVIDERS: ProviderDef[] = [
       {
         id: 'otdGtfsRt',
         label: 'GTFS-RT',
-        what: 'Echtzeit-Fahrplan, Grundlage für die Fahrzeugpositionen',
-        usage: 'wird ab Phase 3 genutzt',
+        what: 'Aktuelle Verspätungen der Busse, Trams und Züge; die Karte rückt die Fahrzeuge damit an die richtige Stelle',
+        usage: 'wird sofort genutzt (ohne Schlüssel fahren die Fahrzeuge nach Fahrplan)',
       },
       {
         id: 'otdTraffic',

@@ -31,3 +31,6 @@ Thumbs.db
 # Prisma
 apps/api/prisma/*.db
 apps/api/prisma/*.db-journal
+
+# Monitor Map timetable cache (built on the server)
+apps/api/var/

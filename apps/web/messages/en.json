@@ -1049,7 +1049,20 @@
       "autoAdded": "New at {time}",
       "watchBanner": "Arrival check runs until the night audit (started by {name} at {time})",
       "watchBannerTakeover": "New bookings are processed automatically. A new start takes over.",
-      "watchOpenRun": "Open run"
+      "watchOpenRun": "Open run",
+      "morningBriefButton": "Morning post",
+      "morningBriefTitle": "Morning post for hotelkit",
+      "morningBriefSubtitle": "Copy it and paste it into a hotelkit post.",
+      "morningBriefFiguresAt": "EMMA as of {time}",
+      "morningBriefFiguresMissing": "EMMA figures unavailable: {error}",
+      "morningBriefNoShifts": "No shifts in the shift plan today.",
+      "morningBriefCopyImage": "Copy as image",
+      "morningBriefCopyTable": "Copy as table",
+      "morningBriefCopied": "Copied",
+      "morningBriefDownload": "Download image",
+      "morningBriefCopyFailed": "Copying didn't work. Download the image and paste it into hotelkit.",
+      "morningBriefToRun": "Go to run",
+      "morningBriefLoadFailed": "The morning post couldn't be loaded."
     }
   },
   "schedule": {
@@ -1889,7 +1902,6 @@
     "updatedAt": "Updated {time}",
     "syncNow": "Sync now",
     "syncing": "Syncing…",
-    "teamAll": "All teams",
     "viewsTitle": "View",
     "view": {
       "active": "Open",
@@ -1907,7 +1919,7 @@
       "SONSTIGES": "Other",
       "SPAM": "Spam"
     },
-    "teamTitle": "Team",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Search by number, subject, sender or text",
     "notConnected": "Puzzel is not connected yet. An administrator can enter the login under Admin → Puzzel.",
     "noTeam": "No Puzzel team is switched on. An administrator can change this under Admin → Puzzel.",
@@ -2260,11 +2272,57 @@
       "description": "Description",
       "more": "Show more",
       "less": "Show less",
-      "aiLater": "AI assessment comes later: impact on demand, comparison with past years and a pricing hint.",
       "openSource": "Open source",
       "series": "Series · {count} dates",
       "occupancy": "Occupancy on these days",
       "occupancyHint": "Right: change in the last 24 hours. Click opens the day."
+    },
+    "ai": {
+      "short": "AI",
+      "title": "AI assessment",
+      "visitors": "Visitors (busiest day)",
+      "hotelImpact": "Meaning for the hotel",
+      "audience": "Audience",
+      "confidence": "Certainty",
+      "impact": {
+        "none": "None",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "audienceValue": {
+        "local": "Local",
+        "regional": "Regional",
+        "national": "All of Switzerland",
+        "international": "International"
+      },
+      "confidenceValue": {
+        "low": "Unsure",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "The size in the radar comes from this estimate",
+      "notUsedForSize": "The size in the radar comes from the source or the rules",
+      "estimatedAt": "estimated on {date}",
+      "none": "There is no AI assessment for this event yet. Events up to {days} days ahead are assessed after each scan.",
+      "notConfigured": "The AI assessment is not set up yet. An admin adds a Claude key under Admin → AI for the \"Event-Radar\" module.",
+      "sourceName": "AI assessment (Claude)",
+      "schedule": "After each scan, events up to {days} days ahead",
+      "analyseNow": "Assess now",
+      "lastRun": "Last run",
+      "analysedCount": "Assessed",
+      "pending": "Still open",
+      "failed": "Failed",
+      "setupHint": "No Claude key stored yet. Without a key everything stays as before (size by rules).",
+      "setupLink": "Open Admin → AI",
+      "state": {
+        "off": "Not set up",
+        "running": "Assessing…",
+        "error": "Error in the last run",
+        "never": "Not run yet",
+        "ok": "Ready"
+      }
     },
     "sources": {
       "active": "Active",
@@ -2375,7 +2433,9 @@
       "events": "Events and fairs",
       "aviation": "Aviation",
       "dangerOnly": "Hazards only",
-      "transit": "Transit and disruptions"
+      "transit": "Transit and disruptions",
+      "vehicles": "Live vehicles",
+      "stops": "Stops"
     },
     "feed": {
       "title": "Now",
@@ -2395,7 +2455,9 @@
       "aircraft": "Plane",
       "helicopter": "Helicopter",
       "transit": "Public transport",
-      "disruption": "Transit disruption"
+      "disruption": "Transit disruption",
+      "vehicle": "Vehicle",
+      "station": "Stop"
     },
     "dangerType": {
       "demo": "Protest",
@@ -2428,11 +2490,19 @@
       "openSource": "Open source",
       "since": "Since",
       "until": "Expected until",
-      "lines": "Lines"
+      "lines": "Lines",
+      "position": "Position",
+      "fromHotel": "From the hotel",
+      "heading": "Heading",
+      "compass": "N,NE,E,SE,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Go to hotel",
-      "list": "List"
+      "list": "List",
+      "threeD": "3D view",
+      "twoD": "2D view",
+      "hideList": "Hide list",
+      "showList": "Show list"
     },
     "transit": {
       "hubTitle": "Departures near the hotel",
@@ -2452,7 +2522,71 @@
       "stopError": "Timetable not reachable right now.",
       "source": "As of {time} · transport.opendata.ch",
       "disruptionsNoKey": "Disruption reports are not set up yet.",
-      "disruptionsError": "Disruption reports not reachable right now."
+      "disruptionsError": "Disruption reports not reachable right now.",
+      "edge": "Stop {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Train",
+        "tram": "Tram",
+        "bus": "Bus",
+        "other": "Vehicle"
+      },
+      "nextStop": "Next stop",
+      "delay": "Delay",
+      "late": "+{min} min",
+      "onTime": "on time",
+      "noRealtime": "timetable only",
+      "operator": "Operator",
+      "estimated": "Position estimated from the timetable and the current delay.",
+      "estimatedTimetable": "Position estimated from the timetable.",
+      "preparing": "Preparing the timetable; the first time takes a few minutes.",
+      "timetableError": "Timetable not available right now.",
+      "noKey": "Without a GTFS-RT key: timetable times only.",
+      "realtimeError": "Delays not available right now; positions follow the timetable.",
+      "loadError": "Could not load vehicles."
+    },
+    "search": {
+      "button": "Search",
+      "placeholder": "Reports, events, lines, places …",
+      "empty": "Nothing found.",
+      "hint": "↑↓ select · Enter jumps there · Esc closes"
+    },
+    "sources": {
+      "title": "Data sources",
+      "button": "Sources",
+      "state": {
+        "ok": "OK",
+        "stale": "stale",
+        "error": "Error",
+        "off": "off"
+      },
+      "name": {
+        "police": "Police",
+        "news": "News",
+        "aviation": "Airspace",
+        "events": "Event radar",
+        "departures": "Departures",
+        "disruptions": "Disruptions",
+        "timetable": "Timetable",
+        "realtime": "Real time"
+      },
+      "items": "{count, plural, one {# item} other {# items}}",
+      "never": "no data yet",
+      "noKey": "no key",
+      "layerOff": "layer off",
+      "ago": "{age} ago"
+    },
+    "stations": {
+      "perDay": "Departures a day",
+      "departures": "Next departures",
+      "loading": "Loading departures …",
+      "error": "Departures could not be loaded.",
+      "none": "Nothing leaves here in the next few hours.",
+      "live": "Timetable with delays · as of {time}",
+      "scheduleOnly": "Times as timetabled, without delays.",
+      "showVehicle": "Show on the map",
+      "moreLines": "+{count} more"
     }
   }
 }

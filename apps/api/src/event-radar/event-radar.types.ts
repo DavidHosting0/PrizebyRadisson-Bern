@@ -35,5 +35,7 @@ export type RadarSourceAdapter = {
   homepage: string;
   /** Lower number wins when the same event comes from two sources. */
   priority: number;
+  /** Sizes chosen by hand (curated lists): the AI estimate may raise them, never lower them. */
+  curatedSize?: boolean;
   fetch(now: Date): Promise<RawRadarEvent[]>;
 };
