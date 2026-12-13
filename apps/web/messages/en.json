@@ -1049,7 +1049,20 @@
       "autoAdded": "New at {time}",
       "watchBanner": "Arrival check runs until the night audit (started by {name} at {time})",
       "watchBannerTakeover": "New bookings are processed automatically. A new start takes over.",
-      "watchOpenRun": "Open run"
+      "watchOpenRun": "Open run",
+      "morningBriefButton": "Morning post",
+      "morningBriefTitle": "Morning post for hotelkit",
+      "morningBriefSubtitle": "Copy it and paste it into a hotelkit post.",
+      "morningBriefFiguresAt": "EMMA as of {time}",
+      "morningBriefFiguresMissing": "EMMA figures unavailable: {error}",
+      "morningBriefNoShifts": "No shifts in the shift plan today.",
+      "morningBriefCopyImage": "Copy as image",
+      "morningBriefCopyTable": "Copy as table",
+      "morningBriefCopied": "Copied",
+      "morningBriefDownload": "Download image",
+      "morningBriefCopyFailed": "Copying didn't work. Download the image and paste it into hotelkit.",
+      "morningBriefToRun": "Go to run",
+      "morningBriefLoadFailed": "The morning post couldn't be loaded."
     }
   },
   "schedule": {

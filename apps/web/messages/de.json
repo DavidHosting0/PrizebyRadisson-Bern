@@ -1049,7 +1049,20 @@
       "autoAdded": "Neu um {time}",
       "watchBanner": "Anreise-Check läuft bis zum Night Audit (gestartet von {name} um {time})",
       "watchBannerTakeover": "Neue Buchungen werden automatisch bearbeitet. Ein neuer Start übernimmt das Weiterlaufen.",
-      "watchOpenRun": "Lauf öffnen"
+      "watchOpenRun": "Lauf öffnen",
+      "morningBriefButton": "Morgentext",
+      "morningBriefTitle": "Morgentext für hotelkit",
+      "morningBriefSubtitle": "Kopieren und in den hotelkit-Beitrag einfügen.",
+      "morningBriefFiguresAt": "Stand EMMA {time}",
+      "morningBriefFiguresMissing": "EMMA-Zahlen nicht verfügbar: {error}",
+      "morningBriefNoShifts": "Heute stehen keine Schichten im Dienstplan.",
+      "morningBriefCopyImage": "Als Bild kopieren",
+      "morningBriefCopyTable": "Als Tabelle kopieren",
+      "morningBriefCopied": "Kopiert",
+      "morningBriefDownload": "Bild herunterladen",
+      "morningBriefCopyFailed": "Kopieren hat nicht geklappt. Lade das Bild herunter und füge es in hotelkit ein.",
+      "morningBriefToRun": "Zum Lauf",
+      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden."
     }
   },
   "schedule": {

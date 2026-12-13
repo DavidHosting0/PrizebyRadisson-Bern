@@ -1012,7 +1012,20 @@
       "autoAdded": "Нове о {time}",
       "watchBanner": "Перевірка заїздів працює до night audit (запустив(ла) {name} о {time})",
       "watchBannerTakeover": "Нові бронювання обробляються автоматично. Новий запуск перебирає роботу.",
-      "watchOpenRun": "Відкрити запуск"
+      "watchOpenRun": "Відкрити запуск",
+      "morningBriefButton": "Ранковий текст",
+      "morningBriefTitle": "Ранковий текст для hotelkit",
+      "morningBriefSubtitle": "Скопіюйте та вставте в допис у hotelkit.",
+      "morningBriefFiguresAt": "EMMA станом на {time}",
+      "morningBriefFiguresMissing": "Дані EMMA недоступні: {error}",
+      "morningBriefNoShifts": "Сьогодні в графіку немає змін.",
+      "morningBriefCopyImage": "Копіювати як зображення",
+      "morningBriefCopyTable": "Копіювати як таблицю",
+      "morningBriefCopied": "Скопійовано",
+      "morningBriefDownload": "Завантажити зображення",
+      "morningBriefCopyFailed": "Не вдалося скопіювати. Завантажте зображення та вставте його в hotelkit.",
+      "morningBriefToRun": "До запуску",
+      "morningBriefLoadFailed": "Не вдалося завантажити ранковий текст."
     }
   },
   "schedule": {
