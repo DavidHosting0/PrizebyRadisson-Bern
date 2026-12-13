@@ -2235,11 +2235,57 @@
       "description": "Descripción",
       "more": "Ver más",
       "less": "Ver menos",
-      "aiLater": "La evaluación con IA llegará más adelante: impacto en la demanda, comparación con años anteriores y sugerencia de precio.",
       "openSource": "Abrir fuente",
       "series": "Serie · {count} fechas",
       "occupancy": "Ocupación en estos días",
       "occupancyHint": "A la derecha: cambio en las últimas 24 horas. Clic abre el día."
+    },
+    "ai": {
+      "short": "IA",
+      "title": "Evaluación con IA",
+      "visitors": "Visitantes (día de más afluencia)",
+      "hotelImpact": "Importancia para el hotel",
+      "audience": "Público",
+      "confidence": "Seguridad",
+      "impact": {
+        "none": "Ninguna",
+        "low": "Baja",
+        "medium": "Media",
+        "high": "Alta"
+      },
+      "audienceValue": {
+        "local": "Local",
+        "regional": "Regional",
+        "national": "Toda Suiza",
+        "international": "Internacional"
+      },
+      "confidenceValue": {
+        "low": "Insegura",
+        "medium": "Media",
+        "high": "Alta"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "El tamaño en el radar viene de esta estimación",
+      "notUsedForSize": "El tamaño en el radar viene de la fuente o de las reglas",
+      "estimatedAt": "estimado el {date}",
+      "none": "Todavía no hay evaluación con IA para este evento. Se evalúan los eventos hasta {days} días por delante, después de cada escaneo.",
+      "notConfigured": "La evaluación con IA aún no está configurada. Un administrador añade una clave de Claude en Admin → IA, en el módulo «Event-Radar».",
+      "sourceName": "Evaluación con IA (Claude)",
+      "schedule": "Después de cada escaneo, eventos hasta {days} días por delante",
+      "analyseNow": "Evaluar ahora",
+      "lastRun": "Última ejecución",
+      "analysedCount": "Evaluados",
+      "pending": "Pendientes",
+      "failed": "Fallidos",
+      "setupHint": "Todavía no hay clave de Claude. Sin clave todo sigue igual (tamaño según reglas).",
+      "setupLink": "Abrir Admin → IA",
+      "state": {
+        "off": "No configurada",
+        "running": "Evaluando…",
+        "error": "Error en la última ejecución",
+        "never": "Aún no se ha ejecutado",
+        "ok": "Lista"
+      }
     },
     "sources": {
       "active": "Activa",

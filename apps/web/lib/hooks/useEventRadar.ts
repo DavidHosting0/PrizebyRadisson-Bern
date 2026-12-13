@@ -25,7 +25,9 @@ export function useEventRadarSources(enabled = true) {
     queryKey: ['event-radar-sources'],
     queryFn: () => api<EventRadarSourcesResponse>('/event-radar/sources'),
     refetchInterval: (query) =>
-      query.state.data?.scanning || query.state.data?.occupancy?.running ? 4_000 : 60_000,
+      query.state.data?.scanning || query.state.data?.occupancy?.running || query.state.data?.ai?.running
+        ? 4_000
+        : 60_000,
     enabled,
   });
 }

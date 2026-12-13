@@ -2235,11 +2235,57 @@
       "description": "Descrição",
       "more": "Mostrar mais",
       "less": "Mostrar menos",
-      "aiLater": "A avaliação com IA chega mais tarde: impacto na procura, comparação com anos anteriores e sugestão de preço.",
       "openSource": "Abrir fonte",
       "series": "Série · {count} datas",
       "occupancy": "Ocupação nestes dias",
       "occupancyHint": "À direita: variação nas últimas 24 horas. Clique abre o dia."
+    },
+    "ai": {
+      "short": "IA",
+      "title": "Avaliação com IA",
+      "visitors": "Visitantes (dia mais movimentado)",
+      "hotelImpact": "Importância para o hotel",
+      "audience": "Público",
+      "confidence": "Certeza",
+      "impact": {
+        "none": "Nenhuma",
+        "low": "Baixa",
+        "medium": "Média",
+        "high": "Alta"
+      },
+      "audienceValue": {
+        "local": "Local",
+        "regional": "Regional",
+        "national": "Toda a Suíça",
+        "international": "Internacional"
+      },
+      "confidenceValue": {
+        "low": "Incerta",
+        "medium": "Média",
+        "high": "Alta"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "O tamanho no radar vem desta estimativa",
+      "notUsedForSize": "O tamanho no radar vem da fonte ou das regras",
+      "estimatedAt": "estimado em {date}",
+      "none": "Ainda não há avaliação com IA para este evento. São avaliados eventos até {days} dias à frente, depois de cada análise.",
+      "notConfigured": "A avaliação com IA ainda não está configurada. Um administrador adiciona uma chave Claude em Admin → IA, no módulo «Event-Radar».",
+      "sourceName": "Avaliação com IA (Claude)",
+      "schedule": "Depois de cada análise, eventos até {days} dias à frente",
+      "analyseNow": "Avaliar agora",
+      "lastRun": "Última execução",
+      "analysedCount": "Avaliados",
+      "pending": "Por avaliar",
+      "failed": "Falhados",
+      "setupHint": "Ainda não há chave Claude guardada. Sem chave tudo fica como antes (tamanho segundo regras).",
+      "setupLink": "Abrir Admin → IA",
+      "state": {
+        "off": "Não configurada",
+        "running": "A avaliar…",
+        "error": "Erro na última execução",
+        "never": "Ainda não executada",
+        "ok": "Pronta"
+      }
     },
     "sources": {
       "active": "Ativa",

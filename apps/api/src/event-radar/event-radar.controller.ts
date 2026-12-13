@@ -53,6 +53,15 @@ export class EventRadarController {
     return { started: true, scanning: true };
   }
 
+  /** Starts the AI estimate of new and changed events (in the background). */
+  @Post('admin/ai/analyse')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  analyse() {
+    if (this.radar.isAiRunning()) return { started: false, running: true };
+    return { started: this.radar.startAi(), running: true };
+  }
+
   /** Reads the occupancy forecast from EMMA now (in the background). */
   @Post('admin/occupancy/capture')
   @UseGuards(RolesGuard)

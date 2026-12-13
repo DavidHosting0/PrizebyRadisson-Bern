@@ -140,6 +140,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   const sourcesQuery = useEventRadarSources();
   const scanning = sourcesQuery.data?.scanning ?? false;
   const occupancyRunning = sourcesQuery.data?.occupancy?.running ?? false;
+  const aiRunning = sourcesQuery.data?.ai?.running ?? false;
 
   const occupancyMap = useMemo(() => {
     if (!occupancyQuery.data) return null;
@@ -155,6 +156,15 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
     wasCapturing.current = occupancyRunning;
   }, [occupancyRunning, queryClient]);
 
+  // New AI estimates change sizes and the detail panel: reload the events when a run ends.
+  const wasAnalysing = useRef(false);
+  useEffect(() => {
+    if (wasAnalysing.current && !aiRunning) {
+      void queryClient.invalidateQueries({ queryKey: ['event-radar-events'] });
+    }
+    wasAnalysing.current = aiRunning;
+  }, [aiRunning, queryClient]);
+
   const wasScanning = useRef(false);
   useEffect(() => {
     if (wasScanning.current && !scanning) {
@@ -169,6 +179,10 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
   });
   const captureMutation = useMutation({
     mutationFn: () => api('/event-radar/admin/occupancy/capture', { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-radar-sources'] }),
+  });
+  const analyseMutation = useMutation({
+    mutationFn: () => api('/event-radar/admin/ai/analyse', { method: 'POST', body: JSON.stringify({}) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-radar-sources'] }),
   });
   const toggleMutation = useMutation({
@@ -372,6 +386,9 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
         onToggle={(id, enabled) => toggleMutation.mutate({ id, enabled })}
         onCaptureOccupancy={() => captureMutation.mutate()}
         capturingOccupancy={captureMutation.isPending}
+        ai={sourcesQuery.data.ai}
+        onAnalyse={() => analyseMutation.mutate()}
+        startingAi={analyseMutation.isPending}
       />
     ) : (
       <p className="p-6 text-sm text-sidebar-muted">{t('loading')}</p>
@@ -420,6 +437,7 @@ export function EventRadarView({ onEnterMobile }: { onEnterMobile?: () => void }
       onSelectEvent={selectEvent}
       occupancy={occupancyMap}
       onSelectDay={selectDay}
+      aiStatus={sourcesQuery.data?.ai}
     />
   ) : selectedDay ? (
     <DayPanel dateKey={selectedDay} events={dayEvents} locale={locale} onClose={closeDetail} onSelectEvent={selectEvent} />

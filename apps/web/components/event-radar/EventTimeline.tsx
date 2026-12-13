@@ -16,7 +16,7 @@ import {
   toDateKey,
   type RangeMode,
 } from './event-radar-dates';
-import { formatEventRange } from './EventDetailPanel';
+import { AI_IMPACT_STYLE, formatAiVisitors, formatEventRange } from './EventDetailPanel';
 
 const LANE_H = 38;
 const BAR_H = 30;
@@ -477,9 +477,18 @@ export function EventTimeline({
           <p className="mt-2 text-xs text-slate-200">{formatEventRange(ev, locale)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <span className={clsx('rounded-full px-2 py-0.5 text-[11px] font-semibold', style.badge)}>{t(SIZE_KEY[ev.size])}</span>
-            {ev.expectedVisitors != null && (
+            {ev.expectedVisitors != null ? (
               <span className="text-[11px] text-slate-300">
                 {t('detail.visitorsValue', { count: nf.format(ev.expectedVisitors) })} {t('hover.visitors')}
+              </span>
+            ) : ev.ai ? (
+              <span className="text-[11px] text-slate-300">
+                {formatAiVisitors(ev.ai, nf)} {t('hover.visitors')} ({t('ai.short')})
+              </span>
+            ) : null}
+            {ev.ai && (ev.ai.hotelImpact === 'high' || ev.ai.hotelImpact === 'medium') && (
+              <span className={clsx('rounded-full px-2 py-0.5 text-[11px] font-medium', AI_IMPACT_STYLE[ev.ai.hotelImpact])}>
+                {t('ai.hotelShort', { impact: t(`ai.impact.${ev.ai.hotelImpact}`) })}
               </span>
             )}
             {ev.status !== 'CONFIRMED' && (

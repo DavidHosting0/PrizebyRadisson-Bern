@@ -459,3 +459,311 @@ test('Eventfrog: events with places and rubrics become radar events', () => {
     ],
   );
 });
+
+// ------------------------------------------------------------------ AI estimate
+
+import {
+  aiFingerprint,
+  aiSeriesKey,
+  aiSizeFor,
+  buildAiUserPrompt,
+  currentAnalysis,
+  EVENT_RADAR_AI_VERSION,
+  parseStoredAnalysis,
+  readAiAnswer,
+  sizeWithAi,
+  type AiEventInput,
+  type StoredAiAnalysis,
+} from './event-radar-ai';
+import { EventRadarAiService } from './event-radar-ai.service';
+import { AiError } from '../ai/claude.service';
+
+const aiRow = {
+  title: 'Weihnachtsmarkt auf dem Waisenhausplatz',
+  description: 'Rund 50 Stände mit Kunsthandwerk.',
+  venue: 'Waisenhausplatz',
+  city: 'BERN',
+  startsAt: new Date('2026-11-26T23:00:00Z'),
+  endsAt: new Date('2026-12-24T22:59:59Z'),
+  category: 'FESTIVAL',
+  status: 'CONFIRMED',
+};
+
+function estimate(over: Partial<StoredAiAnalysis> = {}): StoredAiAnalysis {
+  return {
+    v: EVENT_RADAR_AI_VERSION,
+    fingerprint: aiFingerprint(aiRow),
+    visitorsLow: 3000,
+    visitorsHigh: 8000,
+    confidence: 'medium',
+    audience: 'regional',
+    hotelImpact: 'medium',
+    reason: 'Bekannter Markt in der Altstadt.',
+    model: 'claude-haiku-5-5',
+    analysedAt: '2026-12-13T20:00:00.000Z',
+    ...over,
+  };
+}
+
+test('AI fingerprint changes with the event, so a changed event is assessed again', () => {
+  const same = aiFingerprint({ ...aiRow });
+  assert.equal(aiFingerprint(aiRow), same);
+  assert.notEqual(aiFingerprint({ ...aiRow, title: 'Weihnachtsmarkt Münsterplatz' }), same);
+  assert.notEqual(aiFingerprint({ ...aiRow, startsAt: new Date('2026-11-27T23:00:00Z') }), same);
+  assert.notEqual(aiFingerprint({ ...aiRow, description: null }), same);
+  assert.notEqual(aiFingerprint({ ...aiRow, status: 'CANCELLED' }), same);
+
+  assert.deepEqual(currentAnalysis({ ...aiRow, aiAnalysis: estimate() }), estimate());
+  assert.equal(currentAnalysis({ ...aiRow, title: 'Anders', aiAnalysis: estimate() }), null);
+  assert.equal(currentAnalysis({ ...aiRow, aiAnalysis: null }), null);
+});
+
+test('stored AI estimates are checked before use', () => {
+  assert.deepEqual(parseStoredAnalysis(estimate()), estimate());
+  assert.equal(parseStoredAnalysis({ ...estimate(), hotelImpact: 'huge' }), null);
+  assert.equal(parseStoredAnalysis({ ...estimate(), visitorsLow: 'viele' }), null);
+  assert.equal(parseStoredAnalysis([estimate()]), null);
+  assert.equal(parseStoredAnalysis('x'), null);
+});
+
+test('AI size: the middle of the range, capped at the venue, never over a source number', () => {
+  const base = { category: 'FESTIVAL' as const, expectedVisitors: null, venueCapacity: null };
+  assert.equal(aiSizeFor(estimate(), base), 'L'); // middle 5 500
+  assert.equal(aiSizeFor(estimate({ visitorsLow: 20000, visitorsHigh: 40000 }), base), 'XL');
+  assert.equal(aiSizeFor(estimate({ visitorsLow: 50, visitorsHigh: 150 }), base), 'S');
+  assert.equal(aiSizeFor(estimate({ visitorsLow: 20000, visitorsHigh: 40000 }), { ...base, venueCapacity: 1200 }), 'M');
+  assert.equal(aiSizeFor(estimate({ confidence: 'low' }), base), null);
+  assert.equal(aiSizeFor(estimate(), { ...base, expectedVisitors: 900 }), null);
+  assert.equal(aiSizeFor(estimate(), { ...base, category: 'POLITICS' }), null);
+  assert.equal(aiSizeFor(null, base), null);
+});
+
+test('AI size replaces the rule size, but only raises hand-chosen sizes', () => {
+  assert.equal(sizeWithAi('L', 'S', false), 'S');
+  assert.equal(sizeWithAi('S', 'XL', false), 'XL');
+  assert.equal(sizeWithAi('M', null, false), 'M');
+  assert.equal(sizeWithAi('XL', 'M', true), 'XL');
+  assert.equal(sizeWithAi('M', 'L', true), 'L');
+  assert.equal(sizeWithAi('INFO', 'XL', false), 'INFO');
+});
+
+test('series key groups the dates of one show, not different places', () => {
+  const show = { title: 'Das Phantom der Oper', venue: 'Theater National', city: 'BERN', allDay: false };
+  const a = aiSeriesKey({ ...show, startsAt: new Date('2027-01-10T18:30:00Z'), endsAt: new Date('2027-01-10T21:30:00Z') });
+  const b = aiSeriesKey({ ...show, startsAt: new Date('2027-01-17T18:30:00Z'), endsAt: new Date('2027-01-17T21:30:00Z') });
+  const c = aiSeriesKey({ ...show, venue: 'Kursaal', startsAt: new Date('2027-01-17T18:30:00Z'), endsAt: new Date('2027-01-17T21:30:00Z') });
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+});
+
+function aiInput(over: Partial<AiEventInput> = {}): AiEventInput {
+  return {
+    id: 'e1',
+    title: 'BSC Young Boys – FC Basel',
+    description: null,
+    venue: 'Stadion Wankdorf',
+    city: 'BERN',
+    startsAt: new Date('2027-02-14T15:30:00Z'),
+    endsAt: new Date('2027-02-14T17:30:00Z'),
+    allDay: false,
+    category: 'SPORT',
+    status: 'CONFIRMED',
+    expectedVisitors: null,
+    venueCapacity: 32000,
+    distanceKm: 1.4,
+    sources: ['YB Heimspiele'],
+    dates: 1,
+    lastStartsAt: null,
+    ...over,
+  };
+}
+
+test('AI prompt lists every event with date, place, capacity and a short description', () => {
+  const longText = 'Sehr lange Beschreibung. '.repeat(60);
+  const prompt = buildAiUserPrompt(
+    [
+      aiInput(),
+      aiInput({
+        id: 'e2',
+        title: 'Jazz im Keller',
+        venue: null,
+        venueCapacity: null,
+        distanceKm: null,
+        category: 'CONCERT',
+        status: 'SOLD_OUT',
+        description: longText,
+        dates: 4,
+        lastStartsAt: new Date('2027-03-07T19:00:00Z'),
+      }),
+    ],
+    new Date('2026-12-13T12:00:00Z'),
+  );
+  const lines = prompt.split('\n').filter((l) => l.startsWith('{'));
+  assert.equal(lines.length, 2);
+  const first = JSON.parse(lines[0]);
+  assert.equal(first.id, 'e1');
+  assert.equal(first.kapazitaetOrt, 32000);
+  assert.equal(first.ort, 'Stadion Wankdorf');
+  assert.match(first.wann, /14\.02\.2027, 16:30 bis 18:30/);
+  const second = JSON.parse(lines[1]);
+  assert.equal(second.status, 'ausverkauft');
+  assert.match(second.serie, /^4 Termine bis /);
+  assert.ok(second.beschreibung.length <= 602);
+  assert.equal(second.ort, undefined);
+  assert.ok(!prompt.includes('undefined') && !prompt.includes('null'));
+  assert.match(prompt, /^Heute ist /);
+});
+
+test('AI answers are checked: unknown ids, bad values and doubles are dropped', () => {
+  const answers = readAiAnswer(
+    {
+      events: [
+        { id: 'e1', visitorsLow: 30000, visitorsHigh: 25000, confidence: 'high', audience: 'national', hotelImpact: 'high', reason: '  Ausverkauftes   Spitzenspiel. ' },
+        { id: 'e1', visitorsLow: 1, visitorsHigh: 2, confidence: 'low', audience: 'local', hotelImpact: 'none', reason: 'doppelt' },
+        { id: 'e2', visitorsLow: -5, visitorsHigh: 9e9, confidence: 'medium', audience: 'local', hotelImpact: 'low', reason: 'x' },
+        { id: 'e3', visitorsLow: 10, visitorsHigh: 20, confidence: 'sure', audience: 'local', hotelImpact: 'low', reason: 'x' },
+        { id: 'e9', visitorsLow: 10, visitorsHigh: 20, confidence: 'low', audience: 'local', hotelImpact: 'low', reason: 'x' },
+        'kaputt',
+      ],
+    },
+    new Set(['e1', 'e2', 'e3']),
+  );
+  assert.deepEqual([...answers.keys()], ['e1', 'e2']);
+  assert.deepEqual(answers.get('e1'), {
+    visitorsLow: 25000,
+    visitorsHigh: 30000,
+    confidence: 'high',
+    audience: 'national',
+    hotelImpact: 'high',
+    reason: 'Ausverkauftes Spitzenspiel.',
+  });
+  assert.equal(answers.get('e2')!.visitorsLow, 0);
+  assert.equal(answers.get('e2')!.visitorsHigh, 2_000_000);
+  assert.equal(readAiAnswer(null, new Set(['e1'])).size, 0);
+  assert.equal(readAiAnswer({ events: 'nein' }, new Set(['e1'])).size, 0);
+});
+
+type FakeRow = Record<string, unknown> & { id: string; sourceId: string; size: string; aiAnalysis: unknown };
+
+function fakeRow(over: Partial<FakeRow> & { id: string; sourceId: string; title: string; startsAt: Date }): FakeRow {
+  return {
+    externalId: over.id,
+    description: null,
+    venue: null,
+    city: 'BERN',
+    latitude: null,
+    longitude: null,
+    endsAt: new Date(over.startsAt.getTime() + 3 * 3_600_000),
+    allDay: false,
+    category: 'CONCERT',
+    size: 'S',
+    expectedVisitors: null,
+    status: 'CONFIRMED',
+    url: null,
+    aiAnalysis: null,
+    firstSeenAt: new Date(),
+    lastSeenAt: new Date(),
+    source: { id: over.sourceId, name: over.sourceId },
+    ...over,
+  };
+}
+
+function aiServiceWith(rows: FakeRow[], answer: (user: string) => unknown) {
+  const updates: Array<{ id: string; size: string; analysis: StoredAiAnalysis }> = [];
+  const calls: string[] = [];
+  const prisma = {
+    eventRadarSource: { findMany: async () => [...new Set(rows.map((r) => r.sourceId))].map((id) => ({ id })) },
+    eventRadarEvent: {
+      findMany: async () => rows,
+      count: async () => updates.length,
+      updateMany: async ({ where, data }: { where: { id: string }; data: { size: string; aiAnalysis: StoredAiAnalysis } }) => {
+        updates.push({ id: where.id, size: data.size, analysis: data.aiAnalysis });
+        return { count: 1 };
+      },
+    },
+  };
+  const claude = {
+    isConfigured: async () => true,
+    json: async (_module: string, opts: { user: string }) => {
+      calls.push(opts.user);
+      const data = answer(opts.user);
+      if (data instanceof Error) throw data;
+      return { data, model: 'claude-haiku-5-5' };
+    },
+  };
+  const service = new EventRadarAiService(prisma as never, claude as never);
+  return { service, updates, calls };
+}
+
+/** Answers every event in the prompt with the given values. */
+function answerAll(values: Record<string, unknown>) {
+  return (user: string) => ({
+    events: user
+      .split('\n')
+      .filter((l) => l.startsWith('{'))
+      .map((l) => ({ id: JSON.parse(l).id, ...values })),
+  });
+}
+
+test('AI run: one request item per event and series, answer stored on every date with the size', async () => {
+  const day = (d: number) => new Date(Date.UTC(2027, 0, d, 19, 0));
+  const show = { title: 'Musical Cats', venue: 'Theater National' };
+  const rows = [
+    // Same concert from two sources: only the row of the stronger source (lower priority number) is assessed.
+    fakeRow({ id: 'a1', sourceId: 'guidle-bern', title: 'Konzert Patent Ochsner', startsAt: day(5) }),
+    fakeRow({ id: 'a2', sourceId: 'kursaal-bern', title: 'Konzert Patent Ochsner', startsAt: day(5) }),
+    // Three dates of one show: one item, three stored rows.
+    fakeRow({ id: 's1', sourceId: 'guidle-bern', ...show, startsAt: day(10) }),
+    fakeRow({ id: 's2', sourceId: 'guidle-bern', ...show, startsAt: day(11) }),
+    fakeRow({ id: 's3', sourceId: 'guidle-bern', ...show, startsAt: day(12) }),
+  ];
+  const { service, updates, calls } = aiServiceWith(
+    rows,
+    answerAll({ visitorsLow: 1000, visitorsHigh: 1600, confidence: 'high', audience: 'regional', hotelImpact: 'low', reason: 'Mittlerer Saal.' }),
+  );
+  const run = await service.run('manual');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].split('\n').filter((l) => l.startsWith('{')).length, 2);
+  assert.match(calls[0], /3 Termine bis/);
+  assert.deepEqual(updates.map((u) => u.id).sort(), ['a2', 's1', 's2', 's3']);
+  assert.ok(updates.every((u) => u.size === 'M'));
+  assert.equal(updates.find((u) => u.id === 's2')!.analysis.fingerprint, aiFingerprint(rows[3] as never));
+  assert.equal(run!.analysed, 4);
+  assert.equal(run!.failed, 0);
+  assert.equal(run!.pending, 0);
+});
+
+test('AI run: a new date of an assessed series is copied without asking Claude', async () => {
+  const show = { title: 'Musical Cats', venue: 'Theater National' };
+  const known = fakeRow({ id: 's1', sourceId: 'guidle-bern', ...show, startsAt: new Date(Date.UTC(2027, 0, 10, 19)) });
+  known.aiAnalysis = { ...estimate({ visitorsLow: 900, visitorsHigh: 1100 }), fingerprint: aiFingerprint(known as never) };
+  const added = fakeRow({ id: 's2', sourceId: 'guidle-bern', ...show, startsAt: new Date(Date.UTC(2027, 0, 11, 19)) });
+  const { service, updates, calls } = aiServiceWith([known, added], () => {
+    throw new Error('must not be called');
+  });
+  const run = await service.run('scan');
+  assert.equal(calls.length, 0);
+  assert.deepEqual(updates.map((u) => u.id), ['s2']);
+  assert.equal(updates[0].analysis.visitorsLow, 900);
+  assert.equal(run!.analysed, 1);
+});
+
+test('AI run: a rejected key stops the run and is reported', async () => {
+  const rows = Array.from({ length: 45 }, (_, i) =>
+    fakeRow({ id: `r${i}`, sourceId: 'guidle-bern', title: `Konzert Nummer ${i}`, startsAt: new Date(Date.UTC(2027, 0, 1 + i, 19)) }),
+  );
+  const { service, updates, calls } = aiServiceWith(rows, () => new AiError('auth', 'Der Claude-Key wurde abgelehnt.'));
+  const run = await service.run('scan');
+  assert.equal(calls.length, 1);
+  assert.equal(updates.length, 0);
+  assert.equal(run!.failed, 20);
+  assert.equal(run!.pending, 25);
+  assert.equal(run!.error, 'Der Claude-Key wurde abgelehnt.');
+});
+
+test('AI run does nothing without a key', async () => {
+  const { service, calls } = aiServiceWith([fakeRow({ id: 'x', sourceId: 'guidle-bern', title: 'Konzert', startsAt: new Date(Date.UTC(2027, 0, 1, 19)) })], () => ({ events: [] }));
+  (service as unknown as { claude: { isConfigured: () => Promise<boolean> } }).claude.isConfigured = async () => false;
+  assert.equal(await service.run('scan'), null);
+  assert.equal(calls.length, 0);
+});

@@ -3,7 +3,14 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import type { EventRadarEventDto, OccupancyDayDto } from '@housekeeping/shared';
+import {
+  AI_MODELS,
+  type EventRadarAiDto,
+  type EventRadarAiImpact,
+  type EventRadarAiStatusDto,
+  type EventRadarEventDto,
+  type OccupancyDayDto,
+} from '@housekeeping/shared';
 import {
   CategoryIcon,
   CITY_KEY,
@@ -27,6 +34,76 @@ export function formatEventRange(ev: EventRadarEventDto, locale: string): string
   return `${day.format(start)}, ${time.format(start)} – ${day.format(end)}`;
 }
 
+/** Badge colour for the AI's "meaning for the hotel". */
+export const AI_IMPACT_STYLE: Record<EventRadarAiImpact, string> = {
+  high: 'bg-rose-500/20 text-rose-200',
+  medium: 'bg-amber-500/20 text-amber-200',
+  low: 'bg-sky-500/15 text-sky-200',
+  none: 'bg-white/10 text-slate-300',
+};
+
+/** "ca. 3 000–5 000" (or one number when the range is a single value). */
+export function formatAiVisitors(ai: Pick<EventRadarAiDto, 'visitorsLow' | 'visitorsHigh'>, nf: Intl.NumberFormat): string {
+  return ai.visitorsLow === ai.visitorsHigh
+    ? `ca. ${nf.format(ai.visitorsLow)}`
+    : `ca. ${nf.format(ai.visitorsLow)}–${nf.format(ai.visitorsHigh)}`;
+}
+
+function modelLabel(id: string): string {
+  return Object.values(AI_MODELS).find((m) => m.id === id)?.label ?? id;
+}
+
+function AiCard({
+  event,
+  status,
+  locale,
+}: {
+  event: EventRadarEventDto;
+  status?: EventRadarAiStatusDto;
+  locale: string;
+}) {
+  const t = useTranslations('eventRadar');
+  const ai = event.ai;
+  if (!ai) {
+    return (
+      <div className="flex gap-3 rounded-card border border-dashed border-sidebar-border p-3 text-sm text-sidebar-muted">
+        <IconSparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
+        <p>
+          {status && !status.configured
+            ? t('ai.notConfigured')
+            : t('ai.none', { days: status?.horizonDays ?? 180 })}
+        </p>
+      </div>
+    );
+  }
+  const nf = new Intl.NumberFormat(locale);
+  const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  return (
+    <div className="rounded-card border border-violet-400/30 bg-violet-500/[0.07] p-3">
+      <div className="flex items-center gap-2">
+        <IconSparkles className="h-4 w-4 shrink-0 text-violet-300" />
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-200">{t('ai.title')}</p>
+        <span className="ml-auto truncate text-[11px] text-sidebar-muted">{modelLabel(ai.model)}</span>
+      </div>
+      <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-3">
+        <Fact label={t('ai.visitors')}>{formatAiVisitors(ai, nf)}</Fact>
+        <Fact label={t('ai.hotelImpact')}>
+          <span className={clsx('inline-block rounded-full px-2 py-0.5 text-xs font-semibold', AI_IMPACT_STYLE[ai.hotelImpact])}>
+            {t(`ai.impact.${ai.hotelImpact}`)}
+          </span>
+        </Fact>
+        <Fact label={t('ai.audience')}>{t(`ai.audienceValue.${ai.audience}`)}</Fact>
+        <Fact label={t('ai.confidence')}>{t(`ai.confidenceValue.${ai.confidence}`)}</Fact>
+      </dl>
+      {ai.reason && <p className="mt-2.5 text-sm leading-relaxed text-slate-200">{ai.reason}</p>}
+      <p className="mt-2 text-[11px] leading-snug text-sidebar-muted">
+        {ai.usedForSize ? t('ai.usedForSize') : t('ai.notUsedForSize')} ·{' '}
+        {t('ai.estimatedAt', { date: dateFmt.format(new Date(ai.analysedAt)) })}
+      </p>
+    </div>
+  );
+}
+
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
@@ -44,6 +121,7 @@ export function EventDetailPanel({
   onSelectEvent,
   occupancy,
   onSelectDay,
+  aiStatus,
 }: {
   event: EventRadarEventDto;
   locale: string;
@@ -53,6 +131,8 @@ export function EventDetailPanel({
   onSelectEvent?: (id: string) => void;
   occupancy?: Map<string, OccupancyDayDto> | null;
   onSelectDay?: (dateKey: string) => void;
+  /** AI assessment status (key stored or not), for the hint when an event has no estimate. */
+  aiStatus?: EventRadarAiStatusDto;
 }) {
   const t = useTranslations('eventRadar');
   const [expanded, setExpanded] = useState(false);
@@ -129,9 +209,11 @@ export function EventDetailPanel({
           <Fact label={t('detail.visitors')}>
             {event.expectedVisitors != null
               ? t('detail.visitorsValue', { count: nf.format(event.expectedVisitors) })
-              : event.venueCapacity != null
-                ? t('detail.capacityValue', { count: nf.format(event.venueCapacity) })
-                : t('detail.unknown')}
+              : event.ai
+                ? `${formatAiVisitors(event.ai, nf)} (${t('ai.short')})`
+                : event.venueCapacity != null
+                  ? t('detail.capacityValue', { count: nf.format(event.venueCapacity) })
+                  : t('detail.unknown')}
           </Fact>
           <Fact label={t('detail.distance')}>
             {event.distanceKm != null ? t('detail.km', { km: nf.format(event.distanceKm) }) : t('detail.unknown')}
@@ -141,6 +223,8 @@ export function EventDetailPanel({
           <Fact label={t('detail.firstSeen')}>{dateFmt.format(new Date(event.firstSeenAt))}</Fact>
           <Fact label={t('detail.lastSeen')}>{dateFmt.format(new Date(event.lastSeenAt))}</Fact>
         </dl>
+
+        {event.size !== 'INFO' && <AiCard event={event} status={aiStatus} locale={locale} />}
 
         {series && series.length > 1 && (
           <div>
@@ -247,10 +331,6 @@ export function EventDetailPanel({
           </div>
         )}
 
-        <div className="flex gap-3 rounded-card border border-dashed border-sidebar-border p-3 text-sm text-sidebar-muted">
-          <IconSparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
-          <p>{t('detail.aiLater')}</p>
-        </div>
       </div>
 
       {event.url && (

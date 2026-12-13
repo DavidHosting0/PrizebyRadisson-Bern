@@ -2272,11 +2272,57 @@
       "description": "Beschreibung",
       "more": "Mehr anzeigen",
       "less": "Weniger anzeigen",
-      "aiLater": "KI-Einschätzung folgt später: Einfluss auf die Nachfrage, Vergleich mit Vorjahren und Preis-Hinweis.",
       "openSource": "Zur Quelle",
       "series": "Serie · {count} Termine",
       "occupancy": "Belegung an diesen Tagen",
       "occupancyHint": "Rechts: Veränderung der letzten 24 Stunden. Klick öffnet den Tag."
+    },
+    "ai": {
+      "short": "KI",
+      "title": "KI-Einschätzung",
+      "visitors": "Besucher (stärkster Tag)",
+      "hotelImpact": "Bedeutung fürs Hotel",
+      "audience": "Publikum",
+      "confidence": "Sicherheit",
+      "impact": {
+        "none": "Keine",
+        "low": "Gering",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "audienceValue": {
+        "local": "Lokal",
+        "regional": "Regional",
+        "national": "Ganze Schweiz",
+        "international": "International"
+      },
+      "confidenceValue": {
+        "low": "Unsicher",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "Die Größe im Radar kommt aus dieser Schätzung",
+      "notUsedForSize": "Die Größe im Radar kommt aus der Quelle oder den Regeln",
+      "estimatedAt": "geschätzt am {date}",
+      "none": "Für dieses Event gibt es noch keine KI-Einschätzung. Eingeschätzt werden Events bis {days} Tage voraus, jeweils nach dem Scan.",
+      "notConfigured": "Die KI-Einschätzung ist noch nicht eingerichtet. Dafür hinterlegt ein Admin einen Claude-Key unter Admin → KI beim Modul «Event-Radar».",
+      "sourceName": "KI-Einschätzung (Claude)",
+      "schedule": "Nach jedem Scan, Events bis {days} Tage voraus",
+      "analyseNow": "Jetzt einschätzen",
+      "lastRun": "Letzter Lauf",
+      "analysedCount": "Eingeschätzt",
+      "pending": "Noch offen",
+      "failed": "Fehlgeschlagen",
+      "setupHint": "Noch kein Claude-Key hinterlegt. Ohne Key bleibt alles wie bisher (Größe nach Regeln).",
+      "setupLink": "Admin → KI öffnen",
+      "state": {
+        "off": "Nicht eingerichtet",
+        "running": "Schätzt gerade…",
+        "error": "Fehler beim letzten Lauf",
+        "never": "Noch nicht gelaufen",
+        "ok": "Bereit"
+      }
     },
     "sources": {
       "active": "Aktiv",

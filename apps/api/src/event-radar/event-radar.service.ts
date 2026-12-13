@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import type { EventRadarEvent, EventRadarSource } from '@prisma/client';
+import { Prisma, type EventRadarEvent, type EventRadarSource } from '@prisma/client';
 import type {
+  EventRadarAiDto,
   EventRadarEventDto,
   EventRadarEventsResponse,
   EventRadarSourceDto,
@@ -9,10 +10,12 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { classifyEventSize } from './classify';
 import { mergeDuplicates } from './dedupe';
+import { aiFingerprint, aiSizeFor, currentAnalysis, parseStoredAnalysis, sizeWithAi } from './event-radar-ai';
+import { EventRadarAiService } from './event-radar-ai.service';
 import { zurichDayEnd, zurichDayStart } from './event-radar-time';
 import type { RadarSourceAdapter, RawRadarEvent } from './event-radar.types';
 import { RADAR_SOURCES } from './sources';
-import { CITY_CENTERS, distanceKm, HOTEL_LOCATION, matchVenue } from './venues';
+import { CITY_CENTERS, distanceKm, HOTEL_LOCATION, matchVenue, type KnownVenue } from './venues';
 
 const DAY_MS = 86_400_000;
 /** Events further ahead than this are not stored. */
@@ -30,7 +33,10 @@ export class EventRadarService {
   private scanning = false;
   private readonly adapters = new Map<string, RadarSourceAdapter>(RADAR_SOURCES.map((s) => [s.id, s]));
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ai: EventRadarAiService,
+  ) {}
 
   isScanning() {
     return this.scanning;
@@ -87,6 +93,8 @@ export class EventRadarService {
         .map(([id, r]) => `${id}=${typeof r === 'number' ? r : 'Fehler'}`)
         .join(', ');
       this.log.log(`Event-Radar scan done: ${summary}`);
+      // New and changed events get their AI estimate in the background (only with a key on /a/ai).
+      this.ai.start('scan');
     } finally {
       this.scanning = false;
     }
@@ -100,13 +108,22 @@ export class EventRadarService {
     const maxStart = new Date(runStart.getTime() + HORIZON_DAYS * DAY_MS);
     const seen = new Set<string>();
     let stored = 0;
+    // Stored AI estimates, so an unchanged event keeps its AI size.
+    const estimates = new Map(
+      (
+        await this.prisma.eventRadarEvent.findMany({
+          where: { sourceId: adapter.id, aiAnalysis: { not: Prisma.DbNull } },
+          select: { externalId: true, aiAnalysis: true },
+        })
+      ).map((r) => [r.externalId, r.aiAnalysis]),
+    );
 
     for (const ev of raw) {
       if (!ev.title?.trim() || Number.isNaN(ev.startsAt.getTime()) || Number.isNaN(ev.endsAt.getTime())) continue;
       if (ev.endsAt < minEnd || ev.startsAt > maxStart) continue;
       if (seen.has(ev.externalId)) continue;
       seen.add(ev.externalId);
-      await this.upsertEvent(adapter.id, ev, runStart);
+      await this.upsertEvent(adapter.id, ev, runStart, estimates.get(ev.externalId));
       stored += 1;
     }
 
@@ -121,12 +138,12 @@ export class EventRadarService {
     return stored;
   }
 
-  private async upsertEvent(sourceId: string, ev: RawRadarEvent, seenAt: Date) {
+  private async upsertEvent(sourceId: string, ev: RawRadarEvent, seenAt: Date, storedEstimate?: unknown) {
     const venue = matchVenue(ev.venue, ev.title);
     const center = CITY_CENTERS[ev.city];
     const latitude = ev.latitude ?? venue?.latitude ?? null;
     const longitude = ev.longitude ?? venue?.longitude ?? null;
-    const size = classifyEventSize({
+    const ruleSize = classifyEventSize({
       category: ev.category,
       expectedVisitors: ev.expectedVisitors,
       sizeHint: ev.sizeHint,
@@ -145,12 +162,22 @@ export class EventRadarService {
       endsAt: ev.endsAt,
       allDay: ev.allDay,
       category: ev.category,
-      size,
+      size: ruleSize,
       expectedVisitors: ev.expectedVisitors ?? null,
       status: ev.status ?? 'CONFIRMED',
       url: ev.url ?? null,
       lastSeenAt: seenAt,
     };
+    // The AI estimate counts only while the event is listed as it was when assessed.
+    const estimate = parseStoredAnalysis(storedEstimate);
+    if (estimate && estimate.fingerprint === aiFingerprint(data)) {
+      const aiSize = aiSizeFor(estimate, {
+        category: data.category,
+        expectedVisitors: data.expectedVisitors,
+        venueCapacity: venue?.capacity ?? null,
+      });
+      data.size = sizeWithAi(ruleSize, aiSize, this.ai.isCuratedSource(sourceId));
+    }
     await this.prisma.eventRadarEvent.upsert({
       where: { sourceId_externalId: { sourceId, externalId: ev.externalId } },
       create: { sourceId, externalId: ev.externalId, ...data },
@@ -215,6 +242,28 @@ export class EventRadarService {
       firstSeenAt: firstSeen.toISOString(),
       lastSeenAt: main.lastSeenAt.toISOString(),
       sources,
+      ai: this.aiDto(main, venue),
+    };
+  }
+
+  private aiDto(row: EventWithSource, venue: KnownVenue | null): EventRadarAiDto | null {
+    const analysis = currentAnalysis(row);
+    if (!analysis) return null;
+    const aiSize = aiSizeFor(analysis, {
+      category: row.category,
+      expectedVisitors: row.expectedVisitors,
+      venueCapacity: venue?.capacity ?? null,
+    });
+    return {
+      visitorsLow: analysis.visitorsLow,
+      visitorsHigh: analysis.visitorsHigh,
+      confidence: analysis.confidence,
+      audience: analysis.audience,
+      hotelImpact: analysis.hotelImpact,
+      reason: analysis.reason,
+      usedForSize: aiSize !== null && aiSize === row.size,
+      model: analysis.model,
+      analysedAt: analysis.analysedAt,
     };
   }
 
@@ -246,7 +295,16 @@ export class EventRadarService {
         upcomingCount: countBySource.get(adapter.id) ?? 0,
       };
     });
-    return { sources, scanning: this.scanning };
+    return { sources, scanning: this.scanning, ai: await this.ai.status() };
+  }
+
+  isAiRunning() {
+    return this.ai.isRunning();
+  }
+
+  /** Starts the AI estimate now (in the background); false when it is already running. */
+  startAi() {
+    return this.ai.start('manual');
   }
 
   async setSourceEnabled(id: string, enabled: boolean) {
