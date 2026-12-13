@@ -1,6 +1,8 @@
 import type { RadarSourceAdapter } from '../event-radar.types';
 import { bernexpoSource } from './bernexpo';
 import { bernBigEventsSource, topEventsSource } from './city-lists';
+import { eventfrogSource } from './eventfrog';
+import { guidleSources } from './guidle';
 import { bernSchoolHolidaysSource, fribourgSchoolHolidaysSource, publicHolidaysSource } from './holidays';
 import { parliamentSource } from './parliament';
 import { gotteronSource, scbSource, ybSource } from './sports';
@@ -17,6 +19,9 @@ export const RADAR_SOURCES: RadarSourceAdapter[] = [
   kkThunSource,
   topEventsSource,
   gotteronSource,
+  // Event databases for the many smaller events; the sources above win on duplicates.
+  ...guidleSources,
+  eventfrogSource,
   publicHolidaysSource,
   bernSchoolHolidaysSource,
   fribourgSchoolHolidaysSource,

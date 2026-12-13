@@ -308,7 +308,11 @@ export function EventTimeline({
   const dayKeys = useMemo(() => dayDates.map(toDateKey), [dayDates]);
   const maxLanes = MAX_LANES[mode];
 
-  /** Row per event, worked out over all loaded events so bars keep their row while panning. */
+  /**
+   * Row per event, worked out over all loaded events so bars keep their row while panning.
+   * Holidays first, then bigger events, so a long small market never pushes a big event
+   * into the "+N" row.
+   */
   const laneOf = useMemo(() => {
     const items = events.map((ev) => ({
       ev,
@@ -318,8 +322,8 @@ export function EventTimeline({
     items.sort(
       (a, b) =>
         (a.ev.size === 'INFO' ? 0 : 1) - (b.ev.size === 'INFO' ? 0 : 1) ||
-        b.e - b.s - (a.e - a.s) ||
         EVENT_RADAR_SIZE_WEIGHT[b.ev.size] - EVENT_RADAR_SIZE_WEIGHT[a.ev.size] ||
+        b.e - b.s - (a.e - a.s) ||
         a.s - b.s,
     );
     const lanes: Array<Array<[number, number]>> = [];

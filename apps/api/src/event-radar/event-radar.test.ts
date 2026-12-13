@@ -12,6 +12,10 @@ import { parseBernexpoCards } from './sources/bernexpo';
 import { gotteronArenaEvents, scbHomeGames, ybHomeGames } from './sources/sports';
 import { parseBernBigEvents, parseTopEvents } from './sources/city-lists';
 import { fribourgCalendarLinks } from './sources/holidays';
+import { GUIDLE_REGIONS, guidleCategory, guidleEvents, guidleOccurrences, guidleTagIds } from './sources/guidle';
+import { eventfrogToRadar, type EventfrogLocation, type EventfrogRubric } from './sources/eventfrog';
+import { nearestRadarCity } from './venues';
+import { stableId } from './parsers/http';
 
 test('Zurich wall-clock time converts with summer and winter offsets', () => {
   assert.equal(zurichLocalToDate(2026, 12, 12, 20, 0).toISOString(), '2026-12-12T19:00:00.000Z');
@@ -120,7 +124,7 @@ test('mergeDuplicates keeps the higher-priority source and collects the others',
     { ...base, id: '2', sourceId: 'yb', title: 'BSC Young Boys - FC Basel', city: 'BERN', startsAt: new Date('2026-12-13T15:30:00Z'), source: { id: 'yb', name: 'YB' } },
     { ...base, id: '3', sourceId: 'yb', title: 'BSC Young Boys - FC Basel', city: 'THUN', startsAt: new Date('2026-12-13T15:30:00Z'), source: { id: 'yb', name: 'YB' } },
   ];
-  const groups = mergeDuplicates(rows as never, (id) => (id === 'yb' ? 1 : 5));
+  const groups = mergeDuplicates(rows, (id) => (id === 'yb' ? 1 : 5));
   assert.equal(groups.length, 2);
   const bern = groups.find((g) => g.main.city === 'BERN')!;
   assert.equal(bern.main.sourceId, 'yb');
@@ -140,7 +144,7 @@ test('mergeDuplicates also merges short equal titles but not word fragments', ()
     { ...base, id: 'b', sourceId: 'bern-big-events', title: 'BEA', city: 'BERN' as const, startsAt: day, source: { id: 'bern-big-events', name: 'Stadt Bern' } },
     { ...base, id: 'c', sourceId: 'kursaal-bern', title: 'Beatles Night', city: 'BERN' as const, startsAt: day, source: { id: 'kursaal-bern', name: 'Kursaal' } },
   ];
-  const groups = mergeDuplicates(rows as never, (id) => ({ bernexpo: 2, 'bern-big-events': 5, 'kursaal-bern': 4 })[id] ?? 9);
+  const groups = mergeDuplicates(rows, (id) => ({ bernexpo: 2, 'bern-big-events': 5, 'kursaal-bern': 4 })[id] ?? 9);
   assert.deepEqual(groups.map((g) => [g.main.id, g.others.map((o) => o.id)]), [['a', ['b']], ['c', []]]);
 });
 
@@ -245,4 +249,213 @@ test('Fribourg school calendar links pick the majority calendar ICS files', () =
     <a href="/document/508696">ics - Calendrier majoritaire 2026/27 (ICS, 426k)</a>
     <a href="/document/508646">ics - Calendrier Morat/Murten 2026/27 (ICS)</a>`;
   assert.deepEqual(fribourgCalendarLinks(html), ['https://www.fr.ch/document/508696']);
+});
+
+test('guidle: wanted categories are picked from the category tree', () => {
+  const tree = {
+    uniqueId: 0,
+    label: 'Alle',
+    childNodes: [
+      { uniqueId: 1, label: 'Musik', childNodes: [{ uniqueId: 11, label: 'Pop' }] },
+      {
+        uniqueId: 2,
+        label: 'Klassisch',
+        childNodes: [
+          { uniqueId: 21, label: 'Kunst' },
+          { uniqueId: 22, label: 'Musik' },
+          { uniqueId: 23, label: 'Theater' },
+        ],
+      },
+      { uniqueId: 3, label: 'Kinder', childNodes: [{ uniqueId: 31, label: 'Musik' }] },
+      { uniqueId: 4, label: 'Sport', childNodes: [{ uniqueId: 41, label: 'Fitness' }, { uniqueId: 42, label: 'Ballsport' }] },
+      {
+        uniqueId: 5,
+        label: 'Dies & Das',
+        childNodes: [
+          { uniqueId: 51, label: 'Markt / Messe' },
+          { uniqueId: 52, label: 'Hobbys' },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(guidleTagIds(tree), ['1', '22', '23', '42', '51']);
+});
+
+test('guidle: day groups become events, runs of days become one span', () => {
+  const now = new Date('2026-12-13T09:00:00Z');
+  const market = {
+    id: 1,
+    title: 'Weihnachtsmarkt Testplatz',
+    category: 'Brauchtum',
+    city: 'Bern',
+    textLine2: 'Bern - Testplatz',
+    lat: '46.9490',
+    lng: '7.4441',
+    schedule: '10:00 Uhr',
+    url: 'https://www.guidle.com/x/1',
+  };
+  const jazz = {
+    id: 2,
+    title: 'Jazz im Keller',
+    category: 'Kleinkunst',
+    city: 'Bern',
+    textLine2: 'Bern - Kleiner Keller',
+    lat: '46.947',
+    lng: '7.448',
+    schedule: '19:30 Uhr',
+  };
+  const kids = { id: 3, title: 'Kasperli', category: 'Kinder,Kleinkunst', city: 'Bern', schedule: '14:00 Uhr' };
+  const zurich = { id: 4, title: 'Konzert weit weg', category: 'Musik', city: 'Zürich', lat: '47.37', lng: '8.54' };
+  const arena = {
+    id: 5,
+    title: 'Grosses Konzert – ABGESAGT',
+    category: 'Musik,Populär',
+    city: 'Bern',
+    textLine2: 'Bern - PostFinance Arena',
+    lat: '46.958',
+    lng: '7.470',
+    schedule: '20:00 Uhr',
+  };
+  // Same arena and time under another name, and an exhibition: both are dropped.
+  const arenaAgain = { ...arena, id: 6, title: 'Konzertabend in der Halle', schedule: '20:15 Uhr' };
+  const exhibition = { ...market, id: 7, title: 'Krippen-Ausstellung' };
+  const page = {
+    moreExists: false,
+    groups: [
+      { label: '13. Dezember 2026  | Sonntag', offers: [market, jazz, kids] },
+      { label: '14. Dezember 2026  | Montag', offers: [market, zurich] },
+      { label: '15. Dezember 2026  | Dienstag', offers: [market] },
+      { label: '18. Dezember 2026  | Freitag', offers: [market, arena, arenaAgain, exhibition] },
+    ],
+  };
+  const occurrences = guidleOccurrences(page, now);
+  assert.equal(occurrences.length, 10);
+  const events = guidleEvents(occurrences, GUIDLE_REGIONS[0], now);
+  assert.deepEqual(
+    events.map((e) => [
+      e.title,
+      e.startsAt.toISOString(),
+      e.endsAt.toISOString(),
+      e.allDay,
+      e.category,
+      e.sizeHint ?? null,
+      e.status,
+      e.venue,
+      e.city,
+    ]),
+    [
+      ['Weihnachtsmarkt Testplatz', '2026-12-12T23:00:00.000Z', '2026-12-15T22:59:59.999Z', true, 'FESTIVAL', 'S', 'CONFIRMED', 'Testplatz', 'BERN'],
+      ['Weihnachtsmarkt Testplatz', '2026-12-18T09:00:00.000Z', '2026-12-18T12:00:00.000Z', false, 'FESTIVAL', 'S', 'CONFIRMED', 'Testplatz', 'BERN'],
+      ['Jazz im Keller', '2026-12-13T18:30:00.000Z', '2026-12-13T21:30:00.000Z', false, 'CONCERT', 'S', 'CONFIRMED', 'Kleiner Keller', 'BERN'],
+      ['Grosses Konzert – ABGESAGT', '2026-12-18T19:00:00.000Z', '2026-12-18T22:00:00.000Z', false, 'CONCERT', null, 'CANCELLED', 'PostFinance Arena', 'BERN'],
+    ],
+  );
+  // The run that is already going on keeps its id while its first listed day moves on.
+  assert.equal(events[0].externalId, stableId('guidle', '1', 'ongoing'));
+  assert.equal(events[1].externalId, stableId('guidle', '1', '2026-12-18'));
+});
+
+test('guidle: categories map to radar categories', () => {
+  assert.equal(guidleCategory(['Sport'], 'Cup-Final'), 'SPORT');
+  assert.equal(guidleCategory(['Klassisch'], 'Sinfoniekonzert'), 'CONCERT');
+  assert.equal(guidleCategory(['Klassisch', 'Populär'], 'Hamlet'), 'CULTURE');
+  assert.equal(guidleCategory(['Dies & Das'], 'Hochzeitsmesse'), 'FAIR');
+  assert.equal(guidleCategory(['Wissen'], 'Jahrestagung'), 'CONGRESS');
+  assert.equal(guidleCategory(['Brauchtum'], 'Zibelemärit'), 'FESTIVAL');
+});
+
+test('mergeDuplicates joins the same arena at the same time under two names', () => {
+  const base = { description: null, latitude: null, longitude: null, allDay: false, category: 'SPORT', size: 'L', expectedVisitors: null, status: 'CONFIRMED', url: null, aiAnalysis: null, firstSeenAt: new Date(), lastSeenAt: new Date(), externalId: 'x' };
+  const rows = [
+    { ...base, id: 'g', sourceId: 'guidle-fribourg', title: 'Eishockey NL: Fribourg-Gottéron — EHC Biel-Bienne', venue: 'BCF-Arena', city: 'FRIBOURG' as const, startsAt: new Date('2027-01-23T18:45:00Z'), endsAt: new Date('2027-01-23T21:45:00Z'), source: { id: 'guidle-fribourg', name: 'guidle' } },
+    { ...base, id: 's', sourceId: 'gotteron', title: 'HC Fribourg-Gottéron - EHC Biel', venue: 'BCF Arena', city: 'FRIBOURG' as const, startsAt: new Date('2027-01-23T18:45:00Z'), endsAt: new Date('2027-01-23T21:15:00Z'), source: { id: 'gotteron', name: 'Gottéron' } },
+    { ...base, id: 'o', sourceId: 'guidle-fribourg', title: 'Jazz im Keller', venue: 'Keller', city: 'FRIBOURG' as const, startsAt: new Date('2027-01-23T18:45:00Z'), endsAt: new Date('2027-01-23T21:45:00Z'), source: { id: 'guidle-fribourg', name: 'guidle' } },
+  ];
+  const groups = mergeDuplicates(rows, (id) => ({ gotteron: 3, 'guidle-fribourg': 8 })[id] ?? 9);
+  assert.deepEqual(groups.map((g) => [g.main.id, g.others.map((o) => o.id)]), [['s', ['g']], ['o', []]]);
+});
+
+test('nearestRadarCity picks the closest city within its radius', () => {
+  const radius = { BERN: 20, THUN: 12 } as const;
+  assert.equal(nearestRadarCity({ latitude: 46.95, longitude: 7.44 }, radius), 'BERN');
+  assert.equal(nearestRadarCity({ latitude: 46.73, longitude: 7.64 }, radius), 'THUN');
+  assert.equal(nearestRadarCity({ latitude: 47.37, longitude: 8.54 }, radius), null);
+});
+
+test('Eventfrog: events with places and rubrics become radar events', () => {
+  const rubrics = new Map<number, EventfrogRubric>(
+    [
+      { id: 1, parentId: 0, title: { de: 'Konzert' } },
+      { id: 2, parentId: 1, title: { de: 'Rock' } },
+      { id: 3, parentId: 0, title: { de: 'Kurse' } },
+      { id: 4, parentId: 0, title: { de: 'Festival' } },
+    ].map((r) => [r.id, r]),
+  );
+  const locations = new Map<string, EventfrogLocation>(
+    [
+      { id: 'L1', title: { de: 'Bierhübeli' }, city: 'Bern', lat: 46.9556, lng: 7.4381 },
+      { id: 'L2', title: { de: 'Seewiese' }, city: 'Thun', lat: 46.757, lng: 7.63 },
+      { id: 'L3', title: { de: 'Halle' }, city: 'Zürich', lat: 47.37, lng: 8.54 },
+      { id: 'L4', title: { de: 'Saal' }, city: 'Fribourg', lat: 46.8, lng: 7.16 },
+    ].map((l) => [l.id, l]),
+  );
+  const base = { visible: true, published: true, cancelled: false, soldOut: false };
+  const events = eventfrogToRadar(
+    [
+      {
+        ...base,
+        id: '101',
+        rubricId: 2,
+        title: { fr: 'Concert rock', de: 'Rockkonzert' },
+        begin: '2027-02-05T20:00:00+01:00',
+        end: '2027-02-05T23:30:00+01:00',
+        soldOut: true,
+        locationIds: ['L1'],
+        url: 'https://eventfrog.ch/x/101',
+      },
+      { ...base, id: '102', rubricId: 3, title: { de: 'Gitarrenkurs' }, begin: '2027-02-06T18:00:00+01:00', locationIds: ['L1'] },
+      {
+        ...base,
+        id: '103',
+        rubricId: 4,
+        title: { de: 'Seefest' },
+        begin: '2027-07-02T16:00:00+02:00',
+        end: '2027-07-04T23:00:00+02:00',
+        cancelled: true,
+        locationIds: ['L2'],
+      },
+      { ...base, id: '104', rubricId: 1, title: { de: 'Weit weg' }, begin: '2027-02-07T20:00:00+01:00', locationIds: ['L3'] },
+      { ...base, id: '105', rubricId: 1, title: { de: 'Versteckt' }, begin: '2027-02-08T20:00:00+01:00', visible: false, locationIds: ['L1'] },
+      {
+        ...base,
+        id: '106',
+        rubricId: 1,
+        title: { en: 'Jazz Night' },
+        begin: '2027-03-01T19:00:00+01:00',
+        locationIds: ['L4'],
+        locationAlias: { de: 'Grosser Saal' },
+      },
+    ],
+    locations,
+    rubrics,
+  );
+  assert.deepEqual(
+    events.map((e) => [
+      e.externalId,
+      e.title,
+      e.city,
+      e.venue,
+      e.category,
+      e.status,
+      e.allDay,
+      e.startsAt.toISOString(),
+      e.endsAt.toISOString(),
+      e.sizeHint ?? null,
+    ]),
+    [
+      ['101', 'Rockkonzert', 'BERN', 'Bierhübeli', 'CONCERT', 'SOLD_OUT', false, '2027-02-05T19:00:00.000Z', '2027-02-05T22:30:00.000Z', null],
+      ['103', 'Seefest', 'THUN', 'Seewiese', 'FESTIVAL', 'CANCELLED', true, '2027-07-01T22:00:00.000Z', '2027-07-04T21:59:59.999Z', 'S'],
+      ['106', 'Jazz Night', 'FRIBOURG', 'Grosser Saal', 'CONCERT', 'CONFIRMED', false, '2027-03-01T18:00:00.000Z', '2027-03-01T21:00:00.000Z', 'S'],
+    ],
+  );
 });
