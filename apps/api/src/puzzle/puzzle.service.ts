@@ -1,10 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
+import {
+  hotelLabel,
+  isHomeTeam,
+  mayOpenTeamTicket,
+  maySwitchHotel,
+  visibleTeams,
+  type HotelUser,
+} from './puzzel-hotels';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
@@ -30,6 +38,15 @@ const BUCKET_STATUSES: Record<Exclude<PuzzelTicketBucket, 'all'>, PuzzelTicketSt
 
 const LIST_LIMIT = 500;
 
+const OTHER_HOTEL = 'Dieses Ticket gehört zu einem anderen Hotel. Dafür fehlt dir die Berechtigung «Hotel wechseln».';
+
+type BucketCounts = Record<Exclude<PuzzelTicketBucket, 'all'>, number>;
+
+function bucketCounts(byStatus: Partial<Record<PuzzelTicketStatus, number>>): BucketCounts {
+  const sum = (statuses: PuzzelTicketStatus[]) => statuses.reduce((n, s) => n + (byStatus[s] ?? 0), 0);
+  return { active: sum(BUCKET_STATUSES.active), closed: sum(BUCKET_STATUSES.closed), other: sum(BUCKET_STATUSES.other) };
+}
+
 /** Read side for the Puzzel pages: tickets, details, status. */
 @Injectable()
 export class PuzzleService {
@@ -45,7 +62,8 @@ export class PuzzleService {
     private readonly drafts: PuzzelDraftService,
   ) {}
 
-  async overview() {
+  async overview(user: HotelUser) {
+    const canSwitch = maySwitchHotel(user);
     const [teams, lastRuns, lastSuccess, counts, loginMeta, sessionState, aiConfigured] = await Promise.all([
       this.prisma.puzzelTeam.findMany({ orderBy: { name: 'asc' } }),
       this.prisma.puzzelSyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 1 }),
@@ -55,7 +73,7 @@ export class PuzzleService {
         select: { finishedAt: true },
       }),
       this.prisma.puzzelTicket.groupBy({
-        by: ['status'],
+        by: ['teamId', 'status'],
         where: { team: { syncEnabled: true } },
         _count: { _all: true },
       }),
@@ -63,15 +81,26 @@ export class PuzzleService {
       this.session.getState(),
       this.ai.isConfigured(),
     ]);
-    const byStatus = Object.fromEntries(counts.map((c) => [c.status, c._count._all])) as Record<string, number>;
-    const sum = (statuses: PuzzelTicketStatus[]) => statuses.reduce((n, s) => n + (byStatus[s] ?? 0), 0);
+    // One hotel per switched-on team this user may see; the page switches between them.
+    const visible = visibleTeams(teams, this.config.defaultTeamName, canSwitch);
+    const hotels = visible.map((t) => {
+      const byStatus: Partial<Record<PuzzelTicketStatus, number>> = {};
+      for (const c of counts) if (c.teamId === t.id) byStatus[c.status] = c._count._all;
+      return {
+        teamId: t.id,
+        puzzelId: t.puzzelId,
+        label: hotelLabel(t.name),
+        home: isHomeTeam(t.name, this.config.defaultTeamName),
+        counts: bucketCounts(byStatus),
+      };
+    });
+    const total = (b: keyof BucketCounts) => hotels.reduce((n, h) => n + h.counts[b], 0);
     return {
       teams: teams.map((t) => ({ id: t.id, puzzelId: t.puzzelId, name: t.name, syncEnabled: t.syncEnabled })),
-      counts: {
-        active: sum(BUCKET_STATUSES.active),
-        closed: sum(BUCKET_STATUSES.closed),
-        other: sum(BUCKET_STATUSES.other),
-      },
+      /** All hotels this user sees together. */
+      counts: { active: total('active'), closed: total('closed'), other: total('other') },
+      hotels,
+      canSwitchHotel: canSwitch,
       lastRun: lastRuns[0] ?? null,
       lastSuccessAt: lastSuccess?.finishedAt ?? null,
       syncRunning: this.sync.isRunning,
@@ -87,10 +116,20 @@ export class PuzzleService {
     };
   }
 
-  async listTickets(query: PuzzelTicketListQuery) {
-    const where: Prisma.PuzzelTicketWhereInput = query.teamId
-      ? { teamId: query.teamId }
-      : { team: { syncEnabled: true } };
+  /**
+   * One hotel's tickets: the team chosen with teamId, or else the first hotel
+   * this user sees (Bern). A hotel the user may not see is refused.
+   */
+  async listTickets(query: PuzzelTicketListQuery, user: HotelUser) {
+    const teams = await this.prisma.puzzelTeam.findMany({
+      where: { syncEnabled: true },
+      select: { id: true, name: true, syncEnabled: true },
+    });
+    const visibleIds = visibleTeams(teams, this.config.defaultTeamName, maySwitchHotel(user)).map((t) => t.id);
+    if (query.teamId && !visibleIds.includes(query.teamId)) {
+      throw new ForbiddenException('Dieses Hotel ist für dich in Puzzel nicht freigeschaltet');
+    }
+    const where: Prisma.PuzzelTicketWhereInput = { teamId: { in: query.teamId ? [query.teamId] : visibleIds.slice(0, 1) } };
     const bucket = query.bucket ?? 'active';
     if (bucket !== 'all') where.status = { in: BUCKET_STATUSES[bucket] ?? BUCKET_STATUSES.active };
     if (query.category && (Object.values(PuzzelTicketCategory) as string[]).includes(query.category)) {
@@ -139,6 +178,41 @@ export class PuzzleService {
       analysis: r.analysis ? { ...r.analysis, details: normalizeAnalysisDetails(r.analysis.details) } : null,
       draftState: drafts.get(r.id) ?? null,
     }));
+  }
+
+  // --- Hotel access: another hotel's tickets need the hotel switch ---
+
+  private assertTeamAccess(teamName: string | null | undefined, user: HotelUser) {
+    if (!mayOpenTeamTicket(teamName, this.config.defaultTeamName, maySwitchHotel(user))) {
+      throw new ForbiddenException(OTHER_HOTEL);
+    }
+  }
+
+  async assertTicketAccess(ticketId: string, user: HotelUser) {
+    const ticket = await this.prisma.puzzelTicket.findUnique({
+      where: { id: ticketId },
+      select: { team: { select: { name: true } } },
+    });
+    if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    this.assertTeamAccess(ticket.team?.name, user);
+  }
+
+  async assertMessageAccess(messageId: string, user: HotelUser) {
+    const msg = await this.prisma.puzzelTicketMessage.findUnique({
+      where: { id: messageId },
+      select: { ticket: { select: { team: { select: { name: true } } } } },
+    });
+    if (!msg) throw new NotFoundException('E-Mail nicht gefunden');
+    this.assertTeamAccess(msg.ticket.team?.name, user);
+  }
+
+  async assertAttachmentAccess(attachmentId: string, user: HotelUser) {
+    const row = await this.prisma.puzzelAttachment.findUnique({
+      where: { id: attachmentId },
+      select: { ticket: { select: { team: { select: { name: true } } } } },
+    });
+    if (!row) throw new NotFoundException('Anhang nicht gefunden');
+    this.assertTeamAccess(row.ticket.team?.name, user);
   }
 
   async getTicket(id: string) {

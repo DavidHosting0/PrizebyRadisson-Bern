@@ -68,6 +68,7 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
   PermissionCode.PUZZEL_ACCESS,
   PermissionCode.PUZZEL_TICKETS_READ,
   PermissionCode.PUZZEL_TICKETS_WRITE,
+  PermissionCode.PUZZEL_HOTEL_SWITCH,
   PermissionCode.BERNTICKET_ACCESS,
   PermissionCode.BERNTICKET_WRITE,
   PermissionCode.EVENT_RADAR_READ,

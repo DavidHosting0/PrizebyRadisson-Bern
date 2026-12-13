@@ -1852,7 +1852,6 @@
     "updatedAt": "Atualizado {time}",
     "syncNow": "Sincronizar agora",
     "syncing": "A sincronizar…",
-    "teamAll": "Todas as equipas",
     "viewsTitle": "Vista",
     "view": {
       "active": "Abertos",
@@ -1870,7 +1869,7 @@
       "SONSTIGES": "Outros",
       "SPAM": "Spam"
     },
-    "teamTitle": "Equipa",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Pesquisar por número, assunto, remetente ou texto",
     "notConnected": "O Puzzel ainda não está ligado. Um administrador pode introduzir o acesso em Admin → Puzzel.",
     "noTeam": "Nenhuma equipa do Puzzel está ativada. Um administrador pode alterar isto em Admin → Puzzel.",

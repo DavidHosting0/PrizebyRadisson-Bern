@@ -11,6 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { hotelNameForTeam } from './puzzel-hotels';
 import type { PuzzelHttpReader } from './puzzel-http-client';
 import {
   PUZZEL_ACTIVE_STATUS_NAMES,
@@ -427,7 +428,8 @@ export class PuzzelSyncService implements OnModuleInit {
     }
     const hotel = await this.settings.get();
     const result = await this.ai.analyze({
-      hotelName: hotel.name,
+      // A Hamburg-City ticket is answered for Hamburg-City, not for the hotel in the settings (Bern).
+      hotelName: hotelNameForTeam(ticket.team?.name, this.config.defaultTeamName, hotel.name),
       reference: ticket.reference,
       subject: ticket.subject,
       teamName: ticket.team?.name ?? null,

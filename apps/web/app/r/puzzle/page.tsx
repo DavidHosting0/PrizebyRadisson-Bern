@@ -15,6 +15,7 @@ import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { DraftStateChip } from '@/components/puzzle/PreparedReply';
 import {
   PUZZEL_CATEGORIES,
+  PUZZEL_HOTEL_KEY,
   PUZZEL_LIST_URL_KEY,
   STATUS_DOT,
   apiErrorText,
@@ -22,6 +23,7 @@ import {
   type DraftState,
   type PuzzelBucket,
   type PuzzelCategory,
+  type PuzzelHotel,
   type PuzzelOverview,
   type PuzzelTicketRow,
 } from '@/lib/puzzel';
@@ -64,8 +66,16 @@ function PuzzelTicketsView() {
     categoryParam === 'none' || PUZZEL_CATEGORIES.includes(categoryParam as PuzzelCategory)
       ? (categoryParam as CategoryFilter)
       : 'all';
-  const teamId = params.get('team') ?? '';
+  const teamParam = params.get('team') ?? '';
   const q = params.get('q') ?? '';
+  // The hotel chosen last time; this view renders only in the browser (useSearchParams).
+  const [storedTeam, setStoredTeam] = useState(() => {
+    try {
+      return localStorage.getItem(PUZZEL_HOTEL_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
 
   const setParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -99,14 +109,25 @@ function PuzzelTicketsView() {
   });
   const overview = overviewQuery.data;
 
+  // Hotel = Puzzel team. The link's choice first, then the last one; once the
+  // overview is there, only a hotel this user may see (else the first, Bern).
+  const hotels = overview?.hotels;
+  const requestedTeam = teamParam || storedTeam;
+  const hotel = hotels ? (hotels.find((h) => h.teamId === requestedTeam) ?? hotels[0]) : undefined;
+  const teamId = hotels ? (hotel?.teamId ?? '') : requestedTeam;
+  // Without a team the API lists the home hotel: same request before and after the overview.
+  const listTeam = hotel?.home ? '' : teamId;
+
   const ticketsQuery = useQuery({
-    queryKey: ['puzzle', 'tickets', bucket, teamId, q],
+    queryKey: ['puzzle', 'tickets', bucket, listTeam, q],
     queryFn: () => {
       const qs = new URLSearchParams({ bucket });
-      if (teamId) qs.set('teamId', teamId);
+      if (listTeam) qs.set('teamId', listTeam);
       if (q) qs.set('q', q);
       return api<PuzzelTicketRow[]>(`/puzzle/tickets?${qs.toString()}`);
     },
+    // Another hotel than the home one waits for the overview: it may no longer be allowed.
+    enabled: !requestedTeam || Boolean(overview) || overviewQuery.isError,
     refetchInterval: 60_000,
     placeholderData: keepPreviousData,
   });
@@ -131,15 +152,24 @@ function PuzzelTicketsView() {
   const visible = category === 'all' ? rows : rows.filter((r) => (r.analysis?.category ?? 'none') === category);
 
   const enabledTeams = overview?.teams.filter((tm) => tm.syncEnabled) ?? [];
-  const teamLabel = teamId
-    ? (overview?.teams.find((tm) => tm.id === teamId)?.name ?? '')
-    : enabledTeams.length === 1
-      ? enabledTeams[0].name
-      : enabledTeams.length > 1
-        ? t('teamAll')
-        : '';
+  const teamLabel = hotel?.label ?? (teamId ? (overview?.teams.find((tm) => tm.id === teamId)?.name ?? '') : '');
+  // Rail and tab counts are the chosen hotel's.
+  const bucketCounts = hotel?.counts ?? overview?.counts;
   const notConnected = Boolean(overview && (!overview.login.email || !overview.login.hasPassword));
-  const noTeam = Boolean(overview && !notConnected && enabledTeams.length === 0);
+  const noTeam = Boolean(overview && !notConnected && (hotels ? hotels.length === 0 : enabledTeams.length === 0));
+
+  const selectHotel = (h: PuzzelHotel) => {
+    // The home hotel is the default: nothing to remember, nothing in the link.
+    const remembered = h.home ? '' : h.teamId;
+    try {
+      if (remembered) localStorage.setItem(PUZZEL_HOTEL_KEY, remembered);
+      else localStorage.removeItem(PUZZEL_HOTEL_KEY);
+    } catch {
+      /* private mode: the link still carries it */
+    }
+    setStoredTeam(remembered);
+    setParams({ team: remembered || null, category: null });
+  };
   const lastRun = overview?.lastRun;
   const syncing = Boolean(overview?.syncRunning) || syncMut.isPending;
   const stand = overview?.lastSuccessAt ? t('updatedAt', { time: formatActivity(overview.lastSuccessAt, loc) }) : null;
@@ -194,7 +224,7 @@ function PuzzelTicketsView() {
                 active={bucket === b}
                 label={bucketLabel(b)}
                 hint={b === 'closed' && overview ? t('closedHint', { days: overview.settings.closedDays }) : undefined}
-                count={overview?.counts[b]}
+                count={bucketCounts?.[b]}
                 onClick={() => selectBucket(b)}
               />
             ))}
@@ -208,27 +238,13 @@ function PuzzelTicketsView() {
                 onClick={() => setParams({ category: c === 'all' ? null : c })}
               />
             ))}
-            {enabledTeams.length > 1 && (
-              <>
-                <RailTitle className="mt-5">{t('teamTitle')}</RailTitle>
-                <select
-                  value={teamId}
-                  onChange={(e) => setParams({ team: e.target.value || null })}
-                  className={clsx(APP_DARK_INPUT, 'w-full py-1.5')}
-                >
-                  <option value="">{t('teamAll')}</option>
-                  {enabledTeams.map((tm) => (
-                    <option key={tm.id} value={tm.id}>
-                      {tm.name}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
           </aside>
 
           <section className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2 border-b border-sidebar-border px-4 py-3">
+              {hotels && hotels.length > 1 && (
+                <HotelSwitch hotels={hotels} selected={teamId} label={t('hotelTitle')} onSelect={selectHotel} />
+              )}
               <div className="flex overflow-hidden rounded-btn border border-sidebar-border text-sm lg:hidden">
                 {BUCKETS.map((b) => (
                   <button
@@ -238,7 +254,7 @@ function PuzzelTicketsView() {
                     className={clsx('px-3 py-1.5', bucket === b ? 'bg-sidebar-hover text-white' : 'text-sidebar-muted')}
                   >
                     {bucketLabel(b)}
-                    {overview ? ` ${overview.counts[b]}` : ''}
+                    {bucketCounts ? ` ${bucketCounts[b]}` : ''}
                   </button>
                 ))}
               </div>
@@ -275,7 +291,7 @@ function PuzzelTicketsView() {
 
             {ticketsQuery.isError ? (
               <p className="px-4 py-8 text-sm text-[#E08A8A]">{t('loadError')}</p>
-            ) : ticketsQuery.isLoading ? (
+            ) : ticketsQuery.isPending ? (
               <p className="px-4 py-8 text-sm text-sidebar-muted">{t('loading')}</p>
             ) : visible.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-sidebar-muted">{q ? t('emptySearch') : t('empty')}</p>
@@ -363,6 +379,43 @@ function PuzzelTicketsView() {
           </section>
         </div>
       </AppPageBody>
+    </div>
+  );
+}
+
+/** Bern | Hamburg-City: which hotel's Puzzel tickets the list shows, with its open tickets. */
+function HotelSwitch({
+  hotels,
+  selected,
+  label,
+  onSelect,
+}: {
+  hotels: PuzzelHotel[];
+  selected: string;
+  label: string;
+  onSelect: (hotel: PuzzelHotel) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex overflow-hidden rounded-btn border border-sidebar-border text-sm">
+      {hotels.map((h) => {
+        const active = h.teamId === selected;
+        return (
+          <button
+            key={h.teamId}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => !active && onSelect(h)}
+            className={clsx(
+              'inline-flex items-baseline gap-1.5 px-3 py-1.5',
+              active ? 'bg-sidebar-hover text-white' : 'text-slate-300 hover:bg-white/5',
+            )}
+          >
+            {h.label}
+            <span className="tabular-nums text-xs text-sidebar-muted">{h.counts.active}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
