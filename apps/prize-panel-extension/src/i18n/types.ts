@@ -267,6 +267,21 @@ export type ExtensionMessages = {
     assignAllDone: string;
     assignAllPartial: string;
   };
+  bookingReply: {
+    brand: string;
+    suggest: string;
+    suggestAgain: string;
+    working: string;
+    done: string;
+    language: string;
+    translationTitle: string;
+    replaceConfirm: string;
+    noReview: string;
+    tooLong: string;
+    failed: string;
+    reloadPage: string;
+    signInHint: string;
+  };
   inject: {
     openPanel: string;
     panelTitle: string;

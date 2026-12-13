@@ -134,6 +134,17 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
     ],
   },
   {
+    id: 'event-radar',
+    label: 'Event-Radar',
+    entries: [
+      {
+        code: PermissionCode.EVENT_RADAR_READ,
+        title: 'View Event-Radar',
+        description: 'See fairs, congresses, concerts and games in Bern, Thun, Fribourg and Interlaken.',
+      },
+    ],
+  },
+  {
     id: 'arrival-check',
     label: 'Arrival Check',
     entries: [
@@ -311,6 +322,18 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
         title: 'Review Analyzer',
         description:
           'Access Hotel Review Intelligence (Booking reviews, AI analysis, trends, alerts). Not included in Reception Full — grant explicitly.',
+      },
+    ],
+  },
+  {
+    id: 'review-replies',
+    label: 'Booking review replies',
+    entries: [
+      {
+        code: PermissionCode.REVIEW_REPLY_DRAFT,
+        title: 'Suggest Booking replies',
+        description:
+          'Show the "Suggest reply" button in the PrizeBern extension on admin.booking.com. The AI only fills the reply field; the person checks and sends it. Not included in any role except Admin — grant explicitly.',
       },
     ],
   },

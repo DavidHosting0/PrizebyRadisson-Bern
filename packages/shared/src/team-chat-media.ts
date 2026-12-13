@@ -216,3 +216,35 @@ export function mergeTeamChatMessage<T extends TeamChatMergeMsg>(
   }
   return [...old, incoming];
 }
+
+/** Put an older page (oldest first) in front of the cached messages, skipping ones already there. */
+export function prependTeamChatMessages<T extends { id: string }>(
+  existing: T[] | undefined,
+  older: T[],
+): T[] {
+  if (!older.length) return existing ?? [];
+  const have = new Set((existing ?? []).map((m) => m.id));
+  const fresh = older.filter((m) => !have.has(m.id));
+  if (!fresh.length) return existing ?? [];
+  return [...fresh, ...(existing ?? [])];
+}
+
+/**
+ * A refetch only returns the newest page. Keep the older pages the user already loaded by
+ * scrolling up, so a refetch (window focus, a reaction, polling) does not cut them off again.
+ * Both lists are oldest first. When `latest` is shorter than a page it is the whole history,
+ * so anything older in the cache was deleted in the meantime and is dropped.
+ */
+export function keepOlderTeamChatPages<T extends { id: string; createdAt: string }>(
+  cached: T[] | undefined,
+  latest: T[],
+  pageSize: number,
+): T[] {
+  if (!cached?.length || latest.length < pageSize) return latest;
+  const cutoff = new Date(latest[0].createdAt).getTime();
+  const inLatest = new Set(latest.map((m) => m.id));
+  const older = cached.filter(
+    (m) => !inLatest.has(m.id) && new Date(m.createdAt).getTime() < cutoff,
+  );
+  return older.length ? [...older, ...latest] : latest;
+}

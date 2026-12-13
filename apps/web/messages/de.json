@@ -67,8 +67,9 @@
     "breakfastForecast": "Forecast",
     "loans": "Leihartikel",
     "schichtplan": "Schichtplan",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Event-Radar",
     "assignmentBoard": "Zuweisungsboard",
     "openTasks": "Offene Aufgaben",
     "departures": "Abreisen",
@@ -76,7 +77,7 @@
     "publicAreas": "Öffentliche Bereiche",
     "performance": "Performance",
     "maintenance": "Wartung",
-    "roomManagement": "Room Management",
+    "roomManagement": "Zimmerverwaltung",
     "frontOfficeBackup": "EMMA Backup",
     "groups": {
       "bernTicket": "BernTicket",
@@ -84,12 +85,76 @@
       "guests": "Gäste & Buchungen",
       "operations": "Betrieb",
       "tools": "Team & Tools",
-      "roomManagement": "Room Management",
+      "roomManagement": "Zimmerverwaltung",
       "frontOffice": "Front Office",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Start",
+      "guests": "Gäste",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
+      "service": "Service",
+      "rooms": "Zimmer",
+      "inbox": "Postfach",
+      "shift": "Schicht",
+      "reviews": "Bewertung",
+      "backup": "Backup"
+    },
+    "areaDescriptions": {
+      "start": "Tagesübersicht und Lage in Bern",
+      "guests": "Anreise, Aufenthalt und Buchungen",
+      "arrivalCheck": "Reservierungen vor der Anreise prüfen",
+      "bernticket": "Tickets für Gäste und Import",
+      "service": "Wünsche und Anliegen der Gäste",
+      "rooms": "Zustand, Grundriss und Schäden",
+      "inbox": "Team-Chat und Gäste-E-Mails",
+      "shift": "Übergabe, Aufgaben und Schichtplan",
+      "reviews": "Was Gäste über uns schreiben",
+      "backup": "Ersatz, wenn EMMA ausfällt"
+    },
+    "supervisorAreas": {
+      "start": "Start",
+      "board": "Board",
+      "cleaning": "Reinigung",
+      "rooms": "Zimmer",
+      "service": "Service",
+      "team": "Team",
+      "setup": "Vorgaben"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Tagesübersicht und Lage in Bern",
+      "board": "Zimmer den Reinigungskräften zuteilen",
+      "cleaning": "Offene Zimmer und Abreisen von heute",
+      "rooms": "Zustand, Grundriss und Schäden",
+      "service": "Anfragen, Team-Chat und Fundsachen",
+      "team": "Schichtplan und Leistung",
+      "setup": "Checklisten und Reinigungsintervalle"
+    },
+    "house": {
+      "title": "Haus heute",
+      "dirty": "Schmutzig",
+      "inProgress": "In Arbeit",
+      "toInspect": "Kontrolle",
+      "roomsDone": "{done} von {total} Zimmern fertig",
+      "summary": "{dirty} schmutzig · {inProgress} in Arbeit · {toInspect} zur Kontrolle"
+    },
+    "reviewAnalyzerOverview": "Übersicht",
+    "desk": {
+      "arrivals": "Anreisen",
+      "departures": "Abreisen",
+      "inHouse": "Im Haus",
+      "MORNING": "Frühschicht",
+      "LATE": "Spätschicht",
+      "NIGHT": "Nachtschicht"
+    },
+    "counts": {
+      "urgent": "{count} dringend",
+      "open": "{count} offen",
+      "unassigned": "Nicht zugewiesen: {count}"
+    },
     "teamChat": "Team-Chat",
-    "puzzleTickets": "Puzzle-Tickets",
+    "puzzleTickets": "Puzzel-Tickets",
     "collapse": "Einklappen",
     "expandSidebar": "Seitenleiste erweitern",
     "collapseSidebar": "Seitenleiste einklappen",
@@ -408,6 +473,48 @@
     "editProfilePhoto": "Profilfoto bearbeiten",
     "sendFailed": "Nachricht konnte nicht gesendet werden",
     "attachPhoto": "Foto oder Video anhängen",
+    "composerActions": "Weitere Aktionen",
+    "announcement": {
+      "label": "Ankündigung",
+      "newTitle": "Neue Ankündigung",
+      "titleLabel": "Überschrift",
+      "titlePlaceholder": "z. B. Weihnachtsfeier am 20. Dezember",
+      "bodyLabel": "Text",
+      "bodyPlaceholder": "Was sollen alle wissen?",
+      "durationLabel": "Im Chat anzeigen für",
+      "duration1d": "1 Tag",
+      "duration3d": "3 Tage",
+      "duration1w": "1 Woche",
+      "duration2w": "2 Wochen",
+      "durationCustom": "Bis Datum",
+      "untilLabel": "Anzeigen bis",
+      "pollAdd": "Abstimmung hinzufügen",
+      "pollRemove": "Entfernen",
+      "pollLabel": "Abstimmung",
+      "pollOption": "Antwort {n}",
+      "pollAddOption": "Antwort hinzufügen",
+      "pollRemoveOption": "Antwort entfernen",
+      "pollMultiple": "Mehrere Antworten erlauben",
+      "pollMultipleHint": "mehrere Antworten möglich",
+      "pollBadge": "Abstimmung",
+      "hint": "Alle sehen die Ankündigung beim nächsten Öffnen von PrizeBern als Fenster, danach rot oben im Chat.",
+      "publish": "Veröffentlichen",
+      "publishing": "Wird veröffentlicht…",
+      "errorTitle": "Bitte eine Überschrift eingeben.",
+      "errorPoll": "Eine Abstimmung braucht mindestens 2 Antworten.",
+      "errorUntil": "Das Ende muss mindestens 5 Minuten in der Zukunft liegen.",
+      "errorGeneric": "Die Ankündigung konnte nicht veröffentlicht werden.",
+      "closeIn": "Schließen in {seconds}",
+      "gotIt": "Verstanden",
+      "byAuthor": "von {name}",
+      "remainingDays": "{count, plural, one {noch # Tag} other {noch # Tage}}",
+      "remainingHours": "{count, plural, one {noch # Stunde} other {noch # Stunden}}",
+      "remainingMinutes": "{count, plural, one {noch # Minute} other {noch # Minuten}}",
+      "voters": "{count, plural, =0 {Noch keine Stimmen} one {# Person hat abgestimmt} other {# Personen haben abgestimmt}}",
+      "voteFailed": "Stimme konnte nicht gespeichert werden",
+      "end": "Ankündigung beenden",
+      "endConfirm": "Wirklich beenden?"
+    },
     "removePhoto": "Foto entfernen",
     "photoAlt": "Chat-Foto",
     "photoMessage": "Foto",
@@ -425,7 +532,17 @@
     "photoNotSupported": "Dieser Dateityp wird nicht unterstützt. Bitte Foto oder Video wählen.",
     "room": "Zimmer {roomNumber}",
     "markDone": "Erledigt markieren",
+    "openStripRequests": "{count, plural, one {# offene Anfrage} other {# offene Anfragen}}",
+    "openStripDamages": "{count, plural, one {# Schaden} other {# Schäden}}",
+    "openStripShow": "anzeigen",
+    "openStripHide": "ausblenden",
+    "urgent": "Dringend",
+    "toggleDetails": "Details ein- oder ausblenden",
+    "requestShort": "Anfrage {roomNumber}",
+    "damageShort": "Schaden {roomNumber}",
     "requestStatus": {
+      "openShort": "Offen",
+      "inProgressShort": "In Arbeit",
       "open": "Offen — noch nicht übernommen",
       "claimed": "Übernommen",
       "claimedBy": "Übernommen von {prefix} · {name}",
@@ -895,6 +1012,11 @@
       "roomShort": "Zi. {room}",
       "vccDeclined": "VCC abgelehnt",
       "openReservation": "Öffnen",
+      "openManualTitle": "Offene manuelle Fälle ({count})",
+      "openManualHint": "Von Hand in EMMA erledigen und dann auf «Erledigt» klicken – der Fall verschwindet für alle.",
+      "openManualCheckedAt": "geprüft {time}",
+      "openManualResolve": "Erledigt",
+      "openManualResolveError": "{guest} konnte nicht als erledigt markiert werden: {message}",
       "failedRetry": "{count, plural, one {# Reservierung} other {# Reservierungen}} mit technischem Fehler — nach Prüfung erneut versuchen.",
       "retrying": "Wird wiederholt…",
       "retryFailed": "Fehlgeschlagene wiederholen",
@@ -909,7 +1031,25 @@
       "statusSkipped": "Übersprungen",
       "statusManual": "Manuell",
       "statusFailed": "Fehlgeschlagen",
-      "manualReasonFallback": "Manuelle Prüfung erforderlich."
+      "manualReasonFallback": "Manuelle Prüfung erforderlich.",
+      "watchTitle": "Läuft bis zum Night Audit",
+      "watchText": "Neue Buchungen, die auf der Anreiseliste auftauchen, werden automatisch bearbeitet. Reservierungen, die schon einmal dran waren, werden nicht wiederholt.",
+      "watchStartedBy": "Gestartet von {name} um {time}",
+      "watchLastCheck": "zuletzt geprüft {time}",
+      "watchAddedCount": "{count, plural, one {# neue Buchung dazugekommen} other {# neue Buchungen dazugekommen}}",
+      "watchStop": "Weiterlaufen beenden",
+      "watchStopping": "Wird beendet …",
+      "watchIdle": "Alles erledigt – wartet auf neue Buchungen",
+      "watchEnded": "Weiterlaufen beendet um {time}: {reason}",
+      "watchEndNightAudit": "Night Audit",
+      "watchEndStopped": "von Hand beendet",
+      "watchEndCancelled": "Lauf abgebrochen",
+      "watchEndTakenOver": "ein neuerer Lauf hat übernommen",
+      "watchEndTimeout": "Sicherheitsstopp nach 36 Stunden",
+      "autoAdded": "Neu um {time}",
+      "watchBanner": "Anreise-Check läuft bis zum Night Audit (gestartet von {name} um {time})",
+      "watchBannerTakeover": "Neue Buchungen werden automatisch bearbeitet. Ein neuer Start übernimmt das Weiterlaufen.",
+      "watchOpenRun": "Lauf öffnen"
     }
   },
   "schedule": {
@@ -1254,6 +1394,7 @@
       "chat": "Team-Chat",
       "guides": "Anleitungen",
       "monitor-map": "Monitor Map",
+      "event-radar": "Event-Radar",
       "integrations": "Integrationen"
     }
   },
@@ -1325,30 +1466,76 @@
     }
   },
   "kitchen": {
-    "statTotal": "Frühstücke heute",
-    "statRemaining": "Noch offen",
-    "statPeak": "Peak heute",
-    "statPeakEmpty": "—",
-    "statWishes": "Sonderwünsche",
-    "roomList": "Zimmer",
-    "roomsCount": "{count} Zimmer",
-    "emptyList": "Noch keine Frühstücke. Zimmer über das Ziffernfeld hinzufügen.",
     "wishBadge": "Wunsch",
-    "persons": "{count} Personen",
-    "serve": "Abhaken",
-    "undoServe": "Zurück",
-    "lookupTitle": "Zimmersuche",
-    "roomNumber": "Zimmernummer",
-    "foundBreakfast": "Zimmer {room}: {count} Frühstück(e)",
-    "notFound": "Für dieses Zimmer noch kein Frühstück.",
-    "bookOne": "+ 1 Person",
-    "bookTwo": "+ 2 Personen",
-    "wishesTitle": "Sonderwünsche",
-    "wishesEmpty": "Keine offenen Sonderwünsche heute.",
+    "persons": "{count, plural, one {# Person} other {# Personen}}",
     "forecastTitle": "Breakfast Forecast",
     "forecastHint": "Gebuchte Frühstücke für die kommenden Tage. EMMA-Sync folgt später.",
     "forecastEmpty": "Noch keine Forecast-Einträge.",
-    "forecastRooms": "{count} Zimmer"
+    "forecastRooms": "{count, plural, one {# Zimmer} other {# Zimmer}}",
+    "board": {
+      "serviceLabel": "Service-Übersicht",
+      "progress": "<b>{arrived}</b> / {total, plural, one {# Gast} other {# Gäste}} da",
+      "progressLabel": "Angekommene Gäste",
+      "guestsOpen": "Gäste offen",
+      "roomsOpen": "Zimmer offen",
+      "allergies": "Allergien",
+      "allergiesHint": "Noch offene Zimmer mit Allergie",
+      "arrivalsChart": "Ankünfte je 15 Min",
+      "arrivalsBar": "{time}: {count, plural, one {# Gast} other {# Gäste}}",
+      "tomorrow": "Morgen",
+      "guestsCount": "{count, plural, one {<b>#</b> Gast} other {<b>#</b> Gäste}}",
+      "filterLabel": "Zimmer filtern",
+      "filterOpen": "Offen",
+      "filterArrived": "Da",
+      "filterAll": "Alle",
+      "emptyOpen": "Alle gebuchten Gäste sind da.",
+      "emptyArrived": "Noch niemand angekommen.",
+      "emptyAll": "Für heute ist noch kein Frühstück gebucht. Zimmernummer eintippen, um eins zu buchen.",
+      "loadFailed": "Die Frühstücksliste konnte nicht geladen werden.",
+      "stale": "Keine Verbindung – Stand {time}",
+      "roomList": "Zimmerliste",
+      "arrivedAt": "{count, plural, one {Da} other {Alle da}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Bildschirm an",
+      "keepAwakeHint": "Verhindert, dass das Tablet in den Ruhezustand wechselt",
+      "largeText": "Große Schrift"
+    },
+    "checkIn": {
+      "panelLabel": "Zimmer eingeben",
+      "room": "Zimmer",
+      "idle": "Zimmernummer tippen\noder ein Zimmer antippen",
+      "suggestions": "Passende Zimmer",
+      "noPrefix": "Kein gebuchtes Zimmer beginnt mit {input}",
+      "sourceEmma": "aus EMMA",
+      "sourceManual": "manuell gebucht",
+      "booked": "{count, plural, one {# Person} other {# Personen}} gebucht",
+      "markAllArrived": "{count, plural, one {Gast ist da} other {Alle # da}}",
+      "arrivedSince": "{count, plural, one {Da} other {Alle da}} · seit {time}",
+      "arrivedBy": "Erfasst von {name}",
+      "reset": "Ankunft zurücksetzen",
+      "notBooked": "Zimmer {room} ist nicht gebucht",
+      "bookFor": "Für {count, plural, one {# Person} other {# Personen}} buchen",
+      "personsLess": "Eine Person weniger",
+      "personsMore": "Eine Person mehr",
+      "openPad": "Zimmernummer eingeben",
+      "quickArrived": "Da",
+      "quickArrivedAria": "Zimmer {room}: {count, plural, one {Gast ist da} other {alle # Gäste da}}",
+      "readOnly": "Nur Ansicht – Ankünfte können Sie hier nicht erfassen."
+    },
+    "numpad": {
+      "clear": "Eingabe löschen",
+      "backspace": "Letzte Ziffer löschen"
+    },
+    "undo": {
+      "arrived": "Zimmer {room} · {count, plural, one {# Gast} other {# Gäste}} da",
+      "action": "Rückgängig"
+    },
+    "error": {
+      "roomNotFound": "Zimmer {room} gibt es nicht.",
+      "generic": "Das hat nicht geklappt. Bitte nochmal versuchen.",
+      "saveFailed": "Zimmer {room} konnte nicht gespeichert werden. Bitte nochmal versuchen."
+    }
   },
   "breakfastWishes": {
     "date": "Servicedatum",
@@ -1969,6 +2156,295 @@
         "mentionedButMissing": "Der Text erwähnt einen Anhang, es ist aber keiner angehängt."
       },
       "signedAs": "Puzzel hängt die Team-Signatur an, mit „{name}“ als Absender."
+    }
+  },
+  "eventRadar": {
+    "title": "Event-Radar",
+    "description": "{count} Events · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Zuletzt gescannt {time}",
+    "neverScanned": "Noch nicht gescannt",
+    "firstScanHint": "Die Quellen werden kurz nach dem Start der API zum ersten Mal gescannt, danach alle 6 Stunden.",
+    "scanNow": "Jetzt scannen",
+    "scanning": "Scan läuft…",
+    "loading": "Event-Radar wird geladen…",
+    "loadError": "Events konnten nicht geladen werden.",
+    "view": {
+      "timeline": "Zeitleiste",
+      "list": "Liste",
+      "sources": "Quellen"
+    },
+    "range": {
+      "week": "Woche",
+      "threeWeeks": "3 Wochen",
+      "month": "Monat",
+      "quarter": "Quartal"
+    },
+    "nav": {
+      "prev": "Zurück",
+      "next": "Weiter",
+      "today": "Heute"
+    },
+    "filter": {
+      "category": "Typ",
+      "allCategories": "Alle Typen",
+      "search": "Event oder Ort suchen"
+    },
+    "size": {
+      "XL": "Sehr groß",
+      "L": "Groß",
+      "M": "Mittel",
+      "S": "Klein",
+      "INFO": "Feiertage und Ferien"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Schweiz"
+    },
+    "status": {
+      "CONFIRMED": "Bestätigt",
+      "TENTATIVE": "Vorläufig",
+      "SOLD_OUT": "Ausverkauft",
+      "CANCELLED": "Abgesagt"
+    },
+    "category": {
+      "FAIR": "Messe",
+      "CONGRESS": "Kongress",
+      "SPORT": "Sport",
+      "CONCERT": "Konzert",
+      "POLITICS": "Politik",
+      "FESTIVAL": "Fest und Markt",
+      "CULTURE": "Kultur und Show",
+      "HOLIDAY": "Feiertag",
+      "SCHOOL_HOLIDAY": "Schulferien",
+      "OTHER": "Sonstiges"
+    },
+    "timeline": {
+      "empty": "Keine Events in diesem Zeitraum.",
+      "pressure": "Event-Druck pro Tag",
+      "pressureTip": "Event-Druck: {value}",
+      "dayEvents": "{count, plural, =0 {Keine Events} one {# Event} other {# Events}}",
+      "dayXl": "{count} sehr groß",
+      "dayL": "{count} groß",
+      "moreTip": "{count} weitere Events – Tag öffnen"
+    },
+    "list": {
+      "empty": "Keine Events für diese Filter.",
+      "series": "Serie",
+      "dates": "{count} Termine"
+    },
+    "detail": {
+      "close": "Schließen",
+      "visitors": "Besucher",
+      "visitorsValue": "ca. {count}",
+      "capacityValue": "Ort fasst ca. {count}",
+      "unknown": "Unbekannt",
+      "distance": "Distanz zum Hotel",
+      "km": "{km} km",
+      "days": "Dauer",
+      "daysValue": "{count, plural, one {# Tag} other {# Tage}}",
+      "region": "Region",
+      "firstSeen": "Zuerst gefunden",
+      "lastSeen": "Zuletzt bestätigt",
+      "sources": "Quellen",
+      "description": "Beschreibung",
+      "more": "Mehr anzeigen",
+      "less": "Weniger anzeigen",
+      "aiLater": "KI-Einschätzung folgt später: Einfluss auf die Nachfrage, Vergleich mit Vorjahren und Preis-Hinweis.",
+      "openSource": "Zur Quelle",
+      "series": "Serie · {count} Termine",
+      "occupancy": "Belegung an diesen Tagen",
+      "occupancyHint": "Rechts: Veränderung der letzten 24 Stunden. Klick öffnet den Tag."
+    },
+    "sources": {
+      "active": "Aktiv",
+      "lastRun": "Letzter Scan",
+      "upcoming": "Kommende Events",
+      "state": {
+        "ok": "Läuft",
+        "stale": "Älter als 24 Stunden",
+        "error": "Fehler",
+        "never": "Noch nie gescannt",
+        "off": "Ausgeschaltet"
+      }
+    },
+    "hover": {
+      "visitors": "Besucher",
+      "openDay": "Klicken für Belegung und alle Events des Tages"
+    },
+    "occupancy": {
+      "row": "Belegung (EMMA)",
+      "asOf": "Stand {time}",
+      "tip": "{confirmed} von {total} Zimmern verkauft ({percent} %)",
+      "pickup24hShort": "{value} in 24 h",
+      "noneInRange": "Für diesen Zeitraum gibt es noch keine Belegungsdaten aus EMMA.",
+      "sourceName": "EMMA Belegungsvorschau",
+      "running": "Abruf läuft…",
+      "schedule": "Stündlich, heute bis {days} Tage voraus",
+      "captureNow": "Jetzt abrufen",
+      "lastRun": "Letzter Abruf",
+      "lastSuccess": "Letzter erfolgreicher",
+      "nights": "Nächte gelesen",
+      "retention": "Aufbewahrung",
+      "retentionValue": "3 Monate nach dem Datum",
+      "state": {
+        "ok": "Läuft",
+        "stale": "Älter als 3 Stunden",
+        "error": "Fehler",
+        "never": "Noch nie abgerufen"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {Keine Events} one {# Event} other {# Events}} an diesem Tag",
+      "occupancy": "Belegung",
+      "noOccupancy": "Für diesen Tag gibt es keine Belegungsdaten. EMMA wird stündlich für heute und die nächsten zwei Monate gelesen.",
+      "roomsSold": "{confirmed} von {total} Zimmern verkauft",
+      "free": "Frei",
+      "arrivals": "Ankünfte",
+      "departures": "Abreisen",
+      "tentative": "Optionen",
+      "groups": "Gruppen",
+      "blocked": "Gesperrt",
+      "blockedHint": "Zimmer außer Betrieb oder blockiert",
+      "pickup24h": "Letzte 24 Stunden",
+      "pickup7d": "Letzte 7 Tage",
+      "roomsDelta": "{value} Zimmer",
+      "asOf": "Stand {time} · {count} Stundenwerte gespeichert",
+      "curve": "Buchungskurve (verkaufte Zimmer)",
+      "changes": "Buchungseingänge",
+      "changesHint": "Netto pro Stunde: neue Buchungen minus Stornierungen.",
+      "noChanges": "Seit Beginn der Aufzeichnung keine Änderung.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Optionen {value}",
+      "showAll": "Alle {count} anzeigen",
+      "events": "Events an diesem Tag",
+      "noEvents": "Keine Events an diesem Tag."
+    }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Live · Stand {time}",
+    "loading": "Monitor Map wird geladen…",
+    "loadError": "Monitor Map konnte nicht geladen werden.",
+    "status": {
+      "safety": "Sicherheit · 24 h",
+      "safetyCount": "{count, plural, one {# Meldung} other {# Meldungen}}",
+      "safetyNone": "Keine Meldungen",
+      "eventsToday": "Events heute",
+      "eventsNone": "Keine größeren Events",
+      "eventsMore": "+{count} weitere",
+      "eventVisitors": "ca. {count, number} Besucher",
+      "aviation": "Luftraum",
+      "aviationValue": "{planes, plural, one {# Flugzeug} other {# Flugzeuge}} · {helicopters, plural, one {# Helikopter} other {# Helikopter}}",
+      "transit": "ÖV beim Hotel",
+      "transitOk": "Alles pünktlich",
+      "transitDelays": "{count, plural, one {# Verspätung} other {# Verspätungen}}",
+      "transitCancelled": "{count, plural, one {# Ausfall} other {# Ausfälle}}",
+      "transitDisruptions": "{count, plural, one {# Störung im Raum Bern} other {# Störungen im Raum Bern}}",
+      "transitNoData": "Keine Fahrplandaten"
+    },
+    "views": {
+      "label": "Ansicht",
+      "all": "Lage",
+      "safety": "Sicherheit",
+      "events": "Events",
+      "transit": "ÖV"
+    },
+    "range": {
+      "label": "Zeitraum",
+      "today": "Heute",
+      "days3": "3 Tage",
+      "days7": "7 Tage"
+    },
+    "layers": {
+      "label": "Ebenen",
+      "open": "Ebenen",
+      "close": "Ebenen einklappen",
+      "police": "Polizei",
+      "news": "Nachrichten",
+      "events": "Events und Messen",
+      "aviation": "Luftfahrt",
+      "dangerOnly": "Nur Gefahren",
+      "transit": "ÖV und Störungen"
+    },
+    "feed": {
+      "title": "Jetzt",
+      "reports": "Meldungen",
+      "events": "Events",
+      "helicopters": "Helikopter",
+      "empty": "Keine Einträge für diese Auswahl.",
+      "noPosition": "ohne Ort",
+      "live": "live",
+      "transit": "ÖV",
+      "since": "seit {time}"
+    },
+    "kind": {
+      "police": "Polizei",
+      "news": "Nachricht",
+      "event": "Event",
+      "aircraft": "Flugzeug",
+      "helicopter": "Helikopter",
+      "transit": "ÖV",
+      "disruption": "ÖV-Störung"
+    },
+    "dangerType": {
+      "demo": "Demo",
+      "sperrung": "Sperrung",
+      "unfall": "Unfall",
+      "brand": "Brand",
+      "gewalt": "Gewalt",
+      "polizei": "Polizei",
+      "konflikt": "Konflikt"
+    },
+    "when": {
+      "until": "läuft bis {date}"
+    },
+    "detail": {
+      "close": "Schließen",
+      "time": "Zeit",
+      "place": "Ort",
+      "size": "Größe",
+      "visitors": "Besucher",
+      "visitorsValue": "ca. {count}",
+      "distance": "Distanz zum Hotel",
+      "km": "{km} km",
+      "altitude": "Höhe",
+      "metres": "{m} m",
+      "speed": "Tempo",
+      "kmh": "{kmh} km/h",
+      "origin": "Herkunft",
+      "openArticle": "Artikel öffnen",
+      "openReport": "Meldung öffnen",
+      "openSource": "Zur Quelle",
+      "since": "Seit",
+      "until": "Voraussichtlich bis",
+      "lines": "Linien"
+    },
+    "controls": {
+      "hotel": "Zum Hotel",
+      "list": "Liste"
+    },
+    "transit": {
+      "hubTitle": "Abfahrten beim Hotel",
+      "tabs": {
+        "train": "Zug",
+        "tram": "Tram",
+        "bus": "Bus"
+      },
+      "platform": "Gl. {platform}",
+      "cancelled": "fällt aus",
+      "occupancy": {
+        "1": "Wenig besetzt",
+        "2": "Mittel besetzt",
+        "3": "Stark besetzt"
+      },
+      "noDepartures": "Keine Abfahrten in nächster Zeit.",
+      "stopError": "Fahrplan gerade nicht erreichbar.",
+      "source": "Stand {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Störungsmeldungen sind noch nicht eingerichtet.",
+      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar."
     }
   }
 }

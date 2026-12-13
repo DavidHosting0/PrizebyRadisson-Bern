@@ -6,6 +6,13 @@ import type { UpdatePuzzleLoginDto } from './dto/update-puzzle-login.dto';
 import type { UpdateEmmaLoginDto } from './dto/update-emma-login.dto';
 import type { UpdateAiConfigDto } from './dto/update-ai-config.dto';
 import type { UpdateBernTicketPumaDto } from './dto/update-bernticket-puma.dto';
+import type { DataKeyId, DataKeyTestResult, UpdateDataKeysInput } from '@housekeeping/shared';
+import {
+  dataKeysMeta,
+  mergeDataKeys,
+  parseStoredDataKeys,
+  withTestResult,
+} from '../data-keys/data-keys.logic';
 
 /** Plaintext Puzzel credentials for the server-side login. */
 export type PuzzelLoginStored = {
@@ -137,6 +144,7 @@ const BERNTICKET_KEY = 'bernTicketPuma';
 const BERNTICKET_SESSION_KEY = 'bernTicketPumaSessionEnc';
 /** bernticket.com account of the former arrival-check client; no longer used. */
 const LEGACY_BERNTICKET_LOGIN_KEY = 'bernTicketLogin';
+const DATA_KEYS_KEY = 'dataKeys';
 
 export type EmmaHttpSessionStored = {
   cookies: Array<{ name: string; value: string; domain?: string; path?: string }>;
@@ -321,6 +329,46 @@ export class SettingsService {
       openaiApiKey: apiKey.trim(),
       openaiModel: persisted.openaiModel?.trim() || DEFAULT_OPENAI_MODEL,
     };
+  }
+
+  // ------------------------- Data source API keys -------------------------
+
+  /** Public shape for /a/data-keys: which keys are set, never the values. */
+  async getDataKeysMeta() {
+    const row = await this.ensureRow();
+    return dataKeysMeta(parseStoredDataKeys(this.asRecord(row.settings)[DATA_KEYS_KEY]));
+  }
+
+  async updateDataKeys(input: UpdateDataKeysInput) {
+    const current = await this.ensureRow();
+    const s = this.asRecord(current.settings);
+    const next = mergeDataKeys(parseStoredDataKeys(s[DATA_KEYS_KEY]), input, (plain) =>
+      this.cipher.encrypt(plain),
+    );
+    await this.prisma.hotelSettings.update({
+      where: { id: current.id },
+      data: { settings: { ...s, [DATA_KEYS_KEY]: next } as object },
+    });
+    return dataKeysMeta(next);
+  }
+
+  /** Plaintext key for server-side use; null when it is not set. Do not expose via HTTP. */
+  async getDataKey(id: DataKeyId): Promise<string | null> {
+    const row = await this.ensureRow();
+    const entry = parseStoredDataKeys(this.asRecord(row.settings)[DATA_KEYS_KEY])[id];
+    const value = this.cipher.decryptSafe(entry?.enc)?.trim();
+    return value || null;
+  }
+
+  async recordDataKeyTest(ids: DataKeyId[], result: DataKeyTestResult) {
+    const current = await this.ensureRow();
+    const s = this.asRecord(current.settings);
+    const next = withTestResult(parseStoredDataKeys(s[DATA_KEYS_KEY]), ids, result);
+    await this.prisma.hotelSettings.update({
+      where: { id: current.id },
+      data: { settings: { ...s, [DATA_KEYS_KEY]: next } as object },
+    });
+    return dataKeysMeta(next);
   }
 
   // ------------------------- BernTicket (Puma) ----------------------------
@@ -565,6 +613,9 @@ export class SettingsService {
         // Encrypted Puma access must go through /settings/bernticket-puma; the
         // session is the server's own.
         continue;
+      } else if (key === DATA_KEYS_KEY) {
+        // Data source keys must go through /data-keys so they get encrypted.
+        continue;
       } else {
         next[key] = val;
       }
@@ -593,6 +644,9 @@ export class SettingsService {
     }
     delete out[BERNTICKET_SESSION_KEY];
     delete out[LEGACY_BERNTICKET_LOGIN_KEY];
+    if (raw[DATA_KEYS_KEY] !== undefined) {
+      out[DATA_KEYS_KEY] = dataKeysMeta(parseStoredDataKeys(raw[DATA_KEYS_KEY]));
+    }
     return out;
   }
 

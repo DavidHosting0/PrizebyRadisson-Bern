@@ -9,6 +9,7 @@ import { useToast } from '@/components/toast/ToastProvider';
 import { getSocket } from '@/lib/socket';
 import { useLocale } from '@/lib/locale-context';
 import { upsertTeamChatMessage } from '@/lib/team-chat-cache';
+import { NAV_COUNTS_QUERY_KEY } from '@/lib/hooks/useNavCounts';
 
 type RoomStatusPayload = {
   id: string;
@@ -95,15 +96,19 @@ export function useReceptionRealtime() {
 
     const onCreated = () => {
       qc.invalidateQueries({ queryKey: ['service-requests'] });
+      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
     };
     const onClaimed = () => {
       qc.invalidateQueries({ queryKey: ['service-requests'] });
+      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
     };
     const onResolved = () => {
       qc.invalidateQueries({ queryKey: ['service-requests'] });
+      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
     };
     const onUpdated = () => {
       qc.invalidateQueries({ queryKey: ['service-requests'] });
+      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
     };
 
     const onTeamChat = (payload: unknown) => {

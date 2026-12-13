@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module';
+import { DataKeysModule } from '../data-keys/data-keys.module';
 import { AviationService } from './aviation.service';
 import { GeocodingService } from './geocoding.service';
 import { MonitorMapController } from './monitor-map.controller';
@@ -8,9 +9,10 @@ import { MonitorMapService } from './monitor-map.service';
 import { NewsAnalysisService } from './news-analysis.service';
 import { NewsIngestService } from './news-ingest.service';
 import { PoliceIngestService } from './police-ingest.service';
+import { TransitService } from './transit/transit.service';
 
 @Module({
-  imports: [SettingsModule],
+  imports: [SettingsModule, DataKeysModule],
   controllers: [MonitorMapController],
   providers: [
     MonitorMapService,
@@ -20,6 +22,7 @@ import { PoliceIngestService } from './police-ingest.service';
     NewsAnalysisService,
     GeocodingService,
     AviationService,
+    TransitService,
   ],
 })
 export class MonitorMapModule {}

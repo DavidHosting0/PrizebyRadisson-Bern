@@ -7,6 +7,7 @@ Einklappbares Sidepanel für PrizeBern Housekeeping, aktiv auf allen Websites.
 - Rechts andockendes Panel mit PrizeBern-Design
 - Login mit denselben Zugangsdaten wie die Webapp
 - Team-Chat, To-Do-/Schichtübergabe, Schichtnotizen, Beschwerden, Leihartikel
+- admin.booking.com: Knopf «Antwort vorschlagen» unter dem Antwortfeld einer Gästebewertung. Nur auf Klick schickt die Extension die Bewertung an die API; die KI-Antwort kommt ins Feld (nie automatisch gesendet), die englische Übersetzung darunter. Stil und Hotel-Fakten: Admin → Booking-Antworten (`/a/booking-antworten`).
 
 ## Entwicklung
 
@@ -61,9 +62,11 @@ Privacy policy (for the listing): `https://prizebern.com/extension-privacy`
 ## Berechtigungen
 
 Benutzer brauchen die jeweiligen Permissions (z. B. `SHIFT_HANDOVER_READ`, Chat, …), um Kategorien zu sehen.
+Den Booking-Antwortknopf sehen Admins und Benutzer mit `REVIEW_REPLY_DRAFT` („Suggest Booking replies“).
 
 ## Architektur
 
 - **Content Script** (`src/content/inject.ts`): injiziert Panel-Host + iframe auf http(s)
+- **Booking-Antworten** (`src/content/booking-review-reply.ts`, `src/background/review-reply.ts`): Knopf auf admin.booking.com; Rechte-Abfrage und API-Aufruf laufen über den Hintergrund, damit die API keinen CORS-Eintrag für Booking braucht
 - **Panel** (`src/panel/`): React-App im iframe
 - **Auth**: JWT in `chrome.storage.local` (getrennt von Website-`localStorage`)

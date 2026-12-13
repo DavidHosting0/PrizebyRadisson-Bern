@@ -1,0 +1,143 @@
+'use client';
+
+import clsx from 'clsx';
+import type { ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { CloseGlyph } from './FeedPanel';
+import type { MapItem } from './monitor-map-items';
+import { formatAgo, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import { TransitBoard } from './TransitBoard';
+
+type Props = {
+  dark: boolean;
+  item: MapItem;
+  now: number;
+  onClose: () => void;
+  className?: string;
+};
+
+/** Details of the selected marker, in place of map popups. */
+export function DetailCard({ dark, item, now, onClose, className }: Props) {
+  const t = useTranslations('monitorMap');
+  const te = useTranslations('eventRadar');
+  const locale = useLocale();
+  const s = panelStyle(dark);
+  const nf = new Intl.NumberFormat(locale);
+
+  const facts: Array<[string, ReactNode]> = [];
+  let link: { href: string; label: string } | null = null;
+
+  if (item.kind === 'event' && item.event) {
+    const e = item.event;
+    facts.push([t('detail.time'), formatEventWhen(e, now, locale, (date) => t('when.until', { date }))]);
+    if (e.venue) facts.push([t('detail.place'), `${e.venue} · ${te(`city.${e.city}`)}`]);
+    facts.push([t('detail.size'), te(`size.${e.size}`)]);
+    if (e.expectedVisitors) facts.push([t('detail.visitors'), t('detail.visitorsValue', { count: nf.format(e.expectedVisitors) })]);
+    else if (e.venueCapacity) facts.push([t('detail.visitors'), te('detail.capacityValue', { count: nf.format(e.venueCapacity) })]);
+    if (e.distanceKm != null) facts.push([t('detail.distance'), t('detail.km', { km: nf.format(e.distanceKm) })]);
+    const url = e.url ?? e.sources.find((src) => src.url)?.url ?? null;
+    if (url) link = { href: url, label: t('detail.openSource') };
+  } else if (item.kind === 'disruption' && item.disruption) {
+    const d = item.disruption;
+    if (d.startsAt) facts.push([t('detail.since'), formatMoment(d.startsAt, now, locale)]);
+    if (d.endsAt) facts.push([t('detail.until'), formatMoment(d.endsAt, now, locale)]);
+    if (d.lines.length > 0) facts.push([t('detail.lines'), d.lines.join(', ')]);
+    const places = d.stopNames.length > 0 ? d.stopNames.slice(0, 4).join(', ') : item.locationLabel;
+    if (places) facts.push([t('detail.place'), places]);
+  } else if (item.kind === 'transit') {
+    // The departure board below says it all.
+  } else if ((item.kind === 'aircraft' || item.kind === 'helicopter') && item.aircraft) {
+    const a = item.aircraft;
+    if (a.baroAltitude != null) facts.push([t('detail.altitude'), t('detail.metres', { m: nf.format(Math.round(a.baroAltitude)) })]);
+    if (a.velocity != null) facts.push([t('detail.speed'), t('detail.kmh', { kmh: nf.format(Math.round(a.velocity * 3.6)) })]);
+    if (a.originCountry) facts.push([t('detail.origin'), a.originCountry]);
+  } else {
+    if (item.time) facts.push([t('detail.time'), formatAgo(item.time, now, locale)]);
+    if (item.locationLabel) facts.push([t('detail.place'), item.locationLabel]);
+    if (item.url) link = { href: item.url, label: item.kind === 'police' ? t('detail.openReport') : t('detail.openArticle') };
+  }
+
+  return (
+    <section className={clsx(s.panel, 'p-4', className)} aria-live="polite">
+      <div className="flex items-start gap-3">
+        <KindIcon kind={item.kind} status={item.status} className="mt-0.5 h-7 w-7" />
+        <div className="min-w-0 flex-1">
+          <p className={clsx('text-[11px] font-medium uppercase tracking-wide', s.muted)}>
+            {item.kind === 'event' && item.event ? te(`category.${item.event.category}`) : t(`kind.${item.kind}`)}
+          </p>
+          <h2 className="mt-0.5 text-base font-semibold leading-snug">{item.title}</h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className={clsx('-mr-1 -mt-1 rounded-md p-1', s.muted, s.hover, s.focus)}
+          aria-label={t('detail.close')}
+        >
+          <CloseGlyph />
+        </button>
+      </div>
+
+      {item.dangerTypes.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          {item.dangerTypes.map((d) => (
+            <span key={d} className={clsx('rounded-full px-2 py-0.5 text-[11px] font-medium', s.chip)}>
+              {t(`dangerType.${d}` as 'dangerType.demo')}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {item.summary && item.summary !== item.title && (
+        <p
+          className={clsx(
+            'mt-2 text-sm leading-relaxed',
+            item.kind === 'disruption' ? 'line-clamp-[8]' : 'line-clamp-4',
+            dark ? 'text-slate-300' : 'text-ink/80',
+          )}
+        >
+          {item.summary}
+        </p>
+      )}
+
+      {item.kind === 'transit' && item.stops && (
+        <>
+          <TransitBoard dark={dark} stops={item.stops} fetchedAt={item.time} now={now} />
+          {(item.disruptionsStatus === 'no-key' || item.disruptionsStatus === 'error') && (
+            <p className={clsx('mt-1 text-[11px]', s.muted)}>
+              {t(item.disruptionsStatus === 'no-key' ? 'transit.disruptionsNoKey' : 'transit.disruptionsError')}
+            </p>
+          )}
+        </>
+      )}
+
+      {facts.length > 0 && (
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {facts.map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt className={s.muted}>{label}</dt>
+              <dd className="min-w-0 truncate">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {link && (
+        <a
+          href={link.href}
+          target="_blank"
+          rel="noreferrer"
+          className={clsx(
+            'mt-3 inline-flex items-center gap-1.5 text-sm font-medium',
+            dark ? 'text-[#8FB5DC] hover:text-white' : 'text-action hover:underline',
+            s.focus,
+          )}
+        >
+          {link.label}
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5" />
+          </svg>
+        </a>
+      )}
+    </section>
+  );
+}

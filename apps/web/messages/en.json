@@ -67,8 +67,9 @@
     "breakfastForecast": "Forecast",
     "loans": "Loan items",
     "schichtplan": "Roster",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Event radar",
     "assignmentBoard": "Assignment board",
     "openTasks": "Open tasks",
     "departures": "Departures",
@@ -88,8 +89,72 @@
       "frontOffice": "Front office",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Home",
+      "guests": "Guests",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
+      "service": "Service",
+      "rooms": "Rooms",
+      "inbox": "Inbox",
+      "shift": "Shift",
+      "reviews": "Reviews",
+      "backup": "Backup"
+    },
+    "areaDescriptions": {
+      "start": "Today and what is happening in Bern",
+      "guests": "Arrivals, stays and bookings",
+      "arrivalCheck": "Check reservations before arrival",
+      "bernticket": "Guest tickets and import",
+      "service": "Guest wishes and concerns",
+      "rooms": "Status, floor plan and damage",
+      "inbox": "Team chat and guest e-mail",
+      "shift": "Handover, tasks and roster",
+      "reviews": "What guests write about us",
+      "backup": "Fallback when EMMA is down"
+    },
+    "supervisorAreas": {
+      "start": "Home",
+      "board": "Board",
+      "cleaning": "Cleaning",
+      "rooms": "Rooms",
+      "service": "Service",
+      "team": "Team",
+      "setup": "Standards"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Today and what is happening in Bern",
+      "board": "Assign rooms to cleaners",
+      "cleaning": "Open rooms and today's departures",
+      "rooms": "Status, floor plan and damage",
+      "service": "Requests, team chat and lost and found",
+      "team": "Roster and performance",
+      "setup": "Checklists and cleaning intervals"
+    },
+    "house": {
+      "title": "House today",
+      "dirty": "Dirty",
+      "inProgress": "In progress",
+      "toInspect": "Inspect",
+      "roomsDone": "{done} of {total} rooms done",
+      "summary": "{dirty} dirty · {inProgress} in progress · {toInspect} to inspect"
+    },
+    "reviewAnalyzerOverview": "Overview",
+    "desk": {
+      "arrivals": "Arrivals",
+      "departures": "Departures",
+      "inHouse": "In house",
+      "MORNING": "Morning shift",
+      "LATE": "Late shift",
+      "NIGHT": "Night shift"
+    },
+    "counts": {
+      "urgent": "{count} urgent",
+      "open": "{count} open",
+      "unassigned": "Unassigned: {count}"
+    },
     "teamChat": "Team chat",
-    "puzzleTickets": "Puzzle tickets",
+    "puzzleTickets": "Puzzel tickets",
     "collapse": "Collapse",
     "expandSidebar": "Expand sidebar",
     "collapseSidebar": "Collapse sidebar",
@@ -408,6 +473,48 @@
     "editProfilePhoto": "Edit your profile photo",
     "sendFailed": "Could not send message",
     "attachPhoto": "Attach photo or video",
+    "composerActions": "More actions",
+    "announcement": {
+      "label": "Announcement",
+      "newTitle": "New announcement",
+      "titleLabel": "Heading",
+      "titlePlaceholder": "e.g. Christmas party on 20 December",
+      "bodyLabel": "Text",
+      "bodyPlaceholder": "What should everyone know?",
+      "durationLabel": "Show in chat for",
+      "duration1d": "1 day",
+      "duration3d": "3 days",
+      "duration1w": "1 week",
+      "duration2w": "2 weeks",
+      "durationCustom": "Until date",
+      "untilLabel": "Show until",
+      "pollAdd": "Add a poll",
+      "pollRemove": "Remove",
+      "pollLabel": "Poll",
+      "pollOption": "Answer {n}",
+      "pollAddOption": "Add answer",
+      "pollRemoveOption": "Remove answer",
+      "pollMultiple": "Allow more than one answer",
+      "pollMultipleHint": "more than one answer allowed",
+      "pollBadge": "Poll",
+      "hint": "Everyone sees the announcement as a popup the next time they open PrizeBern, then in red at the top of the chat.",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "errorTitle": "Enter a heading.",
+      "errorPoll": "A poll needs at least 2 answers.",
+      "errorUntil": "The end must be at least 5 minutes from now.",
+      "errorGeneric": "The announcement couldn't be published.",
+      "closeIn": "Close in {seconds}",
+      "gotIt": "Got it",
+      "byAuthor": "by {name}",
+      "remainingDays": "{count, plural, one {# day left} other {# days left}}",
+      "remainingHours": "{count, plural, one {# hour left} other {# hours left}}",
+      "remainingMinutes": "{count, plural, one {# minute left} other {# minutes left}}",
+      "voters": "{count, plural, =0 {No votes yet} one {# person voted} other {# people voted}}",
+      "voteFailed": "Your vote couldn't be saved",
+      "end": "End announcement",
+      "endConfirm": "End it now?"
+    },
     "removePhoto": "Remove photo",
     "photoAlt": "Chat photo",
     "photoMessage": "Photo",
@@ -425,7 +532,17 @@
     "photoNotSupported": "This file type is not supported. Please choose a photo or video.",
     "room": "Room {roomNumber}",
     "markDone": "Mark done",
+    "openStripRequests": "{count, plural, one {# open request} other {# open requests}}",
+    "openStripDamages": "{count, plural, one {# damage report} other {# damage reports}}",
+    "openStripShow": "show",
+    "openStripHide": "hide",
+    "urgent": "Urgent",
+    "toggleDetails": "Show or hide details",
+    "requestShort": "Request {roomNumber}",
+    "damageShort": "Damage {roomNumber}",
     "requestStatus": {
+      "openShort": "Open",
+      "inProgressShort": "In progress",
       "open": "Open — not claimed yet",
       "claimed": "Claimed",
       "claimedBy": "Claimed by {prefix} · {name}",
@@ -895,6 +1012,11 @@
       "roomShort": "Rm. {room}",
       "vccDeclined": "VCC declined",
       "openReservation": "Open",
+      "openManualTitle": "Open manual cases ({count})",
+      "openManualHint": "Handle them by hand in EMMA, then click “Done” – the case disappears for everyone.",
+      "openManualCheckedAt": "checked {time}",
+      "openManualResolve": "Done",
+      "openManualResolveError": "Could not mark {guest} as done: {message}",
       "failedRetry": "{count, plural, one {# reservation} other {# reservations}} with a technical error — retry after review.",
       "retrying": "Retrying…",
       "retryFailed": "Retry failed",
@@ -909,7 +1031,25 @@
       "statusSkipped": "Skipped",
       "statusManual": "Manual",
       "statusFailed": "Failed",
-      "manualReasonFallback": "Manual review required."
+      "manualReasonFallback": "Manual review required.",
+      "watchTitle": "Running until the night audit",
+      "watchText": "New bookings that appear on the arrivals list are processed automatically. Reservations that were already processed are not repeated.",
+      "watchStartedBy": "Started by {name} at {time}",
+      "watchLastCheck": "last checked {time}",
+      "watchAddedCount": "{count, plural, one {# new booking added} other {# new bookings added}}",
+      "watchStop": "Stop running all day",
+      "watchStopping": "Stopping …",
+      "watchIdle": "All done – waiting for new bookings",
+      "watchEnded": "Stopped running all day at {time}: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "stopped by hand",
+      "watchEndCancelled": "run cancelled",
+      "watchEndTakenOver": "a newer run took over",
+      "watchEndTimeout": "safety stop after 36 hours",
+      "autoAdded": "New at {time}",
+      "watchBanner": "Arrival check runs until the night audit (started by {name} at {time})",
+      "watchBannerTakeover": "New bookings are processed automatically. A new start takes over.",
+      "watchOpenRun": "Open run"
     }
   },
   "schedule": {
@@ -1254,6 +1394,7 @@
       "chat": "Team chat",
       "guides": "Guides",
       "monitor-map": "Monitor Map",
+      "event-radar": "Event radar",
       "integrations": "Integrations"
     }
   },
@@ -1325,30 +1466,76 @@
     }
   },
   "kitchen": {
-    "statTotal": "Breakfasts today",
-    "statRemaining": "Still coming",
-    "statPeak": "Peak today",
-    "statPeakEmpty": "—",
-    "statWishes": "Special wishes",
-    "roomList": "Rooms",
-    "roomsCount": "{count} rooms",
-    "emptyList": "No breakfast bookings yet. Add a room with the keypad.",
     "wishBadge": "Wish",
-    "persons": "{count} persons",
-    "serve": "Done",
-    "undoServe": "Undo",
-    "lookupTitle": "Room lookup",
-    "roomNumber": "Room number",
-    "foundBreakfast": "Room {room}: {count} breakfast(s)",
-    "notFound": "No breakfast for this room yet.",
-    "bookOne": "+ 1 person",
-    "bookTwo": "+ 2 persons",
-    "wishesTitle": "Special wishes",
-    "wishesEmpty": "No open wishes today.",
+    "persons": "{count, plural, one {# person} other {# people}}",
     "forecastTitle": "Breakfast forecast",
     "forecastHint": "Booked breakfasts for upcoming days. EMMA sync comes later.",
     "forecastEmpty": "No forecast entries yet.",
-    "forecastRooms": "{count} rooms"
+    "forecastRooms": "{count, plural, one {# room} other {# rooms}}",
+    "board": {
+      "serviceLabel": "Service overview",
+      "progress": "<b>{arrived}</b> / {total, plural, one {# guest} other {# guests}} here",
+      "progressLabel": "Guests arrived",
+      "guestsOpen": "Guests due",
+      "roomsOpen": "Rooms due",
+      "allergies": "Allergies",
+      "allergiesHint": "Rooms still due with an allergy",
+      "arrivalsChart": "Arrivals per 15 min",
+      "arrivalsBar": "{time}: {count, plural, one {# guest} other {# guests}}",
+      "tomorrow": "Tomorrow",
+      "guestsCount": "{count, plural, one {<b>#</b> guest} other {<b>#</b> guests}}",
+      "filterLabel": "Filter rooms",
+      "filterOpen": "Due",
+      "filterArrived": "Here",
+      "filterAll": "All",
+      "emptyOpen": "All booked guests are here.",
+      "emptyArrived": "Nobody has arrived yet.",
+      "emptyAll": "No breakfast booked for today yet. Type a room number to book one.",
+      "loadFailed": "The breakfast list could not be loaded.",
+      "stale": "No connection – last update {time}",
+      "roomList": "Room list",
+      "arrivedAt": "{count, plural, one {Here} other {All here}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Screen on",
+      "keepAwakeHint": "Stops the tablet from going to sleep",
+      "largeText": "Large text"
+    },
+    "checkIn": {
+      "panelLabel": "Enter room",
+      "room": "Room",
+      "idle": "Type a room number\nor tap a room",
+      "suggestions": "Matching rooms",
+      "noPrefix": "No booked room starts with {input}",
+      "sourceEmma": "from EMMA",
+      "sourceManual": "booked by hand",
+      "booked": "{count, plural, one {# person} other {# people}} booked",
+      "markAllArrived": "{count, plural, one {Guest is here} other {All # here}}",
+      "arrivedSince": "{count, plural, one {Here} other {All here}} · since {time}",
+      "arrivedBy": "Logged by {name}",
+      "reset": "Reset arrival",
+      "notBooked": "Room {room} has no breakfast booked",
+      "bookFor": "Book for {count, plural, one {# person} other {# people}}",
+      "personsLess": "One person fewer",
+      "personsMore": "One person more",
+      "openPad": "Enter room number",
+      "quickArrived": "Here",
+      "quickArrivedAria": "Room {room}: {count, plural, one {guest is here} other {all # guests here}}",
+      "readOnly": "View only – you cannot log arrivals here."
+    },
+    "numpad": {
+      "clear": "Clear",
+      "backspace": "Delete last digit"
+    },
+    "undo": {
+      "arrived": "Room {room} · {count, plural, one {# guest} other {# guests}} here",
+      "action": "Undo"
+    },
+    "error": {
+      "roomNotFound": "Room {room} does not exist.",
+      "generic": "That did not work. Please try again.",
+      "saveFailed": "Room {room} could not be saved. Please try again."
+    }
   },
   "breakfastWishes": {
     "date": "Service date",
@@ -1969,6 +2156,295 @@
         "mentionedButMissing": "The text mentions an attachment, but none is attached."
       },
       "signedAs": "Puzzel adds the team signature, signed by “{name}”."
+    }
+  },
+  "eventRadar": {
+    "title": "Event radar",
+    "description": "{count} events · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Last scanned {time}",
+    "neverScanned": "Not scanned yet",
+    "firstScanHint": "Sources are scanned for the first time shortly after the API starts, then every 6 hours.",
+    "scanNow": "Scan now",
+    "scanning": "Scanning…",
+    "loading": "Loading event radar…",
+    "loadError": "Events could not be loaded.",
+    "view": {
+      "timeline": "Timeline",
+      "list": "List",
+      "sources": "Sources"
+    },
+    "range": {
+      "week": "Week",
+      "threeWeeks": "3 weeks",
+      "month": "Month",
+      "quarter": "Quarter"
+    },
+    "nav": {
+      "prev": "Back",
+      "next": "Next",
+      "today": "Today"
+    },
+    "filter": {
+      "category": "Type",
+      "allCategories": "All types",
+      "search": "Search event or venue"
+    },
+    "size": {
+      "XL": "Very large",
+      "L": "Large",
+      "M": "Medium",
+      "S": "Small",
+      "INFO": "Holidays"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "Switzerland"
+    },
+    "status": {
+      "CONFIRMED": "Confirmed",
+      "TENTATIVE": "Tentative",
+      "SOLD_OUT": "Sold out",
+      "CANCELLED": "Cancelled"
+    },
+    "category": {
+      "FAIR": "Trade fair",
+      "CONGRESS": "Congress",
+      "SPORT": "Sport",
+      "CONCERT": "Concert",
+      "POLITICS": "Politics",
+      "FESTIVAL": "Festival and market",
+      "CULTURE": "Culture and show",
+      "HOLIDAY": "Public holiday",
+      "SCHOOL_HOLIDAY": "School holidays",
+      "OTHER": "Other"
+    },
+    "timeline": {
+      "empty": "No events in this period.",
+      "pressure": "Event pressure per day",
+      "pressureTip": "Event pressure: {value}",
+      "dayEvents": "{count, plural, =0 {No events} one {# event} other {# events}}",
+      "dayXl": "{count} very large",
+      "dayL": "{count} large",
+      "moreTip": "{count} more events – open the day"
+    },
+    "list": {
+      "empty": "No events for these filters.",
+      "series": "Series",
+      "dates": "{count} dates"
+    },
+    "detail": {
+      "close": "Close",
+      "visitors": "Visitors",
+      "visitorsValue": "about {count}",
+      "capacityValue": "Venue holds about {count}",
+      "unknown": "Unknown",
+      "distance": "Distance to hotel",
+      "km": "{km} km",
+      "days": "Duration",
+      "daysValue": "{count, plural, one {# day} other {# days}}",
+      "region": "Region",
+      "firstSeen": "First found",
+      "lastSeen": "Last confirmed",
+      "sources": "Sources",
+      "description": "Description",
+      "more": "Show more",
+      "less": "Show less",
+      "aiLater": "AI assessment comes later: impact on demand, comparison with past years and a pricing hint.",
+      "openSource": "Open source",
+      "series": "Series · {count} dates",
+      "occupancy": "Occupancy on these days",
+      "occupancyHint": "Right: change in the last 24 hours. Click opens the day."
+    },
+    "sources": {
+      "active": "Active",
+      "lastRun": "Last scan",
+      "upcoming": "Upcoming events",
+      "state": {
+        "ok": "Running",
+        "stale": "Older than 24 hours",
+        "error": "Error",
+        "never": "Never scanned",
+        "off": "Turned off"
+      }
+    },
+    "hover": {
+      "visitors": "visitors",
+      "openDay": "Click for occupancy and all events of the day"
+    },
+    "occupancy": {
+      "row": "Occupancy (EMMA)",
+      "asOf": "as of {time}",
+      "tip": "{confirmed} of {total} rooms sold ({percent} %)",
+      "pickup24hShort": "{value} in 24 h",
+      "noneInRange": "No occupancy data from EMMA for this period yet.",
+      "sourceName": "EMMA occupancy forecast",
+      "running": "Reading…",
+      "schedule": "Hourly, today up to {days} days ahead",
+      "captureNow": "Read now",
+      "lastRun": "Last read",
+      "lastSuccess": "Last successful",
+      "nights": "Nights read",
+      "retention": "Kept for",
+      "retentionValue": "3 months after the date",
+      "state": {
+        "ok": "Running",
+        "stale": "Older than 3 hours",
+        "error": "Error",
+        "never": "Never read"
+      }
+    },
+    "day": {
+      "subtitle": "{count, plural, =0 {No events} one {# event} other {# events}} on this day",
+      "occupancy": "Occupancy",
+      "noOccupancy": "No occupancy data for this day. EMMA is read every hour for today and the next two months.",
+      "roomsSold": "{confirmed} of {total} rooms sold",
+      "free": "Free",
+      "arrivals": "Arrivals",
+      "departures": "Departures",
+      "tentative": "Options",
+      "groups": "Groups",
+      "blocked": "Blocked",
+      "blockedHint": "Rooms out of order or blocked",
+      "pickup24h": "Last 24 hours",
+      "pickup7d": "Last 7 days",
+      "roomsDelta": "{value} rooms",
+      "asOf": "As of {time} · {count} hourly readings stored",
+      "curve": "Booking curve (rooms sold)",
+      "changes": "Bookings received",
+      "changesHint": "Net per hour: new bookings minus cancellations.",
+      "noChanges": "No change since recording started.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Options {value}",
+      "showAll": "Show all {count}",
+      "events": "Events on this day",
+      "noEvents": "No events on this day."
+    }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Live · as of {time}",
+    "loading": "Loading Monitor Map…",
+    "loadError": "Monitor Map couldn't be loaded.",
+    "status": {
+      "safety": "Safety · 24 h",
+      "safetyCount": "{count, plural, one {# report} other {# reports}}",
+      "safetyNone": "No reports",
+      "eventsToday": "Events today",
+      "eventsNone": "No larger events",
+      "eventsMore": "+{count} more",
+      "eventVisitors": "approx. {count, number} visitors",
+      "aviation": "Airspace",
+      "aviationValue": "{planes, plural, one {# plane} other {# planes}} · {helicopters, plural, one {# helicopter} other {# helicopters}}",
+      "transit": "Transit at the hotel",
+      "transitOk": "All on time",
+      "transitDelays": "{count, plural, one {# delay} other {# delays}}",
+      "transitCancelled": "{count, plural, one {# cancellation} other {# cancellations}}",
+      "transitDisruptions": "{count, plural, one {# disruption near Bern} other {# disruptions near Bern}}",
+      "transitNoData": "No timetable data"
+    },
+    "views": {
+      "label": "View",
+      "all": "Overview",
+      "safety": "Safety",
+      "events": "Events",
+      "transit": "Transit"
+    },
+    "range": {
+      "label": "Period",
+      "today": "Today",
+      "days3": "3 days",
+      "days7": "7 days"
+    },
+    "layers": {
+      "label": "Layers",
+      "open": "Layers",
+      "close": "Collapse layers",
+      "police": "Police",
+      "news": "News",
+      "events": "Events and fairs",
+      "aviation": "Aviation",
+      "dangerOnly": "Hazards only",
+      "transit": "Transit and disruptions"
+    },
+    "feed": {
+      "title": "Now",
+      "reports": "Reports",
+      "events": "Events",
+      "helicopters": "Helicopters",
+      "empty": "Nothing for this selection.",
+      "noPosition": "no location",
+      "live": "live",
+      "transit": "Public transport",
+      "since": "since {time}"
+    },
+    "kind": {
+      "police": "Police",
+      "news": "News",
+      "event": "Event",
+      "aircraft": "Plane",
+      "helicopter": "Helicopter",
+      "transit": "Public transport",
+      "disruption": "Transit disruption"
+    },
+    "dangerType": {
+      "demo": "Protest",
+      "sperrung": "Closure",
+      "unfall": "Accident",
+      "brand": "Fire",
+      "gewalt": "Violence",
+      "polizei": "Police",
+      "konflikt": "Conflict"
+    },
+    "when": {
+      "until": "until {date}"
+    },
+    "detail": {
+      "close": "Close",
+      "time": "Time",
+      "place": "Place",
+      "size": "Size",
+      "visitors": "Visitors",
+      "visitorsValue": "approx. {count}",
+      "distance": "Distance to hotel",
+      "km": "{km} km",
+      "altitude": "Altitude",
+      "metres": "{m} m",
+      "speed": "Speed",
+      "kmh": "{kmh} km/h",
+      "origin": "Origin",
+      "openArticle": "Open article",
+      "openReport": "Open report",
+      "openSource": "Open source",
+      "since": "Since",
+      "until": "Expected until",
+      "lines": "Lines"
+    },
+    "controls": {
+      "hotel": "Go to hotel",
+      "list": "List"
+    },
+    "transit": {
+      "hubTitle": "Departures near the hotel",
+      "tabs": {
+        "train": "Train",
+        "tram": "Tram",
+        "bus": "Bus"
+      },
+      "platform": "Pl. {platform}",
+      "cancelled": "cancelled",
+      "occupancy": {
+        "1": "Low occupancy",
+        "2": "Medium occupancy",
+        "3": "High occupancy"
+      },
+      "noDepartures": "No departures coming up.",
+      "stopError": "Timetable not reachable right now.",
+      "source": "As of {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Disruption reports are not set up yet.",
+      "disruptionsError": "Disruption reports not reachable right now."
     }
   }
 }

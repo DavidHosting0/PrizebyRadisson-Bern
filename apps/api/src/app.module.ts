@@ -30,7 +30,10 @@ import { ReservationsModule } from './reservations/reservations.module';
 import { ArrivalCheckModule } from './arrival-check/arrival-check.module';
 import { BernTicketModule } from './bernticket/bernticket.module';
 import { DeparturesModule } from './departures/departures.module';
+import { NavCountsModule } from './nav-counts/nav-counts.module';
 import { MonitorMapModule } from './monitor-map/monitor-map.module';
+import { EventRadarModule } from './event-radar/event-radar.module';
+import { DataKeysModule } from './data-keys/data-keys.module';
 import { GuidesModule } from './guides/guides.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PushModule } from './push/push.module';
@@ -43,6 +46,7 @@ import { LoansModule } from './loans/loans.module';
 import { BreakfastModule } from './breakfast/breakfast.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ReviewAnalyzerModule } from './review-analyzer/review-analyzer.module';
+import { ReviewReplyModule } from './review-reply/review-reply.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -81,7 +85,10 @@ import configuration from './config/configuration';
     ArrivalCheckModule,
     BernTicketModule,
     DeparturesModule,
+    NavCountsModule,
     MonitorMapModule,
+    EventRadarModule,
+    DataKeysModule,
     GuidesModule,
     NotificationsModule,
     PushModule,
@@ -94,6 +101,7 @@ import configuration from './config/configuration';
     BreakfastModule,
     ActivityLogModule,
     ReviewAnalyzerModule,
+    ReviewReplyModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

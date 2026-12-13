@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { MonitorMapAircraft, MonitorMapAircraftKind } from '@housekeeping/shared';
+import { OUTBOUND_USER_AGENT, OpenSkyAuthService } from '../data-keys/opensky-auth.service';
+import {
+  aviationPollIntervalMs,
+  blockAfterRateLimitMs,
+  maxAircraftAgeMs,
+  shouldPollAviation,
+} from './aviation-polling';
 
 type OpenSkyState = (
   | string
@@ -19,26 +26,71 @@ const BERN_BBOX = {
 export class AviationService {
   private readonly log = new Logger(AviationService.name);
   private cache: { fetchedAt: Date; aircraft: MonitorMapAircraft[] } | null = null;
+  private lastAttemptAt: number | null = null;
+  private blockedUntil: number | null = null;
+  /** Whether the last successful request used the stored OpenSky account. */
+  private usedAccount = false;
+  private lastAuthError: string | null = null;
+  private lastFetchError: string | null = null;
 
+  constructor(private readonly auth: OpenSkyAuthService) {}
+
+  /** Stale positions are dropped, so a failing feed shows no aircraft instead of old ones. */
   getCached(): { fetchedAt: Date | null; aircraft: MonitorMapAircraft[] } {
     if (!this.cache) return { fetchedAt: null, aircraft: [] };
-    return { fetchedAt: this.cache.fetchedAt, aircraft: this.cache.aircraft };
+    const age = Date.now() - this.cache.fetchedAt.getTime();
+    const fresh = age <= maxAircraftAgeMs(aviationPollIntervalMs(this.usedAccount));
+    return { fetchedAt: this.cache.fetchedAt, aircraft: fresh ? this.cache.aircraft : [] };
   }
 
+  /**
+   * Called every 30 s by the scheduler. With an OpenSky account every tick fetches;
+   * without one only every 5 minutes, so the anonymous quota lasts the whole day.
+   */
   async refresh(): Promise<MonitorMapAircraft[]> {
-    const url = new URL('https://opensky-network.org/api/states/all');
-    url.searchParams.set('lamin', String(BERN_BBOX.lamin));
-    url.searchParams.set('lomin', String(BERN_BBOX.lomin));
-    url.searchParams.set('lamax', String(BERN_BBOX.lamax));
-    url.searchParams.set('lomax', String(BERN_BBOX.lomax));
+    let token: string | null = null;
+    try {
+      token = await this.auth.getAccessToken();
+      this.lastAuthError = null;
+    } catch (e) {
+      // A refused account falls back to anonymous requests instead of losing the layer.
+      const message = (e as Error).message;
+      if (message !== this.lastAuthError) this.log.warn(`${message} Weiter ohne Konto.`);
+      this.lastAuthError = message;
+    }
 
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'HousekeepingMonitorMap/1.0' },
-      signal: AbortSignal.timeout(15_000),
-    });
+    const now = Date.now();
+    if (!shouldPollAviation(this.lastAttemptAt, now, aviationPollIntervalMs(!!token), this.blockedUntil)) {
+      return this.getCached().aircraft;
+    }
+    this.lastAttemptAt = now;
+    try {
+      const aircraft = await this.fetchAircraft(token, now);
+      this.lastFetchError = null;
+      return aircraft;
+    } catch (e) {
+      this.lastFetchError = (e as Error).message;
+      throw e;
+    }
+  }
+
+  private async fetchAircraft(token: string | null, now: number): Promise<MonitorMapAircraft[]> {
+    let res = await this.fetchStates(token);
+    if (res.status === 401 && token) {
+      // Token expired early: fetch a new one once.
+      this.auth.invalidate();
+      token = await this.auth.getAccessToken().catch(() => null);
+      res = await this.fetchStates(token);
+    }
+    if (res.status === 429) {
+      this.blockedUntil = now + blockAfterRateLimitMs(res.headers.get('x-rate-limit-retry-after-seconds'));
+      throw new Error(`OpenSky: Tageskontingent aufgebraucht (${token ? 'mit Konto' : 'ohne Konto'})`);
+    }
     if (!res.ok) {
       throw new Error(`OpenSky HTTP ${res.status}`);
     }
+    this.blockedUntil = null;
+    this.usedAccount = !!token;
 
     const body = (await res.json()) as { states: OpenSkyState[] | null };
     const aircraft = (body.states ?? [])
@@ -99,7 +151,19 @@ export class AviationService {
     return 'aircraft';
   }
 
+  private fetchStates(token: string | null): Promise<Response> {
+    const url = new URL('https://opensky-network.org/api/states/all');
+    url.searchParams.set('lamin', String(BERN_BBOX.lamin));
+    url.searchParams.set('lomin', String(BERN_BBOX.lomin));
+    url.searchParams.set('lamax', String(BERN_BBOX.lamax));
+    url.searchParams.set('lomax', String(BERN_BBOX.lomax));
+    const headers: Record<string, string> = { 'User-Agent': OUTBOUND_USER_AGENT };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+  }
+
+  /** Last fetch problem, else a refused OpenSky account (the map then runs without it). */
   getLastError(): string | null {
-    return null;
+    return this.lastFetchError ?? this.lastAuthError;
   }
 }

@@ -159,6 +159,15 @@ export default function AdminAiConfigPage() {
           zwischengespeichert.
         </p>
         <p className="mt-2 text-sm text-sidebar-muted">
+          Die PrizeBern-Extension schlägt auf admin.booking.com Antworten auf
+          Gästebewertungen vor – nur auf Klick, nichts wird gespeichert. Stil und
+          Hotel-Fakten dafür stehen unter{' '}
+          <a href="/a/booking-antworten" className="text-white underline">
+            Booking-Antworten
+          </a>
+          .
+        </p>
+        <p className="mt-2 text-sm text-sidebar-muted">
           Kostenrahmen: <code>gpt-4o-mini</code> liegt bei ~0.15&nbsp;$ pro
           Million Input-Tokens und ~0.60&nbsp;$ pro Million Output-Tokens. Ein
           typisches Puzzel-Ticket kostet damit unter 0.001&nbsp;$ pro Analyse.

@@ -64,8 +64,9 @@
     "complaints": "Şikayetler",
     "loans": "Ödünç eşyalar",
     "schichtplan": "Vardiya çizelgesi",
-    "puzzle": "Puzzle",
+    "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
+    "eventRadar": "Etkinlik radarı",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
     "departures": "Ayrılışlar",
@@ -85,8 +86,72 @@
       "frontOffice": "Ön büro",
       "reviewAnalyzer": "Review Analyzer"
     },
+    "areas": {
+      "start": "Başlangıç",
+      "guests": "Misafirler",
+      "arrivalCheck": "Arrival Check",
+      "bernticket": "BernTicket",
+      "service": "Servis",
+      "rooms": "Odalar",
+      "inbox": "Gelen",
+      "shift": "Vardiya",
+      "reviews": "Yorumlar",
+      "backup": "Yedek"
+    },
+    "areaDescriptions": {
+      "start": "Günün özeti ve canlı Bern",
+      "guests": "Varışlar, konaklamalar ve rezervasyonlar",
+      "arrivalCheck": "Rezervasyonları varıştan önce kontrol et",
+      "bernticket": "Misafir biletleri ve içe aktarma",
+      "service": "Misafir istekleri ve şikâyetleri",
+      "rooms": "Durum, kat planı ve hasarlar",
+      "inbox": "Ekip sohbeti ve misafir e-postaları",
+      "shift": "Devir, görevler ve vardiya planı",
+      "reviews": "Misafirlerin bizim hakkımızda yazdıkları",
+      "backup": "EMMA çalışmazsa yedek"
+    },
+    "supervisorAreas": {
+      "start": "Başlangıç",
+      "board": "Pano",
+      "cleaning": "Temizlik",
+      "rooms": "Odalar",
+      "service": "Servis",
+      "team": "Ekip",
+      "setup": "Kurallar"
+    },
+    "supervisorAreaDescriptions": {
+      "start": "Günün özeti ve canlı Bern",
+      "board": "Odaları temizlik personeline ata",
+      "cleaning": "Açık odalar ve bugünkü ayrılışlar",
+      "rooms": "Durum, kat planı ve hasarlar",
+      "service": "Talepler, ekip sohbeti ve kayıp eşya",
+      "team": "Vardiya planı ve performans",
+      "setup": "Kontrol listeleri ve temizlik aralıkları"
+    },
+    "house": {
+      "title": "Bugün otel",
+      "dirty": "Kirli",
+      "inProgress": "Devam eden",
+      "toInspect": "Kontrol",
+      "roomsDone": "Hazır: {done} / {total}",
+      "summary": "Kirli: {dirty} · Devam eden: {inProgress} · Kontrol bekleyen: {toInspect}"
+    },
+    "reviewAnalyzerOverview": "Genel bakış",
+    "desk": {
+      "arrivals": "Varışlar",
+      "departures": "Ayrılışlar",
+      "inHouse": "Otelde",
+      "MORNING": "Sabah vardiyası",
+      "LATE": "Geç vardiya",
+      "NIGHT": "Gece vardiyası"
+    },
+    "counts": {
+      "urgent": "{count} acil",
+      "open": "{count} açık",
+      "unassigned": "Atanmamış: {count}"
+    },
     "teamChat": "Ekip sohbeti",
-    "puzzleTickets": "Puzzle biletleri",
+    "puzzleTickets": "Puzzel biletleri",
     "collapse": "Daralt",
     "expandSidebar": "Kenar çubuğunu genişlet",
     "collapseSidebar": "Kenar çubuğunu daralt",
@@ -99,8 +164,8 @@
     "reviewAnalyzerAlerts": "Uyarılar",
     "reviewAnalyzerSettings": "Ayarlar",
     "breakfastWishes": "Breakfast wishes",
-    "breakfast": "Breakfast",
-    "breakfastForecast": "Forecast"
+    "breakfast": "Kahvaltı",
+    "breakfastForecast": "Tahmin"
   },
   "frontOfficeBackup": {
     "title": "EMMA yedek — ön büro",
@@ -372,7 +437,17 @@
     "sendFailed": "Mesaj gönderilemedi",
     "room": "Oda {roomNumber}",
     "markDone": "Tamamlandı işaretle",
+    "openStripRequests": "{count, plural, other {# açık talep}}",
+    "openStripDamages": "{count, plural, other {# hasar}}",
+    "openStripShow": "göster",
+    "openStripHide": "gizle",
+    "urgent": "Acil",
+    "toggleDetails": "Ayrıntıları göster veya gizle",
+    "requestShort": "Talep {roomNumber}",
+    "damageShort": "Hasar {roomNumber}",
     "requestStatus": {
+      "openShort": "Açık",
+      "inProgressShort": "Devam ediyor",
       "open": "Açık — henüz üstlenilmedi",
       "claimed": "Üstlenildi",
       "claimedBy": "{prefix} · {name} tarafından üstlenildi",
@@ -421,6 +496,48 @@
       "photoNotSupported": "Bu dosya türü desteklenmiyor. Lütfen fotoğraf veya video seçin."
     },
     "attachPhoto": "Fotoğraf veya video ekle",
+    "composerActions": "Diğer işlemler",
+    "announcement": {
+      "label": "Duyuru",
+      "newTitle": "Yeni duyuru",
+      "titleLabel": "Başlık",
+      "titlePlaceholder": "ör. 20 Aralık'ta yılbaşı partisi",
+      "bodyLabel": "Metin",
+      "bodyPlaceholder": "Herkes neyi bilmeli?",
+      "durationLabel": "Sohbette gösterme süresi",
+      "duration1d": "1 gün",
+      "duration3d": "3 gün",
+      "duration1w": "1 hafta",
+      "duration2w": "2 hafta",
+      "durationCustom": "Tarihe kadar",
+      "untilLabel": "Şu tarihe kadar göster",
+      "pollAdd": "Oylama ekle",
+      "pollRemove": "Kaldır",
+      "pollLabel": "Oylama",
+      "pollOption": "Cevap {n}",
+      "pollAddOption": "Cevap ekle",
+      "pollRemoveOption": "Cevabı kaldır",
+      "pollMultiple": "Birden fazla cevaba izin ver",
+      "pollMultipleHint": "birden fazla cevap seçilebilir",
+      "pollBadge": "Oylama",
+      "hint": "Herkes duyuruyu PrizeBern'i bir sonraki açışında pencere olarak, sonra sohbetin üstünde kırmızı olarak görür.",
+      "publish": "Yayınla",
+      "publishing": "Yayınlanıyor…",
+      "errorTitle": "Bir başlık gir.",
+      "errorPoll": "Bir oylama en az 2 cevap gerektirir.",
+      "errorUntil": "Bitiş en az 5 dakika sonra olmalı.",
+      "errorGeneric": "Duyuru yayınlanamadı.",
+      "closeIn": "{seconds} sn sonra kapat",
+      "gotIt": "Anladım",
+      "byAuthor": "{name} tarafından",
+      "remainingDays": "{count, plural, other {# gün kaldı}}",
+      "remainingHours": "{count, plural, other {# saat kaldı}}",
+      "remainingMinutes": "{count, plural, other {# dakika kaldı}}",
+      "voters": "{count, plural, =0 {Henüz oy yok} other {# kişi oy verdi}}",
+      "voteFailed": "Oyun kaydedilemedi",
+      "end": "Duyuruyu bitir",
+      "endConfirm": "Şimdi bitirilsin mi?"
+    },
     "removePhoto": "Fotoğrafı kaldır",
     "photoAlt": "Sohbet fotoğrafı",
     "photoMessage": "Fotoğraf",
@@ -778,6 +895,11 @@
       "roomShort": "Oda {room}",
       "vccDeclined": "VCC reddedildi",
       "openReservation": "Aç",
+      "openManualTitle": "Açık manuel vakalar ({count})",
+      "openManualHint": "EMMA'da elle tamamlayın, ardından “Tamamlandı” düğmesine tıklayın – vaka herkes için kaybolur.",
+      "openManualCheckedAt": "kontrol {time}",
+      "openManualResolve": "Tamamlandı",
+      "openManualResolveError": "{guest} tamamlandı olarak işaretlenemedi: {message}",
       "failedRetry": "Teknik hatayla {count, plural, one {# rezervasyon} other {# rezervasyon}} — incelemeden sonra tekrar deneyin.",
       "retrying": "Yeniden deneniyor…",
       "retryFailed": "Başarısızları tekrarla",
@@ -792,7 +914,25 @@
       "statusSkipped": "Atlandı",
       "statusManual": "Manuel",
       "statusFailed": "Başarısız",
-      "manualReasonFallback": "Manuel inceleme gerekli."
+      "manualReasonFallback": "Manuel inceleme gerekli.",
+      "watchTitle": "Night audit’e kadar çalışıyor",
+      "watchText": "Varış listesinde görünen yeni rezervasyonlar otomatik olarak işlenir. Daha önce işlenmiş rezervasyonlar tekrarlanmaz.",
+      "watchStartedBy": "{name} tarafından {time} saatinde başlatıldı",
+      "watchLastCheck": "son kontrol {time}",
+      "watchAddedCount": "{count, plural, one {# yeni rezervasyon eklendi} other {# yeni rezervasyon eklendi}}",
+      "watchStop": "Gün boyu çalışmayı durdur",
+      "watchStopping": "Durduruluyor …",
+      "watchIdle": "Hepsi tamam – yeni rezervasyonlar bekleniyor",
+      "watchEnded": "Gün boyu çalışma {time} saatinde durdu: {reason}",
+      "watchEndNightAudit": "night audit",
+      "watchEndStopped": "elle durduruldu",
+      "watchEndCancelled": "çalışma iptal edildi",
+      "watchEndTakenOver": "daha yeni bir çalışma devraldı",
+      "watchEndTimeout": "36 saat sonra güvenlik durdurması",
+      "autoAdded": "Yeni, {time}",
+      "watchBanner": "Varış kontrolü night audit’e kadar çalışıyor ({name} tarafından {time} saatinde başlatıldı)",
+      "watchBannerTakeover": "Yeni rezervasyonlar otomatik işlenir. Yeni bir başlatma devralır.",
+      "watchOpenRun": "Çalışmayı aç"
     },
     "damagesPage": {
       "description": "Fotoğraflı kat hizmetleri raporları",
@@ -1217,6 +1357,7 @@
       "chat": "Ekip sohbeti",
       "guides": "Kılavuzlar",
       "monitor-map": "Monitor Map",
+      "event-radar": "Etkinlik radarı",
       "integrations": "Entegrasyonlar"
     }
   },
@@ -1456,30 +1597,76 @@
     "installing": "…"
   },
   "kitchen": {
-    "statTotal": "Breakfasts today",
-    "statRemaining": "Still coming",
-    "statPeak": "Peak today",
-    "statPeakEmpty": "—",
-    "statWishes": "Special wishes",
-    "roomList": "Rooms",
-    "roomsCount": "{count} rooms",
-    "emptyList": "No breakfast bookings yet. Add a room with the keypad.",
-    "wishBadge": "Wish",
-    "persons": "{count} persons",
-    "serve": "Done",
-    "undoServe": "Undo",
-    "lookupTitle": "Room lookup",
-    "roomNumber": "Room number",
-    "foundBreakfast": "Room {room}: {count} breakfast(s)",
-    "notFound": "No breakfast for this room yet.",
-    "bookOne": "+ 1 person",
-    "bookTwo": "+ 2 persons",
-    "wishesTitle": "Special wishes",
-    "wishesEmpty": "No open wishes today.",
-    "forecastTitle": "Breakfast forecast",
-    "forecastHint": "Booked breakfasts for upcoming days. EMMA sync comes later.",
-    "forecastEmpty": "No forecast entries yet.",
-    "forecastRooms": "{count} rooms"
+    "wishBadge": "İstek",
+    "persons": "{count, plural, one {# kişi} other {# kişi}}",
+    "forecastTitle": "Kahvaltı tahmini",
+    "forecastHint": "Önümüzdeki günler için rezerve edilmiş kahvaltılar. EMMA senkronizasyonu daha sonra gelecek.",
+    "forecastEmpty": "Henüz tahmin kaydı yok.",
+    "forecastRooms": "{count, plural, one {# oda} other {# oda}}",
+    "board": {
+      "serviceLabel": "Servis özeti",
+      "progress": "<b>{arrived}</b> / {total} misafir geldi",
+      "progressLabel": "Gelen misafirler",
+      "guestsOpen": "Beklenen misafir",
+      "roomsOpen": "Beklenen oda",
+      "allergies": "Alerjiler",
+      "allergiesHint": "Alerjisi olan beklenen odalar",
+      "arrivalsChart": "15 dakikada gelenler",
+      "arrivalsBar": "{time}: {count, plural, one {# misafir} other {# misafir}}",
+      "tomorrow": "Yarın",
+      "guestsCount": "{count, plural, one {<b>#</b> misafir} other {<b>#</b> misafir}}",
+      "filterLabel": "Odaları filtrele",
+      "filterOpen": "Bekleyen",
+      "filterArrived": "Gelen",
+      "filterAll": "Tümü",
+      "emptyOpen": "Rezervasyonlu tüm misafirler geldi.",
+      "emptyArrived": "Henüz kimse gelmedi.",
+      "emptyAll": "Bugün için henüz kahvaltı rezervasyonu yok. Rezervasyon için oda numarası girin.",
+      "loadFailed": "Kahvaltı listesi yüklenemedi.",
+      "stale": "Bağlantı yok – son güncelleme {time}",
+      "roomList": "Oda listesi",
+      "arrivedAt": "{count, plural, one {Geldi} other {Hepsi geldi}} · {time}"
+    },
+    "kiosk": {
+      "keepAwake": "Ekran açık",
+      "keepAwakeHint": "Tabletin uyku moduna geçmesini engeller",
+      "largeText": "Büyük yazı"
+    },
+    "checkIn": {
+      "panelLabel": "Oda gir",
+      "room": "Oda",
+      "idle": "Oda numarasını yazın\nveya bir odaya dokunun",
+      "suggestions": "Eşleşen odalar",
+      "noPrefix": "{input} ile başlayan rezervasyonlu oda yok",
+      "sourceEmma": "EMMA'dan",
+      "sourceManual": "elle eklendi",
+      "booked": "{count, plural, one {# kişilik rezervasyon} other {# kişilik rezervasyon}}",
+      "markAllArrived": "{count, plural, one {Misafir geldi} other {Hepsi geldi (#)}}",
+      "arrivedSince": "{count, plural, one {Geldi} other {Hepsi geldi}} · saat {time}",
+      "arrivedBy": "Kaydeden: {name}",
+      "reset": "Gelişi geri al",
+      "notBooked": "{room} numaralı odanın kahvaltı rezervasyonu yok",
+      "bookFor": "{count, plural, one {# kişi için rezervasyon yap} other {# kişi için rezervasyon yap}}",
+      "personsLess": "Bir kişi azalt",
+      "personsMore": "Bir kişi ekle",
+      "openPad": "Oda numarası gir",
+      "quickArrived": "Geldi",
+      "quickArrivedAria": "Oda {room}: {count, plural, one {misafir geldi} other {# misafirin hepsi geldi}}",
+      "readOnly": "Yalnızca görüntüleme – burada geliş kaydedemezsiniz."
+    },
+    "numpad": {
+      "clear": "Temizle",
+      "backspace": "Son rakamı sil"
+    },
+    "undo": {
+      "arrived": "Oda {room} · {count, plural, one {# misafir geldi} other {# misafir geldi}}",
+      "action": "Geri al"
+    },
+    "error": {
+      "roomNotFound": "{room} numaralı oda yok.",
+      "generic": "Olmadı. Lütfen tekrar deneyin.",
+      "saveFailed": "{room} numaralı oda kaydedilemedi. Lütfen tekrar deneyin."
+    }
   },
   "breakfastWishes": {
     "date": "Service date",
@@ -1502,13 +1689,13 @@
       "ALL": "All"
     },
     "tag": {
-      "glutenfrei": "Gluten-free",
+      "glutenfrei": "Glütensiz",
       "vegan": "Vegan",
-      "vegetarisch": "Vegetarian",
-      "laktosefrei": "Lactose-free",
-      "schweinefleischfrei": "No pork",
-      "allergie": "Allergy",
-      "andere": "Other"
+      "vegetarisch": "Vejetaryen",
+      "laktosefrei": "Laktozsuz",
+      "schweinefleischfrei": "Domuz etsiz",
+      "allergie": "Alerji",
+      "andere": "Diğer"
     }
   },
   "bernticket": {
@@ -1932,6 +2119,295 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
+    }
+  },
+  "eventRadar": {
+    "title": "Etkinlik radarı",
+    "description": "{count} etkinlik · Bern, Thun, Fribourg, Interlaken",
+    "lastScan": "Son tarama {time}",
+    "neverScanned": "Henüz taranmadı",
+    "firstScanHint": "Kaynaklar API başladıktan kısa süre sonra ilk kez, ardından 6 saatte bir taranır.",
+    "scanNow": "Şimdi tara",
+    "scanning": "Taranıyor…",
+    "loading": "Etkinlik radarı yükleniyor…",
+    "loadError": "Etkinlikler yüklenemedi.",
+    "view": {
+      "timeline": "Zaman çizelgesi",
+      "list": "Liste",
+      "sources": "Kaynaklar"
+    },
+    "range": {
+      "week": "Hafta",
+      "threeWeeks": "3 hafta",
+      "month": "Ay",
+      "quarter": "Çeyrek"
+    },
+    "nav": {
+      "prev": "Geri",
+      "next": "İleri",
+      "today": "Bugün"
+    },
+    "filter": {
+      "category": "Tür",
+      "allCategories": "Tüm türler",
+      "search": "Etkinlik veya mekân ara"
+    },
+    "size": {
+      "XL": "Çok büyük",
+      "L": "Büyük",
+      "M": "Orta",
+      "S": "Küçük",
+      "INFO": "Tatiller"
+    },
+    "city": {
+      "BERN": "Bern",
+      "THUN": "Thun",
+      "FRIBOURG": "Fribourg",
+      "INTERLAKEN": "Interlaken",
+      "CH": "İsviçre"
+    },
+    "status": {
+      "CONFIRMED": "Onaylandı",
+      "TENTATIVE": "Geçici",
+      "SOLD_OUT": "Tükendi",
+      "CANCELLED": "İptal edildi"
+    },
+    "category": {
+      "FAIR": "Fuar",
+      "CONGRESS": "Kongre",
+      "SPORT": "Spor",
+      "CONCERT": "Konser",
+      "POLITICS": "Siyaset",
+      "FESTIVAL": "Festival ve pazar",
+      "CULTURE": "Kültür ve gösteri",
+      "HOLIDAY": "Resmî tatil",
+      "SCHOOL_HOLIDAY": "Okul tatili",
+      "OTHER": "Diğer"
+    },
+    "timeline": {
+      "empty": "Bu dönemde etkinlik yok.",
+      "pressure": "Günlük etkinlik yoğunluğu",
+      "pressureTip": "Etkinlik yoğunluğu: {value}",
+      "dayEvents": "{count, plural, =0 {Etkinlik yok} other {# etkinlik}}",
+      "dayXl": "{count} çok büyük",
+      "dayL": "{count} büyük",
+      "moreTip": "{count} etkinlik daha – günü aç"
+    },
+    "list": {
+      "empty": "Bu filtrelerle etkinlik yok.",
+      "series": "Seri",
+      "dates": "{count} tarih"
+    },
+    "detail": {
+      "close": "Kapat",
+      "visitors": "Ziyaretçi",
+      "visitorsValue": "yaklaşık {count}",
+      "capacityValue": "Mekân kapasitesi yaklaşık {count}",
+      "unknown": "Bilinmiyor",
+      "distance": "Otele uzaklık",
+      "km": "{km} km",
+      "days": "Süre",
+      "daysValue": "{count, plural, one {# gün} other {# gün}}",
+      "region": "Bölge",
+      "firstSeen": "İlk bulunma",
+      "lastSeen": "Son onay",
+      "sources": "Kaynaklar",
+      "description": "Açıklama",
+      "more": "Daha fazla",
+      "less": "Daha az",
+      "aiLater": "Yapay zekâ değerlendirmesi daha sonra gelecek: talebe etkisi, geçmiş yıllarla karşılaştırma ve fiyat önerisi.",
+      "openSource": "Kaynağı aç",
+      "series": "Seri · {count} tarih",
+      "occupancy": "Bu günlerde doluluk",
+      "occupancyHint": "Sağda: son 24 saatteki değişim. Tıklama günü açar."
+    },
+    "sources": {
+      "active": "Etkin",
+      "lastRun": "Son tarama",
+      "upcoming": "Yaklaşan etkinlikler",
+      "state": {
+        "ok": "Çalışıyor",
+        "stale": "24 saatten eski",
+        "error": "Hata",
+        "never": "Hiç taranmadı",
+        "off": "Kapalı"
+      }
+    },
+    "hover": {
+      "visitors": "ziyaretçi",
+      "openDay": "Doluluk ve günün tüm etkinlikleri için tıklayın"
+    },
+    "occupancy": {
+      "row": "Doluluk (EMMA)",
+      "asOf": "saat {time}",
+      "tip": "{total} odadan {confirmed} satıldı (% {percent})",
+      "pickup24hShort": "24 saatte {value}",
+      "noneInRange": "Bu dönem için henüz EMMA doluluk verisi yok.",
+      "sourceName": "EMMA doluluk tahmini",
+      "running": "Okunuyor…",
+      "schedule": "Saatlik, bugünden {days} gün ileriye",
+      "captureNow": "Şimdi oku",
+      "lastRun": "Son okuma",
+      "lastSuccess": "Son başarılı",
+      "nights": "Okunan geceler",
+      "retention": "Saklama",
+      "retentionValue": "Tarihten 3 ay sonrasına kadar",
+      "state": {
+        "ok": "Çalışıyor",
+        "stale": "3 saatten eski",
+        "error": "Hata",
+        "never": "Hiç okunmadı"
+      }
+    },
+    "day": {
+      "subtitle": "Bu gün {count, plural, =0 {etkinlik yok} other {# etkinlik}}",
+      "occupancy": "Doluluk",
+      "noOccupancy": "Bu gün için doluluk verisi yok. EMMA bugün ve sonraki iki ay için saatlik okunur.",
+      "roomsSold": "{total} odadan {confirmed} satıldı",
+      "free": "Boş",
+      "arrivals": "Girişler",
+      "departures": "Çıkışlar",
+      "tentative": "Opsiyonlar",
+      "groups": "Gruplar",
+      "blocked": "Bloke",
+      "blockedHint": "Arızalı veya bloke odalar",
+      "pickup24h": "Son 24 saat",
+      "pickup7d": "Son 7 gün",
+      "roomsDelta": "{value} oda",
+      "asOf": "Saat {time} · {count} saatlik okuma kayıtlı",
+      "curve": "Rezervasyon eğrisi (satılan odalar)",
+      "changes": "Gelen rezervasyonlar",
+      "changesHint": "Saat başına net: yeni rezervasyonlar eksi iptaller.",
+      "noChanges": "Kayıt başladığından beri değişiklik yok.",
+      "between": "{from} – {to}",
+      "tentativeDelta": "Opsiyonlar {value}",
+      "showAll": "Tümünü göster ({count})",
+      "events": "Bu günün etkinlikleri",
+      "noEvents": "Bu gün etkinlik yok."
+    }
+  },
+  "monitorMap": {
+    "title": "Monitor Map · Bern",
+    "updated": "Canlı · {time} itibarıyla",
+    "loading": "Monitor Map yükleniyor…",
+    "loadError": "Monitor Map yüklenemedi.",
+    "status": {
+      "safety": "Güvenlik · 24 sa",
+      "safetyCount": "{count, plural, other {# bildirim}}",
+      "safetyNone": "Bildirim yok",
+      "eventsToday": "Bugünkü etkinlikler",
+      "eventsNone": "Büyük etkinlik yok",
+      "eventsMore": "+{count} daha",
+      "eventVisitors": "yaklaşık {count, number} ziyaretçi",
+      "aviation": "Hava sahası",
+      "aviationValue": "{planes, plural, other {# uçak}} · {helicopters, plural, other {# helikopter}}",
+      "transit": "Otel çevresinde toplu taşıma",
+      "transitOk": "Hepsi zamanında",
+      "transitDelays": "{count, plural, one {# gecikme} other {# gecikme}}",
+      "transitCancelled": "{count, plural, one {# iptal} other {# iptal}}",
+      "transitDisruptions": "{count, plural, one {Bern çevresinde # aksaklık} other {Bern çevresinde # aksaklık}}",
+      "transitNoData": "Sefer bilgisi yok"
+    },
+    "views": {
+      "label": "Görünüm",
+      "all": "Durum",
+      "safety": "Güvenlik",
+      "events": "Etkinlikler",
+      "transit": "Toplu taşıma"
+    },
+    "range": {
+      "label": "Dönem",
+      "today": "Bugün",
+      "days3": "3 gün",
+      "days7": "7 gün"
+    },
+    "layers": {
+      "label": "Katmanlar",
+      "open": "Katmanlar",
+      "close": "Katmanları daralt",
+      "police": "Polis",
+      "news": "Haberler",
+      "events": "Etkinlikler ve fuarlar",
+      "aviation": "Havacılık",
+      "dangerOnly": "Yalnızca tehlikeler",
+      "transit": "Toplu taşıma ve aksaklıklar"
+    },
+    "feed": {
+      "title": "Şimdi",
+      "reports": "Bildirimler",
+      "events": "Etkinlikler",
+      "helicopters": "Helikopterler",
+      "empty": "Bu seçim için kayıt yok.",
+      "noPosition": "konum yok",
+      "live": "canlı",
+      "transit": "Toplu taşıma",
+      "since": "{time} itibarıyla"
+    },
+    "kind": {
+      "police": "Polis",
+      "news": "Haber",
+      "event": "Etkinlik",
+      "aircraft": "Uçak",
+      "helicopter": "Helikopter",
+      "transit": "Toplu taşıma",
+      "disruption": "Toplu taşıma aksaklığı"
+    },
+    "dangerType": {
+      "demo": "Gösteri",
+      "sperrung": "Yol kapama",
+      "unfall": "Kaza",
+      "brand": "Yangın",
+      "gewalt": "Şiddet",
+      "polizei": "Polis",
+      "konflikt": "Çatışma"
+    },
+    "when": {
+      "until": "{date} tarihine kadar"
+    },
+    "detail": {
+      "close": "Kapat",
+      "time": "Zaman",
+      "place": "Yer",
+      "size": "Büyüklük",
+      "visitors": "Ziyaretçi",
+      "visitorsValue": "yaklaşık {count}",
+      "distance": "Otele uzaklık",
+      "km": "{km} km",
+      "altitude": "İrtifa",
+      "metres": "{m} m",
+      "speed": "Hız",
+      "kmh": "{kmh} km/sa",
+      "origin": "Menşe",
+      "openArticle": "Haberi aç",
+      "openReport": "Bildirimi aç",
+      "openSource": "Kaynağı aç",
+      "since": "Başlangıç",
+      "until": "Tahmini bitiş",
+      "lines": "Hatlar"
+    },
+    "controls": {
+      "hotel": "Otele git",
+      "list": "Liste"
+    },
+    "transit": {
+      "hubTitle": "Otel yakınındaki kalkışlar",
+      "tabs": {
+        "train": "Tren",
+        "tram": "Tramvay",
+        "bus": "Otobüs"
+      },
+      "platform": "Peron {platform}",
+      "cancelled": "iptal",
+      "occupancy": {
+        "1": "Az dolu",
+        "2": "Orta dolu",
+        "3": "Çok dolu"
+      },
+      "noDepartures": "Yakında kalkış yok.",
+      "stopError": "Sefer bilgisi şu an alınamıyor.",
+      "source": "Güncelleme {time} · transport.opendata.ch",
+      "disruptionsNoKey": "Aksaklık bildirimleri henüz ayarlanmadı.",
+      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor."
     }
   }
 }
