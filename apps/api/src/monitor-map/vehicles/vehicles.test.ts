@@ -333,3 +333,20 @@ test('timetable discovery picks the dataset valid today and its newest zip', () 
   assert.equal(r.resourceId, 'new');
   assert.equal(r.size, 129963429);
 });
+
+test('heading: direction of the current stretch, the next one while waiting at a stop', async () => {
+  const { headingAlongPath } = await import('@housekeeping/shared');
+  const north: Array<[number, number, number]> = [
+    [7.45, 46.95, 0],
+    [7.45, 46.96, 60_000],
+  ];
+  assert.equal(Math.round(headingAlongPath(north, 30_000)!), 0);
+  const waitThenEast: Array<[number, number, number]> = [
+    [7.45, 46.95, 0],
+    [7.45, 46.95, 30_000],
+    [7.46, 46.95, 90_000],
+  ];
+  assert.equal(Math.round(headingAlongPath(waitThenEast, 10_000)!), 90, 'faces the next stretch while waiting');
+  assert.equal(Math.round(headingAlongPath(waitThenEast, 200_000)!), 90, 'after the end: last stretch');
+  assert.equal(headingAlongPath([[7.45, 46.95, 0]], 0), null);
+});

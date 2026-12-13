@@ -30,6 +30,14 @@ export const VEHICLE_MODE_COLORS = {
   other: '#8EA2BE',
 } as const;
 
+/** Halo of the line number on a vehicle: a dark tone of its colour, readable on the body and the map. */
+export const VEHICLE_LABEL_HALO = {
+  train: '#2B4A86',
+  tram: '#15665A',
+  bus: '#475870',
+  other: '#475870',
+} as const;
+
 /** On time, some delays, cancellations or long delays, no data. */
 export const TRANSIT_STATUS_COLORS = {
   ok: '#5FB58A',
@@ -132,6 +140,130 @@ function drawHelicopter(fill: string, outline: string) {
   return ctx.getImageData(0, 0, size * RATIO, size * RATIO);
 }
 
+// ---------------------------------------------------------------- vehicles
+
+/**
+ * Vehicles seen from above, front at the top: flat shapes in the style of the map, no 3D. The map
+ * turns them in the direction of travel. A tram has five sections, a bus a joint, a train three cars.
+ * Sizes are in CSS pixels at icon-size 1 (exaggerated against real length so they stay readable).
+ */
+export type VehicleShape = 'train' | 'tram' | 'bus';
+export type VehicleDelayState = 'ok' | 'late' | 'veryLate';
+export const VEHICLE_SHAPES: VehicleShape[] = ['train', 'tram', 'bus'];
+export const VEHICLE_DELAY_STATES: VehicleDelayState[] = ['ok', 'late', 'veryLate'];
+
+export function vehicleIconId(shape: VehicleShape, state: VehicleDelayState): string {
+  return `mm-vehicle-${shape}-${state}`;
+}
+
+const VEHICLE_WIDTH = 10;
+const VEHICLE_PAD = 2.5;
+/** Body length of each section, front first; the gaps between are joints (tram, bus) or couplings (train). */
+const VEHICLE_SECTIONS: Record<VehicleShape, { sections: number[]; gap: number; coupled: boolean; radius: number }> = {
+  tram: { sections: [10, 6.5, 8.5, 6.5, 10], gap: 1.1, coupled: false, radius: 3.6 },
+  bus: { sections: [16, 10.5], gap: 1.6, coupled: false, radius: 2.4 },
+  train: { sections: [21, 19, 19], gap: 1.6, coupled: true, radius: 2.2 },
+};
+
+/** Lighter (amount > 0) or darker (< 0) version of a hex colour. */
+function shade(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(amount >= 0 ? c + (255 - c) * amount : c * (1 + amount));
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(mix);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, top: number, bottom: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + top, y);
+  ctx.lineTo(x + w - top, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + top);
+  ctx.lineTo(x + w, y + h - bottom);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - bottom, y + h);
+  ctx.lineTo(x + bottom, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - bottom);
+  ctx.lineTo(x, y + top);
+  ctx.quadraticCurveTo(x, y, x + top, y);
+  ctx.closePath();
+}
+
+export function vehicleIconSize(shape: VehicleShape): { width: number; height: number } {
+  const { sections, gap } = VEHICLE_SECTIONS[shape];
+  const length = sections.reduce((a, b) => a + b, 0) + gap * (sections.length - 1);
+  return { width: VEHICLE_WIDTH + VEHICLE_PAD * 2, height: length + VEHICLE_PAD * 2 };
+}
+
+function drawVehicle(shape: VehicleShape, fill: string, outline: string, outlineWidth: number) {
+  const { width, height } = vehicleIconSize(shape);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(width * RATIO);
+  canvas.height = Math.ceil(height * RATIO);
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(RATIO, RATIO);
+  const { sections, gap, coupled, radius } = VEHICLE_SECTIONS[shape];
+  const x = VEHICLE_PAD;
+  const w = VEHICLE_WIDTH;
+  const total = height - VEHICLE_PAD * 2;
+  const nose = shape === 'bus' ? radius : radius + 1.4;
+
+  const body = (y: number, h: number, i: number) => {
+    const first = i === 0;
+    const last = i === sections.length - 1;
+    // A coupled train has separate cars; tram and bus sections touch at their joints.
+    const top = first ? nose : coupled ? radius : 1;
+    const bottom = last ? (shape === 'train' ? nose - 0.6 : radius) : coupled ? radius : 1;
+    roundedRect(ctx, x, y, w, h, top, bottom);
+  };
+
+  // Outline first, as one silhouette (or one per car), so a delay ring reads as a whole.
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = outline;
+  ctx.lineWidth = outlineWidth * 2;
+  if (coupled) {
+    let y = VEHICLE_PAD;
+    sections.forEach((h, i) => {
+      body(y, h, i);
+      ctx.stroke();
+      y += h + gap;
+    });
+  } else {
+    roundedRect(ctx, x, VEHICLE_PAD, w, total, nose, radius);
+    ctx.stroke();
+  }
+
+  let y = VEHICLE_PAD;
+  sections.forEach((h, i) => {
+    body(y, h, i);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    // Roof: a lighter strip down the middle gives the shape some body without going 3D.
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = shade(fill, 0.22);
+    roundedRect(ctx, x + w * 0.3, y + 1.6, w * 0.4, h - 3.2, 1.2, 1.2);
+    ctx.fill();
+    ctx.restore();
+    if (!coupled && i < sections.length - 1) {
+      // Joint: a darker band with a fold line.
+      ctx.fillStyle = shade(fill, -0.42);
+      ctx.fillRect(x + 0.4, y + h - 0.2, w - 0.8, gap + 0.4);
+    }
+    y += h + gap;
+  });
+
+  // Windscreen at the front, so the direction of travel is clear.
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+  roundedRect(ctx, x + 1.1, VEHICLE_PAD + 0.9, w - 2.2, shape === 'bus' ? 2.6 : 3, nose - 1, 0.6);
+  ctx.fill();
+  if (shape === 'tram') {
+    // Pantograph on the second section.
+    ctx.fillStyle = shade(fill, -0.5);
+    const py = VEHICLE_PAD + sections[0] + gap + sections[1] / 2 - 1.2;
+    ctx.fillRect(x + w / 2 - 2, py, 4, 2.4);
+  }
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 export const ICON = {
   police: 'mm-police',
   news: 'mm-news',
@@ -162,6 +294,17 @@ export function addMapIcons(map: MapLibreMap, tone: MapTone) {
     [ICON.transitUnknown, drawPin(TRANSIT_STATUS_COLORS.unknown, ring, 'tram', glyph)],
     [ICON.disruption, drawPin(KIND_COLORS.disruption, ring, 'alert', glyph)],
   ];
+  const delayOutline: Record<VehicleDelayState, [string, number]> = {
+    ok: [ring, 1],
+    late: [TRANSIT_STATUS_COLORS.delays, 1.5],
+    veryLate: [TRANSIT_STATUS_COLORS.disrupted, 1.5],
+  };
+  for (const shape of VEHICLE_SHAPES) {
+    for (const state of VEHICLE_DELAY_STATES) {
+      const [outline, width] = delayOutline[state];
+      images.push([vehicleIconId(shape, state), drawVehicle(shape, VEHICLE_MODE_COLORS[shape], outline, width)]);
+    }
+  }
   for (const [id, data] of images) {
     if (!map.hasImage(id)) map.addImage(id, data, { pixelRatio: RATIO });
   }

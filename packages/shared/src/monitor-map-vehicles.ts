@@ -62,3 +62,23 @@ export function positionAlongPath(path: VehiclePathPoint[], at: number): [number
   const last = path[path.length - 1];
   return [last[0], last[1]];
 }
+
+function bearing(a: VehiclePathPoint, b: VehiclePathPoint): number {
+  const dLon = (b[0] - a[0]) * Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180);
+  const dLat = b[1] - a[1];
+  return ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360;
+}
+
+/**
+ * Direction of travel in degrees clockwise from north. While a vehicle waits at a stop it faces
+ * the next stretch; null when the path never moves.
+ */
+export function headingAlongPath(path: VehiclePathPoint[], at: number): number | null {
+  if (path.length < 2) return null;
+  let current = path.findIndex((p, i) => i > 0 && at <= p[2]);
+  if (current < 0) current = path.length - 1;
+  const moves = (i: number) => path[i][0] !== path[i - 1][0] || path[i][1] !== path[i - 1][1];
+  for (let i = current; i < path.length; i++) if (moves(i)) return bearing(path[i - 1], path[i]);
+  for (let i = current; i >= 1; i--) if (moves(i)) return bearing(path[i - 1], path[i]);
+  return null;
+}

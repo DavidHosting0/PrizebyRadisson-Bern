@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Feature, Point } from 'geojson';
 import {
+  headingAlongPath,
   positionAlongPath,
   TRANSIT_DELAY_MINUTES,
   TRANSIT_MAJOR_DELAY_MINUTES,
@@ -19,7 +20,17 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './monitor-map.css';
-import { addMapIcons, ICON, KIND_COLORS, TRANSIT_STATUS_COLORS, VEHICLE_MODE_COLORS } from './map-icons';
+import {
+  addMapIcons,
+  ICON,
+  KIND_COLORS,
+  TRANSIT_STATUS_COLORS,
+  VEHICLE_LABEL_HALO,
+  VEHICLE_MODE_COLORS,
+  vehicleIconId,
+  type VehicleDelayState,
+  type VehicleShape,
+} from './map-icons';
 import { buildMapStyle, MAP_BACKGROUND, MAP_FONT_BOLD, MAP_FONT_REGULAR, type MapTone } from './map-style';
 import { circleLine, toFeatureCollection, VEHICLE_ID_PREFIX, type MapItem } from './monitor-map-items';
 
@@ -29,6 +40,8 @@ const VEHICLE_FRAME_MS = 120;
 const VEHICLE_FRAME_REDUCED_MS = 5_000;
 /** A vehicle whose path ended this long ago is no longer trusted (refresh failed). */
 const VEHICLE_STALE_MS = 90_000;
+/** From this zoom the vehicles are drawn as shapes turned in their direction, below it as dots. */
+const VEHICLE_MODEL_ZOOM = 14;
 
 /** The transit badge sits up and to the right of the hotel pin (pixels), so the two never cover each other. */
 const HUB_OFFSET: [number, number] = [25, -17];
@@ -84,10 +97,10 @@ const LAYER = {
   transit: 'mm-transit',
   vehicleSelected: 'mm-vehicle-selected',
   vehicles: 'mm-vehicles',
-  vehicleLabels: 'mm-vehicle-labels',
+  vehicleModels: 'mm-vehicle-models',
 } as const;
 
-const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicles];
+const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicles, LAYER.vehicleModels];
 
 function emptyCollection() {
   return { type: 'FeatureCollection' as const, features: [] };
@@ -176,7 +189,7 @@ export function MonitorMapCanvas({
       // Vehicles lie under the pins: reports and events stay readable in the ÖV view.
       // Zoom must be the outermost expression, so the selection ring gets its own (larger) stops.
       const vehicleRadius = (extra: number) =>
-        ['interpolate', ['linear'], ['zoom'], VEHICLES_MIN_ZOOM, 2.8 + extra, 13, 3.9 + extra, 15, 5.4 + extra, 17, 7.5 + extra] as [
+        ['interpolate', ['linear'], ['zoom'], VEHICLES_MIN_ZOOM, 2.8 + extra, 13, 3.9 + extra, 15, 5.4 + extra * 2, 17, 7.5 + extra * 3] as [
           'interpolate',
           ...unknown[],
         ];
@@ -198,6 +211,7 @@ export function MonitorMapCanvas({
         type: 'circle',
         source: SRC.vehicles,
         minzoom: VEHICLES_MIN_ZOOM,
+        maxzoom: VEHICLE_MODEL_ZOOM,
         paint: {
           'circle-radius': vehicleRadius(0) as never,
           'circle-color': [
@@ -221,24 +235,41 @@ export function MonitorMapCanvas({
           'circle-stroke-width': ['step', ['get', 'delay'], 1.2, TRANSIT_DELAY_MINUTES, 2.2],
         },
       });
+      // Closer in: the vehicle shape, turned in the direction of travel, with its line number on top.
       map.addLayer({
-        id: LAYER.vehicleLabels,
+        id: LAYER.vehicleModels,
         type: 'symbol',
         source: SRC.vehicles,
-        minzoom: 14,
+        minzoom: VEHICLE_MODEL_ZOOM,
         layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-rotate': ['get', 'bearing'],
+          'icon-rotation-alignment': 'map',
+          'icon-pitch-alignment': 'map',
+          'icon-size': ['interpolate', ['linear'], ['zoom'], VEHICLE_MODEL_ZOOM, 0.62, 15, 0.78, 16, 0.98, 17, 1.25, 18, 1.6],
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          // Trains below trams and buses, the selected vehicle on top.
+          'symbol-sort-key': ['get', 'sort'],
           'text-field': ['get', 'line'],
           'text-font': MAP_FONT_BOLD,
-          'text-size': 10,
-          'text-anchor': 'left',
-          'text-offset': [0.75, 0],
+          'text-size': ['interpolate', ['linear'], ['zoom'], VEHICLE_MODEL_ZOOM, 9, 17, 11.5],
+          'text-rotation-alignment': 'viewport',
           'text-optional': true,
-          'text-padding': 1,
+          'text-padding': 0,
         },
         paint: {
-          'text-color': dark ? '#CBD5E1' : '#334155',
-          'text-halo-color': MAP_BACKGROUND[tone],
-          'text-halo-width': 1.3,
+          'text-color': '#FFFFFF',
+          'text-halo-color': [
+            'match',
+            ['get', 'mode'],
+            'train',
+            VEHICLE_LABEL_HALO.train,
+            'tram',
+            VEHICLE_LABEL_HALO.tram,
+            VEHICLE_LABEL_HALO.bus,
+          ],
+          'text-halo-width': 1.6,
         },
       });
       map.addLayer({
@@ -473,8 +504,10 @@ export function MonitorMapCanvas({
   }, [ready, selectedId]);
 
   // Vehicles glide along the paths from the server, by server time.
-  const vehiclesRef = useRef({ vehicles, offset: vehicleClockOffsetMs });
-  vehiclesRef.current = { vehicles, offset: vehicleClockOffsetMs };
+  const vehiclesRef = useRef({ vehicles, offset: vehicleClockOffsetMs, selectedId });
+  vehiclesRef.current = { vehicles, offset: vehicleClockOffsetMs, selectedId };
+  /** Last known direction per vehicle, for the rare path that does not move at all. */
+  const headingsRef = useRef(new Map<string, number>());
   const hasVehicles = vehicles.length > 0;
   useEffect(() => {
     const map = mapRef.current;
@@ -489,25 +522,39 @@ export function MonitorMapCanvas({
     const every = reduced ? VEHICLE_FRAME_REDUCED_MS : VEHICLE_FRAME_MS;
     let frame = 0;
     let last = 0;
+    const headings = headingsRef.current;
     const draw = () => {
-      const { vehicles: list, offset } = vehiclesRef.current;
+      const { vehicles: list, offset, selectedId: selected } = vehiclesRef.current;
       const at = Date.now() + offset;
       const features: Feature<Point>[] = [];
+      const seen = new Set<string>();
       for (const v of list) {
         if (at >= v.endsAt || v.path.length === 0) continue;
         if (at - v.path[v.path.length - 1][2] > VEHICLE_STALE_MS) continue;
         const [lon, lat] = positionAlongPath(v.path, at);
+        const id = `${VEHICLE_ID_PREFIX}${v.id}`;
+        const heading = headingAlongPath(v.path, at) ?? headings.get(id) ?? 0;
+        headings.set(id, heading);
+        seen.add(id);
+        const delay = v.delayMinutes ?? 0;
+        const state: VehicleDelayState =
+          delay >= TRANSIT_MAJOR_DELAY_MINUTES ? 'veryLate' : delay >= TRANSIT_DELAY_MINUTES ? 'late' : 'ok';
+        const shape: VehicleShape = v.mode === 'train' || v.mode === 'tram' ? v.mode : 'bus';
         features.push({
           type: 'Feature',
           geometry: { type: 'Point', coordinates: [lon, lat] },
           properties: {
-            id: `${VEHICLE_ID_PREFIX}${v.id}`,
+            id,
             mode: v.mode,
             line: v.line,
-            delay: v.delayMinutes ?? 0,
+            delay,
+            bearing: Math.round(heading),
+            icon: vehicleIconId(shape, state),
+            sort: id === selected ? 3 : shape === 'train' ? 0 : delay >= TRANSIT_DELAY_MINUTES ? 2 : 1,
           },
         });
       }
+      for (const id of headings.keys()) if (!seen.has(id)) headings.delete(id);
       source.setData({ type: 'FeatureCollection', features });
     };
     const tick = (t: number) => {
