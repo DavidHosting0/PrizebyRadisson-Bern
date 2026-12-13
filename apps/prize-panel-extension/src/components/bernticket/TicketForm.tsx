@@ -4,6 +4,7 @@ import { interpolate, useI18n } from '@/i18n';
 import { DarkDateInput } from '@/components/ui/DarkDateInput';
 import { btNights } from '@/lib/bt-format';
 import { Alert, FieldError, FieldLabel, Icon, Spinner, btInput } from './bt-ui';
+import { AreaHeader } from '@/components/ui/panel-ui';
 
 export type TicketFormValues = {
   guestName: string;
@@ -75,17 +76,7 @@ export function TicketForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-center gap-1.5 border-b border-sidebar-border px-2 py-2">
-        <button
-          type="button"
-          onClick={onCancel}
-          aria-label={m.common.back}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-sidebar-muted transition hover:bg-sidebar-hover hover:text-white"
-        >
-          <Icon name="back" size={14} />
-        </button>
-        <h2 className="text-[13px] font-semibold text-white">{mode === 'create' ? b.newTitle : b.editTitle}</h2>
-      </header>
+      <AreaHeader title={mode === 'create' ? b.newTitle : b.editTitle} onBack={onCancel} />
 
       <div className="panel-scroll-hidden min-h-0 flex-1 space-y-3.5 overflow-y-auto px-3 py-3">
         <div>

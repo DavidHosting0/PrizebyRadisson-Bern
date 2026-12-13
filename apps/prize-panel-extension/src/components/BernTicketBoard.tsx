@@ -16,6 +16,7 @@ import {
 } from '@/lib/bernticket-api';
 import { addDaysIso, localTodayIso } from '@/lib/emma-dates';
 import { Alert, Icon } from '@/components/bernticket/bt-ui';
+import { AddButton, AreaHeader } from '@/components/ui/panel-ui';
 import { TicketCard, TicketRow } from '@/components/bernticket/TicketItem';
 import { TicketForm, type TicketFormValues } from '@/components/bernticket/TicketForm';
 import { CancelSheet, PdfSheet, TwoFaSheet } from '@/components/bernticket/BtSheets';
@@ -310,20 +311,27 @@ export function BernTicketBoard() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <header className="shrink-0 border-b border-sidebar-border px-3 pb-2.5 pt-2">
-        <div className="mb-2 flex min-h-[22px] items-center justify-between gap-2">
-          <h2 className="text-[13px] font-semibold text-white">{b.title}</h2>
+      <AreaHeader
+        title={b.title}
+        actions={
+          <>
           {twoFaQ.data && (
             <button
               type="button"
               onClick={() => askTwoFa(() => undefined)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/25 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-100 transition hover:bg-amber-400/20"
+              title={b.twoFaPending}
+              aria-label={b.twoFaPending}
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-[#3A3222] px-2 text-[11px] font-medium text-[#F2D49B] transition hover:bg-[#4A3F2A]"
             >
               <Icon name="lock" size={11} />
-              {b.twoFaPending}
+              2FA
             </button>
           )}
-        </div>
+          {canWrite && <AddButton label={b.newTicket} onClick={() => startCreate()} />}
+          </>
+        }
+      />
+      <div className="shrink-0 border-b border-[#243044] px-3 py-2.5">
         <form
           className="flex gap-1.5"
           role="search"
@@ -353,19 +361,8 @@ export function BernTicketBoard() {
               </button>
             )}
           </label>
-          {canWrite && (
-            <button
-              type="button"
-              onClick={() => startCreate()}
-              aria-label={b.newTicket}
-              title={b.newTicket}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-action text-white shadow-sm transition hover:bg-[#4a82b5]"
-            >
-              <Icon name="plus" size={16} />
-            </button>
-          )}
         </form>
-      </header>
+      </div>
 
       <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain pb-14">
         {!query && <p className="px-3 pb-1.5 pt-3 text-[11px] font-medium text-sidebar-muted">{b.recent}</p>}

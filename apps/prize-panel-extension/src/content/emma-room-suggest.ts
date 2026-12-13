@@ -415,97 +415,131 @@ function ensureStyles() {
     style.id = STYLE_ID;
     document.documentElement.appendChild(style);
   }
-  if (style.dataset.v === '12') return;
-  style.dataset.v = '12';
+  if (style.dataset.v === '13') return;
+  style.dataset.v = '13';
+  const font = 'var(--sapFontFamily,"72","72full",Arial,Helvetica,sans-serif)';
   style.textContent = `
-    /* Detail: one SAP-like line under the Room field, in the document flow */
+    /* Detail: one calm group under the Room field, in the document flow.
+       Same family as the BernTicket toolbar group (muted label, chip, ghost / primary buttons). */
     #${HOST_ID}{
       box-sizing:border-box;
       position:static;
       display:flex;
       flex-flow:row wrap;
       align-items:center;
-      gap:0.25rem 0.5rem;
+      gap:0.375rem 0.5rem;
       flex:1 0 100%;
       width:100%;
       max-width:100%;
-      margin:0.25rem 0 0 0;
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
+      min-height:2.5rem;
+      margin:0.375rem 0 0 0;
+      padding:0.3125rem 0.3125rem 0.3125rem 0.625rem;
+      font-family:${font};
       font-size:0.875rem;
       line-height:1.25;
-      color:var(--sapTextColor,#1d2d3e);
-      background:transparent;
-      border:0;
+      color:#1F2A37;
+      background:#F7F8FA;
+      border:1px solid #E4E8EE;
+      border-radius:0.625rem;
       box-shadow:none;
-      padding:0;
       z-index:auto;
       pointer-events:auto;
     }
+    #${HOST_ID}:has(> .pb-ra-note){padding-right:0.625rem;}
+    #${HOST_ID}:has(> .pb-ra-main){justify-content:flex-end;}
     #${HOST_ID} *{box-sizing:border-box;}
-    #${HOST_ID} .pb-ra-top{
-      display:flex;align-items:center;justify-content:space-between;gap:4px;
+    #${HOST_ID} svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+    #${HOST_ID} .pb-ra-main{display:contents;}
+    #${HOST_ID} .pb-ra-info{
+      order:0;flex:1 1 auto;min-width:0;
+      display:flex;align-items:center;flex-wrap:wrap;gap:0.25rem 0.5rem;
     }
-    #${HOST_ID} .pb-ra-title{
-      font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
-      color:#475569;display:inline-flex;align-items:center;gap:4px;
-    }
-    #${HOST_ID} .pb-ra-dot{
-      width:6px;height:6px;border-radius:999px;background:#3b6fa0;
-    }
-    #${HOST_ID} .pb-ra-badge{
-      font-size:8px;font-weight:600;color:#64748b;background:#eef2f7;
-      border-radius:999px;padding:1px 5px;white-space:nowrap;
-    }
-    #${HOST_ID} .pb-ra-main{
-      display:inline-flex;align-items:center;gap:0.35rem;flex-wrap:wrap;
-      background:transparent;border:0;box-shadow:none;padding:0;
+    #${HOST_ID} .pb-ra-label{
+      font-size:0.8125rem;font-weight:400;white-space:nowrap;
+      color:#5B6B7F !important;
     }
     #${HOST_ID} .pb-ra-room{
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:0.875rem;font-weight:700;letter-spacing:0;line-height:1.2;
-      color:var(--sapTextColor,#1d2d3e);
+      display:inline-flex;align-items:center;
+      height:1.5rem;padding:0 0.5rem;
+      font-family:${font};font-size:0.875rem;font-weight:500;line-height:1;
+      font-variant-numeric:tabular-nums;letter-spacing:0.02em;white-space:nowrap;
+      color:#1F3A57 !important;-webkit-text-fill-color:#1F3A57 !important;
+      background:#EEF4FA;border:1px solid #CFDFEE;border-radius:7px;
     }
     #${HOST_ID} .pb-ra-meta{
-      font-size:0.75rem;color:var(--sapContent_LabelColor,#556b82);margin:0;font-weight:400;
+      margin:0;min-width:0;
+      font-size:0.8125rem;font-weight:400;
+      color:#6A7686 !important;
     }
+    #${HOST_ID} .pb-ra-now{
+      order:1;
+      appearance:none;cursor:pointer;margin:0;
+      display:inline-flex;align-items:center;
+      height:1.75rem;padding:0 0.7rem;border-radius:7px;
+      font-family:${font};font-size:0.8125rem;font-weight:600;line-height:1;white-space:nowrap;
+      color:#3B6FA0 !important;-webkit-text-fill-color:#3B6FA0 !important;
+      background:#fff !important;border:1px solid #C9D8E7 !important;
+      transition:background-color .15s,border-color .15s;
+    }
+    #${HOST_ID} .pb-ra-now:hover{background:#EDF3F8 !important;}
     #${HOST_ID} .pb-ra-actions{
-      display:flex;align-items:center;gap:3px;flex-shrink:0;margin-left:auto;
+      order:2;display:flex;align-items:center;gap:0.375rem;flex-shrink:0;margin:0;
     }
+    #${HOST_ID} .pb-ra-nudge{display:inline-flex;align-items:center;}
     #${HOST_ID} .pb-ra-btn{
-      appearance:none;cursor:pointer;
-      border:1px solid var(--sapButton_BorderColor,#bcc3ca);
-      background:var(--sapButton_Background,#fff);
-      width:1.5rem;height:1.5rem;border-radius:0.25rem;display:inline-flex;
-      align-items:center;justify-content:center;color:var(--sapButton_TextColor,#1d2d3e);padding:0;
+      appearance:none;cursor:pointer;margin:0;padding:0;
+      display:inline-flex;align-items:center;justify-content:center;
+      width:1.75rem;height:1.75rem;border-radius:7px;
+      color:#3B6FA0 !important;
+      background:#fff !important;border:1px solid #C9D8E7 !important;
+      transition:background-color .15s,border-color .15s;
     }
-    #${HOST_ID} .pb-ra-btn:hover{background:var(--sapButton_Hover_Background,#f5f6f7);}
+    #${HOST_ID} .pb-ra-btn:hover{background:#EDF3F8 !important;}
+    #${HOST_ID} .pb-ra-btn svg{width:0.875rem;height:0.875rem;}
+    #${HOST_ID} .pb-ra-nudge .pb-ra-btn{width:1.625rem;}
+    #${HOST_ID} .pb-ra-nudge .pb-ra-up{border-radius:7px 0 0 7px;}
+    #${HOST_ID} .pb-ra-nudge .pb-ra-down{border-radius:0 7px 7px 0;margin-left:-1px;}
     #${HOST_ID} .pb-ra-btn.pb-ra-accept{
-      background:var(--sapButton_Emphasized_Background,#0070f2);
-      border-color:var(--sapButton_Emphasized_BorderColor,#0070f2);
-      color:var(--sapButton_Emphasized_TextColor,#fff);
+      width:2rem;
+      color:#fff !important;
+      background:#3B6FA0 !important;border-color:#3B6FA0 !important;
     }
-    #${HOST_ID} .pb-ra-btn svg{width:13px;height:13px;display:block;}
-    #${HOST_ID} .pb-ra-nudge{display:flex;flex-direction:column;gap:2px;}
-    #${HOST_ID} .pb-ra-nudge .pb-ra-btn{width:22px;height:16px;border-radius:5px;}
-    #${HOST_ID} .pb-ra-nudge .pb-ra-btn svg{width:11px;height:11px;}
-    #${HOST_ID} .pb-ra-actions{display:flex;align-items:center;gap:4px;}
+    #${HOST_ID} .pb-ra-btn.pb-ra-accept:hover{background:#335F8A !important;border-color:#335F8A !important;}
+    #${HOST_ID} .pb-ra-btn:focus-visible,
+    #${HOST_ID} .pb-ra-now:focus-visible{outline:2px solid #3B6FA0;outline-offset:2px;position:relative;z-index:1;}
+    #${HOST_ID} .pb-ra-status{
+      order:3;flex:1 0 100%;
+      font-size:0.75rem;font-weight:500;
+      color:#2F7A53 !important;
+    }
+    #${HOST_ID} .pb-ra-status.pb-ra-warn{color:#9A6A22 !important;}
+    #${HOST_ID} .pb-ra-note{
+      font-size:0.8125rem;font-weight:400;line-height:1.25;
+      color:#5B6B7F !important;
+    }
+    #${HOST_ID} .pb-ra-top{display:flex;align-items:center;justify-content:space-between;gap:0.5rem;}
+    #${HOST_ID} .pb-ra-title{
+      display:inline-flex;align-items:center;gap:0.375rem;
+      font-size:0.8125rem;font-weight:400;color:#5B6B7F;
+    }
+    #${HOST_ID} .pb-ra-dot{width:0.375rem;height:0.375rem;border-radius:999px;background:#3B6FA0;}
+    #${HOST_ID} .pb-ra-badge{
+      font-size:0.6875rem;font-weight:500;color:#5B6B7F;background:#EEF2F6;
+      border-radius:999px;padding:0.0625rem 0.375rem;white-space:nowrap;
+    }
     #${HOST_ID} .pb-ra-menu{
-      padding-top:4px;border-top:1px solid #e2e8f0;
-      display:flex;flex-direction:column;gap:3px;
+      order:4;flex:1 0 100%;
+      display:flex;flex-direction:column;gap:1px;
+      margin-top:0.125rem;padding-top:0.25rem;border-top:1px solid #E4E8EE;
     }
     #${HOST_ID} .pb-ra-menu.pb-ra-hidden{display:none;}
     #${HOST_ID} .pb-ra-opt{
-      appearance:none;cursor:pointer;border:1px solid #e2e8f0;background:#fff;
-      border-radius:6px;padding:4px 6px;text-align:left;font-size:10px;font-weight:600;
-      color:#1a2332;width:100%;
+      appearance:none;cursor:pointer;width:100%;margin:0;
+      padding:0.375rem 0.5rem;border-radius:6px;text-align:left;
+      font-family:${font};font-size:0.8125rem;font-weight:400;line-height:1.25;
+      color:#1F2A37 !important;background:transparent !important;border:0 !important;
     }
-    #${HOST_ID} .pb-ra-status{
-      font-size:9px;font-weight:600;color:#15803d;
-    }
-    #${HOST_ID} .pb-ra-status.pb-ra-warn{color:#b45309;}
-    #${HOST_ID} .pb-ra-note{
-      font-size:0.75rem;font-weight:400;color:var(--sapContent_LabelColor,#556b82);line-height:1.25;
-    }
+    #${HOST_ID} .pb-ra-opt:hover{background:#EEF2F6 !important;}
 
     /* Check-in list Room column — one line, same height as an EMMA room number */
     .sapUiTableDataCell:has([${ROW_ATTR}="row"]) .sapUiTableCellInner,
@@ -516,7 +550,7 @@ function ensureStyles() {
     [${ROW_ATTR}="row"]{
       display:inline-flex !important;
       align-items:center;
-      gap:0.3rem;
+      gap:0.25rem;
       margin:0;
       height:1.5rem;
       line-height:1;
@@ -527,66 +561,71 @@ function ensureStyles() {
       pointer-events:auto;
       vertical-align:middle;
     }
+    /* Same proportions as the BernTicket list chip (.pb-bt-chip); blue = ready, amber = not ready yet */
     [${ROW_ATTR}="row"] .pb-ra-row-code{
+      box-sizing:border-box;
       display:inline-flex;
       align-items:center;
-      gap:0.3rem;
-      height:1.35rem;
-      padding:0 0.45rem 0 0.35rem;
-      border-radius:999px;
-      border:1px solid #8eb4d4;
-      background:#f3f8fc;
-      color:#0b3a5b;
-      font-family:var(--sapFontFamily,"72",system-ui,sans-serif);
-      font-size:0.75rem;
-      font-weight:700;
-      letter-spacing:.04em;
+      gap:0.25rem;
+      padding:0.0625rem 0.375rem;
+      border-radius:0.3125rem;
+      font-family:${font};
+      font-size:0.6875rem;
+      font-weight:600;
+      line-height:1.25;
+      letter-spacing:0.04em;
+      font-variant-numeric:tabular-nums;
       white-space:nowrap;
+      color:#1F3A57 !important;-webkit-text-fill-color:#1F3A57 !important;
+      background:#EEF4FA !important;
+      border:1px solid #CFDFEE !important;
     }
     [${ROW_ATTR}="row"] .pb-ra-row-code::before{
       content:"";
-      width:0.4rem;
-      height:0.4rem;
+      width:0.375rem;
+      height:0.375rem;
       border-radius:999px;
-      background:#1b7a3a;
+      background:#4E9A72;
       flex:0 0 auto;
     }
     [${ROW_ATTR}="row"] .pb-ra-row-code.pb-ra-dirty{
-      background:#fff8f0;
-      border-color:#e0b07a;
-      color:#7a3e00;
+      color:#7A5418 !important;-webkit-text-fill-color:#7A5418 !important;
+      background:#FBF4E8 !important;
+      border-color:#EFDDBF !important;
     }
-    [${ROW_ATTR}="row"] .pb-ra-row-code.pb-ra-dirty::before{background:#c2410c;}
+    [${ROW_ATTR}="row"] .pb-ra-row-code.pb-ra-dirty::before{background:#C98A2E;}
     [${ROW_ATTR}="row"] .pb-ra-row-note{
       display:inline-block;
       max-width:8.5rem;
-      font-size:0.68rem;
-      font-weight:600;
-      line-height:1.2;
-      color:#9a3412;
+      font-family:${font};
+      font-size:0.6875rem;
+      font-weight:500;
+      line-height:1.25;
+      color:#9A6A22 !important;
       white-space:nowrap;
       overflow:hidden;
       text-overflow:ellipsis;
     }
-    [${ROW_ATTR}="row"] .pb-ra-row-note.is-error{color:#9b1c1c;}
-    #${HOST_ID} .pb-ra-now{
-      appearance:none;cursor:pointer;
-      border:1px solid var(--sapButton_BorderColor,#bcc3ca);
-      background:var(--sapButton_Background,#fff);
-      border-radius:0.25rem;padding:0.15rem 0.4rem;
-      font:inherit;font-size:0.75rem;font-weight:600;
-      color:var(--sapButton_TextColor,#1d2d3e);
-    }
-    #${HOST_ID} .pb-ra-now:hover{background:var(--sapButton_Hover_Background,#f5f6f7);}
+    [${ROW_ATTR}="row"] .pb-ra-row-note.is-error{color:#9E2F2F !important;}
     [${ROW_ATTR}="row"] .pb-ra-row-accept{
-      appearance:none;cursor:pointer;
+      box-sizing:border-box;
+      appearance:none;cursor:pointer;margin:0;padding:0;
       display:inline-flex;align-items:center;justify-content:center;
-      width:1.35rem;height:1.35rem;padding:0;
-      border:1px solid #1b7a3a;background:#1b7a3a;color:#fff;
-      border-radius:999px;
+      width:1.125rem;height:1.125rem;
+      border-radius:0.3125rem;
+      color:#3B6FA0 !important;
+      background:#fff !important;
+      border:1px solid #C9D8E7 !important;
+      transition:background-color .15s,border-color .15s,color .15s;
     }
-    [${ROW_ATTR}="row"] .pb-ra-row-accept:hover{background:#14632f;}
-    [${ROW_ATTR}="row"] .pb-ra-row-accept svg{width:0.8rem;height:0.8rem;display:block;}
+    [${ROW_ATTR}="row"] .pb-ra-row-accept:hover{
+      color:#fff !important;background:#3B6FA0 !important;border-color:#3B6FA0 !important;
+    }
+    [${ROW_ATTR}="row"] .pb-ra-row-accept:focus-visible{outline:2px solid #3B6FA0;outline-offset:1px;}
+    [${ROW_ATTR}="row"] .pb-ra-row-accept svg{
+      width:0.6875rem;height:0.6875rem;display:block;
+      fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;
+    }
     #${ASSIGN_ALL_ID}{margin-inline-end:0.25rem;}
     #${ASSIGN_COUNT_ID}{
       display:inline-flex;align-items:center;
@@ -720,7 +759,8 @@ function renderHost(host: HTMLElement) {
     : '';
   host.innerHTML =
     `<div class="pb-ra-main">` +
-    `<div><div class="pb-ra-room" title="${escapeAttr(msgs.emmaRoom.previewNote)}">${escapeHtml(suggestion.roomNumber.padStart(4, '0'))}</div>` +
+    `<div class="pb-ra-info"><span class="pb-ra-label">${escapeHtml(msgs.emmaRoom.labelDefault)}</span>` +
+    `<div class="pb-ra-room" title="${escapeAttr(msgs.emmaRoom.previewNote)}">${escapeHtml(suggestion.roomNumber.padStart(4, '0'))}</div>` +
     `<div class="pb-ra-meta">${escapeHtml(meta)}</div></div>` +
     `<div class="pb-ra-actions">` +
     `<div class="pb-ra-nudge">` +

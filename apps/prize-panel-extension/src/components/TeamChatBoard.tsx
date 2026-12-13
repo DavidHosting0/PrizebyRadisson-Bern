@@ -48,6 +48,8 @@ import {
   type CreateKind,
 } from '@/components/team-chat/ChatCreate';
 import { AnnouncementBanner } from '@/components/team-chat/Announcements';
+import { AreaHeader, SendButton } from '@/components/ui/panel-ui';
+import { useI18n } from '@/i18n';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
 const MORE_EMOJIS = [
@@ -278,7 +280,7 @@ function MentionComposer({
         ref={textareaRef}
         rows={1}
         disabled={disabled}
-        className="max-h-20 min-h-[32px] w-full resize-none rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] text-white placeholder:text-sidebar-muted focus:border-action focus:outline-none disabled:opacity-50"
+        className="block max-h-20 min-h-[36px] w-full resize-none rounded-[18px] border border-white/[0.1] bg-white/[0.05] px-3.5 py-[8px] text-[12px] leading-[18px] text-white placeholder:text-sidebar-muted/80 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25 disabled:opacity-50 [&::placeholder]:overflow-hidden [&::placeholder]:text-ellipsis [&::placeholder]:whitespace-nowrap"
         placeholder={placeholder}
         value={value}
         onChange={onInputChange}
@@ -606,6 +608,7 @@ export function TeamChatBoard() {
   const canCreateRequest = usePermission('SERVICE_REQUEST_CREATE');
   const canCreateDamage = usePermission('DAMAGE_REPORT_CREATE');
   const qc = useQueryClient();
+  const { m: tx } = useI18n();
   const locale = user?.preferredLocale || 'de';
   const ui = useMemo(() => chatUi(locale), [locale]);
   const isHk = user?.role === 'HOUSEKEEPER' || user?.role === 'SUPERVISOR';
@@ -1006,6 +1009,7 @@ export function TeamChatBoard() {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-sidebar">
+      <AreaHeader title={tx.nav.chatTitle} />
       <AnnouncementBanner />
       {chatReady && (
         <OpenStrip requests={openRequests} damages={openDamages} ui={ui} onJump={jumpToFeedItem} />
@@ -1186,8 +1190,8 @@ export function TeamChatBoard() {
                     className={clsx(
                       'min-w-[44px] max-w-full px-2.5 py-1.5 text-left transition',
                       mine
-                        ? 'rounded-[14px] rounded-br-[4px] bg-action text-white'
-                        : clsx('bg-[#222E40] text-[#E2E8F0]', isHead ? 'rounded-[14px] rounded-tl-[4px]' : 'rounded-[14px]'),
+                        ? 'rounded-[14px] rounded-br-[4px] bg-[#2B4A6B] text-[#E6F0FA]'
+                        : clsx('bg-[#212C3D] text-[#E2E8F0]', isHead ? 'rounded-[14px] rounded-tl-[4px]' : 'rounded-[14px]'),
                       menu?.message.id === m.id && 'ring-2 ring-action/40',
                       isTemp && 'opacity-70',
                     )}
@@ -1303,7 +1307,7 @@ export function TeamChatBoard() {
       )}
 
       {canPost ? (
-        <form onSubmit={onSubmit} className="shrink-0 border-t border-sidebar-border px-2 py-1.5">
+        <form onSubmit={onSubmit} className="shrink-0 border-t border-[#243044] px-2.5 pb-2.5 pt-2">
           <div className="flex items-end gap-1.5">
             <input
               ref={photoInputRef}
@@ -1343,14 +1347,7 @@ export function TeamChatBoard() {
               placeholder={ui.placeholder}
               onSubmitShortcut={doSend}
             />
-            <Button
-              type="submit"
-              variant="action"
-              disabled={!body.trim() && !photoFile}
-              className="h-8 shrink-0 rounded-full px-3 text-[11px]"
-            >
-              →
-            </Button>
+            <SendButton label={tx.panel.send} disabled={!body.trim() && !photoFile} />
           </div>
           {err && <p className="mt-1 text-[12px] text-red-300">{err}</p>}
         </form>

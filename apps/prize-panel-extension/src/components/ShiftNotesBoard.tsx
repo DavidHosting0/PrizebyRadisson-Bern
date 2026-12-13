@@ -9,8 +9,20 @@ import type {
 import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
 import { useAuth, usePermission } from '@/lib/auth-context';
-import { Button } from './ui/Button';
 import { DarkDateInput } from './ui/DarkDateInput';
+import {
+  AreaHeader,
+  EmptyState,
+  FieldError,
+  Icon,
+  Pill,
+  RoundCheck,
+  Segmented,
+  SendButton,
+  btnPrimary,
+  composeInput,
+  fieldInput,
+} from './ui/panel-ui';
 
 function todayIso() {
   const d = new Date();
@@ -52,6 +64,7 @@ export function ShiftNotesBoard() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
   const calendarToday = todayIso();
 
   const handoverQ = useQuery({
@@ -197,310 +210,236 @@ export function ShiftNotesBoard() {
   const showComposer = canWrite && mode === 'today';
   const showDayList = mode === 'browse' && !browseDate;
   const loading = showDayList ? daysQ.isLoading : notesQ.isLoading;
+  const openNotes = notes.filter((n) => !n.completed);
+  const doneNotes = notes.filter((n) => n.completed);
+
+  const sub =
+    mode === 'today'
+      ? `${handoverQ.data?.activeShiftLabel ?? m.common.ellipsis} · ${formatDayShort(operatingDay, intl)}`
+      : browseDate
+        ? formatDayShort(browseDate, intl)
+        : m.notes.daysWithNotes;
+
+  const noteCard = (n: ShiftNoteDto) => {
+    const mine = user?.id === n.createdBy.id;
+    const editing = editingId === n.id;
+    const toggling = toggleCompleteMut.isPending && toggleCompleteMut.variables?.id === n.id;
+    return (
+      <li
+        key={n.id}
+        className={clsx(
+          'rounded-[12px] border px-2.5 py-2',
+          n.completed ? 'border-[#243044] bg-transparent' : 'border-[#2D3A4F] bg-[#1F2938]',
+        )}
+      >
+        <div className="flex gap-2.5">
+          {canWrite && (
+            <span className="pt-px">
+              <RoundCheck
+                checked={n.completed}
+                disabled={toggling}
+                label={n.completed ? m.notes.ariaMarkOpen : m.notes.ariaMarkDone}
+                onChange={(completed) => toggleCompleteMut.mutate({ id: n.id, completed })}
+              />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="flex items-baseline gap-1.5 text-[11px]">
+              <span className={clsx('min-w-0 truncate font-medium', n.completed ? 'text-sidebar-muted' : 'text-[#E8EDF4]')}>
+                {n.createdBy.name}
+              </span>
+              <span className="shrink-0 text-[#6B7C93]">
+                {formatTime(n.createdAt, intl)}
+                {n.completed && n.completedBy
+                  ? ` · ${n.completedBy.name.split(' ')[0]}`
+                  : n.updatedAt !== n.createdAt
+                    ? ` ${m.notes.editedSuffix}`
+                    : ''}
+              </span>
+            </p>
+            {editing ? (
+              <div className="mt-1.5 space-y-1.5">
+                <textarea
+                  rows={3}
+                  value={editBody}
+                  onChange={(e) => setEditBody(e.target.value)}
+                  className={`${fieldInput} !h-auto resize-y py-2`}
+                  autoFocus
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className={clsx(btnPrimary, '!h-7 px-2.5 text-[11.5px]')}
+                    disabled={updateMut.isPending || !editBody.trim()}
+                    onClick={() => updateMut.mutate({ id: n.id, body: editBody.trim() })}
+                  >
+                    {m.notes.save}
+                  </button>
+                  <button
+                    type="button"
+                    className="h-7 rounded-[8px] px-2 text-[11.5px] text-sidebar-muted transition hover:bg-white/[0.06] hover:text-white"
+                    onClick={() => {
+                      setEditingId(null);
+                      setEditBody('');
+                    }}
+                  >
+                    {m.common.cancel}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p
+                className={clsx(
+                  'mt-0.5 whitespace-pre-wrap text-[12.5px] leading-[18px]',
+                  n.completed ? 'text-sidebar-muted line-through decoration-[#4A5A70]' : 'text-[#DCE4EE]',
+                )}
+              >
+                {n.body}
+              </p>
+            )}
+            {canWrite && mine && !editing && (
+              <div className="mt-1 flex gap-0.5">
+                <button
+                  type="button"
+                  className="inline-flex h-6 items-center gap-1 rounded-[7px] px-1.5 text-[10.5px] text-[#6B7C93] transition hover:bg-white/[0.05] hover:text-[#CFE0F1]"
+                  onClick={() => {
+                    setEditingId(n.id);
+                    setEditBody(n.body);
+                  }}
+                >
+                  <Icon name="pencil" size={11} />
+                  {m.notes.edit}
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-6 items-center gap-1 rounded-[7px] px-1.5 text-[10.5px] text-[#6B7C93] transition hover:bg-white/[0.05] hover:text-[#F0B4B4]"
+                  onClick={() => deleteMut.mutate(n.id)}
+                >
+                  <Icon name="trash" size={11} />
+                  {m.notes.delete}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 py-1.5">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold text-white">{m.notes.title}</p>
-          <p className="truncate text-[9px] text-sidebar-muted">
-            {mode === 'today'
-              ? `${handoverQ.data?.activeShiftLabel ?? m.common.ellipsis} · ${formatDayShort(operatingDay, intl)}`
-              : browseDate
-                ? formatDayShort(browseDate, intl)
-                : m.notes.daysWithNotes}
-          </p>
-        </div>
-        <div className="flex shrink-0 rounded-md border border-white/10 bg-white/5 p-0.5">
-          {(
-            [
-              ['today', m.notes.tabToday],
-              ['browse', m.notes.tabBrowse],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setMode(id);
-                if (id === 'today') setBrowseDate(null);
-              }}
-              className={clsx(
-                'rounded px-1.5 py-0.5 text-[9px] font-semibold',
-                mode === id ? 'bg-white/15 text-white' : 'text-sidebar-muted',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </header>
+      <AreaHeader
+        title={m.notes.title}
+        sub={sub}
+        onBack={mode === 'browse' && browseDate ? () => setBrowseDate(null) : undefined}
+      />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        {showDayList && (
-          <>
-            {loading && (
-              <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.notes.loading}</p>
-            )}
-            {!loading && (daysQ.data?.length ?? 0) === 0 && (
-              <p className="py-6 text-center text-[11px] text-sidebar-muted">{m.notes.emptyDays}</p>
-            )}
-            <ul className="flex flex-col gap-1.5">
+      <div className="shrink-0 px-3 pb-1 pt-2.5">
+        <Segmented
+          value={mode}
+          options={[
+            ['today', m.notes.tabToday],
+            ['browse', m.notes.tabBrowse],
+          ]}
+          onChange={(id) => {
+            setMode(id);
+            if (id === 'today') setBrowseDate(null);
+          }}
+        />
+      </div>
+
+      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-1.5">
+        {showDayList ? (
+          loading ? (
+            <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.notes.loading}</p>
+          ) : (daysQ.data?.length ?? 0) === 0 ? (
+            <EmptyState icon="notes" text={m.notes.emptyDays} />
+          ) : (
+            <ul>
               {(daysQ.data ?? []).map((day) => (
                 <li key={day.date}>
                   <button
                     type="button"
                     onClick={() => setBrowseDate(day.date)}
-                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-2 text-left transition hover:bg-white/[0.1]"
+                    className="flex w-full items-center gap-2 border-b border-[#243044] px-1 py-2.5 text-left transition hover:bg-white/[0.03]"
                   >
-                    <span className="text-[11px] font-medium text-slate-100">
-                      {formatDayLabel(day.date, intl)}
-                    </span>
-                    <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold text-sidebar-muted">
-                      {day.count}
-                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#E8EDF4]">{formatDayLabel(day.date, intl)}</span>
+                    <Pill>{day.count}</Pill>
+                    <Icon name="chevronRight" size={13} className="text-[#5E6F87]" />
                   </button>
                 </li>
               ))}
             </ul>
-          </>
-        )}
-
-        {!showDayList && (
+          )
+        ) : loading ? (
+          <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.notes.loading}</p>
+        ) : notes.length === 0 ? (
+          <EmptyState icon="notes" text={m.notes.emptyDay} />
+        ) : (
           <>
-            {mode === 'browse' && browseDate && (
-              <div className="mb-2 flex items-center gap-1.5">
+            <ul className="flex flex-col gap-2">{openNotes.map(noteCard)}</ul>
+            {doneNotes.length > 0 && (
+              <>
                 <button
                   type="button"
-                  onClick={() => setBrowseDate(null)}
-                  className="text-[10px] font-semibold text-sky-300 hover:underline"
+                  onClick={() => setShowDone((v) => !v)}
+                  aria-expanded={showDone}
+                  className={clsx(
+                    'flex w-full items-center gap-1.5 px-0.5 pb-1.5 text-[11px] font-medium text-sidebar-muted transition hover:text-white',
+                    openNotes.length > 0 ? 'pt-3' : 'pt-0.5',
+                  )}
                 >
-                  {m.notes.backToDays}
+                  <Icon name={showDone ? 'chevronDown' : 'chevronRight'} size={12} />
+                  {interpolate(m.panel.notesDone, { count: doneNotes.length })}
                 </button>
-                <span className="text-[9px] text-sidebar-muted">{formatDayShort(browseDate, intl)}</span>
-              </div>
+                {showDone && <ul className="flex flex-col gap-1.5">{doneNotes.map(noteCard)}</ul>}
+              </>
             )}
-            {loading && (
-              <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.notes.loading}</p>
-            )}
-            {!loading && notes.length === 0 && (
-              <p className="py-6 text-center text-[11px] text-sidebar-muted">{m.notes.emptyDay}</p>
-            )}
-            <ul className="flex flex-col gap-2">
-              {notes.map((n) => {
-                const mine = user?.id === n.createdBy.id;
-                const editing = editingId === n.id;
-                const toggling =
-                  toggleCompleteMut.isPending && toggleCompleteMut.variables?.id === n.id;
-                return (
-                  <li
-                    key={n.id}
-                    className={clsx(
-                      'overflow-hidden rounded-lg border',
-                      n.completed
-                        ? 'border-success/30 bg-success/10'
-                        : 'border-white/10 bg-white/[0.07]',
-                    )}
-                  >
-                    <div className="flex">
-                      <div
-                        className={clsx('w-1 shrink-0', n.completed ? 'bg-success' : 'bg-action')}
-                        aria-hidden
-                      />
-                      <div className="flex min-w-0 flex-1 gap-2 px-2.5 py-2">
-                        {canWrite && (
-                          <label className="mt-0.5 flex shrink-0 cursor-pointer items-start">
-                            <input
-                              type="checkbox"
-                              className="h-3.5 w-3.5 rounded border-white/20 accent-sky-400"
-                              checked={n.completed}
-                              disabled={toggling}
-                              aria-label={
-                                n.completed ? m.notes.ariaMarkOpen : m.notes.ariaMarkDone
-                              }
-                              onChange={(e) =>
-                                toggleCompleteMut.mutate({
-                                  id: n.id,
-                                  completed: e.target.checked,
-                                })
-                              }
-                            />
-                          </label>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={clsx(
-                                  'rounded px-1 py-px text-[8px] font-bold uppercase tracking-wide',
-                                  n.completed
-                                    ? 'bg-success/25 text-emerald-200'
-                                    : 'bg-action/20 text-sky-200',
-                                )}
-                              >
-                                {n.completed ? m.notes.statusDone : m.notes.statusInfo}
-                              </span>
-                              <span className="text-[10px] font-semibold text-slate-100">
-                                {n.createdBy.name}
-                              </span>
-                            </div>
-                            <span className="text-[8px] text-sidebar-muted">
-                              {formatTime(n.createdAt, intl)}
-                              {n.completed && n.completedBy
-                                ? ` · ${n.completedBy.name.split(' ')[0]}`
-                                : n.updatedAt !== n.createdAt
-                                  ? ` ${m.notes.editedSuffix}`
-                                  : ''}
-                            </span>
-                          </div>
-                          {editing ? (
-                            <div className="space-y-1.5">
-                              <textarea
-                                rows={3}
-                                value={editBody}
-                                onChange={(e) => setEditBody(e.target.value)}
-                                className="w-full resize-y rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-[11px] text-white focus:border-action focus:outline-none"
-                                autoFocus
-                              />
-                              <div className="flex gap-1.5">
-                                <Button
-                                  type="button"
-                                  variant="action"
-                                  disabled={updateMut.isPending || !editBody.trim()}
-                                  className="min-h-[24px] px-2 text-[10px]"
-                                  onClick={() =>
-                                    updateMut.mutate({ id: n.id, body: editBody.trim() })
-                                  }
-                                >
-                                  {m.notes.save}
-                                </Button>
-                                <button
-                                  type="button"
-                                  className="text-[9px] text-sidebar-muted hover:text-white"
-                                  onClick={() => {
-                                    setEditingId(null);
-                                    setEditBody('');
-                                  }}
-                                >
-                                  {m.common.cancel}
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <p
-                              className={clsx(
-                                'whitespace-pre-wrap text-[11px] leading-snug',
-                                n.completed
-                                  ? 'text-sidebar-muted line-through'
-                                  : 'text-slate-100',
-                              )}
-                            >
-                              {n.body}
-                            </p>
-                          )}
-                          {canWrite && mine && !editing && (
-                            <div className="mt-1.5 flex gap-2.5 border-t border-white/10 pt-1.5">
-                              <button
-                                type="button"
-                                className="text-[9px] font-medium text-sidebar-muted hover:text-sky-300"
-                                onClick={() => {
-                                  setEditingId(n.id);
-                                  setEditBody(n.body);
-                                }}
-                              >
-                                {m.notes.edit}
-                              </button>
-                              <button
-                                type="button"
-                                className="text-[9px] font-medium text-sidebar-muted hover:text-red-300"
-                                onClick={() => deleteMut.mutate(n.id)}
-                              >
-                                {m.notes.delete}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
           </>
         )}
       </div>
 
       {showComposer && (
-        <form onSubmit={onSubmit} className="shrink-0 border-t border-sidebar-border px-2 py-1.5">
-          <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowSchedule((v) => !v)}
-              className={clsx(
-                'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-semibold transition',
-                showSchedule || isFuture
-                  ? 'bg-warning text-white shadow-sm shadow-warning/20'
-                  : 'bg-warning/15 text-warning ring-1 ring-warning/35 hover:bg-warning/25',
-              )}
-            >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                className="h-3 w-3 shrink-0 opacity-90"
-                aria-hidden
-              >
-                <rect
-                  x="3"
-                  y="4.5"
-                  width="14"
-                  height="12"
-                  rx="2"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M3 8.5h14M7 3v3M13 3v3"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              {isFuture ? (
-                <span>
-                  · <span className="font-bold">{formatDayShort(forDate, intl)}</span>
-                </span>
-              ) : (
-                m.notes.schedule
-              )}
-            </button>
-            {isFuture && (
-              <button
-                type="button"
-                className="rounded-full px-1.5 py-0.5 text-[9px] font-medium text-sidebar-muted ring-1 ring-white/15 hover:text-white"
-                onClick={() => {
-                  setForDate(operatingDay);
-                  setShowSchedule(false);
-                }}
-              >
-                {m.notes.today}
-              </button>
-            )}
-          </div>
-
-          {showSchedule && (
-            <div className="mb-1.5 rounded-xl border border-warning/30 bg-warning/10 px-2 py-1.5">
-              <p className="mb-1 text-[8px] font-semibold uppercase tracking-wide text-warning">
-                {m.notes.targetDay}
-              </p>
+        <form onSubmit={onSubmit} className="shrink-0 border-t border-[#243044] px-2.5 pb-2.5 pt-2">
+          {(showSchedule || isFuture) && (
+            <div className="mb-2 flex items-center gap-2 rounded-[10px] border border-[#5A4A2C] bg-[#2B2519] px-2 py-1.5">
+              <span className="shrink-0 text-[11px] font-medium text-[#F2D49B]">{m.notes.targetDay}</span>
               <DarkDateInput
                 min={operatingDay}
                 value={forDate}
                 onChange={(e) => setForDate(e.target.value || operatingDay)}
+                className="min-w-0 flex-1"
               />
+              {isFuture && (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] text-sidebar-muted ring-1 ring-white/15 transition hover:text-white"
+                  onClick={() => {
+                    setForDate(operatingDay);
+                    setShowSchedule(false);
+                  }}
+                >
+                  {m.notes.today}
+                </button>
+              )}
             </div>
           )}
-
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowSchedule((v) => !v)}
+              aria-label={m.notes.schedule}
+              aria-pressed={showSchedule || isFuture}
+              title={m.notes.schedule}
+              className={clsx(
+                'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition duration-tap',
+                showSchedule || isFuture
+                  ? 'bg-[#3A3222] text-[#F2D49B]'
+                  : 'text-sidebar-muted hover:bg-white/[0.06] hover:text-white',
+              )}
+            >
+              <Icon name="calendar" size={16} />
+            </button>
             <input
               type="text"
               value={body}
@@ -516,18 +455,11 @@ export function ShiftNotesBoard() {
                   ? interpolate(m.notes.placeholderFuture, { date: formatDayShort(forDate, intl) })
                   : m.notes.placeholder
               }
-              className="h-8 flex-1 rounded-full border border-white/15 bg-white/5 px-3 text-[11px] text-white placeholder:text-sidebar-muted focus:border-action focus:outline-none"
+              className={composeInput}
             />
-            <Button
-              type="submit"
-              variant="action"
-              disabled={createMut.isPending || !body.trim()}
-              className="h-8 shrink-0 rounded-full px-3 text-[11px]"
-            >
-              {isFuture ? '✓' : '→'}
-            </Button>
+            <SendButton label={m.panel.send} disabled={createMut.isPending || !body.trim()} icon={isFuture ? 'check' : 'send'} />
           </div>
-          {err && <p className="mt-1 text-[9px] text-red-300">{err}</p>}
+          <FieldError>{err}</FieldError>
         </form>
       )}
     </div>
