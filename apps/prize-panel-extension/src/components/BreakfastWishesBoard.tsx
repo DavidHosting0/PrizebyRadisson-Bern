@@ -1,36 +1,55 @@
-'use client';
-
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BREAKFAST_WISH_TAGS,
-  type BreakfastSpecialWishDto,
-} from '@housekeeping/shared';
+import { BREAKFAST_WISH_TAGS, type BreakfastSpecialWishDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useI18n } from '@/i18n';
 import { usePermission } from '@/lib/auth-context';
-import { Button } from './ui/Button';
-import { Card } from './ui/Card';
 import { DarkSelect } from './ui/DarkSelect';
-import { DarkDateInput } from './ui/DarkDateInput';
+import {
+  AddButton,
+  AreaHeader,
+  ChoiceChip,
+  EmptyState,
+  FieldError,
+  Icon,
+  LoadingRows,
+  RoomBadge,
+  Sheet,
+  SheetTitle,
+  btnPrimary,
+  btnSecondary,
+  fieldInput,
+} from './ui/panel-ui';
 
 type RoomOpt = { id: string; roomNumber: string };
 
-function calendarTodayIso() {
-  const d = new Date();
+function isoOf(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function parseIso(iso: string) {
+  const [y, mo, d] = iso.split('-').map(Number);
+  return new Date(y, mo - 1, d);
+}
+
+function shiftIso(iso: string, days: number) {
+  const d = parseIso(iso);
+  d.setDate(d.getDate() + days);
+  return isoOf(d);
+}
+
 export function BreakfastWishesBoard() {
-  const { m } = useI18n();
+  const { m, intl } = useI18n();
   const canWrite = usePermission('BREAKFAST_WISHES_WRITE');
   const qc = useQueryClient();
-  const [date, setDate] = useState(calendarTodayIso);
+  const todayIso = isoOf(new Date());
+  const [date, setDate] = useState(todayIso);
   const [showForm, setShowForm] = useState(false);
   const [roomId, setRoomId] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
 
   const tagLabel = (tag: string) => {
     switch (tag) {
@@ -53,10 +72,23 @@ export function BreakfastWishesBoard() {
     }
   };
 
+  const dayLabel = useMemo(() => {
+    const d = parseIso(date);
+    const full = d.toLocaleDateString(intl, { weekday: 'short', day: 'numeric', month: 'short' });
+    const rel =
+      date === todayIso
+        ? m.panel.today
+        : date === shiftIso(todayIso, 1)
+          ? m.panel.tomorrow
+          : date === shiftIso(todayIso, -1)
+            ? m.panel.yesterday
+            : null;
+    return rel ? `${rel}, ${full}` : full;
+  }, [date, todayIso, intl, m]);
+
   const listQ = useQuery({
     queryKey: ['breakfast', 'wishes', date, 'OPEN'],
-    queryFn: () =>
-      api<BreakfastSpecialWishDto[]>(`/breakfast/wishes?date=${date}&status=OPEN`),
+    queryFn: () => api<BreakfastSpecialWishDto[]>(`/breakfast/wishes?date=${date}&status=OPEN`),
   });
 
   const roomsQ = useQuery({
@@ -72,6 +104,11 @@ export function BreakfastWishesBoard() {
         .map((r) => ({ value: r.id, label: r.roomNumber })),
     [roomsQ.data],
   );
+
+  const closeForm = () => {
+    setShowForm(false);
+    setErr(null);
+  };
 
   const createMut = useMutation({
     mutationFn: () =>
@@ -117,106 +154,115 @@ export function BreakfastWishesBoard() {
     createMut.mutate();
   }
 
+  const wishes = listQ.data ?? [];
+  const arrow =
+    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-sidebar-muted transition hover:bg-white/[0.06] hover:text-white';
+
   return (
-    <div className="space-y-2 bg-sidebar p-2.5 pb-3">
-      <DarkDateInput
-        value={date}
-        onChange={(e) => setDate(e.target.value)}
-        className="w-full"
+    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+      <AreaHeader
+        title={m.nav.breakfastWishesTitle}
+        actions={canWrite ? <AddButton label={m.breakfastWishes.newWish} onClick={() => setShowForm(true)} /> : undefined}
       />
 
-      {canWrite && (
-        <Button
-          type="button"
-          variant={showForm ? 'secondary' : 'action'}
-          className="min-h-[28px] w-full text-xs"
-          onClick={() => setShowForm((v) => !v)}
-        >
-          {showForm ? m.common.cancel : m.breakfastWishes.newWish}
-        </Button>
-      )}
+      <div className="flex shrink-0 items-center gap-1 border-b border-[#243044] px-1.5 py-1">
+        <button type="button" className={arrow} aria-label={m.panel.prevDay} onClick={() => setDate((d) => shiftIso(d, -1))}>
+          <Icon name="back" size={15} />
+        </button>
+        <div className="relative min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => pickerRef.current?.showPicker?.()}
+            className="w-full truncate rounded-[8px] px-2 py-1.5 text-center text-[12px] font-medium text-[#E8EDF4] transition hover:bg-white/[0.04]"
+          >
+            {dayLabel}
+          </button>
+          <input
+            ref={pickerRef}
+            type="date"
+            tabIndex={-1}
+            aria-hidden
+            value={date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+            className="pointer-events-none absolute inset-0 opacity-0 [color-scheme:dark]"
+          />
+        </div>
+        <button type="button" className={arrow} aria-label={m.panel.nextDay} onClick={() => setDate((d) => shiftIso(d, 1))}>
+          <Icon name="chevronRight" size={15} />
+        </button>
+      </div>
+
+      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {listQ.isLoading ? (
+          <LoadingRows rows={3} />
+        ) : wishes.length === 0 ? (
+          <EmptyState icon="coffee" text={m.breakfastWishes.empty} />
+        ) : (
+          <ul className="px-3 py-1">
+            {wishes.map((w) => (
+              <li key={w.id} className="flex items-start gap-2.5 border-b border-[#243044] py-2.5 last:border-0">
+                <RoomBadge number={w.room.roomNumber} />
+                <div className="min-w-0 flex-1 pt-[3px]">
+                  <div className="flex flex-wrap gap-1">
+                    {w.tags.map((tag) => (
+                      <span key={tag} className="rounded-full bg-[#2A3346] px-2 py-[1px] text-[11px] text-[#D5DEEA]">
+                        {tagLabel(tag)}
+                      </span>
+                    ))}
+                  </div>
+                  {w.note && <p className="mt-1 text-[11.5px] leading-snug text-sidebar-muted">{w.note}</p>}
+                </div>
+                {canWrite && (
+                  <button
+                    type="button"
+                    aria-label={m.breakfastWishes.markDone}
+                    title={m.breakfastWishes.markDone}
+                    disabled={doneMut.isPending && doneMut.variables === w.id}
+                    onClick={() => doneMut.mutate(w.id)}
+                    className="mt-px inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-success/45 text-[#7FCFA0] transition hover:bg-success hover:text-white disabled:opacity-50"
+                  >
+                    <Icon name="check" size={14} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {showForm && canWrite && (
-        <Card padding>
-          <form className="space-y-2" onSubmit={onSubmit}>
-            <DarkSelect
-              value={roomId}
-              onChange={setRoomId}
-              options={roomOptions}
-              placeholder={m.breakfastWishes.roomPlaceholder}
-            />
-            <p className="text-[10px] font-medium text-sidebar-muted">
-              {m.breakfastWishes.tagsLabel}
-            </p>
-            <div className="flex flex-wrap gap-1">
-              {BREAKFAST_WISH_TAGS.map((tag) => {
-                const active = tags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => toggleTag(tag)}
-                    className={
-                      active
-                        ? 'rounded-full bg-amber-500/25 px-2 py-0.5 text-[10px] font-semibold text-amber-100'
-                        : 'rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-slate-300'
-                    }
-                  >
+        <Sheet onClose={closeForm} busy={createMut.isPending} label={m.breakfastWishes.newWish}>
+          <SheetTitle title={m.breakfastWishes.newWish} sub={dayLabel} onClose={closeForm} closeLabel={m.panel.close} />
+          <form className="space-y-2.5" onSubmit={onSubmit}>
+            <DarkSelect value={roomId} onChange={setRoomId} options={roomOptions} placeholder={m.breakfastWishes.roomPlaceholder} maxListHeight={140} inline />
+            <div>
+              <p className="mb-1.5 text-[11px] font-medium text-sidebar-muted">{m.breakfastWishes.tagsLabel}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {BREAKFAST_WISH_TAGS.map((tag) => (
+                  <ChoiceChip key={tag} active={tags.includes(tag)} onClick={() => toggleTag(tag)}>
                     {tagLabel(tag)}
-                  </button>
-                );
-              })}
+                  </ChoiceChip>
+                ))}
+              </div>
             </div>
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={2}
               placeholder={m.breakfastWishes.notePlaceholder}
-              className="w-full rounded-md border border-white/15 bg-black/20 px-2 py-1.5 text-xs text-white placeholder:text-sidebar-muted"
+              className={`${fieldInput} !h-auto resize-none py-2`}
             />
-            {err && <p className="text-[10px] text-red-300">{err}</p>}
-            <Button type="submit" variant="action" className="min-h-[28px] w-full text-xs">
-              {m.breakfastWishes.save}
-            </Button>
+            <FieldError>{err}</FieldError>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" className={btnSecondary} onClick={closeForm}>
+                {m.common.cancel}
+              </button>
+              <button type="submit" className={btnPrimary} disabled={createMut.isPending}>
+                {m.breakfastWishes.save}
+              </button>
+            </div>
           </form>
-        </Card>
-      )}
-
-      {listQ.isLoading ? (
-        <p className="text-xs text-sidebar-muted">{m.breakfastWishes.loading}</p>
-      ) : (listQ.data ?? []).length === 0 ? (
-        <p className="text-xs text-sidebar-muted">{m.breakfastWishes.empty}</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {(listQ.data ?? []).map((w) => (
-            <li
-              key={w.id}
-              className="rounded-xl bg-white/[0.06] px-2.5 py-2 ring-1 ring-inset ring-white/10"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[12px] font-semibold text-white">{w.room.roomNumber}</p>
-                  <p className="mt-0.5 text-[10px] text-amber-100/90">
-                    {w.tags.map(tagLabel).join(' · ')}
-                  </p>
-                  {w.note && (
-                    <p className="mt-0.5 text-[10px] text-sidebar-muted">{w.note}</p>
-                  )}
-                </div>
-                {canWrite && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="min-h-[24px] shrink-0 px-2 text-[10px]"
-                    onClick={() => doneMut.mutate(w.id)}
-                  >
-                    {m.breakfastWishes.markDone}
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+        </Sheet>
       )}
     </div>
   );

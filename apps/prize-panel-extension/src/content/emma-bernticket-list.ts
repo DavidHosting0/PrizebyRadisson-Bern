@@ -4,13 +4,25 @@
  * - Room status tiles: chip on occupied room tiles
  * - Room status detail panel (click room): large code display
  */
+import { intlLocale } from '@housekeeping/shared';
 import {
   clearBtCodeCache,
-  copyText,
   normalizeBooking,
-  peekCachedCode,
-  resolveActivationCode,
+  peekBookingTicket,
+  resolveBookingTicket,
+  signInChanged,
+  type BtLookup,
 } from '../lib/bt-code-cache';
+import {
+  BT_ICON,
+  bindCodeCopy,
+  btBaseCss,
+  chipHtml,
+  codeButtonHtml,
+  escapeHtml,
+  ticketMeta,
+  ticketTone,
+} from '../lib/bt-emma-ui';
 import {
   getMessages,
   loadExtensionLocale,
@@ -19,6 +31,7 @@ import {
 } from '../i18n';
 
 let msgs: ExtensionMessages = getMessages('de');
+let intl = intlLocale('de');
 
 const STYLE_ID = 'prize-bt-list-style';
 const CHIP_ATTR = 'data-prize-bt-chip';
@@ -75,8 +88,8 @@ function ensureStyles() {
     style.id = STYLE_ID;
     document.documentElement.appendChild(style);
   }
-  if (style.dataset.v === '8') return;
-  style.dataset.v = '8';
+  if (style.dataset.v === '9') return;
+  style.dataset.v = '9';
   style.textContent = `
     [${CHIP_ATTR}]{
       display:block !important;
@@ -89,8 +102,10 @@ function ensureStyles() {
     }
     /* Check-in list: BELOW reservation number — do not sit in the number hbox */
     [${CHIP_ATTR}][data-surface="list"]{
-      display:block !important;
-      margin:0.15rem 0 0 0 !important;
+      display:flex !important;
+      align-items:center;
+      gap:0.3rem;
+      margin:0.2rem 0 0 0 !important;
       max-width:100%;
       flex-shrink:0;
     }
@@ -112,78 +127,33 @@ function ensureStyles() {
     }
     [${CHIP_ATTR}][data-surface="room"]{
       position:absolute !important;
-      left:0.35rem;
-      bottom:0.3rem;
+      left:0.4rem;
+      bottom:0.35rem;
       margin:0 !important;
       z-index:30;
-      max-width:calc(100% - 0.7rem);
+      max-width:calc(100% - 0.8rem);
     }
-    /* Room Status detail panel (click a room): large code */
+    /* Room Status detail panel (click a room): flat card like the check-in toolbar */
     [${CHIP_ATTR}][data-surface="room-detail"]{
       display:flex !important;
       flex-direction:column;
       align-items:flex-start;
-      gap:0.4rem;
+      gap:0.45rem;
       margin:0.65rem 0.75rem 0.35rem !important;
-      padding:0.7rem 0.9rem;
-      background:linear-gradient(180deg,#fff 0%,#fff8f8 100%);
-      border:1px solid rgba(170,8,8,.28);
-      border-radius:0.5rem;
-      box-shadow:0 2px 10px rgba(15,23,42,.08);
+      padding:0.7rem 0.85rem;
+      background:#F7F8FA;
+      border:1px solid #E4E8EE;
+      border-radius:0.625rem;
+      box-shadow:none;
       position:relative !important;
       left:auto !important;
       bottom:auto !important;
       max-width:min(100%, 20rem);
       z-index:10;
     }
-    [${CHIP_ATTR}][data-surface="room-detail"] .pb-bt-detail-label{
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:0.68rem;
-      font-weight:700;
-      letter-spacing:.07em;
-      text-transform:uppercase;
-      color:#6a6d70;
-    }
-    [${CHIP_ATTR}][data-surface="room-detail"] .pb-bt-list-code{
-      font-size:1.55rem !important;
-      font-weight:800;
-      letter-spacing:.08em;
-      padding:0.4rem 0.85rem;
-      border-radius:0.35rem;
-      line-height:1.15;
-    }
-    [${CHIP_ATTR}][data-surface="room-detail"] .pb-bt-list-muted{
-      font-size:0.85rem;
-    }
-    [${CHIP_ATTR}] .pb-bt-list-code{
-      appearance:none;cursor:pointer;
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:0.7rem !important;font-weight:700;letter-spacing:.03em;
-      /* Fixed contrast: Horizon now sets indication color and its background to the same orange. */
-      color:#aa0808 !important;
-      -webkit-text-fill-color:#aa0808 !important;
-      background:#ffebeb !important;
-      background-color:#ffebeb !important;
-      border:1px solid #f5c1c1 !important;
-      border-radius:0.15rem;
-      padding:0.05rem 0.3rem;
-      line-height:1.2;
-      max-width:100%;
-      white-space:nowrap;
-      overflow:hidden;text-overflow:ellipsis;
-    }
-    [${CHIP_ATTR}] .pb-bt-list-code:hover{filter:brightness(0.97);}
-    [${CHIP_ATTR}] .pb-bt-list-code.pb-bt-copied-flash{
-      color:#256f3a !important;
-      -webkit-text-fill-color:#256f3a !important;
-      background:#f5fae5 !important;
-      background-color:#f5fae5 !important;
-      border-color:#99cc33 !important;
-    }
-    [${CHIP_ATTR}] .pb-bt-list-muted{
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:0.65rem;color:#6a6d70;
-    }
+    [${CHIP_ATTR}][data-surface="room-detail"] .pb-bt-code{font-size:1.25rem}
+    [${CHIP_ATTR}][data-surface="room-detail"] .pb-bt-meta{white-space:normal}
+    ${btBaseCss(`[${CHIP_ATTR}]`)}
   `;
 }
 
@@ -229,6 +199,7 @@ function ensureRoomTileChip(tile: HTMLElement, booking: string): HTMLElement {
     if (host.dataset.booking !== booking) {
       host.dataset.booking = booking;
       host.dataset.state = '';
+      host.dataset.view = '';
       host.innerHTML = '';
     }
     host.dataset.surface = 'room';
@@ -294,6 +265,7 @@ function ensureListRowChip(cell: HTMLElement, booking: string): HTMLElement {
     if (host.dataset.booking !== booking) {
       host.dataset.booking = booking;
       host.dataset.state = '';
+      host.dataset.view = '';
       host.innerHTML = '';
     }
     host.dataset.surface = 'list';
@@ -329,71 +301,68 @@ function isCheckInListPage(): boolean {
   );
 }
 
-function bindCopy(btn: HTMLElement, code: string) {
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    void copyText(code).then(() => {
-      btn.classList.add('pb-bt-copied-flash');
-      const prev = btn.getAttribute('title') || '';
-      btn.setAttribute('title', msgs.emmaBt.copied);
-      window.setTimeout(() => {
-        btn.classList.remove('pb-bt-copied-flash');
-        btn.setAttribute('title', prev || msgs.emmaBt.clickToCopy);
-      }, 1200);
-    });
-  });
+type ChipView = BtLookup | { kind: 'loading' };
+
+/** Compact text of what a chip shows, so a re-scan only repaints when it changed. */
+function viewKey(view: ChipView): string {
+  if (view.kind !== 'ticket') return view.kind;
+  const t = view.ticket;
+  return ['ticket', t.code ?? '', ticketTone(t), ticketMeta(t, msgs, intl, true)].join('|');
 }
 
-function setChipLoading(host: HTMLElement, booking: string) {
+function brandHtml(): string {
+  return `<span class="pb-bt-brand">${BT_ICON.ticket}<span>${escapeHtml(msgs.emmaBt.brand)}</span></span>`;
+}
+
+/**
+ * Paints one surface. The check-in list says "kein Ticket" and names redeemed or
+ * cancelled tickets; room tiles stay quiet unless there is a code; the room
+ * detail card always says what it knows.
+ */
+function paintChip(host: HTMLElement, booking: string, view: ChipView) {
   host.setAttribute(CHIP_ATTR, '1');
   host.dataset.booking = booking;
-  host.dataset.state = 'loading';
-  if (host.dataset.surface === 'room-detail') {
-    host.innerHTML = `<div class="pb-bt-detail-label">${escapeHtml(msgs.emmaBt.brand)}</div><span class="pb-bt-list-muted">${escapeHtml(msgs.emmaBt.loading)}</span>`;
-    return;
-  }
-  host.innerHTML = `<span class="pb-bt-list-muted">…</span>`;
-}
+  host.dataset.state = view.kind;
+  host.dataset.view = viewKey(view);
+  const surface = host.dataset.surface;
 
-function setChipCode(host: HTMLElement, booking: string, code: string) {
-  host.setAttribute(CHIP_ATTR, '1');
-  host.dataset.booking = booking;
-  host.dataset.state = 'ok';
-  host.innerHTML = '';
-  if (host.dataset.surface === 'room-detail') {
-    const label = document.createElement('div');
-    label.className = 'pb-bt-detail-label';
-    label.textContent = msgs.emmaBt.brand;
-    host.appendChild(label);
+  if (surface === 'room-detail') {
+    let body: string;
+    if (view.kind === 'loading') {
+      body = `<span class="pb-bt-skel" role="status" aria-label="${escapeHtml(msgs.emmaBt.loading)}"></span>`;
+    } else if (view.kind === 'ticket' && view.ticket.code) {
+      const t = view.ticket;
+      body =
+        codeButtonHtml(t.code!, ticketTone(t), msgs) +
+        `<span class="pb-bt-meta">${escapeHtml(ticketMeta(t, msgs, intl, true))}</span>`;
+    } else {
+      const text =
+        view.kind === 'ticket'
+          ? msgs.bernticket.noActivationCode
+          : view.kind === 'none'
+            ? msgs.emmaBt.noTicket
+            : view.kind === 'signedOut'
+              ? msgs.emmaBt.loginHint
+              : msgs.emmaBt.unreachable;
+      body = `<span class="pb-bt-muted">${escapeHtml(text)}</span>`;
+    }
+    host.innerHTML = brandHtml() + body;
+  } else if (view.kind === 'loading') {
+    host.innerHTML = `<span class="pb-bt-chip-skel" role="status" aria-label="${escapeHtml(msgs.emmaBt.loading)}"></span>`;
+  } else if (view.kind === 'ticket' && view.ticket.code) {
+    const t = view.ticket;
+    const tone = ticketTone(t);
+    const meta = ticketMeta(t, msgs, intl, true);
+    const note = surface === 'list' && tone !== 'open' ? `<span class="pb-bt-chip-note">${escapeHtml(ticketMeta(t, msgs, intl))}</span>` : '';
+    host.innerHTML = chipHtml(t.code!, tone, `${meta} · ${msgs.emmaBt.clickToCopy}`, msgs) + note;
+  } else if (view.kind === 'none' && surface === 'list') {
+    host.innerHTML = `<span class="pb-bt-chip-note">${escapeHtml(msgs.emmaBt.listNone)}</span>`;
+  } else {
+    host.innerHTML = '';
   }
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'pb-bt-list-code';
-  btn.textContent = code;
-  btn.title = msgs.emmaBt.clickToCopy;
-  btn.setAttribute('aria-label', `${msgs.emmaBt.brand}: ${code}`);
-  bindCopy(btn, code);
-  host.appendChild(btn);
-}
 
-function setChipEmpty(host: HTMLElement, booking: string) {
-  host.setAttribute(CHIP_ATTR, '1');
-  host.dataset.booking = booking;
-  host.dataset.state = 'none';
-  if (host.dataset.surface === 'room-detail') {
-    host.innerHTML = `<div class="pb-bt-detail-label">${escapeHtml(msgs.emmaBt.brand)}</div><span class="pb-bt-list-muted">—</span>`;
-    return;
-  }
-  host.innerHTML = '';
-}
-
-function escapeHtml(s: string) {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  const codeBtn = host.querySelector<HTMLElement>('.pb-bt-code, .pb-bt-chip');
+  if (codeBtn && view.kind === 'ticket' && view.ticket.code) bindCodeCopy(codeBtn, view.ticket.code, msgs);
 }
 
 function ensureChipHost(
@@ -410,6 +379,7 @@ function ensureChipHost(
     if (host.dataset.booking !== booking) {
       host.dataset.booking = booking;
       host.dataset.state = '';
+      host.dataset.view = '';
       host.innerHTML = '';
     }
     host.dataset.surface = mode;
@@ -442,29 +412,21 @@ function ensureChipHost(
 }
 
 async function hydrateChip(host: HTMLElement, booking: string) {
-  if (host.dataset.booking === booking && host.dataset.state === 'ok') {
-    return;
-  }
-  // Allow retry when previous lookup wrongly cached null (e.g. token bug)
-  if (host.dataset.booking === booking && host.dataset.state === 'none') {
-    const cached = peekCachedCode(booking);
-    if (cached && cached.code === null) return;
-    host.dataset.state = '';
-  }
+  const painted = host.dataset.booking === booking && Boolean(host.dataset.view) && host.dataset.state !== 'loading';
+  const cached = peekBookingTicket(booking);
 
-  const cached = peekCachedCode(booking);
   if (cached) {
-    if (cached.code) setChipCode(host, booking, cached.code);
-    else setChipEmpty(host, booking);
+    if (!painted || host.dataset.view !== viewKey(cached)) paintChip(host, booking, cached);
     return;
   }
 
-  setChipLoading(host, booking);
-  const code = await resolveActivationCode(booking);
+  // Nothing fresh in the cache: look it up. A chip that already shows something
+  // keeps it until the answer is there (no flicker on SAP re-renders).
+  if (!painted) paintChip(host, booking, { kind: 'loading' });
+  const lookup = await resolveBookingTicket(booking);
   if (host.dataset.booking !== booking) return;
   if (!document.documentElement.contains(host)) return;
-  if (code) setChipCode(host, booking, code);
-  else setChipEmpty(host, booking);
+  if (host.dataset.view !== viewKey(lookup)) paintChip(host, booking, lookup);
 }
 
 function scanCheckInList() {
@@ -490,7 +452,7 @@ function scanCheckInList() {
     const existing = cell.querySelector<HTMLElement>(`[${CHIP_ATTR}]`);
 
     if (!booking) {
-      if (existing?.dataset.state === 'ok') keep.add(existing);
+      if (existing?.dataset.state === 'ticket') keep.add(existing);
       continue;
     }
 
@@ -540,7 +502,7 @@ function scanRoomStatusTiles() {
 
     if (!booking) {
       // Mid-render: keep an already-resolved chip on occupied-looking tiles
-      if (existing?.dataset.state === 'ok' && tileLooksOccupied(tile)) {
+      if (existing?.dataset.state === 'ticket' && tileLooksOccupied(tile)) {
         keep.add(existing);
         continue;
       }
@@ -616,6 +578,7 @@ function ensureRoomDetailChip(panel: HTMLElement, booking: string): HTMLElement 
     if (host.dataset.booking !== booking) {
       host.dataset.booking = booking;
       host.dataset.state = '';
+      host.dataset.view = '';
       host.innerHTML = '';
     }
     return host;
@@ -682,16 +645,21 @@ function scheduleRefresh() {
 }
 
 export function startEmmaBernTicketListWatcher() {
+  const repaintAll = () => {
+    document.querySelectorAll(`[${CHIP_ATTR}]`).forEach((el) => {
+      if (el instanceof HTMLElement) el.dataset.view = '';
+    });
+    scheduleRefresh();
+  };
   void loadExtensionLocale().then((l) => {
     msgs = getMessages(l);
-    scheduleRefresh();
+    intl = intlLocale(l);
+    repaintAll();
   });
   watchExtensionLocale((l) => {
     msgs = getMessages(l);
-    document.querySelectorAll(`[${CHIP_ATTR}]`).forEach((el) => {
-      if (el instanceof HTMLElement) el.dataset.state = '';
-    });
-    scheduleRefresh();
+    intl = intlLocale(l);
+    repaintAll();
   });
 
   scanAndMount();
@@ -723,12 +691,9 @@ export function startEmmaBernTicketListWatcher() {
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
-      if (changes.btAccessToken || changes.btRefreshToken) {
+      if (signInChanged(changes)) {
         clearBtCodeCache();
-        document.querySelectorAll(`[${CHIP_ATTR}]`).forEach((el) => {
-          if (el instanceof HTMLElement) el.dataset.state = '';
-        });
-        scheduleRefresh();
+        repaintAll();
       }
     });
   } catch {

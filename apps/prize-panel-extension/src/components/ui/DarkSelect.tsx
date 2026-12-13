@@ -16,6 +16,8 @@ type Props = {
   /** Max height of the open list (px). Default 168 ≈ ~7 rows. */
   maxListHeight?: number;
   className?: string;
+  /** List pushes the content down instead of floating (inside bottom sheets). */
+  inline?: boolean;
 };
 
 export function DarkSelect({
@@ -26,6 +28,7 @@ export function DarkSelect({
   disabled,
   maxListHeight = 168,
   className,
+  inline,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -79,12 +82,12 @@ export function DarkSelect({
           setQuery('');
         }}
         className={clsx(
-          'flex w-full min-h-[34px] items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition',
+          'flex h-9 w-full items-center gap-2 rounded-[10px] border px-2.5 text-left text-[12px] transition',
           disabled
-            ? 'cursor-not-allowed border-white/10 bg-white/[0.03] text-sidebar-muted'
+            ? 'cursor-not-allowed border-white/[0.08] bg-white/[0.03] text-sidebar-muted'
             : open
               ? 'border-sky-400/45 bg-white/[0.08] text-white ring-1 ring-sky-400/25'
-              : 'border-white/15 bg-white/[0.05] text-slate-100 hover:border-white/25 hover:bg-white/[0.08]',
+              : 'border-white/[0.12] bg-white/[0.05] text-slate-100 hover:border-white/20',
         )}
       >
         <span className={clsx('min-w-0 flex-1 truncate', !selected && 'text-sidebar-muted')}>
@@ -114,7 +117,7 @@ export function DarkSelect({
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-40 mt-1 overflow-hidden rounded-xl border border-white/12 bg-[#1e2a3c] shadow-[0_12px_32px_rgba(0,0,0,0.45)] ring-1 ring-black/20">
+        <div className={clsx(inline ? 'relative' : 'absolute left-0 right-0 z-40', 'mt-1 overflow-hidden rounded-[10px] border border-sidebar-border bg-[#1E2A3C] shadow-[0_12px_32px_rgba(0,0,0,0.45)]')}>
           <div className="border-b border-white/10 p-1.5">
             <input
               ref={inputRef}
@@ -142,7 +145,7 @@ export function DarkSelect({
                     aria-selected={active}
                     onClick={() => pick(o.value)}
                     className={clsx(
-                      'flex w-full items-baseline gap-2 px-2.5 py-1.5 text-left text-[11px] transition',
+                      'flex w-full items-baseline gap-2 px-2.5 py-1.5 text-left text-[12px] transition',
                       active
                         ? 'bg-action/25 text-white'
                         : 'text-slate-200 hover:bg-white/[0.08]',
@@ -150,7 +153,7 @@ export function DarkSelect({
                   >
                     <span className="min-w-0 flex-1 truncate font-medium">{o.label}</span>
                     {o.hint && (
-                      <span className="shrink-0 text-[9px] text-sidebar-muted">{o.hint}</span>
+                      <span className="shrink-0 text-[10.5px] text-sidebar-muted">{o.hint}</span>
                     )}
                   </button>
                 </li>

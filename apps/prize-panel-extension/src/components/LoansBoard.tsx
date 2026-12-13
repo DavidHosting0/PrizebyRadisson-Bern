@@ -1,19 +1,41 @@
-'use client';
-
 import { FormEvent, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LoanCatalogItemDto, RoomLoanDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
 import { usePermission } from '@/lib/auth-context';
-import { Button } from './ui/Button';
-import { Card } from './ui/Card';
 import { DarkSelect } from './ui/DarkSelect';
+import {
+  AddButton,
+  AreaHeader,
+  EmptyState,
+  FieldError,
+  Icon,
+  LoadingRows,
+  Sheet,
+  SheetTitle,
+  btnOutlineSmall,
+  btnPrimary,
+  btnSecondary,
+  type IconName,
+} from './ui/panel-ui';
 
 type RoomOpt = { id: string; roomNumber: string };
 
 function formatChf(cents: number, intl: string) {
   return new Intl.NumberFormat(intl, { style: 'currency', currency: 'CHF' }).format(cents / 100);
+}
+
+function sameLocalDay(a: Date, b: Date) {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+/** A fitting picture for the item name, a box otherwise. */
+function itemIcon(name: string): IconName {
+  const n = name.toLowerCase();
+  if (/kabel|lade|adapter|charger|cable|stecker|plug/.test(n)) return 'plug';
+  if (/schirm|umbrella/.test(n)) return 'umbrella';
+  return 'box';
 }
 
 export function LoansBoard() {
@@ -62,6 +84,11 @@ export function LoansBoard() {
 
   const selected = (catalogQ.data ?? []).find((i) => i.id === catalogItemId);
 
+  const closeForm = () => {
+    setShowForm(false);
+    setErr(null);
+  };
+
   const createMut = useMutation({
     mutationFn: () =>
       api('/loans', {
@@ -92,83 +119,88 @@ export function LoansBoard() {
     createMut.mutate();
   }
 
+  const loans = loansQ.data ?? [];
+  const now = new Date();
+
   return (
-    <div className="space-y-2 bg-sidebar p-2.5 pb-3">
-      {canWrite && (
-        <Button
-          type="button"
-          variant={showForm ? 'secondary' : 'action'}
-          className="min-h-[28px] w-full text-xs"
-          onClick={() => setShowForm((v) => !v)}
-        >
-          {showForm ? m.common.cancel : m.loans.lend}
-        </Button>
-      )}
+    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+      <AreaHeader
+        title={m.nav.loansTitle}
+        actions={canWrite ? <AddButton label={m.loans.lend} onClick={() => setShowForm(true)} /> : undefined}
+      />
+
+      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {loansQ.isLoading ? (
+          <LoadingRows rows={3} />
+        ) : loans.length === 0 ? (
+          <EmptyState icon="box" text={m.loans.empty} />
+        ) : (
+          <ul className="px-3 py-1">
+            {loans.map((loan) => {
+              const at = new Date(loan.loanedAt);
+              const when = sameLocalDay(at, now)
+                ? `${m.panel.today.toLocaleLowerCase(intl)} ${at.toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}`
+                : at.toLocaleDateString(intl, { day: 'numeric', month: 'short' });
+              const returning = returnMut.isPending && returnMut.variables === loan.id;
+              return (
+                <li key={loan.id} className="flex items-center gap-2.5 border-b border-[#243044] py-2.5 last:border-0">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#212C3D] text-[#9FB0C4]">
+                    <Icon name={itemIcon(loan.catalogItem.name)} size={16} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12.5px] font-medium text-[#E8EDF4]">{loan.catalogItem.name}</span>
+                    <span className="block text-[11px] leading-[15px] text-sidebar-muted">
+                      {interpolate(m.complaints.roomLabel, { room: loan.room.roomNumber })} ·{' '}
+                      {interpolate(m.panel.depositShort, { amount: formatChf(loan.depositCents, intl) })} · {when}
+                    </span>
+                  </span>
+                  {canWrite && (
+                    <button
+                      type="button"
+                      className={btnOutlineSmall}
+                      disabled={returning}
+                      onClick={() => returnMut.mutate(loan.id)}
+                    >
+                      <Icon name="undo" size={12} />
+                      {m.loans.returnItem}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       {showForm && canWrite && (
-        <Card padding>
-          <form className="space-y-2" onSubmit={onSubmit}>
-            <DarkSelect
-              value={roomId}
-              onChange={setRoomId}
-              options={roomOptions}
-              placeholder={m.loans.roomPlaceholder}
-            />
+        <Sheet onClose={closeForm} busy={createMut.isPending} label={m.loans.lend}>
+          <SheetTitle title={m.loans.lend} onClose={closeForm} closeLabel={m.panel.close} />
+          <form className="space-y-2.5" onSubmit={onSubmit}>
+            <DarkSelect value={roomId} onChange={setRoomId} options={roomOptions} placeholder={m.loans.roomPlaceholder} maxListHeight={140} inline />
             <DarkSelect
               value={catalogItemId}
               onChange={setCatalogItemId}
               options={catalogOptions}
               placeholder={m.loans.itemPlaceholder}
-              maxListHeight={140}
+              maxListHeight={140} inline
             />
             {selected && (
-              <p className="text-[10px] text-sidebar-muted">
+              <p className="text-[11px] text-sidebar-muted">
                 {interpolate(m.loans.deposit, { amount: formatChf(selected.depositCents, intl) })}
               </p>
             )}
-            {err && <p className="text-[10px] text-red-300">{err}</p>}
-            <Button type="submit" variant="action" className="min-h-[28px] text-xs" disabled={createMut.isPending}>
-              {m.loans.save}
-            </Button>
+            <FieldError>{err}</FieldError>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" className={btnSecondary} onClick={closeForm}>
+                {m.common.cancel}
+              </button>
+              <button type="submit" className={btnPrimary} disabled={createMut.isPending}>
+                {m.loans.save}
+              </button>
+            </div>
           </form>
-        </Card>
+        </Sheet>
       )}
-
-      {loansQ.isLoading && <p className="text-[11px] text-sidebar-muted">{m.loans.loading}</p>}
-      <ul className="space-y-1.5">
-        {(loansQ.data ?? []).map((loan) => (
-          <li key={loan.id}>
-            <Card padding>
-              <div className="flex items-start justify-between gap-1">
-                <div>
-                  <p className="text-[10px] font-semibold text-slate-100">
-                    {interpolate(m.loans.itemLine, {
-                      room: loan.room.roomNumber,
-                      item: loan.catalogItem.name,
-                    })}
-                  </p>
-                  <p className="text-[9px] text-sidebar-muted">
-                    {formatChf(loan.depositCents, intl)} ·{' '}
-                    {new Date(loan.loanedAt).toLocaleDateString(intl)}
-                  </p>
-                </div>
-                {canWrite && (
-                  <button
-                    type="button"
-                    className="text-[9px] text-sky-300"
-                    onClick={() => returnMut.mutate(loan.id)}
-                  >
-                    {m.loans.returnItem}
-                  </button>
-                )}
-              </div>
-            </Card>
-          </li>
-        ))}
-        {!loansQ.isLoading && !(loansQ.data ?? []).length && (
-          <p className="text-[11px] text-sidebar-muted">{m.loans.empty}</p>
-        )}
-      </ul>
     </div>
   );
 }

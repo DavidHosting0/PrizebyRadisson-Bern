@@ -1,5 +1,4 @@
 import {
-  ACTION_COLOR,
   PANEL_MESSAGE,
   SIDEBAR_BORDER,
   SIDEBAR_COLOR,
@@ -49,52 +48,74 @@ function ensureToastStyles() {
   style.id = TOAST_STYLE_ID;
   style.textContent = `
     @keyframes prize-chat-toast-in {
-      from { opacity: 0; transform: translateY(14px) scale(.96); }
+      from { opacity: 0; transform: translateY(8px) scale(.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     @keyframes prize-chat-toast-out {
       from { opacity: 1; transform: translateY(0) scale(1); }
-      to { opacity: 0; transform: translateY(10px) scale(.96); }
+      to { opacity: 0; transform: translateY(6px) scale(.98); }
     }
     #${TOAST_HOST_ID}{
+      box-sizing:border-box;
       position:fixed;left:16px;bottom:16px;z-index:2147483647;
       width:min(320px,calc(100vw - 32px));
       display:flex;align-items:flex-start;gap:10px;
-      padding:12px 12px 12px 10px;
-      border-radius:16px;
-      background:linear-gradient(180deg, ${SIDEBAR_COLOR} 0%, #141c28 100%);
-      color:#f8fafc;
+      padding:12px;
+      border-radius:14px;
+      background:${SIDEBAR_COLOR};
+      color:#E8EDF4;
       border:1px solid ${SIDEBAR_BORDER};
-      box-shadow:0 12px 32px rgba(15,23,42,.38), 0 0 0 1px rgba(255,255,255,.04) inset;
+      box-shadow:0 10px 28px rgba(15,23,42,.22), 0 2px 6px rgba(15,23,42,.14);
       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-      font-size:13px;line-height:1.35;
+      font-size:13px;line-height:1.4;
+      cursor:pointer;
       pointer-events:auto;
       animation:prize-chat-toast-in .28s cubic-bezier(.22,1,.36,1) both;
     }
+    #${TOAST_HOST_ID} *{box-sizing:border-box;}
     #${TOAST_HOST_ID}.prize-chat-toast-leave{
       animation:prize-chat-toast-out .22s ease forwards;
     }
+    @media (prefers-reduced-motion:reduce){
+      #${TOAST_HOST_ID},#${TOAST_HOST_ID}.prize-chat-toast-leave{animation-name:none;}
+    }
     #${TOAST_HOST_ID} .pb-ct-logo{
       width:28px;height:28px;flex-shrink:0;object-fit:contain;
-      filter:brightness(0) invert(1);margin-top:1px;
+      filter:brightness(0) invert(1);opacity:.9;margin-top:1px;
     }
-    #${TOAST_HOST_ID} .pb-ct-body{min-width:0;flex:1;}
+    #${TOAST_HOST_ID} .pb-ct-avatar{
+      width:28px;height:28px;flex-shrink:0;margin-top:1px;
+      display:flex;align-items:center;justify-content:center;
+      border-radius:999px;background:#2B4A6B;color:#CFE0F1;
+      font-size:11px;font-weight:600;letter-spacing:.02em;line-height:1;
+      user-select:none;
+    }
+    #${TOAST_HOST_ID} .pb-ct-body{min-width:0;flex:1;padding-top:1px;}
     #${TOAST_HOST_ID} .pb-ct-eyebrow{
-      font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
-      color:${ACTION_COLOR};margin-bottom:2px;
+      font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+      color:#7C8BA1;margin-bottom:2px;
     }
     #${TOAST_HOST_ID} .pb-ct-title{
-      font-weight:600;color:#fff;margin-bottom:2px;
+      font-weight:600;color:#E8EDF4;margin-bottom:2px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     }
+    #${TOAST_HOST_ID} .pb-ct-title-sub{font-weight:400;color:#94A3B8;}
     #${TOAST_HOST_ID} .pb-ct-preview{
-      color:#94a3b8;word-break:break-word;font-size:12px;
+      color:#94A3B8;word-break:break-word;font-size:12px;line-height:1.45;
     }
     #${TOAST_HOST_ID} .pb-ct-close{
-      appearance:none;border:none;background:transparent;color:#94a3b8;
-      cursor:pointer;font-size:18px;line-height:1;padding:0 2px;flex-shrink:0;
-      border-radius:6px;
+      appearance:none;border:none;background:transparent;color:#7C8BA1;
+      cursor:pointer;flex-shrink:0;margin:-2px -2px 0 0;padding:0;
+      width:24px;height:24px;border-radius:7px;
+      display:flex;align-items:center;justify-content:center;
+      transition:background-color .15s,color .15s;
     }
-    #${TOAST_HOST_ID} .pb-ct-close:hover{color:#fff;background:rgba(255,255,255,.08);}
+    #${TOAST_HOST_ID} .pb-ct-close svg{
+      width:12px;height:12px;display:block;
+      fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;
+    }
+    #${TOAST_HOST_ID} .pb-ct-close:hover{color:#E8EDF4;background:rgba(255,255,255,.06);}
+    #${TOAST_HOST_ID} .pb-ct-close:focus-visible{outline:2px solid #3B6FA0;outline-offset:1px;}
   `;
   document.documentElement.appendChild(style);
 }
@@ -153,7 +174,16 @@ function playNotificationSound() {
   }
 }
 
-function showChatToast(author: string, body: string) {
+/** "Anna Muster" → "AM", "Anna" → "A". */
+function initialsOf(name: string): string {
+  const parts = name.split(/\s+/).filter(Boolean);
+  const first = (s: string) => Array.from(s)[0] ?? '';
+  const letters = parts.length > 1 ? first(parts[0]) + first(parts[parts.length - 1]) : first(parts[0] ?? '');
+  return letters.toLocaleUpperCase();
+}
+
+/** `authorName` null = no name known: logo + "Neue Nachricht von Team", as before. */
+function showChatToast(authorName: string | null, body: string) {
   ensureToastStyles();
   dismissToast(false);
 
@@ -162,29 +192,50 @@ function showChatToast(author: string, body: string) {
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
 
-  const logo = document.createElement('img');
-  logo.className = 'pb-ct-logo';
-  logo.alt = '';
-  logo.src = chrome.runtime.getURL('PrizeByRadisson.png');
+  let mark: HTMLElement;
+  if (authorName) {
+    mark = document.createElement('div');
+    mark.className = 'pb-ct-avatar';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = initialsOf(authorName);
+  } else {
+    const logo = document.createElement('img');
+    logo.className = 'pb-ct-logo';
+    logo.alt = '';
+    logo.src = chrome.runtime.getURL('PrizeByRadisson.png');
+    mark = logo;
+  }
 
   const text = document.createElement('div');
   text.className = 'pb-ct-body';
   text.innerHTML =
-    `<div class="pb-ct-eyebrow"></div>` +
+    (authorName ? '' : `<div class="pb-ct-eyebrow"></div>`) +
     `<div class="pb-ct-title"></div>` +
     `<div class="pb-ct-preview"></div>`;
-  const eyebrowEl = text.querySelector('.pb-ct-eyebrow') as HTMLElement;
+  const eyebrowEl = text.querySelector<HTMLElement>('.pb-ct-eyebrow');
   const titleEl = text.querySelector('.pb-ct-title') as HTMLElement;
   const previewEl = text.querySelector('.pb-ct-preview') as HTMLElement;
-  eyebrowEl.textContent = msgs.toast.eyebrow;
-  titleEl.textContent = interpolate(msgs.toast.newMessageFrom, { author });
+  if (eyebrowEl) eyebrowEl.textContent = msgs.toast.eyebrow;
+  if (authorName) {
+    const nameEl = document.createElement('span');
+    nameEl.textContent = authorName;
+    const subEl = document.createElement('span');
+    subEl.className = 'pb-ct-title-sub';
+    subEl.textContent = ` · ${msgs.nav.chatTitle}`;
+    titleEl.append(nameEl, subEl);
+    titleEl.title = authorName;
+  } else {
+    titleEl.textContent = interpolate(msgs.toast.newMessageFrom, { author: 'Team' });
+  }
   previewEl.textContent = previewBody(body);
 
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'pb-ct-close';
   close.setAttribute('aria-label', msgs.toast.close);
-  close.textContent = '×';
+  close.title = msgs.toast.close;
+  close.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   close.addEventListener('click', (e) => {
     e.stopPropagation();
     dismissToast(true);
@@ -192,7 +243,7 @@ function showChatToast(author: string, body: string) {
 
   el.addEventListener('click', () => dismissToast(true));
 
-  el.appendChild(logo);
+  el.appendChild(mark);
   el.appendChild(text);
   el.appendChild(close);
   document.documentElement.appendChild(el);
@@ -220,7 +271,11 @@ function askLatestChat(): Promise<LatestChatResult> {
   });
 }
 
-export function startChatAlertWatcher(getPanelChatOpen: () => boolean) {
+/**
+ * `onToastShown` runs right after a toast for a new message appears
+ * (inject.ts uses it for the unread dot on the collapsed panel tab).
+ */
+export function startChatAlertWatcher(getPanelChatOpen: () => boolean, onToastShown?: () => void) {
   let stopped = false;
   /** In-memory per tab so every window can toast independently. */
   let lastSeenId: string | null = null;
@@ -272,8 +327,8 @@ export function startChatAlertWatcher(getPanelChatOpen: () => boolean) {
       if (isWebsiteChatPath(window.location.pathname)) return;
       if (isReceptionWebAppPath(window.location.pathname)) return;
 
-      const author = msg.author?.name?.trim() || 'Team';
-      showChatToast(author, msg.body ?? '');
+      showChatToast(msg.author?.name?.trim() || null, msg.body ?? '');
+      onToastShown?.();
     } catch {
       // Ignore network / auth errors — next poll retries.
     }

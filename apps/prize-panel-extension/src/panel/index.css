@@ -91,3 +91,51 @@ body {
   color: #f1f5f9;
 }
 
+
+/* Time-of-day picture next to the greeting (HomeHeader). */
+.daytime-icon .gi {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes dt-rise {
+  from { transform: translateY(7px); }
+  to { transform: translateY(0); }
+}
+
+@keyframes dt-sink {
+  from { transform: translateY(-5px); }
+  to { transform: translateY(1.5px); }
+}
+
+@keyframes dt-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dt-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes dt-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@keyframes dt-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.daytime-icon .dt-rise { animation: dt-rise 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.daytime-icon .dt-sink { animation: dt-sink 2.4s cubic-bezier(0.4, 0, 0.2, 1) both; }
+.daytime-icon .dt-spin { animation: dt-spin 40s linear infinite; }
+.daytime-icon .dt-pop { animation: dt-pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.2) both; }
+.daytime-icon .dt-twinkle { animation: dt-twinkle 3.2s ease-in-out infinite; }
+.daytime-icon .dt-glow { animation: dt-glow 4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .daytime-icon * {
+    animation: none !important;
+  }
+}
