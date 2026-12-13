@@ -1387,7 +1387,13 @@
     "backToGuides": "← Назад до інструкцій",
     "notFound": "Інструкцію не знайдено або вона більше недоступна.",
     "lastUpdated": "Останнє оновлення {date}",
-    "onThisPage": "На цій сторінці"
+    "onThisPage": "На цій сторінці",
+    "forAudience": "Для: {audience}",
+    "pages": "Сторінок: {count}",
+    "openPdf": "Відкрити PDF",
+    "opening": "Відкриття…",
+    "openFailed": "Не вдалося відкрити інструкцію. Спробуйте ще раз.",
+    "moreGuides": "Інші інструкції"
   },
   "commandPalette": {
     "title": "Пошук",

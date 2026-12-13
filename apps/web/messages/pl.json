@@ -1387,7 +1387,13 @@
     "backToGuides": "← Wróć do poradników",
     "notFound": "Poradnik nie znaleziony lub niedostępny.",
     "lastUpdated": "Ostatnia aktualizacja {date}",
-    "onThisPage": "Na tej stronie"
+    "onThisPage": "Na tej stronie",
+    "forAudience": "Dla: {audience}",
+    "pages": "Strony: {count}",
+    "openPdf": "Otwórz PDF",
+    "opening": "Otwieranie…",
+    "openFailed": "Nie udało się otworzyć instrukcji. Spróbuj ponownie.",
+    "moreGuides": "Więcej instrukcji"
   },
   "commandPalette": {
     "title": "Szukaj",
