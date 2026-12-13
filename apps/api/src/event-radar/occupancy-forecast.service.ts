@@ -21,7 +21,7 @@ import {
 
 const HOUR_MS = 3_600_000;
 /** Longest range one overview request may ask for. */
-const MAX_RANGE_DAYS = 120;
+const MAX_RANGE_DAYS = 400;
 /** Readings are kept until this many months after the night they are for. */
 export const OCCUPANCY_RETENTION_MONTHS = 3;
 
