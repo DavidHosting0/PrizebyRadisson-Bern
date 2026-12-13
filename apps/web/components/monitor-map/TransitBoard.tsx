@@ -126,16 +126,25 @@ function StopBoard({ dark, stop, now }: { dark: boolean; stop: TransitStop; now:
   );
 }
 
-function DepartureRow({
+/** One departure: time, line, destination, then delay or cancellation and the platform. */
+export function DepartureRow({
   dark,
   departure: d,
   mode,
   locale,
+  showEdge = false,
+  onClick,
+  actionLabel,
 }: {
   dark: boolean;
   departure: TransitDeparture;
   mode: TransitMode;
   locale: string;
+  /** Trams and buses: show the stop edge ("Kante A") as well; the hotel board leaves it out. */
+  showEdge?: boolean;
+  /** Makes the row a button, e.g. to show the vehicle on the map. */
+  onClick?: () => void;
+  actionLabel?: string;
 }) {
   const t = useTranslations('monitorMap.transit');
   const s = panelStyle(dark);
@@ -151,8 +160,8 @@ function DepartureRow({
           : 'text-[#B7791F]'
         : s.muted;
 
-  return (
-    <li className="flex items-center gap-2.5 py-1.5 text-sm">
+  const inner = (
+    <>
       <span className={clsx('w-11 shrink-0 tabular-nums', d.cancelled && 'line-through opacity-60')}>
         {formatClock(d.scheduledAt, locale)}
       </span>
@@ -173,13 +182,30 @@ function DepartureRow({
         <>
           {delay > 0 && <span className={clsx('shrink-0 text-xs font-semibold tabular-nums', delayClass)}>+{delay}&prime;</span>}
           {d.occupancy && <OccupancyMeter level={d.occupancy} label={t(`occupancy.${d.occupancy}`)} />}
-          {mode === 'train' && d.platform && (
-            <span className={clsx('w-12 shrink-0 text-right text-xs tabular-nums', s.muted)}>
-              {t('platform', { platform: d.platform })}
+          {d.platform && (mode === 'train' || showEdge) && (
+            <span className={clsx('w-14 shrink-0 truncate text-right text-xs tabular-nums', s.muted)}>
+              {t(mode === 'train' ? 'platform' : 'edge', { platform: d.platform })}
             </span>
           )}
         </>
       )}
+    </>
+  );
+  if (!onClick) return <li className="flex items-center gap-2.5 py-1.5 text-sm">{inner}</li>;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        title={actionLabel}
+        className={clsx(
+          '-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm',
+          s.hover,
+          s.focus,
+        )}
+      >
+        {inner}
+      </button>
     </li>
   );
 }

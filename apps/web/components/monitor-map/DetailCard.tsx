@@ -23,6 +23,7 @@ import {
   TRANSIT_DELAY_MINUTES,
   TRANSIT_MAJOR_DELAY_MINUTES,
 } from '@housekeeping/shared';
+import { StationBoard } from './StationBoard';
 import { TransitBoard } from './TransitBoard';
 
 type Props = {
@@ -32,6 +33,9 @@ type Props = {
   hotel: { latitude: number; longitude: number };
   /** Server clock minus device clock, for the position of a moving vehicle. */
   clockOffsetMs?: number;
+  /** Vehicles on the map: a station's departures link to them. */
+  vehicleIds?: Set<string>;
+  onPickVehicle?: (vehicleId: string) => void;
   onClose: () => void;
   className?: string;
 };
@@ -47,7 +51,19 @@ function useTick(active: boolean, ms: number) {
 }
 
 /** Details of the selected marker, in place of map popups. */
-export function DetailCard({ dark, item, now, hotel, clockOffsetMs = 0, onClose, className }: Props) {
+const NO_VEHICLES = new Set<string>();
+
+export function DetailCard({
+  dark,
+  item,
+  now,
+  hotel,
+  clockOffsetMs = 0,
+  vehicleIds = NO_VEHICLES,
+  onPickVehicle,
+  onClose,
+  className,
+}: Props) {
   const t = useTranslations('monitorMap');
   const te = useTranslations('eventRadar');
   const locale = useLocale();
@@ -104,7 +120,7 @@ export function DetailCard({ dark, item, now, hotel, clockOffsetMs = 0, onClose,
       ),
     ]);
     if (v.operator) facts.push([t('vehicles.operator'), v.operator]);
-  } else if (item.kind === 'transit') {
+  } else if (item.kind === 'transit' || item.kind === 'station') {
     // The departure board below says it all.
   } else if ((item.kind === 'aircraft' || item.kind === 'helicopter') && item.aircraft) {
     const a = item.aircraft;
@@ -151,7 +167,12 @@ export function DetailCard({ dark, item, now, hotel, clockOffsetMs = 0, onClose,
   return (
     <section className={clsx(s.panel, 'p-4', className)} aria-live="polite">
       <div className="flex items-start gap-3">
-        <KindIcon kind={item.kind} status={item.status} mode={item.vehicle?.mode} className="mt-0.5 h-7 w-7" />
+        <KindIcon
+          kind={item.kind}
+          status={item.status}
+          mode={item.vehicle?.mode ?? item.station?.modes[0]}
+          className="mt-0.5 h-7 w-7"
+        />
         <div className="min-w-0 flex-1">
           <p className={clsx('text-[11px] font-medium uppercase tracking-wide', s.muted)}>
             {item.kind === 'event' && item.event
@@ -203,6 +224,16 @@ export function DetailCard({ dark, item, now, hotel, clockOffsetMs = 0, onClose,
             </p>
           )}
         </>
+      )}
+
+      {item.kind === 'station' && item.station && (
+        <StationBoard
+          dark={dark}
+          station={item.station}
+          now={now}
+          vehicleIds={vehicleIds}
+          onPickVehicle={(id) => onPickVehicle?.(id)}
+        />
       )}
 
       {facts.length > 0 && (

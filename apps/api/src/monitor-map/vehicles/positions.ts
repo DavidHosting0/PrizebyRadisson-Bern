@@ -1,5 +1,13 @@
 import type { MonitorMapVehicle, VehiclePathPoint } from '@housekeeping/shared';
-import { addDaysToKey, daysBetweenKeys, inBbox, type Bbox, type RegionTimetable, type RegionTrip } from './gtfs-region';
+import {
+  addDaysToKey,
+  daysBetweenKeys,
+  inBbox,
+  type Bbox,
+  type RegionStop,
+  type RegionTimetable,
+  type RegionTrip,
+} from './gtfs-region';
 import type { RtStopUpdate, RtTrip } from './gtfs-rt';
 import { decodeShape, distanceM, shapeKey, stopPairs, type DecodedShape } from './route-shapes';
 import { shortDestination } from '../transit/stationboard';
@@ -200,7 +208,7 @@ export function easeTime(share: number): number {
   return 1 - Math.sqrt((2 * ACCEL * (1 - share)) / VMAX);
 }
 
-function straightShape(a: [string, number, number, string], b: [string, number, number, string]): DecodedShape {
+function straightShape(a: RegionStop, b: RegionStop): DecodedShape {
   const length = distanceM(a[1], a[2], b[1], b[2]);
   return {
     lon: Float64Array.of(a[2], b[2]),

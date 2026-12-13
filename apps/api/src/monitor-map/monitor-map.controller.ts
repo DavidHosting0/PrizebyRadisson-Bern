@@ -44,6 +44,20 @@ export class MonitorMapController {
     return this.vehicles.getVehicles();
   }
 
+  /** Stations and stops in the Bern area, from the timetable. */
+  @Get('stops')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  stations() {
+    return this.vehicles.getStations();
+  }
+
+  /** Next departures at one station (UIC number), with delays where known. */
+  @Get('stops/:id')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  stationBoard(@Param('id') id: string) {
+    return this.vehicles.getStationBoard(id);
+  }
+
   @Get('admin/status')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)

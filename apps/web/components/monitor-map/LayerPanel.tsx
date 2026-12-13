@@ -41,6 +41,7 @@ const LAYER_ICON: Record<LayerKey, MapItemKind> = {
   news: 'news',
   events: 'event',
   transit: 'transit',
+  stops: 'station',
   vehicles: 'vehicle',
   aviation: 'aircraft',
 };

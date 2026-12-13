@@ -29,6 +29,7 @@ const KIND_GLYPH: Record<MapItemKind, Glyph | 'plane' | 'heli'> = {
   transit: 'tram',
   disruption: 'alert',
   vehicle: 'tram',
+  station: 'stop',
 };
 
 /** Same round pin as on the map, for lists and cards. Transit takes the colour of its status, vehicles of their kind. */
@@ -50,7 +51,7 @@ export function KindIcon({
   const color =
     kind === 'transit' && status
       ? TRANSIT_STATUS_COLORS[status]
-      : kind === 'vehicle' && mode
+      : (kind === 'vehicle' || kind === 'station') && mode
         ? VEHICLE_MODE_COLORS[mode]
         : KIND_COLORS[kind];
   return (

@@ -20,6 +20,8 @@ export const KIND_COLORS = {
   transit: '#5FB58A',
   disruption: '#E07B4F',
   vehicle: '#2FB7A0',
+  /** Stations take the colour of their main kind of transport (VEHICLE_MODE_COLORS). */
+  station: '#8EA2BE',
 } as const;
 
 /** Vehicles on the map: calm hues apart from the amber and red that mean delay. */
@@ -46,10 +48,12 @@ export const TRANSIT_STATUS_COLORS = {
   unknown: '#8C9AAE',
 } as const;
 
-export type Glyph = 'shield' | 'lines' | 'star' | 'house' | 'tram' | 'alert';
+export type Glyph = 'shield' | 'lines' | 'star' | 'house' | 'tram' | 'alert' | 'stop';
 
 /** 24 × 24 outline paths, drawn with a round 2px stroke. */
 export const GLYPH_PATHS: Record<Glyph, string[]> = {
+  // "H" as on Swiss stop signs (Haltestelle).
+  stop: ['M8.5 7v10', 'M15.5 7v10', 'M8.5 12h7'],
   shield: ['M12 3.5l6.5 2.6v4.8c0 4.1-2.7 7.4-6.5 9.4-3.8-2-6.5-5.3-6.5-9.4V6.1z'],
   lines: ['M7.5 8h9', 'M7.5 12h9', 'M7.5 16h5.5'],
   star: ['M12 4.8l2.2 4.5 4.9.7-3.6 3.4.9 4.9L12 16l-4.4 2.3.9-4.9L4.9 10l4.9-.7z'],

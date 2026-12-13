@@ -1,19 +1,22 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type {
+  MonitorMapStationBoard,
+  MonitorMapStations,
   MonitorMapVehicles,
   VehiclesRealtimeStatus,
   VehiclesTimetableStatus,
 } from '@housekeeping/shared';
 import { SettingsService } from '../../settings/settings.service';
 import { OUTBOUND_USER_AGENT } from '../../data-keys/opensky-auth.service';
-import { DISPLAY_BBOX, type RegionTimetable } from './gtfs-region';
+import { DISPLAY_BBOX, REGION_BBOX, type RegionTimetable } from './gtfs-region';
 import { decodeTripUpdates, fetchGtfsRt, GtfsRtHttpError, type RtTrip } from './gtfs-rt';
 import { downloadGtfs, findCurrentGtfs } from './gtfs-source';
 import { RegionIndex, computeVehicles, zurichDateKey } from './positions';
 import type { ShapesFile } from './route-shapes';
+import { buildStations, stationBoard, type StationEntry } from './stations';
 
 /** GTFS-RT allows 2 requests a minute; once a minute leaves room for the key test. */
 const REALTIME_TTL_MS = 60_000;
@@ -68,6 +71,8 @@ export class VehiclesService implements OnModuleInit {
   private shapesBuilding: Promise<void> | null = null;
   private shapesNetworkAt: number | null = null;
   private lastShapesFailedAt = 0;
+  /** Stations of the current timetable, rebuilt with a new timetable or on a new day (departures per day). */
+  private stations: { index: RegionIndex; day: string; list: StationEntry[]; byId: Map<string, StationEntry> } | null = null;
 
   constructor(private readonly settings: SettingsService) {}
 
@@ -281,30 +286,79 @@ export class VehiclesService implements OnModuleInit {
     }
   }
 
-  // ------------------------------------------------------------ answer
-
-  async getVehicles(): Promise<MonitorMapVehicles> {
-    this.lastRequestedAt = Date.now();
-    const now = Date.now();
-    const needsTimetable = !this.index || !this.index.covers(zurichDateKey(now));
-    if (needsTimetable && !this.refreshing && now - this.lastRefreshFailedAt > FAILED_BUILD_RETRY_MS) {
-      void this.refreshTimetable();
-    }
-    if (!this.index) {
-      return this.answer([], null);
-    }
-
+  /** Latest delays; the first request waits a few seconds for them, later ones never wait. */
+  private async currentRealtime(): Promise<{ rt: Realtime | null; fresh: Map<string, RtTrip> | null }> {
     const pending = this.getRealtime();
     let rt: Realtime | null = this.realtime;
     if (!rt) {
       rt = await Promise.race([pending, new Promise<null>((r) => setTimeout(() => r(null), FIRST_REALTIME_WAIT_MS))]);
     }
     const fresh = rt?.trips && Date.now() - (rt.feedTime ?? 0) < REALTIME_MAX_AGE_MS ? rt.trips : null;
+    return { rt, fresh };
+  }
+
+  /** Someone uses the map: keep the timetable current and load it when missing or out of date. */
+  private touch(now: number) {
+    this.lastRequestedAt = now;
+    const needsTimetable = !this.index || !this.index.covers(zurichDateKey(now));
+    if (needsTimetable && !this.refreshing && now - this.lastRefreshFailedAt > FAILED_BUILD_RETRY_MS) {
+      void this.refreshTimetable();
+    }
+  }
+
+  // ------------------------------------------------------------ answer
+
+  async getVehicles(): Promise<MonitorMapVehicles> {
+    this.touch(Date.now());
+    if (!this.index) {
+      return this.answer([], null);
+    }
+
+    const { rt, fresh } = await this.currentRealtime();
     const vehicles = computeVehicles(this.index, Date.now(), fresh, {
       horizonMs: PATH_HORIZON_MS,
       displayBbox: DISPLAY_BBOX,
     });
     return this.answer(vehicles, rt);
+  }
+
+  private stationEntries(): StationEntry[] {
+    const index = this.index;
+    if (!index) return [];
+    const day = zurichDateKey(Date.now());
+    if (this.stations?.index !== index || this.stations.day !== day) {
+      const list = buildStations(index, day, REGION_BBOX);
+      this.stations = { index, day, list, byId: new Map(list.map((e) => [e.station.id, e])) };
+    }
+    return this.stations.list;
+  }
+
+  /** Every station in the Bern area (same for the whole day). */
+  getStations(): MonitorMapStations {
+    this.touch(Date.now());
+    const region = this.index?.region;
+    return {
+      stations: this.stationEntries().map((e) => e.station),
+      generatedAt: new Date().toISOString(),
+      timetableStatus: this.index ? 'ok' : this.timetableStatus,
+      timetableVersion: region ? (region.source.feedVersion ?? region.source.fileName) : null,
+    };
+  }
+
+  /** Next departures at one station. */
+  async getStationBoard(id: string): Promise<MonitorMapStationBoard> {
+    this.touch(Date.now());
+    this.stationEntries();
+    const entry = this.stations?.byId.get(id);
+    if (!this.index || !entry) throw new NotFoundException('Haltestelle nicht gefunden.');
+    const { rt, fresh } = await this.currentRealtime();
+    return {
+      station: entry.station,
+      departures: stationBoard(this.index, entry, Date.now(), fresh),
+      generatedAt: new Date().toISOString(),
+      realtimeStatus: rt?.status ?? 'ok',
+      realtimeAt: rt?.feedTime ? new Date(rt.feedTime).toISOString() : null,
+    };
   }
 
   private answer(vehicles: MonitorMapVehicles['vehicles'], rt: Realtime | null): MonitorMapVehicles {

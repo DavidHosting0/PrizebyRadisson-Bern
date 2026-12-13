@@ -8,6 +8,7 @@ import { usePermission } from '@/lib/auth-context';
 import { useMonitorMapSnapshot } from '@/lib/hooks/useMonitorMapSnapshot';
 import { useMonitorMapTransit } from '@/lib/hooks/useMonitorMapTransit';
 import { useMonitorMapVehicles } from '@/lib/hooks/useMonitorMapVehicles';
+import { useMonitorMapStations } from '@/lib/hooks/useMonitorMapStations';
 import { useEventRadarEvents } from '@/lib/hooks/useEventRadar';
 import { addDays, toDateKey } from '@/components/event-radar/event-radar-dates';
 import { AppPageChrome } from '@/components/nav/AppPageChrome';
@@ -20,8 +21,10 @@ import { MapSearch } from './MapSearch';
 import { buildSources } from './SourceStatus';
 import { StatusStrip } from './StatusStrip';
 import {
+  stationItem,
   summarize,
   TRANSIT_HUB_ID,
+  VEHICLE_ID_PREFIX,
   vehicleItem,
   viewOf,
   visibleItems,
@@ -61,9 +64,18 @@ const LAYER_OF_KIND: Record<MapItemKind, LayerKey> = {
   transit: 'transit',
   disruption: 'transit',
   vehicle: 'vehicles',
+  station: 'stops',
 };
 
-const ALL_LAYERS: LayerState = { police: true, news: true, events: true, aviation: true, transit: true, vehicles: true };
+const ALL_LAYERS: LayerState = {
+  police: true,
+  news: true,
+  events: true,
+  aviation: true,
+  transit: true,
+  stops: true,
+  vehicles: true,
+};
 
 /** A yes/no setting kept in this browser (list hidden, 3D view). */
 function useStoredFlag(key: string, initial: boolean): [boolean, (value: boolean) => void] {
@@ -139,7 +151,7 @@ export function MonitorMapView({
   }, []);
 
   const available: LayerState = useMemo(
-    () => ({ police: true, news: true, events: canSeeEvents, aviation: true, transit: true, vehicles: true }),
+    () => ({ police: true, news: true, events: canSeeEvents, aviation: true, transit: true, stops: true, vehicles: true }),
     [canSeeEvents],
   );
   const effectiveLayers: LayerState = useMemo(
@@ -164,6 +176,15 @@ export function MonitorMapView({
     if (v.realtimeStatus === 'error') return t('vehicles.realtimeError');
     return null;
   }, [effectiveLayers.vehicles, vehiclesQuery.data, vehiclesQuery.isError, t]);
+
+  // Stations change only with the timetable; always loaded so the search finds them too.
+  const stationsQuery = useMonitorMapStations(true);
+  const stationItems = useMemo(() => (stationsQuery.data?.stations ?? []).map(stationItem), [stationsQuery.data]);
+  const mapStations = useMemo(
+    () => (effectiveLayers.stops ? (stationsQuery.data?.stations ?? []) : []),
+    [effectiveLayers.stops, stationsQuery.data],
+  );
+  const vehicleIds = useMemo(() => new Set(vehicles.map((v) => v.id)), [vehicles]);
 
   const mapData: MapData | null = useMemo(
     () =>
@@ -199,7 +220,8 @@ export function MonitorMapView({
   );
 
   const counts: Record<LayerKey, number | null> = useMemo(() => {
-    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0, transit: 0, vehicles: null };
+    const stops = stationsQuery.data ? stationsQuery.data.stations.length : null;
+    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0, transit: 0, stops, vehicles: null };
     const all = visibleItems(mapData, { layers: VIEW_LAYERS.all, range, dangerOnly }, now);
     return {
       police: all.reports.filter((r) => r.kind === 'police').length,
@@ -207,10 +229,11 @@ export function MonitorMapView({
       events: all.events.length,
       aviation: all.aircraft.length,
       transit: all.disruptions.length,
+      stops,
       // Not loaded while the layer is off, so no number then.
       vehicles: effectiveLayers.vehicles && vehiclesQuery.data ? vehicles.length : null,
     };
-  }, [mapData, range, dangerOnly, now, effectiveLayers.vehicles, vehiclesQuery.data, vehicles.length]);
+  }, [mapData, range, dangerOnly, now, effectiveLayers.vehicles, vehiclesQuery.data, vehicles.length, stationsQuery.data]);
 
   // Search runs over every layer (with the chosen time range), not only the visible ones.
   const searchable = useMemo(() => {
@@ -222,9 +245,10 @@ export function MonitorMapView({
       ...all.disruptions,
       ...all.aircraft,
       ...(all.transitHub ? [all.transitHub] : []),
+      ...stationItems,
       ...vehicles.map(vehicleItem),
     ];
-  }, [mapData, canSeeEvents, range, dangerOnly, now, hubTitle, vehicles]);
+  }, [mapData, canSeeEvents, range, dangerOnly, now, hubTitle, vehicles, stationItems]);
 
   const sources = useMemo(
     () =>
@@ -243,6 +267,7 @@ export function MonitorMapView({
           transit: transitQuery.data ?? null,
           transitError: transitQuery.isError,
           vehicles: { on: effectiveLayers.vehicles, data: vehiclesQuery.data, error: vehiclesQuery.isError },
+          stations: { data: stationsQuery.data, error: stationsQuery.isError },
           labels: { noKey: t('sources.noKey'), layerOff: t('sources.layerOff'), never: t('sources.never') },
         },
         now,
@@ -258,6 +283,8 @@ export function MonitorMapView({
       effectiveLayers.vehicles,
       vehiclesQuery.data,
       vehiclesQuery.isError,
+      stationsQuery.data,
+      stationsQuery.isError,
       now,
       t,
     ],
@@ -265,9 +292,11 @@ export function MonitorMapView({
 
   const byId = useMemo(() => {
     const m = new Map<string, MapItem>();
-    for (const item of [...markers, ...aircraft, ...transitList, ...vehicles.map(vehicleItem)]) m.set(item.id, item);
+    for (const item of [...stationItems, ...markers, ...aircraft, ...transitList, ...vehicles.map(vehicleItem)]) {
+      m.set(item.id, item);
+    }
     return m;
-  }, [markers, aircraft, transitList, vehicles]);
+  }, [stationItems, markers, aircraft, transitList, vehicles]);
   const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
 
   const flyTo = useCallback((longitude: number, latitude: number, zoom?: number) => {
@@ -291,6 +320,15 @@ export function MonitorMapView({
       pick(item);
     },
     [pick],
+  );
+
+  // A departure on a station's board shows its bus, tram or train on the map.
+  const pickVehicle = useCallback(
+    (vehicleId: string) => {
+      const item = byId.get(`${VEHICLE_ID_PREFIX}${vehicleId}`);
+      if (item) pick(item);
+    },
+    [byId, pick],
   );
 
   const applyView = useCallback((view: ViewKey) => setLayers(VIEW_LAYERS[view]), []);
@@ -365,6 +403,7 @@ export function MonitorMapView({
             transitHub={transitHub}
             vehicles={vehicles}
             vehicleClockOffsetMs={vehiclesQuery.data?.clockOffsetMs ?? 0}
+            stations={mapStations}
             hotel={data.hotel}
             selectedId={selectedId}
             onSelect={setSelectedId}
@@ -449,6 +488,8 @@ export function MonitorMapView({
               now={now}
               hotel={data.hotel}
               clockOffsetMs={vehiclesQuery.data?.clockOffsetMs ?? 0}
+              vehicleIds={vehicleIds}
+              onPickVehicle={pickVehicle}
               onClose={() => setSelectedId(null)}
               className="absolute inset-x-2 bottom-2 z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[56px] lg:max-h-[calc(100%-68px)]"
             />

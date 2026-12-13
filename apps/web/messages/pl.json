@@ -2331,7 +2331,8 @@
       "aviation": "Lotnictwo",
       "dangerOnly": "Tylko zagrożenia",
       "transit": "Komunikacja i utrudnienia",
-      "vehicles": "Pojazdy na żywo"
+      "vehicles": "Pojazdy na żywo",
+      "stops": "Przystanki"
     },
     "feed": {
       "title": "Teraz",
@@ -2352,7 +2353,8 @@
       "helicopter": "Śmigłowiec",
       "transit": "Komunikacja publiczna",
       "disruption": "Utrudnienie w komunikacji",
-      "vehicle": "Pojazd"
+      "vehicle": "Pojazd",
+      "station": "Przystanek"
     },
     "dangerType": {
       "demo": "Demonstracja",
@@ -2417,7 +2419,8 @@
       "stopError": "Rozkład jest teraz niedostępny.",
       "source": "Stan na {time} · transport.opendata.ch",
       "disruptionsNoKey": "Komunikaty o utrudnieniach nie są jeszcze skonfigurowane.",
-      "disruptionsError": "Komunikaty o utrudnieniach są teraz niedostępne."
+      "disruptionsError": "Komunikaty o utrudnieniach są teraz niedostępne.",
+      "edge": "Stan. {platform}"
     },
     "vehicles": {
       "mode": {
@@ -2470,6 +2473,16 @@
       "noKey": "brak klucza",
       "layerOff": "warstwa wył.",
       "ago": "{age} temu"
+    },
+    "stations": {
+      "departures": "Najbliższe odjazdy",
+      "loading": "Ładowanie odjazdów …",
+      "error": "Nie udało się wczytać odjazdów.",
+      "none": "W najbliższych godzinach nic stąd nie odjeżdża.",
+      "live": "Rozkład z opóźnieniami · stan na {time}",
+      "scheduleOnly": "Godziny według rozkładu, bez opóźnień.",
+      "showVehicle": "Pokaż na mapie",
+      "moreLines": "+{count} więcej"
     }
   }
 }

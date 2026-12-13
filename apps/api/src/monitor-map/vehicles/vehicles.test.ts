@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { deflateRawSync } from 'node:zlib';
 import { parseCsvLine, readCsv } from './csv';
-import { buildRegionTimetable, gtfsSeconds, modeOfRouteType, type RegionTimetable } from './gtfs-region';
+import { buildRegionTimetable, gtfsSeconds, modeOfRouteType, stationKeyOf, type RegionTimetable } from './gtfs-region';
 import { decodeTripUpdates, type RtTrip } from './gtfs-rt';
 import { coversDay, newestResource } from './gtfs-source';
 import { classifyWay, parseOverpass, type OsmNetwork } from './osm-network';
@@ -22,6 +22,7 @@ import {
   zurichDateKey,
 } from './positions';
 import { buildShapes, decodeShape, encodeShape, simplify } from './route-shapes';
+import { buildStations, stationBoard } from './stations';
 
 // ---------------------------------------------------------------- helpers
 
@@ -96,12 +97,12 @@ const MINI_GTFS = {
   'stops.txt':
     '﻿' +
     csv([
-      ['stop_id', 'stop_name', 'stop_lat', 'stop_lon'],
-      ['A', 'Bern, Zytglogge', '46.948', '7.447'],
-      ['B', 'Bern, Viktoriaplatz', '46.955', '7.451'],
-      ['C', 'Bern, Wankdorf', '46.966', '7.465'],
-      ['F', 'Fribourg', '46.803', '7.151'],
-      ['Z', 'Zürich HB', '47.378', '8.540'],
+      ['stop_id', 'stop_name', 'stop_lat', 'stop_lon', 'platform_code'],
+      ['A', 'Bern, Zytglogge', '46.948', '7.447', '2'],
+      ['B', 'Bern, Viktoriaplatz', '46.955', '7.451', ''],
+      ['C', 'Bern, Wankdorf', '46.966', '7.465', ''],
+      ['F', 'Fribourg', '46.803', '7.151', ''],
+      ['Z', 'Zürich HB', '47.378', '8.540', ''],
     ]),
   'routes.txt': csv([
     ['route_id', 'agency_id', 'route_short_name', 'route_long_name', 'route_desc', 'route_type'],
@@ -465,4 +466,73 @@ test('travel heading: measured along the way, none while standing, turns the sho
   assert.equal(travelHeading([[7.45, 46.95, 0], [7.45, 46.95, 60_000]], 30_000), null, 'standing');
   assert.equal(Math.round(turnTowards(350, 10, 0.5)), 0, 'through north, not the long way');
   assert.equal(Math.round(turnTowards(90, 270, 1)), 270);
+});
+
+test('stations: UIC number from the didok column, old ids or the SLOID', () => {
+  assert.equal(stationKeyOf('ch:1:sloid:7000:3:5', '8507000', 'Parentch:1:sloid:7000'), '8507000');
+  assert.equal(stationKeyOf('ch:1:sloid:87484:0:1'), '8587484', 'Schönburg without didok column');
+  assert.equal(stationKeyOf('ch:1:sloid:7000_gen:missingSLOID_pf:30'), '8507000');
+  assert.equal(stationKeyOf('8507000:0:5'), '8507000');
+  assert.equal(stationKeyOf('x', undefined, 'Parent8590021'), '8590021');
+});
+
+test('stations: one per stop with departures, trains first, only inside the area', async () => {
+  const region = await miniRegion();
+  const index = new RegionIndex(region);
+  const stations = buildStations(index, '20261214', { minLat: 46.9, maxLat: 47.0, minLon: 7.36, maxLon: 7.53 });
+  // Wankdorf is only the end of tram 9; Fribourg and Zürich lie outside.
+  assert.deepEqual(
+    stations.map((e) => [e.station.name, e.station.tier, e.station.modes, e.station.lines]),
+    [
+      ['Bern, Zytglogge', 0, ['train', 'tram'], ['IC 1', '9']],
+      ['Bern, Viktoriaplatz', 1, ['tram'], ['9']],
+    ],
+  );
+});
+
+test('station board: next departures with platform, delay and cancellation', async () => {
+  const region = await miniRegion();
+  const index = new RegionIndex(region);
+  const [zytglogge] = buildStations(index, '20261214', WIDE).filter((e) => e.station.name === 'Bern, Zytglogge');
+
+  const plain = stationBoard(index, zytglogge, at('07:55'), null);
+  assert.deepEqual(
+    plain.map((d) => [d.line, d.destination, d.scheduledAt, d.platform, d.delayMinutes, d.cancelled]),
+    [
+      ['9', 'Wankdorf', new Date(at('08:00')).toISOString(), '2', null, false],
+      ['IC 1', 'Zürich HB', new Date(at('08:02')).toISOString(), '2', null, false],
+    ],
+  );
+  assert.equal(plain[0].vehicleId, 't9|20261214', 'same id as the moving vehicle');
+  assert.equal(stationBoard(index, zytglogge, at('08:01'), null).length, 1, 'tram 9 has left');
+
+  // IC 4 minutes late, tram 9 cancelled.
+  const rt = new Map<string, RtTrip>([
+    [
+      'tic|20261214',
+      {
+        tripId: 'tic',
+        startDate: '20261214',
+        canceled: false,
+        delay: null,
+        updates: [{ seq: 2, stopId: null, arrDelay: 240, arrTime: null, depDelay: 240, depTime: null, skipped: false }],
+      },
+    ],
+    ['t9|20261214', { tripId: 't9', startDate: '20261214', canceled: true, delay: null, updates: [] }],
+  ]);
+  const live = stationBoard(index, zytglogge, at('08:03'), rt);
+  assert.deepEqual(
+    live.map((d) => [d.line, d.delayMinutes, d.expectedAt, d.cancelled]),
+    [['IC 1', 4, new Date(at('08:06')).toISOString(), false]],
+    'the late IC is still waiting at 08:03, the cancelled tram left the board with its time',
+  );
+  const early = stationBoard(index, zytglogge, at('07:55'), rt);
+  assert.deepEqual(
+    early.map((d) => [d.line, d.cancelled]),
+    [
+      ['9', true],
+      ['IC 1', false],
+    ],
+  );
+  assert.equal(stationBoard(index, zytglogge, at('07:55', '2026-12-19'), null).length, 0, 'nothing on Saturday');
 });

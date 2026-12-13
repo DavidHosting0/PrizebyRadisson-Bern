@@ -131,7 +131,7 @@ export function MapSearch({ dark, items, hotel, onPick, onClose, className }: Pr
                     i === active ? s.active : s.hover,
                   )}
                 >
-                  <KindIcon kind={item.kind} status={item.status} mode={item.vehicle?.mode} small />
+                  <KindIcon kind={item.kind} status={item.status} mode={item.vehicle?.mode ?? item.station?.modes[0]} small />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium">{item.title}</span>
                     <span className={clsx('block truncate text-[11px]', s.muted)}>

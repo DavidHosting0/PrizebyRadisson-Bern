@@ -51,12 +51,34 @@ export type RegionTimetable = {
   /** First day of the feed (YYYYMMDD) and number of days the service bitsets cover. */
   feedStart: string;
   days: number;
-  stops: Array<[name: string, lat: number, lon: number, stopId: string]>;
+  /** Station = UIC number shared by all platforms of a stop; platform as signposted ("7", "A"). */
+  stops: RegionStop[];
   routes: Array<[line: string, mode: VehicleMode, category: string, operator: string]>;
   /** Base64 bitset: bit i set = service runs on feedStart + i days. */
   services: Record<string, string>;
   trips: RegionTrip[];
 };
+
+export type RegionStop = [name: string, lat: number, lon: number, stopId: string, station?: string, platform?: string];
+
+/**
+ * UIC number of the station a stop (platform) belongs to: the "didok" column where the feed has
+ * it, otherwise from the id ("8507000:0:5", or the SLOID "ch:1:sloid:7000:3:5" → 85 + 07000).
+ */
+export function stationKeyOf(stopId: string, didok?: string, parent?: string): string {
+  if (didok && /^\d{7}$/.test(didok)) return didok;
+  const source = parent || stopId;
+  const uic = /^(?:Parent)?(\d{7})(?::|$)/.exec(source);
+  if (uic) return uic[1];
+  const sloid = /sloid:(\d+)/.exec(source);
+  if (sloid) return `85${sloid[1].padStart(5, '0')}`;
+  return source.replace(/^Parent/, '');
+}
+
+/** Station of a stop in the stored timetable (older files have no station column). */
+export function stationOfStop(stop: RegionStop): string {
+  return stop[4] ?? stationKeyOf(stop[3]);
+}
 
 export function modeOfRouteType(type: number): VehicleMode {
   if (type === 0 || (type >= 900 && type < 1000)) return 'tram';
@@ -115,14 +137,15 @@ export async function buildRegionTimetable(
   await read('agency.txt', (f, c) => agencies.set(f[c.agency_id], f[c.agency_name]));
 
   // All stops: neighbours just outside the area are needed so trains can drive off the map.
-  const stopPos = new Map<string, [string, number, number]>();
+  const stopPos = new Map<string, [name: string, lat: number, lon: number, station: string, platform: string]>();
   const inRegion = new Set<string>();
   await read('stops.txt', (f, c) => {
     const lat = Number(f[c.stop_lat]);
     const lon = Number(f[c.stop_lon]);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
     const id = f[c.stop_id];
-    stopPos.set(id, [f[c.stop_name], lat, lon]);
+    const station = stationKeyOf(id, c.didok != null ? f[c.didok] : undefined, c.parent_station != null ? f[c.parent_station] : undefined);
+    stopPos.set(id, [f[c.stop_name], lat, lon, station, c.platform_code != null ? (f[c.platform_code] ?? '').trim() : '']);
     if (inBbox(bbox, lat, lon)) inRegion.add(id);
   });
   log(`Haltestellen: ${stopPos.size}, davon ${inRegion.size} in der Region`);
@@ -253,7 +276,9 @@ export async function buildRegionTimetable(
       if (si === undefined) {
         const pos = stopPos.get(r.stop);
         if (!pos) continue;
-        si = stops.push([pos[0], Math.round(pos[1] * 1e6) / 1e6, Math.round(pos[2] * 1e6) / 1e6, r.stop]) - 1;
+        const stop: RegionStop = [pos[0], Math.round(pos[1] * 1e6) / 1e6, Math.round(pos[2] * 1e6) / 1e6, r.stop, pos[3]];
+        if (pos[4]) stop.push(pos[4]);
+        si = stops.push(stop) - 1;
         stopIndex.set(r.stop, si);
       }
       stopIdx.push(si);

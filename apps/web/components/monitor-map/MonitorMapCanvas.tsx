@@ -7,9 +7,12 @@ import {
   travelHeading,
   turnTowards,
   positionAlongPath,
+  STATION_LABEL_MIN_ZOOM,
+  STATION_TIER_MIN_ZOOM,
   TRANSIT_DELAY_MINUTES,
   TRANSIT_MAJOR_DELAY_MINUTES,
   VEHICLES_MIN_ZOOM,
+  type MonitorMapStation,
   type MonitorMapVehicle,
 } from '@housekeeping/shared';
 import {
@@ -18,6 +21,7 @@ import {
   NavigationControl,
   getVersion,
   setWorkerUrl,
+  type ExpressionSpecification,
   type IControl,
   type MapGeoJSONFeature,
 } from 'maplibre-gl';
@@ -29,12 +33,20 @@ import {
   KIND_COLORS,
   TRANSIT_STATUS_COLORS,
   VEHICLE_LABEL_HALO,
+  VEHICLE_MODE_COLORS,
   vehicleIconId,
   type VehicleDelayState,
   type VehicleShape,
 } from './map-icons';
 import { buildMapStyle, BUILDINGS_3D_LAYER, MAP_BACKGROUND, MAP_FONT_BOLD, MAP_FONT_REGULAR, type MapTone } from './map-style';
-import { circleLine, toFeatureCollection, VEHICLE_ID_PREFIX, type MapItem } from './monitor-map-items';
+import {
+  circleLine,
+  STATION_ID_PREFIX,
+  stationLabel,
+  toFeatureCollection,
+  VEHICLE_ID_PREFIX,
+  type MapItem,
+} from './monitor-map-items';
 
 /** Vehicles move by redrawing their positions this often; smooth enough and light on a wall screen. */
 const VEHICLE_FRAME_MS = 120;
@@ -109,6 +121,8 @@ type Props = {
   vehicles: MonitorMapVehicle[];
   /** Server clock minus device clock. */
   vehicleClockOffsetMs: number;
+  /** Stations and stops: railway stations first, the others appear while zooming in. */
+  stations: MonitorMapStation[];
   hotel: { name: string; latitude: number; longitude: number };
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -129,6 +143,7 @@ const SRC = {
   ring: 'mm-hotel-ring',
   transit: 'mm-transit',
   vehicles: 'mm-vehicles',
+  stations: 'mm-stations',
 } as const;
 const LAYER = {
   ring: 'mm-hotel-ring',
@@ -143,9 +158,14 @@ const LAYER = {
   transit: 'mm-transit',
   vehicleSelected: 'mm-vehicle-selected',
   vehicleModels: 'mm-vehicle-models',
+  stationSelected: 'mm-station-selected',
+  stationLabels: 'mm-station-labels',
 } as const;
 
-const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicleModels];
+/** One circle layer per tier of stations, each from its own zoom (a filter cannot depend on zoom). */
+const STATION_LAYERS = STATION_TIER_MIN_ZOOM.map((_, tier) => `mm-stations-${tier}`);
+
+const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicleModels, ...STATION_LAYERS];
 
 function emptyCollection() {
   return { type: 'FeatureCollection' as const, features: [] };
@@ -158,6 +178,7 @@ export function MonitorMapCanvas({
   transitHub,
   vehicles,
   vehicleClockOffsetMs,
+  stations,
   hotel,
   selectedId,
   onSelect,
@@ -224,6 +245,7 @@ export function MonitorMapCanvas({
       map.addSource(SRC.aircraft, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.transit, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.vehicles, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.stations, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.hotel, {
         type: 'geojson',
         data: {
@@ -239,6 +261,80 @@ export function MonitorMapCanvas({
         source: SRC.ring,
         minzoom: 11,
         paint: { 'line-color': ringColor, 'line-opacity': 0.28, 'line-width': 1, 'line-dasharray': [2, 3] },
+      });
+      // Stations under everything else: a light dot with a ring in the colour of the main kind of
+      // transport, railway stations a size larger. Names follow once there is room.
+      const stationRing: ExpressionSpecification = [
+        'match',
+        ['get', 'mode'],
+        'train',
+        VEHICLE_MODE_COLORS.train,
+        'tram',
+        VEHICLE_MODE_COLORS.tram,
+        VEHICLE_MODE_COLORS.bus,
+      ];
+      STATION_LAYERS.forEach((id, tier) => {
+        map.addLayer({
+          id,
+          type: 'circle',
+          source: SRC.stations,
+          minzoom: STATION_TIER_MIN_ZOOM[tier],
+          filter: ['==', ['get', 'tier'], tier],
+          paint: {
+            'circle-radius':
+              tier === 0
+                ? ['interpolate', ['linear'], ['zoom'], 12, 3.2, 14, 4.5, 16, 6.5, 18, 8.5]
+                : ['interpolate', ['linear'], ['zoom'], 13.5, 2.4, 15, 3.6, 17, 5.5, 18, 6.5],
+            'circle-color': dark ? '#E2E8F0' : '#FFFFFF',
+            'circle-stroke-color': stationRing,
+            'circle-stroke-width': tier === 0 ? ['interpolate', ['linear'], ['zoom'], 12, 1.6, 16, 2.6] : 1.6,
+            'circle-pitch-alignment': 'map',
+          },
+        });
+      });
+      map.addLayer({
+        id: LAYER.stationSelected,
+        type: 'circle',
+        source: SRC.stations,
+        minzoom: STATION_TIER_MIN_ZOOM[0],
+        filter: ['==', ['get', 'id'], ''],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 8, 16, 12, 18, 15],
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': dark ? '#F1F5F9' : '#1E293B',
+          'circle-stroke-width': 2,
+          'circle-pitch-alignment': 'map',
+        },
+      });
+      map.addLayer({
+        id: LAYER.stationLabels,
+        type: 'symbol',
+        source: SRC.stations,
+        minzoom: STATION_LABEL_MIN_ZOOM[0],
+        layout: {
+          'text-field': [
+            'step',
+            ['zoom'],
+            ['case', ['==', ['get', 'tier'], 0], ['get', 'label'], ''],
+            STATION_LABEL_MIN_ZOOM[1],
+            ['case', ['<=', ['get', 'tier'], 1], ['get', 'label'], ''],
+            STATION_LABEL_MIN_ZOOM[2],
+            ['get', 'label'],
+          ],
+          'text-font': ['case', ['==', ['get', 'tier'], 0], ['literal', MAP_FONT_BOLD], ['literal', MAP_FONT_REGULAR]],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 17, 12.5],
+          'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+          'text-radial-offset': 0.75,
+          'text-justify': 'auto',
+          'text-max-width': 9,
+          'symbol-sort-key': ['get', 'tier'],
+          'text-padding': 3,
+        },
+        paint: {
+          'text-color': dark ? '#AEBBCD' : '#475569',
+          'text-halo-color': MAP_BACKGROUND[tone],
+          'text-halo-width': 1.4,
+        },
       });
       // Vehicles lie under the pins: reports and events stay readable in the ÖV view.
       map.addLayer({
@@ -539,7 +635,26 @@ export function MonitorMapCanvas({
     if (!ready || !map) return;
     map.setFilter(LAYER.selected, ['all', ['!', ['has', 'point_count']], ['==', ['get', 'id'], selectedId ?? '']]);
     map.setFilter(LAYER.vehicleSelected, ['==', ['get', 'id'], selectedId ?? '']);
+    map.setFilter(LAYER.stationSelected, ['==', ['get', 'id'], selectedId ?? '']);
   }, [ready, selectedId]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    (map.getSource(SRC.stations) as GeoJSONSource | undefined)?.setData({
+      type: 'FeatureCollection',
+      features: stations.map((s) => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [s.longitude, s.latitude] },
+        properties: {
+          id: `${STATION_ID_PREFIX}${s.id}`,
+          label: stationLabel(s),
+          tier: s.tier,
+          mode: s.modes[0] ?? 'bus',
+        },
+      })),
+    });
+  }, [ready, stations]);
 
   // Vehicles glide along the paths from the server, by server time.
   const vehiclesRef = useRef({ vehicles, offset: vehicleClockOffsetMs, selectedId });

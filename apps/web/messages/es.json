@@ -2331,7 +2331,8 @@
       "aviation": "Aviación",
       "dangerOnly": "Solo peligros",
       "transit": "Transporte e incidencias",
-      "vehicles": "Vehículos en directo"
+      "vehicles": "Vehículos en directo",
+      "stops": "Paradas"
     },
     "feed": {
       "title": "Ahora",
@@ -2352,7 +2353,8 @@
       "helicopter": "Helicóptero",
       "transit": "Transporte público",
       "disruption": "Incidencia de transporte",
-      "vehicle": "Vehículo"
+      "vehicle": "Vehículo",
+      "station": "Parada"
     },
     "dangerType": {
       "demo": "Manifestación",
@@ -2417,7 +2419,8 @@
       "stopError": "Horarios no disponibles ahora.",
       "source": "Actualizado a las {time} · transport.opendata.ch",
       "disruptionsNoKey": "Los avisos de incidencias aún no están configurados.",
-      "disruptionsError": "Avisos de incidencias no disponibles ahora."
+      "disruptionsError": "Avisos de incidencias no disponibles ahora.",
+      "edge": "Andén {platform}"
     },
     "vehicles": {
       "mode": {
@@ -2470,6 +2473,16 @@
       "noKey": "sin clave",
       "layerOff": "capa apagada",
       "ago": "hace {age}"
+    },
+    "stations": {
+      "departures": "Próximas salidas",
+      "loading": "Cargando salidas …",
+      "error": "No se pudieron cargar las salidas.",
+      "none": "No sale nada en las próximas horas.",
+      "live": "Horario con retrasos · a las {time}",
+      "scheduleOnly": "Horas según el horario, sin retrasos.",
+      "showVehicle": "Mostrar en el mapa",
+      "moreLines": "+{count} más"
     }
   }
 }

@@ -3,7 +3,13 @@
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { MonitorMapSnapshot, MonitorMapSyncLayerStatus, MonitorMapTransit, MonitorMapVehicles } from '@housekeeping/shared';
+import type {
+  MonitorMapSnapshot,
+  MonitorMapStations,
+  MonitorMapSyncLayerStatus,
+  MonitorMapTransit,
+  MonitorMapVehicles,
+} from '@housekeeping/shared';
 import { TRANSIT_STATUS_COLORS } from './map-icons';
 import { formatAge, panelStyle } from './monitor-map-ui';
 
@@ -35,6 +41,8 @@ export type SourceInput = {
   transit: MonitorMapTransit | null;
   transitError: boolean;
   vehicles: { on: boolean; data: MonitorMapVehicles | undefined; error: boolean };
+  /** Stations come from the same timetable; they tell its state while the vehicles are off. */
+  stations?: { data: MonitorMapStations | undefined; error: boolean };
   /** Text for "no key" and "layer off", from the messages. */
   labels: { noKey: string; layerOff: string; never: string };
 };
@@ -97,8 +105,20 @@ export function buildSources(input: SourceInput, now: number): SourceRow[] {
 
   // Vehicles are only loaded while their layer is on.
   const v = input.vehicles;
+  const st = input.stations;
   if (!v.on || (!v.data && !v.error)) {
-    rows.push({ key: 'timetable', state: 'off', at: null, note: v.on ? null : labels.layerOff });
+    if (st && (st.data || st.error)) {
+      const status = st.data?.timetableStatus;
+      rows.push({
+        key: 'timetable',
+        state: st.error || status === 'error' ? 'error' : status === 'preparing' ? 'stale' : 'ok',
+        at: st.data?.generatedAt ?? null,
+        count: st.data?.stations.length ?? null,
+        note: st.data?.timetableVersion ?? null,
+      });
+    } else {
+      rows.push({ key: 'timetable', state: 'off', at: null, note: v.on ? null : labels.layerOff });
+    }
     rows.push({ key: 'realtime', state: 'off', at: null, note: v.on ? null : labels.layerOff });
   } else {
     const d = v.data;

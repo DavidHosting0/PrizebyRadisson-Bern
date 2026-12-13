@@ -2331,7 +2331,8 @@
       "aviation": "Aviação",
       "dangerOnly": "Só perigos",
       "transit": "Transportes e perturbações",
-      "vehicles": "Veículos em direto"
+      "vehicles": "Veículos em direto",
+      "stops": "Paragens"
     },
     "feed": {
       "title": "Agora",
@@ -2352,7 +2353,8 @@
       "helicopter": "Helicóptero",
       "transit": "Transportes públicos",
       "disruption": "Perturbação nos transportes",
-      "vehicle": "Veículo"
+      "vehicle": "Veículo",
+      "station": "Paragem"
     },
     "dangerType": {
       "demo": "Manifestação",
@@ -2417,7 +2419,8 @@
       "stopError": "Horários indisponíveis de momento.",
       "source": "Atualizado às {time} · transport.opendata.ch",
       "disruptionsNoKey": "Os avisos de perturbações ainda não estão configurados.",
-      "disruptionsError": "Avisos de perturbações indisponíveis de momento."
+      "disruptionsError": "Avisos de perturbações indisponíveis de momento.",
+      "edge": "Cais {platform}"
     },
     "vehicles": {
       "mode": {
@@ -2470,6 +2473,16 @@
       "noKey": "sem chave",
       "layerOff": "camada desligada",
       "ago": "há {age}"
+    },
+    "stations": {
+      "departures": "Próximas partidas",
+      "loading": "A carregar partidas …",
+      "error": "Não foi possível carregar as partidas.",
+      "none": "Nada parte daqui nas próximas horas.",
+      "live": "Horário com atrasos · às {time}",
+      "scheduleOnly": "Horas segundo o horário, sem atrasos.",
+      "showVehicle": "Mostrar no mapa",
+      "moreLines": "+{count} mais"
     }
   }
 }

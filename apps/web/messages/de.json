@@ -2368,7 +2368,8 @@
       "aviation": "Luftfahrt",
       "dangerOnly": "Nur Gefahren",
       "transit": "ÖV und Störungen",
-      "vehicles": "Fahrzeuge live"
+      "vehicles": "Fahrzeuge live",
+      "stops": "Haltestellen"
     },
     "feed": {
       "title": "Jetzt",
@@ -2389,7 +2390,8 @@
       "helicopter": "Helikopter",
       "transit": "ÖV",
       "disruption": "ÖV-Störung",
-      "vehicle": "Fahrzeug"
+      "vehicle": "Fahrzeug",
+      "station": "Haltestelle"
     },
     "dangerType": {
       "demo": "Demo",
@@ -2454,7 +2456,8 @@
       "stopError": "Fahrplan gerade nicht erreichbar.",
       "source": "Stand {time} · transport.opendata.ch",
       "disruptionsNoKey": "Störungsmeldungen sind noch nicht eingerichtet.",
-      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar."
+      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar.",
+      "edge": "Kante {platform}"
     },
     "vehicles": {
       "mode": {
@@ -2507,6 +2510,16 @@
       "noKey": "kein Schlüssel",
       "layerOff": "Ebene aus",
       "ago": "vor {age}"
+    },
+    "stations": {
+      "departures": "Nächste Abfahrten",
+      "loading": "Abfahrten werden geladen …",
+      "error": "Abfahrten konnten nicht geladen werden.",
+      "none": "In den nächsten Stunden fährt hier nichts.",
+      "live": "Fahrplan mit Verspätungen · Stand {time}",
+      "scheduleOnly": "Zeiten nach Fahrplan, ohne Verspätungen.",
+      "showVehicle": "Auf der Karte zeigen",
+      "moreLines": "+{count} weitere"
     }
   }
 }

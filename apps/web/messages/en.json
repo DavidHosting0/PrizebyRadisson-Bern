@@ -2368,7 +2368,8 @@
       "aviation": "Aviation",
       "dangerOnly": "Hazards only",
       "transit": "Transit and disruptions",
-      "vehicles": "Live vehicles"
+      "vehicles": "Live vehicles",
+      "stops": "Stops"
     },
     "feed": {
       "title": "Now",
@@ -2389,7 +2390,8 @@
       "helicopter": "Helicopter",
       "transit": "Public transport",
       "disruption": "Transit disruption",
-      "vehicle": "Vehicle"
+      "vehicle": "Vehicle",
+      "station": "Stop"
     },
     "dangerType": {
       "demo": "Protest",
@@ -2454,7 +2456,8 @@
       "stopError": "Timetable not reachable right now.",
       "source": "As of {time} · transport.opendata.ch",
       "disruptionsNoKey": "Disruption reports are not set up yet.",
-      "disruptionsError": "Disruption reports not reachable right now."
+      "disruptionsError": "Disruption reports not reachable right now.",
+      "edge": "Stop {platform}"
     },
     "vehicles": {
       "mode": {
@@ -2507,6 +2510,16 @@
       "noKey": "no key",
       "layerOff": "layer off",
       "ago": "{age} ago"
+    },
+    "stations": {
+      "departures": "Next departures",
+      "loading": "Loading departures …",
+      "error": "Departures could not be loaded.",
+      "none": "Nothing leaves here in the next few hours.",
+      "live": "Timetable with delays · as of {time}",
+      "scheduleOnly": "Times as timetabled, without delays.",
+      "showVehicle": "Show on the map",
+      "moreLines": "+{count} more"
     }
   }
 }
