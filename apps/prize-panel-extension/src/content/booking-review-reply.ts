@@ -8,9 +8,9 @@
  * Shown to admins and users with the REVIEW_REPLY_DRAFT permission; signed
  * out, a small hint says to sign in to the panel.
  *
- * Reading the review is ported from the standalone «Booking Review Writer»
- * extension (v1.1.18): switch the card to the original text first, read the
- * title and comment texts, switch back to the translation afterwards.
+ * Ported from the standalone «Booking Review Writer» extension (v1.1.18):
+ * switch the card to the original text first, read it (booking-review-card.ts),
+ * switch back to the translation afterwards.
  */
 import type { ReviewReplyAccess, ReviewReplyDraftResult } from '../background/review-reply';
 import {
@@ -21,16 +21,20 @@ import {
   type ExtensionMessages,
 } from '../i18n';
 import { PANEL_MESSAGE, STORAGE_KEYS } from '../lib/storage';
+import {
+  CARD_SEL,
+  TRANSLATE_WRAPPER_SEL,
+  formatScore,
+  isVisible,
+  readCategoryScoresFromCard,
+  readReviewFromCard,
+  readScoreFromCard,
+} from './booking-review-card';
 
 const HOST_ATTR = 'data-prize-review-reply';
-const CARD_SEL = '.gr-review-card';
 const TEXTAREA_SEL = '.gr-review-card textarea';
-const TRANSLATE_WRAPPER_SEL = '.gr-review-card__translate-wrapper';
 /** Same limit as the API (MAX_REVIEW_CHARS). */
 const MAX_REVIEW_CHARS = 8000;
-/** Marks in the review text; the system prompt explains them. */
-export const POSITIVE_MARK = '[+]';
-export const NEGATIVE_MARK = '[−]';
 
 type AccessState = ReviewReplyAccess['state'] | 'unknown';
 
@@ -48,125 +52,8 @@ let accessCheckedAt = 0;
 const uiByTextarea = new WeakMap<HTMLTextAreaElement, Ui>();
 
 // --------------------------------------------------------------------------
-// Reading the review (ported)
+// Switching the card to the original text (ported)
 // --------------------------------------------------------------------------
-
-function isVisible(node: Element | null): boolean {
-  if (!node || !(node instanceof HTMLElement)) return false;
-  const r = node.getBoundingClientRect();
-  if (r.width === 0 && r.height === 0) return false;
-  const style = getComputedStyle(node);
-  return style.display !== 'none' && style.visibility !== 'hidden';
-}
-
-function insideTranslateWrapper(node: Element): boolean {
-  return Boolean(node.closest(TRANSLATE_WRAPPER_SEL));
-}
-
-/** Drops Booking's translation notes («Originalsprache: …», «Original anzeigen»). */
-export function sanitizeReviewText(text: string): string {
-  return text
-    .split(/\r?\n/)
-    .filter((line) => {
-      const l = line.trim();
-      if (!l) return true;
-      if (/^Originalsprache\s*:/i.test(l)) return false;
-      if (/übersetzt\s+von/i.test(l)) return false;
-      if (/^(Original\s+anzeigen|Show\s+original|View\s+original)$/i.test(l)) return false;
-      return true;
-    })
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-function originalTextFromAttributes(card: Element): string {
-  const attrs = ['data-original', 'data-original-text', 'data-original-content', 'data-source-text', 'data-original-message'];
-  for (const el of card.querySelectorAll(attrs.map((a) => `[${a}]`).join(','))) {
-    if (insideTranslateWrapper(el)) continue;
-    for (const a of attrs) {
-      const text = (el.getAttribute(a) || '').trim();
-      if (text.length >= 20 && text.length < 15000) return text;
-    }
-  }
-  return '';
-}
-
-/** Title, then the comment texts; liked part marked [+], disliked part [−]. */
-export function readReviewFromCard(card: Element): string {
-  const fromAttr = originalTextFromAttributes(card);
-  if (fromAttr) return sanitizeReviewText(fromAttr);
-
-  const parts: string[] = [];
-  for (const node of card.querySelectorAll('.gr-review-card__comment-title')) {
-    if (isVisible(node) && !insideTranslateWrapper(node)) {
-      const t = (node.textContent || '').trim();
-      if (t) parts.push(t);
-      break;
-    }
-  }
-  for (const node of card.querySelectorAll('.gr-review-card__comment-text')) {
-    if (!isVisible(node) || insideTranslateWrapper(node)) continue;
-    const t = (node.textContent || '').trim();
-    if (!t) continue;
-    if (node.closest('[data-test-id="negative-text"]')) parts.push(`${NEGATIVE_MARK} ${t}`);
-    else if (node.closest('[data-test-id="positive-text"]')) parts.push(`${POSITIVE_MARK} ${t}`);
-    else parts.push(t);
-  }
-  const combined = parts.join('\n\n').trim();
-  return combined.length >= 10 ? sanitizeReviewText(combined) : '';
-}
-
-/**
- * The guest's score as text: "9", "9,0", "9/10", "Scored 9 out of 10", or the
- * digit doubled by a hidden copy for screen readers ("99", "1010"). Anything
- * else (several numbers, room numbers, dates) gives null.
- */
-export function parseScoreText(raw: string | null | undefined): number | null {
-  const s = (raw ?? '').replace(/\s+/g, ' ').trim();
-  if (!s || s.length > 60) return null;
-  if (/^\d+$/.test(s)) {
-    if (/^(10|[1-9])$/.test(s)) return Number(s);
-    if (s === '1010') return 10;
-    // "11" is more likely eleven than a doubled 1; a missing score only means the reply goes without it.
-    if (/^([2-9])\1$/.test(s)) return Number(s[0]);
-    return null;
-  }
-  const numbers = [...s.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
-  // One number, or the number and the scale ("9 / 10", "9 von 10").
-  const value = numbers.length === 1 || (numbers.length === 2 && numbers[1] === 10) ? numbers[0] : NaN;
-  if (!Number.isFinite(value) || value < 1 || value > 10) return null;
-  return Math.round(value * 10) / 10;
-}
-
-/** Elements that may hold the score; the first readable one wins. */
-const SCORE_SELECTORS = [
-  '[data-testid="review-score"]',
-  '[data-test-id="review-score"]',
-  '[data-test-id*="score" i]',
-  '[data-testid*="score" i]',
-  '[class*="score" i]',
-  '[aria-label*="score" i]',
-  '[aria-label*="bewert" i]',
-];
-
-/**
- * The guest's score (1–10) on the review card, or null when none is found.
- * Only a hint for the tone of the reply: without it the suggestion works as before.
- */
-export function readScoreFromCard(card: Element): number | null {
-  for (const sel of SCORE_SELECTORS) {
-    for (const el of card.querySelectorAll(sel)) {
-      if (el.closest('textarea, .gr-review-card__comment-text')) continue;
-      const hidden = el.querySelector('[aria-hidden="true"]');
-      for (const raw of [hidden?.textContent, el.textContent, el.getAttribute('aria-label')]) {
-        const score = parseScoreText(raw);
-        if (score !== null) return score;
-      }
-    }
-  }
-  return null;
-}
 
 function isTranslateButtonVisible(card: Element): boolean {
   return isVisible(card.querySelector(`${TRANSLATE_WRAPPER_SEL} button[data-test-id="review-translate-btn"]`));
@@ -351,13 +238,18 @@ async function suggest(textarea: HTMLTextAreaElement, ui: Ui) {
     const review = card ? readReviewFromCard(card) : '';
     if (!review) return finish({ text: m.noReview, kind: 'error' });
     if (review.length > MAX_REVIEW_CHARS) return finish({ text: m.tooLong, kind: 'error' });
+    // Overall score from the header badge only; the category bars go along as categories.
     const score = card ? readScoreFromCard(card) : null;
+    const categories = card ? readCategoryScoresFromCard(card) : [];
 
     let res: ReviewReplyDraftResult | undefined;
     try {
-      res = (await chrome.runtime.sendMessage({ type: PANEL_MESSAGE.reviewReplyDraft, review, score })) as
-        | ReviewReplyDraftResult
-        | undefined;
+      res = (await chrome.runtime.sendMessage({
+        type: PANEL_MESSAGE.reviewReplyDraft,
+        review,
+        score,
+        categories,
+      })) as ReviewReplyDraftResult | undefined;
     } catch {
       return finish({ text: m.reloadPage, kind: 'error' });
     }
@@ -370,7 +262,7 @@ async function suggest(textarea: HTMLTextAreaElement, ui: Ui) {
     fillTextarea(target, res.reply);
     ui.draft = { language: res.language, replyEnglish: res.replyEnglish };
     // Showing the score lets the person see that it was read (and which one).
-    finish({ text: score === null ? m.done : interpolate(m.doneWithScore, { score: String(score) }), kind: 'done' });
+    finish({ text: score === null ? m.done : interpolate(m.doneWithScore, { score: formatScore(score) }), kind: 'done' });
   } finally {
     if (switched && card) clickTranslateAgain(card);
     ui.busy = false;

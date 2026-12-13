@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Booking review cards (fixture)</title>
+</head>
+<body>
+<!--
+  Two review cards as admin.booking.com shows them (shortened). The first is
+  the card from the bug report: the guest gave 9.0, every category but
+  Location is 10. The second checks that each card reads only its own badge.
+-->
+<div class="gr-review-card bui-panel" id="anais">
+  <div class="gr-review-card__header">
+    <div class="gr-review-score__badge bui-review-score" data-test-id="review-badge">
+      <div aria-label="9.0" role="link" class="bui-review-score__badge"> 9.0 </div>
+      <div class="bui-review-score__content"><div class="bui-review-score__title">Superb</div></div>
+    </div>
+    <span data-test-id="review-guest-name">Anais, es</span>
+    <span class="gr-review-score__date">Dec 13, 2026</span>
+  </div>
+  <div class="gr-review-card__scores">
+    <h3>Basic categories</h3>
+    <div class="bui-score-bar">
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Staff</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">10</span></div><div class="bui-score-bar__bar"><span data-value="100" class="bui-score-bar__value" style="width: 100%;"></span></div></div>
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Cleanliness</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">10</span></div><div class="bui-score-bar__bar"><span data-value="100" class="bui-score-bar__value" style="width: 100%;"></span></div></div>
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Location</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">5</span></div><div class="bui-score-bar__bar"><span data-value="50" class="bui-score-bar__value" style="width: 50%;"></span></div></div>
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Facilities</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">10</span></div><div class="bui-score-bar__bar"><span data-value="100" class="bui-score-bar__value" style="width: 100%;"></span></div></div>
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Comfort</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">10</span></div><div class="bui-score-bar__bar"><span data-value="100" class="bui-score-bar__value" style="width: 100%;"></span></div></div>
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Value for money</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">10</span></div><div class="bui-score-bar__bar"><span data-value="100" class="bui-score-bar__value" style="width: 100%;"></span></div></div>
+    </div>
+  </div>
+  <div class="gr-review-card__comments">
+    <div data-test-id="negative-text">
+      <p class="gr-review-card__comment-text">The only bad thing was that it was a little out of control, but everything else was great.</p>
+    </div>
+  </div>
+  <div class="gr-review-card__reply"><textarea></textarea></div>
+</div>
+
+<div class="gr-review-card bui-panel" id="second">
+  <div class="gr-review-card__header">
+    <div class="gr-review-score__badge bui-review-score" data-test-id="review-badge">
+      <div aria-label="6,0" role="link" class="bui-review-score__badge"> 6,0 </div>
+      <div class="bui-review-score__content"><div class="bui-review-score__title">Pleasant</div></div>
+    </div>
+    <span data-test-id="review-guest-name">Max, de</span>
+    <span class="gr-review-score__date">Dec 12, 2026</span>
+  </div>
+  <div class="gr-review-card__scores">
+    <div class="bui-score-bar">
+      <!-- No number shown: the bar width counts (70 = 7). -->
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Staff</span></h2></div><div class="bui-score-bar__bar"><span data-value="70" class="bui-score-bar__value" style="width: 70%;"></span></div></div>
+      <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Comfort</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">4</span></div><div class="bui-score-bar__bar"><span data-value="40" class="bui-score-bar__value" style="width: 40%;"></span></div></div>
+    </div>
+  </div>
+  <div class="gr-review-card__comments">
+    <div data-test-id="positive-text">
+      <p class="gr-review-card__comment-text">Friendly staff at the reception.</p>
+    </div>
+  </div>
+  <div class="gr-review-card__reply"><textarea></textarea></div>
+</div>
+
+<!-- Badge missing: no score at all, not a 10 from the category bars. -->
+<div class="gr-review-card bui-panel" id="no-badge">
+  <div class="bui-score-bar">
+    <div class="bui-score-bar__item"><div class="bui-score-bar__header"><h2 data-test-id="score-title" class="bui-score-bar__title"><span>Staff</span></h2> <span data-test-id="score-display" class="bui-score-bar__score">10</span></div></div>
+  </div>
+  <div data-test-id="positive-text"><p class="gr-review-card__comment-text">All good, thank you very much.</p></div>
+</div>
+</body>
+</html>
