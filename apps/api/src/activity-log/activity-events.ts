@@ -740,6 +740,12 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     NORMAL,
     'hat die Belegungsvorschau aus EMMA neu abgerufen',
   ),
+  'POST /event-radar/admin/ai/analyse': ev(
+    'event_radar.ai.analyse',
+    INTEGRATIONS,
+    NORMAL,
+    'hat die KI-Einschätzung im Event-Radar gestartet',
+  ),
   'PATCH /event-radar/admin/sources/:id': ev(
     'event_radar.source.update',
     INTEGRATIONS,

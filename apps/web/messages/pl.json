@@ -2215,11 +2215,57 @@
       "description": "Opis",
       "more": "Pokaż więcej",
       "less": "Pokaż mniej",
-      "aiLater": "Ocena AI pojawi się później: wpływ na popyt, porównanie z poprzednimi latami i wskazówka cenowa.",
       "openSource": "Otwórz źródło",
       "series": "Seria · {count} terminów",
       "occupancy": "Obłożenie w te dni",
       "occupancyHint": "Po prawej: zmiana w ostatnich 24 godzinach. Kliknięcie otwiera dzień."
+    },
+    "ai": {
+      "short": "AI",
+      "title": "Ocena AI",
+      "visitors": "Odwiedzający (najbardziej ruchliwy dzień)",
+      "hotelImpact": "Znaczenie dla hotelu",
+      "audience": "Publiczność",
+      "confidence": "Pewność",
+      "impact": {
+        "none": "Brak",
+        "low": "Niskie",
+        "medium": "Średnie",
+        "high": "Wysokie"
+      },
+      "audienceValue": {
+        "local": "Lokalna",
+        "regional": "Regionalna",
+        "national": "Cała Szwajcaria",
+        "international": "Międzynarodowa"
+      },
+      "confidenceValue": {
+        "low": "Niepewna",
+        "medium": "Średnia",
+        "high": "Wysoka"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "Rozmiar w radarze pochodzi z tej oceny",
+      "notUsedForSize": "Rozmiar w radarze pochodzi ze źródła lub z reguł",
+      "estimatedAt": "oceniono {date}",
+      "none": "Dla tego wydarzenia nie ma jeszcze oceny AI. Oceniane są wydarzenia do {days} dni naprzód, po każdym skanowaniu.",
+      "notConfigured": "Ocena AI nie jest jeszcze skonfigurowana. Administrator dodaje klucz Claude w Admin → AI przy module „Event-Radar”.",
+      "sourceName": "Ocena AI (Claude)",
+      "schedule": "Po każdym skanowaniu, wydarzenia do {days} dni naprzód",
+      "analyseNow": "Oceń teraz",
+      "lastRun": "Ostatnie uruchomienie",
+      "analysedCount": "Ocenione",
+      "pending": "Pozostałe",
+      "failed": "Nieudane",
+      "setupHint": "Nie zapisano jeszcze klucza Claude. Bez klucza wszystko zostaje jak dotąd (rozmiar według reguł).",
+      "setupLink": "Otwórz Admin → AI",
+      "state": {
+        "off": "Nieskonfigurowana",
+        "running": "Trwa ocena…",
+        "error": "Błąd w ostatnim uruchomieniu",
+        "never": "Jeszcze nie uruchomiono",
+        "ok": "Gotowa"
+      }
     },
     "sources": {
       "active": "Aktywne",

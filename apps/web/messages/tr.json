@@ -2215,11 +2215,57 @@
       "description": "Açıklama",
       "more": "Daha fazla",
       "less": "Daha az",
-      "aiLater": "Yapay zekâ değerlendirmesi daha sonra gelecek: talebe etkisi, geçmiş yıllarla karşılaştırma ve fiyat önerisi.",
       "openSource": "Kaynağı aç",
       "series": "Seri · {count} tarih",
       "occupancy": "Bu günlerde doluluk",
       "occupancyHint": "Sağda: son 24 saatteki değişim. Tıklama günü açar."
+    },
+    "ai": {
+      "short": "YZ",
+      "title": "Yapay zekâ değerlendirmesi",
+      "visitors": "Ziyaretçi (en yoğun gün)",
+      "hotelImpact": "Otel için önemi",
+      "audience": "Kitle",
+      "confidence": "Kesinlik",
+      "impact": {
+        "none": "Yok",
+        "low": "Düşük",
+        "medium": "Orta",
+        "high": "Yüksek"
+      },
+      "audienceValue": {
+        "local": "Yerel",
+        "regional": "Bölgesel",
+        "national": "Tüm İsviçre",
+        "international": "Uluslararası"
+      },
+      "confidenceValue": {
+        "low": "Belirsiz",
+        "medium": "Orta",
+        "high": "Yüksek"
+      },
+      "hotelShort": "Otel: {impact}",
+      "usedForSize": "Radardaki büyüklük bu tahminden geliyor",
+      "notUsedForSize": "Radardaki büyüklük kaynaktan veya kurallardan geliyor",
+      "estimatedAt": "{date} tarihinde tahmin edildi",
+      "none": "Bu etkinlik için henüz yapay zekâ değerlendirmesi yok. {days} gün ilerisine kadar olan etkinlikler her taramadan sonra değerlendirilir.",
+      "notConfigured": "Yapay zekâ değerlendirmesi henüz kurulmadı. Bir yönetici, Yönetim → YZ altında «Event-Radar» modülüne bir Claude anahtarı ekler.",
+      "sourceName": "Yapay zekâ değerlendirmesi (Claude)",
+      "schedule": "Her taramadan sonra, {days} gün ilerisine kadar etkinlikler",
+      "analyseNow": "Şimdi değerlendir",
+      "lastRun": "Son çalışma",
+      "analysedCount": "Değerlendirilen",
+      "pending": "Bekleyen",
+      "failed": "Başarısız",
+      "setupHint": "Henüz Claude anahtarı kayıtlı değil. Anahtar olmadan her şey eskisi gibi kalır (büyüklük kurallara göre).",
+      "setupLink": "Yönetim → YZ aç",
+      "state": {
+        "off": "Kurulmadı",
+        "running": "Değerlendiriliyor…",
+        "error": "Son çalışmada hata",
+        "never": "Henüz çalışmadı",
+        "ok": "Hazır"
+      }
     },
     "sources": {
       "active": "Etkin",

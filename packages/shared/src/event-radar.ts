@@ -66,6 +66,56 @@ export type EventRadarSourceRef = {
   url: string | null;
 };
 
+/** How much an event matters for room bookings at the hotel (AI assessment). */
+export type EventRadarAiImpact = 'none' | 'low' | 'medium' | 'high';
+
+export type EventRadarAiConfidence = 'low' | 'medium' | 'high';
+
+/** Where most visitors come from. */
+export type EventRadarAiAudience = 'local' | 'regional' | 'national' | 'international';
+
+/** Claude's estimate for one event, from title, place, date and description. */
+export type EventRadarAiDto = {
+  /** Visitors on the busiest day, as a range. */
+  visitorsLow: number;
+  visitorsHigh: number;
+  confidence: EventRadarAiConfidence;
+  audience: EventRadarAiAudience;
+  hotelImpact: EventRadarAiImpact;
+  /** One short German sentence. */
+  reason: string;
+  /** True when the event's size comes from this estimate (the source gave no visitor number). */
+  usedForSize: boolean;
+  /** Claude model id that wrote the estimate. */
+  model: string;
+  analysedAt: string;
+};
+
+export type EventRadarAiRunDto = {
+  startedAt: string;
+  finishedAt: string | null;
+  trigger: 'scan' | 'manual';
+  /** Events that got an estimate in this run. */
+  analysed: number;
+  /** Events whose request failed (tried again in the next run). */
+  failed: number;
+  /** Events still waiting after this run (the run has a limit). */
+  pending: number;
+  error: string | null;
+};
+
+export type EventRadarAiStatusDto = {
+  /** A Claude key for the Event-Radar module is stored on /a/ai. */
+  configured: boolean;
+  running: boolean;
+  /** Upcoming events with an estimate. */
+  analysedCount: number;
+  /** Events further ahead are not assessed. */
+  horizonDays: number;
+  /** Since the API started. */
+  lastRun: EventRadarAiRunDto | null;
+};
+
 export type EventRadarEventDto = {
   id: string;
   title: string;
@@ -91,6 +141,8 @@ export type EventRadarEventDto = {
   lastSeenAt: string;
   /** Every source that reported this event (duplicates are merged). */
   sources: EventRadarSourceRef[];
+  /** AI estimate, when one exists for the event as it is listed now. */
+  ai: EventRadarAiDto | null;
 };
 
 export type EventRadarSourceDto = {
@@ -118,6 +170,8 @@ export type EventRadarSourcesResponse = {
   scanning: boolean;
   /** Hourly EMMA occupancy forecast read (shown with the sources). */
   occupancy?: OccupancyStatusDto;
+  /** AI assessment of the events. */
+  ai?: EventRadarAiStatusDto;
 };
 
 /** One night of the EMMA occupancy forecast, newest reading. */

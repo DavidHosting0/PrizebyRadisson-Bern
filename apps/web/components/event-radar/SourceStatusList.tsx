@@ -2,8 +2,9 @@
 
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import type { EventRadarSourceDto, OccupancyStatusDto } from '@housekeeping/shared';
-import { CITY_KEY, IconExternal } from './event-radar-style';
+import Link from 'next/link';
+import type { EventRadarAiStatusDto, EventRadarSourceDto, OccupancyStatusDto } from '@housekeeping/shared';
+import { CITY_KEY, IconExternal, IconSparkles } from './event-radar-style';
 
 function sourceState(s: EventRadarSourceDto): 'off' | 'never' | 'error' | 'stale' | 'ok' {
   if (!s.enabled) return 'off';
@@ -92,6 +93,98 @@ function OccupancyCard({
   );
 }
 
+function aiState(s: EventRadarAiStatusDto): 'off' | 'running' | 'error' | 'never' | 'ok' {
+  if (!s.configured) return 'off';
+  if (s.running) return 'running';
+  if (!s.lastRun) return 'never';
+  if (s.lastRun.error) return 'error';
+  return 'ok';
+}
+
+const AI_DOT: Record<ReturnType<typeof aiState>, string> = {
+  ok: 'bg-emerald-400',
+  running: 'bg-emerald-400 animate-pulse',
+  error: 'bg-rose-500',
+  never: 'bg-slate-500',
+  off: 'bg-slate-600',
+};
+
+/** Card for the AI estimate (Claude), above the event sources. */
+function AiCard({
+  status,
+  locale,
+  isAdmin,
+  onAnalyse,
+  starting,
+}: {
+  status: EventRadarAiStatusDto;
+  locale: string;
+  isAdmin: boolean;
+  onAnalyse: () => void;
+  starting: boolean;
+}) {
+  const t = useTranslations('eventRadar');
+  const fmt = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
+  const state = aiState(status);
+  const run = status.lastRun;
+  return (
+    <div className="rounded-card border border-violet-400/30 bg-[#1f1d36] p-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <span className={clsx('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', AI_DOT[state])} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1.5 font-medium text-white">
+            <IconSparkles className="h-4 w-4 text-violet-300" />
+            {t('ai.sourceName')}
+          </p>
+          <p className="text-xs text-sidebar-muted">
+            {t(`ai.state.${state}`)} · {t('ai.schedule', { days: status.horizonDays })}
+          </p>
+        </div>
+        {isAdmin && status.configured && (
+          <button
+            type="button"
+            onClick={onAnalyse}
+            disabled={starting || status.running}
+            className="min-h-[36px] shrink-0 rounded-btn border border-sidebar-border bg-white/5 px-3 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-50"
+          >
+            {status.running ? t('ai.state.running') : t('ai.analyseNow')}
+          </button>
+        )}
+      </div>
+      {status.configured ? (
+        <dl className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+          <div>
+            <dt className="text-sidebar-muted">{t('ai.lastRun')}</dt>
+            <dd className="text-slate-200">{run ? fmt.format(new Date(run.startedAt)) : '–'}</dd>
+          </div>
+          <div>
+            <dt className="text-sidebar-muted">{t('ai.analysedCount')}</dt>
+            <dd className="tabular-nums text-slate-200">{status.analysedCount}</dd>
+          </div>
+          <div>
+            <dt className="text-sidebar-muted">{t('ai.pending')}</dt>
+            <dd className="tabular-nums text-slate-200">{run ? run.pending : '–'}</dd>
+          </div>
+          <div>
+            <dt className="text-sidebar-muted">{t('ai.failed')}</dt>
+            <dd className="tabular-nums text-slate-200">{run ? run.failed : '–'}</dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="mt-2 text-xs leading-relaxed text-slate-300">
+          {t('ai.setupHint')}{' '}
+          {isAdmin && (
+            <Link href="/a/ai" className="text-sky-300 hover:text-sky-200 hover:underline">
+              {t('ai.setupLink')}
+            </Link>
+          )}
+        </p>
+      )}
+      {run?.error && <p className="mt-2 line-clamp-2 text-xs text-rose-300">{run.error}</p>}
+    </div>
+  );
+}
+
 export function SourceStatusList({
   sources,
   occupancy,
@@ -101,9 +194,15 @@ export function SourceStatusList({
   busy,
   onCaptureOccupancy,
   capturingOccupancy,
+  ai,
+  onAnalyse,
+  startingAi,
 }: {
   sources: EventRadarSourceDto[];
   occupancy?: OccupancyStatusDto;
+  ai?: EventRadarAiStatusDto;
+  onAnalyse: () => void;
+  startingAi: boolean;
   locale: string;
   isAdmin: boolean;
   onToggle: (id: string, enabled: boolean) => void;
@@ -125,6 +224,7 @@ export function SourceStatusList({
           capturing={capturingOccupancy}
         />
       )}
+      {ai && <AiCard status={ai} locale={locale} isAdmin={isAdmin} onAnalyse={onAnalyse} starting={startingAi} />}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {sources.map((s) => {
           const state = sourceState(s);
