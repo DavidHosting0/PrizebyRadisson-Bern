@@ -66,6 +66,13 @@ Die Leserin steht an der Rezeption oder im Zimmer und will eine Aufgabe erledige
 
 Ein Block ` ```screen ` hat drei Teile, getrennt durch `---`: Angaben (`title`, `url`, `device`, `height`, `width`, `theme`, `cover`), die Seite als HTML mit den Klassen aus `template/screens.css` und die Legende (`1: Text`). Punkte setzt `data-pin="A"` (Buchstaben, damit sie sich nicht mit den Schritt-Nummern mischen; Zahlen werden automatisch zu Buchstaben), die Lage `data-at="tl|tr|bl|br|l|r|c|in"`. Mehr als 5 Punkte meldet der Build als Warnung. Icons: `<i data-i="IconRooms"></i>` mit den Namen der App-Icons (`IconX`, `AreaIconX`) oder den Zusatz-Icons in `tools/icons.mjs`. Die erste Skizze kommt aufs Deckblatt, ausser eine andere hat `cover: ja`.
 
+Stolperfallen bei Punkten:
+
+- Ein Eltern-Element mit `overflow: hidden` (zum Beispiel `.card.flush`, Listen- und Tabellen-Hüllen) schneidet Punkte ab. Den Punkt dann an ein Element ausserhalb setzen.
+- Punkte werden mit `::after` gezeichnet. Auf Elementen, die selbst `::after` nutzen (etwa ein Auswahlfeld mit Pfeil), verschwindet der Punkt. Das Element in ein `div` mit dem Punkt packen.
+- Ein Punkt braucht gut 30 px freie Höhe. Bei kleinen Beschriftungen mit `data-at="r"` überlappt er sonst die Zeile darunter.
+- Prüfe jede Seite im PDF. Der Build meldet abgeschnittene Inhalte nicht.
+
 ## Themen und Farben
 
 Definiert in `tools/topics.mjs`. Jeder Themenbereich hat eine Farbe für Deckblatt, Kapitelnummern, Schritte und Punkte.

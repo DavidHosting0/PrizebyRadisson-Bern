@@ -96,6 +96,9 @@ html, body {
   width: 210mm;
   height: 297mm;
   overflow: hidden;
+  /* Without this, Chromium shrinks the whole cover page when the cropped
+     screen holds nested positioned parts past the page edge. */
+  contain: strict;
   break-after: page;
   hyphens: manual;
   background: var(--c);

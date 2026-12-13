@@ -143,7 +143,7 @@ Unter «Heatmap» (A) zeigt jedes Zimmer, wie viele Beschwerden es dort gab. Je 
 title: Die Heatmap auf einer Etage
 url: /r/beschwerden
 width: 1040
-height: 405
+height: 300
 ---
 <div class="shell">
   <nav class="rail">
