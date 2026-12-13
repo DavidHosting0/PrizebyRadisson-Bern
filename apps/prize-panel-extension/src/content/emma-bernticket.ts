@@ -9,17 +9,17 @@ import {
   putCachedCode,
   resolveActivationCode,
 } from '../lib/bt-code-cache';
-import {
-  BERN_TICKET_2FA_REQUIRED,
-  BtApiError,
-  btCreateTicket,
-  btComplete2fa,
-  getActivationCode,
-  btSignedIn,
-  toDateInputValue,
-} from '../lib/bernticket-api';
+import { btSignedIn } from '../lib/bernticket-api';
 import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
 import { fetchEmmaStayDefaults, isPlaceholderGuestName } from '../lib/emma-odata';
+import {
+  DIALOG_ID,
+  closeCreateDialog,
+  openCreateDialog,
+  openDialogBooking,
+  type CreateDefaults,
+  type FieldSource,
+} from './emma-bernticket-dialog';
 import {
   getMessages,
   loadExtensionLocale,
@@ -32,7 +32,6 @@ let msgs: ExtensionMessages = getMessages('de');
 const HOST_ID = 'prize-bt-checkin-host';
 const STYLE_ID = 'prize-bt-checkin-style';
 const FALLBACK_ID = 'prize-bt-fallback-bar';
-const DIALOG_ID = 'prize-bt-create-dialog';
 
 function isLikelyEmmaPage(): boolean {
   if (/ReservationId=/i.test(window.location.hash)) return true;
@@ -330,34 +329,53 @@ function scrapeDomGuestName(): string | null {
   return null;
 }
 
-type CreateDefaults = {
-  guestName: string;
-  bookingNumber: string;
-  from: string;
-  to: string;
-  ticketsAmount: number;
-};
-
 /**
  * Read when "create" is clicked, not when the button is drawn: SAP fills the
  * page after the URL already names the booking, and reuses views across bookings.
  * EMMA's own reservation record first; the visible page only for what it lacks.
+ * Each field reports its source so the dialog can say what to check.
  */
 async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefaults> {
   const emma = await fetchEmmaStayDefaults(bookingNumber);
-  const needsDom = !emma?.guestName || !emma.from || !emma.to || emma.pax == null;
-  const domDates = needsDom ? scrapeDomStayDates() : { from: null, to: null };
 
-  const from = emma?.from || domDates.from || localTodayIso();
-  let to = emma?.to || domDates.to || addDaysIso(from, 1);
-  if (to < from) to = addDaysIso(from, 1);
+  let guestName = emma?.guestName || null;
+  let nameSource: FieldSource | null = guestName ? 'emma' : null;
+  if (!guestName) {
+    guestName = scrapeDomGuestName();
+    if (guestName) nameSource = 'page';
+  }
+
+  const emmaDates = Boolean(emma?.from && emma.to);
+  const domDates = emmaDates ? { from: null, to: null } : scrapeDomStayDates();
+  const knownFrom = emma?.from || domDates.from;
+  const knownTo = emma?.to || domDates.to;
+  const from = knownFrom || localTodayIso();
+  let to = knownTo || addDaysIso(from, 1);
+  let datesGuessed = !knownFrom || !knownTo;
+  if (to < from) {
+    to = addDaysIso(from, 1);
+    datesGuessed = true;
+  }
+
+  let pax = emma?.pax ?? null;
+  let paxSource: FieldSource = 'emma';
+  if (pax == null) {
+    pax = scrapeDomPax();
+    paxSource = pax != null ? 'page' : 'guess';
+  }
 
   return {
-    guestName: emma?.guestName || (needsDom ? scrapeDomGuestName() : null) || '',
+    guestName: guestName ?? '',
     bookingNumber,
     from,
     to,
-    ticketsAmount: emma?.pax ?? (needsDom ? scrapeDomPax() : null) ?? 1,
+    ticketsAmount: pax ?? 1,
+    sources: {
+      guestName: nameSource,
+      dates: datesGuessed ? 'guess' : emmaDates ? 'emma' : 'page',
+      pax: paxSource,
+    },
+    guestPlaceholder: Boolean(emma?.guestPlaceholder),
   };
 }
 
@@ -481,75 +499,8 @@ function ensureStyles() {
       font-size:0.75rem;height:1.55rem;padding:0 0.5rem;border-radius:0.25rem;
       border:1px solid #0854a0;background:transparent;color:#0854a0;
     }
-
-    /* Create dialog — Fiori-like modal, not toolbar cramped form */
-    #${DIALOG_ID}{
-      position:fixed;inset:0;z-index:2147483646;
-      display:flex;align-items:center;justify-content:center;
-      padding:1rem;
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-    }
-    #${DIALOG_ID} .pb-bt-dlg-backdrop{
-      position:absolute;inset:0;background:rgba(0,0,0,.45);
-    }
-    #${DIALOG_ID} .pb-bt-dlg{
-      position:relative;z-index:1;
-      width:min(420px,100%);
-      background:var(--sapGroup_ContentBackground,#fff);
-      border:1px solid var(--sapGroup_ContentBorderColor,#d9d9d9);
-      border-radius:0.5rem;
-      box-shadow:0 0.625rem 1.875rem rgba(0,0,0,.25);
-      overflow:hidden;
-      color:var(--sapTextColor,#32363a);
-    }
-    #${DIALOG_ID} .pb-bt-dlg-head{
-      display:flex;align-items:center;justify-content:space-between;
-      gap:0.75rem;padding:0.75rem 1rem;
-      background:var(--sapPageHeader_Background,#fff);
-      border-bottom:1px solid var(--sapPageHeader_BorderColor,#d9d9d9);
-    }
-    #${DIALOG_ID} .pb-bt-dlg-head h2{
-      margin:0;font-size:1rem;font-weight:700;color:var(--sapPageHeader_TextColor,#32363a);
-    }
-    #${DIALOG_ID} .pb-bt-dlg-x{
-      appearance:none;border:0;background:transparent;cursor:pointer;
-      font-size:1.25rem;line-height:1;color:#6a6d70;padding:0.15rem 0.35rem;
-    }
-    #${DIALOG_ID} .pb-bt-dlg-body{padding:1rem;display:flex;flex-direction:column;gap:0.75rem;}
-    #${DIALOG_ID} .pb-bt-dlg-field{display:flex;flex-direction:column;gap:0.25rem;}
-    #${DIALOG_ID} .pb-bt-dlg-field label{
-      font-size:0.75rem;font-weight:600;color:var(--sapContent_LabelColor,#6a6d70);
-    }
-    #${DIALOG_ID} .pb-bt-dlg-field input{
-      height:2.25rem;padding:0 0.5rem;font-size:0.875rem;
-      border:1px solid var(--sapField_BorderColor,#89919a);
-      border-radius:0.25rem;background:var(--sapField_Background,#fff);
-      color:var(--sapField_TextColor,#32363a);
-    }
-    #${DIALOG_ID} .pb-bt-dlg-row{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;}
-    #${DIALOG_ID} .pb-bt-dlg-err{font-size:0.8125rem;color:#aa0808;}
-    #${DIALOG_ID} .pb-bt-dlg-foot{
-      display:flex;justify-content:flex-end;gap:0.5rem;
-      padding:0.75rem 1rem;border-top:1px solid #d9d9d9;
-      background:#f7f7f7;
-    }
-    #${DIALOG_ID} .pb-bt-dlg-foot .pb-bt-btn-ghost{
-      appearance:none;cursor:pointer;height:2.25rem;padding:0 0.9rem;
-      border-radius:0.375rem;font-weight:600;font-size:0.875rem;
-      border:1px solid #0854a0;background:#fff;color:#0854a0;
-    }
-    #${DIALOG_ID} .pb-bt-dlg-foot .pb-bt-btn-accept{
-      appearance:none;cursor:pointer;height:2.25rem;padding:0 0.9rem;
-      border-radius:0.375rem;font-weight:600;font-size:0.875rem;
-      border:1px solid #256f3a;background:#256f3a;color:#fff;
-    }
-    #${DIALOG_ID} .pb-bt-dlg-foot .pb-bt-btn-accept:disabled{opacity:.55;cursor:not-allowed;}
   `;
   document.documentElement.appendChild(style);
-}
-
-function closeCreateDialog() {
-  document.getElementById(DIALOG_ID)?.remove();
 }
 
 function mountInToolbar(toolbar: HTMLElement): HTMLElement {
@@ -631,117 +582,6 @@ function bindCodeCopy(host: HTMLElement, code: string) {
   });
 }
 
-function openCreateDialog(
-  host: HTMLElement,
-  bookingNumber: string,
-  defaults: CreateDefaults,
-  onCreated: (code: string | null) => void,
-) {
-  closeCreateDialog();
-  const root = document.createElement('div');
-  root.id = DIALOG_ID;
-  root.setAttribute('data-prize-bernticket', '1');
-  root.innerHTML =
-    `<div class="pb-bt-dlg-backdrop" data-close="1"></div>` +
-    `<div class="pb-bt-dlg" role="dialog" aria-modal="true" aria-label="${escapeAttr(msgs.emmaBt.createDialogTitle)}">` +
-    `<div class="pb-bt-dlg-head"><h2>${escapeHtml(msgs.emmaBt.createDialogTitle)}</h2>` +
-    `<button type="button" class="pb-bt-dlg-x" data-close="1" aria-label="${escapeAttr(msgs.emmaBt.cancel)}">×</button></div>` +
-    `<div class="pb-bt-dlg-body">` +
-    `<div class="pb-bt-dlg-field"><label>${escapeHtml(msgs.emmaBt.bookingLabel)}</label>` +
-    `<input class="pb-bt-dlg-booking" value="${escapeAttr(defaults.bookingNumber)}" readonly /></div>` +
-    `<div class="pb-bt-dlg-field"><label>${escapeHtml(msgs.emmaBt.guestNamePlaceholder)}</label>` +
-    `<input class="pb-bt-dlg-name" value="${escapeAttr(defaults.guestName)}" /></div>` +
-    `<div class="pb-bt-dlg-row">` +
-    `<div class="pb-bt-dlg-field"><label>${escapeHtml(msgs.emmaBt.arrival)}</label>` +
-    `<input class="pb-bt-dlg-from" type="date" value="${escapeAttr(defaults.from)}" /></div>` +
-    `<div class="pb-bt-dlg-field"><label>${escapeHtml(msgs.emmaBt.departure)}</label>` +
-    `<input class="pb-bt-dlg-to" type="date" value="${escapeAttr(defaults.to)}" /></div>` +
-    `</div>` +
-    `<div class="pb-bt-dlg-field"><label>${escapeHtml(msgs.emmaBt.persons)}</label>` +
-    `<input class="pb-bt-dlg-amt" type="number" min="1" value="${defaults.ticketsAmount}" /></div>` +
-    `<div class="pb-bt-dlg-err" hidden></div>` +
-    `</div>` +
-    `<div class="pb-bt-dlg-foot">` +
-    `<button type="button" class="pb-bt-btn-ghost" data-close="1">${escapeHtml(msgs.emmaBt.cancel)}</button>` +
-    `<button type="button" class="pb-bt-btn-accept pb-bt-dlg-submit">${escapeHtml(msgs.emmaBt.create)}</button>` +
-    `</div></div>`;
-
-  document.documentElement.appendChild(root);
-
-  const errEl = root.querySelector('.pb-bt-dlg-err') as HTMLElement;
-  const submit = root.querySelector('.pb-bt-dlg-submit') as HTMLButtonElement;
-
-  root.querySelectorAll('[data-close="1"]').forEach((el) => {
-    el.addEventListener('click', () => closeCreateDialog());
-  });
-
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      closeCreateDialog();
-      window.removeEventListener('keydown', onKey);
-    }
-  };
-  window.addEventListener('keydown', onKey);
-
-  submit.addEventListener('click', () => {
-    void (async () => {
-      const nameEl = root.querySelector('.pb-bt-dlg-name') as HTMLInputElement;
-      const fromEl = root.querySelector('.pb-bt-dlg-from') as HTMLInputElement;
-      const toEl = root.querySelector('.pb-bt-dlg-to') as HTMLInputElement;
-      const amtEl = root.querySelector('.pb-bt-dlg-amt') as HTMLInputElement;
-      const guestName = nameEl?.value.trim() || '';
-      if (!guestName) {
-        errEl.hidden = false;
-        errEl.textContent = msgs.emmaBt.guestNameMissing;
-        return;
-      }
-      submit.disabled = true;
-      submit.textContent = msgs.common.ellipsis;
-      errEl.hidden = true;
-      try {
-        const created = await btCreateTicket({
-          guestName,
-          bookingNumber,
-          validFrom: toDateInputValue(fromEl?.value || defaults.from),
-          validTo: toDateInputValue(toEl?.value || defaults.to),
-          ticketsAmount: Math.max(
-            1,
-            parseInt(amtEl?.value || String(defaults.ticketsAmount), 10) || defaults.ticketsAmount,
-          ),
-        });
-        closeCreateDialog();
-        onCreated(getActivationCode(created));
-      } catch (e) {
-        if (e instanceof BtApiError && e.code === BERN_TICKET_2FA_REQUIRED) {
-          const fa = window.prompt(msgs.emmaBt.twoFaPrompt);
-          if (fa) {
-            try {
-              await btComplete2fa(fa);
-              submit.disabled = false;
-              submit.textContent = msgs.emmaBt.create;
-              submit.click();
-              return;
-            } catch (e2) {
-              errEl.hidden = false;
-              errEl.textContent = e2 instanceof Error ? e2.message : msgs.emmaBt.twoFaFailed;
-              submit.disabled = false;
-              submit.textContent = msgs.emmaBt.create;
-              return;
-            }
-          }
-        }
-        errEl.hidden = false;
-        errEl.textContent = e instanceof Error ? e.message : msgs.emmaBt.error;
-        submit.disabled = false;
-        submit.textContent = msgs.emmaBt.create;
-      }
-    })();
-  });
-
-  // Keep host button available; dialog is independent of cramped toolbar.
-  void host;
-}
-
 let lastBooking: string | null = null;
 /** Keep showing code during SAP busy/loading when booking briefly disappears from DOM. */
 let stickyBooking: string | null = null;
@@ -813,24 +653,29 @@ async function renderForBooking(host: HTMLElement, bookingNumber: string, _compa
     host.dataset.fetched = '1';
     const openBtn = host.querySelector<HTMLButtonElement>('.pb-bt-open-create');
     openBtn?.addEventListener('click', () => {
-      if (openBtn.disabled) return;
-      openBtn.disabled = true;
-      openBtn.textContent = msgs.common.ellipsis;
-      void collectCreateDefaults(bookingNumber).then((defaults) => {
-        openBtn.disabled = false;
-        openBtn.textContent = msgs.emmaBt.openCreate;
-        // The page moved on to another booking while EMMA answered.
-        if (!openBtn.isConnected || host.dataset.bound !== bookingNumber) return;
-        openCreateDialog(host, bookingNumber, defaults, (newCode) => {
+      // Open at once; the dialog shows a loading state until EMMA answers.
+      const dialog = openCreateDialog({
+        bookingNumber,
+        msgs,
+        returnFocus: openBtn,
+        onCreated: (newCode) => {
           if (newCode) {
             putCachedCode(bookingNumber, newCode);
-            paintCode(newCode);
+            if (host.isConnected && host.dataset.bound === bookingNumber) paintCode(newCode);
           } else {
             host.dataset.fetched = '';
             lastBooking = null;
             void renderForBooking(host, bookingNumber, true);
           }
-        });
+        },
+      });
+      void collectCreateDefaults(bookingNumber).then((defaults) => {
+        // The page moved on to another booking while EMMA answered.
+        if (!host.isConnected || host.dataset.bound !== bookingNumber) {
+          dialog.close();
+          return;
+        }
+        dialog.setDefaults(defaults);
       });
     });
   } catch (e) {
@@ -891,6 +736,10 @@ async function tick() {
   if (booking) stickyBooking = booking;
   else if (busy && stickyBooking) booking = stickyBooking;
   else if (!busy && !getBookingFromUrl()) stickyBooking = null;
+
+  // The user moved on to another booking or the list: a dialog left open goes away.
+  const dialogBooking = openDialogBooking();
+  if (dialogBooking && !busy && booking !== dialogBooking) closeCreateDialog();
 
   // Pure list/room-status boards: per-row chips only — no center FALLBACK
   if (!busy && isListSurfaceWithoutSingleBooking() && !getBookingFromUrl()) {
