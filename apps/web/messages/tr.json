@@ -1729,6 +1729,8 @@
     "next": "İleri",
     "platformLabel": "Puma",
     "platformCheckedAt": "Son kontrol: {time}",
+    "copyCode": "Kopyalamak için tıklayın",
+    "copied": "Kopyalandı ✓",
     "status": {
       "CREATED": "Oluşturuldu",
       "PRINTED": "Yazdırıldı",

@@ -1729,6 +1729,8 @@
     "next": "Далі",
     "platformLabel": "Puma",
     "platformCheckedAt": "Остання перевірка: {time}",
+    "copyCode": "Натисніть, щоб скопіювати",
+    "copied": "Скопійовано ✓",
     "status": {
       "CREATED": "Створено",
       "PRINTED": "Надруковано",

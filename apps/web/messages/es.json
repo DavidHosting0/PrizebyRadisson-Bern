@@ -1729,6 +1729,8 @@
     "next": "Siguiente",
     "platformLabel": "Puma",
     "platformCheckedAt": "Última comprobación: {time}",
+    "copyCode": "Clic para copiar",
+    "copied": "Copiado ✓",
     "status": {
       "CREATED": "Creado",
       "PRINTED": "Impreso",
