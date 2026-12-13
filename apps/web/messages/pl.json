@@ -2385,11 +2385,19 @@
       "openSource": "Otwórz źródło",
       "since": "Od",
       "until": "Przewidywany koniec",
-      "lines": "Linie"
+      "lines": "Linie",
+      "position": "Pozycja",
+      "fromHotel": "Od hotelu",
+      "heading": "Kierunek",
+      "compass": "N,NE,E,SE,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Do hotelu",
-      "list": "Lista"
+      "list": "Lista",
+      "threeD": "Widok 3D",
+      "twoD": "Widok 2D",
+      "hideList": "Ukryj listę",
+      "showList": "Pokaż listę"
     },
     "transit": {
       "hubTitle": "Odjazdy przy hotelu",
@@ -2431,6 +2439,37 @@
       "noKey": "Bez klucza GTFS-RT tylko godziny z rozkładu.",
       "realtimeError": "Opóźnienia są teraz niedostępne; pozycje według rozkładu.",
       "loadError": "Nie udało się wczytać pojazdów."
+    },
+    "search": {
+      "button": "Szukaj",
+      "placeholder": "Zgłoszenia, wydarzenia, linie, miejsca …",
+      "empty": "Nic nie znaleziono.",
+      "hint": "↑↓ wybierz · Enter przechodzi · Esc zamyka"
+    },
+    "sources": {
+      "title": "Źródła danych",
+      "button": "Źródła",
+      "state": {
+        "ok": "OK",
+        "stale": "nieaktualne",
+        "error": "Błąd",
+        "off": "wył."
+      },
+      "name": {
+        "police": "Policja",
+        "news": "Wiadomości",
+        "aviation": "Przestrzeń powietrzna",
+        "events": "Radar wydarzeń",
+        "departures": "Odjazdy",
+        "disruptions": "Utrudnienia",
+        "timetable": "Rozkład",
+        "realtime": "Czas rzeczywisty"
+      },
+      "items": "{count, plural, one {# wpis} few {# wpisy} many {# wpisów} other {# wpisu}}",
+      "never": "brak danych",
+      "noKey": "brak klucza",
+      "layerOff": "warstwa wył.",
+      "ago": "{age} temu"
     }
   }
 }

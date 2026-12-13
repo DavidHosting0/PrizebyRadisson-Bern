@@ -2385,11 +2385,19 @@
       "openSource": "Kaynağı aç",
       "since": "Başlangıç",
       "until": "Tahmini bitiş",
-      "lines": "Hatlar"
+      "lines": "Hatlar",
+      "position": "Konum",
+      "fromHotel": "Otelden",
+      "heading": "Yön",
+      "compass": "K,KD,D,GD,G,GB,B,KB"
     },
     "controls": {
       "hotel": "Otele git",
-      "list": "Liste"
+      "list": "Liste",
+      "threeD": "3B görünüm",
+      "twoD": "2B görünüm",
+      "hideList": "Listeyi gizle",
+      "showList": "Listeyi göster"
     },
     "transit": {
       "hubTitle": "Otel yakınındaki kalkışlar",
@@ -2431,6 +2439,37 @@
       "noKey": "GTFS-RT anahtarı olmadan yalnızca tarife saatleri.",
       "realtimeError": "Gecikmeler şu anda alınamıyor; konumlar tarifeye göre.",
       "loadError": "Araçlar yüklenemedi."
+    },
+    "search": {
+      "button": "Ara",
+      "placeholder": "Bildirimler, etkinlikler, hatlar, yerler …",
+      "empty": "Hiçbir şey bulunamadı.",
+      "hint": "↑↓ seç · Enter oraya gider · Esc kapatır"
+    },
+    "sources": {
+      "title": "Veri kaynakları",
+      "button": "Kaynaklar",
+      "state": {
+        "ok": "OK",
+        "stale": "eski",
+        "error": "Hata",
+        "off": "kapalı"
+      },
+      "name": {
+        "police": "Polis",
+        "news": "Haberler",
+        "aviation": "Hava sahası",
+        "events": "Etkinlik radarı",
+        "departures": "Kalkışlar",
+        "disruptions": "Aksaklıklar",
+        "timetable": "Tarife",
+        "realtime": "Gerçek zaman"
+      },
+      "items": "{count, plural, one {# kayıt} other {# kayıt}}",
+      "never": "henüz veri yok",
+      "noKey": "anahtar yok",
+      "layerOff": "katman kapalı",
+      "ago": "{age} önce"
     }
   }
 }

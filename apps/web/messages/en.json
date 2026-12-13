@@ -2422,11 +2422,19 @@
       "openSource": "Open source",
       "since": "Since",
       "until": "Expected until",
-      "lines": "Lines"
+      "lines": "Lines",
+      "position": "Position",
+      "fromHotel": "From the hotel",
+      "heading": "Heading",
+      "compass": "N,NE,E,SE,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Go to hotel",
-      "list": "List"
+      "list": "List",
+      "threeD": "3D view",
+      "twoD": "2D view",
+      "hideList": "Hide list",
+      "showList": "Show list"
     },
     "transit": {
       "hubTitle": "Departures near the hotel",
@@ -2468,6 +2476,37 @@
       "noKey": "Without a GTFS-RT key: timetable times only.",
       "realtimeError": "Delays not available right now; positions follow the timetable.",
       "loadError": "Could not load vehicles."
+    },
+    "search": {
+      "button": "Search",
+      "placeholder": "Reports, events, lines, places …",
+      "empty": "Nothing found.",
+      "hint": "↑↓ select · Enter jumps there · Esc closes"
+    },
+    "sources": {
+      "title": "Data sources",
+      "button": "Sources",
+      "state": {
+        "ok": "OK",
+        "stale": "stale",
+        "error": "Error",
+        "off": "off"
+      },
+      "name": {
+        "police": "Police",
+        "news": "News",
+        "aviation": "Airspace",
+        "events": "Event radar",
+        "departures": "Departures",
+        "disruptions": "Disruptions",
+        "timetable": "Timetable",
+        "realtime": "Real time"
+      },
+      "items": "{count, plural, one {# item} other {# items}}",
+      "never": "no data yet",
+      "noKey": "no key",
+      "layerOff": "layer off",
+      "ago": "{age} ago"
     }
   }
 }

@@ -1,29 +1,59 @@
 'use client';
 
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CloseGlyph } from './FeedPanel';
 import type { MapItem } from './monitor-map-items';
-import { formatAgo, formatClock, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
-import { TRANSIT_DELAY_MINUTES, TRANSIT_MAJOR_DELAY_MINUTES } from '@housekeeping/shared';
+import {
+  bearingDeg,
+  compassLabel,
+  distanceKm,
+  formatAgo,
+  formatClock,
+  formatCoordinates,
+  formatEventWhen,
+  formatMoment,
+  KindIcon,
+  panelStyle,
+} from './monitor-map-ui';
+import {
+  positionAlongPath,
+  travelHeading,
+  TRANSIT_DELAY_MINUTES,
+  TRANSIT_MAJOR_DELAY_MINUTES,
+} from '@housekeeping/shared';
 import { TransitBoard } from './TransitBoard';
 
 type Props = {
   dark: boolean;
   item: MapItem;
   now: number;
+  hotel: { latitude: number; longitude: number };
+  /** Server clock minus device clock, for the position of a moving vehicle. */
+  clockOffsetMs?: number;
   onClose: () => void;
   className?: string;
 };
 
+/** Re-render every few seconds while a vehicle is shown, so its position and speed stay current. */
+function useTick(active: boolean, ms: number) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), ms);
+    return () => window.clearInterval(id);
+  }, [active, ms]);
+}
+
 /** Details of the selected marker, in place of map popups. */
-export function DetailCard({ dark, item, now, onClose, className }: Props) {
+export function DetailCard({ dark, item, now, hotel, clockOffsetMs = 0, onClose, className }: Props) {
   const t = useTranslations('monitorMap');
   const te = useTranslations('eventRadar');
   const locale = useLocale();
   const s = panelStyle(dark);
   const nf = new Intl.NumberFormat(locale);
+  useTick(item.kind === 'vehicle', 2000);
 
   const facts: Array<[string, ReactNode]> = [];
   let link: { href: string; label: string } | null = null;
@@ -85,6 +115,37 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
     if (item.time) facts.push([t('detail.time'), formatAgo(item.time, now, locale)]);
     if (item.locationLabel) facts.push([t('detail.place'), item.locationLabel]);
     if (item.url) link = { href: item.url, label: item.kind === 'police' ? t('detail.openReport') : t('detail.openArticle') };
+  }
+
+  // Small data details: where exactly, how far and which way from the hotel; vehicles also how fast.
+  const mono = (text: string) => <span className="font-mono text-[12.5px] tabular-nums">{text}</span>;
+  const at = Date.now() + clockOffsetMs;
+  const position: [number, number] | null =
+    item.kind === 'vehicle' && item.vehicle
+      ? positionAlongPath(item.vehicle.path, at)
+      : item.latitude != null && item.longitude != null
+        ? [item.longitude, item.latitude]
+        : null;
+  if (item.kind === 'vehicle' && item.vehicle && position) {
+    const [lon1, lat1] = positionAlongPath(item.vehicle.path, at + 3000);
+    const kmh = (distanceKm(position[1], position[0], lat1, lon1) / 3) * 3600;
+    facts.push([t('detail.speed'), mono(`≈ ${t('detail.kmh', { kmh: nf.format(Math.round(kmh)) })}`)]);
+    const heading = travelHeading(item.vehicle.path, at);
+    if (heading != null) {
+      facts.push([t('detail.heading'), mono(`${compassLabel(heading, t('detail.compass'))} · ${Math.round(heading)}°`)]);
+    }
+  }
+  if (position && item.kind !== 'transit') {
+    const [lon, lat] = position;
+    if (!(item.kind === 'event' && item.event?.distanceKm != null)) {
+      const km = distanceKm(hotel.latitude, hotel.longitude, lat, lon);
+      const dir = compassLabel(bearingDeg(hotel.latitude, hotel.longitude, lat, lon), t('detail.compass'));
+      facts.push([
+        t('detail.fromHotel'),
+        mono(`${t('detail.km', { km: new Intl.NumberFormat(locale, { maximumFractionDigits: km < 10 ? 2 : 1 }).format(km) })} · ${dir}`),
+      ]);
+    }
+    facts.push([t('detail.position'), mono(formatCoordinates(lat, lon))]);
   }
 
   return (

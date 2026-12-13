@@ -2385,11 +2385,19 @@
       "openSource": "Abrir fonte",
       "since": "Desde",
       "until": "Previsto até",
-      "lines": "Linhas"
+      "lines": "Linhas",
+      "position": "Posição",
+      "fromHotel": "Desde o hotel",
+      "heading": "Direção",
+      "compass": "N,NE,E,SE,S,SO,O,NO"
     },
     "controls": {
       "hotel": "Ir para o hotel",
-      "list": "Lista"
+      "list": "Lista",
+      "threeD": "Vista 3D",
+      "twoD": "Vista 2D",
+      "hideList": "Ocultar lista",
+      "showList": "Mostrar lista"
     },
     "transit": {
       "hubTitle": "Partidas perto do hotel",
@@ -2431,6 +2439,37 @@
       "noKey": "Sem chave GTFS-RT: apenas horas do horário.",
       "realtimeError": "Atrasos indisponíveis de momento; posições segundo o horário.",
       "loadError": "Não foi possível carregar os veículos."
+    },
+    "search": {
+      "button": "Pesquisar",
+      "placeholder": "Ocorrências, eventos, linhas, locais …",
+      "empty": "Nada encontrado.",
+      "hint": "↑↓ escolher · Enter vai lá · Esc fecha"
+    },
+    "sources": {
+      "title": "Fontes de dados",
+      "button": "Fontes",
+      "state": {
+        "ok": "OK",
+        "stale": "desatualizado",
+        "error": "Erro",
+        "off": "desligado"
+      },
+      "name": {
+        "police": "Polícia",
+        "news": "Notícias",
+        "aviation": "Espaço aéreo",
+        "events": "Radar de eventos",
+        "departures": "Partidas",
+        "disruptions": "Perturbações",
+        "timetable": "Horário",
+        "realtime": "Tempo real"
+      },
+      "items": "{count, plural, one {# registo} other {# registos}}",
+      "never": "ainda sem dados",
+      "noKey": "sem chave",
+      "layerOff": "camada desligada",
+      "ago": "há {age}"
     }
   }
 }

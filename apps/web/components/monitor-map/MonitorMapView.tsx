@@ -16,6 +16,8 @@ import type { FocusRequest, MapPadding } from './MonitorMapCanvas';
 import { DetailCard } from './DetailCard';
 import { FeedPanel } from './FeedPanel';
 import { LayerPanel } from './LayerPanel';
+import { MapSearch } from './MapSearch';
+import { buildSources } from './SourceStatus';
 import { StatusStrip } from './StatusStrip';
 import {
   summarize,
@@ -28,6 +30,7 @@ import {
   type LayerState,
   type MapData,
   type MapItem,
+  type MapItemKind,
   type RangeKey,
   type ViewKey,
 } from './monitor-map-items';
@@ -46,6 +49,43 @@ function useNow(intervalMs: number) {
     return () => window.clearInterval(id);
   }, [intervalMs]);
   return now;
+}
+
+/** Which layer shows an item, so picking a search result can switch it on. */
+const LAYER_OF_KIND: Record<MapItemKind, LayerKey> = {
+  police: 'police',
+  news: 'news',
+  event: 'events',
+  aircraft: 'aviation',
+  helicopter: 'aviation',
+  transit: 'transit',
+  disruption: 'transit',
+  vehicle: 'vehicles',
+};
+
+const ALL_LAYERS: LayerState = { police: true, news: true, events: true, aviation: true, transit: true, vehicles: true };
+
+/** A yes/no setting kept in this browser (list hidden, 3D view). */
+function useStoredFlag(key: string, initial: boolean): [boolean, (value: boolean) => void] {
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    const stored = window.localStorage.getItem(key);
+    if (stored != null) setValue(stored === '1');
+  }, [key]);
+  const set = useCallback(
+    (next: boolean) => {
+      setValue(next);
+      window.localStorage.setItem(key, next ? '1' : '0');
+    },
+    [key],
+  );
+  return [value, set];
+}
+
+/** True while the user types in a field: "/" then belongs to the text, not to the search. */
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 }
 
 function useIsLarge() {
@@ -89,6 +129,9 @@ export function MonitorMapView({
   const [focus, setFocus] = useState<FocusRequest | null>(null);
   const [layersOpen, setLayersOpen] = useState(true);
   const [listOpen, setListOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [feedHidden, setFeedHidden] = useStoredFlag('monitorMap.feedHidden', false);
+  const [threeD, setThreeD] = useStoredFlag('monitorMap.threeD', false);
 
   // Small screens start with the panel folded so the map has room.
   useEffect(() => {
@@ -169,6 +212,57 @@ export function MonitorMapView({
     };
   }, [mapData, range, dangerOnly, now, effectiveLayers.vehicles, vehiclesQuery.data, vehicles.length]);
 
+  // Search runs over every layer (with the chosen time range), not only the visible ones.
+  const searchable = useMemo(() => {
+    if (!mapData) return [];
+    const all = visibleItems(mapData, { layers: { ...ALL_LAYERS, events: canSeeEvents }, range, dangerOnly }, now, hubTitle);
+    return [
+      ...all.reports,
+      ...all.events,
+      ...all.disruptions,
+      ...all.aircraft,
+      ...(all.transitHub ? [all.transitHub] : []),
+      ...vehicles.map(vehicleItem),
+    ];
+  }, [mapData, canSeeEvents, range, dangerOnly, now, hubTitle, vehicles]);
+
+  const sources = useMemo(
+    () =>
+      buildSources(
+        {
+          snapshot: data,
+          snapshotError: !!error,
+          events: canSeeEvents
+            ? {
+                enabled: true,
+                lastScanAt: eventsQuery.data?.lastScanAt ?? null,
+                count: eventsQuery.data?.events.length ?? 0,
+                error: eventsQuery.isError,
+              }
+            : null,
+          transit: transitQuery.data ?? null,
+          transitError: transitQuery.isError,
+          vehicles: { on: effectiveLayers.vehicles, data: vehiclesQuery.data, error: vehiclesQuery.isError },
+          labels: { noKey: t('sources.noKey'), layerOff: t('sources.layerOff'), never: t('sources.never') },
+        },
+        now,
+      ),
+    [
+      data,
+      error,
+      canSeeEvents,
+      eventsQuery.data,
+      eventsQuery.isError,
+      transitQuery.data,
+      transitQuery.isError,
+      effectiveLayers.vehicles,
+      vehiclesQuery.data,
+      vehiclesQuery.isError,
+      now,
+      t,
+    ],
+  );
+
   const byId = useMemo(() => {
     const m = new Map<string, MapItem>();
     for (const item of [...markers, ...aircraft, ...transitList, ...vehicles.map(vehicleItem)]) m.set(item.id, item);
@@ -187,6 +281,16 @@ export function MonitorMapView({
       if (!isLarge) setListOpen(false);
     },
     [flyTo, isLarge],
+  );
+
+  // A search result on a hidden layer switches that layer on first.
+  const pickFromSearch = useCallback(
+    (item: MapItem) => {
+      const layer = LAYER_OF_KIND[item.kind];
+      setLayers((prev) => (prev[layer] ? prev : { ...prev, [layer]: true }));
+      pick(item);
+    },
+    [pick],
   );
 
   const applyView = useCallback((view: ViewKey) => setLayers(VIEW_LAYERS[view]), []);
@@ -214,6 +318,11 @@ export function MonitorMapView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectedId(null);
+      const searchKey = (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey));
+      if (searchKey && !isTyping(e.target)) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -222,7 +331,7 @@ export function MonitorMapView({
   // On large screens the detail card takes the place of the layer panel, as in other map apps.
   const cardOnLeft = isLarge && selected != null;
   const padding: MapPadding = useMemo(
-    () => ({ top: 72, right: 0, bottom: 0, left: cardOnLeft ? 376 : isLarge && layersOpen ? 284 : 0 }),
+    () => ({ top: 56, right: 0, bottom: 0, left: cardOnLeft ? 376 : isLarge && layersOpen ? 284 : 0 }),
     [isLarge, layersOpen, cardOnLeft],
   );
 
@@ -261,17 +370,56 @@ export function MonitorMapView({
             onSelect={setSelectedId}
             focus={focus}
             padding={padding}
+            threeD={threeD}
+            onThreeDChange={setThreeD}
+            threeDLabels={{ toThreeD: t('controls.threeD'), toTwoD: t('controls.twoD') }}
           />
 
           <StatusStrip
             dark={dark}
             summary={summary}
             showEvents={canSeeEvents}
+            sources={sources}
             onPickSafety={(top) => pickFromStatus('safety', top)}
             onPickEvents={(top) => pickFromStatus('events', top)}
             onPickTransit={pickTransit}
-            className="absolute left-3 right-3 top-3"
+            onSearch={() => setSearchOpen(true)}
+            className={clsx('absolute left-3 top-3 z-[4]', isLarge && feedHidden ? 'right-[148px]' : 'right-3')}
           />
+
+          {searchOpen && (
+            <MapSearch
+              dark={dark}
+              items={searchable}
+              hotel={data.hotel}
+              onPick={pickFromSearch}
+              onClose={() => setSearchOpen(false)}
+              className="absolute left-1/2 top-[54px] z-[6] w-[min(520px,calc(100%-24px))] -translate-x-1/2"
+            />
+          )}
+
+          {isLarge && feedHidden && (
+            <button
+              type="button"
+              onClick={() => setFeedHidden(false)}
+              className={clsx(
+                'absolute right-3 top-3 z-[4] flex h-9 items-center gap-2 rounded-card border px-3 text-sm font-medium',
+                dark
+                  ? 'border-sidebar-border/70 bg-[#1A2332]/95 text-slate-100 hover:bg-[#222d3f]'
+                  : 'border-border bg-white/95 text-ink shadow-card hover:bg-surface-muted',
+              )}
+              aria-label={t('controls.showList')}
+              title={t('controls.showList')}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+              {t('feed.title')}
+              <span className={clsx('font-mono text-xs tabular-nums', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
+                {visible.reports.length + visible.events.length + transitList.length + helicopters.length}
+              </span>
+            </button>
+          )}
 
           {!cardOnLeft && (
             <LayerPanel
@@ -290,7 +438,7 @@ export function MonitorMapView({
               counts={counts}
               notes={vehicleNote ? { vehicles: vehicleNote } : undefined}
               onHotel={() => flyTo(data.hotel.longitude, data.hotel.latitude, 14)}
-              className="absolute left-3 top-[84px] max-h-[calc(100%-96px)] overflow-y-auto"
+              className="absolute left-3 top-[56px] max-h-[calc(100%-68px)] overflow-y-auto"
             />
           )}
 
@@ -299,8 +447,10 @@ export function MonitorMapView({
               dark={dark}
               item={selected}
               now={now}
+              hotel={data.hotel}
+              clockOffsetMs={vehiclesQuery.data?.clockOffsetMs ?? 0}
               onClose={() => setSelectedId(null)}
-              className="absolute inset-x-2 bottom-2 z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[84px] lg:max-h-[calc(100%-96px)]"
+              className="absolute inset-x-2 bottom-2 z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[56px] lg:max-h-[calc(100%-68px)]"
             />
           )}
 
@@ -330,11 +480,14 @@ export function MonitorMapView({
           transit={transitList}
           helicopters={helicopters}
           selectedId={selectedId}
+          hotel={data.hotel}
           onPick={pick}
           onClose={() => setListOpen(false)}
+          onHide={() => setFeedHidden(true)}
           now={now}
           className={clsx(
-            'z-[3] lg:static lg:flex lg:h-auto lg:w-80 lg:rounded-none lg:border-0 lg:border-l xl:w-96',
+            'z-[3] lg:static lg:h-auto lg:w-72 lg:rounded-none lg:border-0 lg:border-l xl:w-80',
+            feedHidden ? 'lg:hidden' : 'lg:flex',
             dark ? 'lg:border-sidebar-border/60' : 'lg:border-border',
             listOpen
               ? clsx(

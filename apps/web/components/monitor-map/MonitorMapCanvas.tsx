@@ -18,6 +18,7 @@ import {
   NavigationControl,
   getVersion,
   setWorkerUrl,
+  type IControl,
   type MapGeoJSONFeature,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -32,7 +33,7 @@ import {
   type VehicleDelayState,
   type VehicleShape,
 } from './map-icons';
-import { buildMapStyle, MAP_BACKGROUND, MAP_FONT_BOLD, MAP_FONT_REGULAR, type MapTone } from './map-style';
+import { buildMapStyle, BUILDINGS_3D_LAYER, MAP_BACKGROUND, MAP_FONT_BOLD, MAP_FONT_REGULAR, type MapTone } from './map-style';
 import { circleLine, toFeatureCollection, VEHICLE_ID_PREFIX, type MapItem } from './monitor-map-items';
 
 /** Vehicles move by redrawing their positions this often; smooth enough and light on a wall screen. */
@@ -43,6 +44,45 @@ const VEHICLE_FRAME_REDUCED_MS = 5_000;
 const VEHICLE_STALE_MS = 90_000;
 /** Each frame the shown direction turns this far towards the direction of travel. */
 const VEHICLE_TURN_SHARE = 0.45;
+
+/** Tilt of the 3D view; buildings appear from zoom 14, so the view zooms in at least this far. */
+const THREE_D_PITCH = 55;
+const THREE_D_MIN_ZOOM = 15;
+
+/** "3D"/"2D" button above the zoom buttons, in MapLibre's own control style. */
+class ThreeDControl implements IControl {
+  private container: HTMLDivElement | null = null;
+  private button: HTMLButtonElement | null = null;
+
+  constructor(private readonly onToggle: () => void) {}
+
+  onAdd(): HTMLElement {
+    this.container = document.createElement('div');
+    this.container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+    this.button = document.createElement('button');
+    this.button.type = 'button';
+    this.button.className = 'mm-ctrl-3d';
+    this.button.addEventListener('click', this.onToggle);
+    this.container.appendChild(this.button);
+    return this.container;
+  }
+
+  onRemove(): void {
+    this.button?.removeEventListener('click', this.onToggle);
+    this.container?.remove();
+    this.container = null;
+    this.button = null;
+  }
+
+  /** Shows what a click switches to; pressed while the 3D view is on. */
+  update(threeD: boolean, label: string): void {
+    if (!this.button) return;
+    this.button.textContent = threeD ? '2D' : '3D';
+    this.button.title = label;
+    this.button.setAttribute('aria-label', label);
+    this.button.setAttribute('aria-pressed', String(threeD));
+  }
+}
 
 /** The transit badge sits up and to the right of the hotel pin (pixels), so the two never cover each other. */
 const HUB_OFFSET: [number, number] = [25, -17];
@@ -75,6 +115,11 @@ type Props = {
   focus: FocusRequest | null;
   /** Space the floating panels cover, so the map centres in the free part. */
   padding: MapPadding;
+  /** Tilted view with buildings as blocks; turning the map is allowed only then. */
+  threeD: boolean;
+  onThreeDChange: (threeD: boolean) => void;
+  /** Button labels: what a click does in 2D and in 3D. */
+  threeDLabels: { toThreeD: string; toTwoD: string };
 };
 
 const SRC = {
@@ -118,12 +163,18 @@ export function MonitorMapCanvas({
   onSelect,
   focus,
   padding,
+  threeD,
+  onThreeDChange,
+  threeDLabels,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const threeDRef = useRef({ threeD, onThreeDChange });
+  threeDRef.current = { threeD, onThreeDChange };
+  const threeDControlRef = useRef<ThreeDControl | null>(null);
 
   const dark = tone === 'dark';
 
@@ -146,6 +197,9 @@ export function MonitorMapCanvas({
     });
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
+    const threeDControl = new ThreeDControl(() => threeDRef.current.onThreeDChange(!threeDRef.current.threeD));
+    map.addControl(threeDControl, 'bottom-right');
+    threeDControlRef.current = threeDControl;
     map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
     mapRef.current = map;
 
@@ -577,6 +631,30 @@ export function MonitorMapCanvas({
       essential: true,
     });
   }, [ready, focus]);
+
+  // 2D/3D: tilt the map and raise the buildings, or lay everything flat and face north again.
+  useEffect(() => {
+    const map = mapRef.current;
+    threeDControlRef.current?.update(threeD, threeD ? threeDLabels.toTwoD : threeDLabels.toThreeD);
+    if (!ready || !map) return;
+    if (map.getLayer(BUILDINGS_3D_LAYER)) map.setLayoutProperty(BUILDINGS_3D_LAYER, 'visibility', threeD ? 'visible' : 'none');
+    if (threeD) {
+      map.dragRotate.enable();
+      map.touchZoomRotate.enableRotation();
+      map.keyboard.enableRotation();
+      map.easeTo({
+        pitch: THREE_D_PITCH,
+        bearing: map.getBearing() || -17,
+        zoom: Math.max(map.getZoom(), THREE_D_MIN_ZOOM),
+        duration: 900,
+      });
+    } else {
+      map.dragRotate.disable();
+      map.touchZoomRotate.disableRotation();
+      map.keyboard.disableRotation();
+      map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+    }
+  }, [ready, threeD, threeDLabels.toThreeD, threeDLabels.toTwoD]);
 
   // Gentle pulse for fresh, serious reports. Off when the system asks for less motion.
   const hasPulse = markers.some((m) => m.pulse && m.latitude != null);

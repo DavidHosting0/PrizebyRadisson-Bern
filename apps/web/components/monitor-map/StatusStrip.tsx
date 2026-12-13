@@ -5,29 +5,39 @@ import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { MapItem, MapSummary } from './monitor-map-items';
 import { KindIcon, panelStyle } from './monitor-map-ui';
+import { SourceStatus, type SourceRow } from './SourceStatus';
 
 type Props = {
   dark: boolean;
   summary: MapSummary;
   showEvents: boolean;
+  sources: SourceRow[];
   onPickSafety: (top: MapItem | null) => void;
   onPickEvents: (top: MapItem | null) => void;
   onPickTransit: () => void;
+  onSearch: () => void;
   className?: string;
 };
 
-/** One quiet row on top of the map: what is going on right now, at a glance. */
+/**
+ * One slim line on top of the map: search, what is going on right now, and whether every data
+ * source is fresh. Segments shrink and cut their text rather than pushing others out of view.
+ */
 export function StatusStrip({
   dark,
   summary,
   showEvents,
+  sources,
   onPickSafety,
   onPickEvents,
   onPickTransit,
+  onSearch,
   className,
 }: Props) {
   const t = useTranslations('monitorMap.status');
+  const tm = useTranslations('monitorMap');
   const te = useTranslations('eventRadar');
+  const s = panelStyle(dark);
   const { safety, eventsToday, aviation, transit } = summary;
 
   const transitProblems = [
@@ -48,56 +58,82 @@ export function StatusStrip({
     : null;
 
   return (
-    <div className={clsx('flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]', className)}>
-      <Tile
-        dark={dark}
-        onClick={() => onPickSafety(safety.top)}
-        label={t('safety')}
-        icon={<KindIcon kind="police" className="h-5 w-5" />}
-        alert={safety.urgent}
-        value={safety.count > 0 ? t('safetyCount', { count: safety.count }) : t('safetyNone')}
-        detail={safety.top?.title}
-      />
-      {showEvents && (
-        <Tile
+    <div className={clsx(s.panel, 'flex h-9 items-stretch', className)}>
+      <button
+        type="button"
+        onClick={onSearch}
+        aria-label={tm('search.button')}
+        className={clsx(
+          'flex shrink-0 items-center gap-2 rounded-l-card border-r px-3 transition-colors duration-tap',
+          s.divider,
+          s.hover,
+          s.focus,
+        )}
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M16 16l4.5 4.5" />
+        </svg>
+        <kbd
+          className={clsx(
+            'hidden rounded border px-1 font-mono text-[10px] leading-4 sm:inline',
+            s.divider,
+            s.muted,
+          )}
+        >
+          /
+        </kbd>
+      </button>
+
+      <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
+        <Segment
           dark={dark}
-          onClick={() => onPickEvents(eventsToday.top)}
-          label={t('eventsToday')}
-          icon={<KindIcon kind="event" className="h-5 w-5" />}
-          value={eventsToday.top ? eventsToday.top.title : t('eventsNone')}
-          detail={
-            eventsToday.top
-              ? [eventValue, eventsToday.count > 1 ? t('eventsMore', { count: eventsToday.count - 1 }) : null]
-                  .filter(Boolean)
-                  .join(' · ')
-              : undefined
-          }
+          onClick={() => onPickSafety(safety.top)}
+          label={t('safety')}
+          icon={<KindIcon kind="police" small />}
+          alert={safety.urgent}
+          value={safety.count > 0 ? t('safetyCount', { count: safety.count }) : t('safetyNone')}
+          detail={safety.top?.title}
         />
-      )}
-      <Tile
-        dark={dark}
-        onClick={onPickTransit}
-        label={t('transit')}
-        icon={<KindIcon kind="transit" status={transit.status} className="h-5 w-5" />}
-        alert={transit.status === 'disrupted' || transit.topDisruption?.rank === 3}
-        value={transitValue}
-        detail={
-          transit.disruptions > 0
-            ? t('transitDisruptions', { count: transit.disruptions })
-            : undefined
-        }
-      />
-      <Tile
-        dark={dark}
-        label={t('aviation')}
-        icon={<KindIcon kind={aviation.helicopters > 0 ? 'helicopter' : 'aircraft'} className="h-5 w-5" />}
-        value={t('aviationValue', { planes: aviation.planes, helicopters: aviation.helicopters })}
-      />
+        {showEvents && (
+          <Segment
+            dark={dark}
+            onClick={() => onPickEvents(eventsToday.top)}
+            label={t('eventsToday')}
+            icon={<KindIcon kind="event" small />}
+            value={eventsToday.top ? eventsToday.top.title : t('eventsNone')}
+            detail={
+              eventsToday.top
+                ? [eventValue, eventsToday.count > 1 ? t('eventsMore', { count: eventsToday.count - 1 }) : null]
+                    .filter(Boolean)
+                    .join(' · ')
+                : undefined
+            }
+          />
+        )}
+        <Segment
+          dark={dark}
+          onClick={onPickTransit}
+          label={t('transit')}
+          icon={<KindIcon kind="transit" status={transit.status} small />}
+          alert={transit.status === 'disrupted' || transit.topDisruption?.rank === 3}
+          value={transitValue}
+          detail={transit.disruptions > 0 ? t('transitDisruptions', { count: transit.disruptions }) : undefined}
+        />
+        <Segment
+          dark={dark}
+          label={t('aviation')}
+          icon={<KindIcon kind={aviation.helicopters > 0 ? 'helicopter' : 'aircraft'} small />}
+          value={t('aviationValue', { planes: aviation.planes, helicopters: aviation.helicopters })}
+        />
+      </div>
+
+      <SourceStatus dark={dark} rows={sources} className={clsx('shrink-0 border-l', s.divider)} />
     </div>
   );
 }
 
-function Tile({
+function Segment({
   dark,
   label,
   icon,
@@ -117,28 +153,44 @@ function Tile({
   const s = panelStyle(dark);
   const body = (
     <>
-      <span className="relative mt-0.5">
+      <span className="relative shrink-0">
         {icon}
         {alert && (
           <span
             className={clsx(
-              'absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#D46A6A] ring-2',
+              'absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[#D46A6A] ring-2',
               dark ? 'ring-[#1A2332]' : 'ring-white',
             )}
           />
         )}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className={clsx('block text-[11px] font-medium uppercase tracking-wide', s.muted)}>{label}</span>
-        <span className="block truncate text-sm font-medium">{value}</span>
-        {detail && <span className={clsx('block truncate text-xs', s.muted)}>{detail}</span>}
+      <span className="min-w-0 truncate text-[13px] font-medium">
+        {value}
+        {detail && <span className={clsx('font-normal', s.muted)}> · {detail}</span>}
       </span>
     </>
   );
-  const classes = clsx(s.panel, 'flex w-[220px] shrink-0 items-start gap-2.5 px-3 py-2 text-left sm:w-[240px]');
-  if (!onClick) return <div className={classes}>{body}</div>;
+  const classes = clsx(
+    'flex min-w-[140px] flex-1 basis-0 items-center gap-2 border-r px-3 text-left last:border-r-0',
+    s.divider,
+  );
+  // The icon says what the segment is; the name and the full text show on hover and for screen readers.
+  const title = [label, value, detail].filter(Boolean).join(' · ');
+  if (!onClick) {
+    return (
+      <div className={classes} title={title} aria-label={title}>
+        {body}
+      </div>
+    );
+  }
   return (
-    <button type="button" onClick={onClick} className={clsx(classes, s.hover, s.focus, 'transition-colors duration-tap')}>
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className={clsx(classes, s.hover, s.focus, 'transition-colors duration-tap')}
+    >
       {body}
     </button>
   );

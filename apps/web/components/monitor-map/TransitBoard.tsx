@@ -12,7 +12,7 @@ import {
   type TransitStop,
 } from '@housekeeping/shared';
 import { TRANSIT_STATUS_COLORS } from './map-icons';
-import { formatClock, panelStyle } from './monitor-map-ui';
+import { formatClock, formatDistance, panelStyle } from './monitor-map-ui';
 
 const MODES: TransitMode[] = ['train', 'tram', 'bus'];
 const ROWS_PER_STOP = 10;
@@ -93,13 +93,6 @@ export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
       )}
     </div>
   );
-}
-
-/** "75 m" or "1,5 km", in the format of the language. */
-function formatDistance(metres: number, locale: string): string {
-  return metres < 1000
-    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'meter' }).format(Math.round(metres / 10) * 10)
-    : new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilometer', maximumFractionDigits: 1 }).format(metres / 1000);
 }
 
 function StopBoard({ dark, stop, now }: { dark: boolean; stop: TransitStop; now: number }) {
