@@ -2314,7 +2314,13 @@
       "transitDelays": "{count, plural, one {# atraso} other {# atrasos}}",
       "transitCancelled": "{count, plural, one {# supressão} other {# supressões}}",
       "transitDisruptions": "{count, plural, one {# perturbação perto de Berna} other {# perturbações perto de Berna}}",
-      "transitNoData": "Sem dados de horários"
+      "transitNoData": "Sem dados de horários",
+      "traffic": "Estradas",
+      "trafficCount": "{count, plural, one {# ocorrência} other {# ocorrências}}",
+      "trafficNone": "Sem ocorrências",
+      "trafficNoData": "Sem dados de trânsito",
+      "trafficSlow": "{count, plural, one {Lento em # contador} other {Lento em # contadores}}",
+      "trafficRoadworks": "{count, plural, one {# obra} other {# obras}}"
     },
     "views": {
       "label": "Vista",
@@ -2340,7 +2346,8 @@
       "dangerOnly": "Só perigos",
       "transit": "Transportes e perturbações",
       "vehicles": "Veículos em direto",
-      "stops": "Paragens"
+      "stops": "Paragens",
+      "traffic": "Trânsito rodoviário"
     },
     "feed": {
       "title": "Agora",
@@ -2351,7 +2358,8 @@
       "noPosition": "sem local",
       "live": "ao vivo",
       "transit": "Transportes públicos",
-      "since": "desde as {time}"
+      "since": "desde as {time}",
+      "traffic": "Estradas"
     },
     "kind": {
       "police": "Polícia",
@@ -2362,7 +2370,9 @@
       "transit": "Transportes públicos",
       "disruption": "Perturbação nos transportes",
       "vehicle": "Veículo",
-      "station": "Paragem"
+      "station": "Paragem",
+      "roadSituation": "Aviso de trânsito",
+      "trafficCounter": "Contador de trânsito"
     },
     "dangerType": {
       "demo": "Manifestação",
@@ -2474,7 +2484,9 @@
         "departures": "Partidas",
         "disruptions": "Perturbações",
         "timetable": "Horário",
-        "realtime": "Tempo real"
+        "realtime": "Tempo real",
+        "roadSituations": "Avisos de trânsito",
+        "roadCounters": "Contadores de trânsito"
       },
       "items": "{count, plural, one {# registo} other {# registos}}",
       "never": "ainda sem dados",
@@ -2492,6 +2504,57 @@
       "scheduleOnly": "Horas segundo o horário, sem atrasos.",
       "showVehicle": "Mostrar no mapa",
       "moreLines": "+{count} mais"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "Acidente",
+        "congestion": "Fila de trânsito",
+        "roadworks": "Obras",
+        "closure": "Corte",
+        "obstruction": "Obstrução",
+        "weather": "Estado da via",
+        "hazard": "Perigo",
+        "other": "Aviso de trânsito"
+      },
+      "level": {
+        "free": "Fluido",
+        "busy": "Intenso",
+        "slow": "Lento",
+        "jam": "Fila",
+        "none": "Sem trânsito",
+        "unknown": "Sem medição"
+      },
+      "direction": {
+        "positive": "Sentido 1",
+        "negative": "Sentido 2",
+        "unknown": "Sentido desconhecido"
+      },
+      "directionLabel": "Sentido",
+      "towards": "Sentido {place}",
+      "bothDirections": "Ambos os sentidos",
+      "delay": "Atraso",
+      "delayValue": "+{min} min",
+      "length": "Extensão",
+      "starts": "Começa",
+      "from": "a partir das {time}",
+      "upcoming": "previsto",
+      "updated": "Atualizado",
+      "source": "Fonte",
+      "sourceValue": "ASTRA",
+      "measured": "Medido",
+      "station": "Posto de contagem",
+      "flow": "{count, number} veíc./h",
+      "lorries": "{pct} % camiões",
+      "lanes": "{count, plural, one {# faixa} other {# faixas}}",
+      "car": "Ligeiros",
+      "lorry": "Pesados",
+      "speedHistory": "Velocidade dos últimos 30 minutos",
+      "noKey": "Os avisos e contadores de trânsito ainda não estão configurados.",
+      "noKeySituations": "Os avisos de trânsito ainda não estão configurados, só contadores.",
+      "noKeyCounters": "Os contadores de trânsito ainda não estão configurados, só avisos.",
+      "error": "Os dados de trânsito estão parcialmente indisponíveis neste momento.",
+      "loadError": "Não foi possível carregar os dados de trânsito.",
+      "preparing": "Os postos de contagem estão a ser preparados; da primeira vez demora alguns minutos."
     }
   }
 }

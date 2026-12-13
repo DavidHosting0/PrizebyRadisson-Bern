@@ -6,7 +6,10 @@ export const DATA_KEY_IDS = [
   'otdGtfsRt',
   'otdSiriSx',
   'otdOjp',
+  /** ASTRA traffic messages («Road traffic – traffic situations»). */
   'otdTraffic',
+  /** ASTRA traffic counters: a separate product with its own key. */
+  'otdTrafficCounters',
   'openskyClientId',
   'openskyClientSecret',
 ] as const;
@@ -18,7 +21,7 @@ export function isDataKeyId(value: unknown): value is DataKeyId {
 }
 
 /** Keys that can be checked with a live request from the admin page. */
-export const DATA_KEY_TEST_TARGETS = ['opensky', 'otdGtfsRt', 'otdSiriSx'] as const;
+export const DATA_KEY_TEST_TARGETS = ['opensky', 'otdGtfsRt', 'otdSiriSx', 'otdTraffic', 'otdTrafficCounters'] as const;
 
 export type DataKeyTestTarget = (typeof DATA_KEY_TEST_TARGETS)[number];
 

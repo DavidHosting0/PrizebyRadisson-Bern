@@ -12,8 +12,10 @@ import {
   formatAgo,
   formatClock,
   formatCoordinates,
+  formatDistance,
   formatEventWhen,
   formatMoment,
+  itemIcon,
   KindIcon,
   panelStyle,
 } from './monitor-map-ui';
@@ -25,6 +27,7 @@ import {
 } from '@housekeeping/shared';
 import { StationBoard } from './StationBoard';
 import { TransitBoard } from './TransitBoard';
+import { TrafficCounterBoard } from './TrafficCounterBoard';
 
 type Props = {
   dark: boolean;
@@ -120,6 +123,34 @@ export function DetailCard({
       ),
     ]);
     if (v.operator) facts.push([t('vehicles.operator'), v.operator]);
+  } else if (item.kind === 'roadSituation' && item.roadSituation) {
+    const r = item.roadSituation;
+    facts.push([
+      t('traffic.directionLabel'),
+      r.towards
+        ? t('traffic.towards', { place: r.towards })
+        : r.bothDirections
+          ? t('traffic.bothDirections')
+          : t('traffic.direction.unknown'),
+    ]);
+    if (r.delayMinutes) {
+      facts.push([
+        t('traffic.delay'),
+        <span key="delay" className={clsx('font-medium', dark ? 'text-amber-300' : 'text-amber-700')}>
+          {t('traffic.delayValue', { min: r.delayMinutes })}
+        </span>,
+      ]);
+    }
+    if (r.lengthMeters) facts.push([t('traffic.length'), formatDistance(r.lengthMeters, locale)]);
+    if (r.startsAt) facts.push([r.upcoming ? t('traffic.starts') : t('detail.since'), formatMoment(r.startsAt, now, locale)]);
+    if (r.endsAt) facts.push([t('detail.until'), formatMoment(r.endsAt, now, locale)]);
+    if (r.updatedAt) facts.push([t('traffic.updated'), formatAgo(r.updatedAt, now, locale)]);
+    facts.push([t('traffic.source'), t('traffic.sourceValue')]);
+  } else if (item.kind === 'trafficCounter' && item.trafficCounter) {
+    const c = item.trafficCounter;
+    if (c.measuredAt) facts.push([t('traffic.measured'), formatAgo(c.measuredAt, now, locale)]);
+    facts.push([t('traffic.station'), <span key="station" className="font-mono text-[12.5px]">{c.id}</span>]);
+    facts.push([t('traffic.source'), t('traffic.sourceValue')]);
   } else if (item.kind === 'transit' || item.kind === 'station') {
     // The departure board below says it all.
   } else if ((item.kind === 'aircraft' || item.kind === 'helicopter') && item.aircraft) {
@@ -169,19 +200,18 @@ export function DetailCard({
   return (
     <section className={clsx(s.panel, 'p-4', className)} aria-live="polite">
       <div className="flex items-start gap-3">
-        <KindIcon
-          kind={item.kind}
-          status={item.status}
-          mode={item.vehicle?.mode ?? item.station?.modes[0]}
-          className="mt-0.5 h-7 w-7"
-        />
+        <KindIcon {...itemIcon(item)} className="mt-0.5 h-7 w-7" />
         <div className="min-w-0 flex-1">
           <p className={clsx('text-[11px] font-medium uppercase tracking-wide', s.muted)}>
             {item.kind === 'event' && item.event
               ? te(`category.${item.event.category}`)
               : item.kind === 'vehicle' && item.vehicle
                 ? t(`vehicles.mode.${item.vehicle.mode}`)
-                : t(`kind.${item.kind}`)}
+                : item.roadSituation
+                  ? [t(`traffic.kind.${item.roadSituation.kind}`), item.roadSituation.upcoming ? t('traffic.upcoming') : null]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : t(`kind.${item.kind}`)}
           </p>
           <h2 className="mt-0.5 text-base font-semibold leading-snug">{item.title}</h2>
         </div>
@@ -209,7 +239,7 @@ export function DetailCard({
         <p
           className={clsx(
             'mt-2 text-sm leading-relaxed',
-            item.kind === 'disruption' ? 'line-clamp-[8]' : 'line-clamp-4',
+            item.kind === 'disruption' || item.kind === 'roadSituation' ? 'line-clamp-[8]' : 'line-clamp-4',
             dark ? 'text-slate-300' : 'text-ink/80',
           )}
         >
@@ -228,6 +258,9 @@ export function DetailCard({
         </>
       )}
 
+      {item.kind === 'trafficCounter' && item.trafficCounter && (
+        <TrafficCounterBoard dark={dark} counter={item.trafficCounter} />
+      )}
       {item.kind === 'station' && item.station && (
         <StationBoard
           dark={dark}

@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { TrafficLevel, TrafficSituationKind } from '@housekeeping/shared';
 import type { MapTone } from './map-style';
 
 /**
@@ -22,7 +23,32 @@ export const KIND_COLORS = {
   vehicle: '#2FB7A0',
   /** Stations take the colour of their main kind of transport (VEHICLE_MODE_COLORS). */
   station: '#8EA2BE',
+  /** Road traffic: messages take the colour of their kind, counters of their level. */
+  roadSituation: '#E07B4F',
+  trafficCounter: '#5FB58A',
 } as const;
+
+/** Traffic messages: red for accidents and closures, orange for jams, amber for roadworks. */
+export const TRAFFIC_KIND_COLORS: Record<TrafficSituationKind, string> = {
+  accident: '#D4505A',
+  closure: '#B83A4B',
+  congestion: '#E07B4F',
+  roadworks: '#E0A458',
+  obstruction: '#D9A441',
+  hazard: '#D9A441',
+  weather: '#6E9BD1',
+  other: '#8C9AAE',
+};
+
+/** Traffic flow from the counters, from free to jammed. */
+export const TRAFFIC_LEVEL_COLORS: Record<TrafficLevel, string> = {
+  free: '#5FB58A',
+  busy: '#D9B44A',
+  slow: '#E07B4F',
+  jam: '#D4505A',
+  none: '#8C9AAE',
+  unknown: '#8C9AAE',
+};
 
 /** Vehicles on the map: calm hues apart from the amber and red that mean delay. */
 export const VEHICLE_MODE_COLORS = {
@@ -48,7 +74,22 @@ export const TRANSIT_STATUS_COLORS = {
   unknown: '#8C9AAE',
 } as const;
 
-export type Glyph = 'shield' | 'lines' | 'star' | 'house' | 'tram' | 'alert' | 'stop' | 'train' | 'bus';
+export type Glyph =
+  | 'shield'
+  | 'lines'
+  | 'star'
+  | 'house'
+  | 'tram'
+  | 'alert'
+  | 'stop'
+  | 'train'
+  | 'bus'
+  | 'car'
+  | 'crash'
+  | 'cone'
+  | 'bar'
+  | 'snow'
+  | 'gauge';
 
 /** 24 × 24 outline paths, drawn with a round 2px stroke. */
 export const GLYPH_PATHS: Record<Glyph, string[]> = {
@@ -85,6 +126,26 @@ export const GLYPH_PATHS: Record<Glyph, string[]> = {
     'M7.5 17v2.5',
     'M16.5 17v2.5',
   ],
+  // Road traffic: a car from the front (jam), the same with an impact (accident), a cone
+  // (roadworks), the bar of a no-entry sign (closure), a snowflake (road conditions), a speedometer.
+  car: ['M5.5 16.5v-4.3l1.8-4.2h9.4l1.8 4.2v4.3z', 'M5.5 12.2h13', 'M8 16.5v2', 'M16 16.5v2'],
+  crash: ['M5.5 18v-4l1.8-4h9.4l1.8 4v4z', 'M5.5 14h13', 'M12 3.5v2.5', 'M7.4 5l1.4 1.9', 'M16.6 5l-1.4 1.9'],
+  cone: ['M12 4.5l-4.4 13h8.8z', 'M9.5 11.5h5', 'M5.5 17.5h13'],
+  bar: ['M6.5 12h11'],
+  snow: ['M12 4.5v15', 'M5.5 8.2l13 7.6', 'M18.5 8.2l-13 7.6'],
+  gauge: ['M5 15.5a7 7 0 0 1 14 0', 'M12 15.5l3.6-4.2', 'M12 15.5v.01'],
+};
+
+/** Pictogram of each kind of traffic message. */
+export const TRAFFIC_KIND_GLYPH: Record<TrafficSituationKind, Glyph> = {
+  accident: 'crash',
+  closure: 'bar',
+  congestion: 'car',
+  roadworks: 'cone',
+  obstruction: 'alert',
+  hazard: 'alert',
+  weather: 'snow',
+  other: 'alert',
 };
 
 /** Plane seen from above, nose to the north, filled. */
@@ -385,6 +446,80 @@ function drawStation(cells: readonly StationCell[], ring: string, highlight: str
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+/** Traffic messages as road signs: a warning triangle, or a round no-entry sign for closures. */
+function drawTrafficSign(kind: TrafficSituationKind, ring: string, highlight: string | null) {
+  const size = 34;
+  const { canvas, ctx } = makeCanvas(size);
+  const fill = TRAFFIC_KIND_COLORS[kind];
+  const c = size / 2;
+  const glyph = TRAFFIC_KIND_GLYPH[kind];
+  if (kind === 'closure') {
+    if (highlight) {
+      ctx.beginPath();
+      ctx.arc(c, c, 15.5, 0, Math.PI * 2);
+      ctx.fillStyle = highlight;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(c, c, 12, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ring;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(c - 7, c - 2, 14, 4, 1.2);
+    ctx.fill();
+    return ctx.getImageData(0, 0, canvas.width, canvas.height);
+  }
+  // Rounded triangle, point up.
+  const tri = (inset: number) => {
+    const top: [number, number] = [c, 3 + inset];
+    const right: [number, number] = [size - 2.5 - inset * 0.9, size - 5 - inset * 0.5];
+    const left: [number, number] = [2.5 + inset * 0.9, size - 5 - inset * 0.5];
+    const r = 3.2;
+    ctx.beginPath();
+    ctx.moveTo((top[0] + left[0]) / 2, (top[1] + left[1]) / 2);
+    ctx.arcTo(top[0], top[1], right[0], right[1], r);
+    ctx.arcTo(right[0], right[1], left[0], left[1], r);
+    ctx.arcTo(left[0], left[1], top[0], top[1], r);
+    ctx.closePath();
+  };
+  if (highlight) {
+    ctx.save();
+    ctx.lineWidth = 6;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = highlight;
+    tri(1.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+  tri(1.5);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = ring;
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(c - 6.6, c - 3.2);
+  ctx.scale(0.55, 0.55);
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#FFFFFF';
+  for (const d of GLYPH_PATHS[glyph]) ctx.stroke(new Path2D(d));
+  ctx.restore();
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+export const TRAFFIC_KINDS = Object.keys(TRAFFIC_KIND_COLORS) as TrafficSituationKind[];
+
+export function trafficIconId(kind: TrafficSituationKind, selected = false): string {
+  return `mm-traffic-${kind}${selected ? '-selected' : ''}`;
+}
+
 export const ICON = {
   police: 'mm-police',
   news: 'mm-news',
@@ -430,6 +565,10 @@ export function addMapIcons(map: MapLibreMap, tone: MapTone) {
   for (const cells of STATION_COMBOS) {
     images.push([stationIconId(cells), drawStation(cells, ring, null)]);
     images.push([stationIconId(cells, true), drawStation(cells, ring, highlight)]);
+  }
+  for (const kind of TRAFFIC_KINDS) {
+    images.push([trafficIconId(kind), drawTrafficSign(kind, ring, null)]);
+    images.push([trafficIconId(kind, true), drawTrafficSign(kind, ring, highlight)]);
   }
   for (const [id, data] of images) {
     if (!map.hasImage(id)) map.addImage(id, data, { pixelRatio: RATIO });

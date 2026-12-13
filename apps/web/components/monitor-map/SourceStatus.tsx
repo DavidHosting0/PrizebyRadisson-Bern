@@ -7,13 +7,25 @@ import type {
   MonitorMapSnapshot,
   MonitorMapStations,
   MonitorMapSyncLayerStatus,
+  MonitorMapTraffic,
   MonitorMapTransit,
+  TrafficFeedState,
   MonitorMapVehicles,
 } from '@housekeeping/shared';
 import { TRANSIT_STATUS_COLORS } from './map-icons';
 import { formatAge, panelStyle } from './monitor-map-ui';
 
-export type SourceKey = 'police' | 'news' | 'aviation' | 'events' | 'departures' | 'disruptions' | 'timetable' | 'realtime';
+export type SourceKey =
+  | 'police'
+  | 'news'
+  | 'aviation'
+  | 'events'
+  | 'departures'
+  | 'disruptions'
+  | 'roadSituations'
+  | 'roadCounters'
+  | 'timetable'
+  | 'realtime';
 export type SourceState = 'ok' | 'stale' | 'error' | 'off';
 export type SourceRow = {
   key: SourceKey;
@@ -43,6 +55,8 @@ export type SourceInput = {
   vehicles: { on: boolean; data: MonitorMapVehicles | undefined; error: boolean };
   /** Stations come from the same timetable; they tell its state while the vehicles are off. */
   stations?: { data: MonitorMapStations | undefined; error: boolean };
+  /** Traffic messages and counters from ASTRA. */
+  traffic?: { data: MonitorMapTraffic | undefined; error: boolean };
   /** Text for "no key" and "layer off", from the messages. */
   labels: { noKey: string; layerOff: string; never: string };
 };
@@ -102,6 +116,20 @@ export function buildSources(input: SourceInput, now: number): SourceRow[] {
     count: tr && tr.disruptionsStatus === 'ok' ? tr.disruptions.length : null,
     note: tr?.disruptionsStatus === 'no-key' ? labels.noKey : (tr?.disruptionsError ?? null),
   });
+
+  // Traffic messages refresh every 5 minutes, counters every minute.
+  const tf = input.traffic;
+  if (tf) {
+    const road = (key: SourceKey, feed: TrafficFeedState | undefined, count: number | undefined, staleAfter: number): SourceRow => {
+      if (tf.error || feed?.status === 'error') return { key, state: 'error', at: feed?.fetchedAt ?? null, note: feed?.error ?? null };
+      if (!feed) return { key, state: 'stale', at: null, note: labels.never };
+      if (feed.status === 'no-key') return { key, state: 'off', at: null, note: labels.noKey };
+      if (feed.status === 'preparing') return { key, state: 'stale', at: feed.fetchedAt, note: labels.never };
+      return { key, state: age(feed.fetchedAt, now) > staleAfter ? 'stale' : 'ok', at: feed.fetchedAt, count: count ?? null };
+    };
+    rows.push(road('roadSituations', tf.data?.situations, tf.data?.situations.items.length, 15 * MIN));
+    rows.push(road('roadCounters', tf.data?.counters, tf.data?.counters.items.length, 5 * MIN));
+  }
 
   // Vehicles are only loaded while their layer is on.
   const v = input.vehicles;

@@ -2314,7 +2314,13 @@
       "transitDelays": "{count, plural, one {# opóźnienie} few {# opóźnienia} many {# opóźnień} other {# opóźnienia}}",
       "transitCancelled": "{count, plural, one {# odwołany} few {# odwołane} many {# odwołanych} other {# odwołane}}",
       "transitDisruptions": "{count, plural, one {# utrudnienie koło Berna} few {# utrudnienia koło Berna} many {# utrudnień koło Berna} other {# utrudnienia koło Berna}}",
-      "transitNoData": "Brak danych rozkładu"
+      "transitNoData": "Brak danych rozkładu",
+      "traffic": "Drogi",
+      "trafficCount": "{count, plural, one {# utrudnienie} few {# utrudnienia} many {# utrudnień} other {# utrudnienia}}",
+      "trafficNone": "Brak utrudnień",
+      "trafficNoData": "Brak danych o ruchu",
+      "trafficSlow": "{count, plural, one {Wolno przy # liczniku} few {Wolno przy # licznikach} many {Wolno przy # licznikach} other {Wolno przy # licznika}}",
+      "trafficRoadworks": "{count, plural, one {# roboty drogowe} few {# roboty drogowe} many {# robót drogowych} other {# robót drogowych}}"
     },
     "views": {
       "label": "Widok",
@@ -2340,7 +2346,8 @@
       "dangerOnly": "Tylko zagrożenia",
       "transit": "Komunikacja i utrudnienia",
       "vehicles": "Pojazdy na żywo",
-      "stops": "Przystanki"
+      "stops": "Przystanki",
+      "traffic": "Ruch drogowy"
     },
     "feed": {
       "title": "Teraz",
@@ -2351,7 +2358,8 @@
       "noPosition": "bez lokalizacji",
       "live": "na żywo",
       "transit": "Komunikacja publiczna",
-      "since": "od {time}"
+      "since": "od {time}",
+      "traffic": "Drogi"
     },
     "kind": {
       "police": "Policja",
@@ -2362,7 +2370,9 @@
       "transit": "Komunikacja publiczna",
       "disruption": "Utrudnienie w komunikacji",
       "vehicle": "Pojazd",
-      "station": "Przystanek"
+      "station": "Przystanek",
+      "roadSituation": "Komunikat drogowy",
+      "trafficCounter": "Licznik ruchu"
     },
     "dangerType": {
       "demo": "Demonstracja",
@@ -2474,7 +2484,9 @@
         "departures": "Odjazdy",
         "disruptions": "Utrudnienia",
         "timetable": "Rozkład",
-        "realtime": "Czas rzeczywisty"
+        "realtime": "Czas rzeczywisty",
+        "roadSituations": "Komunikaty drogowe",
+        "roadCounters": "Liczniki ruchu"
       },
       "items": "{count, plural, one {# wpis} few {# wpisy} many {# wpisów} other {# wpisu}}",
       "never": "brak danych",
@@ -2492,6 +2504,57 @@
       "scheduleOnly": "Godziny według rozkładu, bez opóźnień.",
       "showVehicle": "Pokaż na mapie",
       "moreLines": "+{count} więcej"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "Wypadek",
+        "congestion": "Korek",
+        "roadworks": "Roboty drogowe",
+        "closure": "Zamknięcie",
+        "obstruction": "Utrudnienie",
+        "weather": "Stan drogi",
+        "hazard": "Zagrożenie",
+        "other": "Komunikat drogowy"
+      },
+      "level": {
+        "free": "Płynnie",
+        "busy": "Gęsto",
+        "slow": "Wolno",
+        "jam": "Korek",
+        "none": "Brak ruchu",
+        "unknown": "Brak pomiaru"
+      },
+      "direction": {
+        "positive": "Kierunek 1",
+        "negative": "Kierunek 2",
+        "unknown": "Kierunek nieznany"
+      },
+      "directionLabel": "Kierunek jazdy",
+      "towards": "W kierunku {place}",
+      "bothDirections": "Oba kierunki",
+      "delay": "Strata czasu",
+      "delayValue": "+{min} min",
+      "length": "Długość",
+      "starts": "Początek",
+      "from": "od {time}",
+      "upcoming": "planowane",
+      "updated": "Aktualizacja",
+      "source": "Źródło",
+      "sourceValue": "ASTRA",
+      "measured": "Pomiar",
+      "station": "Punkt pomiarowy",
+      "flow": "{count, number} poj./h",
+      "lorries": "{pct} % ciężarówek",
+      "lanes": "{count, plural, one {# pas} few {# pasy} many {# pasów} other {# pasa}}",
+      "car": "Osobowe",
+      "lorry": "Ciężarowe",
+      "speedHistory": "Prędkość z ostatnich 30 minut",
+      "noKey": "Komunikaty i liczniki ruchu nie są jeszcze skonfigurowane.",
+      "noKeySituations": "Komunikaty drogowe nie są jeszcze skonfigurowane, tylko liczniki.",
+      "noKeyCounters": "Liczniki ruchu nie są jeszcze skonfigurowane, tylko komunikaty.",
+      "error": "Dane o ruchu są teraz częściowo niedostępne.",
+      "loadError": "Nie udało się wczytać danych o ruchu.",
+      "preparing": "Punkty pomiarowe są przygotowywane; za pierwszym razem trwa to kilka minut."
     }
   }
 }

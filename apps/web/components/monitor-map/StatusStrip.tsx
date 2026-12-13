@@ -15,6 +15,7 @@ type Props = {
   onPickSafety: (top: MapItem | null) => void;
   onPickEvents: (top: MapItem | null) => void;
   onPickTransit: () => void;
+  onPickTraffic: (top: MapItem | null) => void;
   onSearch: () => void;
   className?: string;
 };
@@ -31,6 +32,7 @@ export function StatusStrip({
   onPickSafety,
   onPickEvents,
   onPickTransit,
+  onPickTraffic,
   onSearch,
   className,
 }: Props) {
@@ -38,7 +40,7 @@ export function StatusStrip({
   const tm = useTranslations('monitorMap');
   const te = useTranslations('eventRadar');
   const s = panelStyle(dark);
-  const { safety, eventsToday, aviation, transit } = summary;
+  const { safety, eventsToday, aviation, transit, traffic } = summary;
 
   const transitProblems = [
     transit.delayed > 0 ? t('transitDelays', { count: transit.delayed }) : null,
@@ -49,6 +51,23 @@ export function StatusStrip({
     : transitProblems.length > 0
       ? transitProblems.join(' · ')
       : t('transitOk');
+
+  // Road: incidents first; without any, slow traffic at a counter, then roadworks.
+  const trafficValue = !traffic.available
+    ? t('trafficNoData')
+    : traffic.incidents > 0
+      ? t('trafficCount', { count: traffic.incidents })
+      : traffic.slow > 0
+        ? t('trafficSlow', { count: traffic.slow })
+        : t('trafficNone');
+  const trafficTop = traffic.top?.roadSituation;
+  const trafficDetail = traffic.top
+    ? `${tm(`traffic.kind.${trafficTop!.kind}`)} ${traffic.top.title}`
+    : traffic.slowTop
+      ? traffic.slowTop.title
+      : traffic.roadworks > 0
+        ? t('trafficRoadworks', { count: traffic.roadworks })
+        : undefined;
 
   const eventTop = eventsToday.top?.event;
   const eventValue = eventTop
@@ -120,6 +139,27 @@ export function StatusStrip({
           value={transitValue}
           detail={transit.disruptions > 0 ? t('transitDisruptions', { count: transit.disruptions }) : undefined}
         />
+        {traffic.configured && (
+          <Segment
+            dark={dark}
+            onClick={() => onPickTraffic(traffic.top ?? traffic.slowTop)}
+            label={t('traffic')}
+            icon={
+              trafficTop ? (
+                <KindIcon kind="roadSituation" traffic={trafficTop.kind} small />
+              ) : (
+                <KindIcon
+                  kind="trafficCounter"
+                  level={!traffic.available ? 'unknown' : traffic.slow > 0 ? 'slow' : 'free'}
+                  small
+                />
+              )
+            }
+            alert={traffic.alert}
+            value={trafficValue}
+            detail={trafficDetail}
+          />
+        )}
         <Segment
           dark={dark}
           label={t('aviation')}

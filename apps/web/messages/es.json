@@ -2314,7 +2314,13 @@
       "transitDelays": "{count, plural, one {# retraso} other {# retrasos}}",
       "transitCancelled": "{count, plural, one {# cancelación} other {# cancelaciones}}",
       "transitDisruptions": "{count, plural, one {# incidencia cerca de Berna} other {# incidencias cerca de Berna}}",
-      "transitNoData": "Sin datos de horarios"
+      "transitNoData": "Sin datos de horarios",
+      "traffic": "Carreteras",
+      "trafficCount": "{count, plural, one {# incidencia} other {# incidencias}}",
+      "trafficNone": "Sin incidencias",
+      "trafficNoData": "Sin datos de tráfico",
+      "trafficSlow": "{count, plural, one {Lento en # contador} other {Lento en # contadores}}",
+      "trafficRoadworks": "{count, plural, one {# obra} other {# obras}}"
     },
     "views": {
       "label": "Vista",
@@ -2340,7 +2346,8 @@
       "dangerOnly": "Solo peligros",
       "transit": "Transporte e incidencias",
       "vehicles": "Vehículos en directo",
-      "stops": "Paradas"
+      "stops": "Paradas",
+      "traffic": "Tráfico por carretera"
     },
     "feed": {
       "title": "Ahora",
@@ -2351,7 +2358,8 @@
       "noPosition": "sin ubicación",
       "live": "en directo",
       "transit": "Transporte público",
-      "since": "desde las {time}"
+      "since": "desde las {time}",
+      "traffic": "Carreteras"
     },
     "kind": {
       "police": "Policía",
@@ -2362,7 +2370,9 @@
       "transit": "Transporte público",
       "disruption": "Incidencia de transporte",
       "vehicle": "Vehículo",
-      "station": "Parada"
+      "station": "Parada",
+      "roadSituation": "Aviso de tráfico",
+      "trafficCounter": "Contador de tráfico"
     },
     "dangerType": {
       "demo": "Manifestación",
@@ -2474,7 +2484,9 @@
         "departures": "Salidas",
         "disruptions": "Incidencias",
         "timetable": "Horario",
-        "realtime": "Tiempo real"
+        "realtime": "Tiempo real",
+        "roadSituations": "Avisos de tráfico",
+        "roadCounters": "Contadores de tráfico"
       },
       "items": "{count, plural, one {# entrada} other {# entradas}}",
       "never": "aún sin datos",
@@ -2492,6 +2504,57 @@
       "scheduleOnly": "Horas según el horario, sin retrasos.",
       "showVehicle": "Mostrar en el mapa",
       "moreLines": "+{count} más"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "Accidente",
+        "congestion": "Atasco",
+        "roadworks": "Obras",
+        "closure": "Corte",
+        "obstruction": "Obstáculo",
+        "weather": "Estado de la vía",
+        "hazard": "Peligro",
+        "other": "Aviso de tráfico"
+      },
+      "level": {
+        "free": "Fluido",
+        "busy": "Denso",
+        "slow": "Lento",
+        "jam": "Atasco",
+        "none": "Sin tráfico",
+        "unknown": "Sin medición"
+      },
+      "direction": {
+        "positive": "Sentido 1",
+        "negative": "Sentido 2",
+        "unknown": "Sentido desconocido"
+      },
+      "directionLabel": "Sentido",
+      "towards": "Hacia {place}",
+      "bothDirections": "Ambos sentidos",
+      "delay": "Retraso",
+      "delayValue": "+{min} min",
+      "length": "Longitud",
+      "starts": "Empieza",
+      "from": "desde {time}",
+      "upcoming": "previsto",
+      "updated": "Actualizado",
+      "source": "Fuente",
+      "sourceValue": "ASTRA",
+      "measured": "Medido",
+      "station": "Punto de aforo",
+      "flow": "{count, number} veh./h",
+      "lorries": "{pct} % camiones",
+      "lanes": "{count, plural, one {# carril} other {# carriles}}",
+      "car": "Turismos",
+      "lorry": "Camiones",
+      "speedHistory": "Velocidad de los últimos 30 minutos",
+      "noKey": "Los avisos y contadores de tráfico aún no están configurados.",
+      "noKeySituations": "Los avisos de tráfico aún no están configurados, solo contadores.",
+      "noKeyCounters": "Los contadores de tráfico aún no están configurados, solo avisos.",
+      "error": "Los datos de tráfico no están disponibles del todo ahora mismo.",
+      "loadError": "No se pudieron cargar los datos de tráfico.",
+      "preparing": "Se están preparando los puntos de aforo; la primera vez tarda unos minutos."
     }
   }
 }

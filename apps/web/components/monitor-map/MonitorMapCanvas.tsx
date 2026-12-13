@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Feature, Point } from 'geojson';
+import type { Feature, LineString, Point } from 'geojson';
 import {
   headingAlongPath,
   travelHeading,
@@ -31,7 +31,10 @@ import {
   addMapIcons,
   ICON,
   KIND_COLORS,
+  TRAFFIC_KIND_COLORS,
+  TRAFFIC_LEVEL_COLORS,
   TRANSIT_STATUS_COLORS,
+  trafficIconId,
   stationCells,
   stationIconId,
   VEHICLE_LABEL_HALO,
@@ -124,6 +127,10 @@ type Props = {
   vehicleClockOffsetMs: number;
   /** Stations and stops: railway stations first, the others appear while zooming in. */
   stations: MonitorMapStation[];
+  /** Traffic messages: a line along the affected stretch and a sign at its head. */
+  roadSituations: MapItem[];
+  /** Motorway counters: their stretches coloured by speed, a dot at the station. */
+  trafficCounters: MapItem[];
   hotel: { name: string; latitude: number; longitude: number };
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -145,6 +152,10 @@ const SRC = {
   transit: 'mm-transit',
   vehicles: 'mm-vehicles',
   stations: 'mm-stations',
+  trafficFlow: 'mm-traffic-flow',
+  trafficLines: 'mm-traffic-lines',
+  trafficSigns: 'mm-traffic-signs',
+  trafficCounters: 'mm-traffic-counters',
 } as const;
 const LAYER = {
   ring: 'mm-hotel-ring',
@@ -160,12 +171,69 @@ const LAYER = {
   vehicleSelected: 'mm-vehicle-selected',
   vehicleModels: 'mm-vehicle-models',
   stationSelected: 'mm-station-selected',
+  trafficFlowSelected: 'mm-traffic-flow-selected',
+  trafficFlow: 'mm-traffic-flow',
+  trafficLineSelected: 'mm-traffic-line-selected',
+  trafficLineCasing: 'mm-traffic-line-casing',
+  trafficLines: 'mm-traffic-lines',
+  trafficLinesDashed: 'mm-traffic-lines-dashed',
+  trafficCounterSelected: 'mm-traffic-counter-selected',
+  trafficCounters: 'mm-traffic-counters',
+  trafficCounterLabels: 'mm-traffic-counter-labels',
+  trafficSignSelected: 'mm-traffic-sign-selected',
+  trafficSigns: 'mm-traffic-signs',
 } as const;
 
 /** One layer per tier of stations, each from its own zoom (a filter cannot depend on zoom). */
 const STATION_LAYERS = STATION_TIER_MIN_ZOOM.map((_, tier) => `mm-stations-${tier}`);
 
-const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicleModels, ...STATION_LAYERS];
+const CLICKABLE = [
+  LAYER.clusters,
+  LAYER.markers,
+  LAYER.aircraft,
+  LAYER.transit,
+  LAYER.trafficSigns,
+  LAYER.vehicleModels,
+  ...STATION_LAYERS,
+  LAYER.trafficCounters,
+  LAYER.trafficLines,
+  LAYER.trafficLinesDashed,
+  LAYER.trafficFlow,
+];
+
+/** Thin lines are hard to hit: a click that finds nothing tries again this many pixels around. */
+const LINE_HIT_PX = 7;
+const LINE_LAYERS = [LAYER.trafficLines, LAYER.trafficLinesDashed, LAYER.trafficFlow];
+
+/** Traffic keeps to the right: each direction is drawn beside the middle of the road. */
+const OFFSET_STOPS: Array<[number, number]> = [
+  [9, 0.8],
+  [12, 2],
+  [15, 3.5],
+  [17, 5],
+];
+const TRAFFIC_OFFSET = ['interpolate', ['linear'], ['zoom'], ...OFFSET_STOPS.flat()] as ExpressionSpecification;
+/** Messages for both directions stay in the middle (zoom must lead the expression, so the case sits inside). */
+const SITUATION_OFFSET = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ...OFFSET_STOPS.flatMap(([zoom, px]) => [zoom, ['case', ['get', 'both'], 0, px]]),
+] as ExpressionSpecification;
+const FLOW_WIDTH: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 9, 1.4, 12, 2.6, 15, 4.5, 17, 6.5];
+const SITUATION_WIDTH = (extra: number): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  9,
+  2.4 + extra,
+  12,
+  3.6 + extra,
+  15,
+  6 + extra,
+  17,
+  8.5 + extra,
+];
 
 function emptyCollection() {
   return { type: 'FeatureCollection' as const, features: [] };
@@ -179,6 +247,8 @@ export function MonitorMapCanvas({
   vehicles,
   vehicleClockOffsetMs,
   stations,
+  roadSituations,
+  trafficCounters,
   hotel,
   selectedId,
   onSelect,
@@ -246,6 +316,10 @@ export function MonitorMapCanvas({
       map.addSource(SRC.transit, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.vehicles, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.stations, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.trafficFlow, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.trafficLines, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.trafficSigns, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.trafficCounters, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.hotel, {
         type: 'geojson',
         data: {
@@ -261,6 +335,129 @@ export function MonitorMapCanvas({
         source: SRC.ring,
         minzoom: 11,
         paint: { 'line-color': ringColor, 'line-opacity': 0.28, 'line-width': 1, 'line-dasharray': [2, 3] },
+      });
+      // Road traffic lies at the bottom, on the roads themselves: first the measured flow …
+      const highlight = dark ? '#F1F5F9' : '#1E293B';
+      map.addLayer({
+        id: LAYER.trafficFlowSelected,
+        type: 'line',
+        source: SRC.trafficFlow,
+        filter: ['==', ['get', 'id'], ''],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': highlight,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 4.4, 12, 5.6, 15, 7.5, 17, 9.5],
+          'line-offset': TRAFFIC_OFFSET,
+        },
+      });
+      map.addLayer({
+        id: LAYER.trafficFlow,
+        type: 'line',
+        source: SRC.trafficFlow,
+        minzoom: 9,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': FLOW_WIDTH,
+          'line-offset': TRAFFIC_OFFSET,
+          'line-opacity': ['case', ['get', 'measured'], 0.9, 0.45],
+        },
+      });
+      // … then the messages on top, with a thin edge in the colour of the map so they stand out.
+      const situationOffset = SITUATION_OFFSET;
+      map.addLayer({
+        id: LAYER.trafficLineSelected,
+        type: 'line',
+        source: SRC.trafficLines,
+        filter: ['==', ['get', 'id'], ''],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': highlight, 'line-width': SITUATION_WIDTH(5), 'line-offset': situationOffset },
+      });
+      map.addLayer({
+        id: LAYER.trafficLineCasing,
+        type: 'line',
+        source: SRC.trafficLines,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': MAP_BACKGROUND[tone],
+          'line-width': SITUATION_WIDTH(2.5),
+          'line-offset': situationOffset,
+          'line-opacity': ['case', ['get', 'upcoming'], 0.4, 0.9],
+        },
+      });
+      map.addLayer({
+        id: LAYER.trafficLines,
+        type: 'line',
+        source: SRC.trafficLines,
+        filter: ['!', ['get', 'dashed']],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': SITUATION_WIDTH(0),
+          'line-offset': situationOffset,
+          'line-opacity': ['case', ['get', 'upcoming'], 0.5, 1],
+        },
+      });
+      // Roadworks dashed, like the barrier boards along them.
+      map.addLayer({
+        id: LAYER.trafficLinesDashed,
+        type: 'line',
+        source: SRC.trafficLines,
+        filter: ['get', 'dashed'],
+        layout: { 'line-join': 'round' },
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': SITUATION_WIDTH(0),
+          'line-offset': situationOffset,
+          'line-dasharray': [1.4, 1],
+          'line-opacity': ['case', ['get', 'upcoming'], 0.5, 1],
+        },
+      });
+      // Counting stations: a dot in the colour of the slowest direction, its speed beside it.
+      map.addLayer({
+        id: LAYER.trafficCounterSelected,
+        type: 'circle',
+        source: SRC.trafficCounters,
+        minzoom: 11,
+        filter: ['==', ['get', 'id'], ''],
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 8, 14, 10, 17, 12],
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': highlight,
+          'circle-stroke-width': 2,
+        },
+      });
+      map.addLayer({
+        id: LAYER.trafficCounters,
+        type: 'circle',
+        source: SRC.trafficCounters,
+        minzoom: 11,
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3.5, 14, 5, 17, 6.5],
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': MAP_BACKGROUND[tone],
+          'circle-stroke-width': 1.5,
+        },
+      });
+      map.addLayer({
+        id: LAYER.trafficCounterLabels,
+        type: 'symbol',
+        source: SRC.trafficCounters,
+        minzoom: 12.5,
+        layout: {
+          'text-field': ['get', 'label'],
+          'text-font': MAP_FONT_BOLD,
+          'text-size': ['interpolate', ['linear'], ['zoom'], 12.5, 10, 17, 12],
+          'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
+          'text-radial-offset': 0.8,
+          'text-optional': true,
+          'text-padding': 2,
+        },
+        paint: {
+          'text-color': dark ? '#CBD5E1' : '#334155',
+          'text-halo-color': MAP_BACKGROUND[tone],
+          'text-halo-width': 1.4,
+        },
       });
       // Stations under everything else: a sign with one square per kind of transport, larger the
       // more departs there. Railway stations come first and are never smaller than average.
@@ -409,6 +606,44 @@ export function MonitorMapCanvas({
             VEHICLE_LABEL_HALO.bus,
           ],
           'text-halo-width': 1.6,
+        },
+      });
+      // Signs of the traffic messages: over vehicles and stations, under reports and events.
+      const signSize: ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        9,
+        ['*', 0.6, ['get', 'scale']],
+        12,
+        ['*', 0.76, ['get', 'scale']],
+        15,
+        ['*', 0.9, ['get', 'scale']],
+      ];
+      map.addLayer({
+        id: LAYER.trafficSigns,
+        type: 'symbol',
+        source: SRC.trafficSigns,
+        layout: {
+          'icon-image': ['get', 'icon'],
+          'icon-size': signSize,
+          'icon-allow-overlap': true,
+          'icon-pitch-alignment': 'viewport',
+          'symbol-sort-key': ['get', 'rank'],
+        },
+        paint: { 'icon-opacity': ['case', ['get', 'upcoming'], 0.6, 1] },
+      });
+      map.addLayer({
+        id: LAYER.trafficSignSelected,
+        type: 'symbol',
+        source: SRC.trafficSigns,
+        filter: ['==', ['get', 'id'], ''],
+        layout: {
+          'icon-image': ['get', 'iconSelected'],
+          'icon-size': signSize,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'icon-pitch-alignment': 'viewport',
         },
       });
       map.addLayer({
@@ -562,8 +797,17 @@ export function MonitorMapCanvas({
         },
       });
 
+      const hitAt = (point: { x: number; y: number }) =>
+        (map.queryRenderedFeatures([point.x, point.y], { layers: CLICKABLE })[0] ??
+          map.queryRenderedFeatures(
+            [
+              [point.x - LINE_HIT_PX, point.y - LINE_HIT_PX],
+              [point.x + LINE_HIT_PX, point.y + LINE_HIT_PX],
+            ],
+            { layers: LINE_LAYERS },
+          )[0]) as MapGeoJSONFeature | undefined;
       map.on('click', (e) => {
-        const hit = map.queryRenderedFeatures(e.point, { layers: CLICKABLE })[0] as MapGeoJSONFeature | undefined;
+        const hit = hitAt(e.point);
         if (!hit) {
           onSelectRef.current(null);
           return;
@@ -580,7 +824,7 @@ export function MonitorMapCanvas({
         onSelectRef.current(String(hit.properties?.id));
       });
       map.on('mousemove', (e) => {
-        const over = map.queryRenderedFeatures(e.point, { layers: CLICKABLE }).length > 0;
+        const over = hitAt(e.point) != null;
         map.getCanvas().style.cursor = over ? 'pointer' : '';
       });
 
@@ -641,7 +885,89 @@ export function MonitorMapCanvas({
     map.setFilter(LAYER.selected, ['all', ['!', ['has', 'point_count']], ['==', ['get', 'id'], selectedId ?? '']]);
     map.setFilter(LAYER.vehicleSelected, ['==', ['get', 'id'], selectedId ?? '']);
     map.setFilter(LAYER.stationSelected, ['==', ['get', 'id'], selectedId ?? '']);
+    map.setFilter(LAYER.trafficLineSelected, ['==', ['get', 'id'], selectedId ?? '']);
+    map.setFilter(LAYER.trafficSignSelected, ['==', ['get', 'id'], selectedId ?? '']);
+    map.setFilter(LAYER.trafficCounterSelected, ['==', ['get', 'id'], selectedId ?? '']);
+    map.setFilter(LAYER.trafficFlowSelected, ['==', ['get', 'id'], selectedId ?? '']);
   }, [ready, selectedId]);
+
+  // Traffic messages: the stretch as a line, the sign at its head (where a queue ends).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const lines: Feature<LineString>[] = [];
+    const signs: Feature<Point>[] = [];
+    for (const item of roadSituations) {
+      const r = item.roadSituation;
+      if (!r) continue;
+      if (r.path.length >= 2) {
+        lines.push({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: r.path },
+          properties: {
+            id: item.id,
+            color: TRAFFIC_KIND_COLORS[r.kind],
+            both: r.bothDirections,
+            upcoming: r.upcoming,
+            dashed: r.kind === 'roadworks',
+          },
+        });
+      }
+      signs.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [r.longitude, r.latitude] },
+        properties: {
+          id: item.id,
+          icon: trafficIconId(r.kind),
+          iconSelected: trafficIconId(r.kind, true),
+          rank: item.rank,
+          scale: item.rank >= 3 ? 1.08 : r.upcoming ? 0.86 : 1,
+          upcoming: r.upcoming,
+        },
+      });
+    }
+    (map.getSource(SRC.trafficLines) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: lines });
+    (map.getSource(SRC.trafficSigns) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: signs });
+  }, [ready, roadSituations]);
+
+  // Counters: each direction's stretch in the colour of its speed, a dot with the speeds at the station.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const flow: Feature<LineString>[] = [];
+    const dots: Feature<Point>[] = [];
+    for (const item of trafficCounters) {
+      const c = item.trafficCounter;
+      if (!c) continue;
+      for (const d of c.directions) {
+        if (d.path.length < 2) continue;
+        flow.push({
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: d.path },
+          properties: {
+            id: item.id,
+            color: TRAFFIC_LEVEL_COLORS[d.level],
+            measured: d.level !== 'unknown' && d.level !== 'none',
+          },
+        });
+      }
+      const speeds = c.directions
+        .map((d) => d.speedKmh)
+        .filter((v): v is number => v != null)
+        .map((v) => String(Math.round(v)));
+      dots.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [c.longitude, c.latitude] },
+        properties: {
+          id: item.id,
+          color: TRAFFIC_LEVEL_COLORS[c.level],
+          label: speeds.length > 0 ? `${speeds.join(' | ')} km/h` : '',
+        },
+      });
+    }
+    (map.getSource(SRC.trafficFlow) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: flow });
+    (map.getSource(SRC.trafficCounters) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: dots });
+  }, [ready, trafficCounters]);
 
   useEffect(() => {
     const map = mapRef.current;

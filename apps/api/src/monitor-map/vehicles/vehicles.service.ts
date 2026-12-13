@@ -1,7 +1,6 @@
 import { Injectable, Logger, NotFoundException, type OnModuleInit } from '@nestjs/common';
 import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
-import { Worker } from 'node:worker_threads';
 import type {
   MonitorMapStationBoard,
   MonitorMapStations,
@@ -17,6 +16,8 @@ import { downloadGtfs, findCurrentGtfs } from './gtfs-source';
 import { RegionIndex, computeVehicles, zurichDateKey } from './positions';
 import type { ShapesFile } from './route-shapes';
 import { buildStations, stationBoard, type StationEntry } from './stations';
+import { runBuildWorker } from './run-build-worker';
+import { monitorMapDataDir } from '../data-dir';
 
 /** GTFS-RT allows 2 requests a minute; once a minute leaves room for the key test. */
 const REALTIME_TTL_MS = 60_000;
@@ -44,9 +45,7 @@ type Realtime = {
   feedTime: number | null;
 };
 
-function dataDir(): string {
-  return process.env.MONITOR_MAP_DATA_DIR || path.join(process.cwd(), 'var', 'monitor-map');
-}
+const dataDir = monitorMapDataDir;
 
 function dayIso(ms: number): string {
   const k = zurichDateKey(ms);
@@ -210,33 +209,7 @@ export class VehiclesService implements OnModuleInit {
   }
 
   private runWorker(label: string, workerData: Record<string, unknown>): Promise<void> {
-    const isTs = __filename.endsWith('.ts');
-    const workerFile = path.join(__dirname, `gtfs-build-worker.${isTs ? 'ts' : 'js'}`);
-    return new Promise((resolve, reject) => {
-      const worker = new Worker(workerFile, {
-        workerData,
-        execArgv: isTs ? ['--require', 'ts-node/register/transpile-only'] : undefined,
-        resourceLimits: { maxOldGenerationSizeMb: 1024 },
-      });
-      let settled = false;
-      worker.on('message', (m: { type: string; message?: string }) => {
-        if (m.type === 'log') this.log.log(`${label}: ${m.message}`);
-        else if (m.type === 'done') {
-          settled = true;
-          resolve();
-        } else if (m.type === 'error') {
-          settled = true;
-          reject(new Error(m.message));
-        }
-      });
-      worker.on('error', (e) => {
-        if (!settled) reject(e);
-        settled = true;
-      });
-      worker.on('exit', (code) => {
-        if (!settled) reject(new Error(`${label}: Aufbau abgebrochen (Code ${code}).`));
-      });
-    });
+    return runBuildWorker(label, workerData, this.log);
   }
 
   // ------------------------------------------------------------ real time
