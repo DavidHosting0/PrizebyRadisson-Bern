@@ -9,10 +9,11 @@ import type {
 } from '@housekeeping/shared';
 import { SettingsService } from '../../settings/settings.service';
 import { OUTBOUND_USER_AGENT } from '../../data-keys/opensky-auth.service';
-import { REGION_BBOX, type Bbox, type RegionTimetable } from './gtfs-region';
+import { DISPLAY_BBOX, type RegionTimetable } from './gtfs-region';
 import { decodeTripUpdates, fetchGtfsRt, GtfsRtHttpError, type RtTrip } from './gtfs-rt';
 import { downloadGtfs, findCurrentGtfs } from './gtfs-source';
 import { RegionIndex, computeVehicles, zurichDateKey } from './positions';
+import type { ShapesFile } from './route-shapes';
 
 /** GTFS-RT allows 2 requests a minute; once a minute leaves room for the key test. */
 const REALTIME_TTL_MS = 60_000;
@@ -27,14 +28,9 @@ const FIRST_REALTIME_WAIT_MS = 8_000;
 const ACTIVE_WINDOW_MS = 7 * 24 * 3_600_000;
 const FAILED_BUILD_RETRY_MS = 30 * 60_000;
 const PATH_HORIZON_MS = 75_000;
-
-/** Slightly larger than the timetable area so trains leaving Bern are shown a bit longer. */
-const DISPLAY_BBOX: Bbox = {
-  minLat: REGION_BBOX.minLat - 0.02,
-  maxLat: REGION_BBOX.maxLat + 0.02,
-  minLon: REGION_BBOX.minLon - 0.03,
-  maxLon: REGION_BBOX.maxLon + 0.03,
-};
+/** Streets and tracks change slowly: fetch them from OpenStreetMap again after a month. */
+const NETWORK_MAX_AGE_MS = 30 * 24 * 3_600_000;
+const FAILED_SHAPES_RETRY_MS = 6 * 3_600_000;
 
 type Realtime = {
   at: number;
@@ -69,11 +65,22 @@ export class VehiclesService implements OnModuleInit {
   private lastRequestedAt = 0;
   private realtime: Realtime | null = null;
   private realtimeInflight: Promise<Realtime> | null = null;
+  private shapesBuilding: Promise<void> | null = null;
+  private shapesNetworkAt: number | null = null;
+  private lastShapesFailedAt = 0;
 
   constructor(private readonly settings: SettingsService) {}
 
   private get regionFile() {
     return path.join(dataDir(), 'gtfs-region.json');
+  }
+
+  private get shapesFile() {
+    return path.join(dataDir(), 'route-shapes.json');
+  }
+
+  private get networkFile() {
+    return path.join(dataDir(), 'osm-network.json');
   }
 
   async onModuleInit() {
@@ -90,11 +97,58 @@ export class VehiclesService implements OnModuleInit {
     }
     const region = JSON.parse(text) as RegionTimetable;
     if (region.version !== 1) return false;
-    this.index = new RegionIndex(region);
+    const index = new RegionIndex(region);
+    await this.loadShapes(index);
+    this.index = index;
     this.timetableStatus = 'ok';
     this.timetableError = null;
     this.log.log(`Fahrplan ${region.source.feedVersion ?? region.source.fileName} geladen (${region.trips.length} Fahrten).`);
+    this.ensureShapes();
     return true;
+  }
+
+  private async loadShapes(index: RegionIndex): Promise<void> {
+    try {
+      const file = JSON.parse(await fs.readFile(this.shapesFile, 'utf8')) as ShapesFile;
+      if (file.version !== 1) return;
+      index.setShapes(file.shapes);
+      this.shapesNetworkAt = file.networkFetchedAt ? Date.parse(file.networkFetchedAt) : null;
+    } catch {
+      // No routes yet: vehicles move in straight lines until they are computed.
+    }
+  }
+
+  /**
+   * Routes on streets and tracks for every pair of stops, computed in a worker after a new
+   * timetable (only the new pairs) and with fresh OpenStreetMap data once a month.
+   */
+  private ensureShapes(): void {
+    const index = this.index;
+    if (!index || this.shapesBuilding || Date.now() - this.lastShapesFailedAt < FAILED_SHAPES_RETRY_MS) return;
+    const stale = this.shapesNetworkAt == null || Date.now() - this.shapesNetworkAt > NETWORK_MAX_AGE_MS;
+    const missing = index.missingShapes();
+    if (!stale && missing === 0) return;
+    const started = Date.now();
+    this.shapesBuilding = this.runWorker('Strecken', {
+      task: 'shapes',
+      regionFile: this.regionFile,
+      shapesFile: this.shapesFile,
+      networkFile: this.networkFile,
+      networkMaxAgeMs: NETWORK_MAX_AGE_MS,
+      userAgent: OUTBOUND_USER_AGENT,
+    })
+      .then(async () => {
+        // The timetable may have changed meanwhile: give the routes to the current one.
+        if (this.index) await this.loadShapes(this.index);
+        this.log.log(`Strecken berechnet in ${Math.round((Date.now() - started) / 1000)} s.`);
+      })
+      .catch((e) => {
+        this.lastShapesFailedAt = Date.now();
+        this.log.warn(`Strecken: ${(e as Error).message}`);
+      })
+      .finally(() => {
+        this.shapesBuilding = null;
+      });
   }
 
   /** Cron: look for a newer timetable, but only while the map is in use. */
@@ -117,14 +171,23 @@ export class VehiclesService implements OnModuleInit {
       if (!this.index) await this.loadStored().catch(() => false);
       const resource = await findCurrentGtfs(dayIso(Date.now()), ua);
       const current = this.index?.region.source;
-      if (current?.resourceId === resource.resourceId && this.index?.covers(zurichDateKey(Date.now()))) return;
+      if (current?.resourceId === resource.resourceId && this.index?.covers(zurichDateKey(Date.now()))) {
+        this.ensureShapes();
+        return;
+      }
       await fs.mkdir(dir, { recursive: true });
       const zipFile = path.join(dir, 'gtfs-download.zip');
       this.log.log(`Lade Fahrplan ${resource.fileName} (${resource.size ? Math.round(resource.size / 1e6) : '?'} MB) …`);
       const started = Date.now();
       try {
         await downloadGtfs(resource, zipFile, ua);
-        await this.buildInWorker(zipFile, resource.resourceId, resource.fileName);
+        await this.runWorker('Fahrplan', {
+          task: 'region',
+          zipFile,
+          outFile: this.regionFile,
+          resourceId: resource.resourceId,
+          fileName: resource.fileName,
+        });
       } finally {
         await fs.rm(zipFile, { force: true }).catch(() => undefined);
       }
@@ -141,18 +204,18 @@ export class VehiclesService implements OnModuleInit {
     }
   }
 
-  private buildInWorker(zipFile: string, resourceId: string, fileName: string): Promise<void> {
+  private runWorker(label: string, workerData: Record<string, unknown>): Promise<void> {
     const isTs = __filename.endsWith('.ts');
     const workerFile = path.join(__dirname, `gtfs-build-worker.${isTs ? 'ts' : 'js'}`);
     return new Promise((resolve, reject) => {
       const worker = new Worker(workerFile, {
-        workerData: { zipFile, outFile: this.regionFile, resourceId, fileName },
+        workerData,
         execArgv: isTs ? ['--require', 'ts-node/register/transpile-only'] : undefined,
         resourceLimits: { maxOldGenerationSizeMb: 1024 },
       });
       let settled = false;
       worker.on('message', (m: { type: string; message?: string }) => {
-        if (m.type === 'log') this.log.log(`Fahrplan: ${m.message}`);
+        if (m.type === 'log') this.log.log(`${label}: ${m.message}`);
         else if (m.type === 'done') {
           settled = true;
           resolve();
@@ -166,7 +229,7 @@ export class VehiclesService implements OnModuleInit {
         settled = true;
       });
       worker.on('exit', (code) => {
-        if (!settled) reject(new Error(`Fahrplan-Aufbau abgebrochen (Code ${code}).`));
+        if (!settled) reject(new Error(`${label}: Aufbau abgebrochen (Code ${code}).`));
       });
     });
   }

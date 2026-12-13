@@ -9,7 +9,19 @@ import { parseCsvLine, readCsv } from './csv';
 import { buildRegionTimetable, gtfsSeconds, modeOfRouteType, type RegionTimetable } from './gtfs-region';
 import { decodeTripUpdates, type RtTrip } from './gtfs-rt';
 import { coversDay, newestResource } from './gtfs-source';
-import { RegionIndex, computeVehicles, displayLine, serviceDayStartMs, stopDelays, zurichDateKey } from './positions';
+import { classifyWay, parseOverpass, type OsmNetwork } from './osm-network';
+import {
+  RegionIndex,
+  computeVehicles,
+  displayLine,
+  easeDistance,
+  easeTime,
+  serviceDayStartMs,
+  spreadSameMinute,
+  stopDelays,
+  zurichDateKey,
+} from './positions';
+import { buildShapes, decodeShape, encodeShape, simplify } from './route-shapes';
 
 // ---------------------------------------------------------------- helpers
 
@@ -349,4 +361,109 @@ test('heading: direction of the current stretch, the next one while waiting at a
   assert.equal(Math.round(headingAlongPath(waitThenEast, 10_000)!), 90, 'faces the next stretch while waiting');
   assert.equal(Math.round(headingAlongPath(waitThenEast, 200_000)!), 90, 'after the end: last stretch');
   assert.equal(headingAlongPath([[7.45, 46.95, 0]], 0), null);
+});
+
+// --------------------------------------------------------------- routes on streets and tracks
+
+/** A tiny network: an L-shaped tram track from Zytglogge to Viktoriaplatz and on to Wankdorf, a railway leaving west. */
+function miniNetwork(): OsmNetwork {
+  const way = (railway: string, coords: Array<[number, number]>, tags: Record<string, string> = {}) => ({
+    type: 'way',
+    nodes: coords.map(([lat, lon]) => Math.round(lat * 1e5) * 1e6 + Math.round(lon * 1e5)),
+    geometry: coords.map(([lat, lon]) => ({ lat, lon })),
+    tags: { railway, ...tags },
+  });
+  return parseOverpass(
+    {
+      elements: [
+        way('tram', [
+          [46.948, 7.4471],
+          [46.948, 7.451],
+          [46.955, 7.4511],
+        ]),
+        way('tram', [
+          [46.955, 7.4511],
+          [46.966, 7.465],
+        ]),
+        way('rail', [
+          [46.948, 7.4473],
+          [46.948, 7.4404],
+        ]),
+      ],
+    },
+    { minLat: 46.94, maxLat: 46.97, minLon: 7.44, maxLon: 7.47 },
+  );
+}
+
+test('OpenStreetMap ways: networks, one-way rules and costs', () => {
+  assert.deepEqual(classifyWay({ railway: 'light_rail' })?.kinds, ['tram', 'rail']);
+  assert.equal(classifyWay({ highway: 'primary', junction: 'roundabout' })?.oneway, 1);
+  assert.equal(classifyWay({ highway: 'primary', oneway: 'yes', 'oneway:bus': 'no' })?.oneway, 0, 'contraflow bus lane');
+  assert.equal(classifyWay({ highway: 'residential', oneway: '-1' })?.oneway, -1);
+  assert.ok(classifyWay({ highway: 'residential' })!.cost > classifyWay({ highway: 'secondary' })!.cost);
+  assert.ok(classifyWay({ highway: 'pedestrian', access: 'no', bus: 'designated' })!.cost < 1, 'bus-only street');
+  assert.equal(classifyWay({ highway: 'primary', access: 'no' })?.cost, 4);
+  assert.equal(classifyWay({ waterway: 'river' }), null);
+});
+
+test('shapes: simplify keeps corners, encoding round-trips to about a metre', () => {
+  const line: Array<[number, number]> = [
+    [7.447, 46.948],
+    [7.449, 46.948],
+    [7.451, 46.948],
+    [7.451, 46.955],
+  ];
+  assert.deepEqual(simplify(line, 2), [line[0], line[2], line[3]]);
+  const back = decodeShape(encodeShape(line));
+  assert.ok(Math.abs(back.lat[3] - 46.955) < 1e-5 && Math.abs(back.lon[3] - 7.451) < 1e-5);
+  assert.ok(Math.abs(back.length - 1082) < 10, `length ${back.length}`);
+});
+
+test('routes: the tram follows its track round the corner, the train leaves the area on its line', async () => {
+  const region = await miniRegion();
+  const { shapes, routed } = buildShapes(region, miniNetwork(), {});
+  assert.ok(routed >= 3, `routed ${routed}`);
+  assert.ok(shapes['tram|A|B'].length > 4, 'tram Zytglogge → Viktoriaplatz on the track');
+  assert.equal(shapes['tram|F|Z'], undefined, 'trips entirely outside Bern are not in the timetable');
+  const ic = decodeShape(shapes['train|F|A']);
+  assert.ok(
+    Array.from(ic.lon).some((lon, i) => Math.abs(lon - 7.4404) < 1e-4 && Math.abs(ic.lat[i] - 46.948) < 1e-4),
+    'reaches Bern on the railway from the west',
+  );
+
+  const index = new RegionIndex(region);
+  index.setShapes(shapes);
+  assert.equal(index.missingShapes(), 0);
+  const tram = computeVehicles(index, at('08:02'), null, { horizonMs: 60_000, displayBbox: WIDE }).find((v) => v.line === '9')!;
+  // Half the time = half of the 1082 m: past the corner, on the northbound part of the track.
+  const [lon, lat] = tram.path[0];
+  assert.ok(Math.abs(lon - 7.451) < 2e-4, `on the track, not the straight line (lon ${lon})`);
+  assert.ok(lat > 46.9495 && lat < 46.951, `lat ${lat}`);
+});
+
+test('movement: gentle start and stop, same-minute stops spread by distance', () => {
+  assert.equal(easeDistance(0.5), 0.5);
+  assert.ok(easeDistance(0.1) < 0.1 && easeDistance(0.9) > 0.9);
+  for (const share of [0, 0.03, 0.2, 0.5, 0.8, 0.97, 1]) assert.ok(Math.abs(easeDistance(easeTime(share)) - share) < 1e-9);
+  const arr = [0, 0, 60_000];
+  const dep = [0, 0, 60_000];
+  spreadSameMinute(arr, dep, [100, 300]);
+  assert.deepEqual(arr, [0, 15_000, 60_000]);
+  assert.deepEqual(dep, [0, 15_000, 60_000]);
+});
+
+test('travel heading: measured along the way, none while standing, turns the short way round', async () => {
+  const { travelHeading, turnTowards } = await import('@housekeeping/shared');
+  const corner: Array<[number, number, number]> = [
+    [7.45, 46.95, 0],
+    [7.46, 46.95, 60_000],
+    [7.46, 46.96, 120_000],
+  ];
+  assert.equal(Math.round(travelHeading(corner, 30_000)!), 90, 'east on the first part');
+  assert.equal(Math.round(travelHeading(corner, 90_000)!), 0, 'north after the corner');
+  const atCorner = travelHeading(corner, 60_000)!;
+  assert.ok(atCorner > 20 && atCorner < 70, `half-way round the corner (${atCorner})`);
+  assert.equal(travelHeading([[7.45, 46.95, 0], [7.45, 46.95, 60_000]], 30_000), null, 'standing');
+  assert.equal(Math.round(turnTowards(350, 10, 0.5)), 0, 'through north, not the long way');
+  assert.equal(Math.round(turnTowards(90, 270, 1)), 270);
 });

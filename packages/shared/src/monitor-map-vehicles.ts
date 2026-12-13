@@ -69,9 +69,33 @@ function bearing(a: VehiclePathPoint, b: VehiclePathPoint): number {
   return ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360;
 }
 
+/** How far before and after the moment the direction of travel is measured (smooths corners). */
+const HEADING_SPAN_MS = 1_500;
+const HEADING_MIN_METRES = 2;
+
 /**
- * Direction of travel in degrees clockwise from north. While a vehicle waits at a stop it faces
- * the next stretch; null when the path never moves.
+ * Direction of travel right now, in degrees clockwise from north: from where the vehicle was a
+ * moment ago to where it will be a moment later, so it turns smoothly through corners. Null while
+ * it stands (it then keeps the direction it arrived in).
+ */
+export function travelHeading(path: VehiclePathPoint[], at: number): number | null {
+  const [lon0, lat0] = positionAlongPath(path, at - HEADING_SPAN_MS);
+  const [lon1, lat1] = positionAlongPath(path, at + HEADING_SPAN_MS);
+  const dx = (lon1 - lon0) * Math.cos((((lat0 + lat1) / 2) * Math.PI) / 180) * 111_320;
+  const dy = (lat1 - lat0) * 110_574;
+  if (Math.hypot(dx, dy) < HEADING_MIN_METRES) return null;
+  return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+}
+
+/** Turns a shown direction part of the way towards a new one, the short way round. */
+export function turnTowards(from: number, to: number, share: number): number {
+  const diff = ((to - from + 540) % 360) - 180;
+  return (from + diff * share + 360) % 360;
+}
+
+/**
+ * Direction of the stretch a vehicle is on, in degrees clockwise from north. While it waits at a
+ * stop it faces the next stretch; null when the path never moves.
  */
 export function headingAlongPath(path: VehiclePathPoint[], at: number): number | null {
   if (path.length < 2) return null;

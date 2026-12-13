@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Feature, Point } from 'geojson';
 import {
   headingAlongPath,
+  travelHeading,
+  turnTowards,
   positionAlongPath,
   TRANSIT_DELAY_MINUTES,
   TRANSIT_MAJOR_DELAY_MINUTES,
@@ -26,7 +28,6 @@ import {
   KIND_COLORS,
   TRANSIT_STATUS_COLORS,
   VEHICLE_LABEL_HALO,
-  VEHICLE_MODE_COLORS,
   vehicleIconId,
   type VehicleDelayState,
   type VehicleShape,
@@ -40,8 +41,8 @@ const VEHICLE_FRAME_MS = 120;
 const VEHICLE_FRAME_REDUCED_MS = 5_000;
 /** A vehicle whose path ended this long ago is no longer trusted (refresh failed). */
 const VEHICLE_STALE_MS = 90_000;
-/** From this zoom the vehicles are drawn as shapes turned in their direction, below it as dots. */
-const VEHICLE_MODEL_ZOOM = 14;
+/** Each frame the shown direction turns this far towards the direction of travel. */
+const VEHICLE_TURN_SHARE = 0.45;
 
 /** The transit badge sits up and to the right of the hotel pin (pixels), so the two never cover each other. */
 const HUB_OFFSET: [number, number] = [25, -17];
@@ -96,11 +97,10 @@ const LAYER = {
   transitSelected: 'mm-transit-selected',
   transit: 'mm-transit',
   vehicleSelected: 'mm-vehicle-selected',
-  vehicles: 'mm-vehicles',
   vehicleModels: 'mm-vehicle-models',
 } as const;
 
-const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicles, LAYER.vehicleModels];
+const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicleModels];
 
 function emptyCollection() {
   return { type: 'FeatureCollection' as const, features: [] };
@@ -187,12 +187,6 @@ export function MonitorMapCanvas({
         paint: { 'line-color': ringColor, 'line-opacity': 0.28, 'line-width': 1, 'line-dasharray': [2, 3] },
       });
       // Vehicles lie under the pins: reports and events stay readable in the ÖV view.
-      // Zoom must be the outermost expression, so the selection ring gets its own (larger) stops.
-      const vehicleRadius = (extra: number) =>
-        ['interpolate', ['linear'], ['zoom'], VEHICLES_MIN_ZOOM, 2.8 + extra, 13, 3.9 + extra, 15, 5.4 + extra * 2, 17, 7.5 + extra * 3] as [
-          'interpolate',
-          ...unknown[],
-        ];
       map.addLayer({
         id: LAYER.vehicleSelected,
         type: 'circle',
@@ -200,60 +194,50 @@ export function MonitorMapCanvas({
         minzoom: VEHICLES_MIN_ZOOM,
         filter: ['==', ['get', 'id'], ''],
         paint: {
-          'circle-radius': vehicleRadius(5) as never,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], VEHICLES_MIN_ZOOM, 10, 13, 12, 15, 19, 17, 30, 18, 40],
           'circle-color': 'rgba(0,0,0,0)',
           'circle-stroke-color': dark ? '#F1F5F9' : '#1E293B',
           'circle-stroke-width': 2,
         },
       });
-      map.addLayer({
-        id: LAYER.vehicles,
-        type: 'circle',
-        source: SRC.vehicles,
-        minzoom: VEHICLES_MIN_ZOOM,
-        maxzoom: VEHICLE_MODEL_ZOOM,
-        paint: {
-          'circle-radius': vehicleRadius(0) as never,
-          'circle-color': [
-            'match',
-            ['get', 'mode'],
-            'train',
-            VEHICLE_MODE_COLORS.train,
-            'tram',
-            VEHICLE_MODE_COLORS.tram,
-            VEHICLE_MODE_COLORS.bus,
-          ],
-          'circle-stroke-color': [
-            'step',
-            ['get', 'delay'],
-            MAP_BACKGROUND[tone],
-            TRANSIT_DELAY_MINUTES,
-            TRANSIT_STATUS_COLORS.delays,
-            TRANSIT_MAJOR_DELAY_MINUTES,
-            TRANSIT_STATUS_COLORS.disrupted,
-          ],
-          'circle-stroke-width': ['step', ['get', 'delay'], 1.2, TRANSIT_DELAY_MINUTES, 2.2],
-        },
-      });
-      // Closer in: the vehicle shape, turned in the direction of travel, with its line number on top.
+      // Every vehicle as its outline, turned in the direction of travel, with its line number on top
+      // once there is room for it. Exaggerated in size: true to scale a tram is two pixels long here.
       map.addLayer({
         id: LAYER.vehicleModels,
         type: 'symbol',
         source: SRC.vehicles,
-        minzoom: VEHICLE_MODEL_ZOOM,
+        minzoom: VEHICLES_MIN_ZOOM,
         layout: {
           'icon-image': ['get', 'icon'],
           'icon-rotate': ['get', 'bearing'],
           'icon-rotation-alignment': 'map',
           'icon-pitch-alignment': 'map',
-          'icon-size': ['interpolate', ['linear'], ['zoom'], VEHICLE_MODEL_ZOOM, 0.62, 15, 0.78, 16, 0.98, 17, 1.25, 18, 1.6],
+          'icon-size': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            VEHICLES_MIN_ZOOM,
+            0.36,
+            13,
+            0.46,
+            14,
+            0.6,
+            15,
+            0.76,
+            16,
+            0.96,
+            17,
+            1.22,
+            18,
+            1.56,
+          ],
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
           // Trains below trams and buses, the selected vehicle on top.
           'symbol-sort-key': ['get', 'sort'],
-          'text-field': ['get', 'line'],
+          'text-field': ['step', ['zoom'], '', 13.5, ['get', 'line']],
           'text-font': MAP_FONT_BOLD,
-          'text-size': ['interpolate', ['linear'], ['zoom'], VEHICLE_MODEL_ZOOM, 9, 17, 11.5],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 13.5, 8.5, 17, 11.5],
           'text-rotation-alignment': 'viewport',
           'text-optional': true,
           'text-padding': 0,
@@ -506,7 +490,7 @@ export function MonitorMapCanvas({
   // Vehicles glide along the paths from the server, by server time.
   const vehiclesRef = useRef({ vehicles, offset: vehicleClockOffsetMs, selectedId });
   vehiclesRef.current = { vehicles, offset: vehicleClockOffsetMs, selectedId };
-  /** Last known direction per vehicle, for the rare path that does not move at all. */
+  /** Direction shown per vehicle: kept while it stands, turned smoothly while it moves. */
   const headingsRef = useRef(new Map<string, number>());
   const hasVehicles = vehicles.length > 0;
   useEffect(() => {
@@ -533,7 +517,15 @@ export function MonitorMapCanvas({
         if (at - v.path[v.path.length - 1][2] > VEHICLE_STALE_MS) continue;
         const [lon, lat] = positionAlongPath(v.path, at);
         const id = `${VEHICLE_ID_PREFIX}${v.id}`;
-        const heading = headingAlongPath(v.path, at) ?? headings.get(id) ?? 0;
+        const shown = headings.get(id);
+        const travel = travelHeading(v.path, at);
+        // A vehicle first seen standing faces its next stretch.
+        const heading =
+          shown == null
+            ? (travel ?? headingAlongPath(v.path, at) ?? 0)
+            : travel == null
+              ? shown
+              : turnTowards(shown, travel, reduced ? 1 : VEHICLE_TURN_SHARE);
         headings.set(id, heading);
         seen.add(id);
         const delay = v.delayMinutes ?? 0;

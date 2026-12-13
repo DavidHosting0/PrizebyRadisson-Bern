@@ -13,6 +13,22 @@ export type Bbox = { minLat: number; maxLat: number; minLon: number; maxLon: num
 /** Bern with Köniz, Wabern, Bümpliz, Bremgarten, Zollikofen and Ostermundigen. */
 export const REGION_BBOX: Bbox = { minLat: 46.905, maxLat: 46.995, minLon: 7.36, maxLon: 7.53 };
 
+/** Slightly larger than the timetable area so trains leaving Bern are shown a bit longer. */
+export const DISPLAY_BBOX: Bbox = {
+  minLat: REGION_BBOX.minLat - 0.02,
+  maxLat: REGION_BBOX.maxLat + 0.02,
+  minLon: REGION_BBOX.minLon - 0.03,
+  maxLon: REGION_BBOX.maxLon + 0.03,
+};
+
+/** Streets and tracks are loaded a little beyond what the map shows, so routes do not end at its edge. */
+export const NETWORK_BBOX: Bbox = {
+  minLat: DISPLAY_BBOX.minLat - 0.01,
+  maxLat: DISPLAY_BBOX.maxLat + 0.01,
+  minLon: DISPLAY_BBOX.minLon - 0.012,
+  maxLon: DISPLAY_BBOX.maxLon + 0.012,
+};
+
 export function inBbox(b: Bbox, lat: number, lon: number): boolean {
   return lat >= b.minLat && lat <= b.maxLat && lon >= b.minLon && lon <= b.maxLon;
 }
@@ -44,7 +60,8 @@ export type RegionTimetable = {
 
 export function modeOfRouteType(type: number): VehicleMode {
   if (type === 0 || (type >= 900 && type < 1000)) return 'tram';
-  if (type === 3 || (type >= 200 && type < 300) || (type >= 700 && type < 800)) return 'bus';
+  // 800–899 and 11 are trolleybuses (Bern has several), they drive on the streets like buses.
+  if (type === 3 || type === 11 || (type >= 200 && type < 300) || (type >= 700 && type < 900)) return 'bus';
   if (type === 1 || type === 2 || (type >= 100 && type < 200) || (type >= 400 && type < 500)) return 'train';
   return 'other';
 }
