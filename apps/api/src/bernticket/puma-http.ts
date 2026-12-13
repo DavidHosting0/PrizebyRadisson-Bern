@@ -3,9 +3,8 @@
  * goes through CycleTLS (Chrome TLS fingerprint), which the former
  * bernticket.com gateway needed when Cloudflare kept answering "Just a moment…".
  *
- * CycleTLS is not a dependency of the API: when the flag is on, install it with
- * `npm i cycletls -w @housekeeping/api`. Without the package (or if it fails to
- * start) requests fall back to plain fetch, with a warning in the log.
+ * CycleTLS is a dependency of the API (same version as the old gateway). If it
+ * fails to start, requests fall back to plain fetch, with a warning in the log.
  */
 import { Logger } from '@nestjs/common';
 
@@ -95,7 +94,7 @@ async function getCycleTls(): Promise<CycleClient | null> {
       } catch (e) {
         cycleUnavailable = true;
         log.error(
-          `CycleTLS nicht verfügbar (npm i cycletls -w @housekeeping/api) – weiter mit fetch: ${(e as Error).message}`,
+          `CycleTLS nicht verfügbar – weiter mit fetch: ${(e as Error).message}`,
         );
         return null;
       }
