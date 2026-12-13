@@ -1,0 +1,220 @@
+---
+code: SRV-01
+title: Serviceanfragen
+subtitle: Ein Gast wünscht Handtücher, ein Kissen oder ein Babybett. Du legst die Anfrage an, die Reinigung bekommt sie aufs Handy und meldet, wenn sie erledigt ist.
+topic: service
+audience: Rezeption, Reinigung, Housekeeping
+where: Linke Leiste › «Service» › «Serviceanfragen»
+device: Computer, Handy für die Reinigung
+version: 1.0
+updated: 2026-12-13
+keywords: Serviceanfrage, Anfrage, Gästewunsch, Extra Kissen, Extra Handtücher, Decke, Babybett, Zimmerreinigung, Priorität, Dringend, Eskalieren, Abbrechen, Übernehmen, Als erledigt markieren, Reinigung, Handy, Benachrichtigung
+related: GRU-01, ZIM-03, SRV-05
+---
+
+Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Die Reinigungskräfte, die heute eingeteilt sind, bekommen sie sofort aufs Handy. In der Liste siehst du, wer sie übernommen hat und ob sie schon erledigt ist.
+
+## In Kürze
+
+- Eine Anfrage braucht nur ein Zimmer, einen Anfragetyp und die Priorität.
+- Die Reinigung übernimmt sie auf dem Handy und markiert sie als erledigt.
+- Erledigte und abgebrochene Anfragen verschwinden aus deiner Liste.
+
+## So läuft eine Anfrage
+
+- **Du legst sie an.** Zimmer, Wunsch und Priorität, mehr braucht es nicht.
+- **Die Reinigung wird benachrichtigt.** Alle Reinigungskräfte, die heute eingeteilt sind, bekommen eine Nachricht aufs Handy.
+- **Jemand übernimmt.** Ab dann siehst du in der Liste, wer sich kümmert.
+- **Sie wird erledigt.** Die Reinigungskraft markiert sie als erledigt, und sie verschwindet aus deiner Liste.
+
+## Eine Anfrage anlegen
+
+1. **Formular öffnen.** Klicke oben rechts auf «+ Neue Anfrage».
+2. **Zimmer wählen.** Tippe die Zimmernummer ins Suchfeld (A) und prüfe das Zimmer im Feld darunter.
+3. **Typ und Priorität wählen.** Wähle den «Anfragetyp» (B). «Dringend» (C) nimmst du nur, wenn es sofort sein muss.
+4. **Erstellen.** Schreib bei Bedarf eine Notiz und klicke auf «Anfrage erstellen» (D).
+
+```screen
+title: Eine neue Anfrage für Zimmer 208
+url: /r/requests
+width: 1120
+height: 610
+---
+<div class="shell">
+  <nav class="rail">
+    <div class="logo"></div>
+    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
+    <div class="ra"><i data-i="AreaIconGuests"></i>Gäste</div>
+    <div class="ra"><i data-i="AreaIconArrivalCheck"></i>Arrival Check</div>
+    <div class="ra on"><i data-i="AreaIconService"></i>Service<b class="rb">3</b></div>
+    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
+    <div class="ra"><i data-i="AreaIconInbox"></i>Postfach</div>
+    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
+  </nav>
+  <aside class="panel">
+    <div class="desk"><div class="desk-d">So., 13. Dez. · Frühschicht</div><div class="desk-c"><div><b>38</b><span>Anreisen</span></div><div><b>41</b><span>Abreisen</span></div><div><b>112</b><span>Im Haus</span></div></div></div>
+    <div class="pa-t">Service</div><div class="pa-s">Wünsche und Anliegen der Gäste</div>
+    <div class="pl">
+      <div class="pi on">Serviceanfragen <span class="cnt blue">3</span></div>
+      <div class="pi">Frühstück-Sonderwünsche</div>
+      <div class="pi">Leihartikel</div>
+      <div class="pi">Fundsachen</div>
+      <div class="pi">Beschwerden</div>
+    </div>
+  </aside>
+  <main class="mn">
+    <header class="hd">
+      <div><div class="hd-t">Serviceanfragen</div><div class="hd-s">Gästeanfragen erstellen, verfolgen und verwalten</div></div>
+      <span class="btn">+ Neue Anfrage</span>
+    </header>
+    <div class="bd"><div class="card" style="height:300px"></div></div>
+  </main>
+  <div class="overlay" style="align-items:flex-start;padding-top:24px">
+    <div class="modal" style="width:500px">
+      <div class="mh"><div class="mh-t">Neue Serviceanfrage</div><div class="mh-s">Zimmer, Anfragetyp und Priorität.</div></div>
+      <div class="mb">
+        <div class="field"><div class="lbl">Zimmer</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="inp sel">208</div></div>
+        <div class="field"><div class="lbl">Anfragetyp</div><div class="inp sel" data-pin="B" data-at="r">Extra Pillow</div></div>
+        <div class="field"><div class="lbl">Priorität</div><div class="row g16"><span class="radio on">Normal</span><span class="radio" data-pin="C" data-at="r">Dringend</span></div></div>
+        <div class="field"><div class="lbl">Notizen (optional)</div><div class="inp ta">Zwei Kissen, bitte bis 18 Uhr</div></div>
+      </div>
+      <div class="mf"><span class="btn" data-pin="D" data-at="b">Anfrage erstellen</span><span class="btn out">Abbrechen</span></div>
+    </div>
+  </div>
+</div>
+---
+A: Hier suchst du das Zimmer.
+B: Was der Gast wünscht.
+C: «Dringend» für alles, was sofort sein muss.
+D: Legt die Anfrage an.
+```
+
+> **Wichtig:** Beim Öffnen steht schon ein Zimmer im Feld, das erste der Liste. Prüfe vor dem Erstellen, ob es das richtige ist.
+
+Danach erscheint „Anfrage erstellt“, und die Reinigungskräfte, die heute eingeteilt sind, bekommen eine Benachrichtigung.
+
+## Anfragen verfolgen
+
+In der Liste stehen alle Anfragen, die noch nicht erledigt sind. Die Zahl neben «Serviceanfragen» in der linken Leiste zählt sie. Ist eine davon dringend, wird die Zahl rot.
+
+```screen
+title: Drei offene Anfragen, eine davon dringend
+url: /r/requests
+width: 1240
+height: 440
+---
+<div class="shell">
+  <nav class="rail">
+    <div class="logo"></div>
+    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
+    <div class="ra"><i data-i="AreaIconGuests"></i>Gäste</div>
+    <div class="ra"><i data-i="AreaIconArrivalCheck"></i>Arrival Check</div>
+    <div class="ra on"><i data-i="AreaIconService"></i>Service<b class="rb">3</b></div>
+    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
+    <div class="ra"><i data-i="AreaIconInbox"></i>Postfach</div>
+    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
+  </nav>
+  <aside class="panel">
+    <div class="desk"><div class="desk-d">So., 13. Dez. · Frühschicht</div><div class="desk-c"><div><b>38</b><span>Anreisen</span></div><div><b>41</b><span>Abreisen</span></div><div><b>112</b><span>Im Haus</span></div></div></div>
+    <div class="pa-t">Service</div><div class="pa-s">Wünsche und Anliegen der Gäste</div>
+    <div class="pl">
+      <div class="pi on">Serviceanfragen <span class="cnt red">3</span></div>
+      <div class="pi">Frühstück-Sonderwünsche</div>
+      <div class="pi">Leihartikel</div>
+      <div class="pi">Fundsachen</div>
+      <div class="pi">Beschwerden</div>
+    </div>
+  </aside>
+  <main class="mn">
+    <header class="hd">
+      <div><div class="hd-t">Serviceanfragen</div><div class="hd-s">Gästeanfragen erstellen, verfolgen und verwalten</div></div>
+      <span class="btn">+ Neue Anfrage</span>
+    </header>
+    <div class="bd">
+      <div class="card flush">
+        <table class="tbl">
+          <thead><tr><th>Zimmer</th><th>Typ</th><th>Priorität</th><th>Status</th><th>Zugewiesen</th><th class="r">Aktionen</th></tr></thead>
+          <tbody>
+            <tr><td>Zimmer 412</td><td>Extra Towels</td><td><span class="bdg urgent dk">Dringend</span></td><td>Übernommen</td><td data-pin="B" data-at="in">Maria L.</td><td class="r"><span class="btn txt" data-pin="D" data-at="l">Abbrechen</span></td></tr>
+            <tr><td>Zimmer 208</td><td>Extra Pillow</td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Offen</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Eskalieren</span><span class="btn txt">Abbrechen</span></span></td></tr>
+            <tr><td>Zimmer 315</td><td>Room Cleaning</td><td><span class="bdg normal dk">Normal</span></td><td>In Bearbeitung</td><td>Ana P.</td><td class="r"><span class="btn txt">Abbrechen</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+---
+A: Wie weit die Anfrage ist.
+B: Wer sie übernommen hat.
+C: Macht eine normale Anfrage dringend.
+D: Bricht die Anfrage ab.
+```
+
+| Status | Bedeutung |
+| --- | --- |
+| Offen | Noch niemand hat die Anfrage übernommen. |
+| Übernommen | Eine Reinigungskraft kümmert sich darum. |
+| In Bearbeitung | Die Housekeeping-Leitung hat sie als begonnen markiert. |
+
+> **Wichtig:** «Abbrechen» fragt nicht nach. Die Anfrage verschwindet sofort aus der Liste und vom Handy der Reinigung.
+
+## Eine Anfrage auf dem Handy erledigen
+
+Für die Reinigung: Neue Anfragen kommen als Benachrichtigung aufs Handy und stehen unter «Anfragen».
+
+1. **Anfragen öffnen.** Tippe unten auf «Anfragen».
+2. **Übernehmen.** Tippe bei der Anfrage auf «Übernehmen» (A). Sie steht jetzt unter «Meine aktiven Aufgaben».
+3. **Erledigen.** Bring dem Gast, was er wünscht, und tippe dann auf «Als erledigt markieren» (B).
+
+```screen
+title: Die Seite «Anfragen» auf dem Handy der Reinigung
+device: phone
+url: /h/requests
+---
+<div class="ph-app">
+  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Maria Lopez</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
+  <div class="ph-bd">
+    <div><div class="t20 b">Anfragen</div><div class="t14 mut mt4">Offene Arbeit übernehmen oder begonnene erledigen.</div></div>
+    <div class="sh mt8">Offen</div>
+    <div class="card">
+      <div class="row between"><div><div class="t18 b">Zimmer 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span></div><span class="btn xl" data-pin="A" data-at="l">Übernehmen</span></div>
+    </div>
+    <div class="sh mt8">Meine aktiven Aufgaben</div>
+    <div class="card">
+      <div class="t18 b">Zimmer 412</div><div class="t14 mut mt4">Extra Towels</div>
+      <div class="row mt12"><span class="btn out" data-pin="B" data-at="r">Als erledigt markieren</span></div>
+    </div>
+  </div>
+  <div class="tabbar"><div class="tb"><i data-i="IconRooms"></i>Zimmer</div><div class="tb on"><i data-i="IconRequests"></i>Anfragen</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+</div>
+---
+A: Du übernimmst die Anfrage. Die anderen sehen sie dann nicht mehr als offen.
+B: Meldet der Rezeption, dass alles erledigt ist.
+```
+
+Übernimmt eine Kollegin die Anfrage vor dir, ist sie für dich nicht mehr offen.
+
+## Wenn etwas nicht klappt
+
+| Problem | Was du tust |
+| --- | --- |
+| «Anfrage erstellen» ist grau. | Wähle ein Zimmer und einen Anfragetyp. |
+| Im Feld «Anfragetyp» steht „Keine Anfragetypen“. | Sag einem Admin Bescheid. Er legt die Anfragetypen an. |
+| Beim Übernehmen erscheint eine Warnung. | Eine Kollegin war schneller. Lade die Seite neu. |
+| Die Reinigung hat keine Benachrichtigung bekommen. | Benachrichtigt werden nur die Reinigungskräfte, die heute eingeteilt sind. Sag der Person direkt Bescheid. |
+| Die Anfrage hat das falsche Zimmer. | Klicke auf «Abbrechen» und lege sie neu an. |
+
+## Häufige Fragen
+
+### Kann ich eine Anfrage nachträglich ändern?
+
+Nur die Priorität, mit «Eskalieren». Für alles andere brichst du sie ab und legst sie neu an.
+
+### Wo sehe ich erledigte Anfragen?
+
+In deiner Liste nicht mehr. Die Housekeeping-Leitung sieht alle Anfragen, auch erledigte, auf ihrer Seite «Anfragen».
+
+### Kann die Rezeption eine Anfrage selbst übernehmen?
+
+Nein. Übernehmen und erledigen können nur die Reinigung und die Housekeeping-Leitung.
