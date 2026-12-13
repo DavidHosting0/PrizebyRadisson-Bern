@@ -28,7 +28,10 @@ type Props = {
   onToggle: (key: LayerKey) => void;
   dangerOnly: boolean;
   onDangerOnly: (value: boolean) => void;
-  counts: Record<LayerKey, number>;
+  /** Null: not loaded (vehicles while their layer is off). */
+  counts: Record<LayerKey, number | null>;
+  /** Short hint under a layer, e.g. that the timetable is still being prepared. */
+  notes?: Partial<Record<LayerKey, string>>;
   onHotel: () => void;
   className?: string;
 };
@@ -38,6 +41,8 @@ const LAYER_ICON: Record<LayerKey, MapItemKind> = {
   news: 'news',
   events: 'event',
   transit: 'transit',
+  stops: 'station',
+  vehicles: 'vehicle',
   aviation: 'aircraft',
 };
 
@@ -55,6 +60,7 @@ export function LayerPanel({
   dangerOnly,
   onDangerOnly,
   counts,
+  notes,
   onHotel,
   className,
 }: Props) {
@@ -121,7 +127,7 @@ export function LayerPanel({
             >
               <KindIcon kind={LAYER_ICON[key]} className={clsx('h-5 w-5', !layers[key] && 'grayscale')} />
               <span className="min-w-0 flex-1 truncate">{t(`layers.${key}`)}</span>
-              <span className={clsx('text-xs tabular-nums', s.muted)}>{counts[key]}</span>
+              <span className={clsx('text-xs tabular-nums', s.muted)}>{counts[key] ?? ''}</span>
               <Switch dark={dark} checked={layers[key]} onChange={() => onToggle(key)} />
             </label>
             {key === 'news' && layers.news && (
@@ -134,6 +140,9 @@ export function LayerPanel({
                 />
                 {t('layers.dangerOnly')}
               </label>
+            )}
+            {notes?.[key] && layers[key] && (
+              <p className={clsx('ml-8 pb-1 text-[11px] leading-snug', s.muted)}>{notes[key]}</p>
             )}
           </li>
         ))}

@@ -2350,7 +2350,9 @@
       "events": "Etkinlikler ve fuarlar",
       "aviation": "Havacılık",
       "dangerOnly": "Yalnızca tehlikeler",
-      "transit": "Toplu taşıma ve aksaklıklar"
+      "transit": "Toplu taşıma ve aksaklıklar",
+      "vehicles": "Canlı araçlar",
+      "stops": "Duraklar"
     },
     "feed": {
       "title": "Şimdi",
@@ -2370,7 +2372,9 @@
       "aircraft": "Uçak",
       "helicopter": "Helikopter",
       "transit": "Toplu taşıma",
-      "disruption": "Toplu taşıma aksaklığı"
+      "disruption": "Toplu taşıma aksaklığı",
+      "vehicle": "Araç",
+      "station": "Durak"
     },
     "dangerType": {
       "demo": "Gösteri",
@@ -2403,11 +2407,19 @@
       "openSource": "Kaynağı aç",
       "since": "Başlangıç",
       "until": "Tahmini bitiş",
-      "lines": "Hatlar"
+      "lines": "Hatlar",
+      "position": "Konum",
+      "fromHotel": "Otelden",
+      "heading": "Yön",
+      "compass": "K,KD,D,GD,G,GB,B,KB"
     },
     "controls": {
       "hotel": "Otele git",
-      "list": "Liste"
+      "list": "Liste",
+      "threeD": "3B görünüm",
+      "twoD": "2B görünüm",
+      "hideList": "Listeyi gizle",
+      "showList": "Listeyi göster"
     },
     "transit": {
       "hubTitle": "Otel yakınındaki kalkışlar",
@@ -2427,7 +2439,71 @@
       "stopError": "Sefer bilgisi şu an alınamıyor.",
       "source": "Güncelleme {time} · transport.opendata.ch",
       "disruptionsNoKey": "Aksaklık bildirimleri henüz ayarlanmadı.",
-      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor."
+      "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor.",
+      "edge": "Peron {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Tren",
+        "tram": "Tramvay",
+        "bus": "Otobüs",
+        "other": "Araç"
+      },
+      "nextStop": "Sonraki durak",
+      "delay": "Gecikme",
+      "late": "+{min} dk",
+      "onTime": "zamanında",
+      "noRealtime": "yalnızca tarife",
+      "operator": "İşletmeci",
+      "estimated": "Konum, tarife ve güncel gecikmeden tahmin edilir.",
+      "estimatedTimetable": "Konum tarifeden tahmin edilir.",
+      "preparing": "Tarife hazırlanıyor; ilk seferde birkaç dakika sürer.",
+      "timetableError": "Tarife şu anda kullanılamıyor.",
+      "noKey": "GTFS-RT anahtarı olmadan yalnızca tarife saatleri.",
+      "realtimeError": "Gecikmeler şu anda alınamıyor; konumlar tarifeye göre.",
+      "loadError": "Araçlar yüklenemedi."
+    },
+    "search": {
+      "button": "Ara",
+      "placeholder": "Bildirimler, etkinlikler, hatlar, yerler …",
+      "empty": "Hiçbir şey bulunamadı.",
+      "hint": "↑↓ seç · Enter oraya gider · Esc kapatır"
+    },
+    "sources": {
+      "title": "Veri kaynakları",
+      "button": "Kaynaklar",
+      "state": {
+        "ok": "OK",
+        "stale": "eski",
+        "error": "Hata",
+        "off": "kapalı"
+      },
+      "name": {
+        "police": "Polis",
+        "news": "Haberler",
+        "aviation": "Hava sahası",
+        "events": "Etkinlik radarı",
+        "departures": "Kalkışlar",
+        "disruptions": "Aksaklıklar",
+        "timetable": "Tarife",
+        "realtime": "Gerçek zaman"
+      },
+      "items": "{count, plural, one {# kayıt} other {# kayıt}}",
+      "never": "henüz veri yok",
+      "noKey": "anahtar yok",
+      "layerOff": "katman kapalı",
+      "ago": "{age} önce"
+    },
+    "stations": {
+      "perDay": "Günlük kalkış",
+      "departures": "Sonraki kalkışlar",
+      "loading": "Kalkışlar yükleniyor …",
+      "error": "Kalkışlar yüklenemedi.",
+      "none": "Önümüzdeki saatlerde buradan kalkış yok.",
+      "live": "Gecikmeli tarife · {time} itibarıyla",
+      "scheduleOnly": "Saatler tarifeye göre, gecikmesiz.",
+      "showVehicle": "Haritada göster",
+      "moreLines": "+{count} daha"
     }
   }
 }

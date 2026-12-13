@@ -1,8 +1,8 @@
 'use client';
 
 import clsx from 'clsx';
-import type { EventRadarEventDto, TransitStopStatus } from '@housekeeping/shared';
-import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, TRANSIT_STATUS_COLORS, type Glyph } from './map-icons';
+import type { EventRadarEventDto, TransitStopStatus, VehicleMode } from '@housekeeping/shared';
+import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, TRANSIT_STATUS_COLORS, VEHICLE_MODE_COLORS, type Glyph } from './map-icons';
 import type { MapItemKind } from './monitor-map-items';
 
 /** Shared look of the floating panels, light and dark. */
@@ -28,27 +28,51 @@ const KIND_GLYPH: Record<MapItemKind, Glyph | 'plane' | 'heli'> = {
   helicopter: 'heli',
   transit: 'tram',
   disruption: 'alert',
+  vehicle: 'tram',
+  station: 'stop',
 };
 
-/** Same round pin as on the map, for lists and cards. Transit takes the colour of its status. */
+/** Pictogram of a vehicle or a station by its kind of transport. */
+const MODE_GLYPH: Record<VehicleMode, Glyph> = { train: 'train', tram: 'tram', bus: 'bus', other: 'bus' };
+
+/**
+ * Same pin as on the map, for lists and cards. Transit takes the colour of its status, vehicles and
+ * stations of their kind of transport; a station is square like its sign.
+ */
 export function KindIcon({
   kind,
   status,
+  mode,
+  small,
   className,
 }: {
   kind: MapItemKind;
   status?: TransitStopStatus;
+  mode?: VehicleMode;
+  /** 16 px instead of 24 px, for one-line rows. */
+  small?: boolean;
   className?: string;
 }) {
-  const glyph = KIND_GLYPH[kind];
-  const color = kind === 'transit' && status ? TRANSIT_STATUS_COLORS[status] : KIND_COLORS[kind];
+  const byMode = (kind === 'vehicle' || kind === 'station') && mode;
+  const glyph = byMode ? MODE_GLYPH[mode] : KIND_GLYPH[kind];
+  const color =
+    kind === 'transit' && status
+      ? TRANSIT_STATUS_COLORS[status]
+      : (kind === 'vehicle' || kind === 'station') && mode
+        ? VEHICLE_MODE_COLORS[mode]
+        : KIND_COLORS[kind];
   return (
     <span
       aria-hidden="true"
-      className={clsx('inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full', className)}
+      className={clsx(
+        'inline-flex shrink-0 items-center justify-center',
+        kind === 'station' ? (small ? 'rounded' : 'rounded-md') : 'rounded-full',
+        small ? 'h-4 w-4' : 'h-6 w-6',
+        className,
+      )}
       style={{ backgroundColor: color }}
     >
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 24 24" className={small ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5'} fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
         {glyph === 'plane' ? (
           <path d={PLANE_PATH} fill="#fff" stroke="none" />
         ) : glyph === 'heli' ? (
@@ -65,6 +89,48 @@ export function KindIcon({
 }
 
 const ZONE = 'Europe/Zurich';
+
+const RAD = Math.PI / 180;
+
+/** Distance in kilometres between two points (good enough at city scale). */
+export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const x = (lon2 - lon1) * RAD * Math.cos(((lat1 + lat2) / 2) * RAD);
+  const y = (lat2 - lat1) * RAD;
+  return Math.sqrt(x * x + y * y) * 6371;
+}
+
+/** Direction from the first point to the second, degrees clockwise from north. */
+export function bearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const x = (lon2 - lon1) * Math.cos(((lat1 + lat2) / 2) * RAD);
+  const y = lat2 - lat1;
+  return ((Math.atan2(x, y) / RAD) % 360 + 360) % 360;
+}
+
+/** "NO" for 45° with labels "N,NO,O,SO,S,SW,W,NW" (eight directions, from the messages). */
+export function compassLabel(deg: number, labels: string): string {
+  const list = labels.split(',');
+  return list[Math.round(deg / 45) % 8] ?? '';
+}
+
+/** "75 m" or "1,5 km", in the format of the language. */
+export function formatDistance(metres: number, locale: string): string {
+  return metres < 1000
+    ? new Intl.NumberFormat(locale, { style: 'unit', unit: 'meter' }).format(Math.round(metres / 10) * 10)
+    : new Intl.NumberFormat(locale, { style: 'unit', unit: 'kilometer', maximumFractionDigits: 1 }).format(metres / 1000);
+}
+
+/** Short age of data: "12 s", "3 min", "2 h", "4 d" (narrow units of the language). */
+export function formatAge(ms: number, locale: string): string {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  const [value, unit] =
+    sec < 90 ? [sec, 'second'] : sec < 90 * 60 ? [Math.round(sec / 60), 'minute'] : sec < 36 * 3600 ? [Math.round(sec / 3600), 'hour'] : [Math.round(sec / 86400), 'day'];
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow' }).format(value);
+}
+
+/** "46.95305, 7.45787" */
+export function formatCoordinates(lat: number, lon: number): string {
+  return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+}
 
 function dayKey(d: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);

@@ -1,28 +1,75 @@
 'use client';
 
 import clsx from 'clsx';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CloseGlyph } from './FeedPanel';
 import type { MapItem } from './monitor-map-items';
-import { formatAgo, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import {
+  bearingDeg,
+  compassLabel,
+  distanceKm,
+  formatAgo,
+  formatClock,
+  formatCoordinates,
+  formatEventWhen,
+  formatMoment,
+  KindIcon,
+  panelStyle,
+} from './monitor-map-ui';
+import {
+  positionAlongPath,
+  travelHeading,
+  TRANSIT_DELAY_MINUTES,
+  TRANSIT_MAJOR_DELAY_MINUTES,
+} from '@housekeeping/shared';
+import { StationBoard } from './StationBoard';
 import { TransitBoard } from './TransitBoard';
 
 type Props = {
   dark: boolean;
   item: MapItem;
   now: number;
+  hotel: { latitude: number; longitude: number };
+  /** Server clock minus device clock, for the position of a moving vehicle. */
+  clockOffsetMs?: number;
+  /** Vehicles on the map: a station's departures link to them. */
+  vehicleIds?: Set<string>;
+  onPickVehicle?: (vehicleId: string) => void;
   onClose: () => void;
   className?: string;
 };
 
+/** Re-render every few seconds while a vehicle is shown, so its position and speed stay current. */
+function useTick(active: boolean, ms: number) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => setTick((n) => n + 1), ms);
+    return () => window.clearInterval(id);
+  }, [active, ms]);
+}
+
 /** Details of the selected marker, in place of map popups. */
-export function DetailCard({ dark, item, now, onClose, className }: Props) {
+const NO_VEHICLES = new Set<string>();
+
+export function DetailCard({
+  dark,
+  item,
+  now,
+  hotel,
+  clockOffsetMs = 0,
+  vehicleIds = NO_VEHICLES,
+  onPickVehicle,
+  onClose,
+  className,
+}: Props) {
   const t = useTranslations('monitorMap');
   const te = useTranslations('eventRadar');
   const locale = useLocale();
   const s = panelStyle(dark);
   const nf = new Intl.NumberFormat(locale);
+  useTick(item.kind === 'vehicle', 2000);
 
   const facts: Array<[string, ReactNode]> = [];
   let link: { href: string; label: string } | null = null;
@@ -44,7 +91,36 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
     if (d.lines.length > 0) facts.push([t('detail.lines'), d.lines.join(', ')]);
     const places = d.stopNames.length > 0 ? d.stopNames.slice(0, 4).join(', ') : item.locationLabel;
     if (places) facts.push([t('detail.place'), places]);
-  } else if (item.kind === 'transit') {
+  } else if (item.kind === 'vehicle' && item.vehicle) {
+    const v = item.vehicle;
+    if (v.nextStop) facts.push([t('vehicles.nextStop'), `${v.nextStop.name} · ${formatClock(v.nextStop.at, locale)}`]);
+    const delay = v.delayMinutes;
+    facts.push([
+      t('vehicles.delay'),
+      delay == null ? (
+        <span className={s.muted}>{t('vehicles.noRealtime')}</span>
+      ) : delay >= 1 ? (
+        <span
+          className={clsx(
+            delay >= TRANSIT_MAJOR_DELAY_MINUTES
+              ? dark
+                ? 'text-rose-300'
+                : 'text-danger'
+              : delay >= TRANSIT_DELAY_MINUTES
+                ? dark
+                  ? 'text-amber-300'
+                  : 'text-amber-700'
+                : undefined,
+          )}
+        >
+          {t('vehicles.late', { min: delay })}
+        </span>
+      ) : (
+        t('vehicles.onTime')
+      ),
+    ]);
+    if (v.operator) facts.push([t('vehicles.operator'), v.operator]);
+  } else if (item.kind === 'transit' || item.kind === 'station') {
     // The departure board below says it all.
   } else if ((item.kind === 'aircraft' || item.kind === 'helicopter') && item.aircraft) {
     const a = item.aircraft;
@@ -57,13 +133,55 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
     if (item.url) link = { href: item.url, label: item.kind === 'police' ? t('detail.openReport') : t('detail.openArticle') };
   }
 
+  // Small data details: where exactly, how far and which way from the hotel; vehicles also how fast.
+  const mono = (text: string) => <span className="font-mono text-[12.5px] tabular-nums">{text}</span>;
+  // The board lists the next departures; the day's total says how big the station is.
+  if (item.kind === 'station' && item.station) facts.push([t('stations.perDay'), mono(nf.format(item.station.departures))]);
+  const at = Date.now() + clockOffsetMs;
+  const position: [number, number] | null =
+    item.kind === 'vehicle' && item.vehicle
+      ? positionAlongPath(item.vehicle.path, at)
+      : item.latitude != null && item.longitude != null
+        ? [item.longitude, item.latitude]
+        : null;
+  if (item.kind === 'vehicle' && item.vehicle && position) {
+    const [lon1, lat1] = positionAlongPath(item.vehicle.path, at + 3000);
+    const kmh = (distanceKm(position[1], position[0], lat1, lon1) / 3) * 3600;
+    facts.push([t('detail.speed'), mono(`≈ ${t('detail.kmh', { kmh: nf.format(Math.round(kmh)) })}`)]);
+    const heading = travelHeading(item.vehicle.path, at);
+    if (heading != null) {
+      facts.push([t('detail.heading'), mono(`${compassLabel(heading, t('detail.compass'))} · ${Math.round(heading)}°`)]);
+    }
+  }
+  if (position && item.kind !== 'transit') {
+    const [lon, lat] = position;
+    if (!(item.kind === 'event' && item.event?.distanceKm != null)) {
+      const km = distanceKm(hotel.latitude, hotel.longitude, lat, lon);
+      const dir = compassLabel(bearingDeg(hotel.latitude, hotel.longitude, lat, lon), t('detail.compass'));
+      facts.push([
+        t('detail.fromHotel'),
+        mono(`${t('detail.km', { km: new Intl.NumberFormat(locale, { maximumFractionDigits: km < 10 ? 2 : 1 }).format(km) })} · ${dir}`),
+      ]);
+    }
+    facts.push([t('detail.position'), mono(formatCoordinates(lat, lon))]);
+  }
+
   return (
     <section className={clsx(s.panel, 'p-4', className)} aria-live="polite">
       <div className="flex items-start gap-3">
-        <KindIcon kind={item.kind} status={item.status} className="mt-0.5 h-7 w-7" />
+        <KindIcon
+          kind={item.kind}
+          status={item.status}
+          mode={item.vehicle?.mode ?? item.station?.modes[0]}
+          className="mt-0.5 h-7 w-7"
+        />
         <div className="min-w-0 flex-1">
           <p className={clsx('text-[11px] font-medium uppercase tracking-wide', s.muted)}>
-            {item.kind === 'event' && item.event ? te(`category.${item.event.category}`) : t(`kind.${item.kind}`)}
+            {item.kind === 'event' && item.event
+              ? te(`category.${item.event.category}`)
+              : item.kind === 'vehicle' && item.vehicle
+                ? t(`vehicles.mode.${item.vehicle.mode}`)
+                : t(`kind.${item.kind}`)}
           </p>
           <h2 className="mt-0.5 text-base font-semibold leading-snug">{item.title}</h2>
         </div>
@@ -110,6 +228,16 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
         </>
       )}
 
+      {item.kind === 'station' && item.station && (
+        <StationBoard
+          dark={dark}
+          station={item.station}
+          now={now}
+          vehicleIds={vehicleIds}
+          onPickVehicle={(id) => onPickVehicle?.(id)}
+        />
+      )}
+
       {facts.length > 0 && (
         <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           {facts.map(([label, value]) => (
@@ -119,6 +247,12 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
             </div>
           ))}
         </dl>
+      )}
+
+      {item.kind === 'vehicle' && item.vehicle && (
+        <p className={clsx('mt-2 text-[11px] leading-snug', s.muted)}>
+          {t(item.vehicle.delayMinutes == null ? 'vehicles.estimatedTimetable' : 'vehicles.estimated')}
+        </p>
       )}
 
       {link && (

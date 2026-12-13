@@ -2387,7 +2387,9 @@
       "events": "Events und Messen",
       "aviation": "Luftfahrt",
       "dangerOnly": "Nur Gefahren",
-      "transit": "ÖV und Störungen"
+      "transit": "ÖV und Störungen",
+      "vehicles": "Fahrzeuge live",
+      "stops": "Haltestellen"
     },
     "feed": {
       "title": "Jetzt",
@@ -2407,7 +2409,9 @@
       "aircraft": "Flugzeug",
       "helicopter": "Helikopter",
       "transit": "ÖV",
-      "disruption": "ÖV-Störung"
+      "disruption": "ÖV-Störung",
+      "vehicle": "Fahrzeug",
+      "station": "Haltestelle"
     },
     "dangerType": {
       "demo": "Demo",
@@ -2440,11 +2444,19 @@
       "openSource": "Zur Quelle",
       "since": "Seit",
       "until": "Voraussichtlich bis",
-      "lines": "Linien"
+      "lines": "Linien",
+      "position": "Position",
+      "fromHotel": "Vom Hotel",
+      "heading": "Richtung",
+      "compass": "N,NO,O,SO,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Zum Hotel",
-      "list": "Liste"
+      "list": "Liste",
+      "threeD": "3D-Ansicht",
+      "twoD": "2D-Ansicht",
+      "hideList": "Liste ausblenden",
+      "showList": "Liste einblenden"
     },
     "transit": {
       "hubTitle": "Abfahrten beim Hotel",
@@ -2464,7 +2476,71 @@
       "stopError": "Fahrplan gerade nicht erreichbar.",
       "source": "Stand {time} · transport.opendata.ch",
       "disruptionsNoKey": "Störungsmeldungen sind noch nicht eingerichtet.",
-      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar."
+      "disruptionsError": "Störungsmeldungen gerade nicht erreichbar.",
+      "edge": "Kante {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Zug",
+        "tram": "Tram",
+        "bus": "Bus",
+        "other": "Fahrzeug"
+      },
+      "nextStop": "Nächster Halt",
+      "delay": "Verspätung",
+      "late": "+{min} Min.",
+      "onTime": "pünktlich",
+      "noRealtime": "nur Fahrplan",
+      "operator": "Betreiber",
+      "estimated": "Position geschätzt aus Fahrplan und aktueller Verspätung.",
+      "estimatedTimetable": "Position geschätzt aus dem Fahrplan.",
+      "preparing": "Fahrplan wird vorbereitet, das dauert beim ersten Mal ein paar Minuten.",
+      "timetableError": "Fahrplan gerade nicht verfügbar.",
+      "noKey": "Ohne GTFS-RT-Schlüssel nur nach Fahrplan.",
+      "realtimeError": "Verspätungen gerade nicht verfügbar, Positionen nach Fahrplan.",
+      "loadError": "Fahrzeuge konnten nicht geladen werden."
+    },
+    "search": {
+      "button": "Suchen",
+      "placeholder": "Meldungen, Events, Linien, Orte …",
+      "empty": "Nichts gefunden.",
+      "hint": "↑↓ wählen · Enter springt hin · Esc schließt"
+    },
+    "sources": {
+      "title": "Datenquellen",
+      "button": "Quellen",
+      "state": {
+        "ok": "OK",
+        "stale": "veraltet",
+        "error": "Fehler",
+        "off": "aus"
+      },
+      "name": {
+        "police": "Polizei",
+        "news": "Nachrichten",
+        "aviation": "Luftraum",
+        "events": "Event-Radar",
+        "departures": "ÖV-Abfahrten",
+        "disruptions": "ÖV-Störungen",
+        "timetable": "Fahrplan",
+        "realtime": "Echtzeit"
+      },
+      "items": "{count, plural, one {# Eintrag} other {# Einträge}}",
+      "never": "noch keine Daten",
+      "noKey": "kein Schlüssel",
+      "layerOff": "Ebene aus",
+      "ago": "vor {age}"
+    },
+    "stations": {
+      "perDay": "Abfahrten am Tag",
+      "departures": "Nächste Abfahrten",
+      "loading": "Abfahrten werden geladen …",
+      "error": "Abfahrten konnten nicht geladen werden.",
+      "none": "In den nächsten Stunden fährt hier nichts.",
+      "live": "Fahrplan mit Verspätungen · Stand {time}",
+      "scheduleOnly": "Zeiten nach Fahrplan, ohne Verspätungen.",
+      "showVehicle": "Auf der Karte zeigen",
+      "moreLines": "+{count} weitere"
     }
   }
 }

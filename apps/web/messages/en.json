@@ -2387,7 +2387,9 @@
       "events": "Events and fairs",
       "aviation": "Aviation",
       "dangerOnly": "Hazards only",
-      "transit": "Transit and disruptions"
+      "transit": "Transit and disruptions",
+      "vehicles": "Live vehicles",
+      "stops": "Stops"
     },
     "feed": {
       "title": "Now",
@@ -2407,7 +2409,9 @@
       "aircraft": "Plane",
       "helicopter": "Helicopter",
       "transit": "Public transport",
-      "disruption": "Transit disruption"
+      "disruption": "Transit disruption",
+      "vehicle": "Vehicle",
+      "station": "Stop"
     },
     "dangerType": {
       "demo": "Protest",
@@ -2440,11 +2444,19 @@
       "openSource": "Open source",
       "since": "Since",
       "until": "Expected until",
-      "lines": "Lines"
+      "lines": "Lines",
+      "position": "Position",
+      "fromHotel": "From the hotel",
+      "heading": "Heading",
+      "compass": "N,NE,E,SE,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Go to hotel",
-      "list": "List"
+      "list": "List",
+      "threeD": "3D view",
+      "twoD": "2D view",
+      "hideList": "Hide list",
+      "showList": "Show list"
     },
     "transit": {
       "hubTitle": "Departures near the hotel",
@@ -2464,7 +2476,71 @@
       "stopError": "Timetable not reachable right now.",
       "source": "As of {time} · transport.opendata.ch",
       "disruptionsNoKey": "Disruption reports are not set up yet.",
-      "disruptionsError": "Disruption reports not reachable right now."
+      "disruptionsError": "Disruption reports not reachable right now.",
+      "edge": "Stop {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Train",
+        "tram": "Tram",
+        "bus": "Bus",
+        "other": "Vehicle"
+      },
+      "nextStop": "Next stop",
+      "delay": "Delay",
+      "late": "+{min} min",
+      "onTime": "on time",
+      "noRealtime": "timetable only",
+      "operator": "Operator",
+      "estimated": "Position estimated from the timetable and the current delay.",
+      "estimatedTimetable": "Position estimated from the timetable.",
+      "preparing": "Preparing the timetable; the first time takes a few minutes.",
+      "timetableError": "Timetable not available right now.",
+      "noKey": "Without a GTFS-RT key: timetable times only.",
+      "realtimeError": "Delays not available right now; positions follow the timetable.",
+      "loadError": "Could not load vehicles."
+    },
+    "search": {
+      "button": "Search",
+      "placeholder": "Reports, events, lines, places …",
+      "empty": "Nothing found.",
+      "hint": "↑↓ select · Enter jumps there · Esc closes"
+    },
+    "sources": {
+      "title": "Data sources",
+      "button": "Sources",
+      "state": {
+        "ok": "OK",
+        "stale": "stale",
+        "error": "Error",
+        "off": "off"
+      },
+      "name": {
+        "police": "Police",
+        "news": "News",
+        "aviation": "Airspace",
+        "events": "Event radar",
+        "departures": "Departures",
+        "disruptions": "Disruptions",
+        "timetable": "Timetable",
+        "realtime": "Real time"
+      },
+      "items": "{count, plural, one {# item} other {# items}}",
+      "never": "no data yet",
+      "noKey": "no key",
+      "layerOff": "layer off",
+      "ago": "{age} ago"
+    },
+    "stations": {
+      "perDay": "Departures a day",
+      "departures": "Next departures",
+      "loading": "Loading departures …",
+      "error": "Departures could not be loaded.",
+      "none": "Nothing leaves here in the next few hours.",
+      "live": "Timetable with delays · as of {time}",
+      "scheduleOnly": "Times as timetabled, without delays.",
+      "showVehicle": "Show on the map",
+      "moreLines": "+{count} more"
     }
   }
 }

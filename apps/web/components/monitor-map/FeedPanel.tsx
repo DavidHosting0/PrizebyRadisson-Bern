@@ -3,7 +3,7 @@
 import clsx from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MapItem } from './monitor-map-items';
-import { formatAgo, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import { distanceKm, formatAgo, formatDistance, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
 
 type Props = {
   dark: boolean;
@@ -13,8 +13,11 @@ type Props = {
   transit: MapItem[];
   helicopters: MapItem[];
   selectedId: string | null;
+  hotel: { latitude: number; longitude: number };
   onPick: (item: MapItem) => void;
   onClose?: () => void;
+  /** Large screens: fold the list away so the map gets the whole width. */
+  onHide?: () => void;
   now: number;
   className?: string;
 };
@@ -29,8 +32,10 @@ export function FeedPanel({
   transit,
   helicopters,
   selectedId,
+  hotel,
   onPick,
   onClose,
+  onHide,
   now,
   className,
 }: Props) {
@@ -47,10 +52,23 @@ export function FeedPanel({
       )}
       aria-label={t('feed.title')}
     >
-      <div className={clsx('flex items-center justify-between border-b px-4 py-3', s.divider)}>
+      <div className={clsx('flex h-11 shrink-0 items-center justify-between border-b px-3', s.divider)}>
         <p className="text-sm font-semibold">
-          {t('feed.title')} <span className={clsx('font-normal', s.muted)}>· {total}</span>
+          {t('feed.title')} <span className={clsx('font-mono text-xs font-normal tabular-nums', s.muted)}>· {total}</span>
         </p>
+        {onHide && (
+          <button
+            type="button"
+            onClick={onHide}
+            className={clsx('hidden rounded-md p-1 lg:block', s.muted, s.hover, s.focus)}
+            aria-label={t('controls.hideList')}
+            title={t('controls.hideList')}
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        )}
         {onClose && (
           <button
             type="button"
@@ -71,6 +89,7 @@ export function FeedPanel({
               dark={dark}
               item={item}
               selected={item.id === selectedId}
+              hotel={hotel}
               onPick={onPick}
               meta={<ReportMeta item={item} now={now} />}
             />
@@ -83,6 +102,7 @@ export function FeedPanel({
               dark={dark}
               item={item}
               selected={item.id === selectedId}
+              hotel={hotel}
               onPick={onPick}
               meta={<EventMeta item={item} now={now} />}
             />
@@ -95,6 +115,7 @@ export function FeedPanel({
               dark={dark}
               item={item}
               selected={item.id === selectedId}
+              hotel={hotel}
               onPick={onPick}
               meta={<TransitMeta item={item} now={now} />}
             />
@@ -107,6 +128,7 @@ export function FeedPanel({
               dark={dark}
               item={item}
               selected={item.id === selectedId}
+              hotel={hotel}
               onPick={onPick}
               meta={t('feed.live')}
             />
@@ -134,7 +156,7 @@ function Section({
     <section>
       <p
         className={clsx(
-          'sticky top-0 z-[1] px-4 pb-1.5 pt-3 text-[11px] font-medium uppercase tracking-wide',
+          'sticky top-0 z-[1] px-3 pb-1 pt-2.5 font-mono text-[10px] font-medium uppercase tracking-wider',
           dark ? 'bg-[#1A2332]' : 'bg-surface',
           s.muted,
         )}
@@ -150,18 +172,22 @@ function Row({
   dark,
   item,
   selected,
+  hotel,
   onPick,
   meta,
 }: {
   dark: boolean;
   item: MapItem;
   selected: boolean;
+  hotel: { latitude: number; longitude: number };
   onPick: (item: MapItem) => void;
   meta: React.ReactNode;
 }) {
   const t = useTranslations('monitorMap');
+  const locale = useLocale();
   const s = panelStyle(dark);
-  const onMap = item.latitude != null;
+  const onMap = item.latitude != null && item.longitude != null;
+  const metres = onMap ? distanceKm(hotel.latitude, hotel.longitude, item.latitude!, item.longitude!) * 1000 : null;
   return (
     <li>
       <button
@@ -169,15 +195,22 @@ function Row({
         onClick={() => onPick(item)}
         aria-current={selected || undefined}
         className={clsx(
-          'flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors duration-tap',
+          'flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors duration-tap',
           s.focus,
           selected ? s.active : s.hover,
         )}
       >
         <KindIcon kind={item.kind} status={item.status} className={clsx('mt-0.5', !onMap && 'opacity-50')} />
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-sm font-medium leading-snug">{item.title}</span>
-          <span className={clsx('mt-0.5 block text-xs', s.muted)}>
+          <span className="flex items-baseline gap-2">
+            <span className="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium leading-snug">{item.title}</span>
+            {metres != null && item.kind !== 'transit' && (
+              <span className={clsx('shrink-0 font-mono text-[10.5px] tabular-nums', s.muted)}>
+                {formatDistance(metres, locale)}
+              </span>
+            )}
+          </span>
+          <span className={clsx('mt-0.5 block text-[11.5px]', s.muted)}>
             {meta}
             {!onMap && ` · ${t('feed.noPosition')}`}
           </span>

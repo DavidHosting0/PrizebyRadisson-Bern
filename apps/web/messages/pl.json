@@ -2350,7 +2350,9 @@
       "events": "Wydarzenia i targi",
       "aviation": "Lotnictwo",
       "dangerOnly": "Tylko zagrożenia",
-      "transit": "Komunikacja i utrudnienia"
+      "transit": "Komunikacja i utrudnienia",
+      "vehicles": "Pojazdy na żywo",
+      "stops": "Przystanki"
     },
     "feed": {
       "title": "Teraz",
@@ -2370,7 +2372,9 @@
       "aircraft": "Samolot",
       "helicopter": "Śmigłowiec",
       "transit": "Komunikacja publiczna",
-      "disruption": "Utrudnienie w komunikacji"
+      "disruption": "Utrudnienie w komunikacji",
+      "vehicle": "Pojazd",
+      "station": "Przystanek"
     },
     "dangerType": {
       "demo": "Demonstracja",
@@ -2403,11 +2407,19 @@
       "openSource": "Otwórz źródło",
       "since": "Od",
       "until": "Przewidywany koniec",
-      "lines": "Linie"
+      "lines": "Linie",
+      "position": "Pozycja",
+      "fromHotel": "Od hotelu",
+      "heading": "Kierunek",
+      "compass": "N,NE,E,SE,S,SW,W,NW"
     },
     "controls": {
       "hotel": "Do hotelu",
-      "list": "Lista"
+      "list": "Lista",
+      "threeD": "Widok 3D",
+      "twoD": "Widok 2D",
+      "hideList": "Ukryj listę",
+      "showList": "Pokaż listę"
     },
     "transit": {
       "hubTitle": "Odjazdy przy hotelu",
@@ -2427,7 +2439,71 @@
       "stopError": "Rozkład jest teraz niedostępny.",
       "source": "Stan na {time} · transport.opendata.ch",
       "disruptionsNoKey": "Komunikaty o utrudnieniach nie są jeszcze skonfigurowane.",
-      "disruptionsError": "Komunikaty o utrudnieniach są teraz niedostępne."
+      "disruptionsError": "Komunikaty o utrudnieniach są teraz niedostępne.",
+      "edge": "Stan. {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Pociąg",
+        "tram": "Tramwaj",
+        "bus": "Autobus",
+        "other": "Pojazd"
+      },
+      "nextStop": "Następny przystanek",
+      "delay": "Opóźnienie",
+      "late": "+{min} min",
+      "onTime": "punktualnie",
+      "noRealtime": "tylko rozkład",
+      "operator": "Przewoźnik",
+      "estimated": "Pozycja szacowana na podstawie rozkładu i bieżącego opóźnienia.",
+      "estimatedTimetable": "Pozycja szacowana na podstawie rozkładu.",
+      "preparing": "Trwa przygotowanie rozkładu; za pierwszym razem zajmuje to kilka minut.",
+      "timetableError": "Rozkład jest teraz niedostępny.",
+      "noKey": "Bez klucza GTFS-RT tylko godziny z rozkładu.",
+      "realtimeError": "Opóźnienia są teraz niedostępne; pozycje według rozkładu.",
+      "loadError": "Nie udało się wczytać pojazdów."
+    },
+    "search": {
+      "button": "Szukaj",
+      "placeholder": "Zgłoszenia, wydarzenia, linie, miejsca …",
+      "empty": "Nic nie znaleziono.",
+      "hint": "↑↓ wybierz · Enter przechodzi · Esc zamyka"
+    },
+    "sources": {
+      "title": "Źródła danych",
+      "button": "Źródła",
+      "state": {
+        "ok": "OK",
+        "stale": "nieaktualne",
+        "error": "Błąd",
+        "off": "wył."
+      },
+      "name": {
+        "police": "Policja",
+        "news": "Wiadomości",
+        "aviation": "Przestrzeń powietrzna",
+        "events": "Radar wydarzeń",
+        "departures": "Odjazdy",
+        "disruptions": "Utrudnienia",
+        "timetable": "Rozkład",
+        "realtime": "Czas rzeczywisty"
+      },
+      "items": "{count, plural, one {# wpis} few {# wpisy} many {# wpisów} other {# wpisu}}",
+      "never": "brak danych",
+      "noKey": "brak klucza",
+      "layerOff": "warstwa wył.",
+      "ago": "{age} temu"
+    },
+    "stations": {
+      "perDay": "Odjazdy dziennie",
+      "departures": "Najbliższe odjazdy",
+      "loading": "Ładowanie odjazdów …",
+      "error": "Nie udało się wczytać odjazdów.",
+      "none": "W najbliższych godzinach nic stąd nie odjeżdża.",
+      "live": "Rozkład z opóźnieniami · stan na {time}",
+      "scheduleOnly": "Godziny według rozkładu, bez opóźnień.",
+      "showVehicle": "Pokaż na mapie",
+      "moreLines": "+{count} więcej"
     }
   }
 }

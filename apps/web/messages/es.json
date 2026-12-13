@@ -2350,7 +2350,9 @@
       "events": "Eventos y ferias",
       "aviation": "Aviación",
       "dangerOnly": "Solo peligros",
-      "transit": "Transporte e incidencias"
+      "transit": "Transporte e incidencias",
+      "vehicles": "Vehículos en directo",
+      "stops": "Paradas"
     },
     "feed": {
       "title": "Ahora",
@@ -2370,7 +2372,9 @@
       "aircraft": "Avión",
       "helicopter": "Helicóptero",
       "transit": "Transporte público",
-      "disruption": "Incidencia de transporte"
+      "disruption": "Incidencia de transporte",
+      "vehicle": "Vehículo",
+      "station": "Parada"
     },
     "dangerType": {
       "demo": "Manifestación",
@@ -2403,11 +2407,19 @@
       "openSource": "Abrir fuente",
       "since": "Desde",
       "until": "Previsto hasta",
-      "lines": "Líneas"
+      "lines": "Líneas",
+      "position": "Posición",
+      "fromHotel": "Desde el hotel",
+      "heading": "Dirección",
+      "compass": "N,NE,E,SE,S,SO,O,NO"
     },
     "controls": {
       "hotel": "Ir al hotel",
-      "list": "Lista"
+      "list": "Lista",
+      "threeD": "Vista 3D",
+      "twoD": "Vista 2D",
+      "hideList": "Ocultar lista",
+      "showList": "Mostrar lista"
     },
     "transit": {
       "hubTitle": "Salidas cerca del hotel",
@@ -2427,7 +2439,71 @@
       "stopError": "Horarios no disponibles ahora.",
       "source": "Actualizado a las {time} · transport.opendata.ch",
       "disruptionsNoKey": "Los avisos de incidencias aún no están configurados.",
-      "disruptionsError": "Avisos de incidencias no disponibles ahora."
+      "disruptionsError": "Avisos de incidencias no disponibles ahora.",
+      "edge": "Andén {platform}"
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Tren",
+        "tram": "Tranvía",
+        "bus": "Autobús",
+        "other": "Vehículo"
+      },
+      "nextStop": "Próxima parada",
+      "delay": "Retraso",
+      "late": "+{min} min",
+      "onTime": "puntual",
+      "noRealtime": "solo horario",
+      "operator": "Operador",
+      "estimated": "Posición estimada a partir del horario y el retraso actual.",
+      "estimatedTimetable": "Posición estimada a partir del horario.",
+      "preparing": "Preparando el horario; la primera vez tarda unos minutos.",
+      "timetableError": "Horario no disponible ahora mismo.",
+      "noKey": "Sin clave GTFS-RT: solo horas del horario.",
+      "realtimeError": "Retrasos no disponibles ahora; posiciones según el horario.",
+      "loadError": "No se pudieron cargar los vehículos."
+    },
+    "search": {
+      "button": "Buscar",
+      "placeholder": "Avisos, eventos, líneas, lugares …",
+      "empty": "No se encontró nada.",
+      "hint": "↑↓ elegir · Enter va allí · Esc cierra"
+    },
+    "sources": {
+      "title": "Fuentes de datos",
+      "button": "Fuentes",
+      "state": {
+        "ok": "OK",
+        "stale": "desactualizado",
+        "error": "Error",
+        "off": "apagado"
+      },
+      "name": {
+        "police": "Policía",
+        "news": "Noticias",
+        "aviation": "Espacio aéreo",
+        "events": "Radar de eventos",
+        "departures": "Salidas",
+        "disruptions": "Incidencias",
+        "timetable": "Horario",
+        "realtime": "Tiempo real"
+      },
+      "items": "{count, plural, one {# entrada} other {# entradas}}",
+      "never": "aún sin datos",
+      "noKey": "sin clave",
+      "layerOff": "capa apagada",
+      "ago": "hace {age}"
+    },
+    "stations": {
+      "perDay": "Salidas al día",
+      "departures": "Próximas salidas",
+      "loading": "Cargando salidas …",
+      "error": "No se pudieron cargar las salidas.",
+      "none": "No sale nada en las próximas horas.",
+      "live": "Horario con retrasos · a las {time}",
+      "scheduleOnly": "Horas según el horario, sin retrasos.",
+      "showVehicle": "Mostrar en el mapa",
+      "moreLines": "+{count} más"
     }
   }
 }

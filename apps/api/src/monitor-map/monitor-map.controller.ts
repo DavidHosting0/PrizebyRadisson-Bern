@@ -14,12 +14,14 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { MonitorMapService } from './monitor-map.service';
 import { TransitService } from './transit/transit.service';
+import { VehiclesService } from './vehicles/vehicles.service';
 
 @Controller('monitor-map')
 export class MonitorMapController {
   constructor(
     private readonly monitorMap: MonitorMapService,
     private readonly transit: TransitService,
+    private readonly vehicles: VehiclesService,
   ) {}
 
   @Get('snapshot')
@@ -33,6 +35,27 @@ export class MonitorMapController {
   @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
   transitStatus() {
     return this.transit.getTransit();
+  }
+
+  /** Buses, trams and trains near Bern, positions computed from timetable and delays. */
+  @Get('vehicles')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  vehiclePositions() {
+    return this.vehicles.getVehicles();
+  }
+
+  /** Stations and stops in the Bern area, from the timetable. */
+  @Get('stops')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  stations() {
+    return this.vehicles.getStations();
+  }
+
+  /** Next departures at one station (UIC number), with delays where known. */
+  @Get('stops/:id')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  stationBoard(@Param('id') id: string) {
+    return this.vehicles.getStationBoard(id);
   }
 
   @Get('admin/status')
