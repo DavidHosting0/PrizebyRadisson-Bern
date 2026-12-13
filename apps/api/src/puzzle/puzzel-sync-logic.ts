@@ -15,8 +15,10 @@ import { listRowFingerprint, type PuzzelListRow } from './puzzel-http-parse';
 export type PuzzelConfig = {
   baseUrl: string;
   ticketsPath: string;
-  /** Cron sync every 15 minutes (PUZZEL_AUTO_SYNC=false turns it off). */
+  /** Automatic sync in the background (PUZZEL_AUTO_SYNC=false turns it off). */
   autoSync: boolean;
+  /** Minutes between automatic syncs, counted from the last start (a manual one too). */
+  syncMinutes: number;
   /** Chromium without a window for the login (PUZZEL_HEADLESS=false shows it). */
   headless: boolean;
   /** Time zone of the times Puzzel shows (they carry no offset). */
@@ -54,6 +56,7 @@ export function readPuzzelConfig(env: NodeJS.ProcessEnv = process.env): PuzzelCo
     baseUrl: (env.PUZZEL_BASE_URL?.trim() || 'https://radissonemea.cm.puzzel.com').replace(/\/+$/, ''),
     ticketsPath: env.PUZZEL_TICKETS_PATH?.trim() || '/tickets',
     autoSync: env.PUZZEL_AUTO_SYNC !== 'false',
+    syncMinutes: intFromEnv(env.PUZZEL_SYNC_MINUTES, 5, 1, 60),
     headless: env.PUZZEL_HEADLESS !== 'false',
     timeZone: tz && isValidTimeZone(tz) ? tz : DEFAULT_TIME_ZONE,
     closedDays: intFromEnv(env.PUZZEL_CLOSED_DAYS, 14, 0, 365),

@@ -60,7 +60,7 @@ export type PuzzelOverview = {
   login: PuzzelLoginMeta;
   session: PuzzelSessionState;
   aiConfigured: boolean;
-  settings: { autoSync: boolean; timeZone: string; closedDays: number };
+  settings: { autoSync: boolean; syncMinutes: number; timeZone: string; closedDays: number };
 };
 
 export type ReservationField =
