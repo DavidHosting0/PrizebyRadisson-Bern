@@ -1,3 +1,5 @@
+import type { SupportedLocale } from './locale';
+
 /**
  * Claude (Anthropic API) per feature. Every module has its own API key, pasted by an admin
  * on /a/ai, so usage and cost show up per key in the Anthropic Console. Stored encrypted;
@@ -89,6 +91,18 @@ export const AI_MODULES: Record<AiModuleId, AiModuleInfo> = {
     defaultTier: 'fast',
     active: true,
   },
+};
+
+/** Answer of the chat translation test on /a/ai (nothing is stored or sent to the chat). */
+export type AiTranslateTestResult = {
+  /** The translation, or the text itself when it already is in the target language. */
+  text: string;
+  /** Language the app detected in the text (null = not sure). */
+  sourceLocale: SupportedLocale | null;
+  /** false when the text already was in the target language, so no call went to Claude. */
+  translated: boolean;
+  /** Model that wrote the translation; null when no call was needed. */
+  model: string | null;
 };
 
 export type AiKeyTestResult = {

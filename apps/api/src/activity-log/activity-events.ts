@@ -595,6 +595,13 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   // Never keeps the body: it holds the pasted Claude keys. Only the module names go into the sentence.
   'PATCH /settings/ai-config': ev('settings.ai_config', SETTINGS, IMPORTANT, aiConfigText),
   'POST /settings/ai-config/test': ev('settings.ai_config.test', SETTINGS, TECHNICAL, aiKeyTestText),
+  // Keeps no body: the test text stays out of the log.
+  'POST /settings/ai-config/translate-test': ev(
+    'settings.ai_config.translate_test',
+    SETTINGS,
+    TECHNICAL,
+    'hat die Chat-Übersetzung getestet',
+  ),
   'PATCH /puzzle/action-settings': ev('puzzle.actions.settings', SETTINGS, IMPORTANT, 'hat die Puzzel-Freigaben geändert', {
     keep: 'all',
   }),
