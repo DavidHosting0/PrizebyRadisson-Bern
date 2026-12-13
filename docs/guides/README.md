@@ -98,8 +98,10 @@ Ein Gesamt-Build schreibt `pdf/index.json`: pro Anleitung Code, Titel, Untertite
 
 Die Seite «Anleitungen» (`/r/guides`) zeigt alle PDFs aus `pdf/` nach Thema geordnet. Die API liest dafür `pdf/index.json` und liefert die PDFs nur an angemeldete Personen mit dem Recht, Anleitungen zu lesen (`GET /api/v1/guides/documents`, `GET /api/v1/guides/documents/:code/pdf`). Die Vorlage VOR-00 erscheint dort nicht.
 
+Wer welche PDF sieht, legt ein Admin unter «Anleitungen: Zugriff» (`/a/guide-access`) pro Rolle fest. Ohne Einstellung sehen alle mit Leserecht eine Anleitung, ausser Anleitungen für Admins (Thema `admin` oder `audience: Admins`): die sehen zu Beginn nur Admins. Admins sehen immer alle. Gespeichert wird das in der Datenbank (`GuideDocumentAccess`), nicht in `index.json`.
+
 So kommt eine neue oder geänderte Anleitung auf den Server:
 
 1. Gesamt-Build ohne Filter laufen lassen (`node docs/guides/tools/build.mjs`). Nur er schreibt `index.json` neu.
 2. Markdown, PDFs und `index.json` committen und mergen.
-3. Auf dem Server wie gewohnt deployen. Eine Migration braucht es nicht. Liegt `docs/guides` dort an einem anderen Ort, zeigt die Umgebungsvariable `GUIDES_DIR` der API den Ordner.
+3. Auf dem Server wie gewohnt deployen. Für neue oder geänderte Anleitungen braucht es keine Migration. Liegt `docs/guides` dort an einem anderen Ort, zeigt die Umgebungsvariable `GUIDES_DIR` der API den Ordner.

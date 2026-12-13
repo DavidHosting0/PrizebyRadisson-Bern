@@ -40,3 +40,32 @@ export type GuideDocumentDto = {
   pages: number;
   updated: string | null;
 };
+
+/** Who sees one printed guide. Admin accounts always see every guide. */
+export type GuideDocumentAccessRuleDto = {
+  code: string;
+  /** Everyone who may read guides sees it, also roles created later. */
+  everyone: boolean;
+  /** Roles that see the guide when `everyone` is false. */
+  roleIds: string[];
+};
+
+export type GuideDocumentAccessGuideDto = GuideDocumentAccessRuleDto & {
+  title: string;
+  topic: string;
+  topicName: string;
+  color: string | null;
+  topicOrder: number;
+  audience: string | null;
+  /** Written for admins: hidden from other users by default. */
+  adminGuide: boolean;
+  /** No admin change yet: the guide follows the default. */
+  isDefault: boolean;
+};
+
+export type GuideDocumentAccessDto = {
+  roles: { id: string; name: string; color: string; memberCount: number }[];
+  guides: GuideDocumentAccessGuideDto[];
+};
+
+export type SetGuideDocumentAccessPayload = { items: GuideDocumentAccessRuleDto[] };

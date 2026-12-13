@@ -8,7 +8,7 @@ where: Admin-Bereich › «Property» › «Guides»
 device: Computer
 version: 1.0
 updated: 2026-12-13
-keywords: Anleitungen, Guides, Anleitung schreiben, Editor, New guide, Title, Category, Kategorie, Summary, Kurztext, Body, Markdown, Vorschau, Published, veröffentlichen, Draft, Entwurf, Sort order, Reihenfolge, Save guide, Delete, löschen, verstecken, PDF, gedruckte Anleitungen, PDF öffnen, Weitere Anleitungen
+keywords: Anleitungen, Guides, Anleitung schreiben, Editor, New guide, Title, Category, Kategorie, Summary, Kurztext, Body, Markdown, Vorschau, Published, veröffentlichen, Draft, Entwurf, Sort order, Reihenfolge, Save guide, Delete, löschen, verstecken, PDF, gedruckte Anleitungen, PDF öffnen, Weitere Anleitungen, Zugriff, Sichtbarkeit, Rollen
 related: GRU-01, ADM-02
 ---
 
@@ -245,6 +245,14 @@ Die PDF-Anleitungen oben auf der Seite entstehen zusammen mit der App. Neue und 
 - **Änderung wünschen.** Fehlt eine Anleitung oder ist sie veraltet, sag es der Person, die die App betreut. Nach dem nächsten Update steht die neue Fassung auf der Seite.
 - **Was die Karte zeigt.** Titel, Kurztext, für wen die Anleitung ist und wie viele Seiten sie hat.
 
+## Festlegen, wer welche PDF sieht
+
+Admins sehen immer alle PDF-Anleitungen. Für alle anderen legst du fest, welche Rolle welche Anleitung sieht. Anleitungen für Admins sind zu Beginn nur für Admins sichtbar.
+
+1. **Seite öffnen.** Klicke in der linken Leiste auf «Anleitungen: Zugriff». Jede Zeile ist eine Anleitung, jede Spalte eine Rolle.
+2. **Häkchen setzen.** Ein Häkchen heisst: Diese Rolle sieht die Anleitung. «Alle» heisst: jede Person, auch in Rollen, die später dazukommen. Das Häkchen in der Zeile eines Themas ändert alle Anleitungen dieses Themas auf einmal.
+3. **Speichern.** Klicke oben rechts auf «Speichern». Mit «Standard» setzt du eine Anleitung auf den Anfangszustand zurück.
+
 ## Wenn etwas nicht klappt
 
 | Problem | Was du tust |
@@ -254,6 +262,7 @@ Die PDF-Anleitungen oben auf der Seite entstehen zusammen mit der App. Neue und 
 | Die Frage „You have unsaved changes. Discard them?“ erscheint. | Du hast noch nicht gespeichert. Willst du die Änderungen behalten, brich ab und klicke zuerst auf «Save guide». |
 | „Die Anleitung konnte nicht geöffnet werden. Bitte versuche es noch einmal.“ | Noch einmal auf die Karte klicken. Klappt es weiter nicht, die Seite neu laden. |
 | Eine PDF-Anleitung fehlt oder ist veraltet. | Sag es der Person, die die App betreut. Hochladen kannst du sie nicht. |
+| Jemand sieht eine PDF-Anleitung nicht. | Prüfe unter «Anleitungen: Zugriff», ob eine Rolle der Person ein Häkchen hat. |
 
 ## Häufige Fragen
 
