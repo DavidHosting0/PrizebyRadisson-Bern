@@ -1012,7 +1012,20 @@
       "autoAdded": "Nowa o {time}",
       "watchBanner": "Kontrola przyjazdów działa do night audit (uruchomił(a) {name} o {time})",
       "watchBannerTakeover": "Nowe rezerwacje są przetwarzane automatycznie. Nowe uruchomienie przejmuje.",
-      "watchOpenRun": "Otwórz przebieg"
+      "watchOpenRun": "Otwórz przebieg",
+      "morningBriefButton": "Tekst poranny",
+      "morningBriefTitle": "Tekst poranny do hotelkit",
+      "morningBriefSubtitle": "Skopiuj i wklej do wpisu w hotelkit.",
+      "morningBriefFiguresAt": "EMMA, stan na {time}",
+      "morningBriefFiguresMissing": "Dane z EMMA niedostępne: {error}",
+      "morningBriefNoShifts": "Dziś brak zmian w grafiku.",
+      "morningBriefCopyImage": "Kopiuj jako obraz",
+      "morningBriefCopyTable": "Kopiuj jako tabelę",
+      "morningBriefCopied": "Skopiowano",
+      "morningBriefDownload": "Pobierz obraz",
+      "morningBriefCopyFailed": "Kopiowanie nie powiodło się. Pobierz obraz i wklej go w hotelkit.",
+      "morningBriefToRun": "Do przebiegu",
+      "morningBriefLoadFailed": "Nie udało się wczytać tekstu porannego."
     }
   },
   "schedule": {
@@ -1308,7 +1321,7 @@
     "integrations": "Integracje",
     "analytics": "Analityka",
     "reservationStats": "Rezerwacje",
-    "aiConfigNote": "Wiadomości czatu są wysyłane do OpenAI do tłumaczenia, gdy skonfigurowano klucz API."
+    "aiConfigNote": "Wiadomości czatu są wysyłane do Claude (Anthropic) do tłumaczenia, gdy skonfigurowano klucz API."
   },
   "reservationStats": {
     "title": "Statystyki rezerwacji",
@@ -1852,7 +1865,6 @@
     "updatedAt": "Stan na {time}",
     "syncNow": "Synchronizuj teraz",
     "syncing": "Synchronizacja…",
-    "teamAll": "Wszystkie zespoły",
     "viewsTitle": "Widok",
     "view": {
       "active": "Otwarte",
@@ -1870,7 +1882,7 @@
       "SONSTIGES": "Inne",
       "SPAM": "Spam"
     },
-    "teamTitle": "Zespół",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Szukaj po numerze, temacie, nadawcy lub treści",
     "notConnected": "Puzzel nie jest jeszcze połączony. Administrator może wpisać dane logowania w Admin → Puzzel.",
     "noTeam": "Żaden zespół Puzzel nie jest włączony. Administrator może to zmienić w Admin → Puzzel.",
@@ -2223,11 +2235,57 @@
       "description": "Opis",
       "more": "Pokaż więcej",
       "less": "Pokaż mniej",
-      "aiLater": "Ocena AI pojawi się później: wpływ na popyt, porównanie z poprzednimi latami i wskazówka cenowa.",
       "openSource": "Otwórz źródło",
       "series": "Seria · {count} terminów",
       "occupancy": "Obłożenie w te dni",
       "occupancyHint": "Po prawej: zmiana w ostatnich 24 godzinach. Kliknięcie otwiera dzień."
+    },
+    "ai": {
+      "short": "AI",
+      "title": "Ocena AI",
+      "visitors": "Odwiedzający (najbardziej ruchliwy dzień)",
+      "hotelImpact": "Znaczenie dla hotelu",
+      "audience": "Publiczność",
+      "confidence": "Pewność",
+      "impact": {
+        "none": "Brak",
+        "low": "Niskie",
+        "medium": "Średnie",
+        "high": "Wysokie"
+      },
+      "audienceValue": {
+        "local": "Lokalna",
+        "regional": "Regionalna",
+        "national": "Cała Szwajcaria",
+        "international": "Międzynarodowa"
+      },
+      "confidenceValue": {
+        "low": "Niepewna",
+        "medium": "Średnia",
+        "high": "Wysoka"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "Rozmiar w radarze pochodzi z tej oceny",
+      "notUsedForSize": "Rozmiar w radarze pochodzi ze źródła lub z reguł",
+      "estimatedAt": "oceniono {date}",
+      "none": "Dla tego wydarzenia nie ma jeszcze oceny AI. Oceniane są wydarzenia do {days} dni naprzód, po każdym skanowaniu.",
+      "notConfigured": "Ocena AI nie jest jeszcze skonfigurowana. Administrator dodaje klucz Claude w Admin → AI przy module „Event-Radar”.",
+      "sourceName": "Ocena AI (Claude)",
+      "schedule": "Po każdym skanowaniu, wydarzenia do {days} dni naprzód",
+      "analyseNow": "Oceń teraz",
+      "lastRun": "Ostatnie uruchomienie",
+      "analysedCount": "Ocenione",
+      "pending": "Pozostałe",
+      "failed": "Nieudane",
+      "setupHint": "Nie zapisano jeszcze klucza Claude. Bez klucza wszystko zostaje jak dotąd (rozmiar według reguł).",
+      "setupLink": "Otwórz Admin → AI",
+      "state": {
+        "off": "Nieskonfigurowana",
+        "running": "Trwa ocena…",
+        "error": "Błąd w ostatnim uruchomieniu",
+        "never": "Jeszcze nie uruchomiono",
+        "ok": "Gotowa"
+      }
     },
     "sources": {
       "active": "Aktywne",

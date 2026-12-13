@@ -6,6 +6,7 @@ import { ReservationsModule } from '../reservations/reservations.module';
 import { ArrivalCheckController } from './arrival-check.controller';
 import { ArrivalCheckScheduler } from './arrival-check.scheduler';
 import { ArrivalCheckService } from './arrival-check.service';
+import { MorningBriefService } from './morning-brief.service';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { ArrivalCheckService } from './arrival-check.service';
     forwardRef(() => ReservationsModule),
   ],
   controllers: [ArrivalCheckController],
-  providers: [ArrivalCheckService, ArrivalCheckScheduler],
+  providers: [ArrivalCheckService, ArrivalCheckScheduler, MorningBriefService],
   exports: [ArrivalCheckService],
 })
 export class ArrivalCheckModule {}

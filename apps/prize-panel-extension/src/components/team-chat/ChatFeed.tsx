@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { Avatar } from '@/components/Avatar';
 import type { ChatUiStrings } from '@/lib/chat-ui';
+import { Icon } from '@/components/ui/Icon';
 
 /* Building blocks of the team chat feed in the side panel (≈300px wide). */
 
@@ -80,11 +81,11 @@ export function isDamageOpen(d: DmgRow): boolean {
 type Tone = 'amber' | 'blue' | 'green' | 'red' | 'grey';
 
 const PILL_TONE: Record<Tone, string> = {
-  amber: 'bg-[rgba(224,160,74,0.18)] text-[#F5C27A]',
-  blue: 'bg-action/25 text-[#8DB4DA]',
-  green: 'bg-[rgba(61,154,106,0.2)] text-[#7FC79E]',
-  red: 'bg-[rgba(194,65,58,0.22)] text-[#F09595]',
-  grey: 'bg-white/10 text-sidebar-muted',
+  amber: 'bg-[#3A3222] text-[#F2D49B]',
+  blue: 'bg-[#22344A] text-[#9CC3E6]',
+  green: 'bg-[#22382F] text-[#A9DDBF]',
+  red: 'bg-[#3A2B35] text-[#F0B4B4]',
+  grey: 'bg-[#243044] text-[#B9C6D6]',
 };
 
 const DAMAGE_TONE: Record<DamageStatus, Tone> = {
@@ -132,7 +133,7 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return (
     <span
       className={clsx(
-        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-px text-[11px] font-medium',
+        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[10.5px] font-medium leading-4',
         PILL_TONE[tone],
       )}
     >
@@ -219,7 +220,7 @@ export function DamageCard({
   return (
     <div
       className={clsx(
-        'rounded-[14px] rounded-tl-[4px] border border-[#5A2E34] bg-[#221B25] p-2 transition-shadow',
+        'rounded-[12px] rounded-tl-[4px] border border-[#2F4766] bg-[#1F2C40] p-2.5 transition-shadow',
         flash && 'ring-2 ring-action/70',
       )}
     >
@@ -236,22 +237,25 @@ export function DamageCard({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-1">
-            <span className="truncate text-[11px] font-medium text-[#F09595]">{ui.damageReport}</span>
+            <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[#F0B4B4]">
+              <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-[#3A2B35]">
+                <Icon name="wrench" size={11} />
+              </span>
+              <span className="truncate">{ui.damageShort(dmg.room.roomNumber)}</span>
+            </span>
             <span className="flex shrink-0 items-center gap-1">
               <Pill tone={damageTone(dmg.status)}>{damageStatusLabel(dmg.status, ui)}</Pill>
               {onCollapse && <CollapseButton onClick={onCollapse} label={ui.toggleDetails} />}
             </span>
           </div>
-          <p className="mt-0.5 text-[13px] font-medium leading-snug text-white">
-            {ui.room(dmg.room.roomNumber)} · {ui.damageType(dmg.damageType)}
-          </p>
+          <p className="mt-1 text-[13px] font-medium leading-snug text-white">{ui.damageType(dmg.damageType)}</p>
           {dmg.description.trim() && (
             <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#CBD5E1]">{dmg.description.trim()}</p>
           )}
         </div>
       </div>
       {canUpdate && (
-        <div role="radiogroup" aria-label={ui.damageReport} className="mt-2 flex overflow-hidden rounded-[9px] border border-[#3A3F4E]">
+        <div role="radiogroup" aria-label={ui.damageReport} className="mt-2 flex overflow-hidden rounded-[9px] border border-[#2F4766]">
           {DAMAGE_STATUSES.map((s, i) => {
             const active = dmg.status === s;
             return (
@@ -264,7 +268,7 @@ export function DamageCard({
                 onClick={() => onStatus(s)}
                 className={clsx(
                   'min-w-0 flex-1 truncate px-1 py-1 text-center text-[12px] transition-colors disabled:cursor-default',
-                  i > 0 && 'border-l border-[#3A3F4E]',
+                  i > 0 && 'border-l border-[#2F4766]',
                   active ? PILL_TONE[DAMAGE_TONE[s]] : 'text-sidebar-muted hover:bg-white/5 hover:text-white',
                 )}
               >
@@ -298,21 +302,24 @@ export function RequestCard({
   return (
     <div
       className={clsx(
-        'rounded-[14px] rounded-tl-[4px] border border-[#2B4560] bg-[#1A2534] px-2.5 py-2 transition-shadow',
+        'rounded-[12px] rounded-tl-[4px] border border-[#2F4766] bg-[#1F2C40] p-2.5 transition-shadow',
         flash && 'ring-2 ring-action/70',
       )}
     >
       <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-[11px] font-medium text-[#8DB4DA]">{ui.serviceRequest}</span>
+        <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[#9CC3E6]">
+          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-[#22344A]">
+            <Icon name="concierge" size={11} />
+          </span>
+          <span className="truncate">{ui.requestShort(req.room.roomNumber)}</span>
+        </span>
         <span className="flex shrink-0 items-center gap-1">
           {req.priority === 'URGENT' && isRequestOpen(req) && <Pill tone="red">{ui.urgent}</Pill>}
           <Pill tone={requestTone(req.status)}>{requestStatusLabel(req.status, ui)}</Pill>
           {onCollapse && <CollapseButton onClick={onCollapse} label={ui.toggleDetails} />}
         </span>
       </div>
-      <p className="mt-0.5 text-[13px] font-medium leading-snug text-white">
-        {ui.room(req.room.roomNumber)} · {req.type.label}
-      </p>
+      <p className="mt-1 text-[13px] font-medium leading-snug text-white">{req.type.label}</p>
       {claimLine && <p className="mt-0.5 text-[12px] text-sidebar-muted">{claimLine}</p>}
       {actions && <div className="mt-1.5 flex flex-wrap gap-1.5">{actions}</div>}
     </div>
@@ -342,7 +349,7 @@ export function SlimLine({
       title={title}
       aria-expanded={false}
       className={clsx(
-        'flex w-full items-center gap-2 rounded-[10px] border border-sidebar-border px-2.5 py-1.5 text-left text-[12px] text-sidebar-muted transition-colors hover:bg-white/5',
+        'flex w-full items-center gap-2 rounded-[10px] border border-[#243044] px-2.5 py-1.5 text-left text-[12px] text-sidebar-muted transition-colors hover:bg-white/[0.04]',
         flash && 'ring-2 ring-action/70',
       )}
     >
@@ -388,19 +395,19 @@ export function OpenStrip({
     .join(' · ');
 
   return (
-    <div className="shrink-0 border-b border-sidebar-border bg-[#1E2836]">
+    <div className="shrink-0 border-b border-[#4A3D25] bg-[#2B2519]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-2.5 py-[7px] text-left text-[12px]"
       >
-        <span className="h-2 w-2 shrink-0 rounded-full bg-[#E0A04A]" />
-        <span className="min-w-0 flex-1 truncate text-[#F5D9A8]">{summary}</span>
-        <span className="shrink-0 text-[#85B7EB]">{open ? ui.hide : ui.show}</span>
+        <span className="h-2 w-2 shrink-0 rounded-full bg-[#E0B25C]" />
+        <span className="min-w-0 flex-1 truncate text-[#F2D49B]">{summary}</span>
+        <span className="shrink-0 font-medium text-[#9CC3E6]">{open ? ui.hide : ui.show}</span>
       </button>
       {open && (
-        <ul className="max-h-[45vh] overflow-y-auto overscroll-contain border-t border-sidebar-border/60 py-0.5">
+        <ul className="max-h-[45vh] overflow-y-auto overscroll-contain border-t border-[#4A3D25]/70 bg-sidebar py-0.5">
           {entries.map((e) => (
             <li key={e.key}>
               <button
@@ -411,7 +418,7 @@ export function OpenStrip({
                 }}
                 className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[12px] hover:bg-white/5"
               >
-                <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', e.kind === 'req' ? 'bg-[#8DB4DA]' : 'bg-[#F09595]')} />
+                <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', e.kind === 'req' ? 'bg-[#9CC3E6]' : 'bg-[#F0B4B4]')} />
                 <span className="min-w-0 flex-1 truncate text-white">
                   {e.kind === 'req'
                     ? `${ui.requestShort(e.req.room.roomNumber)} · ${e.req.type.label}`

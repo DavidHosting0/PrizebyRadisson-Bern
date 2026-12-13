@@ -1,11 +1,11 @@
-import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import OpenAI from 'openai';
-import { SettingsService } from '../settings/settings.service';
+import { BadGatewayException, Injectable } from '@nestjs/common';
+import { ClaudeService } from '../ai/claude.service';
 import {
   REVIEW_REPLY_SCHEMA,
   buildSystemPrompt,
   buildUserPrompt,
   coerceReplyOutput,
+  type ReviewCategoryScore,
   type ReviewReplyDraft,
 } from './review-reply-logic';
 import { ReviewReplySettingsService } from './review-reply-settings.service';
@@ -17,61 +17,33 @@ import { ReviewReplySettingsService } from './review-reply-settings.service';
  */
 @Injectable()
 export class ReviewReplyService {
-  private readonly log = new Logger(ReviewReplyService.name);
-
   constructor(
-    private readonly settings: SettingsService,
+    private readonly claude: ClaudeService,
     private readonly replySettings: ReviewReplySettingsService,
   ) {}
 
   async isConfigured(): Promise<boolean> {
-    return Boolean(await this.settings.getAiConfigSecrets());
+    return this.claude.isConfigured('reviewReply');
   }
 
-  async draft(review: string): Promise<ReviewReplyDraft & { model: string }> {
-    const config = await this.settings.getAiConfigSecrets();
-    if (!config?.openaiApiKey) {
-      throw new ServiceUnavailableException('Es ist kein OpenAI-Key hinterlegt. Ein Admin trägt ihn unter Admin → AI ein.');
-    }
-    const model = config.openaiModel || 'gpt-4o-mini';
+  /** AiError (no key, limit, no answer) reaches the caller as an HTTP error with a German message. */
+  async draft(
+    review: string,
+    score: number | null = null,
+    categories: ReviewCategoryScore[] = [],
+  ): Promise<ReviewReplyDraft & { model: string }> {
     const texts = await this.replySettings.texts();
-    const client = new OpenAI({ apiKey: config.openaiApiKey });
-
-    let content: string | null | undefined;
+    const { data, model } = await this.claude.json('reviewReply', {
+      system: buildSystemPrompt(texts),
+      user: buildUserPrompt(review, score, categories),
+      schema: REVIEW_REPLY_SCHEMA.schema as unknown as Record<string, unknown>,
+      maxTokens: 8000,
+      effort: 'medium',
+      // «Neuer Vorschlag» sends the same style and facts again within seconds.
+      cacheSystem: true,
+    });
     try {
-      const completion = await client.chat.completions.create({
-        model,
-        messages: [
-          { role: 'system', content: buildSystemPrompt(texts) },
-          { role: 'user', content: buildUserPrompt(review) },
-        ],
-        response_format: {
-          type: 'json_schema',
-          json_schema: REVIEW_REPLY_SCHEMA as unknown as OpenAI.ResponseFormatJSONSchema['json_schema'],
-        },
-        // Some variety, so «Neuer Vorschlag» gives a different wording.
-        temperature: 0.7,
-        max_completion_tokens: 1500,
-      });
-      const choice = completion.choices?.[0];
-      content = choice?.message?.content;
-      if (choice?.finish_reason && choice.finish_reason !== 'stop') {
-        this.log.warn(`[Booking-Antwort] Antwort endete mit "${choice.finish_reason}"`);
-      }
-    } catch (err) {
-      this.log.warn(`[Booking-Antwort] OpenAI-Fehler: ${err instanceof Error ? err.message : String(err)}`);
-      throw new BadGatewayException('Die KI hat gerade nicht geantwortet. Bitte nochmals versuchen.');
-    }
-
-    if (!content) throw new BadGatewayException('Die KI hat keine Antwort geliefert.');
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      throw new BadGatewayException('Die KI-Antwort war unvollständig. Bitte nochmals versuchen.');
-    }
-    try {
-      return { ...coerceReplyOutput(parsed), model };
+      return { ...coerceReplyOutput(data), model };
     } catch (err) {
       throw new BadGatewayException(err instanceof Error ? err.message : 'Die KI hat keinen Antworttext geliefert.');
     }

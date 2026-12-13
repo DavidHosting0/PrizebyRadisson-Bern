@@ -1,13 +1,10 @@
 import {
-  PANEL_BORDER_RADIUS_PX,
   PANEL_MAX_HEIGHT_PX,
   PANEL_MESSAGE,
   PANEL_WIDTH_PX,
   SIDEBAR_BORDER,
   SIDEBAR_COLOR,
   STORAGE_KEYS,
-  TAB_HEIGHT_PX,
-  TAB_WIDTH_PX,
   storageGetBoolean,
   storageSet,
 } from '../lib/storage';
@@ -19,23 +16,45 @@ import { startEmmaBernTicketListWatcher } from './emma-bernticket-list';
 import { startEmmaRoomSuggestWatcher } from './emma-room-suggest';
 
 const HOST_ID = 'prize-panel-host';
+const TAB_DOT_ID = 'prize-panel-tab-dot';
+
+/* Local look values (the shared ones in lib/storage stay as they are). */
+const SHELL_RADIUS = '16px 0 0 16px';
+const TAB_RADIUS = '12px 0 0 12px';
+const TAB_W_PX = 34;
+const TAB_H_PX = 64;
+const UNREAD_DOT_COLOR = '#E0B25C';
 
 let injectMsgs: ExtensionMessages = getMessages('de');
+/** New team-chat message toasted while the panel was collapsed; cleared when the panel opens. */
+let tabUnread = false;
 
 function logoImgHtml() {
   const url = chrome.runtime.getURL('PrizeByRadisson.png');
-  return `<img src="${url}" alt="Prize by Radisson Bern" style="width:28px;height:auto;max-height:34px;object-fit:contain;filter:brightness(0) invert(1);pointer-events:none" />`;
+  return `<img src="${url}" alt="Prize by Radisson Bern" style="width:22px;height:auto;max-height:28px;object-fit:contain;filter:brightness(0) invert(1);opacity:.92;pointer-events:none" />`;
+}
+
+function tabDotHtml() {
+  return (
+    `<span id="${TAB_DOT_ID}" aria-hidden="true" style="position:absolute;top:5px;left:5px;` +
+    `width:8px;height:8px;box-sizing:content-box;border-radius:50%;background:${UNREAD_DOT_COLOR};` +
+    `border:2px solid ${SIDEBAR_COLOR};pointer-events:none;display:${tabUnread ? 'block' : 'none'}"></span>`
+  );
+}
+
+function setTabUnread(tab: HTMLButtonElement, unread: boolean) {
+  tabUnread = unread;
+  const dot = tab.querySelector<HTMLElement>(`#${TAB_DOT_ID}`);
+  if (dot) dot.style.display = unread ? 'block' : 'none';
 }
 
 function applyCollapsed(shell: HTMLElement, tab: HTMLButtonElement, collapsed: boolean) {
-  const radius = `${PANEL_BORDER_RADIUS_PX}px 0 0 ${PANEL_BORDER_RADIUS_PX}px`;
-
   if (collapsed) {
     shell.style.width = '0';
     shell.style.opacity = '0';
     shell.style.pointerEvents = 'none';
     tab.style.display = 'flex';
-    tab.innerHTML = logoImgHtml();
+    tab.innerHTML = logoImgHtml() + tabDotHtml();
     tab.title = injectMsgs.inject.openPanel;
     tab.setAttribute('aria-label', injectMsgs.inject.openPanel);
     tab.setAttribute('aria-expanded', 'false');
@@ -46,10 +65,11 @@ function applyCollapsed(shell: HTMLElement, tab: HTMLButtonElement, collapsed: b
     tab.style.display = 'none';
     tab.title = injectMsgs.inject.panelTitle;
     tab.setAttribute('aria-expanded', 'true');
+    setTabUnread(tab, false);
   }
 
-  shell.style.borderRadius = radius;
-  tab.style.borderRadius = radius;
+  shell.style.borderRadius = SHELL_RADIUS;
+  tab.style.borderRadius = TAB_RADIUS;
 }
 
 async function togglePanel(
@@ -78,8 +98,6 @@ function injectPanel() {
 
   const chatFocused = () => panelChatOpen && !panelCollapsed;
 
-  const radius = `${PANEL_BORDER_RADIUS_PX}px 0 0 ${PANEL_BORDER_RADIUS_PX}px`;
-
   const host = document.createElement('div');
   host.id = HOST_ID;
   Object.assign(host.style, {
@@ -104,8 +122,8 @@ function injectPanel() {
     background: SIDEBAR_COLOR,
     border: `1px solid ${SIDEBAR_BORDER}`,
     borderRight: 'none',
-    borderRadius: radius,
-    boxShadow: '-4px 0 24px rgba(26, 35, 50, 0.22), -1px 0 0 rgba(45, 58, 79, 0.5)',
+    borderRadius: SHELL_RADIUS,
+    boxShadow: '-8px 0 28px rgba(15, 23, 42, 0.14), -1px 0 3px rgba(15, 23, 42, 0.08)',
     transition:
       'width 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms cubic-bezier(0.4, 0, 0.2, 1)',
     pointerEvents: 'auto',
@@ -128,23 +146,27 @@ function injectPanel() {
   tab.id = 'prize-panel-tab';
   tab.type = 'button';
   Object.assign(tab.style, {
-    width: `${TAB_WIDTH_PX}px`,
-    height: `${TAB_HEIGHT_PX}px`,
-    minWidth: `${TAB_WIDTH_PX}px`,
+    position: 'relative',
+    boxSizing: 'border-box',
+    width: `${TAB_W_PX}px`,
+    height: `${TAB_H_PX}px`,
+    minWidth: `${TAB_W_PX}px`,
+    margin: '0',
+    padding: '0',
     border: `1px solid ${SIDEBAR_BORDER}`,
     borderRight: 'none',
-    background: `linear-gradient(180deg, ${SIDEBAR_COLOR} 0%, #141c28 100%)`,
+    background: SIDEBAR_COLOR,
     color: 'white',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius,
-    boxShadow: '-4px 0 20px rgba(26, 35, 50, 0.25)',
+    borderRadius: TAB_RADIUS,
+    boxShadow: '-4px 0 16px rgba(15, 23, 42, 0.16), -1px 0 3px rgba(15, 23, 42, 0.1)',
     transition: 'filter 150ms ease, transform 150ms ease',
     pointerEvents: 'auto',
   });
-  tab.innerHTML = logoImgHtml();
+  tab.innerHTML = logoImgHtml() + tabDotHtml();
   tab.addEventListener('mouseenter', () => {
     tab.style.filter = 'brightness(1.12)';
   });
@@ -187,7 +209,10 @@ function injectPanel() {
     }
   });
 
-  startChatAlertWatcher(chatFocused);
+  // Unread dot only while the tab is what this page shows (panel collapsed here).
+  startChatAlertWatcher(chatFocused, () => {
+    if (tab.style.display !== 'none') setTabUnread(tab, true);
+  });
   startEmmaBernTicketWatcher();
   startEmmaBernTicketListWatcher();
   startEmmaRoomSuggestWatcher();

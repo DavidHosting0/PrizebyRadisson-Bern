@@ -60,6 +60,33 @@ export function shiftAnchor(mode: RangeMode, anchor: Date, dir: 1 | -1): Date {
   }
 }
 
+/** True when d is where a page of this mode starts (the arrows land there; panning can leave it). */
+export function isPageStart(mode: RangeMode, d: Date): boolean {
+  return dayDiff(rangeFor(mode, d).start, d) === 0;
+}
+
+/**
+ * Days the timeline keeps ready on each side of what is visible, so dragging and the mouse wheel
+ * move smoothly. Kept smaller for the quarter so the data window stays within the API limit.
+ */
+export function panBufferDays(mode: RangeMode, days: number): number {
+  return mode === 'quarter' ? 46 : Math.max(days, 14);
+}
+
+/**
+ * Dates to load for a view: the visible days plus twice the pan buffer on each side, widened to
+ * whole months so the request only changes when panning crosses a month.
+ */
+export function dataWindow(mode: RangeMode, start: Date, days: number): { from: Date; to: Date } {
+  const buffer = panBufferDays(mode, days);
+  const a = addDays(start, -2 * buffer);
+  const b = addDays(start, days + 2 * buffer);
+  return {
+    from: new Date(a.getFullYear(), a.getMonth(), 1),
+    to: new Date(b.getFullYear(), b.getMonth() + 1, 0),
+  };
+}
+
 /** Minimum width of one day column in px, so bars stay readable. */
 export const MIN_COL_PX: Record<RangeMode, number> = {
   week: 110,

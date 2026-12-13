@@ -49,12 +49,52 @@ function errorText(err: unknown): string {
   return raw && raw.length < 200 && !raw.trimStart().startsWith('<') ? raw : '';
 }
 
-async function draft(review: string): Promise<ReviewReplyDraftResult> {
+/** Score 1–10 from the content script, or null (not found on the card). */
+function scoreOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10
+    ? Math.round(value * 10) / 10
+    : null;
+}
+
+export type ReviewCategoryScore = { name: string; score: number };
+
+/** Category scores from the content script («Staff» 10, «Location» 5): at most 12, each with a name and a score 1–10. */
+function categoriesOrEmpty(value: unknown): ReviewCategoryScore[] {
+  if (!Array.isArray(value)) return [];
+  const out: ReviewCategoryScore[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== 'object') continue;
+    const { name, score } = item as Record<string, unknown>;
+    const cleanName = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+    const cleanScore = scoreOrNull(score);
+    if (cleanName && cleanScore !== null) out.push({ name: cleanName, score: cleanScore });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+type DraftResponse = { language: string; reply: string; replyEnglish: string };
+
+function postDraft(body: Record<string, unknown>) {
+  return api<DraftResponse>('/review-reply/draft', { method: 'POST', body: JSON.stringify(body) });
+}
+
+async function draft(review: string, score: number | null, categories: ReviewCategoryScore[]): Promise<ReviewReplyDraftResult> {
+  // No score or categories field at all when none was found.
+  const body: Record<string, unknown> = { review };
+  if (score !== null) body.score = score;
+  if (categories.length) body.categories = categories;
   try {
-    const res = await api<{ language: string; reply: string; replyEnglish: string }>('/review-reply/draft', {
-      method: 'POST',
-      body: JSON.stringify({ review }),
-    });
+    let res: DraftResponse;
+    try {
+      res = await postDraft(body);
+    } catch (err) {
+      // An API from before extension 1.1.43 rejects the unknown field: ask again without it.
+      const raw = err instanceof Error ? err.message : '';
+      if (!body.categories || !/property categories should not exist/i.test(raw)) throw err;
+      delete body.categories;
+      res = await postDraft(body);
+    }
     return { ok: true, language: res.language ?? '', reply: res.reply ?? '', replyEnglish: res.replyEnglish ?? '' };
   } catch (err) {
     return { ok: false, error: errorText(err) };
@@ -69,7 +109,7 @@ export function registerReviewReplyHandlers() {
     }
     if (message?.type === PANEL_MESSAGE.reviewReplyDraft) {
       const review = typeof message.review === 'string' ? message.review : '';
-      void draft(review).then(sendResponse);
+      void draft(review, scoreOrNull(message.score), categoriesOrEmpty(message.categories)).then(sendResponse);
       return true;
     }
     return undefined;

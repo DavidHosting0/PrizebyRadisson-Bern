@@ -51,16 +51,34 @@ export type PuzzelLoginMeta = {
 
 export type PuzzelTeam = { id: string; puzzelId: number; name: string; syncEnabled: boolean };
 
+/** One hotel in the Puzzel list = one switched-on Puzzel team (e.g. Bern, Hamburg-City). */
+export type PuzzelHotel = {
+  teamId: string;
+  puzzelId: number;
+  /** Short name, e.g. "Hamburg-City". */
+  label: string;
+  /** The hotel everyone with Puzzel access sees (Bern). */
+  home: boolean;
+  counts: Record<PuzzelBucket, number>;
+};
+
+/** localStorage key: the hotel last chosen in the Puzzel list (team id). */
+export const PUZZEL_HOTEL_KEY = 'puzzel:hotel';
+
 export type PuzzelOverview = {
   teams: PuzzelTeam[];
+  /** All hotels this user sees together. */
   counts: Record<PuzzelBucket, number>;
+  /** Hotels this user may switch between, home first (missing from an older API). */
+  hotels?: PuzzelHotel[];
+  canSwitchHotel?: boolean;
   lastRun: PuzzelSyncRun | null;
   lastSuccessAt: string | null;
   syncRunning: boolean;
   login: PuzzelLoginMeta;
   session: PuzzelSessionState;
   aiConfigured: boolean;
-  settings: { autoSync: boolean; timeZone: string; closedDays: number };
+  settings: { autoSync: boolean; syncMinutes: number; timeZone: string; closedDays: number };
 };
 
 export type ReservationField =

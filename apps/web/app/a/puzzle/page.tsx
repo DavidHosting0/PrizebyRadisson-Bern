@@ -391,7 +391,13 @@ function SyncSection({ overview, runs, loading }: { overview: PuzzelOverview; ru
       title="Synchronisation"
       hint="Liest Tickets und E-Mails aus Puzzel. In Puzzel wird dabei nichts verändert; der gespeicherte Listenfilter des Kontos wird danach wiederhergestellt."
     >
-      <KeyValue label="Automatisch">{settings.autoSync ? 'alle 15 Minuten' : 'aus (PUZZEL_AUTO_SYNC=false)'}</KeyValue>
+      <KeyValue label="Automatisch">
+        {settings.autoSync
+          ? settings.syncMinutes === 1
+            ? 'jede Minute'
+            : `alle ${settings.syncMinutes} Minuten`
+          : 'aus (PUZZEL_AUTO_SYNC=false auf dem Server)'}
+      </KeyValue>
       <KeyValue label="Erledigte Tickets">letzte {settings.closedDays} Tage</KeyValue>
       <KeyValue label="Zeitzone">{settings.timeZone}</KeyValue>
       <KeyValue label="Auswertung">
@@ -401,7 +407,7 @@ function SyncSection({ overview, runs, loading }: { overview: PuzzelOverview; ru
           <>
             nicht eingerichtet ·{' '}
             <Link href="/a/ai" className="text-[#85B7EB] hover:underline">
-              OpenAI-Schlüssel hinterlegen
+              Claude-Key hinterlegen
             </Link>
           </>
         )}

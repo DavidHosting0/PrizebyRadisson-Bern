@@ -247,6 +247,12 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
         title: 'Handle Puzzel tickets',
         description: 'Take over, change the status and reply in Puzzel. Only while actions are switched on under Admin → Puzzel.',
       },
+      {
+        code: PermissionCode.PUZZEL_HOTEL_SWITCH,
+        title: 'Switch hotel in Puzzel',
+        description:
+          'Switch the Puzzel list between Bern and the other hotels whose team is on under Admin → Puzzel (e.g. Hamburg-City), and open their tickets. Without it only Bern.',
+      },
     ],
   },
   {

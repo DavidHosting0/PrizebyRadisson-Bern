@@ -327,7 +327,7 @@ export class TeamChatService {
       cachedBody = cached?.body;
     }
 
-    // DB is the only source of truth on read — never call OpenAI from list/polls.
+    // DB is the only source of truth on read — never call Claude from list/polls.
     if (cachedBody != null) {
       if (cachedBody === body) {
         return { displayBody: body, bodyTranslated: null, isTranslated: false };
@@ -477,7 +477,7 @@ export class TeamChatService {
     ]);
     const transCache = new Map(translationRows.map((t) => [t.messageId, t.body]));
 
-    // Read-only: translations are written once on create. Never OpenAI here.
+    // Read-only: translations are written once on create. Never Claude here.
     const mapped = await Promise.all(
       rows.map((r) => this.mapMessage(r, viewer.id, urls, targetLocale, 'cache', transCache)),
     );
@@ -486,8 +486,8 @@ export class TeamChatService {
 
   /**
    * Translate a message into every UI locale exactly once and persist.
-   * No-op when all locales already exist in DB — never re-calls OpenAI for that message.
-   * @returns true if an OpenAI call was made
+   * No-op when all locales already exist in DB — never re-calls Claude for that message.
+   * @returns true if a Claude call was made
    */
   async ensureMessageFullyTranslated(messageId: string): Promise<boolean> {
     const row = await this.prisma.teamChatMessage.findUnique({
@@ -508,7 +508,7 @@ export class TeamChatService {
       (isSupportedLocale(row.sourceLocale) ? row.sourceLocale : null) ??
       this.translation.detectLocale(row.body);
 
-    // Persist source-language identity without OpenAI.
+    // Persist source-language identity without Claude.
     if (detected && !have.has(detected)) {
       await this.persistTranslation(row.id, detected, row.body);
       have.add(detected);
@@ -703,7 +703,7 @@ export class TeamChatService {
 
     const row = msg as unknown as MessageRow;
 
-    // Kick off OpenAI immediately (parallel with media URLs) for near-live translation.
+    // Kick off Claude immediately (parallel with media URLs) for near-live translation.
     const translatePromise = text
       ? this.ensureMessageFullyTranslated(row.id).catch((e) => {
           this.log.warn(

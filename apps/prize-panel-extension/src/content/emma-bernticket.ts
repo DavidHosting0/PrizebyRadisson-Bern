@@ -3,13 +3,26 @@
  * When that leiste is missing (e.g. reservation detail), shows a small fixed
  * chip at the bottom so the activation code is always visible for a booking.
  */
+import { intlLocale } from '@housekeeping/shared';
 import {
   clearBtCodeCache,
-  peekCachedCode,
-  putCachedCode,
-  resolveActivationCode,
+  forgetBooking,
+  signInChanged,
+  peekBookingTicket,
+  putBookingTicket,
+  resolveBookingTicket,
+  type BtLookup,
 } from '../lib/bt-code-cache';
-import { btSignedIn } from '../lib/bernticket-api';
+import type { BtTicket } from '../lib/bernticket-api';
+import {
+  BT_ICON,
+  bindCodeCopy,
+  btBaseCss,
+  codeButtonHtml,
+  escapeHtml,
+  ticketMeta,
+  ticketTone,
+} from '../lib/bt-emma-ui';
 import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
 import { fetchEmmaStayDefaults, isPlaceholderGuestName } from '../lib/emma-odata';
 import {
@@ -28,6 +41,7 @@ import {
 } from '../i18n';
 
 let msgs: ExtensionMessages = getMessages('de');
+let intl = intlLocale('de');
 
 const HOST_ID = 'prize-bt-checkin-host';
 const STYLE_ID = 'prize-bt-checkin-style';
@@ -381,9 +395,11 @@ async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefau
 
 function ensureStyles() {
   const existing = document.getElementById(STYLE_ID);
-  if (existing) existing.remove();
+  if (existing?.dataset.v === '2') return;
+  existing?.remove();
   const style = document.createElement('style');
   style.id = STYLE_ID;
+  style.dataset.v = '2';
   style.textContent = `
     /* Center BernTicket in the toolbar flex spacer */
     .sapMTBSpacer:has(#${HOST_ID}),
@@ -394,111 +410,54 @@ function ensureStyles() {
       min-width:0 !important;
     }
 
-    /* Native-looking toolbar child — no extension “card” chrome */
+    /* One calm group in the footer: label, code, short info */
     #${HOST_ID}.sapMBarChild,
     #${HOST_ID}{
       box-sizing:border-box;
       display:inline-flex !important;
       align-items:center !important;
-      justify-content:center !important;
-      gap:0.5rem !important;
+      gap:.6rem !important;
       margin:0 !important;
-      padding:0 !important;
-      background:transparent !important;
-      border:none !important;
+      padding:.2rem .25rem .2rem .7rem !important;
+      background:#F7F8FA !important;
+      border:1px solid #E4E8EE !important;
+      border-radius:.625rem !important;
       box-shadow:none !important;
-      border-radius:0 !important;
       max-width:none !important;
       flex:0 0 auto !important;
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:var(--sapFontSize,0.875rem);
-      color:var(--sapContent_LabelColor,#6a6d70);
+      font-size:.875rem;
+      line-height:1.2;
       vertical-align:middle;
       white-space:nowrap;
       pointer-events:auto;
       z-index:1;
     }
-    #${HOST_ID} *{box-sizing:border-box;}
-    #${HOST_ID} .pb-bt-label{
-      font-family:inherit;font-size:inherit;font-weight:normal;
-      color:var(--sapContent_LabelColor,#6a6d70);
-      margin:0;padding:0;border:0;background:transparent;
-    }
-    #${HOST_ID} .pb-bt-code{
-      appearance:none;cursor:pointer;
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:1.35rem !important;font-weight:700;
-      letter-spacing:.05em;line-height:1.15;
-      color:#aa0808 !important;
-      -webkit-text-fill-color:#aa0808 !important;
-      background:#ffebeb !important;
-      background-color:#ffebeb !important;
-      border:1px solid #f5c1c1 !important;
-      border-radius:0.3rem;
-      padding:0.45rem 0.85rem;
-      min-width:0;text-align:center;
-    }
-    #${HOST_ID} .pb-bt-code:hover{
-      filter:brightness(0.97);
-    }
-    #${HOST_ID} .pb-bt-code.pb-bt-copied-flash{
-      color:#256f3a !important;
-      -webkit-text-fill-color:#256f3a !important;
-      background:#f5fae5 !important;
-      background-color:#f5fae5 !important;
-      border-color:#99cc33 !important;
-    }
-    #${HOST_ID} .pb-bt-muted{
-      font-size:inherit;color:var(--sapContent_LabelColor,#6a6d70);
-    }
-    /* SAP-like ghost / default toolbar button */
-    #${HOST_ID} .pb-bt-btn{
-      appearance:none;cursor:pointer;
-      font-family:inherit;font-size:inherit;font-weight:600;
-      height:2.25rem;padding:0 0.75rem;
-      border-radius:0.375rem;
-      border:1px solid var(--sapButton_Lite_BorderColor,#0854a0);
-      background:var(--sapButton_Lite_Background,transparent);
-      color:var(--sapButton_Lite_TextColor,#0854a0);
-    }
-    #${HOST_ID} .pb-bt-btn:hover{
-      background:var(--sapButton_Lite_Hover_Background,#ebf5fe);
-    }
-    #${HOST_ID} .pb-bt-btn:disabled{opacity:.5;cursor:not-allowed}
+    #${HOST_ID}[data-state="ticket"],
+    #${HOST_ID}[data-state="signedOut"],
+    #${HOST_ID}[data-state="loading"]{padding-right:.7rem !important}
+    #${HOST_ID}[data-state="ticket"][data-closed="1"]{padding-right:.25rem !important}
 
-    /* Compact bottom chip when check-in toolbar is absent (e.g. reservation detail) */
+    /* Floating chip when the check-in toolbar is absent (e.g. reservation detail) */
     #${FALLBACK_ID}{
-      position:fixed;left:50%;bottom:0.65rem;transform:translateX(-50%);
+      position:fixed;left:50%;bottom:.75rem;transform:translateX(-50%);
       z-index:2147483000;
-      display:inline-flex;align-items:center;gap:0.45rem;
-      padding:0.35rem 0.6rem;
-      font-family:var(--sapFontFamily,"72",Arial,Helvetica,sans-serif);
-      font-size:0.875rem;
+      box-sizing:border-box;
+      display:inline-flex;align-items:center;gap:.6rem;
+      padding:.25rem .3rem .25rem .75rem;
+      font-size:.875rem;
       line-height:1.2;
-      color:#6a6d70;
-      background:rgba(255,255,255,.96);
-      border:1px solid #d9d9d9;
-      border-radius:0.3rem;
-      box-shadow:0 0.1rem 0.35rem rgba(0,0,0,.1);
+      background:rgba(255,255,255,.97);
+      border:1px solid #E4E8EE;
+      border-radius:.75rem;
+      box-shadow:0 6px 20px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08);
       pointer-events:auto;
       white-space:nowrap;
     }
-    #${FALLBACK_ID} .pb-bt-label{font-size:inherit;color:#6a6d70;}
-    #${FALLBACK_ID} .pb-bt-muted{font-size:inherit;color:#6a6d70;}
-    #${FALLBACK_ID} .pb-bt-code{
-      appearance:none;cursor:pointer;font-weight:700;letter-spacing:.05em;
-      font-size:1.25rem;line-height:1.15;
-      color:#aa0808;background:#ffebeb;border:1px solid #f5c1c1;
-      border-radius:0.3rem;padding:0.35rem 0.7rem;
-    }
-    #${FALLBACK_ID} .pb-bt-code.pb-bt-copied-flash{
-      color:#256f3a;background:#f5fae5;border-color:#99cc33;
-    }
-    #${FALLBACK_ID} .pb-bt-btn{
-      appearance:none;cursor:pointer;font-weight:600;
-      font-size:0.75rem;height:1.55rem;padding:0 0.5rem;border-radius:0.25rem;
-      border:1px solid #0854a0;background:transparent;color:#0854a0;
-    }
+    #${FALLBACK_ID}[data-state="ticket"],
+    #${FALLBACK_ID}[data-state="signedOut"],
+    #${FALLBACK_ID}[data-state="loading"]{padding-right:.75rem}
+    #${FALLBACK_ID}[data-state="ticket"][data-closed="1"]{padding-right:.3rem}
+    ${btBaseCss(`#${HOST_ID}, #${FALLBACK_ID}`)}
   `;
   document.documentElement.appendChild(style);
 }
@@ -553,33 +512,12 @@ function setHostHtml(host: HTMLElement, html: string) {
   host.innerHTML = html;
 }
 
-function shellToolbar(inner: string): string {
-  return `<span class="pb-bt-label">${escapeHtml(msgs.emmaBt.brand)}</span>${inner}`;
-}
-
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    // ignore
-  }
-}
-
-function bindCodeCopy(host: HTMLElement, code: string) {
-  const btn = host.querySelector('.pb-bt-code') as HTMLButtonElement | null;
-  btn?.addEventListener('click', () => {
-    void copyText(code).then(() => {
-      if (!btn.isConnected) return;
-      const prev = btn.textContent;
-      btn.textContent = msgs.emmaBt.copied;
-      btn.classList.add('pb-bt-copied-flash');
-      window.setTimeout(() => {
-        if (!btn.isConnected) return;
-        btn.textContent = prev;
-        btn.classList.remove('pb-bt-copied-flash');
-      }, 1000);
-    });
-  });
+function brandHtml(text: string = msgs.emmaBt.brand, tone?: 'warn', title?: string): string {
+  const icon = tone === 'warn' ? BT_ICON.alert : BT_ICON.ticket;
+  return (
+    `<span class="pb-bt-brand"${tone ? ` data-tone="${tone}"` : ''}${title ? ` title="${escapeHtml(title)}"` : ''}>` +
+    `${icon}<span>${escapeHtml(text)}</span></span>`
+  );
 }
 
 let lastBooking: string | null = null;
@@ -588,125 +526,106 @@ let stickyBooking: string | null = null;
 let refreshTimer: number | null = null;
 let renderGen = 0;
 
-async function renderForBooking(host: HTMLElement, bookingNumber: string, _compact: boolean) {
-  const gen = ++renderGen;
-  const signedIn = await btSignedIn();
-  if (gen !== renderGen) return;
-
-  if (!signedIn) {
-    setHostHtml(
-      host,
-      shellToolbar(`<span class="pb-bt-muted">${escapeHtml(msgs.emmaBt.loginHint)}</span>`),
-    );
-    host.dataset.fetched = '1';
-    return;
-  }
-
-  const copyTitle = msgs.bernticket.copyCode;
-  const paintCode = (code: string) => {
-    setHostHtml(
-      host,
-      shellToolbar(
-        `<button type="button" class="pb-bt-code" title="${escapeAttr(copyTitle)}">${escapeHtml(code)}</button>`,
-      ),
-    );
-    bindCodeCopy(host, code);
-    host.dataset.fetched = '1';
-  };
-
-  // Instant paint from cache — never re-hit the API while TTL is warm
-  const cached = peekCachedCode(bookingNumber);
-  if (cached?.code) {
-    paintCode(cached.code);
-    return;
-  }
-
-  // Already rendered UI for this booking (create / muted) — skip reload flash + search
-  if (
-    host.dataset.bound === bookingNumber &&
-    host.dataset.fetched === '1' &&
-    host.querySelector('.pb-bt-code, .pb-bt-open-create, .pb-bt-muted')
-  ) {
-    return;
-  }
-
-  setHostHtml(
-    host,
-    shellToolbar(`<span class="pb-bt-muted">${escapeHtml(msgs.emmaBt.loading)}</span>`),
-  );
-
-  try {
-    const code = await resolveActivationCode(bookingNumber);
-    if (gen !== renderGen) return;
-
-    if (code) {
-      paintCode(code);
+/** Opens the create dialog at once; EMMA's guest data fills it when it arrives. */
+function openCreate(host: HTMLElement, bookingNumber: string, button: HTMLElement) {
+  const dialog = openCreateDialog({
+    bookingNumber,
+    msgs,
+    returnFocus: button,
+    onCreated: (ticket: BtTicket | null) => {
+      if (ticket?.activationCode) {
+        putBookingTicket(bookingNumber, ticket);
+        if (host.isConnected && host.dataset.bound === bookingNumber) paintLookup(host, bookingNumber, peekBookingTicket(bookingNumber)!);
+      } else {
+        forgetBooking(bookingNumber);
+        host.dataset.fetched = '';
+        lastBooking = null;
+        void renderForBooking(host, bookingNumber);
+      }
+    },
+  });
+  void collectCreateDefaults(bookingNumber).then((defaults) => {
+    // The page moved on to another booking while EMMA answered.
+    if (!host.isConnected || host.dataset.bound !== bookingNumber) {
+      dialog.close();
       return;
     }
+    dialog.setDefaults(defaults);
+  });
+}
 
+function paintLookup(host: HTMLElement, bookingNumber: string, lookup: BtLookup) {
+  host.dataset.state = lookup.kind;
+  host.dataset.fetched = '1';
+  delete host.dataset.closed;
+
+  if (lookup.kind === 'signedOut') {
+    setHostHtml(host, brandHtml() + `<span class="pb-bt-muted">${escapeHtml(msgs.emmaBt.loginHint)}</span>`);
+    return;
+  }
+
+  if (lookup.kind === 'error') {
     setHostHtml(
       host,
-      shellToolbar(
-        `<button type="button" class="pb-bt-btn pb-bt-open-create">${escapeHtml(msgs.emmaBt.openCreate)}</button>`,
-      ),
+      brandHtml(msgs.emmaBt.unreachable, 'warn', lookup.message || msgs.emmaBt.error) +
+        `<button type="button" class="pb-bt-btn pb-bt-retry" data-variant="ghost">${BT_ICON.refresh}<span>${escapeHtml(msgs.emmaBt.retry)}</span></button>`,
     );
-    host.dataset.fetched = '1';
-    const openBtn = host.querySelector<HTMLButtonElement>('.pb-bt-open-create');
-    openBtn?.addEventListener('click', () => {
-      // Open at once; the dialog shows a loading state until EMMA answers.
-      const dialog = openCreateDialog({
-        bookingNumber,
-        msgs,
-        returnFocus: openBtn,
-        onCreated: (newCode) => {
-          if (newCode) {
-            putCachedCode(bookingNumber, newCode);
-            if (host.isConnected && host.dataset.bound === bookingNumber) paintCode(newCode);
-          } else {
-            host.dataset.fetched = '';
-            lastBooking = null;
-            void renderForBooking(host, bookingNumber, true);
-          }
-        },
-      });
-      void collectCreateDefaults(bookingNumber).then((defaults) => {
-        // The page moved on to another booking while EMMA answered.
-        if (!host.isConnected || host.dataset.bound !== bookingNumber) {
-          dialog.close();
-          return;
-        }
-        dialog.setDefaults(defaults);
-      });
-    });
-  } catch (e) {
-    if (gen !== renderGen) return;
-    setHostHtml(
-      host,
-      shellToolbar(
-        `<span class="pb-bt-muted">${escapeHtml(e instanceof Error ? e.message : msgs.emmaBt.error)}</span>` +
-          `<button type="button" class="pb-bt-btn pb-bt-retry">${escapeHtml(msgs.emmaBt.retry)}</button>`,
-      ),
-    );
-    host.dataset.fetched = '1';
     host.querySelector('.pb-bt-retry')?.addEventListener('click', () => {
-      clearBtCodeCache();
+      forgetBooking(bookingNumber);
       host.dataset.fetched = '';
       lastBooking = null;
-      void renderForBooking(host, bookingNumber, true);
+      void renderForBooking(host, bookingNumber);
     });
+    return;
   }
+
+  if (lookup.kind === 'none') {
+    setHostHtml(
+      host,
+      brandHtml(msgs.emmaBt.noTicket) +
+        `<button type="button" class="pb-bt-btn pb-bt-open-create">${BT_ICON.plus}<span>${escapeHtml(msgs.emmaBt.openCreate)}</span></button>`,
+    );
+  } else {
+    const t = lookup.ticket;
+    const tone = ticketTone(t);
+    const code = t.code
+      ? codeButtonHtml(t.code, tone, msgs)
+      : `<span class="pb-bt-muted">${escapeHtml(msgs.bernticket.noActivationCode)}</span>`;
+    const again =
+      tone === 'closed'
+        ? `<button type="button" class="pb-bt-btn pb-bt-open-create" data-variant="ghost">${BT_ICON.plus}<span>${escapeHtml(msgs.emmaBt.newTicket)}</span></button>`
+        : '';
+    if (tone === 'closed') host.dataset.closed = '1';
+    setHostHtml(host, brandHtml() + code + `<span class="pb-bt-meta">${escapeHtml(ticketMeta(t, msgs, intl))}</span>` + again);
+    const codeBtn = host.querySelector<HTMLElement>('.pb-bt-code');
+    if (codeBtn && t.code) bindCodeCopy(codeBtn, t.code, msgs);
+  }
+
+  const createBtn = host.querySelector<HTMLButtonElement>('.pb-bt-open-create');
+  createBtn?.addEventListener('click', () => openCreate(host, bookingNumber, createBtn));
 }
 
-function escapeHtml(s: string) {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
+async function renderForBooking(host: HTMLElement, bookingNumber: string) {
+  const gen = ++renderGen;
 
-function escapeAttr(s: string) {
-  return escapeHtml(s).replace(/'/g, '&#39;');
+  // Instant paint from cache — never re-hit the API while TTL is warm
+  const cached = peekBookingTicket(bookingNumber);
+  if (cached) {
+    paintLookup(host, bookingNumber, cached);
+    return;
+  }
+
+  // Already showing a final state for this booking — skip reload flash + search
+  if (host.dataset.bound === bookingNumber && host.dataset.fetched === '1' && host.dataset.state !== 'loading') {
+    return;
+  }
+
+  host.dataset.state = 'loading';
+  setHostHtml(host, brandHtml() + `<span class="pb-bt-skel" role="status" aria-label="${escapeHtml(msgs.emmaBt.loading)}"></span>`);
+
+  const lookup = await resolveBookingTicket(bookingNumber);
+  if (gen !== renderGen) return;
+  paintLookup(host, bookingNumber, lookup);
 }
 
 function scheduleRefresh() {
@@ -776,7 +695,7 @@ async function tick() {
         migrated.dataset.fetched = '';
         existing.remove();
         lastBooking = booking;
-        await renderForBooking(migrated, booking, true);
+        await renderForBooking(migrated, booking);
       }
     }
     return;
@@ -786,17 +705,19 @@ async function tick() {
   const host = toolbar ? mountInToolbar(toolbar) : mountFallbackBar();
   lastBooking = booking;
   host.dataset.bound = booking;
-  await renderForBooking(host, booking, Boolean(toolbar));
+  await renderForBooking(host, booking);
 }
 
 export function startEmmaBernTicketWatcher() {
   void loadExtensionLocale().then((l) => {
     msgs = getMessages(l);
+    intl = intlLocale(l);
     lastBooking = null;
     scheduleRefresh();
   });
   watchExtensionLocale((l) => {
     msgs = getMessages(l);
+    intl = intlLocale(l);
     lastBooking = null;
     scheduleRefresh();
   });
@@ -852,7 +773,7 @@ export function startEmmaBernTicketWatcher() {
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
-      if (changes.btAccessToken || changes.btRefreshToken) {
+      if (signInChanged(changes)) {
         lastBooking = null;
         clearBtCodeCache();
         const host = document.getElementById(HOST_ID) || document.getElementById(FALLBACK_ID);

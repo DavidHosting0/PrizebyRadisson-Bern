@@ -1012,7 +1012,20 @@
       "autoAdded": "Нове о {time}",
       "watchBanner": "Перевірка заїздів працює до night audit (запустив(ла) {name} о {time})",
       "watchBannerTakeover": "Нові бронювання обробляються автоматично. Новий запуск перебирає роботу.",
-      "watchOpenRun": "Відкрити запуск"
+      "watchOpenRun": "Відкрити запуск",
+      "morningBriefButton": "Ранковий текст",
+      "morningBriefTitle": "Ранковий текст для hotelkit",
+      "morningBriefSubtitle": "Скопіюйте та вставте в допис у hotelkit.",
+      "morningBriefFiguresAt": "EMMA станом на {time}",
+      "morningBriefFiguresMissing": "Дані EMMA недоступні: {error}",
+      "morningBriefNoShifts": "Сьогодні в графіку немає змін.",
+      "morningBriefCopyImage": "Копіювати як зображення",
+      "morningBriefCopyTable": "Копіювати як таблицю",
+      "morningBriefCopied": "Скопійовано",
+      "morningBriefDownload": "Завантажити зображення",
+      "morningBriefCopyFailed": "Не вдалося скопіювати. Завантажте зображення та вставте його в hotelkit.",
+      "morningBriefToRun": "До запуску",
+      "morningBriefLoadFailed": "Не вдалося завантажити ранковий текст."
     }
   },
   "schedule": {
@@ -1308,7 +1321,7 @@
     "integrations": "Інтеграції",
     "analytics": "Аналітика",
     "reservationStats": "Бронювання",
-    "aiConfigNote": "Повідомлення чату надсилаються до OpenAI для перекладу, якщо налаштовано API-ключ."
+    "aiConfigNote": "Повідомлення чату надсилаються до Claude (Anthropic) для перекладу, якщо налаштовано API-ключ."
   },
   "reservationStats": {
     "title": "Статистика бронювань",
@@ -1852,7 +1865,6 @@
     "updatedAt": "Станом на {time}",
     "syncNow": "Синхронізувати зараз",
     "syncing": "Синхронізація…",
-    "teamAll": "Усі команди",
     "viewsTitle": "Перегляд",
     "view": {
       "active": "Відкриті",
@@ -1870,7 +1882,7 @@
       "SONSTIGES": "Інше",
       "SPAM": "Спам"
     },
-    "teamTitle": "Команда",
+    "hotelTitle": "Готель",
     "searchPlaceholder": "Пошук за номером, темою, відправником або текстом",
     "notConnected": "Puzzel ще не підключено. Адміністратор може ввести дані входу в Admin → Puzzel.",
     "noTeam": "Жодну команду Puzzel не ввімкнено. Адміністратор може змінити це в Admin → Puzzel.",
@@ -2223,11 +2235,57 @@
       "description": "Опис",
       "more": "Показати більше",
       "less": "Показати менше",
-      "aiLater": "Оцінка ШІ з’явиться пізніше: вплив на попит, порівняння з минулими роками та підказка щодо ціни.",
       "openSource": "Відкрити джерело",
       "series": "Серія · {count} дат",
       "occupancy": "Завантаженість у ці дні",
       "occupancyHint": "Праворуч: зміна за останні 24 години. Натискання відкриває день."
+    },
+    "ai": {
+      "short": "ШІ",
+      "title": "Оцінка ШІ",
+      "visitors": "Відвідувачі (найзавантаженіший день)",
+      "hotelImpact": "Значення для готелю",
+      "audience": "Аудиторія",
+      "confidence": "Упевненість",
+      "impact": {
+        "none": "Немає",
+        "low": "Низьке",
+        "medium": "Середнє",
+        "high": "Високе"
+      },
+      "audienceValue": {
+        "local": "Місцева",
+        "regional": "Регіональна",
+        "national": "Уся Швейцарія",
+        "international": "Міжнародна"
+      },
+      "confidenceValue": {
+        "low": "Невпевнена",
+        "medium": "Середня",
+        "high": "Висока"
+      },
+      "hotelShort": "Готель: {impact}",
+      "usedForSize": "Розмір у радарі взято з цієї оцінки",
+      "notUsedForSize": "Розмір у радарі взято з джерела або з правил",
+      "estimatedAt": "оцінено {date}",
+      "none": "Для цієї події ще немає оцінки ШІ. Оцінюються події на {days} днів наперед, після кожного сканування.",
+      "notConfigured": "Оцінку ШІ ще не налаштовано. Адміністратор додає ключ Claude в Адмін → ШІ для модуля «Event-Radar».",
+      "sourceName": "Оцінка ШІ (Claude)",
+      "schedule": "Після кожного сканування, події на {days} днів наперед",
+      "analyseNow": "Оцінити зараз",
+      "lastRun": "Останній запуск",
+      "analysedCount": "Оцінено",
+      "pending": "Ще залишилось",
+      "failed": "Не вдалося",
+      "setupHint": "Ключ Claude ще не збережено. Без ключа все залишається як раніше (розмір за правилами).",
+      "setupLink": "Відкрити Адмін → ШІ",
+      "state": {
+        "off": "Не налаштовано",
+        "running": "Оцінювання…",
+        "error": "Помилка в останньому запуску",
+        "never": "Ще не запускалося",
+        "ok": "Готово"
+      }
     },
     "sources": {
       "active": "Активне",

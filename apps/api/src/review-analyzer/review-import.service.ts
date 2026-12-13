@@ -6,7 +6,6 @@ import { ReviewAnalyzerSettingsService } from './review-analyzer-settings.servic
 import { ReviewAiService } from './review-ai.service';
 import { ReviewQueueService } from './review-queue.service';
 import { monthsAgoUtc } from './review-utils';
-import { SettingsService } from '../settings/settings.service';
 import { ReviewAnalyticsService } from './review-analytics.service';
 
 @Injectable()
@@ -20,7 +19,6 @@ export class ReviewImportService {
     private readonly settingsSvc: ReviewAnalyzerSettingsService,
     private readonly ai: ReviewAiService,
     private readonly queue: ReviewQueueService,
-    private readonly appSettings: SettingsService,
     private readonly analytics: ReviewAnalyticsService,
   ) {}
 
@@ -427,9 +425,8 @@ export class ReviewImportService {
       data: { reviewId, status: ReviewJobStatus.RUNNING, startedAt: new Date() },
     });
     try {
-      const result = await this.ai.analyzeReview(review);
-      const cfg = await this.appSettings.getAiConfigSecrets();
-      await this.ai.persistAnalysis(reviewId, result, cfg?.openaiModel ?? 'gpt-4o-mini');
+      const { model, ...result } = await this.ai.analyzeReview(review);
+      await this.ai.persistAnalysis(reviewId, result, model);
       await this.prisma.reviewAnalysisJob.update({
         where: { id: job.id },
         data: { status: ReviewJobStatus.SUCCESS, finishedAt: new Date() },

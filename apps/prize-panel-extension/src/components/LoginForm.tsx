@@ -1,6 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { BrandLogo } from './BrandLogo';
-import { Button } from './ui/Button';
+import { Alert, btnPrimary, fieldInput } from './ui/panel-ui';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n';
 import { STORAGE_KEYS, storageGet, storageRemove, storageSet } from '@/lib/storage';
@@ -102,20 +101,20 @@ export function LoginForm() {
     }
   }
 
-  const field =
-    'mt-1 w-full min-h-[34px] rounded-md border border-sidebar-border bg-white/95 px-2.5 py-1.5 text-xs text-ink transition placeholder:text-ink-muted/45 focus:border-action/40 focus:outline-none focus:ring-1 focus:ring-action/30';
+  const field = `${fieldInput} mt-1`;
 
   return (
-    <div className="flex flex-1 flex-col bg-sidebar px-3 py-4">
-      <BrandLogo className="mb-3" onDark />
-      <h1 className="text-sm font-semibold text-white">{m.auth.signIn}</h1>
+    <div className="flex flex-1 flex-col bg-sidebar px-3 pb-4 pt-1">
+      <div className="rounded-[14px] border border-[#2D3A4F] bg-[#1F2938] p-4">
+      <h1 className="text-[15px] font-semibold text-white">{m.auth.signIn}</h1>
+      <p className="mt-0.5 text-[11.5px] text-sidebar-muted">{m.panel.loginHint}</p>
 
       {/*
         Uncontrolled inputs + name/autocomplete help Chrome Password Manager.
         Controlled React values often block autofill detection.
       */}
       <form
-        className="mt-3 space-y-2.5"
+        className="mt-4 space-y-3"
         method="post"
         action="#"
         autoComplete="on"
@@ -158,23 +157,20 @@ export function LoginForm() {
           <input
             type="checkbox"
             name="remember"
-            className="h-3.5 w-3.5 rounded border-border accent-ink"
+            className="h-3.5 w-3.5 rounded accent-[#3B6FA0]"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
           />
           {m.auth.rememberMe}
         </label>
 
-        {err && (
-          <p className="rounded-md border border-danger/15 bg-danger-muted px-2 py-1.5 text-[11px] text-danger">
-            {err}
-          </p>
-        )}
+        {err && <Alert>{err}</Alert>}
 
-        <Button type="submit" variant="action" fullWidth disabled={pending}>
+        <button type="submit" className={`${btnPrimary} w-full`} disabled={pending}>
           {pending ? m.auth.signingIn : m.auth.signIn}
-        </Button>
+        </button>
       </form>
+      </div>
     </div>
   );
 }

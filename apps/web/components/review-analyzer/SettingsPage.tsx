@@ -40,7 +40,7 @@ export function SettingsPage() {
       <AppPageBody>
         <div className="max-w-xl space-y-4 p-4 md:p-6">
           <p className="text-xs text-sidebar-muted">
-            Admin only. AI model is configured under Admin → AI (global OpenAI settings).
+            Admin only. The Claude key and model for review analysis are set under Admin → KI («Bewertungsanalyse»).
           </p>
           <label className="block text-sm text-white">
             <span className="text-xs text-sidebar-muted">Enabled</span>

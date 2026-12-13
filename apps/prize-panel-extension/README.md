@@ -7,7 +7,7 @@ Einklappbares Sidepanel für PrizeBern Housekeeping, aktiv auf allen Websites.
 - Rechts andockendes Panel mit PrizeBern-Design
 - Login mit denselben Zugangsdaten wie die Webapp
 - Team-Chat, To-Do-/Schichtübergabe, Schichtnotizen, Beschwerden, Leihartikel
-- admin.booking.com: Knopf «Antwort vorschlagen» unter dem Antwortfeld einer Gästebewertung. Nur auf Klick schickt die Extension die Bewertung an die API; die KI-Antwort kommt ins Feld (nie automatisch gesendet), die englische Übersetzung darunter. Stil und Hotel-Fakten: Admin → Booking-Antworten (`/a/booking-antworten`).
+- admin.booking.com: Knopf «Antwort vorschlagen» unter dem Antwortfeld einer Gästebewertung. Nur auf Klick schickt die Extension die Bewertung an die API, dazu die Punktzahl des Gastes, wenn sie auf der Karte gefunden wird (hilft beim Ton; die Statuszeile zeigt sie an); die KI-Antwort kommt ins Feld (nie automatisch gesendet), die englische Übersetzung darunter. Stil und Hotel-Fakten: Admin → Booking-Antworten (`/a/booking-antworten`).
 
 ## Entwicklung
 

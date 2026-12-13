@@ -1049,7 +1049,20 @@
       "autoAdded": "Neu um {time}",
       "watchBanner": "Anreise-Check läuft bis zum Night Audit (gestartet von {name} um {time})",
       "watchBannerTakeover": "Neue Buchungen werden automatisch bearbeitet. Ein neuer Start übernimmt das Weiterlaufen.",
-      "watchOpenRun": "Lauf öffnen"
+      "watchOpenRun": "Lauf öffnen",
+      "morningBriefButton": "Morgentext",
+      "morningBriefTitle": "Morgentext für hotelkit",
+      "morningBriefSubtitle": "Kopieren und in den hotelkit-Beitrag einfügen.",
+      "morningBriefFiguresAt": "Stand EMMA {time}",
+      "morningBriefFiguresMissing": "EMMA-Zahlen nicht verfügbar: {error}",
+      "morningBriefNoShifts": "Heute stehen keine Schichten im Dienstplan.",
+      "morningBriefCopyImage": "Als Bild kopieren",
+      "morningBriefCopyTable": "Als Tabelle kopieren",
+      "morningBriefCopied": "Kopiert",
+      "morningBriefDownload": "Bild herunterladen",
+      "morningBriefCopyFailed": "Kopieren hat nicht geklappt. Lade das Bild herunter und füge es in hotelkit ein.",
+      "morningBriefToRun": "Zum Lauf",
+      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden."
     }
   },
   "schedule": {
@@ -1345,7 +1358,7 @@
     "integrations": "Integrationen",
     "analytics": "Statistiken",
     "reservationStats": "Reservierungen",
-    "aiConfigNote": "Chat-Nachrichten werden zur Übersetzung an OpenAI gesendet, wenn ein API-Schlüssel konfiguriert ist."
+    "aiConfigNote": "Chat-Nachrichten werden zur Übersetzung an Claude (Anthropic) gesendet, wenn dafür ein API-Key hinterlegt ist."
   },
   "reservationStats": {
     "title": "Reservierungs-Statistiken",
@@ -1889,7 +1902,6 @@
     "updatedAt": "Stand {time}",
     "syncNow": "Jetzt synchronisieren",
     "syncing": "Synchronisiert…",
-    "teamAll": "Alle Teams",
     "viewsTitle": "Ansicht",
     "view": {
       "active": "Offen",
@@ -1907,7 +1919,7 @@
       "SONSTIGES": "Sonstiges",
       "SPAM": "Spam"
     },
-    "teamTitle": "Team",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Suchen nach Nummer, Betreff, Absender oder Text",
     "notConnected": "Puzzel ist noch nicht verbunden. Ein Administrator kann die Zugangsdaten unter Admin → Puzzel eintragen.",
     "noTeam": "Es ist kein Puzzel-Team eingeschaltet. Ein Administrator kann das unter Admin → Puzzel ändern.",
@@ -2260,11 +2272,57 @@
       "description": "Beschreibung",
       "more": "Mehr anzeigen",
       "less": "Weniger anzeigen",
-      "aiLater": "KI-Einschätzung folgt später: Einfluss auf die Nachfrage, Vergleich mit Vorjahren und Preis-Hinweis.",
       "openSource": "Zur Quelle",
       "series": "Serie · {count} Termine",
       "occupancy": "Belegung an diesen Tagen",
       "occupancyHint": "Rechts: Veränderung der letzten 24 Stunden. Klick öffnet den Tag."
+    },
+    "ai": {
+      "short": "KI",
+      "title": "KI-Einschätzung",
+      "visitors": "Besucher (stärkster Tag)",
+      "hotelImpact": "Bedeutung fürs Hotel",
+      "audience": "Publikum",
+      "confidence": "Sicherheit",
+      "impact": {
+        "none": "Keine",
+        "low": "Gering",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "audienceValue": {
+        "local": "Lokal",
+        "regional": "Regional",
+        "national": "Ganze Schweiz",
+        "international": "International"
+      },
+      "confidenceValue": {
+        "low": "Unsicher",
+        "medium": "Mittel",
+        "high": "Hoch"
+      },
+      "hotelShort": "Hotel: {impact}",
+      "usedForSize": "Die Größe im Radar kommt aus dieser Schätzung",
+      "notUsedForSize": "Die Größe im Radar kommt aus der Quelle oder den Regeln",
+      "estimatedAt": "geschätzt am {date}",
+      "none": "Für dieses Event gibt es noch keine KI-Einschätzung. Eingeschätzt werden Events bis {days} Tage voraus, jeweils nach dem Scan.",
+      "notConfigured": "Die KI-Einschätzung ist noch nicht eingerichtet. Dafür hinterlegt ein Admin einen Claude-Key unter Admin → KI beim Modul «Event-Radar».",
+      "sourceName": "KI-Einschätzung (Claude)",
+      "schedule": "Nach jedem Scan, Events bis {days} Tage voraus",
+      "analyseNow": "Jetzt einschätzen",
+      "lastRun": "Letzter Lauf",
+      "analysedCount": "Eingeschätzt",
+      "pending": "Noch offen",
+      "failed": "Fehlgeschlagen",
+      "setupHint": "Noch kein Claude-Key hinterlegt. Ohne Key bleibt alles wie bisher (Größe nach Regeln).",
+      "setupLink": "Admin → KI öffnen",
+      "state": {
+        "off": "Nicht eingerichtet",
+        "running": "Schätzt gerade…",
+        "error": "Fehler beim letzten Lauf",
+        "never": "Noch nicht gelaufen",
+        "ok": "Bereit"
+      }
     },
     "sources": {
       "active": "Aktiv",
