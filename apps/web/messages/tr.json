@@ -1387,7 +1387,13 @@
     "backToGuides": "← Kılavuzlara dön",
     "notFound": "Kılavuz bulunamadı veya artık mevcut değil.",
     "lastUpdated": "Son güncelleme {date}",
-    "onThisPage": "Bu sayfada"
+    "onThisPage": "Bu sayfada",
+    "forAudience": "Hedef: {audience}",
+    "pages": "{count} sayfa",
+    "openPdf": "PDF aç",
+    "opening": "Açılıyor…",
+    "openFailed": "Kılavuz açılamadı. Lütfen tekrar deneyin.",
+    "moreGuides": "Diğer kılavuzlar"
   },
   "commandPalette": {
     "title": "Ara",
@@ -1729,6 +1735,8 @@
     "next": "İleri",
     "platformLabel": "Puma",
     "platformCheckedAt": "Son kontrol: {time}",
+    "copyCode": "Kopyalamak için tıklayın",
+    "copied": "Kopyalandı ✓",
     "status": {
       "CREATED": "Oluşturuldu",
       "PRINTED": "Yazdırıldı",

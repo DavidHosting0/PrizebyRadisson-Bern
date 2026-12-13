@@ -876,6 +876,7 @@ model Role {
   isSystem    Boolean              @default(false)
   permissions RolePermission[]
   members     UserRoleAssignment[]
+  guideDocumentAccess GuideDocumentAccessRole[]
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 
@@ -2168,6 +2169,31 @@ model Guide {
 
   @@index([published, sortOrder])
   @@index([category])
+}
+
+/**
+ * Who sees a printed guide (PDF from docs/guides) on the guides page. Only guides an
+ * admin changed have a row; the others follow the default (admin guides: admin accounts
+ * only, all others: everyone who may read guides). Admin accounts always see every guide.
+ */
+model GuideDocumentAccess {
+  /// Guide code from docs/guides/pdf/index.json, e.g. "ADM-01".
+  code            String                    @id
+  /// true: everyone who may read guides sees it. false: only the roles below.
+  everyone        Boolean                   @default(false)
+  roles           GuideDocumentAccessRole[]
+  updatedByUserId String?
+  updatedAt       DateTime                  @updatedAt
+}
+
+model GuideDocumentAccessRole {
+  code   String
+  access GuideDocumentAccess @relation(fields: [code], references: [code], onDelete: Cascade)
+  roleId String
+  role   Role                @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([code, roleId])
+  @@index([roleId])
 }
 
 model ActivityLog {

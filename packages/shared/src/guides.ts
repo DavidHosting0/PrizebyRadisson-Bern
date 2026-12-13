@@ -19,3 +19,53 @@ export type GuideDetailDto = GuideListItemDto & {
 export type ReorderGuidesPayload = {
   items: Array<{ id: string; sortOrder: number }>;
 };
+
+/** A printed guide (PDF) built from docs/guides, as listed on the guides page. */
+export type GuideDocumentDto = {
+  /** Stable code such as "GST-02". */
+  code: string;
+  title: string;
+  subtitle: string | null;
+  /** Topic key (gaeste, zimmer, …) and its German name and colour. */
+  topic: string;
+  topicName: string;
+  color: string | null;
+  /** Position of the topic in the catalogue (Grundlagen first). */
+  topicOrder: number;
+  /** Who the guide is written for, e.g. "Rezeption, Housekeeping". */
+  audience: string | null;
+  keywords: string[];
+  /** Chapter headings, used for search. */
+  sections: string[];
+  pages: number;
+  updated: string | null;
+};
+
+/** Who sees one printed guide. Admin accounts always see every guide. */
+export type GuideDocumentAccessRuleDto = {
+  code: string;
+  /** Everyone who may read guides sees it, also roles created later. */
+  everyone: boolean;
+  /** Roles that see the guide when `everyone` is false. */
+  roleIds: string[];
+};
+
+export type GuideDocumentAccessGuideDto = GuideDocumentAccessRuleDto & {
+  title: string;
+  topic: string;
+  topicName: string;
+  color: string | null;
+  topicOrder: number;
+  audience: string | null;
+  /** Written for admins: hidden from other users by default. */
+  adminGuide: boolean;
+  /** No admin change yet: the guide follows the default. */
+  isDefault: boolean;
+};
+
+export type GuideDocumentAccessDto = {
+  roles: { id: string; name: string; color: string; memberCount: number }[];
+  guides: GuideDocumentAccessGuideDto[];
+};
+
+export type SetGuideDocumentAccessPayload = { items: GuideDocumentAccessRuleDto[] };

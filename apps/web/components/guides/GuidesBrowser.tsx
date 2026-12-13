@@ -3,12 +3,13 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import type { GuideListItemDto } from '@housekeeping/shared';
+import type { GuideDocumentDto, GuideListItemDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { useLocale } from '@/lib/locale-context';
 import { APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
+import { GuideDocuments, guideDocumentMatches } from './GuideDocuments';
 
 function formatRelativeDate(
   iso: string,
@@ -37,13 +38,24 @@ export function GuidesBrowser() {
     queryFn: () => api<GuideListItemDto[]>('/guides'),
   });
 
+  const { data: documents = [], isLoading: documentsLoading } = useQuery({
+    queryKey: ['guides', 'documents'],
+    queryFn: () => api<GuideDocumentDto[]>('/guides/documents'),
+  });
+
   const categories = useMemo(() => {
     const set = new Set<string>();
+    for (const d of documents) set.add(d.topicName);
     for (const g of data) {
       if (g.category) set.add(g.category);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [data]);
+  }, [data, documents]);
+
+  const filteredDocuments = useMemo(
+    () => documents.filter((d) => (!category || d.topicName === category) && guideDocumentMatches(d, search)),
+    [documents, search, category],
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -106,15 +118,21 @@ export function GuidesBrowser() {
         )}
       </div>
 
-      {isLoading && <p className="text-sm text-sidebar-muted">{tCommon('loading')}</p>}
+      {(isLoading || documentsLoading) && <p className="text-sm text-sidebar-muted">{tCommon('loading')}</p>}
 
-      {!isLoading && filtered.length === 0 && (
+      {!isLoading && !documentsLoading && filtered.length === 0 && filteredDocuments.length === 0 && (
         <div className={clsx(APP_DARK_CARD, 'py-12 text-center')}>
           <p className="text-sm font-medium text-white">{t('noGuides')}</p>
           <p className="mt-1 text-sm text-sidebar-muted">
-            {data.length === 0 ? t('emptyPublished') : t('emptyFiltered')}
+            {data.length === 0 && documents.length === 0 ? t('emptyPublished') : t('emptyFiltered')}
           </p>
         </div>
+      )}
+
+      {filteredDocuments.length > 0 && <GuideDocuments documents={filteredDocuments} />}
+
+      {filteredDocuments.length > 0 && filtered.length > 0 && (
+        <h2 className="pt-2 text-sm font-semibold text-white">{t('moreGuides')}</h2>
       )}
 
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
