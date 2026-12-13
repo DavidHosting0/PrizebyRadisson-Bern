@@ -21,6 +21,8 @@ import { dateOnlyFromIso as dateOnlyFromPlanIso } from '../assignments/assignmen
 import { readEmmaMetadata } from '../emma/emma-room-status-sync';
 import { EMMA_DEFAULT_HOTEL_ID } from '../emma/emma-odata-client';
 import { PrismaService } from '../prisma/prisma.service';
+import { maySwitchHotel, visibleTeams } from '../puzzle/puzzel-hotels';
+import { readPuzzelConfig } from '../puzzle/puzzel-sync-logic';
 import { dateOnlyFromIso, todayIsoDate } from '../reservations/reservation-sensitive';
 import { RoomStatusService } from '../rooms/room-status.service';
 
@@ -40,6 +42,8 @@ type RoomNumbers = { rooms: NavRoomStatusCounts; unassigned: number | null };
 
 @Injectable()
 export class NavCountsService {
+  private readonly puzzelHomeTeam = readPuzzelConfig().defaultTeamName;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly roomStatus: RoomStatusService,
@@ -89,11 +93,7 @@ export class NavCountsService {
       when(can(PermissionCode.LOANS_READ), () =>
         this.prisma.roomLoan.count({ where: { returnedAt: null } }),
       ),
-      when(can(PermissionCode.PUZZEL_ACCESS), () =>
-        this.prisma.puzzelTicket.count({
-          where: { status: PuzzelTicketStatus.OPEN, team: { syncEnabled: true } },
-        }),
-      ),
+      when(can(PermissionCode.PUZZEL_ACCESS), () => this.puzzelOpen(user)),
       when(canRooms || canAssignments, () => this.roomNumbers(canAssignments)),
     ]);
 
@@ -116,6 +116,17 @@ export class NavCountsService {
    * "Unassigned" follows the assignment board: dirty / in progress, no pending or active
    * assignment of an active cleaner, and no open deferral to a later day.
    */
+  /** Open Puzzel tickets of the hotels this user sees (Bern; with the hotel switch all switched-on teams). */
+  private async puzzelOpen(user: AuthenticatedUser): Promise<number> {
+    const teams = await this.prisma.puzzelTeam.findMany({
+      where: { syncEnabled: true },
+      select: { id: true, name: true, syncEnabled: true },
+    });
+    const ids = visibleTeams(teams, this.puzzelHomeTeam, maySwitchHotel(user)).map((t) => t.id);
+    if (!ids.length) return 0;
+    return this.prisma.puzzelTicket.count({ where: { status: PuzzelTicketStatus.OPEN, teamId: { in: ids } } });
+  }
+
   private async roomNumbers(withUnassigned: boolean): Promise<RoomNumbers> {
     const rooms = await this.prisma.room.findMany({
       select: {

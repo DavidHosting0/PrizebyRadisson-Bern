@@ -1844,7 +1844,6 @@
     "updatedAt": "Станом на {time}",
     "syncNow": "Синхронізувати зараз",
     "syncing": "Синхронізація…",
-    "teamAll": "Усі команди",
     "viewsTitle": "Перегляд",
     "view": {
       "active": "Відкриті",
@@ -1862,7 +1861,7 @@
       "SONSTIGES": "Інше",
       "SPAM": "Спам"
     },
-    "teamTitle": "Команда",
+    "hotelTitle": "Готель",
     "searchPlaceholder": "Пошук за номером, темою, відправником або текстом",
     "notConnected": "Puzzel ще не підключено. Адміністратор може ввести дані входу в Admin → Puzzel.",
     "noTeam": "Жодну команду Puzzel не ввімкнено. Адміністратор може змінити це в Admin → Puzzel.",

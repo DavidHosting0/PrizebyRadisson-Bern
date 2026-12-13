@@ -1881,7 +1881,6 @@
     "updatedAt": "Stand {time}",
     "syncNow": "Jetzt synchronisieren",
     "syncing": "Synchronisiert…",
-    "teamAll": "Alle Teams",
     "viewsTitle": "Ansicht",
     "view": {
       "active": "Offen",
@@ -1899,7 +1898,7 @@
       "SONSTIGES": "Sonstiges",
       "SPAM": "Spam"
     },
-    "teamTitle": "Team",
+    "hotelTitle": "Hotel",
     "searchPlaceholder": "Suchen nach Nummer, Betreff, Absender oder Text",
     "notConnected": "Puzzel ist noch nicht verbunden. Ein Administrator kann die Zugangsdaten unter Admin → Puzzel eintragen.",
     "noTeam": "Es ist kein Puzzel-Team eingeschaltet. Ein Administrator kann das unter Admin → Puzzel ändern.",

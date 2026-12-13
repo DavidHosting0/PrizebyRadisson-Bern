@@ -1844,7 +1844,6 @@
     "updatedAt": "Güncellendi: {time}",
     "syncNow": "Şimdi senkronize et",
     "syncing": "Senkronize ediliyor…",
-    "teamAll": "Tüm ekipler",
     "viewsTitle": "Görünüm",
     "view": {
       "active": "Açık",
@@ -1862,7 +1861,7 @@
       "SONSTIGES": "Diğer",
       "SPAM": "Spam"
     },
-    "teamTitle": "Ekip",
+    "hotelTitle": "Otel",
     "searchPlaceholder": "Numara, konu, gönderen veya metinle ara",
     "notConnected": "Puzzel henüz bağlı değil. Bir yönetici giriş bilgilerini Admin → Puzzel altında girebilir.",
     "noTeam": "Hiçbir Puzzel ekibi açık değil. Bir yönetici bunu Admin → Puzzel altında değiştirebilir.",
