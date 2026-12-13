@@ -35,9 +35,7 @@ cd /var/www/PrizeByRadissonBern
 git pull
 npm ci
 cd apps/api && npx prisma migrate deploy && cd ../..
-npm run build -w @housekeeping/shared
-npm run build -w @housekeeping/api
-npm run build -w @housekeeping/web
+npm run build          # baut auch die Erweiterung und den Download (1.1.39)
 pm2 restart ecosystem.config.cjs
 ```
 
@@ -83,7 +81,7 @@ Am besten in einer ruhigen Zeit, damit in der Zwischenzeit niemand im alten Gate
 
 ## 3. Panel-Extension
 
-Version **1.1.38** spricht BernTicket über prizebern mit der normalen Panel-Anmeldung an. Den separaten bernticket.com-Login gibt es dort nicht mehr. Ältere Versionen funktionieren nur, solange das alte Gateway läuft. Nach dem Stopp zeigen sie Fehler, also die neue Version verteilen (`/extension-install`).
+Version **1.1.39** spricht BernTicket über prizebern mit der normalen Panel-Anmeldung an. Den separaten bernticket.com-Login gibt es dort nicht mehr. Ältere Versionen funktionieren nur, solange das alte Gateway läuft. Nach dem Stopp zeigen sie Fehler, also die neue Version verteilen (`/extension-install`).
 
 ## 4. Aufräumen
 
