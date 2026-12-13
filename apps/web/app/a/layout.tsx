@@ -112,7 +112,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: '/a/emma', label: 'EMMA' },
           { href: '/a/puzzle', label: 'Puzzle' },
           { href: '/a/bernticket', label: 'BernTicket' },
-          { href: '/a/ai', label: 'AI' },
+          { href: '/a/ai', label: 'KI' },
           { href: '/a/booking-antworten', label: 'Booking-Antworten' },
           { href: '/a/monitor-map', label: 'Monitor Map' },
           { href: '/a/event-radar', label: 'Event-Radar' },

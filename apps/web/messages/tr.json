@@ -1308,7 +1308,7 @@
     "integrations": "Entegrasyonlar",
     "analytics": "Analitik",
     "reservationStats": "Rezervasyonlar",
-    "aiConfigNote": "API anahtarı yapılandırıldığında sohbet mesajları çeviri için OpenAI’ye gönderilir."
+    "aiConfigNote": "API anahtarı yapılandırıldığında sohbet mesajları çeviri için Claude’a (Anthropic) gönderilir."
   },
   "reservationStats": {
     "title": "Rezervasyon istatistikleri",

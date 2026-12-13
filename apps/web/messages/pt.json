@@ -1308,7 +1308,7 @@
     "integrations": "Integrações",
     "analytics": "Estatísticas",
     "reservationStats": "Reservas",
-    "aiConfigNote": "As mensagens de chat são enviadas à OpenAI para tradução quando uma chave API está configurada."
+    "aiConfigNote": "As mensagens de chat são enviadas ao Claude (Anthropic) para tradução quando uma chave API está configurada."
   },
   "reservationStats": {
     "title": "Estatísticas de reservas",

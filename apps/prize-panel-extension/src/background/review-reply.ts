@@ -49,11 +49,19 @@ function errorText(err: unknown): string {
   return raw && raw.length < 200 && !raw.trimStart().startsWith('<') ? raw : '';
 }
 
-async function draft(review: string): Promise<ReviewReplyDraftResult> {
+/** Score 1–10 from the content script, or null (not found on the card). */
+function scoreOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= 10
+    ? Math.round(value * 10) / 10
+    : null;
+}
+
+async function draft(review: string, score: number | null): Promise<ReviewReplyDraftResult> {
   try {
     const res = await api<{ language: string; reply: string; replyEnglish: string }>('/review-reply/draft', {
       method: 'POST',
-      body: JSON.stringify({ review }),
+      // No score field at all when none was found.
+      body: JSON.stringify(score === null ? { review } : { review, score }),
     });
     return { ok: true, language: res.language ?? '', reply: res.reply ?? '', replyEnglish: res.replyEnglish ?? '' };
   } catch (err) {
@@ -69,7 +77,7 @@ export function registerReviewReplyHandlers() {
     }
     if (message?.type === PANEL_MESSAGE.reviewReplyDraft) {
       const review = typeof message.review === 'string' ? message.review : '';
-      void draft(review).then(sendResponse);
+      void draft(review, scoreOrNull(message.score)).then(sendResponse);
       return true;
     }
     return undefined;

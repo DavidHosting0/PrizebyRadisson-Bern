@@ -282,6 +282,7 @@ const en: ExtensionMessages = {
     suggestAgain: 'New suggestion',
     working: 'Writing…',
     done: 'Suggestion inserted. Please check it and send it yourself.',
+    doneWithScore: 'Suggestion inserted (score {{score}}/10). Please check it and send it yourself.',
     language: 'Language: {{language}}',
     translationTitle: 'English translation (for your information)',
     replaceConfirm: 'The reply field already contains text. Replace it with a new suggestion?',

@@ -1308,7 +1308,7 @@
     "integrations": "Інтеграції",
     "analytics": "Аналітика",
     "reservationStats": "Бронювання",
-    "aiConfigNote": "Повідомлення чату надсилаються до OpenAI для перекладу, якщо налаштовано API-ключ."
+    "aiConfigNote": "Повідомлення чату надсилаються до Claude (Anthropic) для перекладу, якщо налаштовано API-ключ."
   },
   "reservationStats": {
     "title": "Статистика бронювань",

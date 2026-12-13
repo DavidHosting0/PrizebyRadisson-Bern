@@ -283,6 +283,7 @@ const es: ExtensionMessages = {
     suggestAgain: 'Nueva sugerencia',
     working: 'Redactando…',
     done: 'Sugerencia insertada. Revísala y envíala manualmente.',
+    doneWithScore: 'Sugerencia insertada (puntuación {{score}}/10). Revísala y envíala manualmente.',
     language: 'Idioma: {{language}}',
     translationTitle: 'Traducción al inglés (solo informativa)',
     replaceConfirm: 'El campo de respuesta ya contiene texto. ¿Sustituirlo por una nueva sugerencia?',

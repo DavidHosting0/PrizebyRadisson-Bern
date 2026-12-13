@@ -1308,7 +1308,7 @@
     "integrations": "Integracje",
     "analytics": "Analityka",
     "reservationStats": "Rezerwacje",
-    "aiConfigNote": "Wiadomości czatu są wysyłane do OpenAI do tłumaczenia, gdy skonfigurowano klucz API."
+    "aiConfigNote": "Wiadomości czatu są wysyłane do Claude (Anthropic) do tłumaczenia, gdy skonfigurowano klucz API."
   },
   "reservationStats": {
     "title": "Statystyki rezerwacji",

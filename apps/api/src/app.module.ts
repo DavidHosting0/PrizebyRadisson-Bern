@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { SettingsModule } from './settings/settings.module';
+import { AiModule } from './ai/ai.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { ChecklistsModule } from './checklists/checklists.module';
 import { PhotosModule } from './photos/photos.module';
@@ -64,6 +65,7 @@ import configuration from './config/configuration';
     AuthModule,
     UsersModule,
     SettingsModule,
+    AiModule,
     RoomsModule,
     ChecklistsModule,
     PhotosModule,

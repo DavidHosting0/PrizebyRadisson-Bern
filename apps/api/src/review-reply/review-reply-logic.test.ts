@@ -9,6 +9,7 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
   coerceReplyOutput,
+  scoreText,
   textOrDefault,
 } from './review-reply-logic';
 
@@ -35,8 +36,33 @@ test('buildUserPrompt: review between markers, language reminder last', () => {
   assert.ok(user.endsWith(REPLY_LANGUAGE_REMINDER));
 });
 
+test('buildUserPrompt: the guest score goes before the review, outside the markers', () => {
+  const user = buildUserPrompt('Room small.', 6);
+  assert.ok(user.startsWith('Punktzahl des Gastes auf Booking.com: 6 von 10\n\n<<<BEWERTUNG\nRoom small.\nBEWERTUNG>>>'));
+  assert.ok(user.endsWith(REPLY_LANGUAGE_REMINDER));
+  assert.match(buildUserPrompt('x', 7.5), /^Punktzahl des Gastes auf Booking\.com: 7\.5 von 10/);
+  // Missing or impossible scores leave the prompt as before.
+  for (const score of [null, undefined, 0, 11, Number.NaN]) {
+    assert.ok(buildUserPrompt('Room small.', score).startsWith('<<<BEWERTUNG'), String(score));
+  }
+  assert.equal(scoreText(9.04), '9');
+  assert.equal(scoreText(10), '10');
+});
+
+test('buildSystemPrompt: explains the score and keeps it out of the reply', () => {
+  const prompt = buildSystemPrompt({ style: 'S', facts: 'F' });
+  assert.match(prompt, /Punktzahl des Gastes \(1 bis 10\)/);
+  assert.match(prompt, /Punktzahl selbst nicht in der Antwort nennen/);
+});
+
+test('default style: several varied examples, not one model answer', () => {
+  const examples = DEFAULT_REVIEW_REPLY_STYLE.split('\nBewertung: «').length - 1;
+  assert.equal(examples, 3);
+  assert.match(DEFAULT_REVIEW_REPLY_STYLE, /nicht wörtlich übernehmen/);
+});
+
 test('schema: strict, exactly the three fields', () => {
-  assert.equal(REVIEW_REPLY_SCHEMA.strict, true);
+  assert.equal(REVIEW_REPLY_SCHEMA.schema.additionalProperties, false);
   assert.deepEqual([...REVIEW_REPLY_SCHEMA.schema.required], ['language', 'reply', 'replyEnglish']);
   assert.deepEqual(Object.keys(REVIEW_REPLY_SCHEMA.schema.properties), ['language', 'reply', 'replyEnglish']);
 });

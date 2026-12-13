@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
+import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import type { PuzzelHttpReader } from './puzzel-http-client';
 import {
@@ -504,7 +505,9 @@ export class PuzzelSyncService implements OnModuleInit {
         done++;
       } catch (e) {
         warnings.push(`Ticket ${t.reference}: KI-Analyse fehlgeschlagen (${safeErrorText(e, 120)}).`);
+        // No key, key rejected or limit reached: the next tickets would fail the same way.
         if (e instanceof PuzzelAiNotConfiguredError) break;
+        if (e instanceof AiError && (e.kind === 'auth' || e.kind === 'rate_limited')) break;
       }
     }
     return done;

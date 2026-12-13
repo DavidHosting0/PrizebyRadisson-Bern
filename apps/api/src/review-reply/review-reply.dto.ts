@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { MAX_REVIEW_CHARS, MAX_SETTINGS_TEXT_CHARS } from './review-reply-logic';
 
 export class DraftReviewReplyDto {
@@ -7,6 +7,13 @@ export class DraftReviewReplyDto {
   @IsNotEmpty()
   @MaxLength(MAX_REVIEW_CHARS)
   review!: string;
+
+  /** The guest's score on Booking (1–10); extension 1.1.41+ sends it when it finds one on the card. */
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 1 })
+  @Min(1)
+  @Max(10)
+  score?: number;
 }
 
 export class UpdateReviewReplySettingsDto {
