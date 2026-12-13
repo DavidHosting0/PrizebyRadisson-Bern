@@ -8,7 +8,8 @@ import type {
 } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { classifyEventSize } from './classify';
-import { zurichDateKey, zurichDayEnd, zurichDayStart } from './event-radar-time';
+import { mergeDuplicates } from './dedupe';
+import { zurichDayEnd, zurichDayStart } from './event-radar-time';
 import type { RadarSourceAdapter, RawRadarEvent } from './event-radar.types';
 import { RADAR_SOURCES } from './sources';
 import { CITY_CENTERS, distanceKm, HOTEL_LOCATION, matchVenue } from './venues';
@@ -19,50 +20,9 @@ const HORIZON_DAYS = 550;
 /** Longest range one request may ask for. */
 const MAX_RANGE_DAYS = 400;
 
-export function normalizeTitle(title: string): string {
-  return title
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
+export { mergeDuplicates, normalizeTitle } from './dedupe';
 
 type EventWithSource = EventRadarEvent & { source: Pick<EventRadarSource, 'id' | 'name'> };
-
-/**
- * Merges the same event reported by several sources: same city, same start day and the same
- * normalized title (or one title containing the other). The row of the source with the lowest
- * priority number is kept; the others only add their source.
- */
-/** Equal titles, or the shorter one appears as whole words in the longer ("BEA" in "BEA 2027"). */
-function sameEventTitle(a: string, b: string): boolean {
-  if (a.length < 3 || b.length < 3) return false;
-  if (a === b) return true;
-  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-  return ` ${long} `.includes(` ${short} `);
-}
-
-export function mergeDuplicates(rows: EventWithSource[], priorityOf: (sourceId: string) => number) {
-  const sorted = [...rows].sort(
-    (a, b) => priorityOf(a.sourceId) - priorityOf(b.sourceId) || a.startsAt.getTime() - b.startsAt.getTime(),
-  );
-  const groups: Array<{ main: EventWithSource; key: string; day: string; others: EventWithSource[] }> = [];
-  for (const row of sorted) {
-    const key = normalizeTitle(row.title);
-    const day = zurichDateKey(row.startsAt);
-    const match = groups.find(
-      (g) =>
-        g.main.city === row.city &&
-        g.day === day &&
-        g.main.sourceId !== row.sourceId &&
-        sameEventTitle(g.key, key),
-    );
-    if (match) match.others.push(row);
-    else groups.push({ main: row, key, day, others: [] });
-  }
-  return groups;
-}
 
 @Injectable()
 export class EventRadarService {
