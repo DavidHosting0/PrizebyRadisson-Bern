@@ -1387,7 +1387,13 @@
     "backToGuides": "← Volver a guías",
     "notFound": "Guía no encontrada o ya no disponible.",
     "lastUpdated": "Última actualización {date}",
-    "onThisPage": "En esta página"
+    "onThisPage": "En esta página",
+    "forAudience": "Para {audience}",
+    "pages": "{count} páginas",
+    "openPdf": "Abrir PDF",
+    "opening": "Abriendo…",
+    "openFailed": "No se pudo abrir la guía. Inténtalo de nuevo.",
+    "moreGuides": "Más guías"
   },
   "commandPalette": {
     "title": "Buscar",

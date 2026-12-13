@@ -1424,7 +1424,13 @@
     "backToGuides": "← Zurück zu Anleitungen",
     "notFound": "Anleitung nicht gefunden oder nicht mehr verfügbar.",
     "lastUpdated": "Zuletzt aktualisiert {date}",
-    "onThisPage": "Auf dieser Seite"
+    "onThisPage": "Auf dieser Seite",
+    "forAudience": "Für {audience}",
+    "pages": "{count} Seiten",
+    "openPdf": "PDF öffnen",
+    "opening": "Wird geöffnet…",
+    "openFailed": "Die Anleitung konnte nicht geöffnet werden. Bitte versuche es noch einmal.",
+    "moreGuides": "Weitere Anleitungen"
   },
   "commandPalette": {
     "title": "Suche",

@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateGuideDto } from './dto/create-guide.dto';
 import { ReorderGuidesDto } from './dto/reorder-guides.dto';
 import { UpdateGuideDto } from './dto/update-guide.dto';
+import { GuideDocumentStore, guideRootCandidates, type GuideDocumentEntry } from './guide-documents';
+import type { GuideDocumentDto } from '@housekeeping/shared';
 
 const guideListSelect = {
   id: true,
@@ -35,7 +37,20 @@ function slugify(title: string): string {
 
 @Injectable()
 export class GuidesService {
+  private readonly documents = new GuideDocumentStore(
+    guideRootCandidates(__dirname, process.cwd(), process.env.GUIDES_DIR),
+  );
+
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Printed guides for the guides page, without file paths. */
+  listDocuments(): GuideDocumentDto[] {
+    return this.documents.list().map(({ pdfPath: _pdfPath, ...doc }) => doc);
+  }
+
+  findDocument(code: string): GuideDocumentEntry | null {
+    return this.documents.find(code);
+  }
 
   private canWrite(user: AuthenticatedUser): boolean {
     return user.effectivePermissions.includes(PermissionCode.GUIDE_WRITE);

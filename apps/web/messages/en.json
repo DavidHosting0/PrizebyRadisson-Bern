@@ -1424,7 +1424,13 @@
     "backToGuides": "← Back to guides",
     "notFound": "Guide not found or no longer available.",
     "lastUpdated": "Last updated {date}",
-    "onThisPage": "On this page"
+    "onThisPage": "On this page",
+    "forAudience": "For {audience}",
+    "pages": "{count} pages",
+    "openPdf": "Open PDF",
+    "opening": "Opening…",
+    "openFailed": "The guide could not be opened. Please try again.",
+    "moreGuides": "More guides"
   },
   "commandPalette": {
     "title": "Search",
