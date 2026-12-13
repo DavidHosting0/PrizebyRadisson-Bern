@@ -2330,7 +2330,8 @@
       "events": "Etkinlikler ve fuarlar",
       "aviation": "Havacılık",
       "dangerOnly": "Yalnızca tehlikeler",
-      "transit": "Toplu taşıma ve aksaklıklar"
+      "transit": "Toplu taşıma ve aksaklıklar",
+      "vehicles": "Canlı araçlar"
     },
     "feed": {
       "title": "Şimdi",
@@ -2350,7 +2351,8 @@
       "aircraft": "Uçak",
       "helicopter": "Helikopter",
       "transit": "Toplu taşıma",
-      "disruption": "Toplu taşıma aksaklığı"
+      "disruption": "Toplu taşıma aksaklığı",
+      "vehicle": "Araç"
     },
     "dangerType": {
       "demo": "Gösteri",
@@ -2408,6 +2410,27 @@
       "source": "Güncelleme {time} · transport.opendata.ch",
       "disruptionsNoKey": "Aksaklık bildirimleri henüz ayarlanmadı.",
       "disruptionsError": "Aksaklık bildirimleri şu an alınamıyor."
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Tren",
+        "tram": "Tramvay",
+        "bus": "Otobüs",
+        "other": "Araç"
+      },
+      "nextStop": "Sonraki durak",
+      "delay": "Gecikme",
+      "late": "+{min} dk",
+      "onTime": "zamanında",
+      "noRealtime": "yalnızca tarife",
+      "operator": "İşletmeci",
+      "estimated": "Konum, tarife ve güncel gecikmeden tahmin edilir.",
+      "estimatedTimetable": "Konum tarifeden tahmin edilir.",
+      "preparing": "Tarife hazırlanıyor; ilk seferde birkaç dakika sürer.",
+      "timetableError": "Tarife şu anda kullanılamıyor.",
+      "noKey": "GTFS-RT anahtarı olmadan yalnızca tarife saatleri.",
+      "realtimeError": "Gecikmeler şu anda alınamıyor; konumlar tarifeye göre.",
+      "loadError": "Araçlar yüklenemedi."
     }
   }
 }

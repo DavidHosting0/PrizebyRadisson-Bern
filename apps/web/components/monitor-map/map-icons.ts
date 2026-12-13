@@ -19,6 +19,15 @@ export const KIND_COLORS = {
   /** Departures around the hotel; the pin takes the colour of TRANSIT_STATUS_COLORS. */
   transit: '#5FB58A',
   disruption: '#E07B4F',
+  vehicle: '#2FB7A0',
+} as const;
+
+/** Vehicles on the map: calm hues apart from the amber and red that mean delay. */
+export const VEHICLE_MODE_COLORS = {
+  train: '#5B8DEF',
+  tram: '#2FB7A0',
+  bus: '#8EA2BE',
+  other: '#8EA2BE',
 } as const;
 
 /** On time, some delays, cancellations or long delays, no data. */

@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { usePermission } from '@/lib/auth-context';
 import { useMonitorMapSnapshot } from '@/lib/hooks/useMonitorMapSnapshot';
 import { useMonitorMapTransit } from '@/lib/hooks/useMonitorMapTransit';
+import { useMonitorMapVehicles } from '@/lib/hooks/useMonitorMapVehicles';
 import { useEventRadarEvents } from '@/lib/hooks/useEventRadar';
 import { addDays, toDateKey } from '@/components/event-radar/event-radar-dates';
 import { AppPageChrome } from '@/components/nav/AppPageChrome';
@@ -19,6 +20,7 @@ import { StatusStrip } from './StatusStrip';
 import {
   summarize,
   TRANSIT_HUB_ID,
+  vehicleItem,
   viewOf,
   visibleItems,
   VIEW_LAYERS,
@@ -94,13 +96,31 @@ export function MonitorMapView({
   }, []);
 
   const available: LayerState = useMemo(
-    () => ({ police: true, news: true, events: canSeeEvents, aviation: true, transit: true }),
+    () => ({ police: true, news: true, events: canSeeEvents, aviation: true, transit: true, vehicles: true }),
     [canSeeEvents],
   );
   const effectiveLayers: LayerState = useMemo(
     () => ({ ...layers, events: layers.events && canSeeEvents }),
     [layers, canSeeEvents],
   );
+
+  // Vehicles are loaded only while their layer is on: the server then asks for delays once a minute.
+  const vehiclesQuery = useMonitorMapVehicles(effectiveLayers.vehicles);
+  const vehicles = useMemo(
+    () => (effectiveLayers.vehicles ? (vehiclesQuery.data?.vehicles ?? []) : []),
+    [effectiveLayers.vehicles, vehiclesQuery.data],
+  );
+  const vehicleNote = useMemo(() => {
+    const v = vehiclesQuery.data;
+    if (!effectiveLayers.vehicles) return null;
+    if (vehiclesQuery.isError) return t('vehicles.loadError');
+    if (!v) return null;
+    if (v.timetableStatus === 'preparing') return t('vehicles.preparing');
+    if (v.timetableStatus === 'error') return t('vehicles.timetableError');
+    if (v.realtimeStatus === 'no-key') return t('vehicles.noKey');
+    if (v.realtimeStatus === 'error') return t('vehicles.realtimeError');
+    return null;
+  }, [effectiveLayers.vehicles, vehiclesQuery.data, vehiclesQuery.isError, t]);
 
   const mapData: MapData | null = useMemo(
     () =>
@@ -135,8 +155,8 @@ export function MonitorMapView({
     [visible],
   );
 
-  const counts: Record<LayerKey, number> = useMemo(() => {
-    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0, transit: 0 };
+  const counts: Record<LayerKey, number | null> = useMemo(() => {
+    if (!mapData) return { police: 0, news: 0, events: 0, aviation: 0, transit: 0, vehicles: null };
     const all = visibleItems(mapData, { layers: VIEW_LAYERS.all, range, dangerOnly }, now);
     return {
       police: all.reports.filter((r) => r.kind === 'police').length,
@@ -144,14 +164,16 @@ export function MonitorMapView({
       events: all.events.length,
       aviation: all.aircraft.length,
       transit: all.disruptions.length,
+      // Not loaded while the layer is off, so no number then.
+      vehicles: effectiveLayers.vehicles && vehiclesQuery.data ? vehicles.length : null,
     };
-  }, [mapData, range, dangerOnly, now]);
+  }, [mapData, range, dangerOnly, now, effectiveLayers.vehicles, vehiclesQuery.data, vehicles.length]);
 
   const byId = useMemo(() => {
     const m = new Map<string, MapItem>();
-    for (const item of [...markers, ...aircraft, ...transitList]) m.set(item.id, item);
+    for (const item of [...markers, ...aircraft, ...transitList, ...vehicles.map(vehicleItem)]) m.set(item.id, item);
     return m;
-  }, [markers, aircraft, transitList]);
+  }, [markers, aircraft, transitList, vehicles]);
   const selected = selectedId ? (byId.get(selectedId) ?? null) : null;
 
   const flyTo = useCallback((longitude: number, latitude: number, zoom?: number) => {
@@ -232,6 +254,8 @@ export function MonitorMapView({
             markers={markers}
             aircraft={aircraft}
             transitHub={transitHub}
+            vehicles={vehicles}
+            vehicleClockOffsetMs={vehiclesQuery.data?.clockOffsetMs ?? 0}
             hotel={data.hotel}
             selectedId={selectedId}
             onSelect={setSelectedId}
@@ -264,6 +288,7 @@ export function MonitorMapView({
               dangerOnly={dangerOnly}
               onDangerOnly={setDangerOnly}
               counts={counts}
+              notes={vehicleNote ? { vehicles: vehicleNote } : undefined}
               onHotel={() => flyTo(data.hotel.longitude, data.hotel.latitude, 14)}
               className="absolute left-3 top-[84px] max-h-[calc(100%-96px)] overflow-y-auto"
             />

@@ -2330,7 +2330,8 @@
       "events": "Eventos e feiras",
       "aviation": "Aviação",
       "dangerOnly": "Só perigos",
-      "transit": "Transportes e perturbações"
+      "transit": "Transportes e perturbações",
+      "vehicles": "Veículos em direto"
     },
     "feed": {
       "title": "Agora",
@@ -2350,7 +2351,8 @@
       "aircraft": "Avião",
       "helicopter": "Helicóptero",
       "transit": "Transportes públicos",
-      "disruption": "Perturbação nos transportes"
+      "disruption": "Perturbação nos transportes",
+      "vehicle": "Veículo"
     },
     "dangerType": {
       "demo": "Manifestação",
@@ -2408,6 +2410,27 @@
       "source": "Atualizado às {time} · transport.opendata.ch",
       "disruptionsNoKey": "Os avisos de perturbações ainda não estão configurados.",
       "disruptionsError": "Avisos de perturbações indisponíveis de momento."
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Comboio",
+        "tram": "Elétrico",
+        "bus": "Autocarro",
+        "other": "Veículo"
+      },
+      "nextStop": "Próxima paragem",
+      "delay": "Atraso",
+      "late": "+{min} min",
+      "onTime": "a horas",
+      "noRealtime": "só horário",
+      "operator": "Operador",
+      "estimated": "Posição estimada a partir do horário e do atraso atual.",
+      "estimatedTimetable": "Posição estimada a partir do horário.",
+      "preparing": "A preparar o horário; da primeira vez demora alguns minutos.",
+      "timetableError": "Horário indisponível de momento.",
+      "noKey": "Sem chave GTFS-RT: apenas horas do horário.",
+      "realtimeError": "Atrasos indisponíveis de momento; posições segundo o horário.",
+      "loadError": "Não foi possível carregar os veículos."
     }
   }
 }

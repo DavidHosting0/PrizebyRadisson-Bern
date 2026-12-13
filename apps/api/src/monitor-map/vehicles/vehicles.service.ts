@@ -1,0 +1,260 @@
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { promises as fs } from 'node:fs';
+import * as path from 'node:path';
+import { Worker } from 'node:worker_threads';
+import type {
+  MonitorMapVehicles,
+  VehiclesRealtimeStatus,
+  VehiclesTimetableStatus,
+} from '@housekeeping/shared';
+import { SettingsService } from '../../settings/settings.service';
+import { OUTBOUND_USER_AGENT } from '../../data-keys/opensky-auth.service';
+import { REGION_BBOX, type Bbox, type RegionTimetable } from './gtfs-region';
+import { decodeTripUpdates, fetchGtfsRt, GtfsRtHttpError, type RtTrip } from './gtfs-rt';
+import { downloadGtfs, findCurrentGtfs } from './gtfs-source';
+import { RegionIndex, computeVehicles, zurichDateKey } from './positions';
+
+/** GTFS-RT allows 2 requests a minute; once a minute leaves room for the key test. */
+const REALTIME_TTL_MS = 60_000;
+const REALTIME_RETRY_MS = 5 * 60_000;
+/** Without a key, look again soon so a key pasted on /a/data-keys shows up quickly. */
+const NO_KEY_TTL_MS = 30_000;
+/** Delays older than this are not used any more (the vehicles fall back to the timetable). */
+const REALTIME_MAX_AGE_MS = 5 * 60_000;
+/** First answer waits this long for delays, later answers never wait. */
+const FIRST_REALTIME_WAIT_MS = 8_000;
+/** Keep the timetable fresh while someone used the map in the last week. */
+const ACTIVE_WINDOW_MS = 7 * 24 * 3_600_000;
+const FAILED_BUILD_RETRY_MS = 30 * 60_000;
+const PATH_HORIZON_MS = 75_000;
+
+/** Slightly larger than the timetable area so trains leaving Bern are shown a bit longer. */
+const DISPLAY_BBOX: Bbox = {
+  minLat: REGION_BBOX.minLat - 0.02,
+  maxLat: REGION_BBOX.maxLat + 0.02,
+  minLon: REGION_BBOX.minLon - 0.03,
+  maxLon: REGION_BBOX.maxLon + 0.03,
+};
+
+type Realtime = {
+  at: number;
+  ttl: number;
+  status: VehiclesRealtimeStatus;
+  error: string | null;
+  trips: Map<string, RtTrip> | null;
+  feedTime: number | null;
+};
+
+function dataDir(): string {
+  return process.env.MONITOR_MAP_DATA_DIR || path.join(process.cwd(), 'var', 'monitor-map');
+}
+
+function dayIso(ms: number): string {
+  const k = zurichDateKey(ms);
+  return `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`;
+}
+
+/**
+ * Live positions of buses, trams and trains, computed here from the official timetable and the
+ * real-time delays (opentransportdata.swiss). Positions are estimates between stops.
+ */
+@Injectable()
+export class VehiclesService implements OnModuleInit {
+  private readonly log = new Logger(VehiclesService.name);
+  private index: RegionIndex | null = null;
+  private timetableStatus: VehiclesTimetableStatus = 'preparing';
+  private timetableError: string | null = null;
+  private refreshing: Promise<void> | null = null;
+  private lastRefreshFailedAt = 0;
+  private lastRequestedAt = 0;
+  private realtime: Realtime | null = null;
+  private realtimeInflight: Promise<Realtime> | null = null;
+
+  constructor(private readonly settings: SettingsService) {}
+
+  private get regionFile() {
+    return path.join(dataDir(), 'gtfs-region.json');
+  }
+
+  async onModuleInit() {
+    // Load the stored timetable in the background, the API should not wait for 10 MB of JSON.
+    void this.loadStored().catch((e) => this.log.warn(`Gespeicherter Fahrplan: ${(e as Error).message}`));
+  }
+
+  private async loadStored(): Promise<boolean> {
+    let text: string;
+    try {
+      text = await fs.readFile(this.regionFile, 'utf8');
+    } catch {
+      return false;
+    }
+    const region = JSON.parse(text) as RegionTimetable;
+    if (region.version !== 1) return false;
+    this.index = new RegionIndex(region);
+    this.timetableStatus = 'ok';
+    this.timetableError = null;
+    this.log.log(`Fahrplan ${region.source.feedVersion ?? region.source.fileName} geladen (${region.trips.length} Fahrten).`);
+    return true;
+  }
+
+  /** Cron: look for a newer timetable, but only while the map is in use. */
+  async refreshTimetableIfActive(): Promise<void> {
+    if (Date.now() - this.lastRequestedAt > ACTIVE_WINDOW_MS) return;
+    await this.refreshTimetable();
+  }
+
+  refreshTimetable(): Promise<void> {
+    this.refreshing ??= this.doRefresh().finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async doRefresh(): Promise<void> {
+    const ua = OUTBOUND_USER_AGENT;
+    const dir = dataDir();
+    try {
+      if (!this.index) await this.loadStored().catch(() => false);
+      const resource = await findCurrentGtfs(dayIso(Date.now()), ua);
+      const current = this.index?.region.source;
+      if (current?.resourceId === resource.resourceId && this.index?.covers(zurichDateKey(Date.now()))) return;
+      await fs.mkdir(dir, { recursive: true });
+      const zipFile = path.join(dir, 'gtfs-download.zip');
+      this.log.log(`Lade Fahrplan ${resource.fileName} (${resource.size ? Math.round(resource.size / 1e6) : '?'} MB) …`);
+      const started = Date.now();
+      try {
+        await downloadGtfs(resource, zipFile, ua);
+        await this.buildInWorker(zipFile, resource.resourceId, resource.fileName);
+      } finally {
+        await fs.rm(zipFile, { force: true }).catch(() => undefined);
+      }
+      await this.loadStored();
+      this.log.log(`Fahrplan aktualisiert in ${Math.round((Date.now() - started) / 1000)} s.`);
+    } catch (e) {
+      this.lastRefreshFailedAt = Date.now();
+      const message = (e as Error).message;
+      this.log.warn(`Fahrplan-Aktualisierung: ${message}`);
+      if (!this.index) {
+        this.timetableStatus = 'error';
+        this.timetableError = message;
+      }
+    }
+  }
+
+  private buildInWorker(zipFile: string, resourceId: string, fileName: string): Promise<void> {
+    const isTs = __filename.endsWith('.ts');
+    const workerFile = path.join(__dirname, `gtfs-build-worker.${isTs ? 'ts' : 'js'}`);
+    return new Promise((resolve, reject) => {
+      const worker = new Worker(workerFile, {
+        workerData: { zipFile, outFile: this.regionFile, resourceId, fileName },
+        execArgv: isTs ? ['--require', 'ts-node/register/transpile-only'] : undefined,
+        resourceLimits: { maxOldGenerationSizeMb: 1024 },
+      });
+      let settled = false;
+      worker.on('message', (m: { type: string; message?: string }) => {
+        if (m.type === 'log') this.log.log(`Fahrplan: ${m.message}`);
+        else if (m.type === 'done') {
+          settled = true;
+          resolve();
+        } else if (m.type === 'error') {
+          settled = true;
+          reject(new Error(m.message));
+        }
+      });
+      worker.on('error', (e) => {
+        if (!settled) reject(e);
+        settled = true;
+      });
+      worker.on('exit', (code) => {
+        if (!settled) reject(new Error(`Fahrplan-Aufbau abgebrochen (Code ${code}).`));
+      });
+    });
+  }
+
+  // ------------------------------------------------------------ real time
+
+  private getRealtime(): Promise<Realtime> {
+    const r = this.realtime;
+    if (r && Date.now() - r.at < r.ttl) return Promise.resolve(r);
+    this.realtimeInflight ??= this.loadRealtime().finally(() => {
+      this.realtimeInflight = null;
+    });
+    return this.realtimeInflight;
+  }
+
+  private async loadRealtime(): Promise<Realtime> {
+    const key = await this.settings.getDataKey('otdGtfsRt');
+    const previous = this.realtime;
+    if (!key) {
+      return (this.realtime = { at: Date.now(), ttl: NO_KEY_TTL_MS, status: 'no-key', error: null, trips: null, feedTime: null });
+    }
+    try {
+      const buf = await fetchGtfsRt(key, OUTBOUND_USER_AGENT);
+      const feed = decodeTripUpdates(buf, this.index?.tripIds);
+      const trips = new Map<string, RtTrip>();
+      for (const t of feed.trips) trips.set(t.startDate ? `${t.tripId}|${t.startDate}` : t.tripId, t);
+      return (this.realtime = {
+        at: Date.now(),
+        ttl: REALTIME_TTL_MS,
+        status: 'ok',
+        error: null,
+        trips,
+        feedTime: feed.timestamp ? feed.timestamp * 1000 : Date.now(),
+      });
+    } catch (e) {
+      const message = (e as Error).message;
+      this.log.warn(`GTFS-RT: ${message}`);
+      const rejected = e instanceof GtfsRtHttpError && (e.status === 401 || e.status === 403);
+      // Keep recent delays a little longer when one request fails.
+      const keep = !rejected && previous?.trips && Date.now() - (previous.feedTime ?? 0) < REALTIME_MAX_AGE_MS;
+      return (this.realtime = {
+        at: Date.now(),
+        ttl: rejected ? REALTIME_RETRY_MS : REALTIME_TTL_MS,
+        status: 'error',
+        error: message,
+        trips: keep ? previous!.trips : null,
+        feedTime: keep ? previous!.feedTime : null,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------ answer
+
+  async getVehicles(): Promise<MonitorMapVehicles> {
+    this.lastRequestedAt = Date.now();
+    const now = Date.now();
+    const needsTimetable = !this.index || !this.index.covers(zurichDateKey(now));
+    if (needsTimetable && !this.refreshing && now - this.lastRefreshFailedAt > FAILED_BUILD_RETRY_MS) {
+      void this.refreshTimetable();
+    }
+    if (!this.index) {
+      return this.answer([], null);
+    }
+
+    const pending = this.getRealtime();
+    let rt: Realtime | null = this.realtime;
+    if (!rt) {
+      rt = await Promise.race([pending, new Promise<null>((r) => setTimeout(() => r(null), FIRST_REALTIME_WAIT_MS))]);
+    }
+    const fresh = rt?.trips && Date.now() - (rt.feedTime ?? 0) < REALTIME_MAX_AGE_MS ? rt.trips : null;
+    const vehicles = computeVehicles(this.index, Date.now(), fresh, {
+      horizonMs: PATH_HORIZON_MS,
+      displayBbox: DISPLAY_BBOX,
+    });
+    return this.answer(vehicles, rt);
+  }
+
+  private answer(vehicles: MonitorMapVehicles['vehicles'], rt: Realtime | null): MonitorMapVehicles {
+    const region = this.index?.region;
+    return {
+      vehicles,
+      generatedAt: new Date().toISOString(),
+      timetableStatus: this.index ? 'ok' : this.timetableStatus,
+      timetableVersion: region ? (region.source.feedVersion ?? region.source.fileName) : null,
+      timetableError: this.index ? null : this.timetableError,
+      realtimeStatus: rt?.status ?? (this.index ? 'ok' : 'no-key'),
+      realtimeAt: rt?.feedTime ? new Date(rt.feedTime).toISOString() : null,
+      realtimeError: rt?.error ?? null,
+    };
+  }
+}

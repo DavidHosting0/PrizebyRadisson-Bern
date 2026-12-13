@@ -1,8 +1,8 @@
 'use client';
 
 import clsx from 'clsx';
-import type { EventRadarEventDto, TransitStopStatus } from '@housekeeping/shared';
-import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, TRANSIT_STATUS_COLORS, type Glyph } from './map-icons';
+import type { EventRadarEventDto, TransitStopStatus, VehicleMode } from '@housekeeping/shared';
+import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, TRANSIT_STATUS_COLORS, VEHICLE_MODE_COLORS, type Glyph } from './map-icons';
 import type { MapItemKind } from './monitor-map-items';
 
 /** Shared look of the floating panels, light and dark. */
@@ -28,20 +28,28 @@ const KIND_GLYPH: Record<MapItemKind, Glyph | 'plane' | 'heli'> = {
   helicopter: 'heli',
   transit: 'tram',
   disruption: 'alert',
+  vehicle: 'tram',
 };
 
-/** Same round pin as on the map, for lists and cards. Transit takes the colour of its status. */
+/** Same round pin as on the map, for lists and cards. Transit takes the colour of its status, vehicles of their kind. */
 export function KindIcon({
   kind,
   status,
+  mode,
   className,
 }: {
   kind: MapItemKind;
   status?: TransitStopStatus;
+  mode?: VehicleMode;
   className?: string;
 }) {
   const glyph = KIND_GLYPH[kind];
-  const color = kind === 'transit' && status ? TRANSIT_STATUS_COLORS[status] : KIND_COLORS[kind];
+  const color =
+    kind === 'transit' && status
+      ? TRANSIT_STATUS_COLORS[status]
+      : kind === 'vehicle' && mode
+        ? VEHICLE_MODE_COLORS[mode]
+        : KIND_COLORS[kind];
   return (
     <span
       aria-hidden="true"

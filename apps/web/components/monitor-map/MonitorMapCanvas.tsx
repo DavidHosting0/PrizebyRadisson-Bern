@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Point } from 'geojson';
+import type { Feature, Point } from 'geojson';
+import {
+  positionAlongPath,
+  TRANSIT_DELAY_MINUTES,
+  TRANSIT_MAJOR_DELAY_MINUTES,
+  VEHICLES_MIN_ZOOM,
+  type MonitorMapVehicle,
+} from '@housekeeping/shared';
 import {
   GeoJSONSource,
   Map as MapLibreMap,
@@ -12,9 +19,16 @@ import {
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './monitor-map.css';
-import { addMapIcons, ICON, KIND_COLORS, TRANSIT_STATUS_COLORS } from './map-icons';
+import { addMapIcons, ICON, KIND_COLORS, TRANSIT_STATUS_COLORS, VEHICLE_MODE_COLORS } from './map-icons';
 import { buildMapStyle, MAP_BACKGROUND, MAP_FONT_BOLD, MAP_FONT_REGULAR, type MapTone } from './map-style';
-import { circleLine, toFeatureCollection, type MapItem } from './monitor-map-items';
+import { circleLine, toFeatureCollection, VEHICLE_ID_PREFIX, type MapItem } from './monitor-map-items';
+
+/** Vehicles move by redrawing their positions this often; smooth enough and light on a wall screen. */
+const VEHICLE_FRAME_MS = 120;
+/** With reduced motion the vehicles jump every few seconds instead of gliding. */
+const VEHICLE_FRAME_REDUCED_MS = 5_000;
+/** A vehicle whose path ended this long ago is no longer trusted (refresh failed). */
+const VEHICLE_STALE_MS = 90_000;
 
 /** The transit badge sits up and to the right of the hotel pin (pixels), so the two never cover each other. */
 const HUB_OFFSET: [number, number] = [25, -17];
@@ -37,6 +51,10 @@ type Props = {
   aircraft: MapItem[];
   /** Departures at the hotel: one badge next to the hotel pin. */
   transitHub: MapItem | null;
+  /** Buses, trams and trains; moved along their paths between refreshes. */
+  vehicles: MonitorMapVehicle[];
+  /** Server clock minus device clock. */
+  vehicleClockOffsetMs: number;
   hotel: { name: string; latitude: number; longitude: number };
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -51,6 +69,7 @@ const SRC = {
   hotel: 'mm-hotel',
   ring: 'mm-hotel-ring',
   transit: 'mm-transit',
+  vehicles: 'mm-vehicles',
 } as const;
 const LAYER = {
   ring: 'mm-hotel-ring',
@@ -63,9 +82,12 @@ const LAYER = {
   hotel: 'mm-hotel',
   transitSelected: 'mm-transit-selected',
   transit: 'mm-transit',
+  vehicleSelected: 'mm-vehicle-selected',
+  vehicles: 'mm-vehicles',
+  vehicleLabels: 'mm-vehicle-labels',
 } as const;
 
-const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit];
+const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicles];
 
 function emptyCollection() {
   return { type: 'FeatureCollection' as const, features: [] };
@@ -76,6 +98,8 @@ export function MonitorMapCanvas({
   markers,
   aircraft,
   transitHub,
+  vehicles,
+  vehicleClockOffsetMs,
   hotel,
   selectedId,
   onSelect,
@@ -132,6 +156,7 @@ export function MonitorMapCanvas({
       });
       map.addSource(SRC.aircraft, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.transit, { type: 'geojson', data: emptyCollection() });
+      map.addSource(SRC.vehicles, { type: 'geojson', data: emptyCollection() });
       map.addSource(SRC.hotel, {
         type: 'geojson',
         data: {
@@ -147,6 +172,74 @@ export function MonitorMapCanvas({
         source: SRC.ring,
         minzoom: 11,
         paint: { 'line-color': ringColor, 'line-opacity': 0.28, 'line-width': 1, 'line-dasharray': [2, 3] },
+      });
+      // Vehicles lie under the pins: reports and events stay readable in the ÖV view.
+      // Zoom must be the outermost expression, so the selection ring gets its own (larger) stops.
+      const vehicleRadius = (extra: number) =>
+        ['interpolate', ['linear'], ['zoom'], VEHICLES_MIN_ZOOM, 2.8 + extra, 13, 3.9 + extra, 15, 5.4 + extra, 17, 7.5 + extra] as [
+          'interpolate',
+          ...unknown[],
+        ];
+      map.addLayer({
+        id: LAYER.vehicleSelected,
+        type: 'circle',
+        source: SRC.vehicles,
+        minzoom: VEHICLES_MIN_ZOOM,
+        filter: ['==', ['get', 'id'], ''],
+        paint: {
+          'circle-radius': vehicleRadius(5) as never,
+          'circle-color': 'rgba(0,0,0,0)',
+          'circle-stroke-color': dark ? '#F1F5F9' : '#1E293B',
+          'circle-stroke-width': 2,
+        },
+      });
+      map.addLayer({
+        id: LAYER.vehicles,
+        type: 'circle',
+        source: SRC.vehicles,
+        minzoom: VEHICLES_MIN_ZOOM,
+        paint: {
+          'circle-radius': vehicleRadius(0) as never,
+          'circle-color': [
+            'match',
+            ['get', 'mode'],
+            'train',
+            VEHICLE_MODE_COLORS.train,
+            'tram',
+            VEHICLE_MODE_COLORS.tram,
+            VEHICLE_MODE_COLORS.bus,
+          ],
+          'circle-stroke-color': [
+            'step',
+            ['get', 'delay'],
+            MAP_BACKGROUND[tone],
+            TRANSIT_DELAY_MINUTES,
+            TRANSIT_STATUS_COLORS.delays,
+            TRANSIT_MAJOR_DELAY_MINUTES,
+            TRANSIT_STATUS_COLORS.disrupted,
+          ],
+          'circle-stroke-width': ['step', ['get', 'delay'], 1.2, TRANSIT_DELAY_MINUTES, 2.2],
+        },
+      });
+      map.addLayer({
+        id: LAYER.vehicleLabels,
+        type: 'symbol',
+        source: SRC.vehicles,
+        minzoom: 14,
+        layout: {
+          'text-field': ['get', 'line'],
+          'text-font': MAP_FONT_BOLD,
+          'text-size': 10,
+          'text-anchor': 'left',
+          'text-offset': [0.75, 0],
+          'text-optional': true,
+          'text-padding': 1,
+        },
+        paint: {
+          'text-color': dark ? '#CBD5E1' : '#334155',
+          'text-halo-color': MAP_BACKGROUND[tone],
+          'text-halo-width': 1.3,
+        },
       });
       map.addLayer({
         id: LAYER.halo,
@@ -376,7 +469,58 @@ export function MonitorMapCanvas({
     const map = mapRef.current;
     if (!ready || !map) return;
     map.setFilter(LAYER.selected, ['all', ['!', ['has', 'point_count']], ['==', ['get', 'id'], selectedId ?? '']]);
+    map.setFilter(LAYER.vehicleSelected, ['==', ['get', 'id'], selectedId ?? '']);
   }, [ready, selectedId]);
+
+  // Vehicles glide along the paths from the server, by server time.
+  const vehiclesRef = useRef({ vehicles, offset: vehicleClockOffsetMs });
+  vehiclesRef.current = { vehicles, offset: vehicleClockOffsetMs };
+  const hasVehicles = vehicles.length > 0;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const source = map.getSource(SRC.vehicles) as GeoJSONSource | undefined;
+    if (!source) return;
+    if (!hasVehicles) {
+      source.setData(emptyCollection());
+      return;
+    }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const every = reduced ? VEHICLE_FRAME_REDUCED_MS : VEHICLE_FRAME_MS;
+    let frame = 0;
+    let last = 0;
+    const draw = () => {
+      const { vehicles: list, offset } = vehiclesRef.current;
+      const at = Date.now() + offset;
+      const features: Feature<Point>[] = [];
+      for (const v of list) {
+        if (at >= v.endsAt || v.path.length === 0) continue;
+        if (at - v.path[v.path.length - 1][2] > VEHICLE_STALE_MS) continue;
+        const [lon, lat] = positionAlongPath(v.path, at);
+        features.push({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [lon, lat] },
+          properties: {
+            id: `${VEHICLE_ID_PREFIX}${v.id}`,
+            mode: v.mode,
+            line: v.line,
+            delay: v.delayMinutes ?? 0,
+          },
+        });
+      }
+      source.setData({ type: 'FeatureCollection', features });
+    };
+    const tick = (t: number) => {
+      if (t - last >= every) {
+        last = t;
+        draw();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    draw();
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [ready, hasVehicles]);
 
   useEffect(() => {
     const map = mapRef.current;

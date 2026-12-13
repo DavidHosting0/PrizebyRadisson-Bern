@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { CloseGlyph } from './FeedPanel';
 import type { MapItem } from './monitor-map-items';
-import { formatAgo, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import { formatAgo, formatClock, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import { TRANSIT_DELAY_MINUTES, TRANSIT_MAJOR_DELAY_MINUTES } from '@housekeeping/shared';
 import { TransitBoard } from './TransitBoard';
 
 type Props = {
@@ -44,6 +45,35 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
     if (d.lines.length > 0) facts.push([t('detail.lines'), d.lines.join(', ')]);
     const places = d.stopNames.length > 0 ? d.stopNames.slice(0, 4).join(', ') : item.locationLabel;
     if (places) facts.push([t('detail.place'), places]);
+  } else if (item.kind === 'vehicle' && item.vehicle) {
+    const v = item.vehicle;
+    if (v.nextStop) facts.push([t('vehicles.nextStop'), `${v.nextStop.name} · ${formatClock(v.nextStop.at, locale)}`]);
+    const delay = v.delayMinutes;
+    facts.push([
+      t('vehicles.delay'),
+      delay == null ? (
+        <span className={s.muted}>{t('vehicles.noRealtime')}</span>
+      ) : delay >= 1 ? (
+        <span
+          className={clsx(
+            delay >= TRANSIT_MAJOR_DELAY_MINUTES
+              ? dark
+                ? 'text-rose-300'
+                : 'text-danger'
+              : delay >= TRANSIT_DELAY_MINUTES
+                ? dark
+                  ? 'text-amber-300'
+                  : 'text-amber-700'
+                : undefined,
+          )}
+        >
+          {t('vehicles.late', { min: delay })}
+        </span>
+      ) : (
+        t('vehicles.onTime')
+      ),
+    ]);
+    if (v.operator) facts.push([t('vehicles.operator'), v.operator]);
   } else if (item.kind === 'transit') {
     // The departure board below says it all.
   } else if ((item.kind === 'aircraft' || item.kind === 'helicopter') && item.aircraft) {
@@ -60,10 +90,14 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
   return (
     <section className={clsx(s.panel, 'p-4', className)} aria-live="polite">
       <div className="flex items-start gap-3">
-        <KindIcon kind={item.kind} status={item.status} className="mt-0.5 h-7 w-7" />
+        <KindIcon kind={item.kind} status={item.status} mode={item.vehicle?.mode} className="mt-0.5 h-7 w-7" />
         <div className="min-w-0 flex-1">
           <p className={clsx('text-[11px] font-medium uppercase tracking-wide', s.muted)}>
-            {item.kind === 'event' && item.event ? te(`category.${item.event.category}`) : t(`kind.${item.kind}`)}
+            {item.kind === 'event' && item.event
+              ? te(`category.${item.event.category}`)
+              : item.kind === 'vehicle' && item.vehicle
+                ? t(`vehicles.mode.${item.vehicle.mode}`)
+                : t(`kind.${item.kind}`)}
           </p>
           <h2 className="mt-0.5 text-base font-semibold leading-snug">{item.title}</h2>
         </div>
@@ -119,6 +153,12 @@ export function DetailCard({ dark, item, now, onClose, className }: Props) {
             </div>
           ))}
         </dl>
+      )}
+
+      {item.kind === 'vehicle' && item.vehicle && (
+        <p className={clsx('mt-2 text-[11px] leading-snug', s.muted)}>
+          {t(item.vehicle.delayMinutes == null ? 'vehicles.estimatedTimetable' : 'vehicles.estimated')}
+        </p>
       )}
 
       {link && (

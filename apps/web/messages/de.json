@@ -2367,7 +2367,8 @@
       "events": "Events und Messen",
       "aviation": "Luftfahrt",
       "dangerOnly": "Nur Gefahren",
-      "transit": "ÖV und Störungen"
+      "transit": "ÖV und Störungen",
+      "vehicles": "Fahrzeuge live"
     },
     "feed": {
       "title": "Jetzt",
@@ -2387,7 +2388,8 @@
       "aircraft": "Flugzeug",
       "helicopter": "Helikopter",
       "transit": "ÖV",
-      "disruption": "ÖV-Störung"
+      "disruption": "ÖV-Störung",
+      "vehicle": "Fahrzeug"
     },
     "dangerType": {
       "demo": "Demo",
@@ -2445,6 +2447,27 @@
       "source": "Stand {time} · transport.opendata.ch",
       "disruptionsNoKey": "Störungsmeldungen sind noch nicht eingerichtet.",
       "disruptionsError": "Störungsmeldungen gerade nicht erreichbar."
+    },
+    "vehicles": {
+      "mode": {
+        "train": "Zug",
+        "tram": "Tram",
+        "bus": "Bus",
+        "other": "Fahrzeug"
+      },
+      "nextStop": "Nächster Halt",
+      "delay": "Verspätung",
+      "late": "+{min} Min.",
+      "onTime": "pünktlich",
+      "noRealtime": "nur Fahrplan",
+      "operator": "Betreiber",
+      "estimated": "Position geschätzt aus Fahrplan und aktueller Verspätung.",
+      "estimatedTimetable": "Position geschätzt aus dem Fahrplan.",
+      "preparing": "Fahrplan wird vorbereitet, das dauert beim ersten Mal ein paar Minuten.",
+      "timetableError": "Fahrplan gerade nicht verfügbar.",
+      "noKey": "Ohne GTFS-RT-Schlüssel nur nach Fahrplan.",
+      "realtimeError": "Verspätungen gerade nicht verfügbar, Positionen nach Fahrplan.",
+      "loadError": "Fahrzeuge konnten nicht geladen werden."
     }
   }
 }

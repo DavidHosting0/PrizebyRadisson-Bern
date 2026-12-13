@@ -1,0 +1,335 @@
+import { strict as assert } from 'node:assert';
+import { promises as fs } from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { Readable } from 'node:stream';
+import { test } from 'node:test';
+import { deflateRawSync } from 'node:zlib';
+import { parseCsvLine, readCsv } from './csv';
+import { buildRegionTimetable, gtfsSeconds, modeOfRouteType, type RegionTimetable } from './gtfs-region';
+import { decodeTripUpdates, type RtTrip } from './gtfs-rt';
+import { coversDay, newestResource } from './gtfs-source';
+import { RegionIndex, computeVehicles, displayLine, serviceDayStartMs, stopDelays, zurichDateKey } from './positions';
+
+// ---------------------------------------------------------------- helpers
+
+/** Zip with deflated files (CRC left at 0: the reader does not check it). */
+function makeZip(files: Record<string, string>): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const data = deflateRawSync(Buffer.from(text, 'utf8'));
+    const nameBuf = Buffer.from(name, 'utf8');
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(Buffer.byteLength(text), 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(Buffer.byteLength(text), 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBuf, data);
+    centrals.push(central, nameBuf);
+    offset += 30 + nameBuf.length + data.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(files).length, 8);
+  end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+/** Tiny protobuf writer for GTFS-RT fixtures. */
+const pb = {
+  varint(n: number | bigint): Buffer {
+    let v = BigInt.asUintN(64, BigInt(n));
+    const out: number[] = [];
+    do {
+      let b = Number(v & 0x7fn);
+      v >>= 7n;
+      if (v) b |= 0x80;
+      out.push(b);
+    } while (v);
+    return Buffer.from(out);
+  },
+  int(field: number, n: number) {
+    return Buffer.concat([pb.varint(field * 8), pb.varint(n)]);
+  },
+  bytes(field: number, content: Buffer | string) {
+    const b = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
+    return Buffer.concat([pb.varint(field * 8 + 2), pb.varint(b.length), b]);
+  },
+};
+
+const csv = (rows: string[][]) => rows.map((r) => r.map((v) => `"${v}"`).join(',')).join('\r\n') + '\r\n';
+
+const MINI_GTFS = {
+  'agency.txt': csv([
+    ['agency_id', 'agency_name'],
+    ['827', 'BERNMOBIL'],
+    ['11', 'SBB'],
+  ]),
+  'stops.txt':
+    '﻿' +
+    csv([
+      ['stop_id', 'stop_name', 'stop_lat', 'stop_lon'],
+      ['A', 'Bern, Zytglogge', '46.948', '7.447'],
+      ['B', 'Bern, Viktoriaplatz', '46.955', '7.451'],
+      ['C', 'Bern, Wankdorf', '46.966', '7.465'],
+      ['F', 'Fribourg', '46.803', '7.151'],
+      ['Z', 'Zürich HB', '47.378', '8.540'],
+    ]),
+  'routes.txt': csv([
+    ['route_id', 'agency_id', 'route_short_name', 'route_long_name', 'route_desc', 'route_type'],
+    ['r9', '827', '9', '', 'T', '900'],
+    ['ric', '11', 'IC1', '', 'IC', '102'],
+    ['rlift', '827', 'L', '', 'ASC', '1400'],
+  ]),
+  'trips.txt': csv([
+    ['route_id', 'service_id', 'trip_id', 'trip_headsign'],
+    ['r9', 'WD', 't9', 'Bern, Wankdorf'],
+    ['ric', 'WD', 'tic', 'Zürich HB'],
+    ['r9', 'WD', 'tfar', 'Fribourg'],
+    ['rlift', 'WD', 'tlift', 'Oben'],
+  ]),
+  'stop_times.txt': csv([
+    ['trip_id', 'arrival_time', 'departure_time', 'stop_id', 'stop_sequence'],
+    ['t9', '08:00:00', '08:00:00', 'A', '1'],
+    ['t9', '08:04:00', '08:05:00', 'B', '2'],
+    ['t9', '08:10:00', '08:10:00', 'C', '3'],
+    ['tic', '07:30:00', '07:30:00', 'F', '1'],
+    ['tic', '07:52:00', '08:02:00', 'A', '2'],
+    ['tic', '08:58:00', '08:58:00', 'Z', '3'],
+    ['tfar', '09:00:00', '09:00:00', 'F', '1'],
+    ['tfar', '10:00:00', '10:00:00', 'Z', '2'],
+    ['tlift', '08:00:00', '08:00:00', 'A', '1'],
+    ['tlift', '08:01:00', '08:01:00', 'B', '2'],
+  ]),
+  // Weekdays from Monday 14 Dec 2026; not on Friday 18 Dec; extra on Sunday 20 Dec.
+  'calendar.txt': csv([
+    ['service_id', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'start_date', 'end_date'],
+    ['WD', '1', '1', '1', '1', '1', '0', '0', '20261213', '20271211'],
+  ]),
+  'calendar_dates.txt': csv([
+    ['service_id', 'date', 'exception_type'],
+    ['WD', '20261218', '2'],
+    ['WD', '20261220', '1'],
+  ]),
+  'feed_info.txt': csv([
+    ['feed_publisher_name', 'feed_start_date', 'feed_end_date', 'feed_version'],
+    ['SBB', '20261213', '20271211', '20261210'],
+  ]),
+};
+
+async function miniRegion(): Promise<RegionTimetable> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gtfs-test-'));
+  const file = path.join(dir, 'mini.zip');
+  await fs.writeFile(file, makeZip(MINI_GTFS));
+  try {
+    return await buildRegionTimetable(file, { resourceId: 'res1', fileName: 'mini.zip' }, {
+      minLat: 46.9,
+      maxLat: 47.0,
+      minLon: 7.36,
+      maxLon: 7.53,
+    });
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+const WIDE = { minLat: 46, maxLat: 48, minLon: 6, maxLon: 9 };
+/** Monday 14 Dec 2026 in Bern (UTC+1). */
+const at = (hhmm: string, day = '2026-12-14') => Date.parse(`${day}T${hhmm}:00+01:00`);
+
+// ---------------------------------------------------------------- tests
+
+test('CSV lines: quoted commas, doubled quotes, plain lines', () => {
+  assert.deepEqual(parseCsvLine('"a","Bern, Bahnhof","3"'), ['a', 'Bern, Bahnhof', '3']);
+  assert.deepEqual(parseCsvLine('"say ""hi""",x'), ['say "hi"', 'x']);
+  assert.deepEqual(parseCsvLine('1,2,,4'), ['1', '2', '', '4']);
+  assert.deepEqual(parseCsvLine('""'), ['']);
+});
+
+test('CSV reader handles BOM, CRLF and lines split across chunks', async () => {
+  const rows: string[][] = [];
+  const stream = Readable.from(['﻿id,name\r\n1,Ber', 'n\r\n2,"Thun, See"\r\n'], { objectMode: false });
+  const n = await readCsv(stream, (f, c) => rows.push([f[c.id], f[c.name]]));
+  assert.equal(n, 2);
+  assert.deepEqual(rows, [
+    ['1', 'Bern'],
+    ['2', 'Thun, See'],
+  ]);
+});
+
+test('GTFS helpers: times past midnight and Swiss route types', () => {
+  assert.equal(gtfsSeconds('25:10:30'), 25 * 3600 + 630);
+  assert.ok(Number.isNaN(gtfsSeconds('')));
+  assert.equal(modeOfRouteType(900), 'tram');
+  assert.equal(modeOfRouteType(700), 'bus');
+  assert.equal(modeOfRouteType(109), 'train');
+  assert.equal(modeOfRouteType(1400), 'other');
+  assert.equal(displayLine('IC1', 'IC', 'train'), 'IC 1');
+  assert.equal(displayLine('S1', 'S', 'train'), 'S1');
+  assert.equal(displayLine('9', 'T', 'tram'), '9');
+});
+
+test('service day starts at noon minus 12 hours, also on the DST day', () => {
+  assert.equal(serviceDayStartMs('20261214'), Date.UTC(2026, 11, 13, 23));
+  // 28 March 2027: clocks go forward, the day starts at 23:00 the evening before (CET).
+  assert.equal(serviceDayStartMs('20270328'), Date.UTC(2027, 2, 27, 22));
+  assert.equal(zurichDateKey(Date.UTC(2026, 11, 13, 23, 30)), '20261214');
+});
+
+test('region build keeps trips through Bern plus one stop outside, drops lifts', async () => {
+  const region = await miniRegion();
+  assert.equal(region.source.feedVersion, '20261210');
+  assert.equal(region.feedStart, '20261213');
+  const ids = region.trips.map((t) => t[0]).sort();
+  assert.deepEqual(ids, ['t9', 'tic'], 'tfar never enters Bern, the lift is not shown');
+  const ic = region.trips.find((t) => t[0] === 'tic')!;
+  assert.deepEqual(
+    ic[4].map((s) => region.stops[s][0]),
+    ['Fribourg', 'Bern, Zytglogge', 'Zürich HB'],
+  );
+  assert.deepEqual(region.routes[ic[1]].slice(0, 3), ['IC1', 'train', 'IC']);
+  const index = new RegionIndex(region);
+  assert.equal(index.runsOn('WD', '20261214'), true, 'Monday');
+  assert.equal(index.runsOn('WD', '20261218'), false, 'removed Friday');
+  assert.equal(index.runsOn('WD', '20261219'), false, 'Saturday');
+  assert.equal(index.runsOn('WD', '20261220'), true, 'added Sunday');
+  assert.equal(index.covers('20271212'), false);
+});
+
+test('positions: on a straight line between stops, waiting at a stop', async () => {
+  const index = new RegionIndex(await miniRegion());
+  const tram = (ms: number) => computeVehicles(index, ms, null, { horizonMs: 60_000, displayBbox: WIDE }).find((v) => v.line === '9');
+  const half = tram(at('08:02'))!;
+  // Halfway from Zytglogge (46.948/7.447) to Viktoriaplatz (46.955/7.451).
+  assert.ok(Math.abs(half.path[0][1] - 46.9515) < 1e-6 && Math.abs(half.path[0][0] - 7.449) < 1e-6);
+  assert.equal(half.nextStop?.name, 'Viktoriaplatz', 'trams drop the "Bern, " prefix');
+  assert.equal(half.delayMinutes, null, 'no real-time data');
+  assert.equal(half.destination, 'Wankdorf');
+  const waiting = tram(at('08:04') + 30_000)!;
+  assert.deepEqual(waiting.path[0].slice(0, 2), [7.451, 46.955]);
+  assert.equal(waiting.nextStop?.name, 'Wankdorf');
+  // The path ends with the first point past the horizon, so the map can keep moving it.
+  assert.ok(waiting.path[waiting.path.length - 1][2] >= at('08:05'));
+  assert.equal(tram(at('08:11')), undefined, 'trip over');
+  assert.equal(tram(at('08:02', '2026-12-18')), undefined, 'not on the removed Friday');
+});
+
+test('positions: delays from GTFS-RT move the vehicle later, cancelled trips vanish', async () => {
+  const region = await miniRegion();
+  const index = new RegionIndex(region);
+  const rt: RtTrip = {
+    tripId: 't9',
+    startDate: '20261214',
+    canceled: false,
+    delay: null,
+    updates: [{ seq: 1, stopId: null, arrDelay: 120, arrTime: null, depDelay: 120, depTime: null, skipped: false }],
+  };
+  const map = new Map([['t9|20261214', rt]]);
+  const v = computeVehicles(index, at('08:02'), map, { horizonMs: 60_000, displayBbox: WIDE }).find((x) => x.line === '9')!;
+  assert.equal(v.delayMinutes, 2);
+  assert.deepEqual(v.path[0].slice(0, 2), [7.447, 46.948], '2 minutes late: just leaving Zytglogge');
+  const cancelled = new Map([['t9|20261214', { ...rt, canceled: true }]]);
+  assert.equal(
+    computeVehicles(index, at('08:02'), cancelled, { horizonMs: 60_000, displayBbox: WIDE }).some((x) => x.line === '9'),
+    false,
+  );
+});
+
+test('delay propagation: carries forward, earlier stops take the first report', async () => {
+  const region = await miniRegion();
+  const trip = region.trips.find((t) => t[0] === 't9')!;
+  const base = serviceDayStartMs('20261214');
+  const rt: RtTrip = {
+    tripId: 't9',
+    startDate: null,
+    canceled: false,
+    delay: null,
+    updates: [
+      // Viktoriaplatz reported as absolute time: arrival 3 min late, departure 1 min late.
+      {
+        seq: 2,
+        stopId: null,
+        arrDelay: null,
+        arrTime: base / 1000 + 8 * 3600 + 7 * 60,
+        depDelay: 60,
+        depTime: null,
+        skipped: false,
+      },
+    ],
+  };
+  const d = stopDelays(trip, (s) => region.stops[s][3], rt, base);
+  assert.deepEqual(d.arr, [180, 180, 60]);
+  assert.deepEqual(d.dep, [180, 60, 60]);
+});
+
+test('GTFS-RT decoding reads trips, negative delays and skips unwanted trips', () => {
+  const event = (delay: number) => pb.int(1, delay);
+  const stu = (seq: number, delay: number) =>
+    Buffer.concat([pb.int(1, seq), pb.bytes(2, event(delay)), pb.bytes(3, event(delay)), pb.bytes(4, `stop${seq}`)]);
+  const tripUpdate = (id: string, updates: Buffer[], canceled = false) =>
+    pb.bytes(
+      3,
+      Buffer.concat([
+        pb.bytes(1, Buffer.concat([pb.bytes(1, id), pb.bytes(3, '20261214'), ...(canceled ? [pb.int(4, 3)] : [])])),
+        ...updates.map((u) => pb.bytes(2, u)),
+      ]),
+    );
+  const feed = Buffer.concat([
+    pb.bytes(1, Buffer.concat([pb.bytes(1, '2.0'), pb.int(3, 1_797_000_000)])),
+    pb.bytes(2, Buffer.concat([pb.bytes(1, 'e1'), tripUpdate('t9', [stu(1, -45), stu(3, 300)])])),
+    pb.bytes(2, Buffer.concat([pb.bytes(1, 'e2'), tripUpdate('other', [stu(1, 60)])])),
+    pb.bytes(2, Buffer.concat([pb.bytes(1, 'e3'), tripUpdate('tic', [], true)])),
+  ]);
+  const all = decodeTripUpdates(feed);
+  assert.equal(all.timestamp, 1_797_000_000);
+  assert.equal(all.entities, 3);
+  const t9 = all.trips.find((t) => t.tripId === 't9')!;
+  assert.equal(t9.startDate, '20261214');
+  assert.deepEqual(
+    t9.updates.map((u) => [u.seq, u.arrDelay, u.depDelay, u.stopId]),
+    [
+      [1, -45, -45, 'stop1'],
+      [3, 300, 300, 'stop3'],
+    ],
+  );
+  assert.equal(all.trips.find((t) => t.tripId === 'tic')!.canceled, true);
+  const some = decodeTripUpdates(feed, new Set(['t9']));
+  assert.deepEqual(
+    some.trips.map((t) => t.tripId),
+    ['t9'],
+  );
+  assert.throws(() => decodeTripUpdates(feed.subarray(0, feed.length - 3)), /abgeschnitten/);
+});
+
+test('timetable discovery picks the dataset valid today and its newest zip', () => {
+  const pkg = {
+    name: 'timetable-2027-gtfs2020',
+    temporals: [{ start_date: '2026-12-13T00:00:00', end_date: '2027-12-11T00:00:00' }],
+    resources: [
+      { id: 'old', format: 'ZIP', name: { de: 'GTFS_FP2027_20261209.zip' }, url: 'https://x/old.zip', issued: '2026-12-10T07:01:19' },
+      { id: 'new', format: 'ZIP', name: { de: 'GTFS_FP2027_20261210.zip' }, url: 'https://x/new.zip', issued: '2026-12-11T00:25:23', byte_size: 129963429 },
+      { id: 'doc', format: 'PDF', name: 'Readme.pdf', url: 'https://x/readme.pdf', issued: '2026-12-12T00:00:00' },
+    ],
+  };
+  assert.equal(coversDay(pkg, '2026-12-13'), true);
+  assert.equal(coversDay(pkg, '2026-12-12'), false);
+  const r = newestResource(pkg)!;
+  assert.equal(r.resourceId, 'new');
+  assert.equal(r.size, 129963429);
+});
