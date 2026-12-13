@@ -4,8 +4,8 @@
  */
 import {
   btSearchTickets,
+  btSignedIn,
   getActivationCode,
-  getBtTokens,
   pickTicketForBooking,
 } from './bernticket-api';
 
@@ -44,8 +44,7 @@ export async function resolveActivationCode(booking: string): Promise<string | n
   if (!pending) {
     pending = (async () => {
       try {
-        const tokens = await getBtTokens();
-        if (!tokens?.access) {
+        if (!(await btSignedIn())) {
           codeCache.set(key, { code: null, at: Date.now() });
           return null;
         }

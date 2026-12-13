@@ -28,6 +28,7 @@ import { PuzzleModule } from './puzzle/puzzle.module';
 import { EmmaModule } from './emma/emma.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { ArrivalCheckModule } from './arrival-check/arrival-check.module';
+import { BernTicketModule } from './bernticket/bernticket.module';
 import { DeparturesModule } from './departures/departures.module';
 import { NavCountsModule } from './nav-counts/nav-counts.module';
 import { MonitorMapModule } from './monitor-map/monitor-map.module';
@@ -82,6 +83,7 @@ import configuration from './config/configuration';
     EmmaModule,
     ReservationsModule,
     ArrivalCheckModule,
+    BernTicketModule,
     DeparturesModule,
     NavCountsModule,
     MonitorMapModule,

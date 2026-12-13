@@ -250,6 +250,22 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
     ],
   },
   {
+    id: 'bernticket',
+    label: 'BernTicket',
+    entries: [
+      {
+        code: PermissionCode.BERNTICKET_ACCESS,
+        title: 'See BernTicket',
+        description: 'Show the BernTicket section: ticket list, search, details and ticket PDFs. Included in Reception Full.',
+      },
+      {
+        code: PermissionCode.BERNTICKET_WRITE,
+        title: 'Manage BernTickets',
+        description: 'Create, edit, import (Excel) and cancel tickets on the Puma platform. Included in Reception Full.',
+      },
+    ],
+  },
+  {
     id: 'breakfast',
     label: 'Breakfast / kitchen',
     entries: [

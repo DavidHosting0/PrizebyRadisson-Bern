@@ -1,31 +1,10 @@
-export const BT_API_BASE = 'https://bernticket.com/api';
-export const BERN_TICKET_2FA_REQUIRED = 'BERN_TICKET_2FA_REQUIRED';
+export { BERN_TICKET_2FA_REQUIRED } from '@housekeeping/shared';
 
-export type BtTicketCreateBody = {
-  guestName: string;
-  bookingNumber?: string;
-  otaNumber?: string;
-  validFrom: string;
-  validTo: string;
-  ticketsAmount?: number;
-};
-
-export type BtTicket = {
-  id: string;
-  guestName: string;
-  bookingNumber?: string | null;
-  otaNumber?: string | null;
-  validFrom: string;
-  validTo: string;
-  ticketsAmount: number;
-  status: string;
-  platformState?: string | null;
-  externalId?: string | null;
-  rawData?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
+/**
+ * Failure of a BernTicket / Puma action. `code` is BERN_TICKET_2FA_REQUIRED
+ * when Puma waits for a 2FA code, PROXY_ERROR when Puma refused or could not
+ * be reached, NOT_CONFIGURED without Puma access.
+ */
 export class BtApiError extends Error {
   code?: string;
   status: number;

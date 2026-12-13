@@ -28,6 +28,8 @@ export type EmmaStayDefaults = {
   /** YYYY-MM-DD */
   to: string | null;
   pax: number | null;
+  /** EMMA only has a placeholder ("WEB GUEST") as the guest name. */
+  guestPlaceholder: boolean;
 };
 
 /**
@@ -65,7 +67,8 @@ export function stayDefaultsFromReservation(
   if (rowId && stripZeros(rowId) !== stripZeros(booking.trim())) return null;
 
   const rawName = String(row.MainGuestName ?? '').replace(/\s+/g, ' ').trim();
-  const guestName = /[\p{L}]/u.test(rawName) && !isPlaceholderGuestName(rawName) ? rawName : null;
+  const guestPlaceholder = isPlaceholderGuestName(rawName);
+  const guestName = /[\p{L}]/u.test(rawName) && !guestPlaceholder ? rawName : null;
 
   // TotalPax comes back "0" in the Check-In service; NumPax1–4 (" 2") hold the pax types.
   const total = toCount(row.TotalPax);
@@ -88,6 +91,7 @@ export function stayDefaultsFromReservation(
     from: parseODataDate(row.ArrivalDate),
     to: parseODataDate(row.DepartureDate),
     pax,
+    guestPlaceholder,
   };
 }
 

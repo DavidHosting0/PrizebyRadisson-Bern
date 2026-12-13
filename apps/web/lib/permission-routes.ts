@@ -78,6 +78,12 @@ export const RECEPTION_NAV: NavItem[] = [
 
   { href: '/r/puzzle', labelKey: 'puzzle', permission: 'PUZZEL_ACCESS' },
 
+  // List first: /r/bernticket/import is guarded by BERNTICKET_ACCESS too (history
+  // is readable); the nav entry for the import shows only with BERNTICKET_WRITE.
+  { href: '/r/bernticket', labelKey: 'bernTicket', permission: 'BERNTICKET_ACCESS' },
+
+  { href: '/r/bernticket/import', labelKey: 'bernTicketImport', permission: 'BERNTICKET_WRITE' },
+
   { href: '/r/monitor-map', labelKey: 'monitorMap', permission: 'MONITOR_MAP_READ' },
 
   { href: '/r/event-radar', labelKey: 'eventRadar', permission: 'EVENT_RADAR_READ' },

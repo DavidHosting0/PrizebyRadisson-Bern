@@ -44,6 +44,8 @@ export type TargetType =
   | 'arrivalRun'
   | 'emmaUpdateRun'
   | 'monitorFeed'
+  | 'bernTicket'
+  | 'bernTicketImport'
   | 'reviewAlert'
   | 'mirusUser'
   | 'arrivalItem'
@@ -560,9 +562,6 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     keep: 'all',
   }),
   'PATCH /settings/emma-login': ev('settings.emma_login', SETTINGS, IMPORTANT, 'hat das EMMA-Login geändert', { keep: 'all' }),
-  'PATCH /settings/bernticket-login': ev('settings.bernticket_login', SETTINGS, IMPORTANT, 'hat das BernTicket-Login geändert', {
-    keep: 'all',
-  }),
   'PATCH /settings/ai-config': ev('settings.ai_config', SETTINGS, IMPORTANT, 'hat die KI-Einstellungen geändert', { keep: 'all' }),
   'PATCH /puzzle/action-settings': ev('puzzle.actions.settings', SETTINGS, IMPORTANT, 'hat die Puzzel-Freigaben geändert', {
     keep: 'all',
@@ -759,6 +758,39 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     NORMAL,
     'hat sich eine Antwort auf eine Booking-Bewertung vorschlagen lassen',
   ),
+  // ─── BernTicket (Puma) ──────────────────────────────────────────────────────
+  // The PDF form and the 2FA code carry guest data or secrets: their bodies are not kept.
+  'POST /bernticket/tickets': ev('bernticket.create', INTEGRATIONS, NORMAL, 'hat ein BernTicket für {guest} erstellt', {
+    targets: { guest: body('plain', 'guestName') },
+    keep: ['validFrom', 'validTo', 'ticketsAmount', 'bookingNumber', 'otaNumber'],
+  }),
+  'PUT /bernticket/tickets/:id': ev('bernticket.update', INTEGRATIONS, NORMAL, 'hat {ticket} bearbeitet', {
+    targets: { ticket: param('bernTicket') },
+    keep: ['guestName', 'validFrom', 'validTo', 'ticketsAmount', 'bookingNumber', 'otaNumber'],
+  }),
+  'POST /bernticket/tickets/:id/invalidate': ev('bernticket.invalidate', INTEGRATIONS, IMPORTANT, 'hat {ticket} annulliert', {
+    targets: { ticket: param('bernTicket') },
+  }),
+  'POST /bernticket/tickets/:id/pdf': ev('bernticket.pdf', INTEGRATIONS, NORMAL, 'hat das PDF für {ticket} erstellt', {
+    targets: { ticket: param('bernTicket') },
+  }),
+  'GET /bernticket/tickets/export.csv': view('bernticket.export', INTEGRATIONS, NORMAL, 'hat die BernTicket-Liste als CSV exportiert'),
+  'POST /bernticket/imports/preview-csv': ev(
+    'bernticket.import.preview',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat eine Anreiseliste für BernTicket geprüft',
+  ),
+  'POST /bernticket/imports': ev('bernticket.import', INTEGRATIONS, NORMAL, 'hat eine Anreiseliste für BernTicket hochgeladen'),
+  'POST /bernticket/imports/:id/execute': ev('bernticket.import.execute', INTEGRATIONS, IMPORTANT, 'hat {list} an Puma gesendet', {
+    targets: { list: param('bernTicketImport') },
+  }),
+  'POST /bernticket/pre-auth': ev('bernticket.pre_auth', INTEGRATIONS, TECHNICAL, 'hat die Puma-Anmeldung für BernTicket angestossen'),
+  'POST /bernticket/complete-2fa': ev('bernticket.2fa', INTEGRATIONS, NORMAL, 'hat den 2FA-Code für BernTicket eingegeben'),
+  'PATCH /bernticket/admin/puma': ev('settings.bernticket_puma', SETTINGS, IMPORTANT, 'hat den Puma-Zugang für BernTicket geändert', {
+    keep: ['baseUrl', 'username', 'hostId', 'clearApiToken'],
+  }),
+  'POST /bernticket/admin/sync': ev('bernticket.sync', INTEGRATIONS, NORMAL, 'hat den BernTicket-Statusabgleich gestartet'),
 
   'PATCH /review-analyzer/alerts/:id/ack': ev('review_analyzer.alert.ack', INTEGRATIONS, NORMAL, 'hat {alert} als erledigt markiert', {
     targets: { alert: param('reviewAlert') },

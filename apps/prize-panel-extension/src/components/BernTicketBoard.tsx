@@ -3,23 +3,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { Button } from '@/components/ui/Button';
 import { useI18n } from '@/i18n';
+import { usePermission } from '@/lib/auth-context';
 import {
   BERN_TICKET_2FA_REQUIRED,
   BtApiError,
   type BtTicket,
   type BtTicketCreateBody,
-  type BtUser,
   btComplete2fa,
   btCreateTicket,
   btInvalidateTicket,
-  btLogin,
-  btLogout,
-  btMe,
   btSearchTickets,
   btUpdateTicket,
   getActivationCode,
-  getBtRememberEmail,
-  getBtTokens,
   toDateInputValue,
 } from '@/lib/bernticket-api';
 
@@ -112,64 +107,6 @@ function TwoFaPrompt({
         </div>
       </form>
     </div>
-  );
-}
-
-function LoginBlock({ onLoggedIn }: { onLoggedIn: (u: BtUser) => void }) {
-  const { m } = useI18n();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    void getBtRememberEmail().then((e) => {
-      if (e) setEmail(e);
-    });
-  }, []);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setPending(true);
-    setErr(null);
-    try {
-      const user = await btLogin(email, password);
-      onLoggedIn(user);
-    } catch (ex) {
-      setErr(ex instanceof Error ? ex.message : m.bernticket.loginError);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <form onSubmit={(e) => void onSubmit(e)} className="space-y-2 p-2.5">
-      <p className="text-[10px] text-sidebar-muted">{m.bernticket.loginHint}</p>
-      <Field label={m.bernticket.email}>
-        <input
-          className={inputClass}
-          type="email"
-          autoComplete="username"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </Field>
-      <Field label={m.bernticket.password}>
-        <input
-          className={inputClass}
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-      </Field>
-      {err && <p className="text-[11px] text-rose-300">{err}</p>}
-      <Button type="submit" variant="action" fullWidth className="min-h-[32px]" disabled={pending}>
-        {pending ? m.bernticket.loginPending : m.bernticket.loginSubmit}
-      </Button>
-    </form>
   );
 }
 
@@ -269,11 +206,13 @@ function TicketForm({
 
 function TicketCard({
   ticket,
+  canWrite,
   onEdit,
   onInvalidate,
   invalidating,
 }: {
   ticket: BtTicket;
+  canWrite: boolean;
   onEdit: () => void;
   onInvalidate: () => void;
   invalidating: boolean;
@@ -323,11 +262,11 @@ function TicketCard({
       <p className="mt-1.5 text-[9px] text-sidebar-muted">
         {toDateInputValue(ticket.validFrom)} → {toDateInputValue(ticket.validTo)}
       </p>
-      <div className="mt-2 flex gap-1.5">
-        <Button type="button" variant="secondary" className="min-h-[26px] flex-1 text-[10px]" onClick={onEdit}>
-          {m.bernticket.edit}
-        </Button>
-        {ticket.status !== 'INVALIDATED' && (
+      {canWrite && ticket.status !== 'INVALIDATED' && ticket.externalId && (
+        <div className="mt-2 flex gap-1.5">
+          <Button type="button" variant="secondary" className="min-h-[26px] flex-1 text-[10px]" onClick={onEdit}>
+            {m.bernticket.edit}
+          </Button>
           <Button
             type="button"
             variant="danger"
@@ -337,8 +276,8 @@ function TicketCard({
           >
             {m.bernticket.invalidate}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -346,8 +285,8 @@ function TicketCard({
 export function BernTicketBoard() {
   const { m } = useI18n();
   const qc = useQueryClient();
-  const [user, setUser] = useState<BtUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const canWrite = usePermission('BERNTICKET_WRITE');
+  const canRead = usePermission('BERNTICKET_ACCESS');
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<Mode>('list');
@@ -356,32 +295,10 @@ export function BernTicketBoard() {
   const [show2fa, setShow2fa] = useState(false);
   const [pendingRetry, setPendingRetry] = useState<null | (() => Promise<unknown>)>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const tokens = await getBtTokens();
-      if (!tokens.access) {
-        if (!cancelled) {
-          setUser(null);
-          setAuthLoading(false);
-        }
-        return;
-      }
-      const me = await btMe();
-      if (!cancelled) {
-        setUser(me);
-        setAuthLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const listQ = useQuery({
     queryKey: ['bt-tickets', query],
     queryFn: () => btSearchTickets(query),
-    enabled: Boolean(user) && query.trim().length > 0,
+    enabled: canRead && query.trim().length > 0,
   });
 
   const createMut = useMutation({
@@ -450,12 +367,8 @@ export function BernTicketBoard() {
     }
   }
 
-  if (authLoading) {
-    return <p className="p-3 text-[11px] text-sidebar-muted">{m.common.loading}</p>;
-  }
-
-  if (!user) {
-    return <LoginBlock onLoggedIn={setUser} />;
+  if (!canRead) {
+    return <p className="p-3 text-[11px] text-sidebar-muted">{m.nav.noPermission}</p>;
   }
 
   return (
@@ -463,22 +376,7 @@ export function BernTicketBoard() {
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-sidebar-border px-2.5 py-1.5">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-semibold text-white">{m.bernticket.title}</p>
-          <p className="truncate text-[9px] text-sidebar-muted">{user.email}</p>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-[26px] px-2 text-[10px]"
-          onClick={() => {
-            void btLogout().then(() => {
-              setUser(null);
-              setMode('list');
-              setQuery('');
-            });
-          }}
-        >
-          {m.bernticket.logout}
-        </Button>
       </header>
 
       {mode === 'create' && (
@@ -500,8 +398,8 @@ export function BernTicketBoard() {
             guestName: editing.guestName,
             bookingNumber: editing.bookingNumber ?? undefined,
             otaNumber: editing.otaNumber ?? undefined,
-            validFrom: editing.validFrom,
-            validTo: editing.validTo,
+            validFrom: editing.validFrom ?? undefined,
+            validTo: editing.validTo ?? undefined,
             ticketsAmount: editing.ticketsAmount,
           }}
           submitLabel={m.bernticket.save}
@@ -536,18 +434,20 @@ export function BernTicketBoard() {
                 {m.bernticket.search}
               </Button>
             </form>
-            <Button
-              type="button"
-              variant="secondary"
-              fullWidth
-              className="min-h-[28px] text-[10px]"
-              onClick={() => {
-                setMode('create');
-                setFormError(null);
-              }}
-            >
-              {m.bernticket.newTicket}
-            </Button>
+            {canWrite && (
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                className="min-h-[28px] text-[10px]"
+                onClick={() => {
+                  setMode('create');
+                  setFormError(null);
+                }}
+              >
+                {m.bernticket.newTicket}
+              </Button>
+            )}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2">
@@ -565,17 +465,19 @@ export function BernTicketBoard() {
             {query && !listQ.isLoading && tickets.length === 0 && (
               <div className="space-y-2 py-4 text-center">
                 <p className="text-[11px] text-sidebar-muted">{m.bernticket.notFound}</p>
-                <Button
-                  type="button"
-                  variant="action"
-                  className="min-h-[28px] text-[10px]"
-                  onClick={() => {
-                    setMode('create');
-                    setFormError(null);
-                  }}
-                >
-                  {m.bernticket.createTicket}
-                </Button>
+                {canWrite && (
+                  <Button
+                    type="button"
+                    variant="action"
+                    className="min-h-[28px] text-[10px]"
+                    onClick={() => {
+                      setMode('create');
+                      setFormError(null);
+                    }}
+                  >
+                    {m.bernticket.createTicket}
+                  </Button>
+                )}
               </div>
             )}
             <ul className="flex flex-col gap-2">
@@ -583,6 +485,7 @@ export function BernTicketBoard() {
                 <TicketCard
                   key={t.id}
                   ticket={t}
+                  canWrite={canWrite}
                   invalidating={invalidateMut.isPending}
                   onEdit={() => {
                     setEditing(t);

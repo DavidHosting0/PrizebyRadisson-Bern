@@ -40,6 +40,8 @@
     "welcomeBack": "Bem-vindo de volta"
   },
   "nav": {
+    "bernTicket": "BernTickets",
+    "bernTicketImport": "Importação BernTicket",
     "dashboard": "Painel",
     "floorPlan": "Planta",
     "floorPlanDescriptionSupervisor": "Localização dos quartos por piso. Clique num quarto para definir Sujo / Limpo / Inspecionado, inspecionar ou atualizar manutenção.",
@@ -75,6 +77,7 @@
     "roomManagement": "Gestão de quartos",
     "frontOfficeBackup": "Backup EMMA",
     "groups": {
+      "bernTicket": "BernTicket",
       "overview": "Visão geral",
       "guests": "Hóspedes e reservas",
       "operations": "Operações",
@@ -1693,6 +1696,148 @@
       "schweinefleischfrei": "Sem porco",
       "allergie": "Alergia",
       "andere": "Outro"
+    }
+  },
+  "bernticket": {
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "save": "Guardar",
+    "saving": "A guardar…",
+    "loading": "A carregar…",
+    "loadError": "Não foi possível carregar.",
+    "summary": "{count, plural, one {# bilhete} other {# bilhetes}} no total",
+    "exportCsv": "Exportar CSV",
+    "importLink": "Importar Excel",
+    "newTicket": "Novo bilhete",
+    "searchPlaceholder": "Hóspede, n.º de reserva, OTA, código de ativação…",
+    "createdFrom": "Criado de",
+    "createdTo": "até",
+    "resetFilters": "Repor filtros",
+    "statusTitle": "Estado",
+    "statusAll": "Todos",
+    "empty": "Ainda não há bilhetes. Crie um ou importe uma lista de chegadas.",
+    "emptyFiltered": "Nenhum bilhete corresponde a estes filtros.",
+    "confirmCancel": "Anular no Puma?",
+    "confirmYes": "Sim, anular",
+    "confirmNo": "Não",
+    "cancelled": "Bilhete de {name} anulado.",
+    "cancelFailed": "Falha ao anular.",
+    "saved": "Bilhete de {name} guardado.",
+    "exportFailed": "Falha na exportação CSV.",
+    "pageOf": "Página {page} de {pages} · {total} bilhetes",
+    "prev": "Anterior",
+    "next": "Seguinte",
+    "platformLabel": "Puma",
+    "platformCheckedAt": "Última verificação: {time}",
+    "status": {
+      "CREATED": "Criado",
+      "PRINTED": "Impresso",
+      "IMPORTED": "Importado",
+      "INVALIDATED": "Anulado"
+    },
+    "platform": {
+      "CREATED": "aberto",
+      "REDEEMED": "utilizado",
+      "CANCELLED": "cancelado",
+      "EXPIRED": "expirado"
+    },
+    "source": {
+      "CREATED": "Criado",
+      "IMPORTED": "Da importação Excel"
+    },
+    "type": {
+      "SINGLE": "Bilhetes individuais",
+      "GROUP": "Bilhetes de grupo"
+    },
+    "col": {
+      "guest": "Hóspede",
+      "booking": "N.º reserva / OTA",
+      "activationCode": "Código de ativação",
+      "valid": "Válido",
+      "persons": "Pessoas",
+      "status": "Estado",
+      "created": "Criado",
+      "actions": "Ações"
+    },
+    "action": {
+      "pdf": "PDF",
+      "edit": "Editar",
+      "cancel": "Anular",
+      "cancelling": "A anular…",
+      "cancelHint": "Anular o bilhete na plataforma Bern Ticket"
+    },
+    "form": {
+      "newTitle": "Novo BernTicket",
+      "newHint": "É criado de imediato na plataforma Bern Ticket (Puma).",
+      "editTitle": "Editar bilhete",
+      "editHint": "As alterações vão diretamente para o Puma.",
+      "guestName": "Nome completo",
+      "bookingNumber": "Número de reserva",
+      "otaNumber": "Número OTA",
+      "ticketType": "Tipo de bilhete",
+      "validFrom": "Válido de",
+      "validTo": "Válido até",
+      "persons": "Pessoas",
+      "create": "Criar bilhete",
+      "nameRequired": "Indique o nome do hóspede.",
+      "numberRequired": "É necessário um número de reserva ou número OTA.",
+      "dateOrder": "«Válido até» não pode ser anterior a «Válido de».",
+      "saveFailed": "Falha ao guardar.",
+      "createdTitle": "Bilhete criado",
+      "createdText": "O bilhete foi criado no Puma."
+    },
+    "pdf": {
+      "title": "PDF do bilhete",
+      "loading": "A carregar PDF…",
+      "failed": "Falha ao transferir o PDF.",
+      "guestsTitle": "Criar bilhete e transferir PDF",
+      "guestsHint": "Faltam bilhetes nesta reserva. Indique os dados do hóspede para cada bilhete ({count, plural, one {# bilhete} other {# bilhetes}}).",
+      "guestsIncomplete": "Preencha nome, apelido e data de nascimento para {count, plural, one {o bilhete} other {os # bilhetes}}.",
+      "createAndDownload": "Criar e transferir",
+      "ticketN": "Bilhete {n}",
+      "firstName": "Nome",
+      "lastName": "Apelido",
+      "birthDate": "Data de nascimento"
+    },
+    "twoFactor": {
+      "title": "Início de sessão Bern Ticket",
+      "subtitle": "O Puma pede um código 2FA (por e-mail ou app de autenticação).",
+      "code": "Código",
+      "confirm": "Confirmar",
+      "checking": "A verificar…",
+      "failed": "O código não foi aceite."
+    },
+    "import": {
+      "title": "Importação BernTicket",
+      "description": "Carregue uma lista de chegadas (Excel) e envie-a para o Puma como bilhetes.",
+      "backToList": "Voltar aos bilhetes",
+      "readOnly": "Pode ver importações anteriores, mas não iniciar novas.",
+      "connecting": "A ligar à plataforma Bern Ticket…",
+      "uploadTitle": "Carregar lista de chegadas",
+      "dropHint": "Arraste um ficheiro Excel para aqui ou clique",
+      "typeTitle": "Tipo de bilhete",
+      "typeHint": {
+        "SINGLE": "Um bilhete por hóspede",
+        "GROUP": "Um bilhete para o grupo"
+      },
+      "run": "Importar",
+      "running": "A importar…",
+      "preview": "Pré-visualização CSV",
+      "previewing": "A criar pré-visualização…",
+      "noFile": "Escolha um ficheiro Excel.",
+      "failed": "Falha na importação.",
+      "previewFailed": "Falha na pré-visualização CSV.",
+      "success": "{count, plural, one {# bilhete importado} other {# bilhetes importados}}.",
+      "partialErrors": "{count, plural, one {# reserva não importada} other {# reservas não importadas}}:",
+      "historyTitle": "Importações anteriores",
+      "historyEmpty": "Ainda não há importações.",
+      "historyTickets": "{count, plural, one {# bilhete} other {# bilhetes}}",
+      "notSent": "ainda não enviado para o Puma ({rows} linhas)",
+      "showMore": "Mostrar mais {count}",
+      "detailTitle": "Importação",
+      "execute": "Enviar para o Puma",
+      "notSentOwn": "Esta importação ainda não foi enviada para o Puma.",
+      "notSentOther": "Esta importação ainda não foi enviada para o Puma. Só quem a carregou a pode enviar."
     }
   },
   "puzzle": {

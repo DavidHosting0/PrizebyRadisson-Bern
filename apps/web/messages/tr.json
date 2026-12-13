@@ -40,6 +40,8 @@
     "welcomeBack": "Tekrar hoş geldiniz"
   },
   "nav": {
+    "bernTicket": "BernTicket biletleri",
+    "bernTicketImport": "BernTicket içe aktarma",
     "dashboard": "Gösterge paneli",
     "floorPlan": "Kat planı",
     "floorPlanDescriptionSupervisor": "Kat bazında oda konumları. Kirli / Temiz / Denetlenmiş ayarlamak, denetlemek veya bakımı güncellemek için bir odaya tıklayın.",
@@ -75,6 +77,7 @@
     "roomManagement": "Oda yönetimi",
     "frontOfficeBackup": "EMMA yedek",
     "groups": {
+      "bernTicket": "BernTicket",
       "overview": "Genel bakış",
       "guests": "Misafirler ve rezervasyonlar",
       "operations": "Operasyonlar",
@@ -1693,6 +1696,148 @@
       "schweinefleischfrei": "Domuz etsiz",
       "allergie": "Alerji",
       "andere": "Diğer"
+    }
+  },
+  "bernticket": {
+    "cancel": "Vazgeç",
+    "close": "Kapat",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor…",
+    "loading": "Yükleniyor…",
+    "loadError": "Yüklenemedi.",
+    "summary": "Toplam {count} bilet",
+    "exportCsv": "CSV dışa aktar",
+    "importLink": "Excel içe aktarma",
+    "newTicket": "Yeni bilet",
+    "searchPlaceholder": "Misafir, rezervasyon no., OTA, aktivasyon kodu…",
+    "createdFrom": "Oluşturma başlangıcı",
+    "createdTo": "bitiş",
+    "resetFilters": "Filtreleri sıfırla",
+    "statusTitle": "Durum",
+    "statusAll": "Tümü",
+    "empty": "Henüz bilet yok. Yeni bir bilet oluşturun veya bir varış listesi içe aktarın.",
+    "emptyFiltered": "Bu filtrelere uyan bilet yok.",
+    "confirmCancel": "Puma'da iptal edilsin mi?",
+    "confirmYes": "Evet, iptal et",
+    "confirmNo": "Hayır",
+    "cancelled": "{name} adlı misafirin bileti iptal edildi.",
+    "cancelFailed": "İptal başarısız oldu.",
+    "saved": "{name} adlı misafirin bileti kaydedildi.",
+    "exportFailed": "CSV dışa aktarma başarısız oldu.",
+    "pageOf": "Sayfa {page} / {pages} · {total} bilet",
+    "prev": "Geri",
+    "next": "İleri",
+    "platformLabel": "Puma",
+    "platformCheckedAt": "Son kontrol: {time}",
+    "status": {
+      "CREATED": "Oluşturuldu",
+      "PRINTED": "Yazdırıldı",
+      "IMPORTED": "İçe aktarıldı",
+      "INVALIDATED": "İptal edildi"
+    },
+    "platform": {
+      "CREATED": "açık",
+      "REDEEMED": "kullanıldı",
+      "CANCELLED": "iptal",
+      "EXPIRED": "süresi doldu"
+    },
+    "source": {
+      "CREATED": "Oluşturuldu",
+      "IMPORTED": "Excel içe aktarmadan"
+    },
+    "type": {
+      "SINGLE": "Tekli biletler",
+      "GROUP": "Grup biletleri"
+    },
+    "col": {
+      "guest": "Misafir",
+      "booking": "Rezervasyon no. / OTA",
+      "activationCode": "Aktivasyon kodu",
+      "valid": "Geçerlilik",
+      "persons": "Kişi",
+      "status": "Durum",
+      "created": "Oluşturuldu",
+      "actions": "İşlemler"
+    },
+    "action": {
+      "pdf": "PDF",
+      "edit": "Düzenle",
+      "cancel": "İptal et",
+      "cancelling": "İptal ediliyor…",
+      "cancelHint": "Bileti Bern Ticket platformunda iptal et"
+    },
+    "form": {
+      "newTitle": "Yeni BernTicket",
+      "newHint": "Bern Ticket platformunda (Puma) hemen oluşturulur.",
+      "editTitle": "Bileti düzenle",
+      "editHint": "Değişiklikler doğrudan Puma'ya gider.",
+      "guestName": "Ad soyad",
+      "bookingNumber": "Rezervasyon numarası",
+      "otaNumber": "OTA numarası",
+      "ticketType": "Bilet türü",
+      "validFrom": "Geçerlilik başlangıcı",
+      "validTo": "Geçerlilik bitişi",
+      "persons": "Kişi",
+      "create": "Bilet oluştur",
+      "nameRequired": "Lütfen misafirin adını girin.",
+      "numberRequired": "Rezervasyon numarası veya OTA numarası gerekli.",
+      "dateOrder": "Bitiş tarihi başlangıçtan önce olamaz.",
+      "saveFailed": "Kaydetme başarısız oldu.",
+      "createdTitle": "Bilet oluşturuldu",
+      "createdText": "Bilet Puma'da oluşturuldu."
+    },
+    "pdf": {
+      "title": "Bilet PDF",
+      "loading": "PDF yükleniyor…",
+      "failed": "PDF indirme başarısız oldu.",
+      "guestsTitle": "Bilet oluştur ve PDF indir",
+      "guestsHint": "Bu rezervasyonda eksik bilet var. Lütfen her bilet için misafir bilgilerini girin ({count} bilet).",
+      "guestsIncomplete": "Lütfen {count} biletin tümü için ad, soyad ve doğum tarihini doldurun.",
+      "createAndDownload": "Oluştur ve indir",
+      "ticketN": "Bilet {n}",
+      "firstName": "Ad",
+      "lastName": "Soyad",
+      "birthDate": "Doğum tarihi"
+    },
+    "twoFactor": {
+      "title": "Bern Ticket girişi",
+      "subtitle": "Puma bir 2FA kodu istiyor (e-posta veya doğrulama uygulaması ile).",
+      "code": "Kod",
+      "confirm": "Onayla",
+      "checking": "Kontrol ediliyor…",
+      "failed": "Kod kabul edilmedi."
+    },
+    "import": {
+      "title": "BernTicket içe aktarma",
+      "description": "Varış listesini (Excel) yükleyin ve bilet olarak Puma'ya gönderin.",
+      "backToList": "Bilet listesine dön",
+      "readOnly": "Önceki içe aktarmaları görebilirsiniz, ancak yenisini başlatamazsınız.",
+      "connecting": "Bern Ticket platformuna bağlanılıyor…",
+      "uploadTitle": "Varış listesini yükle",
+      "dropHint": "Excel dosyasını buraya sürükleyin veya tıklayın",
+      "typeTitle": "Bilet türü",
+      "typeHint": {
+        "SINGLE": "Misafir başına bir bilet",
+        "GROUP": "Grup için bir bilet"
+      },
+      "run": "İçe aktar",
+      "running": "İçe aktarılıyor…",
+      "preview": "CSV önizleme",
+      "previewing": "Önizleme hazırlanıyor…",
+      "noFile": "Lütfen bir Excel dosyası seçin.",
+      "failed": "İçe aktarma başarısız oldu.",
+      "previewFailed": "CSV önizleme başarısız oldu.",
+      "success": "{count} bilet başarıyla içe aktarıldı.",
+      "partialErrors": "{count} rezervasyon içe aktarılamadı:",
+      "historyTitle": "Önceki içe aktarmalar",
+      "historyEmpty": "Henüz içe aktarma yok.",
+      "historyTickets": "{count} bilet",
+      "notSent": "henüz Puma'ya gönderilmedi ({rows} satır)",
+      "showMore": "{count} tane daha göster",
+      "detailTitle": "İçe aktarma",
+      "execute": "Puma'ya gönder",
+      "notSentOwn": "Bu içe aktarma henüz Puma'ya gönderilmedi.",
+      "notSentOther": "Bu içe aktarma henüz Puma'ya gönderilmedi. Yalnızca yükleyen kişi gönderebilir."
     }
   },
   "puzzle": {
