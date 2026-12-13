@@ -4,7 +4,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import type { UpdatePuzzleLoginDto } from './dto/update-puzzle-login.dto';
 import type { UpdateEmmaLoginDto } from './dto/update-emma-login.dto';
-import type { UpdateAiConfigDto } from './dto/update-ai-config.dto';
 import type { UpdateBernTicketPumaDto } from './dto/update-bernticket-puma.dto';
 import type { DataKeyId, DataKeyTestResult, UpdateDataKeysInput } from '@housekeeping/shared';
 import {
@@ -13,6 +12,20 @@ import {
   parseStoredDataKeys,
   withTestResult,
 } from '../data-keys/data-keys.logic';
+import type {
+  AiConfigMeta,
+  AiKeyTestResult,
+  AiModelTier,
+  AiModuleId,
+  UpdateAiConfigInput,
+} from '@housekeeping/shared';
+import {
+  aiConfigMeta,
+  aiModuleTier,
+  mergeAiConfig,
+  parseStoredAiConfig,
+  withAiTestResult,
+} from '../ai/ai-config.logic';
 
 /** Plaintext Puzzel credentials for the server-side login. */
 export type PuzzelLoginStored = {
@@ -75,16 +88,10 @@ type EmmaLoginPersisted = {
   sapClient?: string;
 };
 
-/** Plaintext shape of the AI config returned to server-side automation. */
-export type AiConfigStored = {
-  openaiApiKey?: string;
-  openaiModel?: string;
-};
-
-/** Persisted shape (api key is AES-GCM ciphertext, base64). */
-type AiConfigPersisted = {
-  openaiApiKeyEnc?: string;
-  openaiModel?: string;
+/** Claude access of one module, for server-side use only. */
+export type AiModuleAccess = {
+  apiKey: string;
+  tier: AiModelTier;
 };
 
 /** Puma (Bern's ticket platform, api.bern.com) access for the server. */
@@ -132,8 +139,6 @@ function bernTicketPumaEnv() {
     useCycleTls: flag === '1' || flag === 'true',
   };
 }
-
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 const PUZZEL_KEY = 'puzzelLogin';
 const EMMA_KEY = 'emmaLogin';
@@ -293,42 +298,44 @@ export class SettingsService {
     return this.metaFromEmmaRaw(this.asRecord(updated.settings)[EMMA_KEY]);
   }
 
-  // ------------------------- AI / OpenAI config ----------------------------
+  // ------------------------- AI (Claude) config ---------------------------
 
-  /** Public shape for the admin UI (no plaintext API key). */
-  async getAiConfigMeta() {
+  /** Public shape for /a/ai: which module has a key and which model class, never the keys. */
+  async getAiConfigMeta(): Promise<AiConfigMeta> {
     const row = await this.ensureRow();
-    return this.metaFromAiRaw(this.asRecord(row.settings)[AI_KEY]);
+    return aiConfigMeta(parseStoredAiConfig(this.asRecord(row.settings)[AI_KEY]));
   }
 
-  async updateAiConfig(dto: UpdateAiConfigDto) {
+  /** Throws AiConfigInputError on unknown modules, model classes or keys that are not Claude keys. */
+  async updateAiConfig(input: UpdateAiConfigInput): Promise<AiConfigMeta> {
     const current = await this.ensureRow();
     const s = this.asRecord(current.settings);
-    const prev = this.parseAiPersisted(s[AI_KEY]);
-    const next = this.mergeAiInput(prev, dto);
-
+    const next = mergeAiConfig(parseStoredAiConfig(s[AI_KEY]), input, (plain) => this.cipher.encrypt(plain));
     const updated = await this.prisma.hotelSettings.update({
       where: { id: current.id },
-      data: {
-        settings: { ...s, [AI_KEY]: next } as object,
-      },
+      data: { settings: { ...s, [AI_KEY]: next } as object },
     });
-    return this.metaFromAiRaw(this.asRecord(updated.settings)[AI_KEY]);
+    return aiConfigMeta(parseStoredAiConfig(this.asRecord(updated.settings)[AI_KEY]));
   }
 
-  /**
-   * Plaintext API key + model for server-side use. Returns null if no API key
-   * is configured.
-   */
-  async getAiConfigSecrets(): Promise<AiConfigStored | null> {
+  /** Plaintext key and model class of one module; null when the module has no key. */
+  async getAiModuleAccess(id: AiModuleId): Promise<AiModuleAccess | null> {
     const row = await this.ensureRow();
-    const persisted = this.parseAiPersisted(this.asRecord(row.settings)[AI_KEY]);
-    const apiKey = this.cipher.decryptSafe(persisted.openaiApiKeyEnc);
-    if (!apiKey?.trim()) return null;
-    return {
-      openaiApiKey: apiKey.trim(),
-      openaiModel: persisted.openaiModel?.trim() || DEFAULT_OPENAI_MODEL,
-    };
+    const stored = parseStoredAiConfig(this.asRecord(row.settings)[AI_KEY]);
+    const apiKey = this.cipher.decryptSafe(stored.modules[id]?.enc)?.trim();
+    if (!apiKey) return null;
+    return { apiKey, tier: aiModuleTier(stored, id) };
+  }
+
+  async recordAiKeyTest(id: AiModuleId, result: AiKeyTestResult): Promise<AiConfigMeta> {
+    const current = await this.ensureRow();
+    const s = this.asRecord(current.settings);
+    const next = withAiTestResult(parseStoredAiConfig(s[AI_KEY]), id, result);
+    const updated = await this.prisma.hotelSettings.update({
+      where: { id: current.id },
+      data: { settings: { ...s, [AI_KEY]: next } as object },
+    });
+    return aiConfigMeta(parseStoredAiConfig(this.asRecord(updated.settings)[AI_KEY]));
   }
 
   // ------------------------- Data source API keys -------------------------
@@ -603,7 +610,7 @@ export class SettingsService {
         // so credentials get encrypted properly. Drop the patch silently.
         continue;
       } else if (key === AI_KEY) {
-        // Same rule for the AI/OpenAI key — must go through /settings/ai-config.
+        // Same rule for the Claude keys — they must go through /settings/ai-config.
         continue;
       } else if (
         key === BERNTICKET_KEY ||
@@ -633,7 +640,8 @@ export class SettingsService {
       out[EMMA_KEY] = this.metaFromEmmaRaw(raw[EMMA_KEY]);
     }
     if (raw[AI_KEY] && typeof raw[AI_KEY] === 'object' && !Array.isArray(raw[AI_KEY])) {
-      out[AI_KEY] = this.metaFromAiRaw(raw[AI_KEY]);
+      // Never the encrypted keys: only which module has one.
+      out[AI_KEY] = aiConfigMeta(parseStoredAiConfig(raw[AI_KEY]));
     }
     if (
       raw[BERNTICKET_KEY] &&
@@ -750,42 +758,6 @@ export class SettingsService {
       hasTotpSecret: !!p.totpSecretEnc,
       hasSapPassword: !!p.sapPasswordEnc,
       hasOperatorPassword: !!p.operatorPasswordEnc,
-    };
-  }
-
-  // ------------------------- AI helpers -----------------------------------
-
-  private parseAiPersisted(raw: unknown): AiConfigPersisted {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const o = raw as Record<string, unknown>;
-    return {
-      openaiApiKeyEnc:
-        typeof o.openaiApiKeyEnc === 'string' ? o.openaiApiKeyEnc : undefined,
-      openaiModel:
-        typeof o.openaiModel === 'string' ? o.openaiModel : undefined,
-    };
-  }
-
-  private mergeAiInput(
-    prev: AiConfigPersisted,
-    dto: UpdateAiConfigDto,
-  ): AiConfigPersisted {
-    const next: AiConfigPersisted = { ...prev };
-    if (dto.openaiApiKey !== undefined && dto.openaiApiKey.trim().length > 0) {
-      next.openaiApiKeyEnc = this.cipher.encrypt(dto.openaiApiKey.trim());
-    }
-    if (dto.openaiModel !== undefined) {
-      const m = dto.openaiModel.trim();
-      next.openaiModel = m.length > 0 ? m : undefined;
-    }
-    return next;
-  }
-
-  private metaFromAiRaw(raw: unknown) {
-    const p = this.parseAiPersisted(raw);
-    return {
-      hasOpenaiApiKey: !!p.openaiApiKeyEnc,
-      openaiModel: p.openaiModel?.trim() || DEFAULT_OPENAI_MODEL,
     };
   }
 

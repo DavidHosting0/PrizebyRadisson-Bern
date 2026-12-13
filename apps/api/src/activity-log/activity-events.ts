@@ -1,4 +1,5 @@
 import { ActivityLogArea, ActivityLogImportance, ActivityLogKind } from '@prisma/client';
+import { AI_MODULES, isAiModuleId } from '@housekeeping/shared';
 
 /**
  * Every API route that should appear in the activity log, keyed by
@@ -149,6 +150,29 @@ export function dataKeysText(b: Record<string, unknown>): string {
     ...(cleared.length > 0 ? [`gelöscht: ${cleared.join(', ')}`] : []),
   ];
   return parts.length > 0 ? `hat Daten-Keys geändert (${parts.join('; ')})` : 'hat die Daten-Keys gespeichert';
+}
+
+function aiModuleNames(ids: unknown[]): string[] {
+  return ids.flatMap((id) => (isAiModuleId(id) ? [AI_MODULES[id].label] : []));
+}
+
+export function aiConfigText(b: Record<string, unknown>): string {
+  const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+  const keys = obj(b.keys);
+  const set = aiModuleNames(Object.keys(keys).filter((id) => typeof keys[id] === 'string' && keys[id] !== ''));
+  const cleared = aiModuleNames(Array.isArray(b.clear) ? b.clear : []);
+  const models = aiModuleNames(Object.keys(obj(b.tiers)));
+  const parts = [
+    ...(set.length > 0 ? [`neuer Key: ${set.join(', ')}`] : []),
+    ...(cleared.length > 0 ? [`Key gelöscht: ${cleared.join(', ')}`] : []),
+    ...(models.length > 0 ? [`Modell: ${models.join(', ')}`] : []),
+  ];
+  return parts.length > 0 ? `hat die KI-Einstellungen geändert (${parts.join('; ')})` : 'hat die KI-Einstellungen gespeichert';
+}
+
+export function aiKeyTestText(b: Record<string, unknown>): string {
+  const [name] = aiModuleNames([b.module]);
+  return name ? `hat den KI-Key für ${name} geprüft` : 'hat einen KI-Key geprüft';
 }
 
 export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
@@ -568,7 +592,9 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     keep: 'all',
   }),
   'PATCH /settings/emma-login': ev('settings.emma_login', SETTINGS, IMPORTANT, 'hat das EMMA-Login geändert', { keep: 'all' }),
-  'PATCH /settings/ai-config': ev('settings.ai_config', SETTINGS, IMPORTANT, 'hat die KI-Einstellungen geändert', { keep: 'all' }),
+  // Never keeps the body: it holds the pasted Claude keys. Only the module names go into the sentence.
+  'PATCH /settings/ai-config': ev('settings.ai_config', SETTINGS, IMPORTANT, aiConfigText),
+  'POST /settings/ai-config/test': ev('settings.ai_config.test', SETTINGS, TECHNICAL, aiKeyTestText),
   'PATCH /puzzle/action-settings': ev('puzzle.actions.settings', SETTINGS, IMPORTANT, 'hat die Puzzel-Freigaben geändert', {
     keep: 'all',
   }),

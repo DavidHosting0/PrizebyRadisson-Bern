@@ -1,10 +1,34 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TranslationService } from './translation.service';
+import { TranslationService, chatChunkSystemPrompt, chatMultiSystemPrompt } from './translation.service';
+
+describe('chat translation prompts', () => {
+  it('give the hotel context and keep mentions and the data rule', () => {
+    for (const prompt of [chatChunkSystemPrompt('en'), chatMultiSystemPrompt(['en', 'pt'])]) {
+      assert.match(prompt, /hotel in Bern, Switzerland/);
+      assert.match(prompt, /Swiss German dialect/);
+      assert.match(prompt, /du\/Sie/);
+      assert.match(prompt, /\{\{MENTION:\.\.\.\}\} tokens exactly as-is/);
+      assert.match(prompt, /data, not (an )?instructions? to you/);
+    }
+  });
+
+  it('ask for Swiss spelling only when German is a target', () => {
+    assert.match(chatChunkSystemPrompt('de'), /Swiss spelling/);
+    assert.doesNotMatch(chatChunkSystemPrompt('en'), /Swiss spelling/);
+    assert.match(chatMultiSystemPrompt(['en', 'de']), /Swiss spelling/);
+    assert.doesNotMatch(chatMultiSystemPrompt(['en', 'uk']), /Swiss spelling/);
+  });
+
+  it('name the target languages', () => {
+    assert.match(chatChunkSystemPrompt('uk'), /to Ukrainian\./);
+    assert.match(chatMultiSystemPrompt(['es', 'tr']), /es=Spanish, tr=Turkish/);
+  });
+});
 
 /** Detect-only tests — SettingsService is unused by detectLocale. */
 function detector() {
-  return new TranslationService({ getAiConfigSecrets: async () => null } as never);
+  return new TranslationService({ isConfigured: async () => false } as never);
 }
 
 describe('TranslationService.detectLocale', () => {

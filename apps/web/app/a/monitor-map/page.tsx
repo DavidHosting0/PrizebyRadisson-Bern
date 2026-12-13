@@ -103,11 +103,11 @@ export default function MonitorMapAdminPage() {
       <AppPageBody>
         <div className="space-y-8 p-4 md:p-6">
       <p className="max-w-2xl text-sm text-sidebar-muted">
-        Für KI-Nachrichtenanalyse muss unter{' '}
+        Für die KI-Nachrichtenanalyse muss unter{' '}
         <Link href="/a/ai" className="font-medium text-action underline">
-          AI
+          KI
         </Link>{' '}
-        ein OpenAI-Key hinterlegt sein.
+        ein Claude-Key für «Monitor Map: Nachrichten» hinterlegt sein.
       </p>
 
       {statusQuery.isLoading && <p className="text-sm text-sidebar-muted">Lade Status…</p>}

@@ -117,6 +117,57 @@ export function readReviewFromCard(card: Element): string {
   return combined.length >= 10 ? sanitizeReviewText(combined) : '';
 }
 
+/**
+ * The guest's score as text: "9", "9,0", "9/10", "Scored 9 out of 10", or the
+ * digit doubled by a hidden copy for screen readers ("99", "1010"). Anything
+ * else (several numbers, room numbers, dates) gives null.
+ */
+export function parseScoreText(raw: string | null | undefined): number | null {
+  const s = (raw ?? '').replace(/\s+/g, ' ').trim();
+  if (!s || s.length > 60) return null;
+  if (/^\d+$/.test(s)) {
+    if (/^(10|[1-9])$/.test(s)) return Number(s);
+    if (s === '1010') return 10;
+    // "11" is more likely eleven than a doubled 1; a missing score only means the reply goes without it.
+    if (/^([2-9])\1$/.test(s)) return Number(s[0]);
+    return null;
+  }
+  const numbers = [...s.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+  // One number, or the number and the scale ("9 / 10", "9 von 10").
+  const value = numbers.length === 1 || (numbers.length === 2 && numbers[1] === 10) ? numbers[0] : NaN;
+  if (!Number.isFinite(value) || value < 1 || value > 10) return null;
+  return Math.round(value * 10) / 10;
+}
+
+/** Elements that may hold the score; the first readable one wins. */
+const SCORE_SELECTORS = [
+  '[data-testid="review-score"]',
+  '[data-test-id="review-score"]',
+  '[data-test-id*="score" i]',
+  '[data-testid*="score" i]',
+  '[class*="score" i]',
+  '[aria-label*="score" i]',
+  '[aria-label*="bewert" i]',
+];
+
+/**
+ * The guest's score (1–10) on the review card, or null when none is found.
+ * Only a hint for the tone of the reply: without it the suggestion works as before.
+ */
+export function readScoreFromCard(card: Element): number | null {
+  for (const sel of SCORE_SELECTORS) {
+    for (const el of card.querySelectorAll(sel)) {
+      if (el.closest('textarea, .gr-review-card__comment-text')) continue;
+      const hidden = el.querySelector('[aria-hidden="true"]');
+      for (const raw of [hidden?.textContent, el.textContent, el.getAttribute('aria-label')]) {
+        const score = parseScoreText(raw);
+        if (score !== null) return score;
+      }
+    }
+  }
+  return null;
+}
+
 function isTranslateButtonVisible(card: Element): boolean {
   return isVisible(card.querySelector(`${TRANSLATE_WRAPPER_SEL} button[data-test-id="review-translate-btn"]`));
 }
@@ -300,10 +351,11 @@ async function suggest(textarea: HTMLTextAreaElement, ui: Ui) {
     const review = card ? readReviewFromCard(card) : '';
     if (!review) return finish({ text: m.noReview, kind: 'error' });
     if (review.length > MAX_REVIEW_CHARS) return finish({ text: m.tooLong, kind: 'error' });
+    const score = card ? readScoreFromCard(card) : null;
 
     let res: ReviewReplyDraftResult | undefined;
     try {
-      res = (await chrome.runtime.sendMessage({ type: PANEL_MESSAGE.reviewReplyDraft, review })) as
+      res = (await chrome.runtime.sendMessage({ type: PANEL_MESSAGE.reviewReplyDraft, review, score })) as
         | ReviewReplyDraftResult
         | undefined;
     } catch {
@@ -317,7 +369,8 @@ async function suggest(textarea: HTMLTextAreaElement, ui: Ui) {
     if (!target) return finish({ text: m.failed, kind: 'error' });
     fillTextarea(target, res.reply);
     ui.draft = { language: res.language, replyEnglish: res.replyEnglish };
-    finish({ text: m.done, kind: 'done' });
+    // Showing the score lets the person see that it was read (and which one).
+    finish({ text: score === null ? m.done : interpolate(m.doneWithScore, { score: String(score) }), kind: 'done' });
   } finally {
     if (switched && card) clickTranslateAgain(card);
     ui.busy = false;

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import OpenAI from 'openai';
 import { PuzzelTicketCategory, type Prisma } from '@prisma/client';
-import { SettingsService } from '../settings/settings.service';
+import { AiError, ClaudeService } from '../ai/claude.service';
 import {
   CHANGE_FIELDS,
   CONFIDENCES,
@@ -22,8 +21,8 @@ import {
 } from './puzzel-guest-request';
 
 /**
- * AI analysis of a Puzzel ticket with the shared OpenAI configuration
- * (Admin → AI): what the guest asks for, how to find the reservation, what
+ * AI analysis of a Puzzel ticket with Claude (own key, module "puzzelAnalysis" on
+ * Admin → KI): what the guest asks for, how to find the reservation, what
  * should change on the invoice, and a reply in the guest's language. The
  * reply becomes a draft that a person checks and sends; nothing is ever sent
  * automatically.
@@ -31,7 +30,7 @@ import {
 
 export class PuzzelAiNotConfiguredError extends Error {
   constructor() {
-    super('Kein OpenAI-API-Key hinterlegt (Admin → AI).');
+    super('Kein Claude-Key für die Puzzel-Analyse hinterlegt (Admin → KI).');
   }
 }
 
@@ -67,11 +66,14 @@ export type PuzzelAiResult = {
 
 const CATEGORIES = Object.values(PuzzelTicketCategory) as string[];
 
-const nullableString = { type: ['string', 'null'] };
+/**
+ * Unknown values are empty strings, not null: union types make Claude's schema compiler slow
+ * (and are capped at 16 per request). coerceAiOutput turns empty strings into null.
+ */
+const optionalString = { type: 'string' };
 
 export const PUZZEL_AI_SCHEMA = {
   name: 'PuzzelTicketAnalysis',
-  strict: true,
   schema: {
     type: 'object',
     additionalProperties: false,
@@ -91,7 +93,7 @@ export const PUZZEL_AI_SCHEMA = {
             reservation: {
               type: 'object',
               additionalProperties: false,
-              properties: Object.fromEntries(RESERVATION_FIELDS.map((f) => [f, nullableString])),
+              properties: Object.fromEntries(RESERVATION_FIELDS.map((f) => [f, optionalString])),
               required: [...RESERVATION_FIELDS],
             },
             changes: {
@@ -101,13 +103,13 @@ export const PUZZEL_AI_SCHEMA = {
                 additionalProperties: false,
                 properties: {
                   field: { type: 'string', enum: [...CHANGE_FIELDS] },
-                  value: nullableString,
-                  note: nullableString,
+                  value: optionalString,
+                  note: optionalString,
                 },
                 required: ['field', 'value', 'note'],
               },
             },
-            sendTo: nullableString,
+            sendTo: optionalString,
           },
           required: ['action', 'label', 'reservation', 'changes', 'sendTo'],
         },
@@ -162,20 +164,21 @@ Felder:
 - "requests": ein Eintrag pro Rechnung bzw. Buchung, um die es geht (bei MEHRERE_RECHNUNGSANFRAGEN mehrere, bei SPAM keiner). Bezieht sich die neueste Nachricht nur auf eine frühere Anfrage im Verlauf, gilt diese. Pro Eintrag:
   • "action": resend_only (nur erneut senden), correct_and_reissue (Inhalt falsch, korrigieren und neu ausstellen), new_or_additional_invoice (zusätzliche, geteilte oder Pro-forma-Rechnung), vat_tax_legal (USt-IdNr., Steuerfragen, Reverse Charge), payment_refund (Zahlung, Rückerstattung, Belastung), invoice_question (Rückfrage ohne klare Bitte), other_billing (sonstiges Buchhaltungsthema), unclear.
   • "label": kurze deutsche Zeile (max. 80 Zeichen) für diese Rechnung, z. B. "Rechnung 4711 mit Firmenadresse neu ausstellen".
-  • "reservation": alles, womit man die Reservierung im Hotelsystem findet. Nur was im Verlauf steht, sonst null; Nummern und Namen wortgleich übernehmen.
+  • "reservation": alles, womit man die Reservierung im Hotelsystem findet. Nur was im Verlauf steht, sonst ""; Nummern und Namen wortgleich übernehmen.
     guestName: Name der Person, die übernachtet hat (nicht der einer Buchhaltungs- oder Assistenzperson, ausser sie ist es selbst). Schreibt der Gast selbst, ist es sein Name aus Grussformel, Signatur oder Absender. Nie ein Firmenname; der gehört in companyName.
     reservationNumber: Reservierungs- oder Bestätigungsnummer des Hotels.
     bookingReference: Buchungsnummer einer Plattform, eines Reisebüros oder einer Firma (z. B. Booking.com-Nummer).
     bookingPlatform: z. B. "Booking.com", "Expedia", "HRS", "Direkt", "Firma".
-    arrivalDate, departureDate: nur als JJJJ-MM-TT und nur, wenn Tag und Monat eindeutig sind, sonst null. Fehlt das Jahr: Rechnungen betreffen vergangene Aufenthalte, also das letzte solche Datum vor der E-Mail nehmen (ausser es geht klar um einen kommenden Aufenthalt, z. B. Pro-forma). Ist nur die Anreise und die Zahl der Nächte genannt, die Abreise daraus berechnen. Nennt der Gast nur einen einzelnen Tag des Aufenthalts, diesen als arrivalDate.
+    arrivalDate, departureDate: nur als JJJJ-MM-TT und nur, wenn Tag und Monat eindeutig sind, sonst "". Fehlt das Jahr: Rechnungen betreffen vergangene Aufenthalte, also das letzte solche Datum vor der E-Mail nehmen (ausser es geht klar um einen kommenden Aufenthalt, z. B. Pro-forma). Ist nur die Anreise und die Zahl der Nächte genannt, die Abreise daraus berechnen. Nennt der Gast nur einen einzelnen Tag des Aufenthalts, diesen als arrivalDate.
     datesText: die Aufenthaltsdaten wortgleich wie im Text.
     roomNumber, invoiceNumber, companyName (Firma, auf die gebucht oder abgerechnet wurde).
+    Was nicht im Verlauf steht, ist ein leerer String "".
     Um die Reservierung sicher zu finden, reicht eines davon: reservationNumber, invoiceNumber, bookingReference, guestName mit arrivalDate oder departureDate, roomNumber mit arrivalDate. Eine Reservierungsnummer ist also nicht nötig, wenn Name und An- oder Abreisedatum da sind. Nur ein Name, nur eine Firma oder Daten ohne Name reichen nicht: dann gehört das Fehlende in "missingInfo".
   • "changes": was auf dieser Rechnung anders sein soll; leer bei reiner Zusendung. field:
     recipient_name (Rechnungsempfänger), company_name, address (vollständige neue Adresse in "value", Teile mit ", " getrennt), vat_number, guest_name, reference (Bestellnummer, Kostenstelle, Referenz der Firma), billing_email (Rechnungs-E-Mail), split (aufteilen, z. B. pro Gast), remove_charge (Position entfernen), amount (Betrag), payment (Zahlungsart, Anzahlung, Rückerstattung), stay_dates, other.
     Jede gewünschte Änderung ist ein eigener Eintrag, auch wenn sie in derselben Nachricht steht; nichts davon in "otherDetails". Beispiel: "Bitte auf die Beispiel AG, Hauptgasse 2, 3000 Bern ausstellen und unsere Bestellnummer PO-123 angeben" ergibt company_name "Beispiel AG", address "Hauptgasse 2, 3000 Bern" und reference "PO-123".
-    "value": der gewünschte neue Wert wortgleich; bei remove_charge, was entfernt werden soll (z. B. "Zimmer 101, 2 Nächte"); sonst null. "note": kurze deutsche Erläuterung oder null.
-  • "sendTo": E-Mail-Adresse, an die die Rechnung gehen soll, nur wenn ausdrücklich eine andere als die des Absenders genannt ist; sonst null.
+    "value": der gewünschte neue Wert wortgleich; bei remove_charge, was entfernt werden soll (z. B. "Zimmer 101, 2 Nächte"); sonst "". "note": kurze deutsche Erläuterung oder "".
+  • "sendTo": E-Mail-Adresse, an die die Rechnung gehen soll, nur wenn ausdrücklich eine andere als die des Absenders genannt ist; sonst "".
 - "missingInfo": deutsche Stichpunkte, was fehlt, um die Anfrage zu erledigen (z. B. "Anreisedatum oder Reservierungsnummer", "vollständige Firmenadresse"). Leer, wenn alles da ist.
 - "otherDetails": weitere relevante Angaben als kurze deutsche Stichpunkte (darf leer sein).
 - "guestLanguage": Sprache des Absenders als ISO-Code (z. B. "de", "en", "fr").
@@ -235,7 +238,7 @@ export function buildUserPrompt(input: PuzzelAiInput): string {
     kept.unshift(blocks[i]);
     total += blocks[i].length;
   }
-  // Small models drift into the language of the (German) instructions; the last line is read most reliably.
+  // Models drift into the language of the (German) instructions; the last line is read most reliably.
   return `${head}\n\n${kept.join('\n\n')}\n\n${REPLY_LANGUAGE_REMINDER}`;
 }
 
@@ -273,43 +276,27 @@ export function coerceAiOutput(raw: unknown): PuzzelAiResult {
 
 @Injectable()
 export class PuzzelAiService {
-  private readonly log = new Logger(PuzzelAiService.name);
-
-  constructor(private readonly settings: SettingsService) {}
+  constructor(private readonly claude: ClaudeService) {}
 
   async isConfigured(): Promise<boolean> {
-    return Boolean(await this.settings.getAiConfigSecrets());
+    return this.claude.isConfigured('puzzelAnalysis');
   }
 
   async analyze(input: PuzzelAiInput): Promise<PuzzelAiResult & { model: string }> {
-    const config = await this.settings.getAiConfigSecrets();
-    if (!config?.openaiApiKey) throw new PuzzelAiNotConfiguredError();
-    const model = config.openaiModel || 'gpt-4o-mini';
-    const client = new OpenAI({ apiKey: config.openaiApiKey });
-    const completion = await client.chat.completions.create({
-      model,
-      messages: [
-        { role: 'system', content: buildSystemPrompt(input.hotelName) },
-        { role: 'user', content: buildUserPrompt(input) },
-      ],
-      response_format: {
-        type: 'json_schema',
-        json_schema: PUZZEL_AI_SCHEMA as unknown as OpenAI.ResponseFormatJSONSchema['json_schema'],
-      },
-      temperature: 0.1,
-    });
-    const choice = completion.choices?.[0];
-    const content = choice?.message?.content;
-    if (!content) throw new Error('Die KI hat keine Antwort geliefert.');
-    if (choice.finish_reason && choice.finish_reason !== 'stop') {
-      this.log.warn(`[Puzzel-KI] Ticket ${input.reference}: Antwort endete mit "${choice.finish_reason}"`);
-    }
-    let parsed: unknown;
     try {
-      parsed = JSON.parse(content);
-    } catch {
-      throw new Error('Die KI-Antwort war kein gültiges JSON.');
+      const { data, model } = await this.claude.json('puzzelAnalysis', {
+        system: buildSystemPrompt(input.hotelName),
+        user: buildUserPrompt(input),
+        schema: PUZZEL_AI_SCHEMA.schema as unknown as Record<string, unknown>,
+        maxTokens: 16_000,
+        effort: 'medium',
+        // Same prompt for every ticket of a sync run.
+        cacheSystem: true,
+      });
+      return { ...coerceAiOutput(data), model };
+    } catch (e) {
+      if (e instanceof AiError && e.kind === 'not_configured') throw new PuzzelAiNotConfiguredError();
+      throw e;
     }
-    return { ...coerceAiOutput(parsed), model };
   }
 }

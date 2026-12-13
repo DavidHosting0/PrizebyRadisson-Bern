@@ -283,6 +283,7 @@ const tr: ExtensionMessages = {
     suggestAgain: 'Yeni öneri',
     working: 'Yazılıyor…',
     done: 'Öneri eklendi. Lütfen kontrol edip kendiniz gönderin.',
+    doneWithScore: 'Öneri eklendi (puan {{score}}/10). Lütfen kontrol edip kendiniz gönderin.',
     language: 'Dil: {{language}}',
     translationTitle: 'İngilizce çeviri (yalnızca bilgi için)',
     replaceConfirm: 'Yanıt alanında zaten metin var. Yeni öneriyle değiştirilsin mi?',

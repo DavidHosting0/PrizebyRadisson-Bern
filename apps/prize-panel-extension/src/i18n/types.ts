@@ -290,6 +290,8 @@ export type ExtensionMessages = {
     suggestAgain: string;
     working: string;
     done: string;
+    /** Like done, with the score that was read from the card. */
+    doneWithScore: string;
     language: string;
     translationTitle: string;
     replaceConfirm: string;

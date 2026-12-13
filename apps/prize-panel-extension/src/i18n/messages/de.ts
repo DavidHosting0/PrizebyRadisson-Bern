@@ -283,6 +283,7 @@ const de: ExtensionMessages = {
     suggestAgain: 'Neuer Vorschlag',
     working: 'Wird geschrieben…',
     done: 'Vorschlag eingefügt. Bitte prüfen und selbst senden.',
+    doneWithScore: 'Vorschlag eingefügt (Punktzahl {{score}}/10). Bitte prüfen und selbst senden.',
     language: 'Sprache: {{language}}',
     translationTitle: 'Englische Übersetzung (nur zur Info)',
     replaceConfirm: 'Im Antwortfeld steht schon Text. Durch einen neuen Vorschlag ersetzen?',

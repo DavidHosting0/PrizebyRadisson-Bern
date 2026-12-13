@@ -401,7 +401,7 @@ function SyncSection({ overview, runs, loading }: { overview: PuzzelOverview; ru
           <>
             nicht eingerichtet ·{' '}
             <Link href="/a/ai" className="text-[#85B7EB] hover:underline">
-              OpenAI-Schlüssel hinterlegen
+              Claude-Key hinterlegen
             </Link>
           </>
         )}

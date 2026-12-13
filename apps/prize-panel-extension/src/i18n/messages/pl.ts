@@ -283,6 +283,7 @@ const pl: ExtensionMessages = {
     suggestAgain: 'Nowa propozycja',
     working: 'Trwa pisanie…',
     done: 'Propozycja wstawiona. Sprawdź ją i wyślij samodzielnie.',
+    doneWithScore: 'Propozycja wstawiona (ocena {{score}}/10). Sprawdź ją i wyślij samodzielnie.',
     language: 'Język: {{language}}',
     translationTitle: 'Tłumaczenie na angielski (tylko do wglądu)',
     replaceConfirm: 'Pole odpowiedzi zawiera już tekst. Zastąpić go nową propozycją?',

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
+import { AI_MODELS, type AiConfigMeta } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { AppPageChrome, AppPageBody, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
@@ -24,7 +25,6 @@ type ReplySettings = Texts & {
   aiConfigured: boolean;
 };
 
-type AiConfigMeta = { hasOpenaiApiKey: boolean; openaiModel: string };
 
 type ReplyDraft = { language: string; reply: string; replyEnglish: string; model: string };
 
@@ -39,6 +39,7 @@ export default function AdminBookingRepliesPage() {
     queryKey: ['settings', 'ai-config'],
     queryFn: () => api<AiConfigMeta>('/settings/ai-config'),
   });
+  const aiTier = aiQuery.data?.modules.find((m) => m.id === 'reviewReply')?.tier;
   const settings = settingsQuery.data;
 
   return (
@@ -57,7 +58,7 @@ export default function AdminBookingRepliesPage() {
             !settingsQuery.isError && <p className="mt-6 text-sm text-sidebar-muted">Lädt …</p>
           ) : (
             <>
-              <HowItWorksSection aiConfigured={settings.aiConfigured} model={aiQuery.data?.openaiModel ?? null} />
+              <HowItWorksSection aiConfigured={settings.aiConfigured} model={aiTier ? AI_MODELS[aiTier].label : null} />
               <TextsSection settings={settings} />
               <TrySection aiConfigured={settings.aiConfigured} />
             </>
@@ -114,14 +115,14 @@ function HowItWorksSection({ aiConfigured, model }: { aiConfigured: boolean; mod
         {aiConfigured ? (
           <>
             <Dot color="bg-success" />
-            OpenAI-Key hinterlegt{model ? `, Modell ${model}` : ''}.
+            Claude-Key hinterlegt{model ? `, Modell ${model}` : ''}.
           </>
         ) : (
           <>
             <Dot color="bg-danger" />
-            Kein OpenAI-Key hinterlegt. Ohne Key gibt es keine Vorschläge:{' '}
+            Kein Claude-Key für «Booking-Antworten» hinterlegt. Ohne Key gibt es keine Vorschläge:{' '}
             <Link href="/a/ai" className="text-[#85B7EB] hover:underline">
-              unter AI eintragen
+              unter KI eintragen
             </Link>
             .
           </>
@@ -297,7 +298,7 @@ function TrySection({ aiConfigured }: { aiConfigured: boolean }) {
         >
           {draftMut.isPending ? 'Wird geschrieben …' : draft ? 'Neuer Vorschlag' : 'Vorschlag erzeugen'}
         </button>
-        {!aiConfigured && <span className="text-xs text-sidebar-muted">Erst einen OpenAI-Key unter AI eintragen.</span>}
+        {!aiConfigured && <span className="text-xs text-sidebar-muted">Erst einen Claude-Key unter KI eintragen.</span>}
         {draftMut.isError && <span className="text-xs text-[#E08A8A]">{apiErrorText(draftMut.error, 'Kein Vorschlag erhalten.')}</span>}
       </div>
 

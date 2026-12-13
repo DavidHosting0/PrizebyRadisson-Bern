@@ -1345,7 +1345,7 @@
     "integrations": "Integrations",
     "analytics": "Analytics",
     "reservationStats": "Reservations",
-    "aiConfigNote": "Chat messages are sent to OpenAI for translation when an API key is configured."
+    "aiConfigNote": "Chat messages are sent to Claude (Anthropic) for translation when an API key is set up for it."
   },
   "reservationStats": {
     "title": "Reservation statistics",
