@@ -2475,6 +2475,7 @@
       "ago": "{age} önce"
     },
     "stations": {
+      "perDay": "Günlük kalkış",
       "departures": "Sonraki kalkışlar",
       "loading": "Kalkışlar yükleniyor …",
       "error": "Kalkışlar yüklenemedi.",

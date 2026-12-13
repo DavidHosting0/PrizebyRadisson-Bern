@@ -32,7 +32,13 @@ const KIND_GLYPH: Record<MapItemKind, Glyph | 'plane' | 'heli'> = {
   station: 'stop',
 };
 
-/** Same round pin as on the map, for lists and cards. Transit takes the colour of its status, vehicles of their kind. */
+/** Pictogram of a vehicle or a station by its kind of transport. */
+const MODE_GLYPH: Record<VehicleMode, Glyph> = { train: 'train', tram: 'tram', bus: 'bus', other: 'bus' };
+
+/**
+ * Same pin as on the map, for lists and cards. Transit takes the colour of its status, vehicles and
+ * stations of their kind of transport; a station is square like its sign.
+ */
 export function KindIcon({
   kind,
   status,
@@ -47,7 +53,8 @@ export function KindIcon({
   small?: boolean;
   className?: string;
 }) {
-  const glyph = KIND_GLYPH[kind];
+  const byMode = (kind === 'vehicle' || kind === 'station') && mode;
+  const glyph = byMode ? MODE_GLYPH[mode] : KIND_GLYPH[kind];
   const color =
     kind === 'transit' && status
       ? TRANSIT_STATUS_COLORS[status]
@@ -58,7 +65,8 @@ export function KindIcon({
     <span
       aria-hidden="true"
       className={clsx(
-        'inline-flex shrink-0 items-center justify-center rounded-full',
+        'inline-flex shrink-0 items-center justify-center',
+        kind === 'station' ? (small ? 'rounded' : 'rounded-md') : 'rounded-full',
         small ? 'h-4 w-4' : 'h-6 w-6',
         className,
       )}

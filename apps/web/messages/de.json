@@ -2512,6 +2512,7 @@
       "ago": "vor {age}"
     },
     "stations": {
+      "perDay": "Abfahrten am Tag",
       "departures": "Nächste Abfahrten",
       "loading": "Abfahrten werden geladen …",
       "error": "Abfahrten konnten nicht geladen werden.",

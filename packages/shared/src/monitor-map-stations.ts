@@ -14,6 +14,8 @@ export type MonitorMapStation = {
   modes: VehicleMode[];
   /** Lines that depart here, trains first, then trams and buses by number. */
   lines: string[];
+  /** Departures on the day of the list, all platforms and kinds of transport together: the size of the sign on the map. */
+  departures: number;
   /** 0 railway stations, 1 tram stops and busy bus stops, 2 the rest: they appear one after another while zooming in. */
   tier: 0 | 1 | 2;
 };

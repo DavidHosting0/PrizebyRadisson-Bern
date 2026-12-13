@@ -2512,6 +2512,7 @@
       "ago": "{age} ago"
     },
     "stations": {
+      "perDay": "Departures a day",
       "departures": "Next departures",
       "loading": "Loading departures …",
       "error": "Departures could not be loaded.",

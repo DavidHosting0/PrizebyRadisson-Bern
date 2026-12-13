@@ -480,12 +480,12 @@ test('stations: one per stop with departures, trains first, only inside the area
   const region = await miniRegion();
   const index = new RegionIndex(region);
   const stations = buildStations(index, '20261214', { minLat: 46.9, maxLat: 47.0, minLon: 7.36, maxLon: 7.53 });
-  // Wankdorf is only the end of tram 9; Fribourg and Zürich lie outside.
+  // Wankdorf is only the end of tram 9; Fribourg and Zürich lie outside. The lift does not count.
   assert.deepEqual(
-    stations.map((e) => [e.station.name, e.station.tier, e.station.modes, e.station.lines]),
+    stations.map((e) => [e.station.name, e.station.tier, e.station.modes, e.station.lines, e.station.departures]),
     [
-      ['Bern, Zytglogge', 0, ['train', 'tram'], ['IC 1', '9']],
-      ['Bern, Viktoriaplatz', 1, ['tram'], ['9']],
+      ['Bern, Zytglogge', 0, ['train', 'tram'], ['IC 1', '9'], 2],
+      ['Bern, Viktoriaplatz', 1, ['tram'], ['9'], 1],
     ],
   );
 });

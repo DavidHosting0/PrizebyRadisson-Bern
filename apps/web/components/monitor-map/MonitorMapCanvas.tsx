@@ -32,8 +32,9 @@ import {
   ICON,
   KIND_COLORS,
   TRANSIT_STATUS_COLORS,
+  stationCells,
+  stationIconId,
   VEHICLE_LABEL_HALO,
-  VEHICLE_MODE_COLORS,
   vehicleIconId,
   type VehicleDelayState,
   type VehicleShape,
@@ -159,10 +160,9 @@ const LAYER = {
   vehicleSelected: 'mm-vehicle-selected',
   vehicleModels: 'mm-vehicle-models',
   stationSelected: 'mm-station-selected',
-  stationLabels: 'mm-station-labels',
 } as const;
 
-/** One circle layer per tier of stations, each from its own zoom (a filter cannot depend on zoom). */
+/** One layer per tier of stations, each from its own zoom (a filter cannot depend on zoom). */
 const STATION_LAYERS = STATION_TIER_MIN_ZOOM.map((_, tier) => `mm-stations-${tier}`);
 
 const CLICKABLE = [LAYER.clusters, LAYER.markers, LAYER.aircraft, LAYER.transit, LAYER.vehicleModels, ...STATION_LAYERS];
@@ -262,78 +262,83 @@ export function MonitorMapCanvas({
         minzoom: 11,
         paint: { 'line-color': ringColor, 'line-opacity': 0.28, 'line-width': 1, 'line-dasharray': [2, 3] },
       });
-      // Stations under everything else: a light dot with a ring in the colour of the main kind of
-      // transport, railway stations a size larger. Names follow once there is room.
-      const stationRing: ExpressionSpecification = [
-        'match',
-        ['get', 'mode'],
-        'train',
-        VEHICLE_MODE_COLORS.train,
-        'tram',
-        VEHICLE_MODE_COLORS.tram,
-        VEHICLE_MODE_COLORS.bus,
+      // Stations under everything else: a sign with one square per kind of transport, larger the
+      // more departs there. Railway stations come first and are never smaller than average.
+      const stationScale: ExpressionSpecification = [
+        'max',
+        ['interpolate', ['linear'], ['get', 'departures'], 0, 0.78, 100, 0.86, 300, 0.97, 800, 1.12, 2000, 1.32, 3000, 1.44],
+        ['case', ['==', ['get', 'tier'], 0], 1, 0],
       ];
-      STATION_LAYERS.forEach((id, tier) => {
+      const stationSize: ExpressionSpecification = [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        12,
+        ['*', 0.7, stationScale],
+        14,
+        ['*', 0.86, stationScale],
+        16,
+        ['*', 1.02, stationScale],
+        18,
+        ['*', 1.24, stationScale],
+      ];
+      // Names beside the sign, or above or below when there is no room; wider signs push them further.
+      const labelOffset = (side: number): ExpressionSpecification => [
+        'literal',
+        ['left', [side, 0], 'right', [-side, 0], 'top', [0, 1.35], 'bottom', [0, -1.35]],
+      ];
+      // Larger stations on top and placed first; each tier from its own zoom, its names one step later.
+      [...STATION_LAYERS].reverse().forEach((id) => {
+        const tier = STATION_LAYERS.indexOf(id);
         map.addLayer({
           id,
-          type: 'circle',
+          type: 'symbol',
           source: SRC.stations,
           minzoom: STATION_TIER_MIN_ZOOM[tier],
           filter: ['==', ['get', 'tier'], tier],
+          layout: {
+            'icon-image': ['get', 'icon'],
+            'icon-size': stationSize,
+            'icon-allow-overlap': true,
+            'icon-pitch-alignment': 'viewport',
+            'symbol-sort-key': ['-', 0, ['get', 'departures']],
+            'text-field': ['step', ['zoom'], '', STATION_LABEL_MIN_ZOOM[tier], ['get', 'label']],
+            'text-font': tier === 0 ? MAP_FONT_BOLD : MAP_FONT_REGULAR,
+            'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 17, 12.5],
+            'text-variable-anchor-offset': [
+              'match',
+              ['get', 'cells'],
+              1,
+              labelOffset(1.4),
+              2,
+              labelOffset(2.35),
+              labelOffset(3.3),
+            ],
+            'text-justify': 'auto',
+            'text-max-width': 9,
+            'text-optional': true,
+            'text-padding': 3,
+          },
           paint: {
-            'circle-radius':
-              tier === 0
-                ? ['interpolate', ['linear'], ['zoom'], 12, 3.2, 14, 4.5, 16, 6.5, 18, 8.5]
-                : ['interpolate', ['linear'], ['zoom'], 13.5, 2.4, 15, 3.6, 17, 5.5, 18, 6.5],
-            'circle-color': dark ? '#E2E8F0' : '#FFFFFF',
-            'circle-stroke-color': stationRing,
-            'circle-stroke-width': tier === 0 ? ['interpolate', ['linear'], ['zoom'], 12, 1.6, 16, 2.6] : 1.6,
-            'circle-pitch-alignment': 'map',
+            'text-color': dark ? '#AEBBCD' : '#475569',
+            'text-halo-color': MAP_BACKGROUND[tone],
+            'text-halo-width': 1.4,
           },
         });
       });
+      // The chosen station: the same sign with a ring, on top of the others.
       map.addLayer({
         id: LAYER.stationSelected,
-        type: 'circle',
+        type: 'symbol',
         source: SRC.stations,
         minzoom: STATION_TIER_MIN_ZOOM[0],
         filter: ['==', ['get', 'id'], ''],
-        paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 8, 16, 12, 18, 15],
-          'circle-color': 'rgba(0,0,0,0)',
-          'circle-stroke-color': dark ? '#F1F5F9' : '#1E293B',
-          'circle-stroke-width': 2,
-          'circle-pitch-alignment': 'map',
-        },
-      });
-      map.addLayer({
-        id: LAYER.stationLabels,
-        type: 'symbol',
-        source: SRC.stations,
-        minzoom: STATION_LABEL_MIN_ZOOM[0],
         layout: {
-          'text-field': [
-            'step',
-            ['zoom'],
-            ['case', ['==', ['get', 'tier'], 0], ['get', 'label'], ''],
-            STATION_LABEL_MIN_ZOOM[1],
-            ['case', ['<=', ['get', 'tier'], 1], ['get', 'label'], ''],
-            STATION_LABEL_MIN_ZOOM[2],
-            ['get', 'label'],
-          ],
-          'text-font': ['case', ['==', ['get', 'tier'], 0], ['literal', MAP_FONT_BOLD], ['literal', MAP_FONT_REGULAR]],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10.5, 17, 12.5],
-          'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
-          'text-radial-offset': 0.75,
-          'text-justify': 'auto',
-          'text-max-width': 9,
-          'symbol-sort-key': ['get', 'tier'],
-          'text-padding': 3,
-        },
-        paint: {
-          'text-color': dark ? '#AEBBCD' : '#475569',
-          'text-halo-color': MAP_BACKGROUND[tone],
-          'text-halo-width': 1.4,
+          'icon-image': ['get', 'iconSelected'],
+          'icon-size': stationSize,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'icon-pitch-alignment': 'viewport',
         },
       });
       // Vehicles lie under the pins: reports and events stay readable in the ÖV view.
@@ -646,12 +651,18 @@ export function MonitorMapCanvas({
       features: stations.map((s) => ({
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [s.longitude, s.latitude] },
-        properties: {
-          id: `${STATION_ID_PREFIX}${s.id}`,
-          label: stationLabel(s),
-          tier: s.tier,
-          mode: s.modes[0] ?? 'bus',
-        },
+        properties: (() => {
+          const cells = stationCells(s.modes);
+          return {
+            id: `${STATION_ID_PREFIX}${s.id}`,
+            label: stationLabel(s),
+            tier: s.tier,
+            departures: s.departures,
+            cells: cells.length,
+            icon: stationIconId(cells),
+            iconSelected: stationIconId(cells, true),
+          };
+        })(),
       })),
     });
   }, [ready, stations]);

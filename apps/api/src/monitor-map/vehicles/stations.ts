@@ -95,6 +95,7 @@ export function buildStations(index: RegionIndex, dateKey: string, area: Bbox): 
         longitude: Math.round(lon * 1e6) / 1e6,
         modes,
         lines,
+        departures: g.perDay,
         tier: modes.includes('train') ? 0 : modes.includes('tram') || g.perDay >= BUSY_PER_DAY ? 1 : 2,
       },
       visits: g.visits,

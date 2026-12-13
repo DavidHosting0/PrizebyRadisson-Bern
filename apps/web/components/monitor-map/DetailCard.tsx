@@ -135,6 +135,8 @@ export function DetailCard({
 
   // Small data details: where exactly, how far and which way from the hotel; vehicles also how fast.
   const mono = (text: string) => <span className="font-mono text-[12.5px] tabular-nums">{text}</span>;
+  // The board lists the next departures; the day's total says how big the station is.
+  if (item.kind === 'station' && item.station) facts.push([t('stations.perDay'), mono(nf.format(item.station.departures))]);
   const at = Date.now() + clockOffsetMs;
   const position: [number, number] | null =
     item.kind === 'vehicle' && item.vehicle

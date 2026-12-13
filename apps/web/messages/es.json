@@ -2475,6 +2475,7 @@
       "ago": "hace {age}"
     },
     "stations": {
+      "perDay": "Salidas al día",
       "departures": "Próximas salidas",
       "loading": "Cargando salidas …",
       "error": "No se pudieron cargar las salidas.",

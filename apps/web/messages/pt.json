@@ -2475,6 +2475,7 @@
       "ago": "há {age}"
     },
     "stations": {
+      "perDay": "Partidas por dia",
       "departures": "Próximas partidas",
       "loading": "A carregar partidas …",
       "error": "Não foi possível carregar as partidas.",

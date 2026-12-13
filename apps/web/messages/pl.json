@@ -2475,6 +2475,7 @@
       "ago": "{age} temu"
     },
     "stations": {
+      "perDay": "Odjazdy dziennie",
       "departures": "Najbliższe odjazdy",
       "loading": "Ładowanie odjazdów …",
       "error": "Nie udało się wczytać odjazdów.",

@@ -48,7 +48,7 @@ export const TRANSIT_STATUS_COLORS = {
   unknown: '#8C9AAE',
 } as const;
 
-export type Glyph = 'shield' | 'lines' | 'star' | 'house' | 'tram' | 'alert' | 'stop';
+export type Glyph = 'shield' | 'lines' | 'star' | 'house' | 'tram' | 'alert' | 'stop' | 'train' | 'bus';
 
 /** 24 × 24 outline paths, drawn with a round 2px stroke. */
 export const GLYPH_PATHS: Record<Glyph, string[]> = {
@@ -58,8 +58,33 @@ export const GLYPH_PATHS: Record<Glyph, string[]> = {
   lines: ['M7.5 8h9', 'M7.5 12h9', 'M7.5 16h5.5'],
   star: ['M12 4.8l2.2 4.5 4.9.7-3.6 3.4.9 4.9L12 16l-4.4 2.3.9-4.9L4.9 10l4.9-.7z'],
   house: ['M5.5 11.2L12 5.5l6.5 5.7', 'M7.5 9.8v8.7h9V9.8', 'M10.5 18.5v-4h3v4'],
-  tram: ['M8.5 4.5h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z', 'M6.5 11h11', 'M9.5 19.5l1-3', 'M14.5 19.5l-1-3'],
+  // With its pantograph on top, so it reads apart from the bus.
+  tram: [
+    'M10 2.2h4',
+    'M12 2.2v2.3',
+    'M8.5 4.5h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z',
+    'M6.5 11h11',
+    'M9.5 19.5l1-3',
+    'M14.5 19.5l-1-3',
+  ],
   alert: ['M12 6.5v7', 'M12 17.5v.01'],
+  // Fronts as on the pictograms at stations: a wide train with lamps, a bus with wheels.
+  train: [
+    'M7.5 3.5h9A2.5 2.5 0 0 1 19 6v8.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 14.5V6a2.5 2.5 0 0 1 2.5-2.5z',
+    'M5 9.5h14',
+    'M8.5 13.4v.01',
+    'M15.5 13.4v.01',
+    'M8.5 20.5l1.5-3.5',
+    'M15.5 20.5l-1.5-3.5',
+  ],
+  bus: [
+    'M7 4h10a2 2 0 0 1 2 2v11H5V6a2 2 0 0 1 2-2z',
+    'M5 10.5h14',
+    'M8 13.8v.01',
+    'M16 13.8v.01',
+    'M7.5 17v2.5',
+    'M16.5 17v2.5',
+  ],
 };
 
 /** Plane seen from above, nose to the north, filled. */
@@ -268,6 +293,98 @@ function drawVehicle(shape: VehicleShape, fill: string, outline: string, outline
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+// ---------------------------------------------------------------- stations
+
+/**
+ * A station is a sign with one square per kind of transport that departs there (train, tram, bus),
+ * each in the colour of its vehicles with the pictogram in white. The map scales it by the number
+ * of departures. Other transport (lifts, boats) counts as a bus.
+ */
+export type StationCell = 'train' | 'tram' | 'bus';
+const STATION_CELL_ORDER: StationCell[] = ['train', 'tram', 'bus'];
+const STATION_CELL_GLYPH: Record<StationCell, Glyph> = { train: 'train', tram: 'tram', bus: 'bus' };
+/** Size of one square in CSS pixels at icon-size 1, and room around it for the selection ring. */
+const STATION_CELL = 20;
+const STATION_PAD = 4;
+
+export function stationCells(modes: readonly string[]): StationCell[] {
+  const present = new Set(modes.map((m) => (m === 'train' || m === 'tram' ? m : 'bus')));
+  const cells = STATION_CELL_ORDER.filter((c) => present.has(c));
+  return cells.length > 0 ? cells : ['bus'];
+}
+
+export function stationIconId(cells: readonly StationCell[], selected = false): string {
+  return `mm-station-${cells.join('-')}${selected ? '-selected' : ''}`;
+}
+
+/** Every combination of squares, trains first: one image each. */
+const STATION_COMBOS: StationCell[][] = Array.from({ length: 7 }, (_, i) =>
+  STATION_CELL_ORDER.filter((_, bit) => (i + 1) & (1 << bit)),
+);
+
+/** Rectangle with rounded corners on the left and/or right only. */
+function sideRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, left: number, right: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + left, y);
+  ctx.lineTo(x + w - right, y);
+  if (right) ctx.arcTo(x + w, y, x + w, y + right, right);
+  else ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + h - right);
+  if (right) ctx.arcTo(x + w, y + h, x + w - right, y + h, right);
+  else ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + left, y + h);
+  if (left) ctx.arcTo(x, y + h, x, y + h - left, left);
+  else ctx.lineTo(x, y + h);
+  ctx.lineTo(x, y + left);
+  if (left) ctx.arcTo(x, y, x + left, y, left);
+  else ctx.lineTo(x, y);
+  ctx.closePath();
+}
+
+function drawStation(cells: readonly StationCell[], ring: string, highlight: string | null) {
+  const inner = cells.length * STATION_CELL;
+  const width = inner + STATION_PAD * 2;
+  const height = STATION_CELL + STATION_PAD * 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * RATIO;
+  canvas.height = height * RATIO;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(RATIO, RATIO);
+  const x0 = STATION_PAD;
+  const y0 = STATION_PAD;
+  if (highlight) {
+    sideRoundedRect(ctx, x0 - 3.5, y0 - 3.5, inner + 7, STATION_CELL + 7, 8.5, 8.5);
+    ctx.fillStyle = highlight;
+    ctx.fill();
+  }
+  // Ring around the whole sign; it also shows as a hairline between the squares.
+  sideRoundedRect(ctx, x0 - 1.5, y0 - 1.5, inner + 3, STATION_CELL + 3, 6.5, 6.5);
+  ctx.fillStyle = ring;
+  ctx.fill();
+  const scale = 0.64;
+  const glyphSize = 24 * scale;
+  cells.forEach((cell, i) => {
+    const first = i === 0;
+    const last = i === cells.length - 1;
+    const x = x0 + i * STATION_CELL;
+    const left = first ? 0 : 0.5;
+    const right = last ? 0 : 0.5;
+    sideRoundedRect(ctx, x + left, y0, STATION_CELL - left - right, STATION_CELL, first ? 5 : 0, last ? 5 : 0);
+    ctx.fillStyle = VEHICLE_MODE_COLORS[cell];
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x + (STATION_CELL - glyphSize) / 2, y0 + (STATION_CELL - glyphSize) / 2);
+    ctx.scale(scale, scale);
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#FFFFFF';
+    for (const d of GLYPH_PATHS[STATION_CELL_GLYPH[cell]]) ctx.stroke(new Path2D(d));
+    ctx.restore();
+  });
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 export const ICON = {
   police: 'mm-police',
   news: 'mm-news',
@@ -308,6 +425,11 @@ export function addMapIcons(map: MapLibreMap, tone: MapTone) {
       const [outline, width] = delayOutline[state];
       images.push([vehicleIconId(shape, state), drawVehicle(shape, VEHICLE_MODE_COLORS[shape], outline, width)]);
     }
+  }
+  const highlight = tone === 'dark' ? '#F1F5F9' : '#1E293B';
+  for (const cells of STATION_COMBOS) {
+    images.push([stationIconId(cells), drawStation(cells, ring, null)]);
+    images.push([stationIconId(cells, true), drawStation(cells, ring, highlight)]);
   }
   for (const [id, data] of images) {
     if (!map.hasImage(id)) map.addImage(id, data, { pixelRatio: RATIO });
