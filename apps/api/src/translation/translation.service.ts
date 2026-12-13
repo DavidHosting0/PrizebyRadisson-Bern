@@ -3,6 +3,7 @@ import {
   isSupportedLocale,
   localeLangName,
   SUPPORTED_LOCALES,
+  type AiTranslateTestResult,
   type SupportedLocale,
 } from '@housekeeping/shared';
 import { AiError, ClaudeService } from '../ai/claude.service';
@@ -470,6 +471,44 @@ export class TranslationService {
     }
 
     return { sourceLocale: detected, byLocale };
+  }
+
+  /**
+   * Test on /a/ai: one text into one language, with the prompt, model settings and timeout a
+   * new chat message gets. Nothing is stored or sent to the chat. Unlike the chat, failures are
+   * thrown (AiError) so the admin sees why it did not work.
+   */
+  async testChatTranslation(text: string, target: SupportedLocale): Promise<AiTranslateTestResult> {
+    const body = text.trim();
+    const sourceLocale = this.detectLocale(body);
+    if (sourceLocale === target) {
+      return { text: body, sourceLocale, translated: false, model: null };
+    }
+
+    const { data, model } = await this.claude.json<{ translations?: Array<{ locale?: unknown; text?: unknown }> }>(
+      'chatTranslation',
+      {
+        system: chatMultiSystemPrompt([target]),
+        user: body,
+        schema: MULTI_SCHEMA,
+        maxTokens: Math.min(4000, 400 + Math.ceil(body.length * 0.75)),
+        effort: 'low',
+        thinking: false,
+        timeoutMs: TranslationService.TIMEOUT_MS,
+        maxRetries: 0,
+      },
+    );
+
+    const parsed: Record<string, unknown> = {};
+    for (const entry of data.translations ?? []) {
+      if (typeof entry?.locale === 'string' && typeof entry.text === 'string') parsed[entry.locale] = entry.text;
+    }
+    const value = this.pickLocaleField(parsed, target);
+    const translated = typeof value === 'string' ? value.trim() : '';
+    if (!translated) {
+      throw new AiError('invalid_output', 'Die KI hat keine Übersetzung geliefert.');
+    }
+    return { text: translated, sourceLocale, translated: true, model };
   }
 
   /** Accept `es`, `ES`, `Spanish`, etc. from model JSON. */

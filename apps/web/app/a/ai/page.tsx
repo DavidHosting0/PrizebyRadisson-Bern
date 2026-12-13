@@ -11,7 +11,10 @@ import {
   type AiKeyTestResult,
   type AiModelTier,
   type AiModuleMeta,
+  type AiTranslateTestResult,
+  type SupportedLocale,
   type UpdateAiConfigInput,
+  SUPPORTED_LOCALES,
 } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
@@ -25,6 +28,20 @@ const TIER_HINT: Record<AiModelTier, string> = {
   balanced: 'für Texte an Gäste und genaue Auswertung',
   best: 'nur wenn Sonnet nicht reicht',
 };
+
+/** Language names for the translation test, in German like the rest of this page. */
+const LANGUAGE_NAME: Record<SupportedLocale, string> = {
+  de: 'Deutsch',
+  en: 'Englisch',
+  pt: 'Portugiesisch',
+  es: 'Spanisch',
+  tr: 'Türkisch',
+  uk: 'Ukrainisch',
+  pl: 'Polnisch',
+};
+
+/** Same limit as the API (TRANSLATE_TEST_MAX_LENGTH). */
+const TRANSLATE_TEST_MAX_LENGTH = 1000;
 
 const whenFormat = new Intl.DateTimeFormat('de-CH', {
   day: '2-digit',
@@ -40,6 +57,11 @@ function formatWhen(iso: string | null | undefined): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : whenFormat.format(d);
 }
+
+/** Model id → readable name, for the translation test result. */
+const AI_MODELS_BY_ID: Record<string, string> = Object.fromEntries(
+  AI_MODEL_TIERS.map((tier) => [AI_MODELS[tier].id, AI_MODELS[tier].label]),
+);
 
 function price(tier: AiModelTier): string {
   const m = AI_MODELS[tier];
@@ -277,6 +299,92 @@ function ModuleCard({ meta }: { meta: AiModuleMeta }) {
           </p>
         )}
       </form>
+
+      {meta.id === 'chatTranslation' && meta.isSet && <TranslateTest />}
     </section>
+  );
+}
+
+/** Try the chat translation without writing in the chat: nothing is stored or sent. */
+function TranslateTest() {
+  const [text, setText] = useState('');
+  const [target, setTarget] = useState<SupportedLocale>('de');
+
+  const testMut = useMutation({
+    mutationFn: (body: { text: string; target: SupportedLocale }) =>
+      api<AiTranslateTestResult>('/settings/ai-config/translate-test', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+  });
+  const result = testMut.data;
+  const textId = 'ai-translate-test-text';
+  const targetId = 'ai-translate-test-target';
+
+  return (
+    <form
+      className="mt-4 space-y-3 border-t border-sidebar-border/50 pt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) testMut.mutate({ text: text.trim(), target });
+      }}
+    >
+      <div>
+        <h3 className="text-sm font-medium text-white">Übersetzung testen</h3>
+        <p className="text-xs text-sidebar-muted">
+          Wie eine neue Chat-Nachricht übersetzt wird. Nichts wird gespeichert oder in den Chat geschickt.
+        </p>
+      </div>
+      <label htmlFor={textId} className="sr-only">
+        Text
+      </label>
+      <textarea
+        id={textId}
+        rows={3}
+        maxLength={TRANSLATE_TEST_MAX_LENGTH}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="z. B. Hi team, room 214 needs extra towels, thanks!"
+        className={clsx(APP_DARK_INPUT, 'w-full resize-y py-2')}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor={targetId} className="text-sm text-slate-300">
+          nach
+        </label>
+        <select
+          id={targetId}
+          value={target}
+          onChange={(e) => setTarget(e.target.value as SupportedLocale)}
+          className={clsx(APP_DARK_INPUT, 'py-2')}
+        >
+          {SUPPORTED_LOCALES.map((locale) => (
+            <option key={locale} value={locale}>
+              {LANGUAGE_NAME[locale]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={!text.trim() || testMut.isPending}
+          className="rounded-btn border border-sidebar-border px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-action hover:text-white disabled:opacity-40"
+        >
+          {testMut.isPending ? 'Übersetzt…' : 'Übersetzen'}
+        </button>
+      </div>
+
+      {testMut.isError && <p className="text-sm text-rose-400">{(testMut.error as Error).message}</p>}
+      {result && !testMut.isPending && (
+        <div className="rounded-lg border border-sidebar-border/60 bg-[#1A2332] p-3">
+          <p className="whitespace-pre-wrap text-sm text-white">{result.text}</p>
+          <p className="mt-2 text-xs text-sidebar-muted">
+            {result.translated
+              ? `Erkannt: ${result.sourceLocale ? LANGUAGE_NAME[result.sourceLocale] : 'unsicher'} · übersetzt mit ${
+                  AI_MODELS_BY_ID[result.model ?? ''] ?? result.model
+                }`
+              : `Der Text ist schon auf ${LANGUAGE_NAME[target]}: Der Chat zeigt ihn unverändert, ohne Anfrage an Claude.`}
+          </p>
+        </div>
+      )}
+    </form>
   );
 }
