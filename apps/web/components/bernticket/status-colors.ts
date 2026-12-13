@@ -17,20 +17,10 @@ export const BT_PLATFORM_DOT: Record<string, string> = {
   EXPIRED: 'bg-sidebar-muted',
 };
 
-/** Status chip in the ticket list (tinted background, readable text). */
-export const BT_STATUS_CHIP: Record<BernTicketStatus, string> = {
-  CREATED: 'bg-action/20 text-[#A9CBEE]',
-  PRINTED: 'bg-success/20 text-[#9BDDB8]',
-  IMPORTED: 'bg-[#8B7CF6]/20 text-[#CDC5FC]',
-  INVALIDATED: 'bg-white/5 text-sidebar-muted',
-};
-
-/** Puma state chip; unknown states get the neutral look. */
-export const BT_PLATFORM_CHIP: Record<string, string> = {
-  CREATED: 'bg-white/5 text-slate-300',
-  REDEEMED: 'bg-success/20 text-[#9BDDB8]',
-  CANCELLED: 'bg-danger/20 text-[#F2B8B8]',
-  EXPIRED: 'bg-white/5 text-sidebar-muted',
+/** Puma state word in the ticket list; only the states that matter get a colour. */
+export const BT_PLATFORM_TEXT: Record<string, string> = {
+  REDEEMED: 'text-[#7CC49C]',
+  CANCELLED: 'text-[#E39A9A]',
 };
 
 /** The activation code, red like in the extension; muted when the ticket is closed. */

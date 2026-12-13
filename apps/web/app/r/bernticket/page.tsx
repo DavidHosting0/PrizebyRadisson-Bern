@@ -25,8 +25,7 @@ import { TicketFormDialog } from '@/components/bernticket/TicketFormDialog';
 import {
   BT_CODE_PILL,
   BT_CODE_PILL_CLOSED,
-  BT_PLATFORM_CHIP,
-  BT_STATUS_CHIP,
+  BT_PLATFORM_TEXT,
   BT_STATUS_DOT,
 } from '@/components/bernticket/status-colors';
 import {
@@ -334,43 +333,29 @@ function BernTicketsView() {
                             {formatBtDate(tk.validTo, loc, true)}
                           </td>
                           <td className="px-2 py-3 text-center align-middle">
-                            <span className="inline-flex min-w-[2rem] items-center justify-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-200">
-                              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-sidebar-muted" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" strokeLinecap="round" />
-                              </svg>
-                              {tk.ticketsAmount}
-                            </span>
+                            <span className="tabular-nums text-slate-200">{tk.ticketsAmount}</span>
                           </td>
                           <td className="whitespace-nowrap px-2 py-3 align-middle">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={clsx(
-                                  'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium',
-                                  BT_STATUS_CHIP[tk.status],
-                                )}
-                              >
-                                <span className={clsx('h-1.5 w-1.5 rounded-full', BT_STATUS_DOT[tk.status])} />
-                                {t(`status.${tk.status}`)}
-                              </span>
-                              {platform && (
-                                <span
-                                  className={clsx(
-                                    'inline-flex items-center rounded-full px-2 py-0.5 text-xs',
-                                    BT_PLATFORM_CHIP[platform] ?? 'bg-white/5 text-slate-300',
-                                  )}
-                                  title={
-                                    tk.platformStateUpdatedAt
-                                      ? t('platformCheckedAt', { time: formatBtDateTime(tk.platformStateUpdatedAt, loc) })
-                                      : undefined
-                                  }
-                                >
-                                  {t('platformLabel')}: {platformLabel(t, platform)}
-                                  {platform === 'REDEEMED' && tk.redeemedAt
-                                    ? ` · ${formatBtDate(tk.redeemedAt.slice(0, 10), loc, true)}`
-                                    : ''}
-                                </span>
-                              )}
+                            <div className={clsx('flex items-center gap-2', closed ? 'text-sidebar-muted' : 'text-slate-200')}>
+                              <span className={clsx('h-2 w-2 shrink-0 rounded-full', BT_STATUS_DOT[tk.status])} />
+                              {t(`status.${tk.status}`)}
                             </div>
+                            {platform && (
+                              <div
+                                className="mt-0.5 pl-4 text-xs text-sidebar-muted"
+                                title={
+                                  tk.platformStateUpdatedAt
+                                    ? t('platformCheckedAt', { time: formatBtDateTime(tk.platformStateUpdatedAt, loc) })
+                                    : undefined
+                                }
+                              >
+                                {t('platformLabel')}{' '}
+                                <span className={BT_PLATFORM_TEXT[platform] ?? ''}>{platformLabel(t, platform)}</span>
+                                {platform === 'REDEEMED' && tk.redeemedAt
+                                  ? ` ${formatBtDate(tk.redeemedAt.slice(0, 10), loc, true)}`
+                                  : ''}
+                              </div>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-2 py-3 align-middle">
                             <div className="tabular-nums text-slate-200">{formatBtDateTime(tk.createdAt, loc, true)}</div>
