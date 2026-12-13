@@ -97,6 +97,16 @@ export async function api<T>(
   path: string,
   init: RequestInit & { skipAuth?: boolean } = {},
 ): Promise<T> {
+  const res = await apiResponse(path, init);
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+/** Same sign-in and refresh as `api`, but hands back the raw response (files, headers). */
+export async function apiResponse(
+  path: string,
+  init: RequestInit & { skipAuth?: boolean } = {},
+): Promise<Response> {
   const { skipAuth, ...rest } = init;
   const apiBase = await getApiBase();
   let { access } = await getTokens();
@@ -119,8 +129,7 @@ export async function api<T>(
     const err = await res.text();
     throw new Error(err || res.statusText);
   }
-  if (res.status === 204) return undefined as T;
-  return res.json() as Promise<T>;
+  return res;
 }
 
 export async function loginRequest(email: string, password: string) {
