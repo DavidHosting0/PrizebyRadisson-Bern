@@ -15,7 +15,7 @@ import { TRANSIT_STATUS_COLORS } from './map-icons';
 import { formatClock, panelStyle } from './monitor-map-ui';
 
 const MODES: TransitMode[] = ['train', 'tram', 'bus'];
-const ROWS_PER_STOP = 8;
+const ROWS_PER_STOP = 10;
 
 type Props = {
   dark: boolean;
@@ -24,7 +24,7 @@ type Props = {
   now: number;
 };
 
-/** Departure board for the stops around the hotel, one tab per kind of transport. */
+/** Departure board for the stops at the hotel; tabs only when there is more than one kind of transport. */
 export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
   const t = useTranslations('monitorMap.transit');
   const locale = useLocale();
@@ -37,46 +37,50 @@ export function TransitBoard({ dark, stops, fetchedAt, now }: Props) {
 
   return (
     <div className="mt-3">
-      <div role="tablist" className={clsx('flex rounded-btn p-0.5', dark ? 'bg-black/20' : 'bg-surface-muted')}>
-        {modes.map((m) => {
-          const selected = m === active;
-          const worst = stops
-            .filter((st) => st.mode === m)
-            .reduce<'ok' | 'delays' | 'disrupted'>(
-              (w, st) => (st.status === 'disrupted' ? 'disrupted' : st.status === 'delays' && w === 'ok' ? 'delays' : w),
-              'ok',
+      {modes.length > 1 && (
+        <div role="tablist" className={clsx('flex rounded-btn p-0.5', dark ? 'bg-black/20' : 'bg-surface-muted')}>
+          {modes.map((m) => {
+            const selected = m === active;
+            const worst = stops
+              .filter((st) => st.mode === m)
+              .reduce<'ok' | 'delays' | 'disrupted'>(
+                (w, st) => (st.status === 'disrupted' ? 'disrupted' : st.status === 'delays' && w === 'ok' ? 'delays' : w),
+                'ok',
+              );
+            return (
+              <button
+                key={m}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => setMode(m)}
+                className={clsx(
+                  'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1 text-xs font-medium transition-colors duration-tap',
+                  s.focus,
+                  selected
+                    ? dark
+                      ? 'bg-white/[0.12] text-white'
+                      : 'bg-white text-ink shadow-card'
+                    : clsx(s.muted, dark ? 'hover:text-white' : 'hover:text-ink'),
+                )}
+              >
+                {t(`tabs.${m}`)}
+                {worst !== 'ok' && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: TRANSIT_STATUS_COLORS[worst] }}
+                  />
+                )}
+              </button>
             );
-          return (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setMode(m)}
-              className={clsx(
-                'flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1 text-xs font-medium transition-colors duration-tap',
-                s.focus,
-                selected
-                  ? dark
-                    ? 'bg-white/[0.12] text-white'
-                    : 'bg-white text-ink shadow-card'
-                  : clsx(s.muted, dark ? 'hover:text-white' : 'hover:text-ink'),
-              )}
-            >
-              {t(`tabs.${m}`)}
-              {worst !== 'ok' && (
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: TRANSIT_STATUS_COLORS[worst] }}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
+          })}
+        </div>
+      )}
 
-      <div className={clsx('-mx-1 mt-2 max-h-[42vh] overflow-y-auto px-1', dark && 'sidebar-scroll')}>
+      <div
+        className={clsx('-mx-1 max-h-[42vh] overflow-y-auto px-1', modes.length > 1 && 'mt-2', dark && 'sidebar-scroll')}
+      >
         {shown.map((stop) => (
           <StopBoard key={stop.id} dark={dark} stop={stop} now={now} />
         ))}

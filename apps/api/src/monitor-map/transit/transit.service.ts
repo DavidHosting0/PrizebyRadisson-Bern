@@ -9,6 +9,7 @@ import { SettingsService } from '../../settings/settings.service';
 import { OUTBOUND_USER_AGENT } from '../../data-keys/opensky-auth.service';
 import { MONITOR_MAP_HOTEL } from '../hotel';
 import {
+  KNOWN_STOPS,
   WATCHED_STOPS,
   distanceMeters,
   parseStationboard,
@@ -33,7 +34,7 @@ const NO_KEY_TTL_MS = 30_000;
 const MAX_LOCATION_LOOKUPS = 8;
 const MAX_DISRUPTIONS = 30;
 
-const WATCHED_NUMBERS = new Set(WATCHED_STOPS.map((s) => s.id));
+const KNOWN_NUMBERS = new Set(KNOWN_STOPS.map((s) => s.id));
 
 type DeparturesCache = { at: number; stops: TransitStop[] };
 type DisruptionsCache = {
@@ -141,7 +142,7 @@ export class TransitService {
     }
     try {
       const xml = await fetchSiriSxUnplanned(key, OUTBOUND_USER_AGENT);
-      const near = parseSiriSx(xml).filter((s) => isNearBern(s, WATCHED_NUMBERS));
+      const near = parseSiriSx(xml).filter((s) => isNearBern(s, KNOWN_NUMBERS));
       const items = await this.toDisruptions(near.slice(0, MAX_DISRUPTIONS));
       this.disruptions = { at: Date.now(), ttl: DISRUPTIONS_TTL_MS, items, status: 'ok', error: null };
     } catch (e) {
@@ -164,7 +165,7 @@ export class TransitService {
     const out: TransitDisruption[] = [];
     for (const s of situations) {
       let position: { latitude: number; longitude: number; label: string } | null = null;
-      const watched = WATCHED_STOPS.find((w) => s.stopRefs.includes(w.id));
+      const watched = KNOWN_STOPS.find((w) => s.stopRefs.includes(w.id));
       if (watched) {
         position = { latitude: watched.latitude, longitude: watched.longitude, label: watched.name };
       } else {

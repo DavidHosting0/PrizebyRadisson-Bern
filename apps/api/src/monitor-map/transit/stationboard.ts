@@ -18,15 +18,30 @@ export type WatchedStop = {
   limit: number;
 };
 
+const SCHOENBURG: WatchedStop = {
+  id: '8587484',
+  name: 'Schönburg',
+  mode: 'bus',
+  latitude: 46.953583,
+  longitude: 7.45731,
+  limit: 16,
+};
+
 /**
- * The stops that matter for guests of the hotel at the Schönburg: bus 10 at the door (to Bern
- * Bahnhof), tram 9 at Viktoriaplatz, and the trains at Bern Bahnhof where most guests arrive.
+ * The departures shown at the hotel: only the stop at the door, Schönburg (70 m). Since the
+ * timetable of 13 December 2026 only bus 15 stops there (both directions), plus night bus M73.
  * Ids and positions from transport.opendata.ch /v1/locations around 46.953045, 7.457874.
  */
-export const WATCHED_STOPS: WatchedStop[] = [
+export const WATCHED_STOPS: WatchedStop[] = [SCHOENBURG];
+
+/**
+ * Stops whose position is known without a lookup: disruptions there are placed directly, and
+ * a disruption naming one of them always counts as near the hotel.
+ */
+export const KNOWN_STOPS: WatchedStop[] = [
   { id: '8507000', name: 'Bern Bahnhof', mode: 'train', latitude: 46.948831, longitude: 7.439129, limit: 14 },
   { id: '8590021', name: 'Viktoriaplatz', mode: 'tram', latitude: 46.954988, longitude: 7.451247, limit: 12 },
-  { id: '8587484', name: 'Schönburg', mode: 'bus', latitude: 46.953583, longitude: 7.45731, limit: 12 },
+  SCHOENBURG,
 ];
 
 const STATIONBOARD_URL = 'https://transport.opendata.ch/v1/stationboard';
