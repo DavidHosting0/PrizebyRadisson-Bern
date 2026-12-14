@@ -203,7 +203,7 @@ export function AreaSidebar({
         title={area.label}
         aria-current={active ? 'true' : undefined}
         className={clsx(
-          'relative flex w-[64px] flex-col items-center gap-1 rounded-[10px] px-0.5 py-2 text-[11px] font-medium leading-none transition-colors duration-panel ease-panel',
+          'relative flex w-[64px] flex-col items-center gap-1 rounded-[10px] px-0.5 py-1.5 text-[11px] font-medium leading-none transition-colors duration-panel ease-panel',
           active
             ? 'bg-[#2B3B52] text-white'
             : area.warning
@@ -233,7 +233,7 @@ export function AreaSidebar({
 
   return (
     <aside className="hidden shrink-0 shadow-sidebar md:sticky md:top-0 md:flex md:h-dvh md:self-start">
-      <nav className="sidebar-scroll flex w-[72px] shrink-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden bg-[#141C29] py-3">
+      <nav className="flex w-[72px] shrink-0 flex-col items-center bg-[#141C29] py-3">
         <Link
           href={rootHref}
           className="mb-2 block h-10 w-10 shrink-0 overflow-hidden rounded-[10px] bg-white"
@@ -241,8 +241,11 @@ export function AreaSidebar({
         >
           <Image src="/icons/icon-192.png" alt="Prize by Radisson Bern" width={40} height={40} />
         </Link>
-        {mainAreas.map(railButton)}
-        <div className="mt-auto flex flex-col items-center gap-2 pt-3">
+        {/* Only the areas scroll on short screens; backup, notifications and settings stay at the bottom. */}
+        <div className="sidebar-scroll flex min-h-0 w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto overflow-x-hidden">
+          {mainAreas.map(railButton)}
+        </div>
+        <div className="flex shrink-0 flex-col items-center gap-1.5 pt-3">
           {bottomAreas.map(railButton)}
           {railTools}
           {!panelHiddenByArea && (

@@ -4,13 +4,15 @@
  */
 export type ReceptionAreaId =
   | 'start'
+  | 'chat'
   | 'guests'
   | 'arrivalCheck'
   | 'bernticket'
   | 'service'
   | 'rooms'
-  | 'inbox'
+  | 'puzzle'
   | 'shift'
+  | 'guides'
   | 'reviews'
   | 'backup';
 
@@ -18,6 +20,7 @@ export type ReceptionAreaDef = { id: ReceptionAreaId; hrefs: string[] };
 
 export const RECEPTION_AREAS: ReceptionAreaDef[] = [
   { id: 'start', hrefs: ['/r', '/r/monitor-map', '/r/event-radar'] },
+  { id: 'chat', hrefs: ['/r/chat'] },
   {
     id: 'guests',
     hrefs: ['/r/arrivals', '/r/room-suggestions', '/r/in-house', '/r/reservations'],
@@ -30,8 +33,9 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
     hrefs: ['/r/requests', '/r/fruehstueck-sonderwuensche', '/r/leihartikel', '/r/lost', '/r/beschwerden'],
   },
   { id: 'rooms', hrefs: ['/r/rooms', '/r/floor-plan', '/r/room-management', '/r/damages'] },
-  { id: 'inbox', hrefs: ['/r/chat', '/r/puzzle'] },
-  { id: 'shift', hrefs: ['/r/schichtuebergabe', '/r/todo', '/r/schichtplan', '/r/guides'] },
+  { id: 'puzzle', hrefs: ['/r/puzzle'] },
+  { id: 'shift', hrefs: ['/r/schichtuebergabe', '/r/todo', '/r/schichtplan'] },
+  { id: 'guides', hrefs: ['/r/guides'] },
   {
     id: 'reviews',
     hrefs: [
