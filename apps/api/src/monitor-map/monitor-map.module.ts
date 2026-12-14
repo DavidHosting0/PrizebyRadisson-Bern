@@ -10,6 +10,7 @@ import { NewsAnalysisService } from './news-analysis.service';
 import { NewsIngestService } from './news-ingest.service';
 import { PoliceIngestService } from './police-ingest.service';
 import { TransitService } from './transit/transit.service';
+import { TrafficService } from './traffic/traffic.service';
 import { VehiclesService } from './vehicles/vehicles.service';
 
 @Module({
@@ -25,6 +26,7 @@ import { VehiclesService } from './vehicles/vehicles.service';
     AviationService,
     TransitService,
     VehiclesService,
+    TrafficService,
   ],
 })
 export class MonitorMapModule {}

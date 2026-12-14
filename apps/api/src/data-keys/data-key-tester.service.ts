@@ -13,6 +13,11 @@ import {
 } from './opensky-auth.service';
 import { WATCHED_STOPS } from '../monitor-map/transit/stationboard';
 import { fetchSiriSxUnplanned, isNearBern, parseSiriSx } from '../monitor-map/transit/siri-sx';
+import { fetchSituations, parseSituations } from '../monitor-map/traffic/traffic-situations';
+import { fetchSiteTable, parseSiteTable } from '../monitor-map/traffic/traffic-counters';
+import { tmcPoint } from '../monitor-map/traffic/tmc';
+import { TRAFFIC_BBOX } from '../monitor-map/traffic/traffic-area';
+import { inBbox } from '../monitor-map/vehicles/gtfs-region';
 
 const GTFS_RT_URL = 'https://api.opentransportdata.swiss/la/gtfs-rt';
 
@@ -30,7 +35,11 @@ export class DataKeyTesterService {
         ? await this.testOpenSky()
         : target === 'otdSiriSx'
           ? await this.testSiriSx()
-          : await this.testGtfsRt();
+          : target === 'otdTraffic'
+            ? await this.testTrafficSituations()
+            : target === 'otdTrafficCounters'
+              ? await this.testTrafficCounters()
+              : await this.testGtfsRt();
     const meta = await this.settings.recordDataKeyTest(ids, result);
     return { result, meta };
   }
@@ -107,6 +116,50 @@ export class DataKeyTesterService {
         result: this.pass(
           `Schlüssel funktioniert: ${situations.length} aktuelle Störungen in der Schweiz, ${near} davon im Raum Bern.`,
         ),
+      };
+    } catch (e) {
+      return { ids, result: this.fail((e as Error).message) };
+    }
+  }
+
+  /** Checks the key and that the messages can be read and placed around Bern. */
+  private async testTrafficSituations(): Promise<{ ids: DataKeyId[]; result: DataKeyTestResult }> {
+    const ids: DataKeyId[] = ['otdTraffic'];
+    const key = await this.settings.getDataKey('otdTraffic');
+    if (!key) return { ids, result: this.fail('Kein Schlüssel gespeichert.') };
+    try {
+      const xml = await fetchSituations(key);
+      const situations = parseSituations(xml).filter((s) => !s.cancelled);
+      if (situations.length === 0) {
+        return /situationRecord/.test(xml)
+          ? { ids, result: this.fail('Schlüssel funktioniert, aber keine Meldung liess sich lesen. Falls das so bleibt, bitte melden.') }
+          : { ids, result: this.pass('Schlüssel funktioniert. Im Moment meldet ASTRA keine Verkehrsmeldungen.') };
+      }
+      const near = situations.filter((s) => tmcPoint(s.primary) || tmcPoint(s.secondary)).length;
+      return {
+        ids,
+        result: this.pass(`Schlüssel funktioniert: ${situations.length} Verkehrsmeldungen in der Schweiz, ${near} davon im Raum Bern.`),
+      };
+    } catch (e) {
+      return { ids, result: this.fail((e as Error).message) };
+    }
+  }
+
+  /** Loads the counter table once: checks the key and that the counters around Bern are found. */
+  private async testTrafficCounters(): Promise<{ ids: DataKeyId[]; result: DataKeyTestResult }> {
+    const ids: DataKeyId[] = ['otdTrafficCounters'];
+    const key = await this.settings.getDataKey('otdTrafficCounters');
+    if (!key) return { ids, result: this.fail('Kein Schlüssel gespeichert.') };
+    try {
+      const sites = parseSiteTable(await fetchSiteTable(key));
+      if (sites.length === 0) {
+        return { ids, result: this.fail('Schlüssel funktioniert, aber die Zählstellen liessen sich nicht lesen. Bitte melden.') };
+      }
+      const stations = new Set(sites.map((s) => s.id.replace(/\.[^.]*$/, ''))).size;
+      const near = new Set(sites.filter((s) => inBbox(TRAFFIC_BBOX, s.lat, s.lon)).map((s) => s.station)).size;
+      return {
+        ids,
+        result: this.pass(`Schlüssel funktioniert: ${stations} Zählstationen in der Schweiz, ${near} davon im Raum Bern.`),
       };
     } catch (e) {
       return { ids, result: this.fail((e as Error).message) };

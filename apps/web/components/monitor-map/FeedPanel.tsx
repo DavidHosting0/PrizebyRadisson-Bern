@@ -3,7 +3,16 @@
 import clsx from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MapItem } from './monitor-map-items';
-import { distanceKm, formatAgo, formatDistance, formatEventWhen, formatMoment, KindIcon, panelStyle } from './monitor-map-ui';
+import {
+  distanceKm,
+  formatAgo,
+  formatDistance,
+  formatEventWhen,
+  formatMoment,
+  itemIcon,
+  KindIcon,
+  panelStyle,
+} from './monitor-map-ui';
 
 type Props = {
   dark: boolean;
@@ -11,6 +20,8 @@ type Props = {
   events: MapItem[];
   /** Departures at the hotel (one row) followed by disruptions near Bern. */
   transit: MapItem[];
+  /** Traffic messages on the roads around Bern, most serious first. */
+  traffic: MapItem[];
   helicopters: MapItem[];
   selectedId: string | null;
   hotel: { latitude: number; longitude: number };
@@ -30,6 +41,7 @@ export function FeedPanel({
   reports,
   events,
   transit,
+  traffic,
   helicopters,
   selectedId,
   hotel,
@@ -41,7 +53,7 @@ export function FeedPanel({
 }: Props) {
   const t = useTranslations('monitorMap');
   const s = panelStyle(dark);
-  const total = reports.length + events.length + transit.length + helicopters.length;
+  const total = reports.length + events.length + transit.length + traffic.length + helicopters.length;
 
   return (
     <aside
@@ -118,6 +130,19 @@ export function FeedPanel({
               hotel={hotel}
               onPick={onPick}
               meta={<TransitMeta item={item} now={now} />}
+            />
+          )}
+        </Section>
+        <Section dark={dark} title={t('feed.traffic')} items={traffic}>
+          {(item) => (
+            <Row
+              key={item.id}
+              dark={dark}
+              item={item}
+              selected={item.id === selectedId}
+              hotel={hotel}
+              onPick={onPick}
+              meta={<TrafficMeta item={item} now={now} />}
             />
           )}
         </Section>
@@ -200,7 +225,7 @@ function Row({
           selected ? s.active : s.hover,
         )}
       >
-        <KindIcon kind={item.kind} status={item.status} className={clsx('mt-0.5', !onMap && 'opacity-50')} />
+        <KindIcon {...itemIcon(item)} className={clsx('mt-0.5', !onMap && 'opacity-50')} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium leading-snug">{item.title}</span>
@@ -267,6 +292,24 @@ function TransitMeta({ item, now }: { item: MapItem; now: number }) {
     d?.startsAt ? t('feed.since', { time: formatMoment(d.startsAt, now, locale, true) }) : null,
     d && d.lines.length > 0 ? d.lines.slice(0, 3).join(', ') : null,
     item.locationLabel,
+  ];
+  return <>{parts.filter(Boolean).join(' · ')}</>;
+}
+
+function TrafficMeta({ item, now }: { item: MapItem; now: number }) {
+  const t = useTranslations('monitorMap');
+  const locale = useLocale();
+  const r = item.roadSituation;
+  if (!r) return null;
+  const parts = [
+    t(`traffic.kind.${r.kind}`),
+    r.towards ? t('traffic.towards', { place: r.towards }) : r.bothDirections ? t('traffic.bothDirections') : null,
+    r.delayMinutes ? t('traffic.delayValue', { min: r.delayMinutes }) : null,
+    r.upcoming && r.startsAt
+      ? t('traffic.from', { time: formatMoment(r.startsAt, now, locale, true) })
+      : r.startsAt
+        ? t('feed.since', { time: formatMoment(r.startsAt, now, locale, true) })
+        : null,
   ];
   return <>{parts.filter(Boolean).join(' · ')}</>;
 }

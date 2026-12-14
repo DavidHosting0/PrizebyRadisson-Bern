@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MapItem } from './monitor-map-items';
-import { distanceKm, formatDistance, KindIcon, panelStyle } from './monitor-map-ui';
+import { distanceKm, formatDistance, itemIcon, KindIcon, panelStyle } from './monitor-map-ui';
 
 const MAX_RESULTS = 8;
 
@@ -23,6 +23,11 @@ function haystack(item: MapItem): string {
   if (item.vehicle) parts.push(item.vehicle.line, item.vehicle.destination, item.vehicle.nextStop?.name, item.vehicle.operator);
   if (item.stops) for (const s of item.stops) parts.push(s.name, ...s.departures.map((d) => `${d.line} ${d.destination}`));
   if (item.aircraft) parts.push(item.aircraft.callsign, item.aircraft.icao24);
+  if (item.roadSituation) {
+    const r = item.roadSituation;
+    parts.push(r.road, r.from, r.to, r.towards, r.kind);
+  }
+  if (item.trafficCounter) parts.push(item.trafficCounter.road, item.trafficCounter.id, ...item.trafficCounter.directions.map((d) => d.towards));
   return normalize(parts.filter(Boolean).join(' '));
 }
 
@@ -131,12 +136,16 @@ export function MapSearch({ dark, items, hotel, onPick, onClose, className }: Pr
                     i === active ? s.active : s.hover,
                   )}
                 >
-                  <KindIcon kind={item.kind} status={item.status} mode={item.vehicle?.mode ?? item.station?.modes[0]} small />
+                  <KindIcon {...itemIcon(item)} small />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium">{item.title}</span>
                     <span className={clsx('block truncate text-[11px]', s.muted)}>
                       {[
-                        item.vehicle ? t(`vehicles.mode.${item.vehicle.mode}`) : t(`kind.${item.kind}`),
+                        item.vehicle
+                          ? t(`vehicles.mode.${item.vehicle.mode}`)
+                          : item.roadSituation
+                            ? t(`traffic.kind.${item.roadSituation.kind}`)
+                            : t(`kind.${item.kind}`),
                         item.locationLabel,
                       ]
                         .filter(Boolean)

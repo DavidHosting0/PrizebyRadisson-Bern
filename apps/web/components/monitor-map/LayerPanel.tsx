@@ -44,6 +44,7 @@ const LAYER_ICON: Record<LayerKey, MapItemKind> = {
   stops: 'station',
   vehicles: 'vehicle',
   aviation: 'aircraft',
+  traffic: 'roadSituation',
 };
 
 export function LayerPanel({
@@ -125,7 +126,11 @@ export function LayerPanel({
                 !layers[key] && 'opacity-60',
               )}
             >
-              <KindIcon kind={LAYER_ICON[key]} className={clsx('h-5 w-5', !layers[key] && 'grayscale')} />
+              <KindIcon
+                kind={LAYER_ICON[key]}
+                traffic={key === 'traffic' ? 'congestion' : undefined}
+                className={clsx('h-5 w-5', !layers[key] && 'grayscale')}
+              />
               <span className="min-w-0 flex-1 truncate">{t(`layers.${key}`)}</span>
               <span className={clsx('text-xs tabular-nums', s.muted)}>{counts[key] ?? ''}</span>
               <Switch dark={dark} checked={layers[key]} onChange={() => onToggle(key)} />

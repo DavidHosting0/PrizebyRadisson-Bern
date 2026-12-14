@@ -2409,7 +2409,13 @@
       "transitDelays": "{count, plural, one {# delay} other {# delays}}",
       "transitCancelled": "{count, plural, one {# cancellation} other {# cancellations}}",
       "transitDisruptions": "{count, plural, one {# disruption near Bern} other {# disruptions near Bern}}",
-      "transitNoData": "No timetable data"
+      "transitNoData": "No timetable data",
+      "traffic": "Roads",
+      "trafficCount": "{count, plural, one {# incident} other {# incidents}}",
+      "trafficNone": "No incidents",
+      "trafficNoData": "No traffic data",
+      "trafficSlow": "{count, plural, one {Slow at # counter} other {Slow at # counters}}",
+      "trafficRoadworks": "{count, plural, one {# roadworks site} other {# roadworks sites}}"
     },
     "views": {
       "label": "View",
@@ -2435,7 +2441,8 @@
       "dangerOnly": "Hazards only",
       "transit": "Transit and disruptions",
       "vehicles": "Live vehicles",
-      "stops": "Stops"
+      "stops": "Stops",
+      "traffic": "Road traffic"
     },
     "feed": {
       "title": "Now",
@@ -2446,7 +2453,8 @@
       "noPosition": "no location",
       "live": "live",
       "transit": "Public transport",
-      "since": "since {time}"
+      "since": "since {time}",
+      "traffic": "Roads"
     },
     "kind": {
       "police": "Police",
@@ -2457,7 +2465,9 @@
       "transit": "Public transport",
       "disruption": "Transit disruption",
       "vehicle": "Vehicle",
-      "station": "Stop"
+      "station": "Stop",
+      "roadSituation": "Traffic message",
+      "trafficCounter": "Traffic counter"
     },
     "dangerType": {
       "demo": "Protest",
@@ -2569,7 +2579,9 @@
         "departures": "Departures",
         "disruptions": "Disruptions",
         "timetable": "Timetable",
-        "realtime": "Real time"
+        "realtime": "Real time",
+        "roadSituations": "Traffic messages",
+        "roadCounters": "Traffic counters"
       },
       "items": "{count, plural, one {# item} other {# items}}",
       "never": "no data yet",
@@ -2587,6 +2599,57 @@
       "scheduleOnly": "Times as timetabled, without delays.",
       "showVehicle": "Show on the map",
       "moreLines": "+{count} more"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "Accident",
+        "congestion": "Traffic jam",
+        "roadworks": "Roadworks",
+        "closure": "Closure",
+        "obstruction": "Obstruction",
+        "weather": "Road conditions",
+        "hazard": "Hazard",
+        "other": "Traffic message"
+      },
+      "level": {
+        "free": "Free-flowing",
+        "busy": "Heavy",
+        "slow": "Slow",
+        "jam": "Jam",
+        "none": "No traffic",
+        "unknown": "No reading"
+      },
+      "direction": {
+        "positive": "Direction 1",
+        "negative": "Direction 2",
+        "unknown": "Direction unknown"
+      },
+      "directionLabel": "Direction",
+      "towards": "Towards {place}",
+      "bothDirections": "Both directions",
+      "delay": "Delay",
+      "delayValue": "+{min} min",
+      "length": "Length",
+      "starts": "Starts",
+      "from": "from {time}",
+      "upcoming": "planned",
+      "updated": "Updated",
+      "source": "Source",
+      "sourceValue": "ASTRA",
+      "measured": "Measured",
+      "station": "Counting station",
+      "flow": "{count, number} veh/h",
+      "lorries": "{pct} % lorries",
+      "lanes": "{count, plural, one {# lane} other {# lanes}}",
+      "car": "Car",
+      "lorry": "Lorry",
+      "speedHistory": "Speed over the last 30 minutes",
+      "noKey": "Traffic messages and counters are not set up yet.",
+      "noKeySituations": "Traffic messages are not set up yet, counters only.",
+      "noKeyCounters": "Traffic counters are not set up yet, messages only.",
+      "error": "Traffic data is partly unavailable right now.",
+      "loadError": "Traffic data could not be loaded.",
+      "preparing": "Counting stations are being prepared; the first time takes a few minutes."
     }
   }
 }

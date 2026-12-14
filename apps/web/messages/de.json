@@ -2409,7 +2409,13 @@
       "transitDelays": "{count, plural, one {# Verspätung} other {# Verspätungen}}",
       "transitCancelled": "{count, plural, one {# Ausfall} other {# Ausfälle}}",
       "transitDisruptions": "{count, plural, one {# Störung im Raum Bern} other {# Störungen im Raum Bern}}",
-      "transitNoData": "Keine Fahrplandaten"
+      "transitNoData": "Keine Fahrplandaten",
+      "traffic": "Straße",
+      "trafficCount": "{count, plural, one {# Störung} other {# Störungen}}",
+      "trafficNone": "Keine Störungen",
+      "trafficNoData": "Keine Verkehrsdaten",
+      "trafficSlow": "{count, plural, one {Stockend an # Zählstelle} other {Stockend an # Zählstellen}}",
+      "trafficRoadworks": "{count, plural, one {# Baustelle} other {# Baustellen}}"
     },
     "views": {
       "label": "Ansicht",
@@ -2435,7 +2441,8 @@
       "dangerOnly": "Nur Gefahren",
       "transit": "ÖV und Störungen",
       "vehicles": "Fahrzeuge live",
-      "stops": "Haltestellen"
+      "stops": "Haltestellen",
+      "traffic": "Straßenverkehr"
     },
     "feed": {
       "title": "Jetzt",
@@ -2446,7 +2453,8 @@
       "noPosition": "ohne Ort",
       "live": "live",
       "transit": "ÖV",
-      "since": "seit {time}"
+      "since": "seit {time}",
+      "traffic": "Straße"
     },
     "kind": {
       "police": "Polizei",
@@ -2457,7 +2465,9 @@
       "transit": "ÖV",
       "disruption": "ÖV-Störung",
       "vehicle": "Fahrzeug",
-      "station": "Haltestelle"
+      "station": "Haltestelle",
+      "roadSituation": "Verkehrsmeldung",
+      "trafficCounter": "Verkehrszähler"
     },
     "dangerType": {
       "demo": "Demo",
@@ -2569,7 +2579,9 @@
         "departures": "ÖV-Abfahrten",
         "disruptions": "ÖV-Störungen",
         "timetable": "Fahrplan",
-        "realtime": "Echtzeit"
+        "realtime": "Echtzeit",
+        "roadSituations": "Verkehrsmeldungen",
+        "roadCounters": "Verkehrszähler"
       },
       "items": "{count, plural, one {# Eintrag} other {# Einträge}}",
       "never": "noch keine Daten",
@@ -2587,6 +2599,57 @@
       "scheduleOnly": "Zeiten nach Fahrplan, ohne Verspätungen.",
       "showVehicle": "Auf der Karte zeigen",
       "moreLines": "+{count} weitere"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "Unfall",
+        "congestion": "Stau",
+        "roadworks": "Baustelle",
+        "closure": "Sperrung",
+        "obstruction": "Behinderung",
+        "weather": "Straßenzustand",
+        "hazard": "Gefahr",
+        "other": "Verkehrsmeldung"
+      },
+      "level": {
+        "free": "Flüssig",
+        "busy": "Dicht",
+        "slow": "Stockend",
+        "jam": "Stau",
+        "none": "Kein Verkehr",
+        "unknown": "Keine Messung"
+      },
+      "direction": {
+        "positive": "Richtung 1",
+        "negative": "Richtung 2",
+        "unknown": "Richtung unbekannt"
+      },
+      "directionLabel": "Fahrtrichtung",
+      "towards": "Richtung {place}",
+      "bothDirections": "Beide Richtungen",
+      "delay": "Zeitverlust",
+      "delayValue": "+{min} Min.",
+      "length": "Länge",
+      "starts": "Beginnt",
+      "from": "ab {time}",
+      "upcoming": "geplant",
+      "updated": "Aktualisiert",
+      "source": "Quelle",
+      "sourceValue": "ASTRA",
+      "measured": "Gemessen",
+      "station": "Zählstelle",
+      "flow": "{count, number} Fz./h",
+      "lorries": "{pct} % Lkw",
+      "lanes": "{count, plural, one {# Spur} other {# Spuren}}",
+      "car": "Pkw",
+      "lorry": "Lkw",
+      "speedHistory": "Tempo der letzten 30 Minuten",
+      "noKey": "Verkehrsmeldungen und Verkehrszähler sind noch nicht eingerichtet.",
+      "noKeySituations": "Verkehrsmeldungen sind noch nicht eingerichtet, nur Zähler.",
+      "noKeyCounters": "Verkehrszähler sind noch nicht eingerichtet, nur Meldungen.",
+      "error": "Verkehrsdaten gerade nicht vollständig erreichbar.",
+      "loadError": "Verkehrsdaten konnten nicht geladen werden.",
+      "preparing": "Zählstellen werden vorbereitet, das dauert beim ersten Mal ein paar Minuten."
     }
   }
 }

@@ -4,19 +4,23 @@ import type { Bbox } from './gtfs-region';
  * Streets, tram tracks and railway lines around Bern from OpenStreetMap (Overpass API). The
  * timetable only knows the stops; this network lets buses drive on streets and trams and
  * trains on their tracks between them. Fetched about once a month and kept on disk.
+ * Motorways are also kept as their own network, for the traffic messages and counters.
  */
 
-export type NetworkKind = 'road' | 'tram' | 'rail';
+export type NetworkKind = 'road' | 'tram' | 'rail' | 'motorway';
+
+/** Version 2 added the motorway network; older files are fetched again. */
+export const OSM_NETWORK_VERSION = 2;
 
 export type OsmNetwork = {
-  version: 1;
+  version: typeof OSM_NETWORK_VERSION;
   fetchedAt: string;
   bbox: Bbox;
   /** Node positions in millionths of a degree. */
   lat: number[];
   lon: number[];
   /**
-   * [kinds ("road", "tram", "rail", "tram,rail"), oneway (0 both, 1 forward, -1 backward), node
+   * [kinds ("road", "road,motorway", "tram", "rail", "tram,rail"), oneway (0 both, 1 forward, -1 backward), node
    * indexes, cost factor (side streets cost more, so buses stay on their main roads)].
    */
   ways: Array<[string, number, number[], number]>;
@@ -68,6 +72,7 @@ export function classifyWay(tags: Record<string, string>): { kinds: NetworkKind[
   else if (railway === 'light_rail') kinds.push('tram', 'rail');
   else if (railway === 'rail' || railway === 'narrow_gauge') kinds.push('rail');
   if (tags.highway) kinds.push('road');
+  if (/^(motorway|trunk)(_link)?$/.test(tags.highway ?? '')) kinds.push('motorway');
   if (kinds.length === 0) return null;
 
   const tag = tags.oneway;
@@ -118,7 +123,7 @@ export function parseOverpass(json: { elements?: OverpassWay[] }, bbox: Bbox): O
     });
     if (nodes.length >= 2) ways.push([kind.kinds.join(','), kind.oneway, nodes, kind.cost]);
   }
-  return { version: 1, fetchedAt: new Date().toISOString(), bbox, lat, lon, ways };
+  return { version: OSM_NETWORK_VERSION, fetchedAt: new Date().toISOString(), bbox, lat, lon, ways };
 }
 
 export async function fetchOsmNetwork(bbox: Bbox, userAgent: string): Promise<OsmNetwork> {

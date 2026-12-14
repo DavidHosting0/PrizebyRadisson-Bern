@@ -1,9 +1,25 @@
 'use client';
 
 import clsx from 'clsx';
-import type { EventRadarEventDto, TransitStopStatus, VehicleMode } from '@housekeeping/shared';
-import { GLYPH_PATHS, KIND_COLORS, PLANE_PATH, TRANSIT_STATUS_COLORS, VEHICLE_MODE_COLORS, type Glyph } from './map-icons';
-import type { MapItemKind } from './monitor-map-items';
+import type {
+  EventRadarEventDto,
+  TrafficLevel,
+  TrafficSituationKind,
+  TransitStopStatus,
+  VehicleMode,
+} from '@housekeeping/shared';
+import {
+  GLYPH_PATHS,
+  KIND_COLORS,
+  PLANE_PATH,
+  TRAFFIC_KIND_COLORS,
+  TRAFFIC_KIND_GLYPH,
+  TRAFFIC_LEVEL_COLORS,
+  TRANSIT_STATUS_COLORS,
+  VEHICLE_MODE_COLORS,
+  type Glyph,
+} from './map-icons';
+import type { MapItem, MapItemKind } from './monitor-map-items';
 
 /** Shared look of the floating panels, light and dark. */
 export function panelStyle(dark: boolean) {
@@ -30,6 +46,8 @@ const KIND_GLYPH: Record<MapItemKind, Glyph | 'plane' | 'heli'> = {
   disruption: 'alert',
   vehicle: 'tram',
   station: 'stop',
+  roadSituation: 'alert',
+  trafficCounter: 'gauge',
 };
 
 /** Pictogram of a vehicle or a station by its kind of transport. */
@@ -39,28 +57,49 @@ const MODE_GLYPH: Record<VehicleMode, Glyph> = { train: 'train', tram: 'tram', b
  * Same pin as on the map, for lists and cards. Transit takes the colour of its status, vehicles and
  * stations of their kind of transport; a station is square like its sign.
  */
+/** What KindIcon needs to draw an item: its kind plus status, transport mode or traffic details. */
+export function itemIcon(item: MapItem) {
+  return {
+    kind: item.kind,
+    status: item.status,
+    mode: item.vehicle?.mode ?? item.station?.modes[0],
+    traffic: item.roadSituation?.kind,
+    level: item.trafficCounter?.level,
+  };
+}
+
 export function KindIcon({
   kind,
   status,
   mode,
+  traffic,
+  level,
   small,
   className,
 }: {
   kind: MapItemKind;
   status?: TransitStopStatus;
   mode?: VehicleMode;
+  /** Traffic message: the glyph and colour of its kind (accident, jam, roadworks …). */
+  traffic?: TrafficSituationKind;
+  /** Traffic counter: the colour of the measured flow. */
+  level?: TrafficLevel;
   /** 16 px instead of 24 px, for one-line rows. */
   small?: boolean;
   className?: string;
 }) {
   const byMode = (kind === 'vehicle' || kind === 'station') && mode;
-  const glyph = byMode ? MODE_GLYPH[mode] : KIND_GLYPH[kind];
+  const glyph = byMode ? MODE_GLYPH[mode] : kind === 'roadSituation' && traffic ? TRAFFIC_KIND_GLYPH[traffic] : KIND_GLYPH[kind];
   const color =
     kind === 'transit' && status
       ? TRANSIT_STATUS_COLORS[status]
       : (kind === 'vehicle' || kind === 'station') && mode
         ? VEHICLE_MODE_COLORS[mode]
-        : KIND_COLORS[kind];
+        : kind === 'roadSituation' && traffic
+          ? TRAFFIC_KIND_COLORS[traffic]
+          : kind === 'trafficCounter' && level
+            ? TRAFFIC_LEVEL_COLORS[level]
+            : KIND_COLORS[kind];
   return (
     <span
       aria-hidden="true"

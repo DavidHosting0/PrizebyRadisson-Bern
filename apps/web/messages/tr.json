@@ -2372,7 +2372,13 @@
       "transitDelays": "{count, plural, one {# gecikme} other {# gecikme}}",
       "transitCancelled": "{count, plural, one {# iptal} other {# iptal}}",
       "transitDisruptions": "{count, plural, one {Bern çevresinde # aksaklık} other {Bern çevresinde # aksaklık}}",
-      "transitNoData": "Sefer bilgisi yok"
+      "transitNoData": "Sefer bilgisi yok",
+      "traffic": "Yollar",
+      "trafficCount": "{count, plural, one {# aksaklık} other {# aksaklık}}",
+      "trafficNone": "Aksaklık yok",
+      "trafficNoData": "Trafik verisi yok",
+      "trafficSlow": "{count, plural, one {# sayaçta yavaş} other {# sayaçta yavaş}}",
+      "trafficRoadworks": "{count, plural, one {# yol çalışması} other {# yol çalışması}}"
     },
     "views": {
       "label": "Görünüm",
@@ -2398,7 +2404,8 @@
       "dangerOnly": "Yalnızca tehlikeler",
       "transit": "Toplu taşıma ve aksaklıklar",
       "vehicles": "Canlı araçlar",
-      "stops": "Duraklar"
+      "stops": "Duraklar",
+      "traffic": "Karayolu trafiği"
     },
     "feed": {
       "title": "Şimdi",
@@ -2409,7 +2416,8 @@
       "noPosition": "konum yok",
       "live": "canlı",
       "transit": "Toplu taşıma",
-      "since": "{time} itibarıyla"
+      "since": "{time} itibarıyla",
+      "traffic": "Yollar"
     },
     "kind": {
       "police": "Polis",
@@ -2420,7 +2428,9 @@
       "transit": "Toplu taşıma",
       "disruption": "Toplu taşıma aksaklığı",
       "vehicle": "Araç",
-      "station": "Durak"
+      "station": "Durak",
+      "roadSituation": "Trafik bildirimi",
+      "trafficCounter": "Trafik sayacı"
     },
     "dangerType": {
       "demo": "Gösteri",
@@ -2532,7 +2542,9 @@
         "departures": "Kalkışlar",
         "disruptions": "Aksaklıklar",
         "timetable": "Tarife",
-        "realtime": "Gerçek zaman"
+        "realtime": "Gerçek zaman",
+        "roadSituations": "Trafik bildirimleri",
+        "roadCounters": "Trafik sayaçları"
       },
       "items": "{count, plural, one {# kayıt} other {# kayıt}}",
       "never": "henüz veri yok",
@@ -2550,6 +2562,57 @@
       "scheduleOnly": "Saatler tarifeye göre, gecikmesiz.",
       "showVehicle": "Haritada göster",
       "moreLines": "+{count} daha"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "Kaza",
+        "congestion": "Trafik sıkışıklığı",
+        "roadworks": "Yol çalışması",
+        "closure": "Yol kapalı",
+        "obstruction": "Engel",
+        "weather": "Yol durumu",
+        "hazard": "Tehlike",
+        "other": "Trafik bildirimi"
+      },
+      "level": {
+        "free": "Akıcı",
+        "busy": "Yoğun",
+        "slow": "Yavaş",
+        "jam": "Sıkışık",
+        "none": "Trafik yok",
+        "unknown": "Ölçüm yok"
+      },
+      "direction": {
+        "positive": "Yön 1",
+        "negative": "Yön 2",
+        "unknown": "Yön bilinmiyor"
+      },
+      "directionLabel": "Gidiş yönü",
+      "towards": "{place} yönü",
+      "bothDirections": "Her iki yön",
+      "delay": "Gecikme",
+      "delayValue": "+{min} dk",
+      "length": "Uzunluk",
+      "starts": "Başlangıç",
+      "from": "{time} itibarıyla",
+      "upcoming": "planlı",
+      "updated": "Güncellendi",
+      "source": "Kaynak",
+      "sourceValue": "ASTRA",
+      "measured": "Ölçüm",
+      "station": "Sayım noktası",
+      "flow": "{count, number} araç/sa",
+      "lorries": "%{pct} kamyon",
+      "lanes": "{count, plural, one {# şerit} other {# şerit}}",
+      "car": "Otomobil",
+      "lorry": "Kamyon",
+      "speedHistory": "Son 30 dakikanın hızı",
+      "noKey": "Trafik bildirimleri ve sayaçları henüz ayarlanmadı.",
+      "noKeySituations": "Trafik bildirimleri henüz ayarlanmadı, yalnızca sayaçlar.",
+      "noKeyCounters": "Trafik sayaçları henüz ayarlanmadı, yalnızca bildirimler.",
+      "error": "Trafik verilerine şu anda kısmen ulaşılamıyor.",
+      "loadError": "Trafik verileri yüklenemedi.",
+      "preparing": "Sayım noktaları hazırlanıyor; ilk seferde birkaç dakika sürer."
     }
   }
 }

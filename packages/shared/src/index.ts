@@ -72,3 +72,4 @@ export * from './monitor-map-transit';
 export * from './morning-brief';
 export * from './monitor-map-vehicles';
 export * from './monitor-map-stations';
+export * from './monitor-map-traffic';

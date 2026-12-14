@@ -145,7 +145,7 @@ test('saving data keys never stores the pasted values', () => {
   const body = { values: { otdGtfsRt: 'abc-gtfs-key-123', openskyClientId: 'client-1', otdOjp: '' }, clear: ['otdTraffic'] };
   assert.equal(pickBody(body, event.keep), undefined);
   const text = activityTextFor(event, body);
-  assert.equal(text, 'hat Daten-Keys geändert (neu: GTFS-RT, OpenSky Client-ID; gelöscht: Verkehrsdaten ASTRA)');
+  assert.equal(text, 'hat Daten-Keys geändert (neu: GTFS-RT, OpenSky Client-ID; gelöscht: Verkehrsmeldungen ASTRA)');
   assert.ok(!text.includes('abc-gtfs-key-123') && !text.includes('client-1'));
   assert.equal(dataKeysText({}), 'hat die Daten-Keys gespeichert');
   assert.equal(dataKeysText({ values: { notAKey: 'x' }, clear: 'otdOjp' }), 'hat die Daten-Keys gespeichert');

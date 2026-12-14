@@ -14,6 +14,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { MonitorMapService } from './monitor-map.service';
 import { TransitService } from './transit/transit.service';
+import { TrafficService } from './traffic/traffic.service';
 import { VehiclesService } from './vehicles/vehicles.service';
 
 @Controller('monitor-map')
@@ -22,6 +23,7 @@ export class MonitorMapController {
     private readonly monitorMap: MonitorMapService,
     private readonly transit: TransitService,
     private readonly vehicles: VehiclesService,
+    private readonly traffic: TrafficService,
   ) {}
 
   @Get('snapshot')
@@ -42,6 +44,13 @@ export class MonitorMapController {
   @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
   vehiclePositions() {
     return this.vehicles.getVehicles();
+  }
+
+  /** Road traffic around Bern from ASTRA: traffic messages and counters. */
+  @Get('traffic')
+  @RequirePermissions(PermissionCode.MONITOR_MAP_READ)
+  roadTraffic() {
+    return this.traffic.getTraffic();
   }
 
   /** Stations and stops in the Bern area, from the timetable. */

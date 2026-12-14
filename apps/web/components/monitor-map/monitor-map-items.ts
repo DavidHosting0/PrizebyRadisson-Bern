@@ -7,14 +7,18 @@ import {
   type MonitorMapNewsMarker,
   type MonitorMapPoliceMarker,
   type MonitorMapStation,
+  type MonitorMapTraffic,
+  type MonitorMapTrafficCounter,
+  type MonitorMapTrafficSituation,
   type MonitorMapTransit,
   type MonitorMapVehicle,
+  type TrafficSeverity,
   type TransitDisruption,
   type TransitDisruptionsStatus,
   type TransitStop,
   type TransitStopStatus,
 } from '@housekeeping/shared';
-import { ICON } from './map-icons';
+import { ICON, trafficIconId } from './map-icons';
 
 /**
  * Everything the Monitor Map shows, in one shape: police reports, news, events, aircraft and
@@ -31,7 +35,9 @@ export type MapItemKind =
   | 'transit'
   | 'disruption'
   | 'vehicle'
-  | 'station';
+  | 'station'
+  | 'roadSituation'
+  | 'trafficCounter';
 
 export type MapItem = {
   id: string;
@@ -61,21 +67,26 @@ export type MapItem = {
   vehicle?: MonitorMapVehicle;
   /** Station or stop; its departures are loaded when the card opens (kind 'station'). */
   station?: MonitorMapStation;
+  /** Traffic message on a road: jam, accident, roadworks … (kind 'roadSituation'). */
+  roadSituation?: MonitorMapTrafficSituation;
+  /** Motorway counting station with speed and flow per direction (kind 'trafficCounter'). */
+  trafficCounter?: MonitorMapTrafficCounter;
 };
 
-export type LayerKey = 'police' | 'news' | 'events' | 'aviation' | 'transit' | 'stops' | 'vehicles';
+export type LayerKey = 'police' | 'news' | 'events' | 'aviation' | 'transit' | 'stops' | 'vehicles' | 'traffic';
 export type LayerState = Record<LayerKey, boolean>;
-export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'transit', 'stops', 'vehicles', 'aviation'];
+export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'traffic', 'transit', 'stops', 'vehicles', 'aviation'];
 
 export type ViewKey = 'all' | 'safety' | 'events' | 'transit';
 export const VIEW_KEYS: ViewKey[] = ['all', 'safety', 'events', 'transit'];
 export const VIEW_LAYERS: Record<ViewKey, LayerState> = {
   // Moving vehicles would crowd the overview: they belong to the ÖV view.
   // Stations show up only once zoomed in, so they stay on in the overview.
-  all: { police: true, news: true, events: true, aviation: true, transit: true, stops: true, vehicles: false },
-  safety: { police: true, news: true, events: false, aviation: true, transit: false, stops: false, vehicles: false },
-  events: { police: false, news: false, events: true, aviation: false, transit: false, stops: false, vehicles: false },
-  transit: { police: false, news: false, events: false, aviation: false, transit: true, stops: true, vehicles: true },
+  // Road traffic belongs to the overview: jams and closures matter for guests arriving by car.
+  all: { police: true, news: true, events: true, aviation: true, transit: true, stops: true, vehicles: false, traffic: true },
+  safety: { police: true, news: true, events: false, aviation: true, transit: false, stops: false, vehicles: false, traffic: false },
+  events: { police: false, news: false, events: true, aviation: false, transit: false, stops: false, vehicles: false, traffic: false },
+  transit: { police: false, news: false, events: false, aviation: false, transit: true, stops: true, vehicles: true, traffic: false },
 };
 
 export function viewOf(layers: LayerState): ViewKey | null {
@@ -281,6 +292,71 @@ export function disruptionItem(d: TransitDisruption): MapItem {
   };
 }
 
+export const ROAD_ID_PREFIX = 'road:';
+export const COUNTER_ID_PREFIX = 'counter:';
+
+const SEVERITY_RANK: Record<TrafficSeverity, MapItem['rank']> = { high: 3, medium: 2, low: 1 };
+
+/** "A1 Neufeld → Grauholz"; a message at one place names only that place. */
+export function roadSituationTitle(s: MonitorMapTrafficSituation): string {
+  const place = s.from && s.to && s.from !== s.to ? `${s.from} → ${s.to}` : (s.to ?? s.from ?? '');
+  const title = [s.road, place].filter(Boolean).join(' ');
+  if (title) return title;
+  const text = s.text?.trim() ?? '';
+  return text.length > 60 ? `${text.slice(0, 58).trimEnd()}…` : text || s.id;
+}
+
+/** Accidents and closures first, planned roadworks last. */
+function roadSituationRank(s: MonitorMapTrafficSituation): MapItem['rank'] {
+  if (s.upcoming) return 1;
+  if (s.kind === 'accident') return s.severity === 'high' ? 4 : 3;
+  if (s.kind === 'closure') return 3;
+  return SEVERITY_RANK[s.severity];
+}
+
+export function roadSituationItem(s: MonitorMapTrafficSituation): MapItem {
+  return {
+    id: `${ROAD_ID_PREFIX}${s.id}`,
+    kind: 'roadSituation',
+    title: roadSituationTitle(s),
+    summary: s.text,
+    time: s.startsAt ?? s.updatedAt,
+    endsAt: s.endsAt,
+    latitude: s.latitude,
+    longitude: s.longitude,
+    locationLabel: null,
+    url: null,
+    rank: roadSituationRank(s),
+    pulse: false,
+    dangerTypes: [],
+    roadSituation: s,
+  };
+}
+
+export function trafficCounterItem(c: MonitorMapTrafficCounter): MapItem {
+  return {
+    id: `${COUNTER_ID_PREFIX}${c.id}`,
+    kind: 'trafficCounter',
+    title: [c.road, c.name].filter(Boolean).join(' ') || c.id,
+    summary: null,
+    time: c.measuredAt,
+    endsAt: null,
+    latitude: c.latitude,
+    longitude: c.longitude,
+    locationLabel: null,
+    url: null,
+    rank: c.level === 'jam' ? 3 : c.level === 'slow' ? 2 : 1,
+    pulse: false,
+    dangerTypes: [],
+    trafficCounter: c,
+  };
+}
+
+/** Jams, accidents and closures happening now; roadworks and planned messages are counted apart. */
+export function isTrafficIncident(s: MonitorMapTrafficSituation): boolean {
+  return !s.upcoming && s.kind !== 'roadworks';
+}
+
 /** Nominatim labels are long ("Bundesplatz, Altstadt, Bern, …, Schweiz"): keep the first two parts. */
 function shortPlace(label: string | null): string | null {
   if (!label) return null;
@@ -321,6 +397,7 @@ export type MapData = {
   aviation: MonitorMapAircraft[];
   events: EventRadarEventDto[];
   transit: MonitorMapTransit | null;
+  traffic?: MonitorMapTraffic | null;
 };
 
 export type VisibleItems = {
@@ -329,6 +406,8 @@ export type VisibleItems = {
   aircraft: MapItem[];
   transitHub: MapItem | null;
   disruptions: MapItem[];
+  roadSituations: MapItem[];
+  trafficCounters: MapItem[];
 };
 
 export function visibleItems(
@@ -364,7 +443,11 @@ export function visibleItems(
   const aircraft = layers.aviation ? data.aviation.map(aircraftItem) : [];
   const transitHub = layers.transit && data.transit ? transitHubItem(data.transit, transitTitle) : null;
   const disruptions = layers.transit && data.transit ? data.transit.disruptions.map(disruptionItem) : [];
-  return { reports, events, aircraft, transitHub, disruptions };
+  // Traffic messages are current by nature: the time range does not apply to them.
+  const traffic = layers.traffic ? data.traffic : null;
+  const roadSituations = (traffic?.situations.items ?? []).map(roadSituationItem);
+  const trafficCounters = (traffic?.counters.items ?? []).map(trafficCounterItem);
+  return { reports, events, aircraft, transitHub, disruptions, roadSituations, trafficCounters };
 }
 
 /** Running events first, then by start; bigger first on the same start. */
@@ -385,6 +468,19 @@ export type MapSummary = {
     cancelled: number;
     disruptions: number;
     topDisruption: MapItem | null;
+  };
+  traffic: {
+    /** A key is stored for at least one of the two ASTRA sources. */
+    configured: boolean;
+    /** At least one of the two ASTRA sources answers. */
+    available: boolean;
+    incidents: number;
+    roadworks: number;
+    top: MapItem | null;
+    /** Counters measuring slow traffic or a jam right now. */
+    slow: number;
+    slowTop: MapItem | null;
+    alert: boolean;
   };
 };
 
@@ -413,6 +509,12 @@ export function summarize(data: MapData, now: number): MapSummary {
   const helicopters = data.aviation.filter((a) => a.kind === 'helicopter').length;
   const stops = data.transit?.stops ?? [];
   const disruptions = (data.transit?.disruptions ?? []).map(disruptionItem).sort((a, b) => b.rank - a.rank);
+  const situations = data.traffic?.situations.items ?? [];
+  const incidents = situations.filter(isTrafficIncident).map(roadSituationItem).sort((a, b) => b.rank - a.rank);
+  const slow = (data.traffic?.counters.items ?? [])
+    .filter((c) => c.level === 'slow' || c.level === 'jam')
+    .map(trafficCounterItem)
+    .sort((a, b) => b.rank - a.rank);
   return {
     safety: { count: safety.length, top: safety[0] ?? null, urgent: safety.some((i) => i.rank >= 3) },
     eventsToday: { count: today.length, top: today[0] ?? null },
@@ -424,6 +526,17 @@ export function summarize(data: MapData, now: number): MapSummary {
       cancelled: stops.reduce((n, s) => n + s.cancelledCount, 0),
       disruptions: disruptions.length,
       topDisruption: disruptions[0] ?? null,
+    },
+    traffic: {
+      configured:
+        !!data.traffic && (data.traffic.situations.status !== 'no-key' || data.traffic.counters.status !== 'no-key'),
+      available: !!data.traffic && (data.traffic.situations.status === 'ok' || data.traffic.counters.status === 'ok'),
+      incidents: incidents.length,
+      roadworks: situations.filter((s) => !s.upcoming && s.kind === 'roadworks').length,
+      top: incidents[0] ?? null,
+      slow: slow.length,
+      slowTop: slow[0] ?? null,
+      alert: incidents.some((i) => i.rank >= 3) || slow.some((c) => c.trafficCounter?.level === 'jam'),
     },
   };
 }
@@ -450,6 +563,8 @@ const ICON_BY_KIND: Record<MapItemKind, string> = {
   disruption: ICON.disruption,
   vehicle: ICON.transitOk,
   station: ICON.transitOk,
+  roadSituation: trafficIconId('other'),
+  trafficCounter: trafficIconId('other'),
 };
 
 const TRANSIT_ICON: Record<TransitStopStatus, string> = {

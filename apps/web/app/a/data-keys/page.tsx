@@ -66,9 +66,15 @@ const PROVIDERS: ProviderDef[] = [
       },
       {
         id: 'otdTraffic',
-        label: 'Verkehrsdaten ASTRA',
-        what: 'Verkehrszähler und Verkehrsmeldungen der Autobahnen',
-        usage: 'wird ab Phase 4 genutzt',
+        label: 'Verkehrsmeldungen ASTRA',
+        what: 'Staus, Unfälle, Sperrungen und Baustellen auf Autobahnen und Hauptstrassen (API «Road traffic – traffic situations»)',
+        usage: 'wird sofort genutzt',
+      },
+      {
+        id: 'otdTrafficCounters',
+        label: 'Verkehrszähler ASTRA',
+        what: 'Tempo und Fahrzeuge pro Minute an den Zählstellen der Autobahnen (API «Road traffic counters»)',
+        usage: 'wird sofort genutzt',
       },
       {
         id: 'otdOjp',
@@ -80,6 +86,8 @@ const PROVIDERS: ProviderDef[] = [
     tests: [
       { target: 'otdSiriSx', label: 'SIRI-SX prüfen', needs: ['otdSiriSx'] },
       { target: 'otdGtfsRt', label: 'GTFS-RT prüfen', needs: ['otdGtfsRt'] },
+      { target: 'otdTraffic', label: 'Verkehrsmeldungen prüfen', needs: ['otdTraffic'] },
+      { target: 'otdTrafficCounters', label: 'Verkehrszähler prüfen', needs: ['otdTrafficCounters'] },
     ],
   },
   {

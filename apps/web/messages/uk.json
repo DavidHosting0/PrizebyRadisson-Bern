@@ -2372,7 +2372,13 @@
       "transitDelays": "{count, plural, one {# затримка} few {# затримки} many {# затримок} other {# затримки}}",
       "transitCancelled": "{count, plural, one {# скасований} few {# скасовані} many {# скасованих} other {# скасовані}}",
       "transitDisruptions": "{count, plural, one {# збій біля Берна} few {# збої біля Берна} many {# збоїв біля Берна} other {# збою біля Берна}}",
-      "transitNoData": "Немає даних розкладу"
+      "transitNoData": "Немає даних розкладу",
+      "traffic": "Дороги",
+      "trafficCount": "{count, plural, one {# перешкода} few {# перешкоди} many {# перешкод} other {# перешкоди}}",
+      "trafficNone": "Без перешкод",
+      "trafficNoData": "Немає даних про рух",
+      "trafficSlow": "{count, plural, one {Повільно на # лічильнику} few {Повільно на # лічильниках} many {Повільно на # лічильниках} other {Повільно на # лічильника}}",
+      "trafficRoadworks": "{count, plural, one {# ремонт дороги} few {# ремонти дороги} many {# ремонтів дороги} other {# ремонту дороги}}"
     },
     "views": {
       "label": "Вигляд",
@@ -2398,7 +2404,8 @@
       "dangerOnly": "Лише небезпеки",
       "transit": "Транспорт і збої",
       "vehicles": "Транспорт наживо",
-      "stops": "Зупинки"
+      "stops": "Зупинки",
+      "traffic": "Дорожній рух"
     },
     "feed": {
       "title": "Зараз",
@@ -2409,7 +2416,8 @@
       "noPosition": "без місця",
       "live": "наживо",
       "transit": "Громадський транспорт",
-      "since": "з {time}"
+      "since": "з {time}",
+      "traffic": "Дороги"
     },
     "kind": {
       "police": "Поліція",
@@ -2420,7 +2428,9 @@
       "transit": "Громадський транспорт",
       "disruption": "Збій транспорту",
       "vehicle": "Транспорт",
-      "station": "Зупинка"
+      "station": "Зупинка",
+      "roadSituation": "Дорожнє повідомлення",
+      "trafficCounter": "Лічильник руху"
     },
     "dangerType": {
       "demo": "Демонстрація",
@@ -2532,7 +2542,9 @@
         "departures": "Відправлення",
         "disruptions": "Збої",
         "timetable": "Розклад",
-        "realtime": "Реальний час"
+        "realtime": "Реальний час",
+        "roadSituations": "Дорожні повідомлення",
+        "roadCounters": "Лічильники руху"
       },
       "items": "{count, plural, one {# запис} few {# записи} many {# записів} other {# запису}}",
       "never": "ще немає даних",
@@ -2550,6 +2562,57 @@
       "scheduleOnly": "Час за розкладом, без затримок.",
       "showVehicle": "Показати на карті",
       "moreLines": "+{count} ще"
+    },
+    "traffic": {
+      "kind": {
+        "accident": "ДТП",
+        "congestion": "Затор",
+        "roadworks": "Дорожні роботи",
+        "closure": "Перекриття",
+        "obstruction": "Перешкода",
+        "weather": "Стан дороги",
+        "hazard": "Небезпека",
+        "other": "Дорожнє повідомлення"
+      },
+      "level": {
+        "free": "Вільно",
+        "busy": "Щільно",
+        "slow": "Повільно",
+        "jam": "Затор",
+        "none": "Немає руху",
+        "unknown": "Немає вимірювань"
+      },
+      "direction": {
+        "positive": "Напрямок 1",
+        "negative": "Напрямок 2",
+        "unknown": "Напрямок невідомий"
+      },
+      "directionLabel": "Напрямок руху",
+      "towards": "У напрямку {place}",
+      "bothDirections": "Обидва напрямки",
+      "delay": "Втрата часу",
+      "delayValue": "+{min} хв",
+      "length": "Довжина",
+      "starts": "Початок",
+      "from": "з {time}",
+      "upcoming": "заплановано",
+      "updated": "Оновлено",
+      "source": "Джерело",
+      "sourceValue": "ASTRA",
+      "measured": "Виміряно",
+      "station": "Пункт обліку",
+      "flow": "{count, number} авто/год",
+      "lorries": "{pct} % вантажівок",
+      "lanes": "{count, plural, one {# смуга} few {# смуги} many {# смуг} other {# смуги}}",
+      "car": "Легкові",
+      "lorry": "Вантажні",
+      "speedHistory": "Швидкість за останні 30 хвилин",
+      "noKey": "Дорожні повідомлення та лічильники ще не налаштовані.",
+      "noKeySituations": "Дорожні повідомлення ще не налаштовані, лише лічильники.",
+      "noKeyCounters": "Лічильники руху ще не налаштовані, лише повідомлення.",
+      "error": "Дані про рух зараз частково недоступні.",
+      "loadError": "Не вдалося завантажити дані про рух.",
+      "preparing": "Пункти обліку готуються; першого разу це триває кілька хвилин."
     }
   }
 }

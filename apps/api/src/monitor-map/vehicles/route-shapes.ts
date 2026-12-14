@@ -20,7 +20,7 @@ export function distanceM(lat1: number, lon1: number, lat2: number, lon2: number
 export const MODE_NETWORK: Partial<Record<VehicleMode, NetworkKind>> = { bus: 'road', tram: 'tram', train: 'rail' };
 
 /** How far a stop may lie from its street or track. */
-const SNAP_RADIUS: Record<NetworkKind, number> = { road: 60, tram: 60, rail: 220 };
+const SNAP_RADIUS: Record<NetworkKind, number> = { road: 60, tram: 60, rail: 220, motorway: 120 };
 /** Smallest cost factor of any way (keeps the A* estimate below the real cost). */
 const MIN_COST = 0.9;
 /** A route longer than this compared with the straight line is a wrong turn: keep the straight line. */
