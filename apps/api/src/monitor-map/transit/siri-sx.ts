@@ -21,6 +21,8 @@ export type ParsedSituation = {
   stopRefs: string[];
 };
 
+// All Swiss disruptions in four languages come in one answer: allow more than the default
+// 1000 escaped characters (&quot;, &lt;, …), see XML_ENTITY_OPTIONS in traffic/datex.ts.
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
@@ -29,6 +31,7 @@ const parser = new XMLParser({
   parseAttributeValue: false,
   trimValues: true,
   textNodeName: '#text',
+  processEntities: { enabled: true, maxTotalExpansions: 1_000_000 },
 });
 
 type Node = unknown;
