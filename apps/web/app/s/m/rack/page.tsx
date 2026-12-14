@@ -7,18 +7,26 @@ import { useTranslations } from 'next-intl';
 import { compareRoomNumbers, floorFromRoomNumber } from '@housekeeping/shared';
 import { useAuth } from '@/lib/auth-context';
 import { hasPermission } from '@/lib/permission-routes';
-import { roomsListQueryOptions, type RoomListRow } from '@/lib/rooms-query';
+import { roomsListQueryOptions } from '@/lib/rooms-query';
 import { useRoomStatusLabel } from '@/lib/room-status-label';
 import { floorPlanStatusClasses } from '@/components/rooms/roomTileStyles';
-import { RackRoomSheet, type RackReportKind } from '@/components/supervisor/RackRoomSheet';
+import { RackRoomSheet, rackStatus, type RackReportKind } from '@/components/supervisor/RackRoomSheet';
+import {
+  RACK_OCCUPANCY_KINDS,
+  RackOccupancyTag,
+  rackOccupancyKind,
+  useRackOccupancyLabel,
+  type RackOccupancyKind,
+  type RackRoom,
+} from '@/components/supervisor/RackOccupancyTag';
 import { DamageReportModal } from '@/components/housekeeper/DamageReportModal';
 import { LostFoundReportModal } from '@/components/housekeeper/LostFoundReportModal';
 
-const LEGEND_STATUSES = ['DIRTY', 'IN_PROGRESS', 'CLEAN', 'INSPECTED', 'OUT_OF_ORDER'] as const;
+// The rack has no "in progress": a room being cleaned still counts as dirty (see rackStatus).
+const LEGEND_STATUSES = ['DIRTY', 'CLEAN', 'INSPECTED', 'OUT_OF_ORDER'] as const;
 
 const LEGEND_DOT: Record<string, string> = {
   DIRTY: 'bg-red-600',
-  IN_PROGRESS: 'bg-amber-400',
   CLEAN: 'bg-orange-500',
   INSPECTED: 'bg-emerald-600',
   OUT_OF_ORDER: 'bg-violet-600',
@@ -26,15 +34,15 @@ const LEGEND_DOT: Record<string, string> = {
 
 const TILE_FALLBACK = 'border-2 border-slate-500 bg-slate-600 text-white';
 
-type FloorGroup = { floor: number | null; rooms: RoomListRow[]; dirty: number };
+type FloorGroup = { floor: number | null; rooms: RackRoom[]; dirty: number; departures: number };
 
-function roomFloor(r: RoomListRow): number | null {
+function roomFloor(r: RackRoom): number | null {
   return r.floor ?? floorFromRoomNumber(r.roomNumber);
 }
 
 /** Group rooms by floor (lowest first, rooms without a floor last), rooms ascending by number. */
-function groupByFloor(rooms: RoomListRow[]): FloorGroup[] {
-  const byFloor = new Map<number | null, RoomListRow[]>();
+function groupByFloor(rooms: RackRoom[]): FloorGroup[] {
+  const byFloor = new Map<number | null, RackRoom[]>();
   for (const r of rooms) {
     const f = roomFloor(r);
     const list = byFloor.get(f);
@@ -50,7 +58,15 @@ function groupByFloor(rooms: RoomListRow[]): FloorGroup[] {
     })
     .map(([floor, list]) => {
       const sorted = [...list].sort((x, y) => compareRoomNumbers(x.roomNumber, y.roomNumber));
-      return { floor, rooms: sorted, dirty: sorted.filter((r) => r.derivedStatus === 'DIRTY').length };
+      return {
+        floor,
+        rooms: sorted,
+        dirty: sorted.filter((r) => rackStatus(r.derivedStatus) === 'DIRTY').length,
+        departures: sorted.filter((r) => {
+          const kind = rackOccupancyKind(r.occupancy);
+          return kind === 'departure' || kind === 'departed';
+        }).length,
+      };
     });
 }
 
@@ -62,21 +78,35 @@ export default function SupervisorMobileRackPage() {
   const tHk = useTranslations('housekeeper');
   const tCommon = useTranslations('common');
   const statusLabel = useRoomStatusLabel();
+  const occupancyLabel = useRackOccupancyLabel();
   const canRead = hasPermission(user, 'ROOMS_READ');
 
   const { data, isLoading, isError } = useQuery({
-    ...roomsListQueryOptions<RoomListRow>(),
+    ...roomsListQueryOptions<RackRoom>(),
     enabled: canRead,
   });
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [report, setReport] = useState<{ kind: RackReportKind; room: RoomListRow } | null>(null);
+  const [report, setReport] = useState<{ kind: RackReportKind; room: RackRoom } | null>(null);
 
   const rooms = useMemo(() => data ?? [], [data]);
   const floors = useMemo(() => groupByFloor(rooms), [rooms]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const r of rooms) c[r.derivedStatus] = (c[r.derivedStatus] ?? 0) + 1;
+    for (const r of rooms) {
+      const st = rackStatus(r.derivedStatus);
+      c[st] = (c[st] ?? 0) + 1;
+    }
+    return c;
+  }, [rooms]);
+  // `occupancy` is only sent to users with RESERVATIONS_READ; without it the rack shows status only.
+  const showOccupancy = useMemo(() => rooms.some((r) => r.occupancy !== undefined), [rooms]);
+  const occupancyCounts = useMemo(() => {
+    const c: Partial<Record<RackOccupancyKind, number>> = {};
+    for (const r of rooms) {
+      const kind = rackOccupancyKind(r.occupancy);
+      if (kind) c[kind] = (c[kind] ?? 0) + 1;
+    }
     return c;
   }, [rooms]);
   // Read from the live list so a status change by someone else shows in the open sheet too.
@@ -108,6 +138,22 @@ export default function SupervisorMobileRackPage() {
               </li>
             ))}
           </ul>
+          {showOccupancy && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-sidebar-muted">{tRack('today')}</span>
+              <ul role="list" className="contents">
+                {RACK_OCCUPANCY_KINDS.map((kind) => (
+                  <li
+                    key={kind}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-white/[0.04] py-[3px] pl-1 pr-2.5 text-xs text-slate-300"
+                  >
+                    <RackOccupancyTag kind={kind} className="rounded-full px-1.5" />
+                    <span className="font-semibold tabular-nums text-white">{occupancyCounts[kind] ?? 0}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {isLoading && <p className="mt-4 text-sm text-sidebar-muted">{tCommon('loading')}</p>}
           {isError && <p className="mt-4 text-sm text-red-300">{tRack('loadFailed')}</p>}
@@ -121,25 +167,34 @@ export default function SupervisorMobileRackPage() {
                 <h2 className="text-[15px] font-semibold text-white">{floorTitle(group.floor)}</h2>
                 <span className="text-xs text-sidebar-muted">
                   {tRack('floorSummary', { count: group.rooms.length, dirty: group.dirty })}
+                  {group.departures > 0 && ` · ${tRack('floorDepartures', { count: group.departures })}`}
                 </span>
               </div>
               <ul className="grid grid-cols-5 gap-2">
-                {group.rooms.map((r) => (
-                  <li key={r.id} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedId(r.id)}
-                      aria-label={`${tHk('room', { number: r.roomNumber })}, ${statusLabel(r.derivedStatus)}`}
-                      className={clsx(
-                        'h-12 w-full rounded-lg text-base font-bold tabular-nums leading-none transition-shadow tap-scale focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
-                        floorPlanStatusClasses[r.derivedStatus] ?? TILE_FALLBACK,
-                        selectedId === r.id && 'outline outline-2 outline-offset-2 outline-white',
-                      )}
-                    >
-                      {r.roomNumber}
-                    </button>
-                  </li>
-                ))}
+                {group.rooms.map((r) => {
+                  const status = rackStatus(r.derivedStatus);
+                  const kind = rackOccupancyKind(r.occupancy);
+                  return (
+                    <li key={r.id} className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(r.id)}
+                        aria-label={[tHk('room', { number: r.roomNumber }), statusLabel(status), kind && occupancyLabel(kind)]
+                          .filter(Boolean)
+                          .join(', ')}
+                        className={clsx(
+                          'flex w-full flex-col items-center justify-center gap-1 rounded-lg px-0 text-base font-bold tabular-nums leading-none transition-shadow tap-scale focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+                          showOccupancy ? 'h-14' : 'h-12',
+                          floorPlanStatusClasses[status] ?? TILE_FALLBACK,
+                          selectedId === r.id && 'outline outline-2 outline-offset-2 outline-white',
+                        )}
+                      >
+                        {r.roomNumber}
+                        {kind && <RackOccupancyTag kind={kind} />}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}

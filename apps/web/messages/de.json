@@ -1216,7 +1216,13 @@
       "loadFailed": "Zimmer konnten nicht geladen werden.",
       "legendLabel": "Statusübersicht",
       "oooLocked": "Zimmer ist außer Betrieb. Der Status lässt sich hier nicht ändern.",
-      "noActions": "Für dieses Zimmer sind keine Aktionen freigegeben."
+      "noActions": "Für dieses Zimmer sind keine Aktionen freigegeben.",
+      "floorDepartures": "{count, plural, one {# Abreise} other {# Abreisen}}",
+      "today": "Heute:",
+      "markDeparture": "Abreise",
+      "markDeparted": "Abgereist",
+      "markRestant": "Restant",
+      "nightsInHouse": "{count, plural, one {# Nacht} other {# Nächte}} im Haus"
     },
     "autoAssign": "Zimmerzuweisung",
     "boardTitle": "Zuweisungsboard",

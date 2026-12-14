@@ -1179,7 +1179,13 @@
       "loadFailed": "No se pudieron cargar las habitaciones.",
       "legendLabel": "Resumen de estados",
       "oooLocked": "La habitación está fuera de servicio. Su estado no se puede cambiar aquí.",
-      "noActions": "No hay acciones disponibles para esta habitación."
+      "noActions": "No hay acciones disponibles para esta habitación.",
+      "floorDepartures": "{count, plural, one {# salida} other {# salidas}}",
+      "today": "Hoy:",
+      "markDeparture": "Salida",
+      "markDeparted": "Salió",
+      "markRestant": "Sigue",
+      "nightsInHouse": "{count, plural, one {# noche} other {# noches}} en el hotel"
     },
     "autoAssign": "Asignación de habitaciones",
     "boardTitle": "Panel de asignación",

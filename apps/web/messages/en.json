@@ -1216,7 +1216,13 @@
       "loadFailed": "Couldn't load rooms.",
       "legendLabel": "Status overview",
       "oooLocked": "This room is out of order. Its status can't be changed here.",
-      "noActions": "No actions are available for this room."
+      "noActions": "No actions are available for this room.",
+      "floorDepartures": "{count, plural, one {# departure} other {# departures}}",
+      "today": "Today:",
+      "markDeparture": "Due out",
+      "markDeparted": "Departed",
+      "markRestant": "Stayover",
+      "nightsInHouse": "{count, plural, one {# night} other {# nights}} in house"
     },
     "autoAssign": "Room assignment",
     "boardTitle": "Assignment board",

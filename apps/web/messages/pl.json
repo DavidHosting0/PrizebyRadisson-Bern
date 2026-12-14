@@ -1179,7 +1179,13 @@
       "loadFailed": "Nie udało się wczytać pokoi.",
       "legendLabel": "Przegląd statusów",
       "oooLocked": "Pokój jest wyłączony z użytku. Nie można tu zmienić jego statusu.",
-      "noActions": "Brak dostępnych działań dla tego pokoju."
+      "noActions": "Brak dostępnych działań dla tego pokoju.",
+      "floorDepartures": "{count, plural, one {# wyjazd} few {# wyjazdy} many {# wyjazdów} other {# wyjazdów}}",
+      "today": "Dziś:",
+      "markDeparture": "Wyjazd",
+      "markDeparted": "Wyjechał",
+      "markRestant": "Zostaje",
+      "nightsInHouse": "{count, plural, one {# noc} few {# noce} many {# nocy} other {# nocy}} w hotelu"
     },
     "autoAssign": "Przypisanie pokoi",
     "boardTitle": "Tablica przypisań",
