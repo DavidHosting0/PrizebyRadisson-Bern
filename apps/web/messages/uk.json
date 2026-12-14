@@ -1179,7 +1179,13 @@
       "loadFailed": "Не вдалося завантажити номери.",
       "legendLabel": "Огляд статусів",
       "oooLocked": "Номер не працює. Тут не можна змінити його статус.",
-      "noActions": "Для цього номера немає доступних дій."
+      "noActions": "Для цього номера немає доступних дій.",
+      "floorDepartures": "{count, plural, one {# виїзд} few {# виїзди} many {# виїздів} other {# виїздів}}",
+      "today": "Сьогодні:",
+      "markDeparture": "Виїзд",
+      "markDeparted": "Виїхав",
+      "markRestant": "Живе",
+      "nightsInHouse": "{count, plural, one {# ніч} few {# ночі} many {# ночей} other {# ночі}} у готелі"
     },
     "autoAssign": "Призначення номерів",
     "boardTitle": "Дошка призначень",

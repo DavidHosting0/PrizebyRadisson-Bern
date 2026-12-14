@@ -1179,7 +1179,13 @@
       "loadFailed": "Odalar yüklenemedi.",
       "legendLabel": "Durum özeti",
       "oooLocked": "Oda arızalı. Durumu burada değiştirilemez.",
-      "noActions": "Bu oda için kullanılabilir işlem yok."
+      "noActions": "Bu oda için kullanılabilir işlem yok.",
+      "floorDepartures": "{count} ayrılış",
+      "today": "Bugün:",
+      "markDeparture": "Ayrılış",
+      "markDeparted": "Ayrıldı",
+      "markRestant": "Kalıyor",
+      "nightsInHouse": "{count} gecedir otelde"
     },
     "autoAssign": "Oda atama",
     "boardTitle": "Atama panosu",

@@ -1179,7 +1179,13 @@
       "loadFailed": "Não foi possível carregar os quartos.",
       "legendLabel": "Resumo de estados",
       "oooLocked": "O quarto está fora de serviço. O estado não pode ser alterado aqui.",
-      "noActions": "Não há ações disponíveis para este quarto."
+      "noActions": "Não há ações disponíveis para este quarto.",
+      "floorDepartures": "{count, plural, one {# saída} other {# saídas}}",
+      "today": "Hoje:",
+      "markDeparture": "Saída",
+      "markDeparted": "Saiu",
+      "markRestant": "Fica",
+      "nightsInHouse": "{count, plural, one {# noite} other {# noites}} no hotel"
     },
     "autoAssign": "Atribuição de quartos",
     "boardTitle": "Quadro de atribuições",

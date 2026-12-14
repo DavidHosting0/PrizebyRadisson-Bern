@@ -12,8 +12,14 @@ import { useRoomStatusLabel } from '@/lib/room-status-label';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useToast } from '@/components/toast/ToastProvider';
+import { RackOccupancyTag, rackOccupancyKind, type RackRoom } from '@/components/supervisor/RackOccupancyTag';
 
 export type RackReportKind = 'damage' | 'lost';
+
+/** The rack shows no "in progress": a room whose cleaning has started is still dirty. */
+export function rackStatus(derivedStatus: string): string {
+  return derivedStatus === 'IN_PROGRESS' ? 'DIRTY' : derivedStatus;
+}
 
 type SettableStatus = 'DIRTY' | 'CLEAN' | 'INSPECTED';
 
@@ -45,16 +51,17 @@ export function RackRoomSheet({
   onClose,
   onReport,
 }: {
-  room: RoomListRow | null;
+  room: RackRoom | null;
   floor: number | null;
   onClose: () => void;
-  onReport: (kind: RackReportKind, room: RoomListRow) => void;
+  onReport: (kind: RackReportKind, room: RackRoom) => void;
 }) {
   const { user } = useAuth();
   const tHk = useTranslations('housekeeper');
   const tReception = useTranslations('reception');
   const tRack = useTranslations('supervisor.rack');
   const tCommon = useTranslations('common');
+  const tOcc = useTranslations('occupancy');
   const statusLabel = useRoomStatusLabel();
   const toast = useToast();
   const qc = useQueryClient();
@@ -71,7 +78,7 @@ export function RackRoomSheet({
         body: JSON.stringify({ status }),
       }),
     onSuccess: (next) => {
-      qc.setQueryData<RoomListRow[]>(ROOMS_LIST_QUERY_KEY, (prev) =>
+      qc.setQueryData<RackRoom[]>(ROOMS_LIST_QUERY_KEY, (prev) =>
         prev?.map((r) => (r.id === next.id ? { ...r, derivedStatus: next.derivedStatus } : r)),
       );
       void qc.invalidateQueries({ queryKey: ['rooms'] });
@@ -93,7 +100,17 @@ export function RackRoomSheet({
 
   if (!room) return null;
 
-  const outOfOrder = room.derivedStatus === 'OUT_OF_ORDER';
+  const status = rackStatus(room.derivedStatus);
+  const outOfOrder = status === 'OUT_OF_ORDER';
+  const occupancyKind = rackOccupancyKind(room.occupancy);
+  const occupancyText =
+    occupancyKind === 'departure'
+      ? tOcc('guestStillInRoom')
+      : occupancyKind === 'departed'
+        ? tOcc('checkedOut')
+        : occupancyKind === 'restant' && room.occupancy
+          ? tRack('nightsInHouse', { count: room.occupancy.nightsInHouse })
+          : null;
   const hasAnyAction = canSetStatus || canReportDamage || canReportLost;
   const actionRow =
     'flex min-h-[52px] w-full items-center gap-3 rounded-card border border-sidebar-border/70 bg-white/[0.04] px-4 text-left text-[15px] font-medium text-white transition-colors hover:bg-white/[0.08] tap-scale';
@@ -125,8 +142,14 @@ export function RackRoomSheet({
               )}
             </h2>
             <div className="mt-1.5">
-              <StatusBadge status={room.derivedStatus} variant="dark" />
+              <StatusBadge status={status} variant="dark" />
             </div>
+            {occupancyKind && (
+              <p className="mt-2 flex items-center gap-1.5 text-[13px] text-slate-300">
+                <RackOccupancyTag kind={occupancyKind} />
+                {occupancyText}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -150,7 +173,7 @@ export function RackRoomSheet({
             </p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {STATUS_OPTIONS.map((opt) => {
-                const active = room.derivedStatus === opt.value;
+                const active = status === opt.value;
                 return (
                   <button
                     key={opt.value}
