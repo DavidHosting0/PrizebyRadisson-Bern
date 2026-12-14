@@ -80,10 +80,10 @@ export const LAYER_KEYS: LayerKey[] = ['police', 'news', 'events', 'traffic', 't
 export type ViewKey = 'all' | 'safety' | 'events' | 'transit';
 export const VIEW_KEYS: ViewKey[] = ['all', 'safety', 'events', 'transit'];
 export const VIEW_LAYERS: Record<ViewKey, LayerState> = {
-  // Moving vehicles would crowd the overview: they belong to the ÖV view.
+  // Buses, trams and trains are part of the overview too; they appear from zoom 11.5.
   // Stations show up only once zoomed in, so they stay on in the overview.
   // Road traffic belongs to the overview: jams and closures matter for guests arriving by car.
-  all: { police: true, news: true, events: true, aviation: true, transit: true, stops: true, vehicles: false, traffic: true },
+  all: { police: true, news: true, events: true, aviation: true, transit: true, stops: true, vehicles: true, traffic: true },
   safety: { police: true, news: true, events: false, aviation: true, transit: false, stops: false, vehicles: false, traffic: false },
   events: { police: false, news: false, events: true, aviation: false, transit: false, stops: false, vehicles: false, traffic: false },
   transit: { police: false, news: false, events: false, aviation: false, transit: true, stops: true, vehicles: true, traffic: false },
