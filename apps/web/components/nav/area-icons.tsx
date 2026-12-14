@@ -43,13 +43,31 @@ export function AreaIconRooms({ className }: IconProps) {
   );
 }
 
-export function AreaIconInbox({ className }: IconProps) {
+export function AreaIconChat({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path
         fillRule="evenodd"
-        d="M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm0 2v7h3.6a1 1 0 01.9.6 2.7 2.7 0 005 0 1 1 0 01.9-.6H19V6H5z"
+        d="M4 3.5h16a2 2 0 012 2V16a2 2 0 01-2 2h-7.6l-4.8 3.4A1 1 0 016 20.6V18H4a2 2 0 01-2-2V5.5a2 2 0 012-2zm4 6.95a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm4 0a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6zm4 0a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6z"
       />
+    </svg>
+  );
+}
+
+export function AreaIconMail({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M2.3 6.4A2 2 0 014 5h16a2 2 0 011.7 1.4L12 12.5 2.3 6.4z" />
+      <path d="M2 8.8l9.5 5.9a1 1 0 001 0L22 8.8V17a2 2 0 01-2 2H4a2 2 0 01-2-2V8.8z" />
+    </svg>
+  );
+}
+
+export function AreaIconGuides({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M2.5 5.5a1 1 0 011-1c3 0 5.4.7 7.3 2v13.4a.8.8 0 01-1.2.7C8 19.8 6 19.4 3.5 19.4a1 1 0 01-1-1V5.5z" />
+      <path d="M13.2 6.5c1.9-1.3 4.3-2 7.3-2a1 1 0 011 1v12.9a1 1 0 01-1 1c-2.5 0-4.5.4-6.1 1.2a.8.8 0 01-1.2-.7V6.5z" />
     </svg>
   );
 }
@@ -108,13 +126,15 @@ export function AreaIconTicket({ className }: IconProps) {
 
 export const RECEPTION_AREA_ICONS: Record<ReceptionAreaId, ComponentType<IconProps>> = {
   start: AreaIconStart,
+  chat: AreaIconChat,
   guests: AreaIconGuests,
   arrivalCheck: AreaIconArrivalCheck,
   bernticket: AreaIconTicket,
   service: AreaIconService,
   rooms: AreaIconRooms,
-  inbox: AreaIconInbox,
+  puzzle: AreaIconMail,
   shift: AreaIconShift,
+  guides: AreaIconGuides,
   reviews: AreaIconReviews,
   backup: AreaIconBackup,
 };
@@ -157,6 +177,7 @@ export function AreaIconSetup({ className }: IconProps) {
 
 export const SUPERVISOR_AREA_ICONS: Record<SupervisorAreaId, ComponentType<IconProps>> = {
   start: AreaIconStart,
+  chat: AreaIconChat,
   board: AreaIconBoard,
   cleaning: AreaIconCleaning,
   rooms: AreaIconRooms,
