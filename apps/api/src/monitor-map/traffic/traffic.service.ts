@@ -34,8 +34,12 @@ import { fetchSituations, parseSituations, type ParsedTrafficSituation } from '.
 const MINUTE = 60_000;
 /** Messages change a few times an hour; the whole of Switzerland comes in one answer. */
 const SITUATIONS_TTL_MS = 5 * MINUTE;
-/** Counters publish every minute, 20 s after the full minute. */
-const COUNTERS_TTL_MS = MINUTE;
+/**
+ * Counters publish every minute, 20 s after the full minute. Every second minute is enough for
+ * the map and halves the use of the ASTRA quota (260 000 calls, about one a minute over the
+ * six months of access) on a screen that never closes the map.
+ */
+const COUNTERS_TTL_MS = 2 * MINUTE;
 const RETRY_MS = 2 * MINUTE;
 /** Without a key, look again soon so a key pasted on /a/data-keys shows up quickly. */
 const NO_KEY_TTL_MS = 30_000;

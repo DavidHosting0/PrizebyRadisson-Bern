@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DATA_KEY_IDS } from '@housekeeping/shared';
 import {
   DataKeyInputError,
   dataKeysMeta,
@@ -69,7 +70,7 @@ test('parseStoredDataKeys drops broken entries and dataKeysMeta never contains v
   assert.deepEqual(Object.keys(stored), ['otdGtfsRt']);
 
   const meta = dataKeysMeta(stored);
-  assert.equal(meta.keys.length, 6);
+  assert.equal(meta.keys.length, DATA_KEY_IDS.length, 'one entry per known key');
   const gtfs = meta.keys.find((k) => k.id === 'otdGtfsRt');
   assert.deepEqual(gtfs, {
     id: 'otdGtfsRt',

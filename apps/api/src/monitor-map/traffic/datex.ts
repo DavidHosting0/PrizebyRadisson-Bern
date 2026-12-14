@@ -9,6 +9,14 @@ import { OUTBOUND_USER_AGENT } from '../../data-keys/opensky-auth.service';
 
 export const DATEX_NS = 'http://datex2.eu/schema/2/2_0';
 
+/**
+ * One answer holds all of Switzerland, and its texts carry far more than 1000 escaped characters
+ * (&quot;, &lt;, …). fast-xml-parser counts every one of them and gives up at 1000 by default
+ * ("Entity expansion limit exceeded"). That cap is there against entity bombs declared in a
+ * DOCTYPE; those stay bounded by the library's limits on entity count and expanded length.
+ */
+const XML_ENTITY_OPTIONS = { enabled: true, maxTotalExpansions: 1_000_000 };
+
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
@@ -17,6 +25,7 @@ const parser = new XMLParser({
   parseAttributeValue: false,
   trimValues: true,
   textNodeName: '#text',
+  processEntities: XML_ENTITY_OPTIONS,
 });
 
 export type XNode = unknown;

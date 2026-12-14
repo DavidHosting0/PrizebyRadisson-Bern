@@ -82,13 +82,13 @@ function Sparkline({
   const top = Math.max(120, ...points.map((p) => p[1]));
   const x = (sec: number) => ((sec - start) / HISTORY_SECONDS) * width;
   const y = (kmh: number) => height - 2 - (kmh / top) * (height - 4);
-  // A new line after a gap of more than three minutes.
+  // Counters come every two to three minutes; a new line only after a gap of more than five.
   const runs: string[] = [];
   let run: string[] = [];
   let last = -Infinity;
   for (const [sec, kmh] of points) {
     if (sec < start) continue;
-    if (sec - last > 180 && run.length > 0) {
+    if (sec - last > 300 && run.length > 0) {
       runs.push(run.join(' '));
       run = [];
     }

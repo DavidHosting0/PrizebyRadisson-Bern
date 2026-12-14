@@ -345,3 +345,10 @@ test('Geometry: stored stretches are joined, a counter gets the stretch it measu
   assert.ok(distanceToPath(mid[1], mid[0], stretch!) < 1);
   assert.equal(counterStretch(segments, WANKDORF, 'positive', 47.5, 8), null, 'far from the road');
 });
+
+test('parseXml copes with more than 1000 escaped characters (all of Switzerland in one answer)', () => {
+  const xml = `<root><comment>${'Ausfahrt &quot;Bern&quot; &lt;A6&gt; '.repeat(400)}</comment></root>`;
+  const text = findFirst(parseXml(xml), 'comment');
+  assert.equal(typeof text, 'string');
+  assert.ok((text as string).startsWith('Ausfahrt "Bern" <A6> Ausfahrt'));
+});

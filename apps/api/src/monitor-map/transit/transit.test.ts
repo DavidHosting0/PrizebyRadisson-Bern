@@ -216,3 +216,12 @@ test('stopRefToNumber turns sloids into seven-digit stop numbers', () => {
   assert.equal(stopRefToNumber('8576646'), '8576646');
   assert.equal(stopRefToNumber('nonsense'), null);
 });
+
+test('parseSiriSx copes with more than 1000 escaped characters in one answer', () => {
+  const noisy = SIRI.replace(
+    '<siri:Summary xml:lang="de">Bern: vorbei</siri:Summary>',
+    `<siri:Summary xml:lang="de">Bern: vorbei</siri:Summary><siri:Remark>${'&quot;x&quot; '.repeat(600)}</siri:Remark>`,
+  );
+  assert.notEqual(noisy, SIRI);
+  assert.deepEqual(parseSiriSx(noisy, now).map((s) => s.id), ['ch:1:sstid:100001:1', 'zurich', 'koeniz']);
+});
