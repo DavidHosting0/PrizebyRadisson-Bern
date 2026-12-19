@@ -19,8 +19,8 @@ import {
   User,
   UserRole,
 } from '@prisma/client';
-import type { RoomOccupancy } from '@housekeeping/shared';
-import { hotelTodayIso } from '@housekeeping/shared';
+import type { RoomOccupancy, RoomRackRow } from '@housekeeping/shared';
+import { DerivedRoomStatus, hotelTodayIso } from '@housekeeping/shared';
 import { userPublicSelect } from '../common/user-public.select';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoomStatusService } from './room-status.service';
@@ -114,6 +114,52 @@ export class RoomsService {
     const dtos = rooms.map((r) => this.toRoomDto(r));
     const withOccupancy = await this.attachOccupancy(dtos, user);
     return this.attachLastPhotoThumbs(withOccupancy, user);
+  }
+
+  /**
+   * Technician rack: room status and the guest's name only. Notes, dates, reservation
+   * numbers and photos are left out here, so they never reach the technician's device.
+   */
+  async findRack(user: RoomViewer): Promise<RoomRackRow[]> {
+    this.emmaOnRoomsViewed('rooms.rack', user);
+    const rooms = await this.prisma.room.findMany({
+      select: {
+        id: true,
+        roomNumber: true,
+        floor: true,
+        outOfOrder: true,
+        cleaningDeclaredAt: true,
+        metadata: true,
+        checklistStates: { take: 1, select: { tasks: { select: { status: true } } } },
+        inspections: {
+          orderBy: { inspectedAt: 'desc' },
+          take: 3,
+          select: { passed: true, inspectedAt: true },
+        },
+      },
+    });
+    const guests = this.canViewOccupancy(user)
+      ? await this.occupancy.guestNamesInHouse(rooms.map((r) => r.roomNumber))
+      : null;
+
+    return rooms.map((r) => {
+      const status = this.roomStatus.derive(
+        r,
+        r.checklistStates[0]?.tasks ?? [],
+        r.inspections,
+        readEmmaMetadata(r.metadata),
+      );
+      return {
+        id: r.id,
+        roomNumber: r.roomNumber,
+        floor: r.floor ?? floorFromRoomNumber(r.roomNumber) ?? null,
+        status: status === DerivedRoomStatus.IN_PROGRESS ? DerivedRoomStatus.DIRTY : status,
+        ...(guests && {
+          occupied: guests.has(r.roomNumber),
+          guestNames: guests.get(r.roomNumber) ?? [],
+        }),
+      };
+    });
   }
 
   async findOne(id: string, viewer?: RoomViewer) {

@@ -1309,6 +1309,11 @@
     }
   },
   "technician": {
+    "rackPage": {
+      "subtitle": "Status pokoju i kto w nim jest.",
+      "vacant": "Wolny",
+      "guestUnnamed": "Gość bez nazwiska"
+    },
     "maintenanceTitle": "Konserwacja",
     "roomsTitle": "Pokoje",
     "maintenancePage": {

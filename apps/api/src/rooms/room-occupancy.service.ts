@@ -130,6 +130,32 @@ export class RoomOccupancyService {
     return out;
   }
 
+  /**
+   * Names of the guests who are in the rooms right now, keyed by room number; a room
+   * without an entry is empty. Unlike {@link mapForRoomNumbers}, which keeps today's
+   * departure on the board after checkout, this follows the guest who has moved in since.
+   */
+  async guestNamesInHouse(roomNumbers: string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    if (roomNumbers.length === 0) return out;
+    const localByNorm = new Map(roomNumbers.map((n) => [normalizeEmmaRoomNumber(n), n]));
+
+    const stays = await this.prisma.reservationSnapshot.findMany({
+      where: { checkIn: true, checkOut: false, roomId: { not: null } },
+      select: { roomId: true, sensitiveEnc: true },
+      orderBy: [{ arrivalDate: 'desc' }, { reservationId: 'asc' }],
+    });
+    for (const stay of stays) {
+      const roomNumber = localByNorm.get(normalizeEmmaRoomNumber(stay.roomId?.trim() ?? ''));
+      if (!roomNumber) continue;
+      const names = out.get(roomNumber) ?? [];
+      const name = decryptSensitivePayload(this.cipher, stay.sensitiveEnc)?.mainGuestName?.trim();
+      if (name && !names.includes(name)) names.push(name);
+      out.set(roomNumber, names);
+    }
+    return out;
+  }
+
   /** Stamp / clear departureStickyOn so checkout does not lose departure-for-today. */
   async syncDepartureSticky(
     rooms: Array<{

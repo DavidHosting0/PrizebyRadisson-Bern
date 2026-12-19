@@ -1346,6 +1346,11 @@
     }
   },
   "technician": {
+    "rackPage": {
+      "subtitle": "Zimmerstatus und wer im Zimmer ist.",
+      "vacant": "Frei",
+      "guestUnnamed": "Gast ohne Namen"
+    },
     "maintenanceTitle": "Wartung",
     "roomsTitle": "Zimmer",
     "maintenancePage": {

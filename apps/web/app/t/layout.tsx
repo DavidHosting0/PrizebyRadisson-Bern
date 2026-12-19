@@ -17,7 +17,7 @@ import {
 import { useTranslatedNav } from '@/lib/use-translated-nav';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { BrandLogo } from '@/components/BrandLogo';
-import { IconChat, IconMaintenance, IconRooms } from '@/components/icons';
+import { IconChat, IconMaintenance, IconRack, IconRooms } from '@/components/icons';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -27,6 +27,7 @@ import { PushPermissionBanner } from '@/components/notifications/PushPermissionB
 const TAB_ICONS: Record<string, typeof IconMaintenance> = {
   '/t/maintenance': IconMaintenance,
   '/t/rooms': IconRooms,
+  '/t/rack': IconRack,
   '/t/chat': IconChat,
 };
 

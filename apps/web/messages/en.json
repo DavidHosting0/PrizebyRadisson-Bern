@@ -1346,6 +1346,11 @@
     }
   },
   "technician": {
+    "rackPage": {
+      "subtitle": "Room status and who is in the room.",
+      "vacant": "Vacant",
+      "guestUnnamed": "Guest, no name"
+    },
     "maintenanceTitle": "Maintenance",
     "roomsTitle": "Rooms",
     "maintenancePage": {

@@ -15,3 +15,19 @@ export type RoomOccupancy = {
   nightsInHouse: number;
   ocoDone: boolean;
 };
+
+/**
+ * One room on the technician's rack (`GET /rooms/rack`): its status and who is in it,
+ * nothing else about the booking.
+ */
+export type RoomRackRow = {
+  id: string;
+  roomNumber: string;
+  floor: number | null;
+  /** No "in progress": a room being cleaned still counts as dirty. */
+  status: 'DIRTY' | 'CLEAN' | 'INSPECTED' | 'OUT_OF_ORDER';
+  /** A guest is checked in and has not checked out. Absent when the viewer may not see guests. */
+  occupied?: boolean;
+  /** Main guest of each stay in the room; empty when the hotel system has no name. */
+  guestNames?: string[];
+};

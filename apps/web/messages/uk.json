@@ -1309,6 +1309,11 @@
     "roomAssignmentButton": "Призначення номерів"
   },
   "technician": {
+    "rackPage": {
+      "subtitle": "Статус номера і хто в ньому проживає.",
+      "vacant": "Вільний",
+      "guestUnnamed": "Гість без імені"
+    },
     "maintenanceTitle": "Технічне обслуговування",
     "roomsTitle": "Номери",
     "maintenancePage": {

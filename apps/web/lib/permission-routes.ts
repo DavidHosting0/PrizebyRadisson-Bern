@@ -175,6 +175,8 @@ export const TECHNICIAN_NAV: NavItem[] = [
 
   { href: '/t/rooms', labelKey: 'rooms', permission: 'ROOMS_READ' },
 
+  { href: '/t/rack', labelKey: 'rack', permission: 'ROOMS_READ' },
+
   { href: '/t/chat', labelKey: 'chat', permission: 'TEAM_CHAT_READ' },
 
 ];
