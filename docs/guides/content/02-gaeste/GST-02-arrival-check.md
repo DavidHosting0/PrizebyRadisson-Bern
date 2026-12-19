@@ -7,7 +7,7 @@ audience: Rezeption
 where: Linke Leiste › «Arrival Check»
 device: Computer
 version: 2.0
-updated: 2026-12-12
+updated: 2026-12-19
 keywords: Arrival Check, Anreise-Check, Anreisen vorbereiten, EMMA, Folio, Posten verschieben, VCC, virtuelle Kreditkarte, Kreditkarte belasten, BernTicket, Platzhalter-E-Mail, Booking.com, Expedia, Agoda, Manuell, Manuelle Bearbeitung, Fehlgeschlagen, Übersprungen, Abbrechen, Fortsetzen, pausiert, Check erledigt
 related: GST-01, GST-04
 ---
@@ -319,4 +319,4 @@ Zum Nachschauen. «Queue» zeigt die Gäste in der Check-In-Queue von EMMA, «Ch
 
 ### Was macht «Bereits erledigte erneut ausführen»?
 
-Damit prüft der Check auch Gäste mit «Check erledigt» noch einmal von vorn, zum Beispiel nach einer Umbuchung. Er legt dabei unter Umständen ein zweites BernTicket an. Kontrolliere das danach in BernTicket.
+Damit prüft der Check auch Gäste mit «Check erledigt» noch einmal von vorn, zum Beispiel nach einer Umbuchung. Ein BernTicket, das es schon gibt, bleibt dabei bestehen. Passt es nicht mehr zur Buchung, steht beim Gast ein Hinweis.

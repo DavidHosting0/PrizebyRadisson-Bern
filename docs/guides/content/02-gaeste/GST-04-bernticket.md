@@ -7,7 +7,7 @@ audience: Rezeption
 where: EMMA › Check-in · bernticket.com
 device: Computer mit Chrome
 version: 2.1
-updated: 2026-12-12
+updated: 2026-12-19
 keywords: BernTicket, Bern Ticket, Bern-Ticket, Gästeticket, ÖV-Ticket, Aktivierungscode, Code, bernticket.com, Ticket erstellen, Neues Ticket, Import, Anreiseliste, Excel, Einzelticket, Gruppenticket, Anzahl Tickets, Gültigkeit, PDF, drucken, Geburtsdatum, Bearbeiten, Invalidieren, annullieren, Annulliert, eingelöst, 2FA, Bestätigungscode, PrizeBern Panel, EMMA, Check-in, Arrival Check, gesperrt
 related: GST-02, GST-03
 ---
@@ -28,7 +28,7 @@ Du brauchst ein eigenes Konto auf bernticket.com. Damit meldest du dich auf der 
 
 Alle Tickets stehen in derselben Liste auf bernticket.com, egal wo sie erstellt wurden:
 
-- **Am Morgen mit dem Arrival Check.** Er legt für jede passende Anreise das Ticket an (siehe GST-02). Bei mehr als drei Personen, bei Aufenthalten über 30 Tage oder ohne Gastnamen lässt er es weg.
+- **Am Morgen mit dem Arrival Check.** Er legt für jede passende Anreise das Ticket an (siehe GST-02). Bei mehr als drei Erwachsenen, bei Aufenthalten über 30 Tage oder ohne Gastnamen lässt er es weg.
 - **In EMMA.** Fehlt ein Ticket, erstellst du es beim Check-in mit einem Klick.
 - **Auf bernticket.com.** Hier suchst, druckst, änderst und annullierst du Tickets und importierst die Anreiseliste.
 
@@ -376,7 +376,7 @@ D: So viele Tickets wurden erstellt.
 
 > **Wichtig:** Fehlen Tickets, zeigt die Seite das nicht an. Öffne den Import unter «Vergangene Imports» mit «Liste öffnen», such die fehlenden Buchungen und erstelle sie von Hand.
 
-Importiere dieselbe Liste nicht zweimal. Die Tickets stehen sonst doppelt in der Liste.
+Hat eine Buchung schon ein Ticket, erstellt der Import kein zweites. Die Seite zeigt dir, bei wie vielen das so war.
 
 ## Wenn etwas nicht klappt
 
@@ -392,11 +392,11 @@ Importiere dieselbe Liste nicht zweimal. Die Tickets stehen sonst doppelt in der
 
 ### Wie viele Tickets bekommt ein Gast?
 
-Ein Ticket mit einem Code pro Buchung. Reisen zwei Personen, steht bei «Anzahl Tickets» 2. Jede Person aktiviert ihr Ticket mit demselben Code.
+Ein Ticket mit einem Code pro Buchung. «Anzahl Tickets» zählt alle Personen, auch Kinder und Babys: Bei zwei Erwachsenen und einem Kind steht dort 3. Jede Person aktiviert ihr Ticket mit demselben Code.
 
 ### Ich habe vor dem Arrival Check schon ein Ticket erstellt. Was passiert?
 
-Der Arrival Check kann es durch ein neues mit neuem Code ersetzen. Gib den Code deshalb erst nach dem Arrival Check heraus, oder prüfe ihn beim Check-in noch einmal in EMMA.
+Es bleibt bestehen, und der Code bleibt gleich. Passen die Personen oder die Daten nicht zur Buchung, steht beim Gast ein Hinweis. Ändere das Ticket dann mit «Bearbeiten».
 
 ### Ich habe eben ein Ticket erstellt, aber EMMA zeigt noch «Ticket erstellen».
 
