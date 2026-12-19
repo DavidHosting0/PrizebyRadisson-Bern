@@ -38,11 +38,6 @@ const CHIP_ATTR = 'data-prize-bt-chip';
 
 let refreshTimer: number | null = null;
 
-function isLikelyEmmaPage(): boolean {
-  if (document.querySelector('.sapUiBody, .sapMShell, [data-sap-ui-area]')) return true;
-  return /emma|radisson|sapui5|fiori/i.test(window.location.hostname + window.location.href);
-}
-
 function findCheckInListTable(): HTMLTableElement | null {
   const selectors = [
     'table[id*="CheckInList"][id*="checkInList.table-table"]',
@@ -626,11 +621,6 @@ function scanRoomDetailPanel() {
 }
 
 function scanAndMount() {
-  if (!isLikelyEmmaPage()) {
-    document.querySelectorAll(`[${CHIP_ATTR}]`).forEach((el) => el.remove());
-    return;
-  }
-
   ensureStyles();
   scanCheckInList();
   scanRoomStatusTiles();

@@ -46,8 +46,11 @@ async function bootstrap() {
   );
   app.useGlobalFilters(new AllExceptionsFilter());
   const port = process.env.PORT ?? 3001;
-  await app.listen(port);
-  console.log(`API listening on http://localhost:${port}/api/v1`);
+  // On the server only nginx (same machine) may reach the API, so nobody can go around HTTPS.
+  // In development it stays reachable from other devices, e.g. a phone in the same Wi-Fi.
+  const host = process.env.API_HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : undefined);
+  await (host ? app.listen(port, host) : app.listen(port));
+  console.log(`API listening on http://${host ?? 'localhost'}:${port}/api/v1`);
 }
 
 bootstrap();

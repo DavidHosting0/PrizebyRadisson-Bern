@@ -1862,6 +1862,7 @@
       "previewFailed": "Falha na pré-visualização CSV.",
       "success": "{count, plural, one {# bilhete importado} other {# bilhetes importados}}.",
       "partialErrors": "{count, plural, one {# reserva não importada} other {# reservas não importadas}}:",
+      "existing": "{count, plural, one {# reserva já tinha} other {# reservas já tinham}} um BernTicket. Não foi criado um segundo.",
       "historyTitle": "Importações anteriores",
       "historyEmpty": "Ainda não há importações.",
       "historyTickets": "{count, plural, one {# bilhete} other {# bilhetes}}",

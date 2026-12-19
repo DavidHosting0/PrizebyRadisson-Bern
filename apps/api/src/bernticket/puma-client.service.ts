@@ -48,6 +48,10 @@ export type PumaCreated = {
   bookingId: string | undefined;
   activationCode: string | null;
   data: Record<string, unknown>;
+  /** The booking was already on Puma and is kept as it is. */
+  existed?: boolean;
+  /** Puma id of the older booking that was cancelled for this one. */
+  replacedBookingId?: string;
 };
 
 export type PumaImportRow = {
@@ -66,6 +70,8 @@ export type PumaImportResult = {
     externalId: string;
     activationCode: string | null;
     data: Record<string, unknown>;
+    /** The booking was already on Puma and is taken over as it is. */
+    existed?: boolean;
   }>;
   errors: Array<{ bookingNumber: string; error: string }>;
 };
@@ -484,7 +490,10 @@ export class PumaClientService {
 
   // ---------------------------------------------------------------- bookings
 
-  /** GET /api/v1/bernticket/booking?search=… — the booking with exactly this number. */
+  /**
+   * GET /api/v1/bernticket/booking?search=… — the booking with exactly this
+   * number, a working one before a cancelled one.
+   */
   private async findBookingByNumber(
     token: string,
     useApiToken: boolean,
@@ -498,14 +507,20 @@ export class PumaClientService {
     if (!res?.ok) return null;
     const data = (await res.json().catch(() => ({}))) as { data?: Array<Record<string, unknown>> };
     const list = Array.isArray(data.data) ? data.data : [];
-    return list.find((b) => String(b.bookingNumber ?? '') === bookingNumber) ?? null;
+    const matching = list.filter((b) => String(b.bookingNumber ?? '') === bookingNumber);
+    return matching.find((b) => b.state !== 'CANCELLED') ?? matching[0] ?? null;
   }
 
   /**
-   * POST /api/v1/bernticket/booking. If the booking number already exists, the
-   * existing booking is cancelled and the booking is created once more.
+   * POST /api/v1/bernticket/booking. If the booking number already exists:
+   * `replace` (someone asks for a new ticket) cancels the existing booking and
+   * creates it once more, `keep` (arrival check) returns the existing one, so
+   * the code the guest may already have stays valid.
    */
-  async createBooking(input: CreateTicketInput): Promise<PumaCreated> {
+  async createBooking(
+    input: CreateTicketInput,
+    opts: { onExisting?: 'replace' | 'keep' } = {},
+  ): Promise<PumaCreated> {
     const c = await this.cfg();
     if (!c.baseUrl) throw new BtApiError(NOT_CONFIGURED, 503, 'NOT_CONFIGURED');
     const useApiToken = !!c.apiToken;
@@ -531,6 +546,10 @@ export class PumaClientService {
       const existing = await this.findBookingByNumber(token, useApiToken, body.bookingNumber);
       const existingId = existing?.id != null ? String(existing.id) : '';
       if (!existingId) throw proxyError(`${message} (bestehende Buchung nicht gefunden)`);
+      if (opts.onExisting === 'keep') {
+        this.log.log(`BOOKING_ALREADY_EXISTS für ${body.bookingNumber}: bestehende Buchung ${existingId} bleibt.`);
+        return { ...this.created(existing!), existed: true };
+      }
 
       this.log.warn(
         `BOOKING_ALREADY_EXISTS für ${body.bookingNumber}: annulliere Buchung ${existingId} und erstelle neu.`,
@@ -551,7 +570,7 @@ export class PumaClientService {
       if (!retry.ok) {
         throw proxyError(messageOf(retryData, `Erneutes Erstellen fehlgeschlagen (HTTP ${retry.status}).`));
       }
-      return this.created(retryData);
+      return { ...this.created(retryData), replacedBookingId: existingId };
     }
 
     if (detectsNeed2FA(data, res.status)) return this.reloginFor2FA();
@@ -755,6 +774,7 @@ export class PumaClientService {
                 externalId: String(existing.id ?? ''),
                 activationCode: activationCodeFrom(existing),
                 data: existing,
+                existed: true,
               });
               continue;
             }

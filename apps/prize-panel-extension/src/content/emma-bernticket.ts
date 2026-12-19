@@ -47,12 +47,6 @@ const HOST_ID = 'prize-bt-checkin-host';
 const STYLE_ID = 'prize-bt-checkin-style';
 const FALLBACK_ID = 'prize-bt-fallback-bar';
 
-function isLikelyEmmaPage(): boolean {
-  if (/ReservationId=/i.test(window.location.hash)) return true;
-  if (document.querySelector('.sapUiBody, .sapMShell, [data-sap-ui-area]')) return true;
-  return /emma|radisson|sapui5|fiori/i.test(window.location.hostname + window.location.href);
-}
-
 function isListSurfaceWithoutSingleBooking(): boolean {
   // Pages that show many reservation numbers — do not pick the first for the detail chip.
   return Boolean(
@@ -249,8 +243,8 @@ function scrapeDomPax(): number | null {
   let found = false;
   for (const re of [
     /^(AD|Adults?|Erwachsene)$/i,
-    /^(CH|Child(ren)?|Kinder?)$/i,
-    /^(IN|Infants?|Kleinkinder?)$/i,
+    /^(CH|Child(ren)?|Kind(er)?)$/i,
+    /^(IN|Infants?|Kleinkind(er)?)$/i,
   ]) {
     const raw = fieldTextNearLabel(paxRoot, re);
     const n = raw == null ? NaN : parseInt(raw.replace(/[^\d]/g, ''), 10);
@@ -640,15 +634,6 @@ function hostStillMounted(host: HTMLElement): boolean {
 }
 
 async function tick() {
-  if (!isLikelyEmmaPage()) {
-    document.getElementById(HOST_ID)?.remove();
-    document.getElementById(FALLBACK_ID)?.remove();
-    closeCreateDialog();
-    lastBooking = null;
-    stickyBooking = null;
-    return;
-  }
-
   ensureStyles();
   const busy = isEmmaBusy();
   let booking = getBookingNumber();

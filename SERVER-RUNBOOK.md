@@ -9,6 +9,7 @@ This guide assumes:
 - **GitHub repo:** `https://github.com/DavidHosting0/PrizebyRadisson-Bern`  
 - **Deploy directory:** `/var/www/PrizeByRadissonBern`  
 - **App ports:** **3100** (Next.js web) and **3101** (NestJS API) — these did **not** conflict with your earlier scan (**3000**, **4000**, **5000**). **Re-check** before going live: `sudo ss -tlnp | grep -E ':3100|:3101'`
+- **Local only:** Both listen on **127.0.0.1** only, so they are reachable through Nginx and not under `http://SERVER_IP:3100` or `:3101`. For a test without Nginx, use an SSH tunnel: `ssh -L 3100:127.0.0.1:3100 -L 3101:127.0.0.1:3101 user@server`.
 
 Other projects are **unchanged**: this stack adds **two new PM2 processes** and **one new Nginx `server` block** (new `server_name` / subdomain).
 

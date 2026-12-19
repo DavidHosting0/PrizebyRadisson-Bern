@@ -8,6 +8,7 @@ import { Prisma, type FavurIntegration, type FavurUserMap } from '@prisma/client
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../storage/s3.service';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
+import { assertTrustedServer } from '../common/trusted-server';
 import { MapMirusUserDto, UpdateMirusConfigDto } from './dto/mirus.dto';
 import { syncMirusShifts } from './mirus-shift-sync';
 import type { MirusSessionStored } from './mirus-http-auth';
@@ -50,11 +51,13 @@ export class MirusService {
   }
 
   async updateConfig(dto: UpdateMirusConfigDto): Promise<MirusConfigDto> {
-    await this.ensureRow();
+    const current = await this.ensureRow();
     const data: Prisma.FavurIntegrationUpdateInput = {};
     if (dto.enabled !== undefined) data.enabled = dto.enabled;
     if (dto.baseUrl !== undefined) {
-      data.baseUrl = dto.baseUrl.replace(/\/+$/, '') || 'https://neo.mirus.ch';
+      const baseUrl = dto.baseUrl.replace(/\/+$/, '') || 'https://neo.mirus.ch';
+      if (baseUrl !== current.baseUrl) assertTrustedServer(baseUrl, 'mirus.ch');
+      data.baseUrl = baseUrl;
     }
     if (dto.windowDays !== undefined) data.windowDays = dto.windowDays;
     if (dto.mirusUsername !== undefined) {

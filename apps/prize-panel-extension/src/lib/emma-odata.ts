@@ -3,6 +3,7 @@
  * Runs with the user's own EMMA session (same-origin fetch, cookies included).
  */
 import { parseODataDate } from './emma-dates';
+import { isEmmaPage } from './emma-page';
 
 export const EMMA_HOTEL_ID = 'CHBRNPR';
 export const EMMA_SAP_CLIENT = '100';
@@ -27,6 +28,7 @@ export type EmmaStayDefaults = {
   from: string | null;
   /** YYYY-MM-DD */
   to: string | null;
+  /** Everyone in the room, children and babies included: each gets a ticket. */
   pax: number | null;
   /** EMMA only has a placeholder ("WEB GUEST") as the guest name. */
   guestPlaceholder: boolean;
@@ -70,21 +72,11 @@ export function stayDefaultsFromReservation(
   const guestPlaceholder = isPlaceholderGuestName(rawName);
   const guestName = /[\p{L}]/u.test(rawName) && !guestPlaceholder ? rawName : null;
 
-  // TotalPax comes back "0" in the Check-In service; NumPax1–4 (" 2") hold the pax types.
-  const total = toCount(row.TotalPax);
-  let pax: number | null = total && total > 0 ? total : null;
-  if (pax == null) {
-    let sum = 0;
-    let seen = false;
-    for (const key of ['NumPax1', 'NumPax2', 'NumPax3', 'NumPax4']) {
-      const n = toCount(row[key]);
-      if (n != null) {
-        sum += n;
-        seen = true;
-      }
-    }
-    if (seen && sum > 0) pax = sum;
-  }
+  // NumPax1–4 (" 2") hold adults, children and babies. TotalPax comes back "0" in the
+  // Check-In service; the higher number wins, so children are never left out.
+  let sum = 0;
+  for (const key of ['NumPax1', 'NumPax2', 'NumPax3', 'NumPax4']) sum += toCount(row[key]) ?? 0;
+  const pax = Math.max(sum, toCount(row.TotalPax) ?? 0) || null;
 
   return {
     guestName,
@@ -93,10 +85,6 @@ export function stayDefaultsFromReservation(
     pax,
     guestPlaceholder,
   };
-}
-
-function isEmmaHost(): boolean {
-  return /(^|\.)radissonhotels\.com$/i.test(window.location.hostname);
 }
 
 async function getReservationEntity(
@@ -134,7 +122,7 @@ export async function fetchEmmaStayDefaults(
   booking: string,
   timeoutMs = 6000,
 ): Promise<EmmaStayDefaults | null> {
-  if (!isEmmaHost() || !/^\d{6,}$/.test(booking.trim())) return null;
+  if (!isEmmaPage() || !/^\d{6,}$/.test(booking.trim())) return null;
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
   try {

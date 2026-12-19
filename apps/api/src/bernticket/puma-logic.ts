@@ -3,6 +3,7 @@
  * taken over 1:1 from the former bernticket.com gateway (bernTicketProxy.ts).
  * No network, no state: the session lives in PumaClientService.
  */
+import { normalizeBernTicketBookingNumber } from '@housekeeping/shared';
 
 /**
  * Cloudflare answers "untrusted" clients with an HTML "Just a moment…" page
@@ -260,4 +261,41 @@ export function activationCodeFrom(data: unknown): string | null {
 export function bookingIdFrom(data: Record<string, unknown>): string | undefined {
   if (data.id != null && String(data.id)) return String(data.id);
   return typeof data.bookingNumber === 'string' ? data.bookingNumber : undefined;
+}
+
+/**
+ * Ways a reservation number may be stored in our list: without zeros (now),
+ * with EMMA's zeros (arrival check until December 2026).
+ */
+export function bookingNumberVariants(raw: string): string[] {
+  const number = normalizeBernTicketBookingNumber(raw);
+  return number ? [...new Set([number, `0${number}`, number.padStart(10, '0')])] : [];
+}
+
+/** Neither cancelled nor expired: the guest can use it. */
+export function isWorkingTicket(t: { status: string; platformState: string | null }): boolean {
+  return t.status !== 'INVALIDATED' && t.platformState !== 'CANCELLED' && t.platformState !== 'EXPIRED';
+}
+
+type TicketCover = { validFrom: string | null; validTo: string | null; ticketsAmount: number };
+
+/**
+ * An existing ticket is never changed on its own. When it does not cover the
+ * stay (fewer persons, other dates), this text tells the reception to edit it.
+ */
+export function bernTicketGap(
+  ticket: TicketCover,
+  stay: { validFrom: string; validTo: string; ticketsAmount?: number },
+): string | null {
+  const parts: string[] = [];
+  const persons = stay.ticketsAmount ?? 0;
+  if (ticket.ticketsAmount < persons) parts.push(`für ${ticket.ticketsAmount} statt ${persons} Personen`);
+
+  const from = toIsoDateOrNull(stay.validFrom);
+  const to = toIsoDateOrNull(stay.validTo);
+  if (from && to && ticket.validFrom && ticket.validTo && (ticket.validFrom > from || ticket.validTo < to)) {
+    const day = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+    parts.push(`gültig ${day(ticket.validFrom)}–${day(ticket.validTo)} statt ${day(from)}–${day(to)}`);
+  }
+  return parts.length > 0 ? `BernTicket besteht schon, aber ${parts.join(' und ')} – bitte bearbeiten.` : null;
 }

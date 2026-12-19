@@ -38,6 +38,18 @@ describe('parseExcelToBernRows', () => {
     assert.equal(rows[1]!.validTo, '2026-12-20');
   });
 
+  it('counts children and babies and drops every leading zero', () => {
+    const buf = workbook([
+      ['Reservation Number', 'Main Guest', 'AD', 'CH', 'IN', 'Arrival', 'Departure'],
+      ['0175792544', 'Family', 2, 1, 1, '12.12.2026', '14.12.2026'],
+      ['0051876365', 'Short Number', 2, '', '', '12.12.2026', '14.12.2026'],
+      [51876365, 'As Number', 1, 0, 0, '12.12.2026', '14.12.2026'],
+    ]);
+    const rows = parseExcelToBernRows(buf);
+    assert.equal(rows[0]!.ticketsAmount, 4);
+    assert.deepEqual(rows.map((r) => r.bookingNumber), ['175792544', '51876365', '51876365']);
+  });
+
   it('reads real Excel dates', () => {
     const sheet = XLSX.utils.aoa_to_sheet([
       ['Booking Number', 'Name', 'Arrival', 'Departure'],

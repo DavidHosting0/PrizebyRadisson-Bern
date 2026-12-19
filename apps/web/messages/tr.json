@@ -1862,6 +1862,7 @@
       "previewFailed": "CSV önizleme başarısız oldu.",
       "success": "{count} bilet başarıyla içe aktarıldı.",
       "partialErrors": "{count} rezervasyon içe aktarılamadı:",
+      "existing": "{count} rezervasyonun zaten bir BernTicket’ı vardı. İkinci bir bilet oluşturulmadı.",
       "historyTitle": "Önceki içe aktarmalar",
       "historyEmpty": "Henüz içe aktarma yok.",
       "historyTickets": "{count} bilet",

@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { HotelSettings, Prisma } from '@prisma/client';
+import type { HotelSettings } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
+import { assertTrustedServer } from '../common/trusted-server';
+import type { UpdateSettingsDto } from './dto/update-settings.dto';
 import type { UpdatePuzzleLoginDto } from './dto/update-puzzle-login.dto';
 import type { UpdateEmmaLoginDto } from './dto/update-emma-login.dto';
 import type { UpdateBernTicketPumaDto } from './dto/update-bernticket-puma.dto';
@@ -147,8 +149,6 @@ const EMMA_ROOM_STATUS_SYNC_KEY = 'emmaRoomStatusSync';
 const AI_KEY = 'aiConfig';
 const BERNTICKET_KEY = 'bernTicketPuma';
 const BERNTICKET_SESSION_KEY = 'bernTicketPumaSessionEnc';
-/** bernticket.com account of the former arrival-check client; no longer used. */
-const LEGACY_BERNTICKET_LOGIN_KEY = 'bernTicketLogin';
 const DATA_KEYS_KEY = 'dataKeys';
 
 export type EmmaHttpSessionStored = {
@@ -162,6 +162,12 @@ export type EmmaRoomStatusSyncStored = {
   matched?: number;
   updated?: number;
 };
+
+export type HotelProfile = Pick<HotelSettings, 'id' | 'name' | 'timezone' | 'updatedAt'>;
+
+function hotelProfile({ id, name, timezone, updatedAt }: HotelSettings): HotelProfile {
+  return { id, name, timezone, updatedAt };
+}
 
 @Injectable()
 export class SettingsService {
@@ -178,30 +184,22 @@ export class SettingsService {
     return row;
   }
 
-  /** Hotel row with secrets removed from `settings.puzzelLogin` */
-  async get(): Promise<HotelSettings> {
-    const row = await this.ensureRow();
-    return {
-      ...row,
-      settings: this.sanitizeSettings(row.settings) as Prisma.JsonValue,
-    };
+  /**
+   * Name and time zone of the hotel. The `settings` column is left out on purpose:
+   * it holds logins, keys and sessions, each with its own route and its own rules.
+   */
+  async get(): Promise<HotelProfile> {
+    return hotelProfile(await this.ensureRow());
   }
 
-  async update(dto: { name?: string; timezone?: string; settings?: Record<string, unknown> }) {
+  async update(dto: UpdateSettingsDto): Promise<HotelProfile> {
     const current = await this.ensureRow();
-    const nextSettings =
-      dto.settings === undefined
-        ? undefined
-        : this.mergeHotelSettings(this.asRecord(current.settings), dto.settings);
-
-    return this.prisma.hotelSettings.update({
-      where: { id: current.id },
-      data: {
-        name: dto.name,
-        timezone: dto.timezone,
-        settings: nextSettings === undefined ? undefined : (nextSettings as object),
-      },
-    });
+    return hotelProfile(
+      await this.prisma.hotelSettings.update({
+        where: { id: current.id },
+        data: { name: dto.name, timezone: dto.timezone },
+      }),
+    );
   }
 
   /** Public shape for admin UI (no raw password or TOTP seed) */
@@ -595,69 +593,6 @@ export class SettingsService {
     return this.encryptPuzzel(current);
   }
 
-  private mergeHotelSettings(
-    current: Record<string, unknown>,
-    patch: Record<string, unknown>,
-  ): Record<string, unknown> {
-    const next: Record<string, unknown> = { ...current };
-    for (const [key, val] of Object.entries(patch)) {
-      if (key === PUZZEL_KEY) {
-        // Encrypted Puzzel blob must go through /settings/puzzle-login.
-        continue;
-      } else if (key === EMMA_KEY) {
-        // Encrypted EMMA blob is not patchable through the generic settings
-        // endpoint — admins must use the dedicated /settings/emma-login route
-        // so credentials get encrypted properly. Drop the patch silently.
-        continue;
-      } else if (key === AI_KEY) {
-        // Same rule for the Claude keys — they must go through /settings/ai-config.
-        continue;
-      } else if (
-        key === BERNTICKET_KEY ||
-        key === BERNTICKET_SESSION_KEY ||
-        key === LEGACY_BERNTICKET_LOGIN_KEY
-      ) {
-        // Encrypted Puma access must go through /settings/bernticket-puma; the
-        // session is the server's own.
-        continue;
-      } else if (key === DATA_KEYS_KEY) {
-        // Data source keys must go through /data-keys so they get encrypted.
-        continue;
-      } else {
-        next[key] = val;
-      }
-    }
-    return next;
-  }
-
-  private sanitizeSettings(settings: unknown): Record<string, unknown> {
-    const raw = this.asRecord(settings);
-    const out = { ...raw };
-    if (raw[PUZZEL_KEY] && typeof raw[PUZZEL_KEY] === 'object' && !Array.isArray(raw[PUZZEL_KEY])) {
-      out[PUZZEL_KEY] = this.metaFromPuzzel(raw[PUZZEL_KEY]);
-    }
-    if (raw[EMMA_KEY] && typeof raw[EMMA_KEY] === 'object' && !Array.isArray(raw[EMMA_KEY])) {
-      out[EMMA_KEY] = this.metaFromEmmaRaw(raw[EMMA_KEY]);
-    }
-    if (raw[AI_KEY] && typeof raw[AI_KEY] === 'object' && !Array.isArray(raw[AI_KEY])) {
-      // Never the encrypted keys: only which module has one.
-      out[AI_KEY] = aiConfigMeta(parseStoredAiConfig(raw[AI_KEY]));
-    }
-    if (
-      raw[BERNTICKET_KEY] &&
-      typeof raw[BERNTICKET_KEY] === 'object' &&
-      !Array.isArray(raw[BERNTICKET_KEY])
-    ) {
-      out[BERNTICKET_KEY] = this.metaFromBernTicketRaw(raw[BERNTICKET_KEY]);
-    }
-    delete out[BERNTICKET_SESSION_KEY];
-    delete out[LEGACY_BERNTICKET_LOGIN_KEY];
-    if (raw[DATA_KEYS_KEY] !== undefined) {
-      out[DATA_KEYS_KEY] = dataKeysMeta(parseStoredDataKeys(raw[DATA_KEYS_KEY]));
-    }
-    return out;
-  }
-
   private metaFromPuzzel(raw: unknown) {
     const pl = this.parsePuzzel(raw);
     return {
@@ -712,6 +647,7 @@ export class SettingsService {
     }
     if (dto.baseUrl !== undefined) {
       const v = dto.baseUrl.trim();
+      if (v && v !== prev.baseUrl) assertTrustedServer(v, 'radissonhotels.com');
       next.baseUrl = v.length > 0 ? v : undefined;
     }
     if (dto.hotelId !== undefined) {
@@ -781,7 +717,11 @@ export class SettingsService {
     dto: UpdateBernTicketPumaDto,
   ): BernTicketPumaPersisted {
     const next: BernTicketPumaPersisted = { ...prev };
-    if (dto.baseUrl !== undefined) next.baseUrl = dto.baseUrl.trim();
+    if (dto.baseUrl !== undefined) {
+      const v = dto.baseUrl.trim();
+      if (v && v !== prev.baseUrl) assertTrustedServer(v, 'bern.com');
+      next.baseUrl = v;
+    }
     if (dto.username !== undefined) next.username = dto.username.trim();
     if (dto.hostId !== undefined) next.hostId = dto.hostId.trim();
     if (dto.password !== undefined && dto.password.length > 0) {

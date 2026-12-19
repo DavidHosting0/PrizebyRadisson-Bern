@@ -43,6 +43,24 @@ describe('prepareBernTicketForArrival', () => {
     });
   });
 
+  it('drops the leading zeros of the EMMA reservation number', () => {
+    const result = prepareBernTicketForArrival({ ...base, bookingNumber: ' 0175792544 ' });
+    assert.equal(result.ok && result.body.bookingNumber, '175792544');
+  });
+
+  it('gives children and babies a ticket too', () => {
+    const amount = (numPax: number, otherPax: Array<number | null | undefined>) => {
+      const result = prepareBernTicketForArrival({ ...base, numPax, otherPax });
+      return result.ok ? result.body.ticketsAmount : result.error;
+    };
+    assert.equal(amount(2, [1, 0, 0]), 3);
+    assert.equal(amount(2, [2, 1, null]), 5);
+    assert.equal(amount(2, [undefined, null, null]), 2);
+    // The cap stays on adults: a family is not a group.
+    assert.equal(amount(BERN_TICKET_MAX_PAX, [1]), BERN_TICKET_MAX_PAX + 1);
+    assert.match(String(amount(BERN_TICKET_MAX_PAX + 1, [])), /Erwachsene/);
+  });
+
   it('fails when guest name is missing', () => {
     const result = prepareBernTicketForArrival({ ...base, guestName: '  ' });
     assert.equal(result.ok, false);
@@ -83,7 +101,7 @@ describe('prepareBernTicketForArrival', () => {
       numPax: BERN_TICKET_MAX_PAX + 1,
     });
     assert.equal(result.ok, false);
-    if (!result.ok) assert.match(result.error, /Personen/);
+    if (!result.ok) assert.match(result.error, /Erwachsene/);
   });
 
   it('fails when stay exceeds max days', () => {
@@ -133,16 +151,17 @@ describe('ArrivalCheckService BernTicket step', () => {
       arrivalDate: string;
       departureDate: string;
       numPax: number | null;
+      otherPax: Array<number | null | undefined>;
       classifyBase: string;
       emailNote: string | null;
       creator: { id: string | null; name: string | null; email: string | null };
-    }): Promise<void>;
+    }): Promise<string | null>;
   };
 
   const STARTER = { id: 'user-7', name: 'Anna Rezeption', email: 'anna@example.test' };
 
   /** Fake Prisma + BernTicket: records item updates and ticket calls, no network. */
-  async function runStep(guestName: string | null) {
+  async function runStep(guestName: string | null, found: { existed?: boolean; gap?: string | null } = {}) {
     const updates: ItemData[] = [];
     const tickets: unknown[] = [];
     const actors: unknown[] = [];
@@ -155,10 +174,10 @@ describe('ArrivalCheckService BernTicket step', () => {
       },
     };
     const bernTicket = {
-      createTicket: async (body: unknown, actor: unknown) => {
+      ensureTicket: async (body: unknown, actor: unknown) => {
         tickets.push(body);
         actors.push(actor);
-        return { id: 'bt-1' };
+        return { ticket: { id: 'bt-1' }, existed: !!found.existed, gap: found.gap ?? null };
       },
     };
     const service = new ArrivalCheckService(
@@ -168,18 +187,19 @@ describe('ArrivalCheckService BernTicket step', () => {
       bernTicket as never,
       {} as never,
     ) as unknown as BernTicketStep;
-    await service.createBernTicketForArrivalItem({
+    const note = await service.createBernTicketForArrivalItem({
       itemId: 'item-1',
       reservationId: '0175792544',
       guestName,
       arrivalDate: '2026-12-11',
       departureDate: '2026-12-13',
       numPax: 2,
+      otherPax: [1, 0, null],
       classifyBase: 'OK',
       emailNote: null,
       creator: STARTER,
     });
-    return { updates, tickets, actors, last: updates[updates.length - 1] };
+    return { updates, tickets, actors, note, last: updates[updates.length - 1] };
   }
 
   it('issues no ticket for EMMA "WEB GUEST" and records the missing-name message', async () => {
@@ -198,19 +218,30 @@ describe('ArrivalCheckService BernTicket step', () => {
     assert.match(String(last.bernTicketError), /^Gastname fehlt/);
   });
 
-  it('still creates the ticket for a real guest name', async () => {
-    const { tickets, last } = await runStep('Anna Müller');
+  it('creates the ticket for every person, with the number Puma knows from the import', async () => {
+    const { tickets, last, note } = await runStep('Anna Müller');
+    assert.equal(note, null);
     assert.deepEqual(tickets, [
       {
         guestName: 'Anna Müller',
-        bookingNumber: '0175792544',
+        bookingNumber: '175792544',
         validFrom: '2026-12-11',
         validTo: '2026-12-13',
-        ticketsAmount: 2,
+        ticketsAmount: 3,
       },
     ]);
     assert.equal(last.bernTicketStatus, 'CREATED');
     assert.equal(last.bernTicketId, 'bt-1');
+  });
+
+  it('tells the reception when an existing ticket does not cover the stay', async () => {
+    const gap = 'BernTicket besteht schon, aber für 2 statt 3 Personen – bitte bearbeiten.';
+    const { last, note } = await runStep('Anna Müller', { existed: true, gap });
+    assert.equal(last.bernTicketStatus, 'CREATED');
+    assert.equal(last.bernTicketId, 'bt-1');
+    assert.equal(last.bernTicketError, gap);
+    assert.equal(last.statusMessage, `OK ${gap}`);
+    assert.equal(note, gap);
   });
 
   it('creates the ticket as the user who started the run', async () => {
