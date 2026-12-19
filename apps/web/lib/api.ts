@@ -68,7 +68,7 @@ export function logoutRequest() {
  */
 let refreshInFlight: Promise<string | null> | null = null;
 
-async function refreshAccess(): Promise<string | null> {
+export async function refreshAccess(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     const { refresh } = getTokens();

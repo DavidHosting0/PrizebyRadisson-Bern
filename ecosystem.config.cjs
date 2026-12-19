@@ -29,7 +29,8 @@ module.exports = {
       name: 'housekeeping-web',
       cwd: path.join(root, 'apps', 'web'),
       script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3100',
+      // Only nginx on the same machine may reach it. New args need "pm2 delete" + "pm2 start".
+      args: 'start -p 3100 -H 127.0.0.1',
       instances: 1,
       exec_mode: 'fork',
       autorestart: true,

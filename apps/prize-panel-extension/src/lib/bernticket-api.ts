@@ -184,19 +184,22 @@ export async function btDownloadPdfs(ticket: BtTicket, guests?: BtPdfGuest[]): P
   }
 }
 
-function sameBooking(t: BtTicket, bnr: string): boolean {
-  return Boolean(t.bookingNumber && t.bookingNumber.replace(/^0+/, '').includes(bnr));
+/** The field holds exactly this number, alone or next to others ("123456 / 123457"). */
+function hasNumber(field: string | null | undefined, number: string): boolean {
+  return (field ?? '').split(/[^0-9a-z]+/i).some((part) => part.replace(/^0+/, '') === number);
 }
 
 /**
  * The ticket that belongs to a booking: a working one before a cancelled one,
- * the newest first (the list comes newest first).
+ * the newest first (the list comes newest first). The search also finds partial
+ * numbers, so a ticket only counts when the whole number is the same: otherwise
+ * a guest would get somebody else's activation code.
  */
 export function pickTicketForBooking(tickets: BtTicket[], bookingNumber: string): BtTicket | null {
-  const bnr = bookingNumber.replace(/^0+/, '');
-  const matching = bnr ? tickets.filter((t) => sameBooking(t, bnr)) : tickets;
-  const pool = matching.length ? matching : tickets;
-  return pool.find((t) => !isTicketClosed(t)) ?? pool[0] ?? null;
+  const number = bookingNumber.trim().replace(/^0+/, '');
+  if (!number) return null;
+  const matching = tickets.filter((t) => hasNumber(t.bookingNumber, number) || hasNumber(t.otaNumber, number));
+  return matching.find((t) => !isTicketClosed(t)) ?? matching[0] ?? null;
 }
 
 export function toDateInputValue(isoOrDate: string | null | undefined): string {

@@ -35,12 +35,6 @@ type ApiRoomSuggestion = {
   reasons: string[];
 };
 
-function isLikelyEmmaPage(): boolean {
-  if (/ReservationId=/i.test(window.location.hash)) return true;
-  if (document.querySelector('.sapUiBody, .sapMShell, [data-sap-ui-area]')) return true;
-  return /emma|radisson|sapui5|fiori/i.test(window.location.hostname + window.location.href);
-}
-
 function getBookingNumber(): string | null {
   const hash = window.location.hash || '';
   const patterns = [
@@ -1432,12 +1426,6 @@ async function tick() {
   }
   tickRunning = true;
   try {
-    if (!isLikelyEmmaPage()) {
-      clearDetailHost();
-      document.querySelectorAll(`[${ROW_ATTR}="row"]`).forEach((el) => el.remove());
-      return;
-    }
-
     ensureStyles();
     const missing = new Set<string>();
     awaitingUnassigned = false;

@@ -3,6 +3,7 @@
  * Runs with the user's own EMMA session (same-origin fetch, cookies included).
  */
 import { parseODataDate } from './emma-dates';
+import { isEmmaPage } from './emma-page';
 
 export const EMMA_HOTEL_ID = 'CHBRNPR';
 export const EMMA_SAP_CLIENT = '100';
@@ -95,10 +96,6 @@ export function stayDefaultsFromReservation(
   };
 }
 
-function isEmmaHost(): boolean {
-  return /(^|\.)radissonhotels\.com$/i.test(window.location.hostname);
-}
-
 async function getReservationEntity(
   booking: string,
   select: string | null,
@@ -134,7 +131,7 @@ export async function fetchEmmaStayDefaults(
   booking: string,
   timeoutMs = 6000,
 ): Promise<EmmaStayDefaults | null> {
-  if (!isEmmaHost() || !/^\d{6,}$/.test(booking.trim())) return null;
+  if (!isEmmaPage() || !/^\d{6,}$/.test(booking.trim())) return null;
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
   try {

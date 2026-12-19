@@ -25,6 +25,7 @@ export class SessionsService {
   private readonly log = new Logger(SessionsService.name);
   private readonly lastTouch = new Map<string, number>();
   private readonly ended = new Set<string>();
+  private readonly endedListeners: ((sessionId: string) => void)[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
@@ -92,6 +93,24 @@ export class SessionsService {
       this.log.warn(`Could not update session ${sessionId}: ${err instanceof Error ? err.message : String(err)}`);
       return true;
     }
+  }
+
+  /** Called with the id of every session that ends, so its live connection can be cut. */
+  onEnded(listener: (sessionId: string) => void): void {
+    this.endedListeners.push(listener);
+  }
+
+  /**
+   * Which of these sessions are still open. Unlike touch(), it does not count as
+   * activity: an open tab alone must not keep somebody "zuletzt aktiv".
+   */
+  async openSessions(sessionIds: string[]): Promise<Set<string>> {
+    if (sessionIds.length === 0) return new Set();
+    const rows = await this.prisma.userSession.findMany({
+      where: { id: { in: sessionIds }, endedAt: null },
+      select: { id: true },
+    });
+    return new Set(rows.map((r) => r.id).filter((id) => !this.ended.has(id)));
   }
 
   /** Ends a session and removes its refresh tokens. False when it had already ended. */
@@ -244,6 +263,13 @@ export class SessionsService {
     this.lastTouch.delete(sessionId);
     if (this.ended.size >= MAX_REMEMBERED) this.ended.clear();
     this.ended.add(sessionId);
+    for (const listener of this.endedListeners) {
+      try {
+        listener(sessionId);
+      } catch (err) {
+        this.log.warn(`Session-ended listener failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   }
 
   private remember(map: Map<string, number>, key: string, at: number) {
