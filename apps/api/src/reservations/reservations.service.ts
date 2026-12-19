@@ -66,6 +66,33 @@ const reservationListSelect = {
   syncedAt: true,
 } satisfies Prisma.ReservationSnapshotSelect;
 
+/**
+ * Columns the sync compares with EMMA. It runs every 3 minutes over every current
+ * reservation, so never detailEnc/folioEnc (can be MBs each).
+ */
+const reservationSyncSelect = {
+  id: true,
+  reservationId: true,
+  arrivalDate: true,
+  departureDate: true,
+  roomId: true,
+  checkIn: true,
+  checkOut: true,
+  checkInQueue: true,
+  inTodayArrivals: true,
+  inCheckInDone: true,
+  checkInBusinessDate: true,
+  nightsStay: true,
+  roomType: true,
+  mealPlan: true,
+  tier: true,
+  numPax: true,
+  sensitiveEnc: true,
+} satisfies Prisma.ReservationSnapshotSelect;
+
+/** Writes return the whole row unless told otherwise, including detailEnc/folioEnc. */
+const onlyId = { id: true } satisfies Prisma.ReservationSnapshotSelect;
+
 @Injectable()
 export class ReservationsService {
   private readonly log = new Logger(ReservationsService.name);
@@ -138,6 +165,7 @@ export class ReservationsService {
         reservationIds.length > 0
           ? await this.prisma.reservationSnapshot.findMany({
               where: { hotelId, reservationId: { in: reservationIds } },
+              select: reservationSyncSelect,
             })
           : [];
       const existingById = new Map(existingRows.map((r) => [r.reservationId, r]));
@@ -161,6 +189,7 @@ export class ReservationsService {
               ...listFlags,
               checkInQueue: listFlags.checkInQueue,
             },
+            select: onlyId,
           });
           created++;
           continue;
@@ -175,6 +204,7 @@ export class ReservationsService {
         await this.prisma.reservationSnapshot.update({
           where: { id: existing.id },
           data: patch,
+          select: onlyId,
         });
         updated++;
       }
@@ -368,6 +398,7 @@ export class ReservationsService {
     const detailFetchedAt = new Date();
     const existing = await this.prisma.reservationSnapshot.findUnique({
       where: { hotelId_reservationId: { hotelId: hid, reservationId } },
+      select: reservationSyncSelect,
     });
 
     const snapshotData = {
@@ -386,11 +417,13 @@ export class ReservationsService {
           reservationId,
           ...snapshotData,
         },
+        select: onlyId,
       });
     } else {
       await this.prisma.reservationSnapshot.update({
         where: { id: existing.id },
         data: snapshotData,
+        select: onlyId,
       });
     }
 
@@ -408,6 +441,7 @@ export class ReservationsService {
 
     const existing = await this.prisma.reservationSnapshot.findUnique({
       where: { hotelId_reservationId: { hotelId: hid, reservationId } },
+      select: onlyId,
     });
 
     if (!existing) {
@@ -424,6 +458,7 @@ export class ReservationsService {
           folioEnc,
           folioFetchedAt,
         },
+        select: onlyId,
       });
     } else {
       const data: Prisma.ReservationSnapshotUpdateInput = { folioEnc, folioFetchedAt };
@@ -431,6 +466,7 @@ export class ReservationsService {
       await this.prisma.reservationSnapshot.update({
         where: { id: existing.id },
         data,
+        select: onlyId,
       });
     }
 
@@ -518,6 +554,7 @@ export class ReservationsService {
       data: {
         sensitiveEnc: encryptSensitivePayload(this.cipher, { ...sensitive, balance }),
       },
+      select: onlyId,
     });
   }
 

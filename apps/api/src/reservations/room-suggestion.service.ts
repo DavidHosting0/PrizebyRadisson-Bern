@@ -156,6 +156,7 @@ export class RoomSuggestionService {
       await this.prisma.reservationSnapshot.update({
         where: { hotelId_reservationId: { hotelId: hid, reservationId: row.reservationId } },
         data: { roomId: null },
+        select: { id: true },
       });
       await this.prisma.roomSuggestionLock.deleteMany({
         where: { hotelId: hid, reservationId: row.reservationId },

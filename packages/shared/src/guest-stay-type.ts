@@ -1,3 +1,5 @@
+import { dateTimeFormat } from './date-time-format';
+
 /** Hotel property timezone (Prize Bern). */
 export const HOTEL_TIME_ZONE = 'Europe/Zurich';
 
@@ -42,11 +44,11 @@ export function formatHotelDateOnly(value: Date | string): string {
     if (m) return m[1];
   }
   const d = value instanceof Date ? value : new Date(value);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: HOTEL_TIME_ZONE }).format(d);
+  return dateTimeFormat('en-CA', { timeZone: HOTEL_TIME_ZONE }).format(d);
 }
 
 export function hotelTodayIso(timeZone = HOTEL_TIME_ZONE): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+  return dateTimeFormat('en-CA', { timeZone }).format(new Date());
 }
 
 /** Calendar day difference between two YYYY-MM-DD strings (to − from). */

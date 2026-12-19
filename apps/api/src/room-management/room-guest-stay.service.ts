@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { RoomGuestStaySource } from '@prisma/client';
+import { Prisma, RoomGuestStaySource } from '@prisma/client';
 import type { ReservationUpsertRow } from '../emma/emma-reservation-sync';
 import { normalizeEmmaRoomNumber } from '../emma/emma-room-status-sync';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,6 +19,30 @@ type StayFieldPayload = {
   stayover: boolean;
   expectedDepartureTime: string | null;
 };
+
+/** Reservations without a guest stay are read in steps of this size. */
+const BACKFILL_BATCH = 200;
+
+const backfillSnapshotSelect = {
+  hotelId: true,
+  reservationId: true,
+  arrivalDate: true,
+  departureDate: true,
+  roomId: true,
+  checkIn: true,
+  checkOut: true,
+  checkInQueue: true,
+  inCheckInDone: true,
+  nightsStay: true,
+  roomType: true,
+  mealPlan: true,
+  tier: true,
+  numPax: true,
+  sensitiveEnc: true,
+  syncedAt: true,
+} satisfies Prisma.ReservationSnapshotSelect;
+
+type BackfillSnapshot = Prisma.ReservationSnapshotGetPayload<{ select: typeof backfillSnapshotSelect }>;
 
 @Injectable()
 export class RoomGuestStayService implements OnModuleInit {
@@ -222,18 +246,52 @@ export class RoomGuestStayService implements OnModuleInit {
     return result.count;
   }
 
-  /** One-time idempotent backfill from existing reservation snapshots. */
+  /**
+   * Backfill from stored reservation snapshots. Runs on every start, so it only reads
+   * reservations that have no guest stay yet (normally none); the sync keeps the others
+   * current. Reads in steps and never detailEnc/folioEnc: the history goes back two years
+   * and loading it whole took the API over PM2's memory limit right at the start.
+   */
   async backfillFromSnapshots(): Promise<number> {
     if (this.backfillDone) return 0;
     const hotelId = process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
-    const snapshots = await this.prisma.reservationSnapshot.findMany({
+    const missing = await this.snapshotIdsWithoutStay(hotelId);
+
+    let processed = 0;
+    for (let i = 0; i < missing.length; i += BACKFILL_BATCH) {
+      const snapshots = await this.prisma.reservationSnapshot.findMany({
+        where: { id: { in: missing.slice(i, i + BACKFILL_BATCH) } },
+        select: backfillSnapshotSelect,
+      });
+      processed += await this.backfillBatch(snapshots);
+    }
+
+    this.backfillDone = true;
+    if (processed > 0) {
+      this.log.log(`Backfilled ${processed} guest stays from ${missing.length} snapshots without one`);
+    }
+    return processed;
+  }
+
+  private async snapshotIdsWithoutStay(hotelId: string): Promise<string[]> {
+    const candidates = await this.prisma.reservationSnapshot.findMany({
       where: {
         hotelId,
         roomId: { not: null },
         OR: [{ checkIn: true }, { inCheckInDone: true }, { checkOut: true }],
       },
+      select: { id: true, reservationId: true },
     });
+    if (candidates.length === 0) return [];
+    const stays = await this.prisma.roomGuestStay.findMany({
+      where: { hotelId },
+      select: { reservationId: true },
+    });
+    const known = new Set(stays.map((stay) => stay.reservationId));
+    return candidates.filter((snap) => !known.has(snap.reservationId)).map((snap) => snap.id);
+  }
 
+  private async backfillBatch(snapshots: BackfillSnapshot[]): Promise<number> {
     let processed = 0;
     for (const snap of snapshots) {
       if (!shouldBackfillGuestStay(snap)) continue;
@@ -263,11 +321,6 @@ export class RoomGuestStayService implements OnModuleInit {
         },
       );
       processed++;
-    }
-
-    this.backfillDone = true;
-    if (processed > 0) {
-      this.log.log(`Backfilled ${processed} guest stays from ${snapshots.length} snapshots`);
     }
     return processed;
   }

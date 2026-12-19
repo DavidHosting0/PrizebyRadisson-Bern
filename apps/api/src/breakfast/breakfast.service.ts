@@ -1,3 +1,4 @@
+import { dateTimeFormat } from '@housekeeping/shared';
 import {
   BadRequestException,
   Injectable,
@@ -114,7 +115,7 @@ function computeStats(
       servedPersons += e.persons;
       servedRooms += 1;
       const hour = Number(
-        new Intl.DateTimeFormat('en-GB', {
+        dateTimeFormat('en-GB', {
           timeZone: HOTEL_TZ,
           hour: 'numeric',
           hour12: false,

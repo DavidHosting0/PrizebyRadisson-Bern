@@ -143,6 +143,16 @@ export class RoomManagementService {
         roomId: { not: null },
       },
       orderBy: [{ departureDate: 'desc' }, { arrivalDate: 'desc' }],
+      // Without detailEnc/folioEnc: this reads guests of every room, and they can be MBs each.
+      select: {
+        id: true,
+        reservationId: true,
+        roomId: true,
+        arrivalDate: true,
+        departureDate: true,
+        checkOut: true,
+        sensitiveEnc: true,
+      },
     });
 
     const fallbackRows = snapshots
