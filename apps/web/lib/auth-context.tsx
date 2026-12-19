@@ -9,7 +9,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, loginRequest, logoutRequest, setTokens, type Me } from './api';
+import { api, loginRequest, logoutRequest, type Me } from './api';
+import { disconnectSocket } from './socket';
 
 type AuthCtx = {
   user: Me | null;
@@ -48,11 +49,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const data = await loginRequest(email, password);
+    // A connection of whoever was signed in before must not go on.
+    disconnectSocket();
     setUser(data.user);
   }, []);
 
   const logout = useCallback(() => {
     logoutRequest();
+    disconnectSocket();
     setUser(null);
   }, []);
 

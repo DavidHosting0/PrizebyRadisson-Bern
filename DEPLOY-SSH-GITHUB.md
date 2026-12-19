@@ -136,6 +136,7 @@ WEB_ORIGIN=https://your-domain.com
 Notes:
 
 - **`PORT`** — Must match the API port you chose (e.g. **3101**).
+- **Local only** — Both listen on **127.0.0.1** only, so they are reachable through Nginx and not under `http://SERVER_IP:3100` or `:3101`. For a test without Nginx, use an SSH tunnel: `ssh -L 3100:127.0.0.1:3100 -L 3101:127.0.0.1:3101 user@server`.
 - **`WEB_ORIGIN`** — The **exact** origin visitors use for the **website** (scheme + host, **no path**). Examples: `https://housekeeping.example.com` or `http://YOUR_SERVER_IP:3100` during testing only.
 - For **photo uploads** in production, add `S3_*` variables (see repo root `.env.example`).
 
