@@ -9,6 +9,7 @@ import {
   storageSet,
 } from '../lib/storage';
 import { getMessages, loadExtensionLocale, watchExtensionLocale, type ExtensionMessages } from '../i18n';
+import { startEmmaDisplay } from '../lib/emma-display';
 import { isEmmaPage } from '../lib/emma-page';
 import { startBookingReviewReplyWatcher } from './booking-review-reply';
 import { startChatAlertWatcher } from './chat-alert';
@@ -216,9 +217,11 @@ function injectPanel() {
   });
   // These show activation codes and room suggestions, so they run on EMMA only.
   if (isEmmaPage()) {
-    startEmmaBernTicketWatcher();
-    startEmmaBernTicketListWatcher();
-    startEmmaRoomSuggestWatcher();
+    void startEmmaDisplay().then(() => {
+      startEmmaBernTicketWatcher();
+      startEmmaBernTicketListWatcher();
+      startEmmaRoomSuggestWatcher();
+    });
   }
   startBookingReviewReplyWatcher();
 

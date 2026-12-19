@@ -23,6 +23,7 @@ import {
   ticketMeta,
   ticketTone,
 } from '../lib/bt-emma-ui';
+import { emmaLarge, emmaShows, emmaZoom, onEmmaDisplayChange } from '../lib/emma-display';
 import {
   getMessages,
   loadExtensionLocale,
@@ -83,8 +84,8 @@ function ensureStyles() {
     style.id = STYLE_ID;
     document.documentElement.appendChild(style);
   }
-  if (style.dataset.v === '9') return;
-  style.dataset.v = '9';
+  if (style.dataset.v === '10') return;
+  style.dataset.v = '10';
   style.textContent = `
     [${CHIP_ATTR}]{
       display:block !important;
@@ -97,6 +98,7 @@ function ensureStyles() {
     }
     /* Check-in list: BELOW reservation number — do not sit in the number hbox */
     [${CHIP_ATTR}][data-surface="list"]{
+      zoom:${emmaZoom('btList')};
       display:flex !important;
       align-items:center;
       gap:0.3rem;
@@ -110,9 +112,11 @@ function ensureStyles() {
     .sapMHBox:has([${CHIP_ATTR}]){
       overflow:visible !important;
     }
-    .sapUiTableCellInner:has([${CHIP_ATTR}[data-surface="list"]]){
+    /* Enlarged: the row grows with the chip, and "eingelöst …" moves below instead of cutting off the code */
+    ${emmaLarge('btList')} .sapUiTableCellInner:has([${CHIP_ATTR}][data-surface="list"]){
       max-height:none !important;
     }
+    ${emmaLarge('btList')} [${CHIP_ATTR}][data-surface="list"]{flex-wrap:wrap}
     /* Room Status: chip on tile root so SAP content re-renders do not wipe it */
     .sapMGT.roomTiles,
     .sapMGT.roomTiles2,
@@ -121,6 +125,7 @@ function ensureStyles() {
       overflow:visible !important;
     }
     [${CHIP_ATTR}][data-surface="room"]{
+      zoom:${emmaZoom('btRooms')};
       position:absolute !important;
       left:0.4rem;
       bottom:0.35rem;
@@ -130,6 +135,7 @@ function ensureStyles() {
     }
     /* Room Status detail panel (click a room): flat card like the check-in toolbar */
     [${CHIP_ATTR}][data-surface="room-detail"]{
+      zoom:${emmaZoom('btRooms')};
       display:flex !important;
       flex-direction:column;
       align-items:flex-start;
@@ -620,11 +626,22 @@ function scanRoomDetailPanel() {
   void hydrateChip(host, booking);
 }
 
+function removeChips(surface: 'list' | 'room' | 'room-detail') {
+  document.querySelectorAll(`[${CHIP_ATTR}][data-surface="${surface}"]`).forEach((el) => el.remove());
+}
+
+/** Places switched off in the panel get no chips, and their tickets are not looked up either. */
 function scanAndMount() {
   ensureStyles();
-  scanCheckInList();
-  scanRoomStatusTiles();
-  scanRoomDetailPanel();
+  if (emmaShows('btList')) scanCheckInList();
+  else removeChips('list');
+  if (emmaShows('btRooms')) {
+    scanRoomStatusTiles();
+    scanRoomDetailPanel();
+  } else {
+    removeChips('room');
+    removeChips('room-detail');
+  }
 }
 
 function scheduleRefresh() {
@@ -651,6 +668,7 @@ export function startEmmaBernTicketListWatcher() {
     intl = intlLocale(l);
     repaintAll();
   });
+  const stopDisplay = onEmmaDisplayChange(scanAndMount);
 
   scanAndMount();
 
@@ -692,6 +710,7 @@ export function startEmmaBernTicketListWatcher() {
 
   return () => {
     obs.disconnect();
+    stopDisplay();
     if (refreshTimer) window.clearTimeout(refreshTimer);
     document.getElementById(STYLE_ID)?.remove();
     document.querySelectorAll(`[${CHIP_ATTR}]`).forEach((el) => el.remove());

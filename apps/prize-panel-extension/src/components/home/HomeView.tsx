@@ -16,7 +16,15 @@ import { isDamageOpen, isRequestOpen, type DmgRow, type ReqRow } from '@/compone
 import { Icon, Pill, type IconName, type PillTone } from '@/components/ui/panel-ui';
 import { HomeHeader } from './HomeHeader';
 
-export type AreaView = 'todo' | 'notes' | 'complaints' | 'breakfastWishes' | 'loans' | 'chat' | 'bernticket';
+export type AreaView =
+  | 'todo'
+  | 'notes'
+  | 'complaints'
+  | 'breakfastWishes'
+  | 'loans'
+  | 'chat'
+  | 'bernticket'
+  | 'emmaDisplay';
 
 type ChatPreviewMsg = {
   id: string;
@@ -297,7 +305,7 @@ export function HomeView({ onOpen }: { onOpen: (v: AreaView) => void }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-sidebar">
-      <HomeHeader />
+      <HomeHeader onEmmaDisplay={() => onOpen('emmaDisplay')} />
       <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
         <ChatCard onOpen={() => onOpen('chat')} />
         <ul className="mt-2 flex flex-col">

@@ -343,6 +343,20 @@ export type ExtensionMessages = {
     assignAllDone: string;
     assignAllPartial: string;
   };
+  emmaDisplay: {
+    title: string;
+    hint: string;
+    preview: string;
+    hidden: string;
+    groupBernTicket: string;
+    groupRooms: string;
+    placeReservation: string;
+    placeList: string;
+    placeRooms: string;
+    withAssignAll: string;
+    size: string;
+    reset: string;
+  };
   bookingReply: {
     brand: string;
     suggest: string;

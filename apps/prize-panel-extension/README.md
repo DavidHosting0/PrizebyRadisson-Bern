@@ -7,6 +7,7 @@ Einklappbares Sidepanel für PrizeBern Housekeeping, aktiv auf allen Websites.
 - Rechts andockendes Panel mit PrizeBern-Design
 - Login mit denselben Zugangsdaten wie die Webapp
 - Team-Chat, To-Do-/Schichtübergabe, Schichtnotizen, Beschwerden, Leihartikel
+- EMMA: BernTicket-Codes und Zimmervorschläge in Reservierung, Check-in-Liste und Zimmerstatus. Was davon erscheint und wie gross (80–160 %), stellt man im Panel ein: Profilbild → „Anzeige in EMMA“. Standard: alles an, 100 %; gilt pro Browser.
 - admin.booking.com: Knopf «Antwort vorschlagen» unter dem Antwortfeld einer Gästebewertung. Nur auf Klick schickt die Extension die Bewertung an die API, dazu die Punktzahl des Gastes, wenn sie auf der Karte gefunden wird (hilft beim Ton; die Statuszeile zeigt sie an); die KI-Antwort kommt ins Feld (nie automatisch gesendet), die englische Übersetzung darunter. Stil und Hotel-Fakten: Admin → Booking-Antworten (`/a/booking-antworten`).
 
 ## Entwicklung
@@ -68,5 +69,6 @@ Den Booking-Antwortknopf sehen Admins und Benutzer mit `REVIEW_REPLY_DRAFT` („
 
 - **Content Script** (`src/content/inject.ts`): injiziert Panel-Host + iframe auf http(s)
 - **Booking-Antworten** (`src/content/booking-review-reply.ts`, `src/background/review-reply.ts`): Knopf auf admin.booking.com; Rechte-Abfrage und API-Aufruf laufen über den Hintergrund, damit die API keinen CORS-Eintrag für Booking braucht
+- **EMMA** (`src/content/emma-*.ts`): Einblendungen in EMMA; Schalter und Grösse pro Stelle in `src/lib/emma-display.ts`
 - **Panel** (`src/panel/`): React-App im iframe
 - **Auth**: JWT in `chrome.storage.local` (getrennt von Website-`localStorage`)

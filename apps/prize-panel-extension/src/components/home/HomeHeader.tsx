@@ -99,7 +99,7 @@ export function DaytimeIcon({ part }: { part: Daypart }) {
 }
 
 /** Home header in one line: picture · greeting + first name · avatar (menu) · collapse. */
-export function HomeHeader() {
+export function HomeHeader({ onEmmaDisplay }: { onEmmaDisplay: () => void }) {
   const { user } = useAuth();
   const { m } = useI18n();
   const nav = usePanelNav();
@@ -136,7 +136,7 @@ export function HomeHeader() {
       <HeaderButton label={m.nav.collapse} onClick={nav.collapse}>
         <Icon name="chevronRight" size={16} />
       </HeaderButton>
-      {menuOpen && <UserMenu onClose={() => setMenuOpen(false)} />}
+      {menuOpen && <UserMenu onClose={() => setMenuOpen(false)} onEmmaDisplay={onEmmaDisplay} />}
     </header>
   );
 }

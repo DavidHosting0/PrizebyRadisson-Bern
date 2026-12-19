@@ -10,6 +10,7 @@ import {
   Icon,
   Sheet,
   SheetTitle,
+  Switch,
   btnPrimary,
   btnSecondary,
   fieldInput,
@@ -46,27 +47,8 @@ function MenuRow({
   );
 }
 
-function Switch({ on }: { on: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={clsx(
-        'relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-tap',
-        on ? 'bg-action' : 'bg-[#3A4A62]',
-      )}
-    >
-      <span
-        className={clsx(
-          'absolute h-3.5 w-3.5 rounded-full bg-white shadow transition-transform duration-tap',
-          on ? 'translate-x-[16px]' : 'translate-x-[2px]',
-        )}
-      />
-    </span>
-  );
-}
-
-/** Avatar menu: who is signed in, chat notifications, advanced (API URL), sign out. */
-export function UserMenu({ onClose }: { onClose: () => void }) {
+/** Avatar menu: who is signed in, chat notifications, display in EMMA, advanced (API URL), sign out. */
+export function UserMenu({ onClose, onEmmaDisplay }: { onClose: () => void; onEmmaDisplay: () => void }) {
   const { user, logout } = useAuth();
   const { m } = useI18n();
   const [notify, setNotify] = useState<boolean | null>(null);
@@ -125,6 +107,12 @@ export function UserMenu({ onClose }: { onClose: () => void }) {
             </span>
             <Switch on={notify ?? true} />
           </button>
+          <MenuRow
+            icon="eye"
+            label={m.emmaDisplay.title}
+            onClick={onEmmaDisplay}
+            right={<Icon name="chevronRight" size={13} className="text-sidebar-muted" />}
+          />
           <MenuRow
             icon="sliders"
             label={m.panel.advanced}
