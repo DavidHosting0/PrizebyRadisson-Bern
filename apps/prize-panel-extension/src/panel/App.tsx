@@ -14,6 +14,7 @@ import { LoansBoard } from '@/components/LoansBoard';
 import { TeamChatBoard } from '@/components/TeamChatBoard';
 import { AnnouncementGate } from '@/components/team-chat/Announcements';
 import { BernTicketBoard } from '@/components/BernTicketBoard';
+import { EmmaDisplayView } from '@/components/home/EmmaDisplayView';
 import { HomeView, type AreaView } from '@/components/home/HomeView';
 import { HeaderButton, Icon, PanelNavProvider, usePanelNav } from '@/components/ui/panel-ui';
 
@@ -68,6 +69,7 @@ function PanelBody({ view, onOpen }: { view: PanelView; onOpen: (v: AreaView) =>
   if (view === 'notes') return <ShiftNotesBoard />;
   if (view === 'complaints') return <ComplaintsBoard />;
   if (view === 'breakfastWishes') return <BreakfastWishesBoard />;
+  if (view === 'emmaDisplay') return <EmmaDisplayView />;
   return <LoansBoard />;
 }
 

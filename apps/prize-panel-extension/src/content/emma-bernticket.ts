@@ -24,6 +24,7 @@ import {
   ticketTone,
 } from '../lib/bt-emma-ui';
 import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
+import { emmaLarge, emmaShows, emmaZoom, onEmmaDisplayChange } from '../lib/emma-display';
 import { fetchEmmaStayDefaults, isPlaceholderGuestName } from '../lib/emma-odata';
 import {
   DIALOG_ID,
@@ -389,11 +390,14 @@ async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefau
 
 function ensureStyles() {
   const existing = document.getElementById(STYLE_ID);
-  if (existing?.dataset.v === '2') return;
+  if (existing?.dataset.v === '3') return;
   existing?.remove();
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.dataset.v = '2';
+  style.dataset.v = '3';
+  const zoom = emmaZoom('btReservation');
+  // Room left for padding when the group is enlarged: EMMA's footer bar does not grow.
+  const air = `(42px / ${zoom} - 25.6px)`;
   style.textContent = `
     /* Center BernTicket in the toolbar flex spacer */
     .sapMTBSpacer:has(#${HOST_ID}),
@@ -452,6 +456,22 @@ function ensureStyles() {
     #${FALLBACK_ID}[data-state="loading"]{padding-right:.75rem}
     #${FALLBACK_ID}[data-state="ticket"][data-closed="1"]{padding-right:.3rem}
     ${btBaseCss(`#${HOST_ID}, #${FALLBACK_ID}`)}
+
+    /* Size from the panel. Enlarged, the footer group gives up padding and then the side texts, never the code. */
+    #${HOST_ID}, #${FALLBACK_ID}{zoom:${zoom}}
+    ${emmaLarge('btReservation')} #${HOST_ID}{max-width:100% !important}
+    #${HOST_ID}{
+      padding-top:clamp(0px, calc(${air} * .2), .2rem) !important;
+      padding-bottom:clamp(0px, calc(${air} * .2), .2rem) !important;
+    }
+    #${HOST_ID} .pb-bt-code{
+      flex:none;
+      padding-top:clamp(0px, calc(${air} * .3), .3rem);
+      padding-bottom:clamp(0px, calc(${air} * .3), .3rem);
+    }
+    #${HOST_ID} .pb-bt-btn{flex:none;height:min(2rem, calc(40px / ${zoom}))}
+    #${HOST_ID} .pb-bt-brand, #${HOST_ID} .pb-bt-meta{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    #${HOST_ID} .pb-bt-meta{flex-shrink:4}
   `;
   document.documentElement.appendChild(style);
 }
@@ -653,7 +673,8 @@ async function tick() {
     return;
   }
 
-  if (!booking) {
+  // No booking on screen, or switched off in the panel.
+  if (!booking || !emmaShows('btReservation')) {
     document.getElementById(HOST_ID)?.remove();
     document.getElementById(FALLBACK_ID)?.remove();
     lastBooking = null;
@@ -706,6 +727,7 @@ export function startEmmaBernTicketWatcher() {
     lastBooking = null;
     scheduleRefresh();
   });
+  const stopDisplay = onEmmaDisplayChange(() => void tick());
 
   void tick();
 
@@ -772,6 +794,7 @@ export function startEmmaBernTicketWatcher() {
 
   return () => {
     obs.disconnect();
+    stopDisplay();
     if (refreshTimer) window.clearTimeout(refreshTimer);
     document.getElementById(HOST_ID)?.remove();
     document.getElementById(FALLBACK_ID)?.remove();

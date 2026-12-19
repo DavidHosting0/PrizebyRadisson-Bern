@@ -215,6 +215,26 @@ export function RoomBadge({ number, className }: { number: string; className?: s
   );
 }
 
+/** Only the picture of a switch; the button around it carries role and state. */
+export function Switch({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={clsx(
+        'relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-tap',
+        on ? 'bg-action' : 'bg-[#3A4A62]',
+      )}
+    >
+      <span
+        className={clsx(
+          'absolute h-3.5 w-3.5 rounded-full bg-white shadow transition-transform duration-tap',
+          on ? 'translate-x-[16px]' : 'translate-x-[2px]',
+        )}
+      />
+    </span>
+  );
+}
+
 /** Round check for tasks and notes. */
 export function RoundCheck({
   checked,
