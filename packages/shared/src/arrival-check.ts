@@ -150,7 +150,7 @@ export type ArrivalCheckRunItem = {
   alreadyCompletedRunId: string | null;
   /** Automatic BernTicket create outcome (null = not attempted / legacy rows). */
   bernTicketStatus: ArrivalCheckBernTicketStatus | null;
-  /** Error / skip reason when bernTicketStatus is FAILED. */
+  /** Error / skip reason when FAILED; with CREATED what an existing ticket lacks for the stay. */
   bernTicketError: string | null;
   /** Remote BernTicket id when created successfully. */
   bernTicketId: string | null;

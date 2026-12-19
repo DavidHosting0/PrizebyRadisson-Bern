@@ -5,7 +5,11 @@
  * ExternalReference;Name;GuestEmail;NumberOfPax;DateFrom;DateTo;TypeOfTicket
  */
 import * as XLSX from 'xlsx';
-import type { BernImportRow, BernTicketType } from '@housekeeping/shared';
+import {
+  normalizeBernTicketBookingNumber,
+  type BernImportRow,
+  type BernTicketType,
+} from '@housekeeping/shared';
 
 export type ImportTicketType = BernTicketType | '';
 
@@ -36,7 +40,8 @@ const COLUMN_MAPPING: Record<keyof ParsedExcelRow, { possibleNames: string[]; ty
   NumberOfAdults: { possibleNames: ['AD', 'Adults'], type: 'number' },
   NumberOfTeens: { possibleNames: ['Teens'], type: 'number' },
   NumberOfChildren: { possibleNames: ['CH', 'Children'], type: 'number' },
-  NumberOfBabys: { possibleNames: ['Babys', 'Babies', 'Infants'], type: 'number' },
+  // EMMA shortens its guest types to AD, CH and IN.
+  NumberOfBabys: { possibleNames: ['Babys', 'Babies', 'Infants', 'IN'], type: 'number' },
   DateFrom: { possibleNames: ['Arrival', 'Arrival Date', 'DateFrom', 'Date From'], type: 'string' },
   DateTo: { possibleNames: ['Departure', 'Departure Date', 'DateTo', 'Date To'], type: 'string' },
 };
@@ -172,10 +177,7 @@ function transformRow(
       continue;
     }
     if (field === 'BookingNumber') {
-      // EMMA lists reservation numbers with a leading 0 that Puma does not know.
-      let v = getCellValue(row, idx, worksheet, rowIndex, field);
-      if (v.startsWith('0')) v = v.substring(1);
-      rec[field] = v;
+      rec[field] = normalizeBernTicketBookingNumber(getCellValue(row, idx, worksheet, rowIndex, field));
       continue;
     }
     if (config.type === 'number') {

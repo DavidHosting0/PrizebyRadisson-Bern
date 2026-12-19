@@ -1899,6 +1899,7 @@
       "previewFailed": "CSV-Vorschau fehlgeschlagen.",
       "success": "{count, plural, one {# Ticket} other {# Tickets}} erfolgreich importiert.",
       "partialErrors": "{count, plural, one {# Buchung} other {# Buchungen}} nicht importiert:",
+      "existing": "{count, plural, one {# Reservierung hatte} other {# Reservierungen hatten}} schon ein BernTicket. Dafür wurde kein zweites erstellt.",
       "historyTitle": "Vergangene Imports",
       "historyEmpty": "Noch keine Imports.",
       "historyTickets": "{count, plural, one {# Ticket} other {# Tickets}}",

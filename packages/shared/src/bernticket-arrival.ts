@@ -1,10 +1,14 @@
 /**
  * Validation + create payload for automatic BernTicket creation during arrival check.
- * Caps: max 3 persons, max 30 nights (calendar days between arrival and departure).
+ * One ticket per person, children and babies included.
+ * Caps: max 3 adults (children come on top), max 30 nights (calendar days
+ * between arrival and departure).
  */
 
+import { normalizeBernTicketBookingNumber } from './bernticket';
 import { isPlaceholderGuestName } from './room-suggestion';
 
+/** Adults only: a family of two adults and two children still gets its tickets. */
 export const BERN_TICKET_MAX_PAX = 3;
 export const BERN_TICKET_MAX_STAY_DAYS = 30;
 
@@ -23,7 +27,10 @@ export type BernTicketArrivalInput = {
   arrivalDate: string | null | undefined;
   /** YYYY-MM-DD */
   departureDate: string | null | undefined;
+  /** Adults (EMMA NumPax1). */
   numPax: number | null | undefined;
+  /** Children, babies and other guests (EMMA NumPax2–4): each gets a ticket too. */
+  otherPax?: ReadonlyArray<number | null | undefined>;
 };
 
 export type BernTicketArrivalPrepareResult =
@@ -71,7 +78,7 @@ export function prepareBernTicketForArrival(
     };
   }
 
-  const bookingNumber = input.bookingNumber?.trim() ?? '';
+  const bookingNumber = normalizeBernTicketBookingNumber(input.bookingNumber);
   if (!bookingNumber) {
     return { ok: false, error: 'Buchungsnummer fehlt — BernTicket nicht erstellt.' };
   }
@@ -106,9 +113,13 @@ export function prepareBernTicketForArrival(
   if (pax > BERN_TICKET_MAX_PAX) {
     return {
       ok: false,
-      error: `Mehr als ${BERN_TICKET_MAX_PAX} Personen — BernTicket nicht erstellt.`,
+      error: `Mehr als ${BERN_TICKET_MAX_PAX} Erwachsene — BernTicket nicht erstellt.`,
     };
   }
+  const otherPax = (input.otherPax ?? []).reduce<number>(
+    (sum, n) => sum + (n != null && Number.isInteger(n) && n > 0 ? n : 0),
+    0,
+  );
 
   return {
     ok: true,
@@ -117,7 +128,7 @@ export function prepareBernTicketForArrival(
       bookingNumber,
       validFrom,
       validTo,
-      ticketsAmount: pax,
+      ticketsAmount: pax + otherPax,
     },
   };
 }

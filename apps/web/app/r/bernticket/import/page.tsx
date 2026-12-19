@@ -150,6 +150,9 @@ export default function BernTicketImportPage() {
           {result && (
             <BtAlert tone="success">
               {t('import.success', { count: result.imported })}
+              {result.existing ? (
+                <span className="mt-1 block">{t('import.existing', { count: result.existing })}</span>
+              ) : null}
               {result.errors?.length ? (
                 <span className="mt-1 block text-[#F3D19B]">
                   {t('import.partialErrors', { count: result.errors.length })}{' '}

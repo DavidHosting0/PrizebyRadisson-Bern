@@ -1862,6 +1862,7 @@
       "previewFailed": "Не вдалося створити перегляд CSV.",
       "success": "Імпортовано: {count, plural, one {# квиток} few {# квитки} many {# квитків} other {# квитка}}.",
       "partialErrors": "Не імпортовано бронювань ({count}):",
+      "existing": "Бронювання, які вже мали BernTicket: {count}. Другий квиток не створено.",
       "historyTitle": "Попередні імпорти",
       "historyEmpty": "Імпортів ще немає.",
       "historyTickets": "{count, plural, one {# квиток} few {# квитки} many {# квитків} other {# квитка}}",

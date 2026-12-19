@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { BernTicket, BernTicketImport, Prisma } from '@prisma/client';
+import { normalizeBernTicketBookingNumber } from '@housekeeping/shared';
 import type {
   BernImportRow,
   BernTicketCreateBody,
@@ -17,7 +18,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { bernRowsToCsvBuffer, parseExcelToBernRows, type ImportTicketType } from './bernticket-excel';
 import { BtApiError } from './bernticket.types';
 import { PumaClientService, type PumaImportResult } from './puma-client.service';
-import { toIsoDateOrNull } from './puma-logic';
+import { bernTicketGap, bookingNumberVariants, isWorkingTicket, toIsoDateOrNull } from './puma-logic';
 
 /** Who did it: the signed-in user, or for the arrival check the user who started the run. */
 export type BernTicketActor = { id: string | null; name: string | null; email: string | null };
@@ -109,7 +110,10 @@ export class BernTicketService {
     const search = q.search?.trim();
     if (search) {
       const contains = { contains: search, mode: 'insensitive' as const };
+      // "0175792544" copied from EMMA also finds the ticket stored without the zero.
+      const number = normalizeBernTicketBookingNumber(search);
       where.OR = [
+        ...(number !== search ? [{ bookingNumber: { contains: number, mode: 'insensitive' as const } }] : []),
         { guestName: contains },
         { bookingNumber: contains },
         { otaNumber: contains },
@@ -158,8 +162,54 @@ export class BernTicketService {
 
   // ------------------------------------------------------------------ write
 
+  /** Working tickets on Puma for these reservations, the newest one per (normalised) number. */
+  private async workingTickets(bookingNumbers: string[]): Promise<Map<string, TicketWithCreator>> {
+    const found = new Map<string, TicketWithCreator>();
+    const variants = [...new Set(bookingNumbers.flatMap(bookingNumberVariants))];
+    if (variants.length === 0) return found;
+    const rows = await this.prisma.bernTicket.findMany({
+      where: { bookingNumber: { in: variants }, status: { not: 'INVALIDATED' }, externalId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      include: { createdBy: CREATOR },
+    });
+    for (const t of rows) {
+      const number = normalizeBernTicketBookingNumber(t.bookingNumber);
+      if (isWorkingTicket(t) && !found.has(number)) found.set(number, t);
+    }
+    return found;
+  }
+
+  /** Our ticket for a Puma booking, if it is already in the list. */
+  private ticketByExternalId(externalId: string | null | undefined): Promise<TicketWithCreator | null> {
+    if (!externalId) return Promise.resolve(null);
+    return this.prisma.bernTicket.findFirst({
+      where: { externalId, status: { not: 'INVALIDATED' } },
+      orderBy: { createdAt: 'desc' },
+      include: { createdBy: CREATOR },
+    });
+  }
+
+  /** What an existing ticket lacks for this stay (persons, dates), or null when it covers it. */
+  private gapOf(
+    ticket: TicketWithCreator,
+    stay: { validFrom: string; validTo: string; ticketsAmount?: number },
+  ): string | null {
+    return bernTicketGap(
+      { validFrom: ymd(ticket.validFrom), validTo: ymd(ticket.validTo), ticketsAmount: ticket.ticketsAmount },
+      stay,
+    );
+  }
+
   /** Form: booking or OTA number required, then Puma, then our list. */
   async create(body: BernTicketCreateBody, actor: BernTicketActor): Promise<BernTicketDto> {
+    return this.toDto((await this.createOnPuma(body, actor, 'replace')).ticket);
+  }
+
+  private async createOnPuma(
+    body: BernTicketCreateBody,
+    actor: BernTicketActor,
+    onExisting: 'replace' | 'keep',
+  ): Promise<{ ticket: TicketWithCreator; existed: boolean }> {
     if (!body.bookingNumber?.trim() && !body.otaNumber?.trim()) {
       throw new BadRequestException('Buchungsnummer oder OTA-Nummer muss angegeben werden');
     }
@@ -169,21 +219,36 @@ export class BernTicketService {
     if (!validTo) throw new BadRequestException('Gültig bis (Datum) erforderlich');
     const ticketsAmount = Math.max(1, Number(body.ticketsAmount) || 1);
     const guestName = body.guestName.trim();
+    const bookingNumber = normalizeBernTicketBookingNumber(body.bookingNumber);
 
-    const created = await this.puma.createBooking({
-      guestName,
-      bookingNumber: body.bookingNumber?.trim(),
-      otaNumber: body.otaNumber?.trim(),
-      validFrom,
-      validTo,
-      ticketsAmount,
-    });
+    const created = await this.puma.createBooking(
+      {
+        guestName,
+        bookingNumber: bookingNumber || undefined,
+        otaNumber: body.otaNumber?.trim(),
+        validFrom,
+        validTo,
+        ticketsAmount,
+      },
+      { onExisting },
+    );
+    if (created.existed) {
+      const known = await this.ticketByExternalId(created.bookingId);
+      if (known) return { ticket: known, existed: true };
+    }
+    if (created.replacedBookingId) {
+      // Puma cancelled the older booking: our list must not show two working tickets.
+      await this.prisma.bernTicket.updateMany({
+        where: { externalId: created.replacedBookingId, status: { not: 'INVALIDATED' } },
+        data: { status: 'INVALIDATED' },
+      });
+    }
 
     const now = new Date();
     const ticket = await this.prisma.bernTicket.create({
       data: {
         guestName,
-        bookingNumber: body.bookingNumber?.trim() || null,
+        bookingNumber: bookingNumber || null,
         otaNumber: body.otaNumber?.trim() || null,
         validFrom: dateOnly(validFrom),
         validTo: dateOnly(validTo),
@@ -201,16 +266,26 @@ export class BernTicketService {
       },
       include: { createdBy: CREATOR },
     });
-    return this.toDto(ticket);
+    return { ticket, existed: !!created.existed };
   }
 
   /**
-   * For the arrival check: same as the form, created by the user who started
-   * the run. Throws BtApiError.
+   * For the arrival check: the ticket of this reservation. One from the import,
+   * the panel or an earlier run stays as it is; otherwise a new one, created by
+   * the user who started the run. `gap` says what an existing ticket lacks for
+   * this stay. Throws BtApiError.
    */
-  async createTicket(body: BernTicketCreateBody, actor: BernTicketActor): Promise<BernTicketDto> {
+  async ensureTicket(
+    body: BernTicketCreateBody,
+    actor: BernTicketActor,
+  ): Promise<{ ticket: BernTicketDto; existed: boolean; gap: string | null }> {
     try {
-      return await this.create(body, actor);
+      const number = normalizeBernTicketBookingNumber(body.bookingNumber);
+      const known = number ? (await this.workingTickets([number])).get(number) : undefined;
+      const { ticket, existed } = known
+        ? { ticket: known, existed: true }
+        : await this.createOnPuma(body, actor, 'keep');
+      return { ticket: this.toDto(ticket), existed, gap: existed ? this.gapOf(ticket, body) : null };
     } catch (e) {
       if (e instanceof BtApiError) throw e;
       const message = e instanceof Error ? e.message : 'BernTicket-Erstellung fehlgeschlagen.';
@@ -228,7 +303,10 @@ export class BernTicketService {
     if (!validFrom || !validTo) throw new BadRequestException('Gültig ab und Gültig bis sind erforderlich');
     const ticketsAmount = Math.max(1, Number(body.ticketsAmount) || 1);
     const guestName = body.guestName.trim();
-    const bookingNumber = body.bookingNumber?.trim() || ticket.bookingNumber;
+    // Only a number that really changes is sent: "0175…" and "175…" are the same reservation.
+    const wanted = normalizeBernTicketBookingNumber(body.bookingNumber);
+    const bookingNumber =
+      !wanted || wanted === normalizeBernTicketBookingNumber(ticket.bookingNumber) ? ticket.bookingNumber : wanted;
 
     if (ticket.externalId) {
       await this.puma.updateBooking(ticket.externalId, {
@@ -373,7 +451,10 @@ export class BernTicketService {
     }
   }
 
-  /** Excel → stored import → one Puma booking per row → our tickets. */
+  /**
+   * Excel → stored import → one Puma booking per row → our tickets. Reservations
+   * that already have a ticket (arrival check, panel, earlier import) are skipped.
+   */
   async importExcel(
     file: { buffer: Buffer; originalname?: string },
     ticketType: ImportTicketType,
@@ -412,19 +493,37 @@ export class BernTicketService {
     rows: BernImportRow[],
     actor: BernTicketActor,
   ): Promise<BernTicketImportResult> {
-    const result: PumaImportResult = await this.puma.importBookings(
-      rows.map((r) => ({
-        bookingNumber: r.bookingNumber,
-        guestName: r.guestName,
-        guestEmail: r.guestEmail || undefined,
-        validFrom: r.validFrom,
-        validTo: r.validTo,
-        ticketsAmount: r.ticketsAmount,
-        typeOfTicket: r.typeOfTicket || batch.ticketType || 'SINGLE',
-      })),
-    );
+    const known = await this.workingTickets(rows.map((r) => r.bookingNumber));
+    const numberOf = (r: BernImportRow) => normalizeBernTicketBookingNumber(r.bookingNumber);
+    const missing = rows.filter((r) => !known.has(numberOf(r)));
+    let existing = 0;
+    const gaps: PumaImportResult['errors'] = [];
+    const keep = (ticket: TicketWithCreator, row: BernImportRow) => {
+      existing++;
+      const gap = this.gapOf(ticket, row);
+      if (gap) gaps.push({ bookingNumber: numberOf(row), error: gap });
+    };
+    for (const row of rows) {
+      const ticket = known.get(numberOf(row));
+      if (ticket) keep(ticket, row);
+    }
 
-    if (result.errors.length > 0 && result.created.length === 0) {
+    const result: PumaImportResult =
+      missing.length === 0
+        ? { created: [], errors: [] }
+        : await this.puma.importBookings(
+            missing.map((r) => ({
+              bookingNumber: numberOf(r),
+              guestName: r.guestName,
+              guestEmail: r.guestEmail || undefined,
+              validFrom: r.validFrom,
+              validTo: r.validTo,
+              ticketsAmount: r.ticketsAmount,
+              typeOfTicket: r.typeOfTicket || batch.ticketType || 'SINGLE',
+            })),
+          );
+
+    if (result.errors.length > 0 && result.created.length === 0 && existing === 0) {
       const msg = result.errors.map((e) => `${e.bookingNumber}: ${e.error}`).join('; ');
       throw new BtApiError(`Import fehlgeschlagen: ${msg}`, 502, 'PROXY_ERROR');
     }
@@ -432,7 +531,14 @@ export class BernTicketService {
     const now = new Date();
     const ids: string[] = [];
     for (const item of result.created) {
-      const row = rows.find((r) => r.bookingNumber === item.bookingNumber);
+      const row = missing.find((r) => numberOf(r) === item.bookingNumber);
+      // Puma already had it: meanwhile in our list too (arrival check, or the same row twice)?
+      const listed = item.existed ? await this.ticketByExternalId(item.externalId) : null;
+      if (listed) {
+        if (row) keep(listed, row);
+        else existing++;
+        continue;
+      }
       const ticket = await this.prisma.bernTicket.create({
         data: {
           guestName: row?.guestName ?? item.bookingNumber,
@@ -460,10 +566,12 @@ export class BernTicketService {
       where: { id: batch.id },
       data: { importedAt: now, ticketIds: ids },
     });
+    const errors = [...result.errors, ...gaps];
     return {
       imported: ids.length,
       ticketIds: ids,
-      errors: result.errors.length > 0 ? result.errors : undefined,
+      existing: existing || undefined,
+      errors: errors.length > 0 ? errors : undefined,
     };
   }
 
