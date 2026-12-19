@@ -243,8 +243,8 @@ function scrapeDomPax(): number | null {
   let found = false;
   for (const re of [
     /^(AD|Adults?|Erwachsene)$/i,
-    /^(CH|Child(ren)?|Kinder?)$/i,
-    /^(IN|Infants?|Kleinkinder?)$/i,
+    /^(CH|Child(ren)?|Kind(er)?)$/i,
+    /^(IN|Infants?|Kleinkind(er)?)$/i,
   ]) {
     const raw = fieldTextNearLabel(paxRoot, re);
     const n = raw == null ? NaN : parseInt(raw.replace(/[^\d]/g, ''), 10);

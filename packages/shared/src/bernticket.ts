@@ -6,6 +6,15 @@
 /** Error `code` when Puma asks for a 2FA code; any signed-in user can enter it. */
 export const BERN_TICKET_2FA_REQUIRED = 'BERN_TICKET_2FA_REQUIRED';
 
+/**
+ * One format for EMMA reservation numbers on Puma: without leading zeros.
+ * EMMA stores "0175792544" and shows "175792544"; Puma takes those for two
+ * different bookings, so a guest would get two tickets.
+ */
+export function normalizeBernTicketBookingNumber(raw: string | null | undefined): string {
+  return (raw ?? '').trim().replace(/^0+(?=\d)/, '');
+}
+
 export type BernTicketStatus = 'CREATED' | 'PRINTED' | 'IMPORTED' | 'INVALIDATED';
 export type BernTicketSource = 'CREATED' | 'IMPORTED';
 export type BernTicketType = 'SINGLE' | 'GROUP';
@@ -121,6 +130,8 @@ export type BernTicketImportResult = {
   imported: number;
   ticketIds: string[];
   importId?: string;
+  /** Reservations that already had a ticket: nothing was created for them. */
+  existing?: number;
   errors?: Array<{ bookingNumber: string; error: string }>;
 };
 

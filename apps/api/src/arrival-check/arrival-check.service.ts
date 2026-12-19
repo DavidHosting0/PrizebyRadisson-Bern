@@ -1355,17 +1355,19 @@ export class ArrivalCheckService implements OnModuleInit {
       }
 
       // BernTicket: never blocks folio / VCC processing.
-      await this.createBernTicketForArrivalItem({
+      const bernTicketNote = await this.createBernTicketForArrivalItem({
         itemId,
         reservationId: item.reservationId,
         guestName: sensitive?.mainGuestName ?? null,
         arrivalDate: snap ? formatHotelDateOnly(snap.arrivalDate) : '',
         departureDate: snap ? formatHotelDateOnly(snap.departureDate) : '',
         numPax: snap?.numPax ?? null,
+        otherPax: [sensitive?.numPax2, sensitive?.numPax3, sensitive?.numPax4],
         classifyBase: this.classifyMessage(decision, categoryLabel),
         emailNote,
         creator: item.run.createdBy,
       });
+      const itemNote = [emailNote, bernTicketNote].filter(Boolean).join(' ');
 
       if (hasArrivalCheckForbiddenFolioActivity(folio)) {
         await this.prisma.arrivalCheckRunItem.update({
@@ -1504,7 +1506,7 @@ export class ArrivalCheckService implements OnModuleInit {
           paymentInvoice: payment.paymentInvoice,
           paymentDepositId: payment.paymentDepositId,
           paymentError: null,
-          statusMessage: emailNote ? `${doneMessage} ${emailNote}` : doneMessage,
+          statusMessage: itemNote ? `${doneMessage} ${itemNote}` : doneMessage,
           finishedAt: completedAt,
         },
       });
@@ -1807,8 +1809,10 @@ export class ArrivalCheckService implements OnModuleInit {
   }
 
   /**
-   * Create a BernTicket for this reservation. Never throws — failures only set
-   * bernTicketStatus/Error and must not affect folio / VCC processing.
+   * Create a BernTicket for this reservation, unless it already has one (then
+   * that one stays). Never throws — failures only set bernTicketStatus/Error
+   * and must not affect folio / VCC processing. Returns a note for the
+   * reception when an existing ticket does not cover the stay.
    */
   private async createBernTicketForArrivalItem(params: {
     itemId: string;
@@ -1816,12 +1820,15 @@ export class ArrivalCheckService implements OnModuleInit {
     guestName: string | null;
     arrivalDate: string;
     departureDate: string;
+    /** Adults. */
     numPax: number | null;
+    /** Children, babies and other guests. */
+    otherPax: Array<number | null | undefined>;
     classifyBase: string;
     emailNote: string | null;
     /** The user who started the run: the ticket's creator. */
     creator: BernTicketActor;
-  }): Promise<void> {
+  }): Promise<string | null> {
     const statusSuffix = params.emailNote ? ` ${params.emailNote}` : '';
     const restoreMessage = `${params.classifyBase}${statusSuffix}`.trim();
 
@@ -1842,6 +1849,7 @@ export class ArrivalCheckService implements OnModuleInit {
         arrivalDate: params.arrivalDate,
         departureDate: params.departureDate,
         numPax: params.numPax,
+        otherPax: params.otherPax,
       });
 
       if (!prepared.ok) {
@@ -1854,19 +1862,23 @@ export class ArrivalCheckService implements OnModuleInit {
             statusMessage: restoreMessage,
           },
         });
-        return;
+        return null;
       }
 
-      const ticket = await this.bernTicket.createTicket(prepared.body, params.creator);
+      const { ticket, existed, gap } = await this.bernTicket.ensureTicket(prepared.body, params.creator);
+      if (existed) {
+        this.log.log(`BernTicket exists already reservation=${params.reservationId} ticket=${ticket.id}`);
+      }
       await this.prisma.arrivalCheckRunItem.update({
         where: { id: params.itemId },
         data: {
           bernTicketStatus: 'CREATED',
-          bernTicketError: null,
+          bernTicketError: gap,
           bernTicketId: ticket.id,
-          statusMessage: restoreMessage,
+          statusMessage: gap ? `${restoreMessage} ${gap}` : restoreMessage,
         },
       });
+      return gap;
     } catch (err) {
       const message =
         err instanceof BtApiError
@@ -1892,6 +1904,7 @@ export class ArrivalCheckService implements OnModuleInit {
           `BernTicket status persist failed reservation=${params.reservationId}: ${(persistErr as Error).message}`,
         );
       }
+      return null;
     }
   }
 

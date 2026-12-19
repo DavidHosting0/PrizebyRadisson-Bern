@@ -220,7 +220,7 @@ export function buildArrivalCheckMockRun(
             bernTicketStatus: btOk ? 'CREATED' : 'FAILED',
             bernTicketError: btOk
               ? null
-              : 'Mehr als 3 Personen — BernTicket nicht erstellt.',
+              : 'Mehr als 3 Erwachsene — BernTicket nicht erstellt.',
             bernTicketId: btOk ? `bt-mock-${i}` : null,
           }),
         );
