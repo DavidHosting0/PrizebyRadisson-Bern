@@ -1,4 +1,4 @@
-import { compareRoomNumbers, floorFromRoomNumber, HOTEL_TIME_ZONE } from '@housekeeping/shared';
+import { dateTimeFormat, compareRoomNumbers, floorFromRoomNumber, HOTEL_TIME_ZONE } from '@housekeeping/shared';
 import type { DailyCleaningSummary } from '@housekeeping/shared';
 
 export type WorkItemKind = 'ROOM' | 'PUBLIC_AREA';
@@ -446,7 +446,7 @@ export { LATE_ROOM_WEIGHT, RESTANT_DIRTY_FACTOR };
 
 /** Local minutes since midnight in hotel TZ. */
 export function hotelLocalMinutes(d: Date, timeZone = HOTEL_TIME_ZONE): number {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  const parts = dateTimeFormat('en-GB', {
     timeZone,
     hour: '2-digit',
     minute: '2-digit',
@@ -507,7 +507,7 @@ export function hotelLocalMidnightToUtc(dateIso: string, timeZone = HOTEL_TIME_Z
   const desiredAsUtc = Date.UTC(y, mo - 1, d, 0, 0, 0, 0);
   let guess = desiredAsUtc;
   for (let i = 0; i < 4; i++) {
-    const parts = new Intl.DateTimeFormat('en-US', {
+    const parts = dateTimeFormat('en-US', {
       timeZone,
       year: 'numeric',
       month: '2-digit',

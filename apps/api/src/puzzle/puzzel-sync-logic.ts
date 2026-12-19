@@ -1,3 +1,4 @@
+import { dateTimeFormat } from '@housekeeping/shared';
 /**
  * Pure helpers for the Puzzel sync: configuration, status and time mapping,
  * the failed-login brake, and the mapping from parsed Puzzel data to rows.
@@ -120,7 +121,7 @@ const MONTHS: Record<string, number> = {
 };
 
 function tzOffsetMs(utcMs: number, timeZone: string): number {
-  const dtf = new Intl.DateTimeFormat('en-US', {
+  const dtf = dateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',
     year: 'numeric',

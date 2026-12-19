@@ -51,6 +51,17 @@ export class DeparturesService {
         OR: [{ checkOut: false }, ...(date === today ? [{ checkOut: true }] : [])],
       },
       orderBy: [{ roomId: 'asc' }, { reservationId: 'asc' }],
+      // Without detailEnc/folioEnc: they can be MBs each and this list never shows them.
+      select: {
+        reservationId: true,
+        roomId: true,
+        arrivalDate: true,
+        departureDate: true,
+        checkIn: true,
+        checkOut: true,
+        sensitiveEnc: true,
+        syncedAt: true,
+      },
     });
 
     const filtered = snapshots.filter((row) => matchesDepartureDateQuery(row, date, today));

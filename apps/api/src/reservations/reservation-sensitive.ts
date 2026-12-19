@@ -1,3 +1,4 @@
+import { dateTimeFormat } from '@housekeeping/shared';
 import { Logger } from '@nestjs/common';
 import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
 
@@ -171,12 +172,12 @@ export function parseEmmaDateToIso(v: unknown): string | null {
 export function parseEmmaDateOnly(v: unknown, timeZone = 'Europe/Zurich'): Date | null {
   const iso = parseEmmaDateToIso(v);
   if (!iso) return null;
-  const local = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso));
+  const local = dateTimeFormat('en-CA', { timeZone }).format(new Date(iso));
   return dateOnlyFromIso(local);
 }
 
 export function todayIsoDate(timeZone = 'Europe/Zurich'): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date());
+  return dateTimeFormat('en-CA', { timeZone }).format(new Date());
 }
 
 /** UTC midnight for a YYYY-MM-DD string (matches Prisma @db.Date storage). */

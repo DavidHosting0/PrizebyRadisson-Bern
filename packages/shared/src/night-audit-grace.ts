@@ -1,3 +1,5 @@
+import { dateTimeFormat } from './date-time-format';
+
 /** Hotel local night-audit window when EMMA may be unreachable briefly. */
 export const NIGHT_AUDIT_TIMEZONE = 'Europe/Zurich';
 export const NIGHT_AUDIT_START_HOUR = 2;
@@ -6,7 +8,7 @@ export const NIGHT_AUDIT_END_HOUR = 7;
 export const NIGHT_AUDIT_GRACE_MS = 30 * 60 * 1000;
 
 export function hotelLocalHour(now: Date, timeZone = NIGHT_AUDIT_TIMEZONE): number {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  const parts = dateTimeFormat('en-GB', {
     timeZone,
     hour: 'numeric',
     hourCycle: 'h23',

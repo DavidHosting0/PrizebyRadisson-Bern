@@ -94,6 +94,23 @@ type PaymentPhaseResult = {
   manualReason: string | null;
 };
 
+/**
+ * Columns a run needs per reservation. Never detailEnc/folioEnc (can be MBs each): the run
+ * page asks every second while a run is active.
+ */
+const runSnapshotSelect = {
+  reservationId: true,
+  roomId: true,
+  arrivalDate: true,
+  departureDate: true,
+  roomType: true,
+  numPax: true,
+  sensitiveEnc: true,
+  checkInBusinessDate: true,
+  arrivalCheckCompletedAt: true,
+  arrivalCheckLastRunId: true,
+} as const;
+
 @Injectable()
 export class ArrivalCheckService implements OnModuleInit {
   private readonly log = new Logger(ArrivalCheckService.name);
@@ -178,6 +195,7 @@ export class ArrivalCheckService implements OnModuleInit {
         ...this.checkInArrivalsWhere(hid),
         reservationId: { in: uniqueIds },
       },
+      select: runSnapshotSelect,
     });
     const validIdSet = new Set(validSnapshots.map((s) => s.reservationId));
     const invalidIds = uniqueIds.filter((id) => !validIdSet.has(id));
@@ -892,6 +910,7 @@ export class ArrivalCheckService implements OnModuleInit {
       reservationIds.length > 0
         ? await this.prisma.reservationSnapshot.findMany({
             where: { hotelId: run.hotelId, reservationId: { in: reservationIds } },
+            select: runSnapshotSelect,
           })
         : [];
 
