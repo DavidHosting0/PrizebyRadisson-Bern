@@ -1309,6 +1309,11 @@
     "roomAssignmentButton": "Oda atama"
   },
   "technician": {
+    "rackPage": {
+      "subtitle": "Oda durumu ve odada kimin kaldığı.",
+      "vacant": "Boş",
+      "guestUnnamed": "İsimsiz misafir"
+    },
     "maintenanceTitle": "Bakım",
     "roomsTitle": "Odalar",
     "maintenancePage": {

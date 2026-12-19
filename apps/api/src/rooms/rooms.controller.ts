@@ -26,6 +26,13 @@ export class RoomsController {
     });
   }
 
+  // Must stay above ':roomId', which would otherwise take "rack" for a room id.
+  @Get('rack')
+  @RequirePermissions(PermissionCode.ROOMS_READ)
+  findRack(@CurrentUser() user: AuthenticatedUser) {
+    return this.rooms.findRack(user);
+  }
+
   @Post(':roomId/mark-clean')
   @RequirePermissions(PermissionCode.CHECKLIST_TASK_UPDATE)
   markClean(@Param('roomId') roomId: string, @CurrentUser() user: AuthenticatedUser) {

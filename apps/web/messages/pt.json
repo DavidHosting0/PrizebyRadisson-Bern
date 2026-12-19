@@ -1309,6 +1309,11 @@
     "roomAssignmentButton": "Atribuição de quartos"
   },
   "technician": {
+    "rackPage": {
+      "subtitle": "Estado de cada quarto e quem está nele.",
+      "vacant": "Livre",
+      "guestUnnamed": "Hóspede sem nome"
+    },
     "maintenanceTitle": "Manutenção",
     "roomsTitle": "Quartos",
     "maintenancePage": {
