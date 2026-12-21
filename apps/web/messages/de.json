@@ -1460,6 +1460,7 @@
     "openPdf": "PDF öffnen",
     "opening": "Wird geöffnet…",
     "openFailed": "Die Anleitung konnte nicht geöffnet werden. Bitte versuche es noch einmal.",
+    "inGerman": "Nur auf Deutsch",
     "moreGuides": "Weitere Anleitungen"
   },
   "commandPalette": {

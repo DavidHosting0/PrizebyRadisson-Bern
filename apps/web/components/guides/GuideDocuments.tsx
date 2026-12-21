@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import type { GuideDocumentDto } from '@housekeeping/shared';
+import { guideLanguageFor, type GuideDocumentDto, type GuideLanguage } from '@housekeeping/shared';
 import { apiResponse } from '@/lib/api';
+import { useLocale } from '@/lib/locale-context';
 import { APP_DARK_CARD } from '@/components/nav/AppPageChrome';
 
 /** True when the printed guide matches the search text (title, topic, chapters, keywords). */
@@ -18,13 +19,13 @@ export function guideDocumentMatches(doc: GuideDocumentDto, query: string): bool
 }
 
 /**
- * Opens the PDF in a new tab. The tab is opened right away, inside the click,
- * so the browser does not block it; the file follows once it is loaded.
+ * Opens the PDF in a new tab, in the language listed on the card. The tab is opened right
+ * away, inside the click, so the browser does not block it; the file follows once it is loaded.
  */
-async function openGuidePdf(code: string): Promise<void> {
+async function openGuidePdf(code: string, lang: GuideLanguage): Promise<void> {
   const tab = window.open('', '_blank');
   try {
-    const res = await apiResponse(`/guides/documents/${encodeURIComponent(code)}/pdf`);
+    const res = await apiResponse(`/guides/documents/${encodeURIComponent(code)}/pdf?lang=${lang}`);
     const url = URL.createObjectURL(await res.blob());
     if (tab) tab.location.href = url;
     else window.location.href = url;
@@ -37,6 +38,9 @@ async function openGuidePdf(code: string): Promise<void> {
 
 export function GuideDocuments({ documents }: { documents: GuideDocumentDto[] }) {
   const t = useTranslations('guides');
+  const { locale } = useLocale();
+  // Guides not yet translated are listed in German; say so to people who read another language.
+  const readerLanguage = guideLanguageFor(locale);
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -48,11 +52,11 @@ export function GuideDocuments({ documents }: { documents: GuideDocumentDto[] })
   }
   const ordered = Array.from(groups.values()).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 
-  const open = async (code: string) => {
+  const open = async (code: string, lang: GuideLanguage) => {
     setFailed(null);
     setOpening(code);
     try {
-      await openGuidePdf(code);
+      await openGuidePdf(code, lang);
     } catch {
       setFailed(code);
     } finally {
@@ -73,7 +77,7 @@ export function GuideDocuments({ documents }: { documents: GuideDocumentDto[] })
               <li key={doc.code}>
                 <button
                   type="button"
-                  onClick={() => void open(doc.code)}
+                  onClick={() => void open(doc.code, doc.lang)}
                   disabled={opening === doc.code}
                   className={clsx(
                     APP_DARK_CARD,
@@ -83,6 +87,9 @@ export function GuideDocuments({ documents }: { documents: GuideDocumentDto[] })
                   <span className="text-lg font-semibold text-white group-hover:text-action">{doc.title}</span>
                   {doc.subtitle && <span className="mt-2 line-clamp-3 flex-1 text-sm text-sidebar-muted">{doc.subtitle}</span>}
                   <span className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sidebar-muted">
+                    {doc.lang !== readerLanguage && (
+                      <span className="rounded border border-sidebar-muted/40 px-1.5 py-0.5 font-medium">{t('inGerman')}</span>
+                    )}
                     {doc.audience && <span>{t('forAudience', { audience: doc.audience })}</span>}
                     {doc.audience && doc.pages > 0 && <span aria-hidden>·</span>}
                     {doc.pages > 0 && <span>{t('pages', { count: doc.pages })}</span>}
