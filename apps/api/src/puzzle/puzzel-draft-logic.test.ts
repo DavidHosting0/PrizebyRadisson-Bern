@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  coerceReservation,
+  coerceReservationSearch,
+  coerceTopics,
+  emptyReservation,
   normalizeAnalysisDetails,
   reservationLookup,
   requestsNeedingInvoice,
@@ -9,8 +13,8 @@ import {
 } from './puzzel-guest-request';
 import { cleanDraftText, draftState, planDraft, sendStateOf, type DraftPlanInput } from './puzzel-draft-logic';
 import { NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { buildSearchPlan, findReservation, lastNameOf, runSearchPlan } from './puzzel-search-plan';
 import {
-  findReservation,
   isPlaceholderName,
   sameCompany,
   sameGuest,
@@ -24,18 +28,7 @@ import {
 
 // All names, numbers and addresses below are made up.
 
-const EMPTY: ReservationKeys = {
-  guestName: null,
-  reservationNumber: null,
-  bookingReference: null,
-  bookingPlatform: null,
-  arrivalDate: null,
-  departureDate: null,
-  datesText: null,
-  roomNumber: null,
-  invoiceNumber: null,
-  companyName: null,
-};
+const EMPTY: ReservationKeys = emptyReservation();
 
 const request = (over: Partial<GuestRequest> = {}, res: Partial<ReservationKeys> = {}): GuestRequest => ({
   action: 'resend_only',
@@ -105,7 +98,9 @@ test('normalizeAnalysisDetails turns an older analysis into one request', () => 
     },
     guestLanguage: 'en',
   });
-  assert.equal(d.schemaVersion, 2);
+  assert.equal(d.schemaVersion, 3);
+  assert.deepEqual(d.topics, [], 'older analyses have no topics');
+  assert.equal(d.reservationSearch, null);
   assert.equal(d.replyKind, null);
   assert.equal(d.requests.length, 1);
   const r = d.requests[0];
@@ -120,6 +115,85 @@ test('normalizeAnalysisDetails turns an older analysis into one request', () => 
   ]);
   assert.deepEqual(normalizeAnalysisDetails({}).requests, []);
   assert.equal(normalizeAnalysisDetails({ schemaVersion: 2, replyKind: 'invoice_attached', requests: [{}] }).requests[0].action, 'unclear');
+  const v2 = normalizeAnalysisDetails({ schemaVersion: 2, requests: [{ action: 'resend_only', reservation: { guestName: 'Mia Beispiel' } }] });
+  assert.equal(v2.requests[0].reservation.guestName, 'Mia Beispiel');
+  assert.equal(v2.requests[0].reservation.periodFrom, null, 'new fields are empty');
+  assert.deepEqual(v2.topics, []);
+});
+
+test('coerceReservation: periods in order, e-mail and nights cleaned', () => {
+  const r = coerceReservation({
+    guestName: ' Mia Beispiel ',
+    periodFrom: '2027-05-31',
+    periodTo: '2027-05-01',
+    guestEmail: 'not mail',
+    nights: '3 Nächte',
+    otherGuestNames: 'Leo Beispiel',
+  });
+  assert.equal(r.guestName, 'Mia Beispiel');
+  assert.equal(r.periodFrom, '2027-05-01');
+  assert.equal(r.periodTo, '2027-05-31');
+  assert.equal(r.guestEmail, null);
+  assert.equal(r.nights, '3');
+  assert.equal(r.otherGuestNames, 'Leo Beispiel');
+  assert.equal(coerceReservation({ nights: '0' }).nights, null);
+  assert.equal(coerceReservation({ periodFrom: '2027-02-30' }).periodFrom, null);
+  assert.equal(coerceReservation({ guestEmail: 'mia@example.com' }).guestEmail, 'mia@example.com');
+});
+
+test('coerceTopics keeps known topics once, at most three', () => {
+  assert.deepEqual(coerceTopics(['complaint', 'refund', 'complaint', 'teleport', 5, 'invoice', 'other']), ['complaint', 'refund', 'invoice']);
+  assert.deepEqual(coerceTopics('invoice'), []);
+});
+
+test('coerceReservationSearch reads a stored result and drops junk', () => {
+  assert.equal(coerceReservationSearch(null), null);
+  assert.equal(coerceReservationSearch({ results: 'x' }), null);
+  const step = {
+    kind: 'guestMailWindow',
+    strength: 'strong',
+    query: { by: 'stay', from: '2026-10-05', to: '2027-01-06', lastName: 'Beispiel', roomNumber: null },
+    match: { names: ['Mia Beispiel'], arrivalDate: 'soon' },
+    text: 'Name suchen',
+    outcome: 'teleport',
+    hits: -3,
+  };
+  const s = coerceReservationSearch({
+    searchedAt: '2027-01-05T10:00:00.000Z',
+    source: 'stored',
+    mailDay: '2027-01-05',
+    results: [
+      {
+        requestIndex: 1.7,
+        status: 'found',
+        via: 'guestMailWindow',
+        match: { reservationId: '0100000001', label: 'M. B. · 12.03.–14.03.2027' },
+        candidates: [{ reservationId: '' }, { reservationId: '0100000002', label: 'x' }],
+        note: null,
+        steps: [step, { ...step, kind: 'nonsense' }, { ...step, query: { by: 'stay', from: 'x', to: 'y' } }],
+      },
+      { status: 'weird', via: 'nonsense' },
+    ],
+  });
+  assert.ok(s);
+  assert.equal(s.mailDay, '2027-01-05');
+  assert.equal(s.results[0].requestIndex, 1);
+  assert.equal(s.results[0].via, 'guestMailWindow');
+  assert.equal(s.results[0].match?.reservationId, '0100000001');
+  assert.deepEqual(s.results[0].candidates, [{ reservationId: '0100000002', label: 'x' }]);
+  assert.equal(s.results[0].steps.length, 1, 'unknown kinds and broken windows are dropped');
+  assert.deepEqual(s.results[0].steps[0].match, {
+    names: ['Mia Beispiel'],
+    companyName: null,
+    roomNumber: null,
+    reference: null,
+    arrivalDate: null,
+    departureDate: null,
+  });
+  assert.equal(s.results[0].steps[0].outcome, 'skipped');
+  assert.equal(s.results[0].steps[0].hits, 0);
+  assert.equal(s.results[1].status, 'not_found');
+  assert.equal(s.results[1].via, null);
 });
 
 // ---------------------------------------------------------------------------
@@ -353,16 +427,194 @@ test('findReservation: two rooms of the same guest need the room number or a per
 test('findReservation: weak details only suggest, and a name alone is not searched', async () => {
   const company = await findReservation(fakeSource(), keys({ companyName: 'Muster Holding', arrivalDate: '2027-03-20' }));
   assert.equal(company.status, 'choose');
-  if (company.status === 'choose') assert.match(company.note, /Nur über Firma und Anreise gefunden/);
+  if (company.status === 'choose') assert.match(company.note, /Nur über Firma und Daten gefunden/);
 
   const source = fakeSource();
   const nameOnly = await findReservation(source, keys({ guestName: 'Mia Beispiel', datesText: 'mid March' }));
   assert.deepEqual(nameOnly, {
     status: 'not_found',
     note: 'Zu wenig Angaben, es fehlt: An- oder Abreisedatum (oder Reservierungsnummer), um die Reservierung zu finden.',
+    steps: [],
   });
   assert.deepEqual(source.stayCalls, []);
   assert.equal((await findReservation(fakeSource(), EMPTY)).status, 'not_found');
+});
+
+// ---------------------------------------------------------------------------
+// Search plan: fallbacks and the time around the mail
+// ---------------------------------------------------------------------------
+
+/** Stays before and after a mail of 5 January 2027. */
+const PAST: FakeReservation[] = [
+  {
+    reservationId: 'P1',
+    label: 'Beispiel, 10.–12.11.2026, Zimmer 410',
+    guestNames: ['BEISPIEL, MIA'],
+    arrivalDate: '2026-11-10',
+    departureDate: '2026-11-12',
+    roomNumber: '410',
+    references: ['BK-778899'],
+  },
+  { reservationId: 'P2', label: 'Muster, 01.–03.06.2026', guestNames: ['Leo Muster'], arrivalDate: '2026-06-01', departureDate: '2026-06-03' },
+  { reservationId: 'P3', label: 'Müller, 14.–16.02.2027', guestNames: ['Anna Müller'], arrivalDate: '2027-02-14', departureDate: '2027-02-16' },
+  { reservationId: 'P4', label: 'Beispiel, 01.–03.12.2026', guestNames: ['Tom Beispiel'], arrivalDate: '2026-12-01', departureDate: '2026-12-03' },
+];
+const MAIL_DAY = '2027-01-05';
+
+test('buildSearchPlan: numbers first, then names with dates, the period, the time before the mail', () => {
+  const plan = buildSearchPlan(
+    keys({
+      reservationNumber: '0100000001',
+      invoiceNumber: '88001',
+      bookingReference: 'BK-778899',
+      bookingPlatform: 'Booking.com',
+      guestName: 'Frau Mia Beispiel',
+      otherGuestNames: 'Leo Beispiel; Mia Beispiel',
+      arrivalDate: '2026-11-10',
+      roomNumber: '410',
+      companyName: 'Muster AG',
+      periodFrom: '2026-11-01',
+      periodTo: '2026-11-30',
+    }),
+    { mailDay: MAIL_DAY },
+  );
+  assert.deepEqual(plan.steps.map((st) => `${st.kind}:${st.strength}`), [
+    'reservationNumber:exact',
+    'invoiceNumber:exact',
+    'bookingReference:strong',
+    'bookingReferenceStay:strong',
+    'guestArrival:strong',
+    'otherGuestStay:strong',
+    'roomArrival:strong',
+    'companyArrival:weak',
+    'guestPeriod:strong',
+    'guestMailWindow:strong',
+    'otherGuestMailWindow:weak',
+    'companyMailWindow:weak',
+    'guestEarlier:weak',
+  ]);
+  const byKind = Object.fromEntries(plan.steps.map((st) => [st.kind, st]));
+  assert.deepEqual(byKind.guestArrival.query, { by: 'stay', from: '2026-11-09', to: '2026-11-11', lastName: 'Beispiel', roomNumber: null });
+  assert.deepEqual(byKind.guestMailWindow.query, { by: 'stay', from: '2026-10-05', to: '2027-01-06', lastName: 'Beispiel', roomNumber: null });
+  assert.deepEqual(byKind.guestEarlier.query, { by: 'stay', from: '2026-01-05', to: '2026-10-04', lastName: 'Beispiel', roomNumber: null });
+  assert.deepEqual(byKind.otherGuestStay.match.names, ['Leo Beispiel'], 'the guest is not listed twice');
+  assert.equal(byKind.bookingReference.text, 'Buchungsnummer BK-778899 (Booking.com) suchen');
+  assert.equal(byKind.guestMailWindow.text, 'Name «Frau Mia Beispiel» in Aufenthalten vom 05.10.2026 bis 06.01.2027 suchen (3 Monate vor der E-Mail)');
+
+  // Without the day of the mail, a name alone gives no step.
+  assert.deepEqual(buildSearchPlan(keys({ guestName: 'Mia Beispiel' })).steps, []);
+  // The nights fill in the other date.
+  const nights = buildSearchPlan(keys({ guestName: 'Mia Beispiel', arrivalDate: '2026-11-10', nights: '2' }));
+  assert.equal(nights.keys.departureDate, '2026-11-12');
+  assert.equal(nights.steps[0].match.departureDate, '2026-11-12');
+});
+
+test('lastNameOf takes the word a name search needs', () => {
+  assert.equal(lastNameOf('Frau Mia Beispiel'), 'Beispiel');
+  assert.equal(lastNameOf('BEISPIEL, MIA'), 'BEISPIEL');
+  assert.equal(lastNameOf('von Arx, Hans'), 'Arx');
+  assert.equal(lastNameOf('Dr.'), null);
+});
+
+test('findReservation: a full name alone is found in the three months before the mail', async () => {
+  const source = fakeSource(PAST);
+  const out = await findReservation(source, keys({ guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
+  assert.equal(out.status, 'found');
+  if (out.status !== 'found') return;
+  assert.equal(out.match.reservationId, 'P1');
+  assert.equal(out.via, 'guestMailWindow');
+  assert.equal(out.note, 'Gefunden über Name in den 3 Monaten vor der E-Mail.');
+  assert.deepEqual(source.stayCalls, ['2026-10-05..2027-01-06']);
+  assert.deepEqual(out.steps.map((st) => [st.kind, st.outcome, st.hits]), [
+    ['guestMailWindow', 'found', 1],
+    ['guestEarlier', 'skipped', 0],
+  ]);
+});
+
+test('findReservation: a last name alone or an older stay is only offered to a person', async () => {
+  const last = await findReservation(fakeSource(PAST), keys({ guestName: 'Herr Beispiel' }), { mailDay: MAIL_DAY });
+  assert.equal(last.status, 'choose');
+  if (last.status === 'choose') {
+    assert.deepEqual(last.candidates.map((c) => c.reservationId), ['P1', 'P4']);
+    assert.equal(last.note, 'Nur über Name in den 3 Monaten vor der E-Mail gefunden, das reicht nicht sicher.');
+  }
+  const older = await findReservation(fakeSource(PAST), keys({ guestName: 'Leo Muster' }), { mailDay: MAIL_DAY });
+  assert.equal(older.status, 'choose');
+  if (older.status === 'choose') {
+    assert.deepEqual(older.candidates.map((c) => c.reservationId), ['P2']);
+    assert.equal(older.note, 'Nur über Name 3 bis 12 Monate vor der E-Mail gefunden, das reicht nicht sicher.');
+  }
+});
+
+test('findReservation: wrong dates fall back to the name before the mail, and a person checks', async () => {
+  const out = await findReservation(fakeSource(PAST), keys({ guestName: 'Mia Beispiel', arrivalDate: '2026-12-20' }), { mailDay: MAIL_DAY });
+  assert.equal(out.status, 'choose');
+  if (out.status !== 'choose') return;
+  assert.deepEqual(out.candidates.map((c) => c.reservationId), ['P1']);
+  assert.equal(out.note, 'Name in den 3 Monaten vor der E-Mail gehört zu einer Reservierung mit anderem Namen oder anderen Daten.');
+  assert.deepEqual(out.steps.map((st) => st.outcome), ['none', 'conflict', 'none']);
+});
+
+test('findReservation: cancellations look after the mail, a period is searched as given', async () => {
+  const cancel = await findReservation(fakeSource(PAST), keys({ guestName: 'Anna Müller' }), { mailDay: MAIL_DAY, action: 'cancellation' });
+  assert.equal(cancel.status === 'found' && cancel.via, 'guestAfterMail');
+  assert.equal(cancel.status === 'found' && cancel.match.reservationId, 'P3');
+  assert.ok(!cancel.steps.some((st) => st.kind === 'guestEarlier'));
+
+  const source = fakeSource(PAST);
+  const period = await findReservation(source, keys({ guestName: 'Mia Beispiel', periodFrom: '2026-11-01', periodTo: '2026-11-30' }), {
+    mailDay: MAIL_DAY,
+  });
+  assert.equal(period.status === 'found' && period.via, 'guestPeriod');
+  assert.deepEqual(source.stayCalls, ['2026-10-31..2026-12-01']);
+});
+
+test('findReservation: a booking number the source cannot look up is found among the stays', async () => {
+  const source = { ...fakeSource(PAST), canFindByNumber: (k: NumberKind) => k === 'reservationNumber' };
+  const out = await findReservation(source, keys({ bookingReference: 'bk 778899', guestName: 'Tom Example' }), { mailDay: MAIL_DAY });
+  assert.equal(out.status, 'choose', 'the name on the reservation is another one');
+  const plain = await findReservation(source, keys({ bookingReference: 'bk 778899' }), { mailDay: MAIL_DAY });
+  assert.equal(plain.status, 'found');
+  if (plain.status !== 'found') return;
+  assert.equal(plain.via, 'bookingReferenceStay');
+  assert.deepEqual(plain.steps.map((st) => st.outcome), ['unsupported', 'found']);
+});
+
+test('findReservation: a failing step is noted and the next one is tried', async () => {
+  const broken = { ...fakeSource(PAST), findByNumber: async () => Promise.reject(new Error('offline')) };
+  const out = await findReservation(broken, keys({ reservationNumber: '0100000009', guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
+  assert.equal(out.status === 'found' && out.match.reservationId, 'P1');
+  assert.equal(out.steps[0].outcome, 'error');
+
+  const down = {
+    findByNumber: async () => Promise.reject(new Error('offline')),
+    findByStay: async () => Promise.reject(new Error('offline')),
+  };
+  const none = await findReservation(down, keys({ reservationNumber: '0100000009', guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
+  assert.deepEqual([none.status, none.note], ['not_found', '3 Suchschritte fehlgeschlagen; Keine passende Reservierung gefunden.']);
+});
+
+test('findReservation: a weak step with too many results does not stop the search', async () => {
+  const many: FakeReservation[] = Array.from({ length: 7 }, (_, i) => ({
+    reservationId: `C${i}`,
+    label: `Firma ${i}`,
+    guestNames: [`Gast ${'abcdefg'[i]}xx`],
+    arrivalDate: `2026-12-1${i}`,
+    departureDate: `2026-12-2${i}`,
+    companyName: 'Muster Holding AG',
+  }));
+  const out = await findReservation(fakeSource(many), keys({ companyName: 'Muster Holding' }), { mailDay: MAIL_DAY });
+  assert.deepEqual([out.status, out.note], ['not_found', 'Firma rund um das E-Mail-Datum: 7 Treffer, zu viele für einen Vorschlag; Keine passende Reservierung gefunden.']);
+});
+
+test('runSearchPlan asks for a date window once when a wider one was already listed', async () => {
+  const source = fakeSource(PAST);
+  const plan = buildSearchPlan(keys({ guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
+  const wide = { ...plan.steps[0], match: { ...plan.steps[0].match, names: ['Nobody Here'] } };
+  const narrow = { ...plan.steps[0], query: { ...plan.steps[0].query, from: '2026-11-01', to: '2026-11-30' } };
+  const out = await runSearchPlan(source, { keys: plan.keys, steps: [wide, narrow] });
+  assert.equal(out.status === 'found' && out.match.reservationId, 'P1');
+  assert.deepEqual(source.stayCalls, ['2026-10-05..2027-01-06']);
 });
 
 // ---------------------------------------------------------------------------
@@ -411,6 +663,12 @@ test('runInvoiceStep finds the reservation by name and dates and tells staff how
   const out = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel', departureDate: '2027-03-14' })]);
   assert.equal(out.step, 'DONE');
   if (out.step === 'DONE') assert.equal(out.reservations[0].note, 'Gefunden über Name und Abreise. Firmenadresse eingetragen.');
+});
+
+test('runInvoiceStep searches a name alone in the months before the mail', async () => {
+  const out = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel' })], '2027-04-01');
+  assert.equal(out.step, 'DONE');
+  if (out.step === 'DONE') assert.equal(out.reservations[0].note, 'Gefunden über Name in den 3 Monaten vor der E-Mail. Firmenadresse eingetragen.');
 });
 
 test('runInvoiceStep leaves the choice to a person when the reservation is not clear', async () => {

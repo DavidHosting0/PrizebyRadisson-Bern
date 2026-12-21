@@ -1,9 +1,27 @@
 /**
- * What a guest asks for in a Puzzel ticket, as the AI reads it: one entry per
- * invoice or booking, with everything that helps to find the reservation and
- * the changes wanted on the invoice. Also the rules for finding the
+ * What a guest asks for in a Puzzel ticket, as the AI reads it: what the
+ * ticket is about (invoice, complaint, refund, ...), one entry per
+ * reservation or invoice, with everything that helps to find the reservation
+ * and the changes wanted on the invoice. Also the rules for finding the
  * reservation from those details. Pure functions, no database, no network.
  */
+
+/** What a ticket is about, most important first. Several are possible ("complaint" and "refund"). */
+export const TICKET_TOPICS = [
+  'invoice',
+  'payment',
+  'refund',
+  'complaint',
+  'cancellation',
+  'booking',
+  'lost_and_found',
+  'tax',
+  'information',
+  'advertising',
+  'other',
+] as const;
+export type TicketTopic = (typeof TICKET_TOPICS)[number];
+export const MAX_TOPICS = 3;
 
 export const INVOICE_ACTIONS = [
   'resend_only',
@@ -13,8 +31,15 @@ export const INVOICE_ACTIONS = [
   'payment_refund',
   'invoice_question',
   'other_billing',
+  // Not about the invoice, but still about one reservation.
+  'complaint',
+  'cancellation',
+  'booking_change',
+  'lost_item',
+  'general_question',
   'unclear',
 ] as const;
+/** What the guest wants for one reservation (the name stays from when only invoices were read). */
 export type InvoiceAction = (typeof INVOICE_ACTIONS)[number];
 
 /** What should be different on the invoice. */
@@ -42,14 +67,20 @@ export type ReplyKind = (typeof REPLY_KINDS)[number];
 /** Details that help to find the reservation in the hotel system. */
 export const RESERVATION_FIELDS = [
   'guestName',
+  'otherGuestNames',
+  'guestEmail',
   'reservationNumber',
   'bookingReference',
   'bookingPlatform',
   'arrivalDate',
   'departureDate',
+  'periodFrom',
+  'periodTo',
   'datesText',
+  'nights',
   'roomNumber',
   'invoiceNumber',
+  'amount',
   'companyName',
 ] as const;
 export type ReservationField = (typeof RESERVATION_FIELDS)[number];
@@ -70,9 +101,11 @@ export type GuestRequest = {
 export const URGENCIES = ['critical', 'high', 'normal', 'low'] as const;
 export const CONFIDENCES = ['high', 'medium', 'low'] as const;
 
-/** The analysis details as stored (schemaVersion 2) and sent to the page. */
+/** The analysis details as stored (schemaVersion 3) and sent to the page. */
 export type AnalysisDetails = {
-  schemaVersion: 2;
+  schemaVersion: 3;
+  /** What the ticket is about, most important first; empty for analyses from before topics. */
+  topics: TicketTopic[];
   /** Action of the first request; kept for filters and older pages. */
   invoiceAction: InvoiceAction;
   urgency: (typeof URGENCIES)[number];
@@ -86,10 +119,117 @@ export type AnalysisDetails = {
   replyKind: ReplyKind | null;
   rationale: string;
   confidence: (typeof CONFIDENCES)[number];
+  /** Result of the automatic search in the stored hotel reservations (see puzzel-reservation-search). */
+  reservationSearch: StoredReservationSearch | null;
 };
 
-export const MAX_REQUESTS = 8;
+/** One reservation the search found or offers, as stored with the analysis. */
+export type SearchHit = { reservationId: string; label: string };
+
+/** Numbers the hotel system can look a reservation up by. */
+export const SEARCH_NUMBER_KINDS = ['reservationNumber', 'invoiceNumber', 'bookingReference'] as const;
+export type SearchNumberKind = (typeof SEARCH_NUMBER_KINDS)[number];
+
+/**
+ * The kinds of steps in a search plan (see puzzel-search-plan), roughly best
+ * first. "MailWindow" steps search the months around the guest's e-mail.
+ */
+export const SEARCH_STEP_KINDS = [
+  'reservationNumber',
+  'invoiceNumber',
+  'bookingReference',
+  'bookingReferenceStay',
+  'guestArrival',
+  'guestDeparture',
+  'otherGuestStay',
+  'roomArrival',
+  'companyArrival',
+  'guestPeriod',
+  'guestMailWindow',
+  'guestAfterMail',
+  'otherGuestMailWindow',
+  'companyMailWindow',
+  'guestEarlier',
+] as const;
+export type SearchStepKind = (typeof SEARCH_STEP_KINDS)[number];
+
+/** What to ask the hotel system for in one step. */
+export type SearchQuery =
+  /** One number, e.g. the reservation number. */
+  | { by: 'number'; numberKind: SearchNumberKind; value: string }
+  /**
+   * Reservations whose stay touches from..to (arrival on or before "to",
+   * departure on or after "from"). lastName and roomNumber may narrow the
+   * search in the hotel system; the result is checked with "match" anyway.
+   */
+  | { by: 'stay'; from: string; to: string; lastName: string | null; roomNumber: string | null };
+
+/** What a listed reservation must match to count for the step; empty fields are not compared. */
+export type SearchMatch = {
+  /** One of these names is on the reservation (compared loosely). */
+  names: string[];
+  companyName: string | null;
+  roomNumber: string | null;
+  /** A booking number of a platform or company on the reservation. */
+  reference: string | null;
+  /** Arrival and departure, each may be one day off. */
+  arrivalDate: string | null;
+  departureDate: string | null;
+};
+
+export type SearchStep = {
+  kind: SearchStepKind;
+  /** exact or strong: one reservation that fits is taken; weak: only offered to a person. */
+  strength: LookupStrength;
+  query: SearchQuery;
+  match: SearchMatch;
+  /** What the step does, German, for staff. */
+  text: string;
+};
+
+export const STEP_OUTCOMES = ['found', 'several', 'conflict', 'none', 'unsupported', 'error', 'skipped'] as const;
+/**
+ * found: one reservation fits; several: more than one; conflict: found, but
+ * the name or the dates from the mail speak against it; none; unsupported:
+ * this hotel source cannot search that way; error; skipped: not run because
+ * an earlier step decided.
+ */
+export type StepOutcome = (typeof STEP_OUTCOMES)[number];
+
+export type SearchStepRun = SearchStep & { outcome: StepOutcome; hits: number };
+
+export type StoredSearchResult = {
+  requestIndex: number;
+  status: 'found' | 'choose' | 'not_found' | 'skipped';
+  /** The step that found the reservation. */
+  via: SearchStepKind | null;
+  match: SearchHit | null;
+  candidates: SearchHit[];
+  /** German, for staff. */
+  note: string | null;
+  /** The whole plan with what each step brought: the instructions for a script in EMMA's Search Reservation. */
+  steps: SearchStepRun[];
+};
+
+export type StoredReservationSearch = {
+  searchedAt: string;
+  /** Where it searched, e.g. "Gespeicherte EMMA-Reservierungen". */
+  source: string;
+  /** Day of the guest's first e-mail in the ticket (hotel time), which the plan counted from. */
+  mailDay: string | null;
+  results: StoredSearchResult[];
+};
+
+export const MAX_REQUESTS = 12;
 const MAX_CHANGES = 12;
+
+/**
+ * The search as a person without the right to see reservations gets it: what
+ * was searched and whether it was found, but not which reservation.
+ */
+export function hideReservationDetails(search: StoredReservationSearch): StoredReservationSearch {
+  return { ...search, results: search.results.map((r) => ({ ...r, match: null, candidates: [] })) };
+}
 
 // ---------------------------------------------------------------------------
 // Reading untrusted values
@@ -129,7 +269,92 @@ export function coerceReservation(raw: unknown): ReservationKeys {
   const out = Object.fromEntries(RESERVATION_FIELDS.map((f) => [f, strOrNull(r[f], 200)])) as ReservationKeys;
   out.arrivalDate = isoDate(r.arrivalDate);
   out.departureDate = isoDate(r.departureDate);
+  out.periodFrom = isoDate(r.periodFrom);
+  out.periodTo = isoDate(r.periodTo);
+  // A period only counts in the right order; one side alone is kept as given.
+  if (out.periodFrom && out.periodTo && out.periodFrom > out.periodTo) [out.periodFrom, out.periodTo] = [out.periodTo, out.periodFrom];
+  out.guestEmail = emailOrNull(r.guestEmail);
+  const nights = str(r.nights, 10).match(/\d{1,3}/)?.[0];
+  out.nights = nights && Number(nights) > 0 ? String(Number(nights)) : null;
   return out;
+}
+
+export function coerceTopics(raw: unknown): TicketTopic[] {
+  const list = Array.isArray(raw) ? raw : [];
+  const out: TicketTopic[] = [];
+  for (const v of list) {
+    if (typeof v === 'string' && (TICKET_TOPICS as readonly string[]).includes(v) && !out.includes(v as TicketTopic)) out.push(v as TicketTopic);
+  }
+  return out.slice(0, MAX_TOPICS);
+}
+
+const SEARCH_STATUSES = ['found', 'choose', 'not_found', 'skipped'] as const;
+const STRENGTHS = ['exact', 'strong', 'weak'] as const;
+const MAX_STEPS = 20;
+
+function coerceHit(raw: unknown): SearchHit | null {
+  const h = record(raw);
+  const reservationId = str(h.reservationId, 40);
+  return reservationId ? { reservationId, label: str(h.label, 200) } : null;
+}
+
+function coerceQuery(raw: unknown): SearchQuery | null {
+  const q = record(raw);
+  if (q.by === 'number') {
+    const value = str(q.value, 80);
+    return value ? { by: 'number', numberKind: oneOf(q.numberKind, SEARCH_NUMBER_KINDS, 'reservationNumber'), value } : null;
+  }
+  const from = isoDate(q.from);
+  const to = isoDate(q.to);
+  return q.by === 'stay' && from && to
+    ? { by: 'stay', from, to, lastName: strOrNull(q.lastName, 80), roomNumber: strOrNull(q.roomNumber, 20) }
+    : null;
+}
+
+function coerceStep(raw: unknown): SearchStepRun | null {
+  const s = record(raw);
+  const query = coerceQuery(s.query);
+  if (!query || typeof s.kind !== 'string' || !(SEARCH_STEP_KINDS as readonly string[]).includes(s.kind)) return null;
+  const m = record(s.match);
+  return {
+    kind: s.kind as SearchStepKind,
+    strength: oneOf(s.strength, STRENGTHS, 'weak'),
+    query,
+    match: {
+      names: stringList(m.names, 4, 200),
+      companyName: strOrNull(m.companyName, 200),
+      roomNumber: strOrNull(m.roomNumber, 20),
+      reference: strOrNull(m.reference, 80),
+      arrivalDate: isoDate(m.arrivalDate),
+      departureDate: isoDate(m.departureDate),
+    },
+    text: str(s.text, 300),
+    outcome: oneOf(s.outcome, STEP_OUTCOMES, 'skipped'),
+    hits: typeof s.hits === 'number' && s.hits > 0 ? Math.floor(s.hits) : 0,
+  };
+}
+
+/** The stored search result, or null when there is none or it is unreadable. */
+export function coerceReservationSearch(raw: unknown): StoredReservationSearch | null {
+  const o = record(raw);
+  if (!Array.isArray(o.results)) return null;
+  return {
+    searchedAt: str(o.searchedAt, 40),
+    source: str(o.source, 80),
+    mailDay: isoDate(o.mailDay),
+    results: o.results.slice(0, MAX_REQUESTS).map((x) => {
+      const r = record(x);
+      return {
+        requestIndex: typeof r.requestIndex === 'number' && r.requestIndex >= 0 ? Math.floor(r.requestIndex) : 0,
+        status: oneOf(r.status, SEARCH_STATUSES, 'not_found'),
+        via: typeof r.via === 'string' && (SEARCH_STEP_KINDS as readonly string[]).includes(r.via) ? (r.via as SearchStepKind) : null,
+        match: coerceHit(r.match),
+        candidates: (Array.isArray(r.candidates) ? r.candidates : []).map(coerceHit).filter((h): h is SearchHit => !!h).slice(0, 8),
+        note: strOrNull(r.note, 600),
+        steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, MAX_STEPS).map(coerceStep).filter((t): t is SearchStepRun => !!t),
+      };
+    }),
+  };
 }
 
 export function coerceRequest(raw: unknown): GuestRequest {
@@ -155,14 +380,21 @@ export function coerceRequest(raw: unknown): GuestRequest {
 
 const hasAnyKey = (r: ReservationKeys) => RESERVATION_FIELDS.some((f) => r[f]);
 
+/** Every field empty. */
+export const emptyReservation = (): ReservationKeys =>
+  Object.fromEntries(RESERVATION_FIELDS.map((f) => [f, null])) as ReservationKeys;
+
 /**
  * Details in the current shape. Analyses from before prepared replies
- * (schemaVersion 1: one "booking" and "companyBilling") become one request.
+ * (schemaVersion 1: one "booking" and "companyBilling") become one request;
+ * analyses from before topics (schemaVersion 2) have none.
  */
 export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
   const d = record(raw);
   const base = {
-    schemaVersion: 2 as const,
+    schemaVersion: 3 as const,
+    topics: coerceTopics(d.topics),
+    reservationSearch: coerceReservationSearch(d.reservationSearch),
     urgency: oneOf(d.urgency, URGENCIES, 'normal'),
     issueLabel: str(d.issueLabel, 120),
     otherDetails: stringList(d.otherDetails, 12),
@@ -170,7 +402,7 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
     rationale: str(d.rationale, 1200),
     confidence: oneOf(d.confidence, CONFIDENCES, 'low'),
   };
-  if (d.schemaVersion === 2) {
+  if (d.schemaVersion === 2 || d.schemaVersion === 3) {
     const requests = Array.isArray(d.requests) ? d.requests.slice(0, MAX_REQUESTS).map(coerceRequest) : [];
     return {
       ...base,
@@ -187,9 +419,9 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
   const requested = record(company.requestedOnInvoice);
   const action = oneOf(d.invoiceAction, INVOICE_ACTIONS, 'unclear');
   const reservation: ReservationKeys = {
+    ...emptyReservation(),
     guestName: strOrNull(booking.guestName),
     reservationNumber: strOrNull(booking.reservationNumber),
-    bookingReference: null,
     bookingPlatform: strOrNull(booking.bookingPlatform),
     arrivalDate: isoDate(booking.checkInDate),
     departureDate: isoDate(booking.checkOutDate),

@@ -1,9 +1,4 @@
-import {
-  lookupGap,
-  reservationLookup,
-  type LookupKind,
-  type ReservationKeys,
-} from './puzzel-guest-request';
+import type { SearchNumberKind } from './puzzel-guest-request';
 
 /**
  * Finding the reservation a guest means: by the hotel's reservation number
@@ -14,11 +9,13 @@ import {
  * fits is decided here, the same way for every hotel system: names are
  * compared loosely (accents, order, titles), dates may be off by a day, and a
  * number that belongs to someone else is not taken. When in doubt, a person
- * chooses. Pure logic plus the two read-only calls of a ReservationSource.
+ * chooses. The order of the searches is the search plan
+ * (puzzel-search-plan); this file holds the comparisons and the two
+ * read-only calls a ReservationSource offers.
  */
 
 /** Numbers the hotel system can look up directly. */
-export type NumberKind = 'reservationNumber' | 'invoiceNumber' | 'bookingReference';
+export type NumberKind = SearchNumberKind;
 
 /** A reservation as the hotel system lists it. */
 export type ReservationCandidate = {
@@ -34,6 +31,8 @@ export type ReservationCandidate = {
   departureDate: string | null;
   roomNumber?: string | null;
   companyName?: string | null;
+  /** Booking numbers of a platform, a company or a group on the reservation. */
+  references?: string[];
 };
 
 /** The two searches the hotel system offers. Both only read. */
@@ -46,14 +45,9 @@ export interface ReservationSource {
    * are compared here, not in the hotel system.
    */
   findByStay(from: string, to: string): Promise<ReservationCandidate[]>;
+  /** False when this source cannot search by that kind of number (the step is then skipped). Default: it can. */
+  canFindByNumber?(kind: NumberKind): boolean;
 }
-
-export type ReservationSearch =
-  /** One reservation fits; "note" says how it was found when that is worth checking. */
-  | { status: 'found'; match: ReservationCandidate; via: LookupKind; note: string | null }
-  /** Not clear: a person picks one of the candidates (or another one). */
-  | { status: 'choose'; candidates: ReservationCandidate[]; note: string }
-  | { status: 'not_found'; note: string };
 
 // ---------------------------------------------------------------------------
 // Names
@@ -118,6 +112,15 @@ export function sameCompany(a: string, b: string): boolean {
   return x.length > 0 && y.length > 0 && sameWords(x, y);
 }
 
+/** A booking number in a comparable form: letters and digits only, upper case, no leading zeros. */
+export const referenceKey = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, '');
+
+/** The booking number from the mail is one of the reservation's numbers. */
+export const sameReference = (given: string, refs: string[] | undefined): boolean => {
+  const g = referenceKey(given);
+  return g.length >= 4 && !!refs?.some((r) => referenceKey(r) === g);
+};
+
 const roomKey = (s: string) => {
   const parts = s.toLowerCase().match(/\d+[a-z]?/g);
   return (parts ? parts[parts.length - 1] : s.trim().toLowerCase()).replace(/^0+(?=\d)/, '');
@@ -136,6 +139,12 @@ export const DATE_TOLERANCE_DAYS = 1;
 const DAY_MS = 86_400_000;
 const dayNo = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / DAY_MS;
 const isoOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+/** The date n days later (earlier for a negative n), YYYY-MM-DD. */
+export const addDays = (iso: string, n: number): string => isoOf(dayNo(iso) + n);
+
+/** Days from a to b. */
+export const daysBetween = (a: string, b: string): number => dayNo(b) - dayNo(a);
 
 type Stay = { arrivalDate: string | null; departureDate: string | null };
 
@@ -160,130 +169,4 @@ export function stayWindow(given: Stay): { from: string; to: string } | null {
   const days = [given.arrivalDate, given.departureDate].filter((x): x is string => !!x).map(dayNo);
   if (!days.length) return null;
   return { from: isoOf(Math.min(...days) - DATE_TOLERANCE_DAYS), to: isoOf(Math.max(...days) + DATE_TOLERANCE_DAYS) };
-}
-
-// ---------------------------------------------------------------------------
-// The search
-// ---------------------------------------------------------------------------
-
-const NUMBER_KINDS: readonly LookupKind[] = ['reservationNumber', 'invoiceNumber', 'bookingReference'];
-const isNumberKind = (k: LookupKind): k is NumberKind => NUMBER_KINDS.includes(k);
-
-/** German, for staff. */
-export const LOOKUP_KIND_LABEL: Record<LookupKind, string> = {
-  reservationNumber: 'Reservierungsnummer',
-  invoiceNumber: 'Rechnungsnummer',
-  bookingReference: 'Buchungsnummer',
-  guestArrival: 'Name und Anreise',
-  guestDeparture: 'Name und Abreise',
-  roomArrival: 'Zimmer und Anreise',
-  companyArrival: 'Firma und Anreise',
-  guestName: 'Name',
-};
-
-/** The candidate fits the details this key searches with. */
-function fitsKey(kind: LookupKind, c: ReservationCandidate, r: ReservationKeys): boolean {
-  if (!stayFits(r, c)) return false;
-  switch (kind) {
-    case 'guestArrival':
-    case 'guestDeparture':
-    case 'guestName':
-      return !!r.guestName && sameGuest(r.guestName, c.guestNames);
-    case 'roomArrival':
-      return sameRoom(r.roomNumber, c.roomNumber);
-    case 'companyArrival':
-      return !!r.companyName && !!c.companyName && sameCompany(r.companyName, c.companyName);
-    default:
-      return false;
-  }
-}
-
-/** The name or the dates from the mail speak against this reservation. Only what both sides know is compared. */
-function contradicts(c: ReservationCandidate, r: ReservationKeys): boolean {
-  const names = c.guestNames.filter((n) => !isPlaceholderName(n));
-  if (r.guestName && names.length && !sameGuest(r.guestName, names)) return true;
-  return !stayFits(r, c);
-}
-
-/** Several fit: keep those that also match the room, the company or the exact dates, as long as one is left. */
-function narrow(list: ReservationCandidate[], r: ReservationKeys): ReservationCandidate[] {
-  let out = list;
-  const keep = (f: (c: ReservationCandidate) => boolean) => {
-    const next = out.filter(f);
-    if (next.length) out = next;
-  };
-  if (r.roomNumber) keep((c) => sameRoom(r.roomNumber, c.roomNumber));
-  if (r.companyName) keep((c) => !!c.companyName && sameCompany(r.companyName!, c.companyName));
-  if (r.arrivalDate) keep((c) => c.arrivalDate === r.arrivalDate);
-  if (r.departureDate) keep((c) => c.departureDate === r.departureDate);
-  return out;
-}
-
-const sentence = (parts: string[]) => `${parts.join('; ')}.`;
-
-/**
- * Find the reservation for the details from the mail. Tries the keys best
- * first: the numbers, then name with arrival or departure, then room or
- * company with arrival. Takes a reservation only when exactly one fits and
- * nothing speaks against it; otherwise a person chooses.
- */
-export async function findReservation(source: ReservationSource, r: ReservationKeys): Promise<ReservationSearch> {
-  const lookup = reservationLookup(r);
-  if (!lookup.keys.length) return { status: 'not_found', note: 'Keine Angaben, um die Reservierung zu finden.' };
-
-  const notes: string[] = [];
-  /** Found by a number, but the name or dates are different. */
-  const doubtful = new Map<string, ReservationCandidate>();
-  const window = stayWindow(r);
-  let stays: ReservationCandidate[] | null = null;
-
-  for (const key of lookup.keys) {
-    const via = LOOKUP_KIND_LABEL[key.kind];
-    let what = via;
-    let hits: ReservationCandidate[];
-    if (isNumberKind(key.kind)) {
-      const value = r[key.kind] as string;
-      what = `${via} ${value}`;
-      hits = await source.findByNumber(key.kind, value);
-      if (!hits.length) {
-        notes.push(`${what} nicht gefunden`);
-        continue;
-      }
-    } else {
-      if (!window) continue; // a name alone: nothing to search with
-      stays ??= await source.findByStay(window.from, window.to);
-      hits = stays.filter((c) => fitsKey(key.kind, c, r));
-      if (!hits.length) continue;
-    }
-
-    const fitting = hits.filter((c) => !contradicts(c, r));
-    for (const c of hits) if (!fitting.includes(c)) doubtful.set(c.reservationId, c);
-    if (!fitting.length) {
-      notes.push(`${what} gehört zu einer Reservierung mit anderem Namen oder anderen Daten`);
-      continue;
-    }
-
-    const best = narrow(fitting, r);
-    if (best.length === 1 && key.strength !== 'weak' && !doubtful.size) {
-      const plain = key.kind === 'reservationNumber' || key.kind === 'invoiceNumber';
-      return {
-        status: 'found',
-        match: best[0],
-        via: key.kind,
-        note: plain && !notes.length ? null : sentence([`Gefunden über ${via}`, ...notes]),
-      };
-    }
-    const why =
-      key.strength === 'weak'
-        ? `Nur über ${via} gefunden, das reicht nicht sicher`
-        : best.length > 1
-          ? `Mehrere Reservierungen passen zu ${via}`
-          : `Über ${via} gefunden, aber die Angaben widersprechen sich`;
-    const candidates = [...best, ...[...doubtful.values()].filter((c) => !best.includes(c))];
-    return { status: 'choose', candidates, note: sentence([...notes, why]) };
-  }
-
-  if (doubtful.size) return { status: 'choose', candidates: [...doubtful.values()], note: sentence(notes) };
-  if (!lookup.enough && !notes.length && !stays) return { status: 'not_found', note: `Zu wenig Angaben, es fehlt: ${lookupGap(r)}.` };
-  return { status: 'not_found', note: sentence([...notes, 'Keine passende Reservierung gefunden']) };
 }

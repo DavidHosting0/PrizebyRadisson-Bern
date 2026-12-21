@@ -220,7 +220,9 @@ test('coerceAiOutput clamps unknown values instead of failing', () => {
   assert.equal(r.summary, 'Rechnung erneut senden.');
   assert.equal(r.suggestedReply, null);
   const d = r.details as Record<string, any>;
-  assert.equal(d.schemaVersion, 2);
+  assert.equal(d.schemaVersion, 3);
+  assert.deepEqual(d.topics, ['invoice'], 'no topics from the AI, but a copy is asked for');
+  assert.equal(d.reservationSearch, null);
   assert.equal(d.urgency, 'normal');
   assert.equal(d.invoiceAction, 'resend_only');
   assert.equal(d.requests.length, 2);
@@ -239,6 +241,15 @@ test('coerceAiOutput clamps unknown values instead of failing', () => {
   assert.deepEqual(d.otherDetails, ['a']);
   assert.deepEqual(d.missingInfo, []);
   assert.equal(coerceAiOutput(null).summary, 'Keine Zusammenfassung erhalten.');
+});
+
+test('coerceAiOutput: topics from the AI, or a fallback from the category', () => {
+  const topics = (o: Record<string, unknown>) => (coerceAiOutput(o).details as unknown as { topics: string[] }).topics;
+  assert.deepEqual(topics({ category: 'SONSTIGES', topics: ['complaint', 'refund', 'nonsense'] }), ['complaint', 'refund']);
+  assert.deepEqual(topics({ category: 'SPAM' }), ['advertising']);
+  assert.deepEqual(topics({ category: 'RECHNUNG_ANGEFRAGT' }), ['invoice']);
+  assert.deepEqual(topics({ category: 'SONSTIGES', requests: [{ action: 'resend_only' }] }), ['invoice']);
+  assert.deepEqual(topics({ category: 'SONSTIGES' }), ['other']);
 });
 
 test('analysisDue: missing, old format or other emails need an analysis', () => {

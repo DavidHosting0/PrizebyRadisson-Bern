@@ -5,6 +5,7 @@ import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { NotConnectedInvoiceBridge, PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
+import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { PuzzleController } from './puzzle.controller';
@@ -20,6 +21,8 @@ import { PuzzleService } from './puzzle.service';
  * Each analysed ticket gets a prepared reply (PuzzelDraftService) that a
  * person checks and sends. The invoice for it comes from the bridge; until
  * EMMA is connected that is NotConnectedInvoiceBridge (attach by hand).
+ * After each analysis, PuzzelReservationSearchService looks for the
+ * reservations in the ones PrizeBern keeps from EMMA (read-only).
  */
 @Module({
   imports: [SettingsModule, CryptoModule],
@@ -29,6 +32,7 @@ import { PuzzleService } from './puzzle.service';
     PuzzelSyncService,
     PuzzelAiService,
     PuzzelDraftService,
+    PuzzelReservationSearchService,
     { provide: PUZZEL_INVOICE_BRIDGE, useClass: NotConnectedInvoiceBridge },
     PuzzleService,
     PuzzleScheduler,

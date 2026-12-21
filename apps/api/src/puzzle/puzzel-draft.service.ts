@@ -190,10 +190,10 @@ export class PuzzelDraftService implements OnModuleInit {
       });
       if (!claimed.count) return;
 
-      const requests = normalizeAnalysisDetails(draft.ticket.analysis?.details).requests;
+      const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
       let outcome: Awaited<ReturnType<typeof runInvoiceStep>>;
       try {
-        outcome = await runInvoiceStep(this.bridge, requests);
+        outcome = await runInvoiceStep(this.bridge, details.requests, details.reservationSearch?.mailDay ?? null);
       } catch (e) {
         outcome = { step: 'FAILED', note: `Rechnungsschritt fehlgeschlagen: ${safeErrorText(e, 200)}`, reservations: [] };
       }

@@ -1,5 +1,6 @@
 import { requestsNeedingInvoice, type GuestRequest } from './puzzel-guest-request';
-import { findReservation, type ReservationCandidate, type ReservationSource } from './puzzel-reservation-match';
+import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
+import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { MAX_ATTACHMENT_BYTES, detectAttachmentType, safeFileName, type checkUpload } from './puzzel-attachments';
 import { safeErrorText } from './puzzel-sync-logic';
 
@@ -10,8 +11,8 @@ import { safeErrorText } from './puzzel-sync-logic';
  *
  * The hotel system (EMMA) does this later through a PuzzelInvoiceBridge. It
  * only lists reservations by number or by dates; which one the guest means is
- * decided in puzzel-reservation-match (number, or name with arrival or
- * departure). Until it is connected, NotConnectedInvoiceBridge is used and
+ * decided by the search plan in puzzel-search-plan (number, name with
+ * arrival or departure, name in the months before the mail, ...). Until it is connected, NotConnectedInvoiceBridge is used and
  * staff attach the PDF by hand. A bridge must never send anything to the
  * guest: the reply and its files are sent only by a person, from the ticket
  * page.
@@ -84,7 +85,12 @@ export function invoiceFileFrom(prepared: PreparedInvoice): InvoiceFile {
  * name with arrival or departure); otherwise a person decides (the step fails
  * with the reason and the candidates, and nothing is attached).
  */
-export async function runInvoiceStep(bridge: PuzzelInvoiceBridge, requests: GuestRequest[]): Promise<InvoiceStepOutcome> {
+export async function runInvoiceStep(
+  bridge: PuzzelInvoiceBridge,
+  requests: GuestRequest[],
+  /** Day of the guest's first mail (YYYY-MM-DD), so a name alone is searched in the months before it. */
+  mailDay: string | null = null,
+): Promise<InvoiceStepOutcome> {
   const needed = requestsNeedingInvoice(requests);
   const targets = needed.length ? needed : requests.slice(0, 1);
   if (!targets.length) return { step: 'TODO', note: 'Die Anfrage nennt keine Rechnung. Bitte das PDF von Hand anhängen.' };
@@ -95,9 +101,9 @@ export async function runInvoiceStep(bridge: PuzzelInvoiceBridge, requests: Gues
   for (const request of targets) {
     const index = requests.indexOf(request);
     const nr = targets.length > 1 ? `Anfrage ${index + 1}: ` : '';
-    let search: Awaited<ReturnType<typeof findReservation>>;
+    let search: ReservationSearch;
     try {
-      search = await findReservation(bridge, request.reservation);
+      search = await findReservation(bridge, request.reservation, { mailDay, action: request.action });
     } catch (e) {
       return { step: 'FAILED', note: `${nr}Reservierung konnte nicht gesucht werden: ${safeErrorText(e, 200)}`, reservations: found };
     }

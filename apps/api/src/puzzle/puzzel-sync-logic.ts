@@ -322,13 +322,21 @@ export function messagesHash(
  * Whether a ticket needs a (new) analysis: there are emails, and the stored
  * analysis is missing, made before prepared replies, or for other emails.
  */
+/** Analyses from schemaVersion 2 on have requests and a reply kind. */
+export function hasRequestsShape(details: unknown): boolean {
+  const v = (details as { schemaVersion?: unknown } | null)?.schemaVersion;
+  return typeof v === 'number' && v >= 2;
+}
+
 export function analysisDue(
   analysis: { messagesHash: string; details: unknown } | null | undefined,
   messages: { puzzelEmailId: number; direction: string; bodyText: string }[],
 ): boolean {
   if (!messages.length) return false;
   if (!analysis) return true;
-  if ((analysis.details as { schemaVersion?: unknown } | null)?.schemaVersion !== 2) return true;
+  // Made before prepared replies (no schemaVersion 2 or later): analyse again. Version 2 lacks only
+  // the topics, which "assess again" adds; opening such a ticket does not pay for a new analysis.
+  if (!hasRequestsShape(analysis.details)) return true;
   return analysis.messagesHash !== messagesHash(messages);
 }
 

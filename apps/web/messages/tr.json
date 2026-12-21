@@ -1945,6 +1945,11 @@
       "payment_refund": "Ödeme veya iade",
       "invoice_question": "Fatura hakkında soru",
       "other_billing": "Diğer muhasebe",
+      "complaint": "Şikâyet",
+      "cancellation": "İptal",
+      "booking_change": "Rezervasyonu değiştir",
+      "lost_item": "Kayıp eşya",
+      "general_question": "Genel soru",
       "unclear": "Belirsiz"
     },
     "change": {
@@ -1961,6 +1966,82 @@
       "payment": "Ödeme",
       "stay_dates": "Konaklama tarihleri",
       "other": "Diğer"
+    },
+    "topic": {
+      "invoice": "Fatura",
+      "payment": "Ödeme",
+      "refund": "İade",
+      "complaint": "Şikâyet",
+      "cancellation": "İptal",
+      "booking": "Rezervasyon",
+      "lost_and_found": "Kayıp eşya",
+      "tax": "Vergi",
+      "information": "Bilgi",
+      "advertising": "Reklam",
+      "other": "Diğer"
+    },
+    "search": {
+      "searching": "Aranıyor …",
+      "again": "Yeniden ara",
+      "searchNow": "Şimdi ara",
+      "searchedAt": "Arandı: {time}",
+      "source": {
+        "emma_stored": "kayıtlı EMMA rezervasyonlarında",
+        "other": "EMMA içinde"
+      },
+      "unavailable": "Rezervasyonlar yalnızca kendi otelinizin talepleri için aranır.",
+      "foundHidden": "Rezervasyon bulundu (hangisi olduğunu yalnızca rezervasyon erişimi olanlar görür)",
+      "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen birini seçin}}",
+      "chooseHidden": "Kesin değil: rezervasyon erişimi olan biri seçmeli",
+      "notFound": "Bulunamadı",
+      "via": "Bulunduğu yol: {via}",
+      "kind": {
+        "reservationNumber": "rezervasyon numarası",
+        "invoiceNumber": "fatura numarası",
+        "bookingReference": "platform numarası",
+        "bookingReferenceStay": "dönemdeki platform numarası",
+        "guestArrival": "ad ve giriş",
+        "guestDeparture": "ad ve çıkış",
+        "otherGuestStay": "diğer misafirler ve tarihler",
+        "roomArrival": "oda ve tarihler",
+        "companyArrival": "şirket ve tarihler",
+        "guestPeriod": "belirtilen dönemde ad",
+        "guestMailWindow": "e-postadan önceki 3 ayda ad",
+        "guestAfterMail": "e-postadan sonra ad",
+        "otherGuestMailWindow": "e-posta tarihi civarında diğer misafirler",
+        "companyMailWindow": "e-posta tarihi civarında şirket",
+        "guestEarlier": "e-postadan 3–12 ay önce ad"
+      },
+      "steps": "{count, plural, other {Arama yolu (# adım)}}",
+      "onlySuggestion": "yalnızca öneri",
+      "arrivalOn": "giriş {date}",
+      "departureOn": "çıkış {date}",
+      "step": {
+        "reservationNumber": "Rezervasyon numarası {value}",
+        "invoiceNumber": "Fatura numarası {value}",
+        "bookingReference": "Platform numarası {value}",
+        "bookingReferenceStay": "{from} – {to} konaklamalarında platform numarası {value}",
+        "guestArrival": "{name}, {dates} (±1 gün)",
+        "guestDeparture": "{name}, {dates} (±1 gün)",
+        "otherGuestStay": "Diğer misafir {name}, {dates} (±1 gün)",
+        "roomArrival": "Oda {room}, {dates} (±1 gün)",
+        "companyArrival": "Şirket {company}, {dates} (±1 gün)",
+        "guestPeriod": "{name}, {from} – {to} döneminde",
+        "guestMailWindow": "{name}, e-postadan önceki 3 ayda ({from} – {to})",
+        "guestAfterMail": "{name}, e-postadan sonra ({from} – {to})",
+        "otherGuestMailWindow": "Diğer misafir {name}, e-posta tarihi civarında ({from} – {to})",
+        "companyMailWindow": "Şirket {company}, e-posta tarihi civarında ({from} – {to})",
+        "guestEarlier": "{name}, e-postadan 3–12 ay önce ({from} – {to})"
+      },
+      "outcome": {
+        "found": "bulundu",
+        "several": "{count} sonuç",
+        "conflict": "uymuyor",
+        "none": "yok",
+        "unsupported": "burada mümkün değil",
+        "error": "hata",
+        "skipped": "gerekmedi"
+      }
     },
     "lookup": {
       "none": "Rezervasyonu bulmak için bilgi yok",
@@ -2105,7 +2186,12 @@
       "stay": "Konaklama",
       "invoiceNumber": "Fatura no.",
       "bookingPlatform": "Rezervasyon kanalı",
-      "company": "Şirket"
+      "company": "Şirket",
+      "otherGuests": "Diğer misafirler",
+      "guestEmail": "E-posta",
+      "period": "Dönem",
+      "periodAbout": "yaklaşık {period}",
+      "amount": "Tutar"
     },
     "actions": {
       "section": "Puzzel'da",

@@ -11,6 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
 import { hotelNameForTeam } from './puzzel-hotels';
 import type { PuzzelHttpReader } from './puzzel-http-client';
 import {
@@ -28,6 +29,7 @@ import {
 import {
   ACTIVE_TICKET_STATUSES,
   analysisDue,
+  hasRequestsShape,
   isAutoAnalyzed,
   messageDataFromEmail,
   messagesHash,
@@ -77,6 +79,7 @@ export class PuzzelSyncService implements OnModuleInit {
     private readonly ai: PuzzelAiService,
     private readonly settings: SettingsService,
     private readonly drafts: PuzzelDraftService,
+    private readonly reservations: PuzzelReservationSearchService,
   ) {}
 
   /** A run still marked RUNNING after a restart can never finish. */
@@ -457,6 +460,8 @@ export class PuzzelSyncService implements OnModuleInit {
       create: { ticketId, ...data },
       update: data,
     });
+    // Find the reservations first: the invoice step of the draft counts from the same mail day.
+    await this.reservations.searchAfterAnalysis(ticketId);
     try {
       await this.drafts.syncFromAnalysis(ticketId, { force: opts.forceDraft });
     } catch (e) {
@@ -496,7 +501,7 @@ export class PuzzelSyncService implements OnModuleInit {
         (!t.analysis ||
         (t.messagesLoadedAt && t.messagesLoadedAt > t.analysis.updatedAt) ||
         // Made before prepared replies: analyse again to get requests and a reply kind.
-        (t.analysis.details as { schemaVersion?: unknown } | null)?.schemaVersion !== 2),
+        !hasRequestsShape(t.analysis.details)),
     );
     let done = 0;
     for (const t of maybeStale) {

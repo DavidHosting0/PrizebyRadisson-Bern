@@ -83,16 +83,23 @@ export type PuzzelOverview = {
 
 export type ReservationField =
   | 'guestName'
+  | 'otherGuestNames'
+  | 'guestEmail'
   | 'reservationNumber'
   | 'bookingReference'
   | 'bookingPlatform'
   | 'arrivalDate'
   | 'departureDate'
+  | 'periodFrom'
+  | 'periodTo'
   | 'datesText'
+  | 'nights'
   | 'roomNumber'
   | 'invoiceNumber'
+  | 'amount'
   | 'companyName';
-export type ReservationKeys = Record<ReservationField, string | null>;
+/** Fields missing from older analyses are undefined. */
+export type ReservationKeys = Record<ReservationField, string | null | undefined>;
 
 export type LookupKind =
   | 'reservationNumber'
@@ -121,8 +128,95 @@ export type GuestRequest = {
 
 export type ReplyKind = 'invoice_attached' | 'ask_for_details' | 'answer_only' | 'decline';
 
+/** What a ticket is about, most important first (analyses from before topics have none). */
+export const TICKET_TOPICS = [
+  'invoice',
+  'payment',
+  'refund',
+  'complaint',
+  'cancellation',
+  'booking',
+  'lost_and_found',
+  'tax',
+  'information',
+  'advertising',
+  'other',
+] as const;
+export type TicketTopic = (typeof TICKET_TOPICS)[number];
+
+const INVOICE_CATEGORIES: PuzzelCategory[] = ['RECHNUNG_ANGEFRAGT', 'RECHNUNGSKORREKTUR', 'MEHRERE_RECHNUNGSANFRAGEN'];
+
+/** The topics the category does not already say ("invoice" on an invoice ticket, "advertising" on spam, "other"). */
+export function extraTopics(category: PuzzelCategory, topics: TicketTopic[] | undefined): TicketTopic[] {
+  return (topics ?? []).filter(
+    (topic) =>
+      !(topic === 'invoice' && INVOICE_CATEGORIES.includes(category)) && !(topic === 'advertising' && category === 'SPAM') && topic !== 'other',
+  );
+}
+
+/** The steps of a reservation search plan (API: puzzel-search-plan.ts). */
+export type SearchStepKind =
+  | 'reservationNumber'
+  | 'invoiceNumber'
+  | 'bookingReference'
+  | 'bookingReferenceStay'
+  | 'guestArrival'
+  | 'guestDeparture'
+  | 'otherGuestStay'
+  | 'roomArrival'
+  | 'companyArrival'
+  | 'guestPeriod'
+  | 'guestMailWindow'
+  | 'guestAfterMail'
+  | 'otherGuestMailWindow'
+  | 'companyMailWindow'
+  | 'guestEarlier';
+
+export type SearchStepOutcome = 'found' | 'several' | 'conflict' | 'none' | 'unsupported' | 'error' | 'skipped';
+
+export type SearchStepRun = {
+  kind: SearchStepKind;
+  strength: 'exact' | 'strong' | 'weak';
+  query:
+    | { by: 'number'; numberKind: 'reservationNumber' | 'invoiceNumber' | 'bookingReference'; value: string }
+    | { by: 'stay'; from: string; to: string; lastName: string | null; roomNumber: string | null };
+  match: {
+    names: string[];
+    companyName: string | null;
+    roomNumber: string | null;
+    reference: string | null;
+    arrivalDate: string | null;
+    departureDate: string | null;
+  };
+  /** German, for the script and the log. */
+  text: string;
+  outcome: SearchStepOutcome;
+  hits: number;
+};
+
+export type ReservationHit = { reservationId: string; label: string };
+
+export type ReservationSearchResult = {
+  requestIndex: number;
+  status: 'found' | 'choose' | 'not_found' | 'skipped';
+  via: SearchStepKind | null;
+  /** Null when the person may not see reservations. */
+  match: ReservationHit | null;
+  candidates: ReservationHit[];
+  note: string | null;
+  steps: SearchStepRun[];
+};
+
+export type ReservationSearch = {
+  searchedAt: string;
+  source: string;
+  mailDay: string | null;
+  results: ReservationSearchResult[];
+};
+
 export type PuzzelAnalysisDetails = {
-  schemaVersion?: 2;
+  schemaVersion?: 2 | 3;
+  topics?: TicketTopic[];
   invoiceAction?: string;
   urgency?: 'critical' | 'high' | 'normal' | 'low';
   issueLabel?: string;
@@ -134,6 +228,8 @@ export type PuzzelAnalysisDetails = {
   replyKind?: ReplyKind | null;
   rationale?: string;
   confidence?: 'high' | 'medium' | 'low';
+  /** The search in the stored EMMA reservations; null until it ran. */
+  reservationSearch?: ReservationSearch | null;
 };
 
 /** Where a prepared reply stands; also shown in the ticket list. */
@@ -331,6 +427,8 @@ export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | '
   messagesStale: boolean;
   /** No analysis yet, or not for these emails: opening the ticket asks for one. */
   analysisDue?: boolean;
+  /** available: the reservation search runs for this ticket's hotel; detailsHidden: no right to see reservations. */
+  reservationSearch?: { available: boolean; detailsHidden: boolean };
   ticketUrl: string;
   messages: PuzzelMessage[];
   analysis: {

@@ -248,7 +248,7 @@ export default function PuzzelTicketPage() {
             analyzeError={autoAnalyzeMut.error}
             loc={loc}
           />
-          <ReservationCard details={details} found={draft?.reservations ?? null} loc={loc} />
+          <ReservationCard ticket={ticket} found={draft?.reservations ?? null} analyzing={autoAnalyzeMut.isPending} loc={loc} />
           <TicketInfoCard ticket={ticket} takenOverBy={takenOverBy} loc={loc} />
         </aside>
       </div>

@@ -26,6 +26,7 @@ import {
   type PuzzelHotel,
   type PuzzelOverview,
   type PuzzelTicketRow,
+  extraTopics,
 } from '@/lib/puzzel';
 
 /** Prepared-reply states worth a chip in the list (what someone has to do). */
@@ -181,6 +182,11 @@ function PuzzelTicketsView() {
   ];
   const categoryLabel = (c: CategoryFilter) =>
     c === 'all' ? t('categoryAll') : c === 'none' ? t('categoryNone') : t(`category.${c}`);
+  /** The category, and the main topic when it adds something ("Sonstiges · Beschwerde"). */
+  const categoryText = (a: NonNullable<PuzzelTicketRow['analysis']>) => {
+    const topic = extraTopics(a.category, a.details?.topics)[0];
+    return topic ? `${t(`category.${a.category}`)} · ${t(`topic.${topic}`)}` : t(`category.${a.category}`);
+  };
   const bucketLabel = (b: PuzzelBucket) => t(`view.${b}`);
   const selectBucket = (b: PuzzelBucket) => setParams({ view: b === 'active' ? null : b, category: null });
 
@@ -348,7 +354,7 @@ function PuzzelTicketsView() {
                             )}
                             {r.analysis && (
                               <span className="xl:hidden">
-                                {t(`category.${r.analysis.category}`)}
+                                {categoryText(r.analysis)}
                                 {secondary ? ' · ' : ''}
                               </span>
                             )}
@@ -356,7 +362,7 @@ function PuzzelTicketsView() {
                           </div>
                         </td>
                         <td className="hidden truncate px-2 py-2.5 align-top text-slate-300 xl:table-cell">
-                          {r.analysis ? t(`category.${r.analysis.category}`) : <span className="text-sidebar-muted">–</span>}
+                          {r.analysis ? categoryText(r.analysis) : <span className="text-sidebar-muted">–</span>}
                         </td>
                         <td className="hidden px-2 py-2.5 align-top text-slate-300 md:table-cell">
                           <span className="inline-flex items-center gap-1.5">

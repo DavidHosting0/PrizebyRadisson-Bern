@@ -13,7 +13,7 @@ import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { AttachmentPicker, ReplySendDialog } from '@/components/puzzle/TicketActions';
-import { lookupVerdict } from '@/components/puzzle/TicketSidebar';
+import { lookupVerdict, searchVerdict } from '@/components/puzzle/TicketSidebar';
 import {
   apiErrorText,
   formatDateTimeCompact,
@@ -136,11 +136,17 @@ export function PreparedReply({
   if (!requests.length) reservationStep = { tone: 'none', text: t('draft.reservationNone') };
   else if (found.length) reservationStep = { tone: 'ok', text: found.map((f) => t('lookup.found', { label: f.label })).join(' · ') };
   else {
-    const verdicts = requests.map((r) => lookupVerdict(r, t));
-    const allEnough = requests.every((r) => r.lookup?.enough);
+    // The search in the stored reservations where it ran, else how well the details should find it.
+    const hidden = ticket.reservationSearch?.detailsHidden ?? true;
+    const results = details?.reservationSearch?.results ?? [];
+    const per = requests.map((r, i) => {
+      const result = results.find((x) => x.requestIndex === i);
+      if (result && result.status !== 'skipped') return { ok: result.status === 'found', text: searchVerdict(result, hidden, t) };
+      return { ok: !!r.lookup?.enough, text: lookupVerdict(r, t).text };
+    });
     reservationStep = {
-      tone: allEnough ? 'ok' : 'warn',
-      text: requests.length > 1 ? verdicts.map((v, i) => `${i + 1}. ${v.text}`).join(' · ') : verdicts[0].text,
+      tone: per.every((p) => p.ok) ? 'ok' : 'warn',
+      text: requests.length > 1 ? per.map((p, i) => `${i + 1}. ${p.text}`).join(' · ') : per[0].text,
     };
   }
 

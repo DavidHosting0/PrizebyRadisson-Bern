@@ -1945,6 +1945,11 @@
       "payment_refund": "Pagamento ou reembolso",
       "invoice_question": "Pergunta sobre a fatura",
       "other_billing": "Outros temas de faturação",
+      "complaint": "Reclamação",
+      "cancellation": "Cancelamento",
+      "booking_change": "Alterar a reserva",
+      "lost_item": "Objeto perdido",
+      "general_question": "Pergunta geral",
       "unclear": "Pouco claro"
     },
     "change": {
@@ -1961,6 +1966,82 @@
       "payment": "Pagamento",
       "stay_dates": "Datas da estadia",
       "other": "Outro"
+    },
+    "topic": {
+      "invoice": "Fatura",
+      "payment": "Pagamento",
+      "refund": "Reembolso",
+      "complaint": "Reclamação",
+      "cancellation": "Cancelamento",
+      "booking": "Reserva",
+      "lost_and_found": "Perdidos e achados",
+      "tax": "Impostos",
+      "information": "Informação",
+      "advertising": "Publicidade",
+      "other": "Outros"
+    },
+    "search": {
+      "searching": "A procurar …",
+      "again": "Procurar de novo",
+      "searchNow": "Procurar agora",
+      "searchedAt": "Procurado {time}",
+      "source": {
+        "emma_stored": "nas reservas do EMMA guardadas",
+        "other": "no EMMA"
+      },
+      "unavailable": "As reservas só são procuradas para tickets do próprio hotel.",
+      "foundHidden": "Reserva encontrada (só quem tem acesso às reservas vê qual)",
+      "choose": "{count, plural, one {Uma reserva pode ser, verifique} other {# reservas podem ser, escolha uma}}",
+      "chooseHidden": "Não está claro: alguém com acesso às reservas tem de escolher",
+      "notFound": "Não encontrada",
+      "via": "Encontrada por {via}",
+      "kind": {
+        "reservationNumber": "número de reserva",
+        "invoiceNumber": "número da fatura",
+        "bookingReference": "número da plataforma",
+        "bookingReferenceStay": "número da plataforma no período",
+        "guestArrival": "nome e chegada",
+        "guestDeparture": "nome e partida",
+        "otherGuestStay": "outros hóspedes e datas",
+        "roomArrival": "quarto e datas",
+        "companyArrival": "empresa e datas",
+        "guestPeriod": "nome no período indicado",
+        "guestMailWindow": "nome nos 3 meses antes do e-mail",
+        "guestAfterMail": "nome depois do e-mail",
+        "otherGuestMailWindow": "outros hóspedes perto do e-mail",
+        "companyMailWindow": "empresa perto do e-mail",
+        "guestEarlier": "nome 3 a 12 meses antes do e-mail"
+      },
+      "steps": "{count, plural, one {Pesquisa (# passo)} other {Pesquisa (# passos)}}",
+      "onlySuggestion": "só sugestão",
+      "arrivalOn": "chegada {date}",
+      "departureOn": "partida {date}",
+      "step": {
+        "reservationNumber": "Número de reserva {value}",
+        "invoiceNumber": "Número da fatura {value}",
+        "bookingReference": "Número da plataforma {value}",
+        "bookingReferenceStay": "Número da plataforma {value} em estadias {from} – {to}",
+        "guestArrival": "{name}, {dates} (±1 dia)",
+        "guestDeparture": "{name}, {dates} (±1 dia)",
+        "otherGuestStay": "Outro hóspede {name}, {dates} (±1 dia)",
+        "roomArrival": "Quarto {room}, {dates} (±1 dia)",
+        "companyArrival": "Empresa {company}, {dates} (±1 dia)",
+        "guestPeriod": "{name} no período {from} – {to}",
+        "guestMailWindow": "{name} nos 3 meses antes do e-mail ({from} – {to})",
+        "guestAfterMail": "{name} depois do e-mail ({from} – {to})",
+        "otherGuestMailWindow": "Outro hóspede {name} perto do e-mail ({from} – {to})",
+        "companyMailWindow": "Empresa {company} perto do e-mail ({from} – {to})",
+        "guestEarlier": "{name} 3 a 12 meses antes do e-mail ({from} – {to})"
+      },
+      "outcome": {
+        "found": "encontrada",
+        "several": "{count} resultados",
+        "conflict": "não coincide",
+        "none": "nada",
+        "unsupported": "não possível aqui",
+        "error": "erro",
+        "skipped": "não necessário"
+      }
     },
     "lookup": {
       "none": "Sem dados para encontrar a reserva",
@@ -2105,7 +2186,12 @@
       "stay": "Estadia",
       "invoiceNumber": "N.º da fatura",
       "bookingPlatform": "Reservado via",
-      "company": "Empresa"
+      "company": "Empresa",
+      "otherGuests": "Outros hóspedes",
+      "guestEmail": "E-mail",
+      "period": "Período",
+      "periodAbout": "cerca de {period}",
+      "amount": "Valor"
     },
     "actions": {
       "section": "No Puzzel",

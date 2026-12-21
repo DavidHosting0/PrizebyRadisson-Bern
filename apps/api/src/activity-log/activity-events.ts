@@ -730,6 +730,13 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   'POST /puzzle/tickets/:id/analysis': ev('puzzle.ticket.analysis', INTEGRATIONS, TECHNICAL, 'hat die KI-Analyse für {ticket} neu erstellt', {
     targets: { ticket },
   }),
+  'POST /puzzle/tickets/:id/reservation-search': ev(
+    'puzzle.ticket.reservation_search',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat die Reservierungen zu {ticket} neu gesucht',
+    { targets: { ticket } },
+  ),
   'POST /puzzle/sync': ev('puzzle.sync', INTEGRATIONS, NORMAL, 'hat den Puzzel-Abgleich gestartet'),
   'POST /puzzle/connection/test': ev('puzzle.connection.test', INTEGRATIONS, TECHNICAL, 'hat die Puzzel-Verbindung getestet'),
 

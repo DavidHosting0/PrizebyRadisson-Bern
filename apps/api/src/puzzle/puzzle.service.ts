@@ -1,10 +1,10 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
+import { hideReservationDetails, normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
 import {
   hotelLabel,
   isHomeTeam,
@@ -13,6 +13,7 @@ import {
   visibleTeams,
   type HotelUser,
 } from './puzzel-hotels';
+import { PuzzelReservationSearchService, ReservationSearchUnavailableError } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
@@ -22,6 +23,12 @@ import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzel
 const BODY_CACHE_MAX = 500;
 
 export type PuzzelTicketBucket = 'active' | 'closed' | 'other' | 'all';
+
+/** What the person may see of a ticket beyond the ticket itself. */
+export type TicketViewOptions = {
+  /** May see which reservation the search found (permission RESERVATIONS_READ). */
+  reservationDetails: boolean;
+};
 
 export type PuzzelTicketListQuery = {
   bucket?: PuzzelTicketBucket;
@@ -60,6 +67,7 @@ export class PuzzleService {
     private readonly sync: PuzzelSyncService,
     private readonly ai: PuzzelAiService,
     private readonly drafts: PuzzelDraftService,
+    private readonly reservations: PuzzelReservationSearchService,
   ) {}
 
   async overview(user: HotelUser) {
@@ -215,7 +223,7 @@ export class PuzzleService {
     this.assertTeamAccess(row.ticket.team?.name, user);
   }
 
-  async getTicket(id: string) {
+  async getTicket(id: string, view: TicketViewOptions) {
     const ticket = await this.prisma.puzzelTicket.findUnique({
       where: { id },
       include: {
@@ -235,10 +243,19 @@ export class PuzzleService {
               ...details,
               // How to find each reservation, best first (the page lists them; EMMA will use them).
               requests: details.requests.map((r) => ({ ...r, lookup: reservationLookup(r.reservation) })),
+              reservationSearch:
+                details.reservationSearch && !view.reservationDetails
+                  ? hideReservationDetails(details.reservationSearch)
+                  : details.reservationSearch,
             },
           }
         : null,
       draft: await this.drafts.view(id, ticket.analysis?.messagesHash ?? null),
+      /** The reservation search runs for the own hotel only (its reservations are the stored ones). */
+      reservationSearch: {
+        available: isHomeTeam(ticket.team?.name, this.config.defaultTeamName),
+        detailsHidden: !view.reservationDetails,
+      },
       /** No analysis yet, or not for these emails: the page asks for one when it opens the ticket. */
       analysisDue: analysisDue(ticket.analysis, ticket.messages),
       // The raw HTML stays on the server; the page gets it only for "show original".
@@ -261,11 +278,24 @@ export class PuzzleService {
   }
 
   /** Reload the emails of one ticket from Puzzel (read-only). */
-  async refreshTicket(id: string) {
+  async refreshTicket(id: string, view: TicketViewOptions) {
     const exists = await this.prisma.puzzelTicket.count({ where: { id } });
     if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     await this.sync.loadTicketMessages(id);
-    return this.getTicket(id);
+    return this.getTicket(id, view);
+  }
+
+  /** Search the ticket's reservations again (read-only) and return the ticket. */
+  async searchReservations(id: string, view: TicketViewOptions) {
+    const exists = await this.prisma.puzzelTicket.count({ where: { id } });
+    if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    try {
+      await this.reservations.searchTicket(id);
+    } catch (e) {
+      if (e instanceof ReservationSearchUnavailableError) throw new BadRequestException(e.message);
+      throw e;
+    }
+    return this.getTicket(id, view);
   }
 
   async analyzeTicket(id: string, opts: { forceDraft?: boolean } = {}) {

@@ -1945,6 +1945,11 @@
       "payment_refund": "Płatność lub zwrot",
       "invoice_question": "Pytanie o fakturę",
       "other_billing": "Inne rozliczenia",
+      "complaint": "Reklamacja",
+      "cancellation": "Anulowanie",
+      "booking_change": "Zmiana rezerwacji",
+      "lost_item": "Zgubiona rzecz",
+      "general_question": "Pytanie ogólne",
       "unclear": "Niejasne"
     },
     "change": {
@@ -1961,6 +1966,82 @@
       "payment": "Płatność",
       "stay_dates": "Daty pobytu",
       "other": "Inne"
+    },
+    "topic": {
+      "invoice": "Faktura",
+      "payment": "Płatność",
+      "refund": "Zwrot",
+      "complaint": "Reklamacja",
+      "cancellation": "Anulowanie",
+      "booking": "Rezerwacja",
+      "lost_and_found": "Rzeczy znalezione",
+      "tax": "Podatki",
+      "information": "Informacja",
+      "advertising": "Reklama",
+      "other": "Inne"
+    },
+    "search": {
+      "searching": "Szukam …",
+      "again": "Szukaj ponownie",
+      "searchNow": "Szukaj teraz",
+      "searchedAt": "Szukano {time}",
+      "source": {
+        "emma_stored": "w zapisanych rezerwacjach EMMA",
+        "other": "w EMMA"
+      },
+      "unavailable": "Rezerwacje są wyszukiwane tylko dla zgłoszeń własnego hotelu.",
+      "foundHidden": "Znaleziono rezerwację (którą, widzą tylko osoby z dostępem do rezerwacji)",
+      "choose": "{count, plural, one {Pasuje jedna rezerwacja, sprawdź ją} few {Pasują # rezerwacje, wybierz jedną} many {Pasuje # rezerwacji, wybierz jedną} other {Pasuje # rezerwacji, wybierz jedną}}",
+      "chooseHidden": "Niejednoznacznie: wybrać musi osoba z dostępem do rezerwacji",
+      "notFound": "Nie znaleziono",
+      "via": "Znaleziono po: {via}",
+      "kind": {
+        "reservationNumber": "numer rezerwacji",
+        "invoiceNumber": "numer faktury",
+        "bookingReference": "numer platformy",
+        "bookingReferenceStay": "numer platformy w okresie",
+        "guestArrival": "nazwisko i przyjazd",
+        "guestDeparture": "nazwisko i wyjazd",
+        "otherGuestStay": "inni goście i daty",
+        "roomArrival": "pokój i daty",
+        "companyArrival": "firma i daty",
+        "guestPeriod": "nazwisko w podanym okresie",
+        "guestMailWindow": "nazwisko w 3 miesiącach przed e-mailem",
+        "guestAfterMail": "nazwisko po e-mailu",
+        "otherGuestMailWindow": "inni goście w okolicy daty e-maila",
+        "companyMailWindow": "firma w okolicy daty e-maila",
+        "guestEarlier": "nazwisko 3–12 miesięcy przed e-mailem"
+      },
+      "steps": "{count, plural, one {Wyszukiwanie (# krok)} few {Wyszukiwanie (# kroki)} many {Wyszukiwanie (# kroków)} other {Wyszukiwanie (# kroku)}}",
+      "onlySuggestion": "tylko propozycja",
+      "arrivalOn": "przyjazd {date}",
+      "departureOn": "wyjazd {date}",
+      "step": {
+        "reservationNumber": "Numer rezerwacji {value}",
+        "invoiceNumber": "Numer faktury {value}",
+        "bookingReference": "Numer platformy {value}",
+        "bookingReferenceStay": "Numer platformy {value} w pobytach {from} – {to}",
+        "guestArrival": "{name}, {dates} (±1 dzień)",
+        "guestDeparture": "{name}, {dates} (±1 dzień)",
+        "otherGuestStay": "Inny gość {name}, {dates} (±1 dzień)",
+        "roomArrival": "Pokój {room}, {dates} (±1 dzień)",
+        "companyArrival": "Firma {company}, {dates} (±1 dzień)",
+        "guestPeriod": "{name} w okresie {from} – {to}",
+        "guestMailWindow": "{name} w 3 miesiącach przed e-mailem ({from} – {to})",
+        "guestAfterMail": "{name} po e-mailu ({from} – {to})",
+        "otherGuestMailWindow": "Inny gość {name} w okolicy daty e-maila ({from} – {to})",
+        "companyMailWindow": "Firma {company} w okolicy daty e-maila ({from} – {to})",
+        "guestEarlier": "{name} 3–12 miesięcy przed e-mailem ({from} – {to})"
+      },
+      "outcome": {
+        "found": "znaleziono",
+        "several": "wyniki: {count}",
+        "conflict": "nie pasuje",
+        "none": "nic",
+        "unsupported": "tu niemożliwe",
+        "error": "błąd",
+        "skipped": "niepotrzebne"
+      }
     },
     "lookup": {
       "none": "Brak danych do znalezienia rezerwacji",
@@ -2105,7 +2186,12 @@
       "stay": "Pobyt",
       "invoiceNumber": "Nr faktury",
       "bookingPlatform": "Zarezerwowano przez",
-      "company": "Firma"
+      "company": "Firma",
+      "otherGuests": "Inni goście",
+      "guestEmail": "E-mail",
+      "period": "Okres",
+      "periodAbout": "około {period}",
+      "amount": "Kwota"
     },
     "actions": {
       "section": "W Puzzel",

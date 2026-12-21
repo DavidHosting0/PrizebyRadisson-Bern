@@ -30,11 +30,15 @@ import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
-import { PuzzleService, type PuzzelTicketBucket } from './puzzle.service';
+import { PuzzleService, type PuzzelTicketBucket, type TicketViewOptions } from './puzzle.service';
 
 const BUCKETS: PuzzelTicketBucket[] = ['active', 'closed', 'other', 'all'];
 
 type ActionBody = Record<string, unknown> | undefined;
+
+const viewFor = (user: AuthenticatedUser): TicketViewOptions => ({
+  reservationDetails: user.effectivePermissions.includes(PermissionCode.RESERVATIONS_READ),
+});
 
 /** Turn an invalid action request into a 400 with its German message. */
 function checked<T>(fn: () => T): T {
@@ -79,7 +83,7 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   async ticket(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id), this.actions.permissionsFor(user)]);
+    const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id, viewFor(user)), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
   }
 
@@ -203,7 +207,17 @@ export class PuzzleController {
   async refresh(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
     // Same shape as GET tickets/:id: the page replaces its ticket with this answer.
-    const [ticket, permissions] = await Promise.all([this.puzzle.refreshTicket(id), this.actions.permissionsFor(user)]);
+    const [ticket, permissions] = await Promise.all([this.puzzle.refreshTicket(id, viewFor(user)), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
+  }
+
+  /** Look for the ticket's reservations again in the stored EMMA reservations (read-only). Same answer as GET tickets/:id. */
+  @Post('tickets/:id/reservation-search')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
+  async searchReservations(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
+    const [ticket, permissions] = await Promise.all([this.puzzle.searchReservations(id, viewFor(user)), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
   }
 

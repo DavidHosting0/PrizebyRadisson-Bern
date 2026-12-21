@@ -1982,6 +1982,11 @@
       "payment_refund": "Payment or refund",
       "invoice_question": "Question about the invoice",
       "other_billing": "Other billing",
+      "complaint": "Complaint",
+      "cancellation": "Cancellation",
+      "booking_change": "Change booking",
+      "lost_item": "Lost item",
+      "general_question": "General question",
       "unclear": "Unclear"
     },
     "change": {
@@ -1998,6 +2003,82 @@
       "payment": "Payment",
       "stay_dates": "Stay dates",
       "other": "Other"
+    },
+    "topic": {
+      "invoice": "Invoice",
+      "payment": "Payment",
+      "refund": "Refund",
+      "complaint": "Complaint",
+      "cancellation": "Cancellation",
+      "booking": "Booking",
+      "lost_and_found": "Lost and found",
+      "tax": "Tax",
+      "information": "Information",
+      "advertising": "Advertising",
+      "other": "Other"
+    },
+    "search": {
+      "searching": "Searching …",
+      "again": "Search again",
+      "searchNow": "Search now",
+      "searchedAt": "Searched {time}",
+      "source": {
+        "emma_stored": "in the stored EMMA reservations",
+        "other": "in EMMA"
+      },
+      "unavailable": "Reservations are only searched for tickets of your own hotel.",
+      "foundHidden": "Reservation found (only people with access to reservations see which one)",
+      "choose": "{count, plural, one {One reservation could fit, please check} other {# reservations could fit, please choose}}",
+      "chooseHidden": "Not clear: someone with access to reservations has to choose",
+      "notFound": "Not found",
+      "via": "Found by {via}",
+      "kind": {
+        "reservationNumber": "reservation number",
+        "invoiceNumber": "invoice number",
+        "bookingReference": "booking number",
+        "bookingReferenceStay": "booking number in the period",
+        "guestArrival": "name and arrival",
+        "guestDeparture": "name and departure",
+        "otherGuestStay": "other guests and dates",
+        "roomArrival": "room and dates",
+        "companyArrival": "company and dates",
+        "guestPeriod": "name in the period given",
+        "guestMailWindow": "name in the 3 months before the email",
+        "guestAfterMail": "name after the email",
+        "otherGuestMailWindow": "other guests around the email",
+        "companyMailWindow": "company around the email",
+        "guestEarlier": "name 3 to 12 months before the email"
+      },
+      "steps": "{count, plural, one {Search path (# step)} other {Search path (# steps)}}",
+      "onlySuggestion": "suggestion only",
+      "arrivalOn": "arrival {date}",
+      "departureOn": "departure {date}",
+      "step": {
+        "reservationNumber": "Reservation number {value}",
+        "invoiceNumber": "Invoice number {value}",
+        "bookingReference": "Booking number {value}",
+        "bookingReferenceStay": "Booking number {value} in stays {from} – {to}",
+        "guestArrival": "{name}, {dates} (±1 day)",
+        "guestDeparture": "{name}, {dates} (±1 day)",
+        "otherGuestStay": "Other guest {name}, {dates} (±1 day)",
+        "roomArrival": "Room {room}, {dates} (±1 day)",
+        "companyArrival": "Company {company}, {dates} (±1 day)",
+        "guestPeriod": "{name} in the period {from} – {to}",
+        "guestMailWindow": "{name} in the 3 months before the email ({from} – {to})",
+        "guestAfterMail": "{name} after the email ({from} – {to})",
+        "otherGuestMailWindow": "Other guest {name} around the email ({from} – {to})",
+        "companyMailWindow": "Company {company} around the email ({from} – {to})",
+        "guestEarlier": "{name} 3 to 12 months before the email ({from} – {to})"
+      },
+      "outcome": {
+        "found": "found",
+        "several": "{count} hits",
+        "conflict": "does not fit",
+        "none": "nothing",
+        "unsupported": "not possible here",
+        "error": "error",
+        "skipped": "not needed"
+      }
     },
     "lookup": {
       "none": "No details to find the reservation",
@@ -2142,7 +2223,12 @@
       "stay": "Stay",
       "invoiceNumber": "Invoice no.",
       "bookingPlatform": "Booked via",
-      "company": "Company"
+      "company": "Company",
+      "otherGuests": "Other guests",
+      "guestEmail": "Email",
+      "period": "Period",
+      "periodAbout": "about {period}",
+      "amount": "Amount"
     },
     "actions": {
       "section": "In Puzzel",
