@@ -1460,6 +1460,8 @@
     "openPdf": "Open PDF",
     "opening": "Opening…",
     "openFailed": "The guide could not be opened. Please try again.",
+    "inGerman": "In German",
+    "inEnglish": "In English",
     "moreGuides": "More guides"
   },
   "commandPalette": {

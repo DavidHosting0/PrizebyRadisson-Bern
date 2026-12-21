@@ -1423,6 +1423,8 @@
     "openPdf": "Відкрити PDF",
     "opening": "Відкриття…",
     "openFailed": "Не вдалося відкрити інструкцію. Спробуйте ще раз.",
+    "inGerman": "Німецькою",
+    "inEnglish": "Англійською",
     "moreGuides": "Інші інструкції"
   },
   "commandPalette": {

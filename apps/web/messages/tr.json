@@ -1423,6 +1423,8 @@
     "openPdf": "PDF aç",
     "opening": "Açılıyor…",
     "openFailed": "Kılavuz açılamadı. Lütfen tekrar deneyin.",
+    "inGerman": "Almanca",
+    "inEnglish": "İngilizce",
     "moreGuides": "Diğer kılavuzlar"
   },
   "commandPalette": {

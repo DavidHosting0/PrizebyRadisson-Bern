@@ -7,10 +7,12 @@ docs/guides/
   content/          Markdown-Quellen, ein Ordner pro Themenbereich
     00-vorlage/     VOR-00: Muster mit allen Bausteinen
     _vorlage.md     leere Vorlage für neue Anleitungen
+  content-en/       englische Fassungen, gleiche Ordner und Codes wie in content/
   _alt/             frühere Anleitungen nach Rollen (nur noch Quellmaterial, werden nicht gebaut)
   template/         guide.css (Seiten), screens.css (Bildschirm-Skizzen), fonts/ (Inter)
   tools/            build.mjs, topics.mjs (Themen und Farben), icons.mjs
   pdf/              Ergebnis: PDFs, Übersicht und index.json
+    en/             englische PDFs, eigene Übersicht und eigenes index.json
 ```
 
 ## Bauen
@@ -18,10 +20,13 @@ docs/guides/
 Im Hauptordner des Repos (Node 20+, die Pakete aus `node_modules` genügen):
 
 ```
-node docs/guides/tools/build.mjs            alle Anleitungen, Übersicht und index.json
+node docs/guides/tools/build.mjs            alle Anleitungen (Deutsch und Englisch), Übersichten und index.json
 node docs/guides/tools/build.mjs ZIM-02     nur Anleitungen, deren Code oder Dateiname "ZIM-02" enthält
+node docs/guides/tools/build.mjs --lang=en  nur eine Sprache (de oder en)
 node docs/guides/tools/build.mjs --html     zusätzlich das HTML in docs/guides/.html behalten
 ```
+
+Fehlt der Chromium von Playwright (Meldung „Executable doesn't exist“), zeigt `GUIDES_CHROMIUM_PATH` auf einen anderen Chromium, zum Beispiel `GUIDES_CHROMIUM_PATH=/opt/pw-browsers/chromium node docs/guides/tools/build.mjs`.
 
 Die Schrift Inter liegt in `template/fonts` (SIL Open Font License). Die Icons der Skizzen liest der Build direkt aus den Icon-Dateien der Web-App.
 
@@ -73,6 +78,19 @@ Stolperfallen bei Punkten:
 - Ein Punkt braucht gut 30 px freie Höhe. Bei kleinen Beschriftungen mit `data-at="r"` überlappt er sonst die Zeile darunter.
 - Prüfe jede Seite im PDF. Der Build meldet abgeschnittene Inhalte nicht.
 
+## Englische Fassungen
+
+Für Mitarbeitende, die PrizeBern auf Englisch benutzen, gibt es englische Fassungen, zuerst für das Housekeeping. Eine englische Fassung ist meist eine Übersetzung der deutschen Anleitung mit demselben Code. Es gibt auch Anleitungen nur auf Englisch (zum Beispiel GRU-04 Horeca HERO); der Build meldet sie mit „there is no German guide with this code“, das ist dann gewollt.
+
+- Quelle: `content-en/<Themenordner>/<CODE>-<englischer-name>.md`, zum Beispiel `content-en/03-zimmer/ZIM-03-cleaning-rooms.md`. Kopf wie im Deutschen; `code`, `topic`, `version` und `related` bleiben gleich.
+- Aufbau 1:1 wie die deutsche Anleitung: gleiche Kapitel, Schritte, Tabellen, Skizzen und Punkte. Einfaches Englisch, kurze Sätze.
+- Feste Überschriften: `## In short`, `## Before you start`, `## Who does what`, `## If something goes wrong`, `## Frequently asked questions`. Hinweise: `> **Important:**`, `**Tip:**`, `**Note:**`, `**Example:**`, `**Result:**`. Farbfelder auch englisch: `{red}`, `{green}`, `{grey}` …
+- Beschriftungen («…») und Text in den Skizzen genau so, wie die App sie auf Englisch zeigt (`apps/web/messages/en.json`). Ist ein Text in der App fest auf Deutsch, bleibt er auch in der englischen Anleitung deutsch.
+- Verweise mit Code (`see ZIM-04`) werden zum englischen Titel. Gibt es eine Anleitung nur auf Deutsch, steht ihr deutscher Titel mit „(in German)“.
+- Ändert sich eine deutsche Anleitung, muss die englische Fassung nachgezogen werden.
+
+Auf der Website sieht, wer die App auf Englisch eingestellt hat, die englische Fassung. Anleitungen ohne englische Fassung erscheinen dort auf Deutsch, mit dem Hinweis „In German“. Alle anderen Sprachen sehen die deutschen Anleitungen, dazu die Anleitungen, die es nur auf Englisch gibt (Hinweis „Nur auf Englisch“). Wer welche Anleitung sehen darf, gilt pro Code für beide Sprachen.
+
 ## Themen und Farben
 
 Definiert in `tools/topics.mjs`. Jeder Themenbereich hat eine Farbe für Deckblatt, Kapitelnummern, Schritte und Punkte.
@@ -92,7 +110,7 @@ Definiert in `tools/topics.mjs`. Jeder Themenbereich hat eine Farbe für Deckbla
 
 ## Suchindex (für Wissenssuche und KI)
 
-Ein Gesamt-Build schreibt `pdf/index.json`: pro Anleitung Code, Titel, Untertitel, Thema, Rollen, Ort, Berechtigung, Stichwörter, verwandte Anleitungen, Kapitel, Seitenzahl, Pfade und den ganzen Text (inklusive Bildunterschriften und Legenden der Skizzen). Darauf lassen sich eine Stichwortsuche und ein KI-Assistent aufbauen, der mit Verweis auf die passende Anleitung antwortet. Die Markdown-Dateien passen ausserdem zum bestehenden Guides-Modul der Website (Markdown-Text, Titel, Kategorie).
+Ein Gesamt-Build schreibt `pdf/index.json` (und für die englischen Fassungen `pdf/en/index.json`): pro Anleitung Code, Titel, Untertitel, Thema, Rollen, Ort, Berechtigung, Stichwörter, verwandte Anleitungen, Kapitel, Seitenzahl, Pfade und den ganzen Text (inklusive Bildunterschriften und Legenden der Skizzen). Darauf lassen sich eine Stichwortsuche und ein KI-Assistent aufbauen, der mit Verweis auf die passende Anleitung antwortet. Die Markdown-Dateien passen ausserdem zum bestehenden Guides-Modul der Website (Markdown-Text, Titel, Kategorie).
 
 ## Auf der Website
 
@@ -102,6 +120,6 @@ Wer welche PDF sieht, legt ein Admin unter «Anleitungen: Zugriff» (`/a/guide-a
 
 So kommt eine neue oder geänderte Anleitung auf den Server:
 
-1. Gesamt-Build ohne Filter laufen lassen (`node docs/guides/tools/build.mjs`). Nur er schreibt `index.json` neu.
+1. Gesamt-Build ohne Filter laufen lassen (`node docs/guides/tools/build.mjs`). Nur er schreibt die `index.json` neu.
 2. Markdown, PDFs und `index.json` committen und mergen.
 3. Auf dem Server wie gewohnt deployen. Für neue oder geänderte Anleitungen braucht es keine Migration. Liegt `docs/guides` dort an einem anderen Ort, zeigt die Umgebungsvariable `GUIDES_DIR` der API den Ordner.

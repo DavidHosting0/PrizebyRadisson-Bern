@@ -20,13 +20,27 @@ export type ReorderGuidesPayload = {
   items: Array<{ id: string; sortOrder: number }>;
 };
 
+/** Languages the printed guides exist in. German is complete; English covers some guides. */
+export const GUIDE_LANGUAGES = ['de', 'en'] as const;
+export type GuideLanguage = (typeof GUIDE_LANGUAGES)[number];
+
+/**
+ * Which printed guides a person reads: English for the English app language, German for
+ * every other language. A guide without an English version is shown in German.
+ */
+export function guideLanguageFor(locale: string | null | undefined): GuideLanguage {
+  return locale === 'en' ? 'en' : 'de';
+}
+
 /** A printed guide (PDF) built from docs/guides, as listed on the guides page. */
 export type GuideDocumentDto = {
-  /** Stable code such as "GST-02". */
+  /** Stable code such as "GST-02". The same in every language. */
   code: string;
+  /** Language of this version: the one asked for, or German when there is no translation. */
+  lang: GuideLanguage;
   title: string;
   subtitle: string | null;
-  /** Topic key (gaeste, zimmer, …) and its German name and colour. */
+  /** Topic key (gaeste, zimmer, …) and its name (in `lang`) and colour. */
   topic: string;
   topicName: string;
   color: string | null;

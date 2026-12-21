@@ -1,8 +1,22 @@
 {
-  "generated": "2026-12-19T21:16:17.828Z",
+  "generated": "2026-12-21T09:06:34.067Z",
+  "lang": "de",
+  "topics": {
+    "grundlagen": "Grundlagen",
+    "gaeste": "Gäste & Anreise",
+    "zimmer": "Zimmer & Reinigung",
+    "service": "Service & Anliegen",
+    "schicht": "Schicht & Team",
+    "kueche": "Küche & Frühstück",
+    "planung": "Planung & Bewertungen",
+    "puzzel": "Puzzel",
+    "inventur": "Inventur",
+    "admin": "Administration"
+  },
   "guides": [
     {
       "code": "GRU-01",
+      "lang": "de",
       "title": "Anmelden und zurechtfinden",
       "subtitle": "So meldest du dich bei PrizeBern an und findest dich am Computer, auf dem Tablet und auf dem Handy zurecht.",
       "topic": "grundlagen",
@@ -59,6 +73,7 @@
     },
     {
       "code": "GRU-02",
+      "lang": "de",
       "title": "Zimmerstatus und Belegung",
       "subtitle": "Was die Farben der Zimmer bedeuten und woran du siehst, ob ein Gast im Zimmer wohnt, anreist oder abreist. Zum Nachschlagen für alle.",
       "topic": "grundlagen",
@@ -130,6 +145,7 @@
     },
     {
       "code": "GRU-03",
+      "lang": "de",
       "title": "Team-Chat",
       "subtitle": "Ein Chat für das ganze Haus. Du schreibst Nachrichten, erwähnst Kolleginnen und Kollegen, schickst Fotos und siehst Anfragen, Schäden und Ankündigungen auf einen Blick.",
       "topic": "grundlagen",
@@ -196,6 +212,7 @@
     },
     {
       "code": "GST-01",
+      "lang": "de",
       "title": "Anreisen, Im Haus und Reservierungen",
       "subtitle": "Wer heute anreist, wer im Haus ist und alle Reservierungen aus EMMA, ohne dass du EMMA öffnen musst.",
       "topic": "gaeste",
@@ -246,6 +263,7 @@
     },
     {
       "code": "GST-02",
+      "lang": "de",
       "title": "Arrival Check",
       "subtitle": "Bereitet die Anreisen des Tages in EMMA vor. Du startest ihn, er arbeitet alle Gäste ab, und du erledigst nur noch, was er nicht selbst lösen kann.",
       "topic": "gaeste",
@@ -300,6 +318,7 @@
     },
     {
       "code": "GST-03",
+      "lang": "de",
       "title": "PrizeBern Panel",
       "subtitle": "Die Erweiterung für Google Chrome. Chat, To-Do-Liste, Schichtübergabe und mehr am rechten Rand jeder Website, auch neben EMMA.",
       "topic": "gaeste",
@@ -356,6 +375,7 @@
     },
     {
       "code": "GST-04",
+      "lang": "de",
       "title": "BernTicket",
       "subtitle": "Jeder Gast bekommt ein Ticket für den öffentlichen Verkehr in Bern. Meist legt es der Arrival Check an. Fehlt eines, erstellst du es mit einem Klick in EMMA.",
       "topic": "gaeste",
@@ -424,6 +444,7 @@
     },
     {
       "code": "GST-05",
+      "lang": "de",
       "title": "EMMA Backup",
       "subtitle": "Was du machst, wenn EMMA ausfällt. Zimmerstatus, Gäste im Haus und offene Anreisen aus dem letzten Stand in PrizeBern.",
       "topic": "gaeste",
@@ -473,6 +494,7 @@
     },
     {
       "code": "ZIM-01",
+      "lang": "de",
       "title": "Zimmerboard, Grundriss und Rack",
       "subtitle": "Hier siehst du auf einen Blick, welches Zimmer schmutzig, sauber oder kontrolliert ist. Mit einem Klick änderst du den Status.",
       "topic": "zimmer",
@@ -533,6 +555,7 @@
     },
     {
       "code": "ZIM-02",
+      "lang": "de",
       "title": "Zuweisungsboard und Tagesplanung",
       "subtitle": "Hier legst du jeden Morgen fest, wer heute reinigt, und verteilst die Zimmer. Sobald du speicherst, sehen alle ihre Zimmer auf dem Handy.",
       "topic": "zimmer",
@@ -601,6 +624,7 @@
     },
     {
       "code": "ZIM-03",
+      "lang": "de",
       "title": "Zimmer reinigen",
       "subtitle": "Auf dem Handy siehst du, welche Zimmer du heute reinigst. Ist ein Zimmer fertig, meldest du es mit einem Knopf als sauber.",
       "topic": "zimmer",
@@ -657,6 +681,7 @@
     },
     {
       "code": "ZIM-04",
+      "lang": "de",
       "title": "Zimmer inspizieren",
       "subtitle": "Ist ein Zimmer gereinigt, kontrollierst du es mit dem Handy. Mit einem Foto und einem Knopf meldest du, ob es bereit für den nächsten Gast ist.",
       "topic": "zimmer",
@@ -709,6 +734,7 @@
     },
     {
       "code": "ZIM-05",
+      "lang": "de",
       "title": "Abreisen",
       "subtitle": "Zeigt dir alle Gäste, die heute abreisen. Du siehst, wer schon ausgecheckt ist und wer das Zimmer reinigt.",
       "topic": "zimmer",
@@ -769,6 +795,7 @@
     },
     {
       "code": "ZIM-06",
+      "lang": "de",
       "title": "Offene Aufgaben",
       "subtitle": "Zeigt dir, welche Zimmer heute noch gereinigt werden müssen, geordnet nach Reinigungskraft. Ist ein Zimmer fertig, verschwindet es von selbst.",
       "topic": "zimmer",
@@ -825,6 +852,7 @@
     },
     {
       "code": "ZIM-07",
+      "lang": "de",
       "title": "Öffentliche Bereiche",
       "subtitle": "Korridore, Glasflächen, Lifte und Personalräume werden in einem festen Rhythmus gereinigt. Die fälligen Bereiche kommen jeden Tag von selbst in die Zimmerzuweisung.",
       "topic": "zimmer",
@@ -894,6 +922,7 @@
     },
     {
       "code": "ZIM-08",
+      "lang": "de",
       "title": "Zimmer ausser Betrieb (OOO)",
       "subtitle": "Ist in einem Zimmer etwas kaputt, nimmst du es aus dem Betrieb. Dann reinigt es niemand, und alle sehen, warum es gesperrt ist und bis wann.",
       "topic": "zimmer",
@@ -951,6 +980,7 @@
     },
     {
       "code": "ZIM-09",
+      "lang": "de",
       "title": "Zimmerverwaltung und Zimmer-Vorschläge",
       "subtitle": "Schlag nach, wer in einem Zimmer gewohnt hat und was dort passiert ist. Für die Anreisen von heute schlägt PrizeBern ausserdem passende Zimmer vor.",
       "topic": "zimmer",
@@ -1011,6 +1041,7 @@
     },
     {
       "code": "SRV-01",
+      "lang": "de",
       "title": "Serviceanfragen",
       "subtitle": "Ein Gast wünscht Handtücher, ein Kissen oder ein Babybett. Du legst die Anfrage an, die Reinigung bekommt sie aufs Handy und meldet, wenn sie erledigt ist.",
       "topic": "service",
@@ -1061,6 +1092,7 @@
     },
     {
       "code": "SRV-02",
+      "lang": "de",
       "title": "Fundsachen",
       "subtitle": "Die Reinigung meldet, was im Zimmer liegen geblieben ist. Die Rezeption legt die Sache in eine Lagerbox und gibt sie dem Gast zurück.",
       "topic": "service",
@@ -1109,6 +1141,7 @@
     },
     {
       "code": "SRV-03",
+      "lang": "de",
       "title": "Schadensmeldungen",
       "subtitle": "Ist im Zimmer etwas kaputt, meldest du es mit Foto. Die Technik sieht die Meldung sofort, bestätigt sie und meldet, wenn der Schaden behoben ist.",
       "topic": "service",
@@ -1166,6 +1199,7 @@
     },
     {
       "code": "SRV-04",
+      "lang": "de",
       "title": "Beschwerden",
       "subtitle": "Beschwert sich ein Gast, hältst du es fest. Die nächste Schicht sieht, was noch offen ist, und die Heatmap zeigt, in welchen Zimmern sich Beschwerden häufen.",
       "topic": "service",
@@ -1211,6 +1245,7 @@
     },
     {
       "code": "SRV-05",
+      "lang": "de",
       "title": "Leihartikel",
       "subtitle": "Leihst du einem Gast etwas aus, hältst du fest, welches Zimmer es hat und welche Kaution gilt. Bringt der Gast es zurück, schliesst du die Ausleihe ab.",
       "topic": "service",
@@ -1254,6 +1289,7 @@
     },
     {
       "code": "SCH-01",
+      "lang": "de",
       "title": "Schichtübergabe",
       "subtitle": "Kurze Notizen für alle an der Rezeption. Du schreibst auf, was die nächste Schicht wissen muss, und hakst ab, was erledigt ist.",
       "topic": "schicht",
@@ -1306,6 +1342,7 @@
     },
     {
       "code": "SCH-02",
+      "lang": "de",
       "title": "To-Do-Liste",
       "subtitle": "Die feste Checkliste der Rezeption für jede Schicht. Du hakst ab, was erledigt ist, und übergibst am Ende an die nächste Schicht.",
       "topic": "schicht",
@@ -1351,6 +1388,7 @@
     },
     {
       "code": "SCH-03",
+      "lang": "de",
       "title": "Schichtplan",
       "subtitle": "Zeigt, wer an welchem Tag von wann bis wann arbeitet. Die Schichten kommen von selbst aus dem Dienstplan in Mirus NEO.",
       "topic": "schicht",
@@ -1395,6 +1433,7 @@
     },
     {
       "code": "SCH-04",
+      "lang": "de",
       "title": "Team-Performance",
       "subtitle": "Drei Zahlen zu den letzten sieben Tagen. Wie lange Reinigungen und Serviceanfragen dauern und wer wie viel erledigt hat.",
       "topic": "schicht",
@@ -1445,6 +1484,7 @@
     },
     {
       "code": "KUE-01",
+      "lang": "de",
       "title": "Frühstücksboard",
       "subtitle": "Die Liste der Frühstücke von heute am Tablet. Du tippst die Zimmernummer ein, sobald Gäste kommen, und siehst jederzeit, wer noch fehlt.",
       "topic": "kueche",
@@ -1501,6 +1541,7 @@
     },
     {
       "code": "KUE-02",
+      "lang": "de",
       "title": "Frühstück-Forecast",
       "subtitle": "Wie viele Gäste in den nächsten Tagen zum Frühstück gebucht sind. Du siehst es am Küchen-Tablet, Tag für Tag.",
       "topic": "kueche",
@@ -1552,6 +1593,7 @@
     },
     {
       "code": "KUE-03",
+      "lang": "de",
       "title": "Frühstück-Sonderwünsche",
       "subtitle": "Allergien und besondere Wünsche der Gäste zum Frühstück. Die Rezeption erfasst sie, die Küche sieht sie auf dem Frühstücksboard.",
       "topic": "kueche",
@@ -1603,6 +1645,7 @@
     },
     {
       "code": "PLN-01",
+      "lang": "de",
       "title": "Event-Radar",
       "subtitle": "Zeigt Messen, Spiele, Konzerte, Feiertage und Ferien in Bern und Umgebung und darunter, wie voll das Hotel an diesen Tagen schon ist. So siehst du früh, wann viel los sein wird.",
       "topic": "planung",
@@ -1665,6 +1708,7 @@
     },
     {
       "code": "PLN-02",
+      "lang": "de",
       "title": "Monitor Map",
       "subtitle": "Eine Live-Karte von Bern rund ums Hotel. Sie zeigt Meldungen von Polizei und Presse, Events, Zug, Tram und Bus beim Hotel und den Flugverkehr.",
       "topic": "planung",
@@ -1723,6 +1767,7 @@
     },
     {
       "code": "PLN-03",
+      "lang": "de",
       "title": "Review Analyzer",
       "subtitle": "Sammelt die Bewertungen von Booking.com, erkennt, ob ein Gast zufrieden war, und zeigt, was Gäste loben und was sie stört.",
       "topic": "planung",
@@ -1784,6 +1829,7 @@
     },
     {
       "code": "PLN-04",
+      "lang": "de",
       "title": "Reservierungs-Statistiken",
       "subtitle": "Zeigt dir für jeden Tag, wie die Check-ins verlaufen sind, wann an der Rezeption am meisten los war und wie sich die Anreisen zusammensetzen.",
       "topic": "planung",
@@ -1840,6 +1886,7 @@
     },
     {
       "code": "PUZ-01",
+      "lang": "de",
       "title": "Die Ticketliste",
       "subtitle": "Alle E-Mails aus Puzzel auf einen Blick. Du siehst, was offen ist, worum es geht und wo schon eine Antwort für dich bereitliegt.",
       "topic": "puzzel",
@@ -1893,6 +1940,7 @@
     },
     {
       "code": "PUZ-02",
+      "lang": "de",
       "title": "Ein Ticket lesen",
       "subtitle": "Alle E-Mails eines Tickets an einem Ort. Daneben steht, was der Gast will und wie du seine Reservierung findest.",
       "topic": "puzzel",
@@ -1949,6 +1997,7 @@
     },
     {
       "code": "PUZ-03",
+      "lang": "de",
       "title": "Antwort prüfen und senden",
       "subtitle": "Für viele Tickets schreibt die K.I. die Antwort vor, in der Sprache des Gastes. Du prüfst sie, hängst die Rechnung an und sendest sie mit deinem Namen.",
       "topic": "puzzel",
@@ -2006,6 +2055,7 @@
     },
     {
       "code": "PUZ-04",
+      "lang": "de",
       "title": "Status und Fehlermeldungen",
       "subtitle": "Wo ein Ticket in Puzzel steht, wie du den Status änderst und was die Meldungen bedeuten, wenn etwas nicht geklappt hat.",
       "topic": "puzzel",
@@ -2065,6 +2115,7 @@
     },
     {
       "code": "PUZ-05",
+      "lang": "de",
       "title": "Puzzel einrichten",
       "subtitle": "Hier verbindest du PrizeBern mit dem Puzzel-Konto des Hotels, wählst die Teams und entscheidest, ob die Rezeption aus PrizeBern Tickets ändern und Antworten senden darf.",
       "topic": "puzzel",
@@ -2130,6 +2181,7 @@
     },
     {
       "code": "INV-01",
+      "lang": "de",
       "title": "Anmelden und zurechtfinden",
       "subtitle": "Wie du dich in der Prize Inventur Software anmeldest, wo du nach dem Login landest und wie du dich mit Menü, Suche und Tastenkürzeln schnell bewegst.",
       "topic": "inventur",
@@ -2178,6 +2230,7 @@
     },
     {
       "code": "INV-02",
+      "lang": "de",
       "title": "Artikel anlegen und pflegen",
       "subtitle": "Wie du neue Artikel erfasst, Preise und Mindestbestände pflegst und Spirituosen richtig als Flaschenartikel anlegst.",
       "topic": "inventur",
@@ -2227,6 +2280,7 @@
     },
     {
       "code": "INV-03",
+      "lang": "de",
       "title": "Bestand und Korrekturen",
       "subtitle": "Wie du den Lagerbestand prüfst, die Geschichte eines Artikels nachverfolgst und Bestände korrigierst oder als Entnahme für eine Kostenstelle buchst.",
       "topic": "inventur",
@@ -2272,6 +2326,7 @@
     },
     {
       "code": "INV-04",
+      "lang": "de",
       "title": "Eine Inventur starten und zählen",
       "subtitle": "Von der richtigen Inventurart über Zählzonen bis zur letzten gezählten Position – so läuft eine Inventur am PC ab.",
       "topic": "inventur",
@@ -2321,6 +2376,7 @@
     },
     {
       "code": "INV-05",
+      "lang": "de",
       "title": "Zählen mit dem Handy",
       "subtitle": "Wie du dein Handy per QR-Code mit einer laufenden Inventur verbindest, eine Zone wählst, mit der Kamera scannst und Barcodes für das nächste Mal anlernst.",
       "topic": "inventur",
@@ -2368,6 +2424,7 @@
     },
     {
       "code": "INV-06",
+      "lang": "de",
       "title": "Inventur prüfen und abschliessen",
       "subtitle": "Vom Knopf «Zur Prüfung» bis zur endgültigen Freigabe – wie Nachzählen, Differenzgründe, Vier-Augen-Prinzip und die Freigabe grosser Differenzen zusammenspielen.",
       "topic": "inventur",
@@ -2417,6 +2474,7 @@
     },
     {
       "code": "INV-07",
+      "lang": "de",
       "title": "Wareneingang und Lieferscheine",
       "subtitle": "Wie du eine Lieferung von Hand oder per Foto des Lieferscheins erfasst, prüfst und ins Lager buchst.",
       "topic": "inventur",
@@ -2463,6 +2521,7 @@
     },
     {
       "code": "INV-08",
+      "lang": "de",
       "title": "Nachbestellung, Bestellungen und Lieferanten",
       "subtitle": "Wie die Software Bestellvorschläge berechnet, wie daraus ein Bestellentwurf wird und wie du Lieferanten pflegst.",
       "topic": "inventur",
@@ -2508,6 +2567,7 @@
     },
     {
       "code": "INV-09",
+      "lang": "de",
       "title": "Kasse und Kassenabschluss",
       "subtitle": "Verkaufen an Bar und Theke, Rabatte und Gratisartikel, die verschiedenen Zahlungsarten, Stornos und der Kassenabschluss am Ende der Schicht.",
       "topic": "inventur",
@@ -2561,6 +2621,7 @@
     },
     {
       "code": "INV-10",
+      "lang": "de",
       "title": "Verbrauch erfassen: Food Waste, Minibar, Frühstück",
       "subtitle": "Wie du Verluste, Minibar-Konsum und die tägliche Frühstückszahl erfasst, damit der Verbrauch erklärt ist und nicht als Inventurdifferenz endet.",
       "topic": "inventur",
@@ -2606,6 +2667,7 @@
     },
     {
       "code": "INV-11",
+      "lang": "de",
       "title": "Berichte und Auswertungen",
       "subtitle": "Was Berichte, Food Cost, Inventurdifferenzen, Lagerbewertung und der Wareneinsatz-Bericht zeigen, und welche Exporte es gibt.",
       "topic": "inventur",
@@ -2657,6 +2719,7 @@
     },
     {
       "code": "INV-12",
+      "lang": "de",
       "title": "Einstellungen, Kostenstellen und Benutzer",
       "subtitle": "Wie Hotel-Administratoren die Inventurregeln, Zählzonen, Kostenstellen und Kassen-Grundlagen einstellen und neue Benutzer anlegen.",
       "topic": "inventur",
@@ -2707,6 +2770,7 @@
     },
     {
       "code": "INV-13",
+      "lang": "de",
       "title": "Konzernbereich",
       "subtitle": "Wie Konzern-Benutzer alle Hotels überblicken, in ein Hotel wechseln, Inventuren für alle Hotels planen und Konzernkonten verwalten.",
       "topic": "inventur",
@@ -2756,6 +2820,7 @@
     },
     {
       "code": "ADM-01",
+      "lang": "de",
       "title": "Benutzer anlegen und verwalten",
       "subtitle": "Jede Person, die mit PrizeBern arbeitet, hat ein eigenes Konto. Du legst es an, setzt bei Bedarf ein neues Passwort und sperrst es, wenn jemand geht.",
       "topic": "admin",
@@ -2814,6 +2879,7 @@
     },
     {
       "code": "ADM-02",
+      "lang": "de",
       "title": "Rollen und Berechtigungen",
       "subtitle": "Rollen legen fest, was jemand in PrizeBern sehen und tun darf. Du gibst Personen die passenden Rollen und legst für besondere Aufgaben eigene Rollen an.",
       "topic": "admin",
@@ -2868,6 +2934,7 @@
     },
     {
       "code": "ADM-03",
+      "lang": "de",
       "title": "Grundriss-Editor",
       "subtitle": "Im Grundriss-Editor zeichnest du den Plan jeder Etage mit Zimmern, Gängen, Lift, Glasflächen und Personalräumen. Rezeption und Supervisor sehen ihn danach im Grundriss.",
       "topic": "admin",
@@ -2931,6 +2998,7 @@
     },
     {
       "code": "ADM-04",
+      "lang": "de",
       "title": "Integrationen",
       "subtitle": "Hier verbindest du PrizeBern mit EMMA, dem Schichtplan, BernTicket, der K.I. und den Datenquellen der Monitor Map. Und du siehst, was zu tun ist, wenn eine Verbindung hakt.",
       "topic": "admin",
@@ -3004,6 +3072,7 @@
     },
     {
       "code": "ADM-05",
+      "lang": "de",
       "title": "Aktivitätsprotokoll",
       "subtitle": "Zeigt, wer heute angemeldet ist, wer gerade arbeitet und wer wann was in PrizeBern gemacht hat. Ein Gerät kannst du hier auch abmelden.",
       "topic": "admin",
@@ -3062,6 +3131,7 @@
     },
     {
       "code": "ADM-06",
+      "lang": "de",
       "title": "Anleitungen auf der Website",
       "subtitle": "Eigene Anleitungen für das Team schreiben, ordnen, veröffentlichen und löschen. Dazu, woher die gedruckten Anleitungen auf der Seite kommen.",
       "topic": "admin",

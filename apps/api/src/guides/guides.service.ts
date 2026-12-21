@@ -7,7 +7,7 @@ import { CreateGuideDto } from './dto/create-guide.dto';
 import { ReorderGuidesDto } from './dto/reorder-guides.dto';
 import { UpdateGuideDto } from './dto/update-guide.dto';
 import { GuideDocumentStore, guideRootCandidates, type GuideDocumentEntry } from './guide-documents';
-import type { GuideDocumentAccessDto, GuideDocumentDto } from '@housekeeping/shared';
+import { guideLanguageFor, type GuideDocumentAccessDto, type GuideDocumentDto } from '@housekeeping/shared';
 import {
   canSeeGuide,
   defaultGuideAccess,
@@ -53,19 +53,23 @@ export class GuidesService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Printed guides this user may see, without file paths. */
-  async listDocuments(user: AuthenticatedUser): Promise<GuideDocumentDto[]> {
+  /**
+   * Printed guides this user may see, without file paths. `locale` is the app language the
+   * page is shown in (the user's saved language when missing): English readers get the
+   * English version where one exists.
+   */
+  async listDocuments(user: AuthenticatedUser, locale?: string): Promise<GuideDocumentDto[]> {
     const rules = await this.accessRules();
     const viewer = this.viewer(user);
     return this.documents
-      .list()
+      .list(guideLanguageFor(locale ?? user.preferredLocale))
       .filter((doc) => canSeeGuide(rules.get(doc.code) ?? defaultGuideAccess(doc), viewer))
       .map(({ pdfPath: _pdfPath, ...doc }) => doc);
   }
 
-  /** One printed guide, or null when it does not exist or the user may not see it. */
-  async findDocument(code: string, user: AuthenticatedUser): Promise<GuideDocumentEntry | null> {
-    const doc = this.documents.find(code);
+  /** One printed guide, or null when it does not exist or the user may not see it. Language as in listDocuments. */
+  async findDocument(code: string, user: AuthenticatedUser, locale?: string): Promise<GuideDocumentEntry | null> {
+    const doc = this.documents.find(code, guideLanguageFor(locale ?? user.preferredLocale));
     if (!doc) return null;
     const rules = await this.accessRules(doc.code);
     return canSeeGuide(rules.get(doc.code) ?? defaultGuideAccess(doc), this.viewer(user)) ? doc : null;

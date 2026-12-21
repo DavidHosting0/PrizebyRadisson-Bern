@@ -23,11 +23,14 @@ export class GuidesController {
     return this.guides.list(user, all === 'true');
   }
 
-  /** The printed guides (PDF) from docs/guides this user may see. Declared before ':id' so it is not read as an id. */
+  /**
+   * The printed guides (PDF) from docs/guides this user may see. Declared before ':id' so it is not read as an id.
+   * `lang` is the app language of the page (de, en, …); without it the user's saved language counts.
+   */
   @Get('documents')
   @RequirePermissions(PermissionCode.GUIDE_READ)
-  documents(@CurrentUser() user: AuthenticatedUser) {
-    return this.guides.listDocuments(user);
+  documents(@CurrentUser() user: AuthenticatedUser, @Query('lang') lang?: string) {
+    return this.guides.listDocuments(user, lang);
   }
 
   /** Admin: which roles see which printed guide. */
@@ -47,8 +50,13 @@ export class GuidesController {
 
   @Get('documents/:code/pdf')
   @RequirePermissions(PermissionCode.GUIDE_READ)
-  async documentPdf(@Param('code') code: string, @CurrentUser() user: AuthenticatedUser, @Res() res: Response) {
-    const doc = await this.guides.findDocument(code, user);
+  async documentPdf(
+    @Param('code') code: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res() res: Response,
+    @Query('lang') lang?: string,
+  ) {
+    const doc = await this.guides.findDocument(code, user, lang);
     if (!doc) throw new NotFoundException('Anleitung nicht gefunden.');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', guidePdfDisposition(doc.code, doc.title));

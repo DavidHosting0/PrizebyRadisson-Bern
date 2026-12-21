@@ -1,0 +1,220 @@
+---
+code: SRV-01
+title: Service requests
+subtitle: A guest wants towels, a pillow or a baby cot. You create the request, the room attendants get it on their phones and report when it is done.
+topic: service
+audience: Reception, Room attendants, Housekeeping
+where: Left sidebar › «Service» › «Service requests»
+device: Computer, Phone for room attendants
+version: 1.0
+updated: 2026-12-21
+keywords: service request, request, guest request, guest wish, extra pillow, extra towels, blanket, baby cot, cot, crib, room cleaning, priority, urgent, escalate, cancel, claim, mark as done, room attendant, phone, notification
+related: GRU-01, ZIM-03, SRV-05
+---
+
+When a guest wants something for the room, you create a service request. The room attendants on duty today get it on their phones right away. In the list you see who has claimed it and whether it is done.
+
+## In short
+
+- A request only needs a room, a request type and the priority.
+- Room attendants claim it on their phones and mark it as done.
+- Done and cancelled requests disappear from your list.
+
+## How a request works
+
+- **You create it.** Room, wish and priority: that is all it needs.
+- **Room attendants are notified.** All room attendants on duty today get a message on their phones.
+- **Someone claims it.** From then on, the list shows who is taking care of it.
+- **It gets done.** The room attendant marks it as done, and it disappears from your list.
+
+## Creating a request
+
+1. **Open the form.** Click «+ New request» at the top right.
+2. **Choose the room.** Type the room number in the search field (A) and check the room in the field below.
+3. **Choose type and priority.** Choose the «Request type» (B). Only use «Urgent» (C) if it must happen right away.
+4. **Create.** Add a note if needed and click «Create request» (D).
+
+```screen
+title: A new request for room 208
+url: /r/requests
+width: 1120
+height: 610
+---
+<div class="shell">
+  <nav class="rail">
+    <div class="logo"></div>
+    <div class="ra"><i data-i="AreaIconStart"></i>Home</div>
+    <div class="ra"><i data-i="AreaIconGuests"></i>Guests</div>
+    <div class="ra"><i data-i="AreaIconArrivalCheck"></i>Arrival Check</div>
+    <div class="ra on"><i data-i="AreaIconService"></i>Service<b class="rb">3</b></div>
+    <div class="ra"><i data-i="AreaIconRooms"></i>Rooms</div>
+    <div class="ra"><i data-i="AreaIconInbox"></i>Chat</div>
+    <div class="ra"><i data-i="AreaIconShift"></i>Shift</div>
+  </nav>
+  <aside class="panel">
+    <div class="desk"><div class="desk-d">Sun, Dec 13 · Morning shift</div><div class="desk-c"><div><b>38</b><span>Arrivals</span></div><div><b>41</b><span>Departures</span></div><div><b>112</b><span>In house</span></div></div></div>
+    <div class="pa-t">Service</div><div class="pa-s">Guest wishes and concerns</div>
+    <div class="pl">
+      <div class="pi on">Service requests <span class="cnt blue">3</span></div>
+      <div class="pi">Breakfast wishes</div>
+      <div class="pi">Loan items</div>
+      <div class="pi">Lost &amp; found</div>
+      <div class="pi">Complaints</div>
+    </div>
+  </aside>
+  <main class="mn">
+    <header class="hd">
+      <div><div class="hd-t">Service requests</div><div class="hd-s">Create, track, and manage guest requests</div></div>
+      <span class="btn">+ New request</span>
+    </header>
+    <div class="bd"><div class="card" style="height:300px"></div></div>
+  </main>
+  <div class="overlay" style="align-items:flex-start;padding-top:24px">
+    <div class="modal" style="width:500px">
+      <div class="mh"><div class="mh-t">New service request</div><div class="mh-s">Room, request type, and priority.</div></div>
+      <div class="mb">
+        <div class="field"><div class="lbl">Room</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="inp sel">208</div></div>
+        <div class="field"><div class="lbl">Request type</div><div class="inp sel" data-pin="B" data-at="r">Extra Pillow</div></div>
+        <div class="field"><div class="lbl">Priority</div><div class="row g16"><span class="radio on">Normal</span><span class="radio" data-pin="C" data-at="r">Urgent</span></div></div>
+        <div class="field"><div class="lbl">Notes (optional)</div><div class="inp ta">Two pillows, please, by 6 pm</div></div>
+      </div>
+      <div class="mf"><span class="btn" data-pin="D" data-at="b">Create request</span><span class="btn out">Cancel</span></div>
+    </div>
+  </div>
+</div>
+---
+A: Search for the room here.
+B: What the guest wants.
+C: «Urgent» for anything that must happen right away.
+D: Creates the request.
+```
+
+> **Important:** When the form opens, a room is already in the field: the first one in the list. Check that it is the right room before you create the request.
+
+Then “Request created” appears, and the room attendants on duty today get a notification.
+
+## Following up on requests
+
+The list shows all requests that are not done yet. The number next to «Service requests» in the left sidebar counts them. If one of them is urgent, the number turns red.
+
+```screen
+title: Three open requests, one of them urgent
+url: /r/requests
+width: 1240
+height: 440
+---
+<div class="shell">
+  <nav class="rail">
+    <div class="logo"></div>
+    <div class="ra"><i data-i="AreaIconStart"></i>Home</div>
+    <div class="ra"><i data-i="AreaIconGuests"></i>Guests</div>
+    <div class="ra"><i data-i="AreaIconArrivalCheck"></i>Arrival Check</div>
+    <div class="ra on"><i data-i="AreaIconService"></i>Service<b class="rb">3</b></div>
+    <div class="ra"><i data-i="AreaIconRooms"></i>Rooms</div>
+    <div class="ra"><i data-i="AreaIconInbox"></i>Chat</div>
+    <div class="ra"><i data-i="AreaIconShift"></i>Shift</div>
+  </nav>
+  <aside class="panel">
+    <div class="desk"><div class="desk-d">Sun, Dec 13 · Morning shift</div><div class="desk-c"><div><b>38</b><span>Arrivals</span></div><div><b>41</b><span>Departures</span></div><div><b>112</b><span>In house</span></div></div></div>
+    <div class="pa-t">Service</div><div class="pa-s">Guest wishes and concerns</div>
+    <div class="pl">
+      <div class="pi on">Service requests <span class="cnt red">3</span></div>
+      <div class="pi">Breakfast wishes</div>
+      <div class="pi">Loan items</div>
+      <div class="pi">Lost &amp; found</div>
+      <div class="pi">Complaints</div>
+    </div>
+  </aside>
+  <main class="mn">
+    <header class="hd">
+      <div><div class="hd-t">Service requests</div><div class="hd-s">Create, track, and manage guest requests</div></div>
+      <span class="btn">+ New request</span>
+    </header>
+    <div class="bd">
+      <div class="card flush">
+        <table class="tbl">
+          <thead><tr><th>Room</th><th>Type</th><th>Priority</th><th>Status</th><th>Assigned</th><th class="r">Actions</th></tr></thead>
+          <tbody>
+            <tr><td>Room 412</td><td>Extra Towels</td><td><span class="bdg urgent dk">Urgent</span></td><td>Claimed</td><td data-pin="B" data-at="in">Maria L.</td><td class="r"><span class="btn txt" data-pin="D" data-at="l">Cancel</span></td></tr>
+            <tr><td>Room 208</td><td>Extra Pillow</td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Open</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Escalate</span><span class="btn txt">Cancel</span></span></td></tr>
+            <tr><td>Room 315</td><td>Room Cleaning</td><td><span class="bdg normal dk">Normal</span></td><td>In progress</td><td>Ana P.</td><td class="r"><span class="btn txt">Cancel</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+---
+A: How far the request has got.
+B: Who has claimed it.
+C: Makes a normal request urgent.
+D: Cancels the request.
+```
+
+| Status | Meaning |
+| --- | --- |
+| Open | Nobody has claimed the request yet. |
+| Claimed | A room attendant is taking care of it. |
+| In progress | A housekeeping supervisor has marked it as started. |
+
+> **Important:** «Cancel» does not ask you to confirm. The request disappears at once from the list and from the room attendants' phones.
+
+## Completing a request on the phone
+
+For room attendants: new requests arrive as a notification on your phone and are listed under «Requests».
+
+1. **Open the requests.** Tap «Requests» at the bottom.
+2. **Claim.** Tap «Claim» next to the request (A). It is now under «My active tasks».
+3. **Complete.** Bring the guest what they asked for, then tap «Mark as done» (B).
+
+```screen
+title: The «Requests» page on a room attendant's phone
+device: phone
+url: /h/requests
+---
+<div class="ph-app">
+  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Maria Lopez</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
+  <div class="ph-bd">
+    <div><div class="t20 b">Requests</div><div class="t14 mut mt4">Claim open work or complete what you started.</div></div>
+    <div class="sh mt8">Open</div>
+    <div class="card">
+      <div class="row between"><div><div class="t18 b">Room 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span></div><span class="btn xl" data-pin="A" data-at="l">Claim</span></div>
+    </div>
+    <div class="sh mt8">My active tasks</div>
+    <div class="card">
+      <div class="t18 b">Room 412</div><div class="t14 mut mt4">Extra Towels</div>
+      <div class="row mt12"><span class="btn out" data-pin="B" data-at="r">Mark as done</span></div>
+    </div>
+  </div>
+  <div class="tabbar"><div class="tb"><i data-i="IconRooms"></i>Rooms</div><div class="tb on"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+</div>
+---
+A: You claim the request. The others then no longer see it as open.
+B: Tells reception that everything is done.
+```
+
+If a colleague claims the request before you, it is no longer open for you.
+
+## If something goes wrong
+
+| Problem | What you do |
+| --- | --- |
+| «Create request» is grey. | Choose a room and a request type. |
+| The «Request type» field says “No request types”. | Tell an admin. They set up the request types. |
+| A warning appears when you tap «Claim». | A colleague was faster. Reload the page. |
+| A room attendant did not get a notification. | Only room attendants on duty today are notified. Tell the person directly. |
+| The request has the wrong room. | Click «Cancel» and create it again. |
+
+## Frequently asked questions
+
+### Can I change a request later?
+
+Only the priority, with «Escalate». For anything else, cancel the request and create a new one.
+
+### Where do I see completed requests?
+
+Not in your list any more. Housekeeping supervisors see all requests, including completed ones, on their «Requests» page.
+
+### Can reception claim a request?
+
+No. Only room attendants and housekeeping supervisors can claim and complete requests.

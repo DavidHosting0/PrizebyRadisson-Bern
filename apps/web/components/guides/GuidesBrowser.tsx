@@ -38,9 +38,10 @@ export function GuidesBrowser() {
     queryFn: () => api<GuideListItemDto[]>('/guides'),
   });
 
+  // The language of the page picks the version of each printed guide (English where one exists).
   const { data: documents = [], isLoading: documentsLoading } = useQuery({
-    queryKey: ['guides', 'documents'],
-    queryFn: () => api<GuideDocumentDto[]>('/guides/documents'),
+    queryKey: ['guides', 'documents', locale],
+    queryFn: () => api<GuideDocumentDto[]>(`/guides/documents?lang=${encodeURIComponent(locale)}`),
   });
 
   const categories = useMemo(() => {

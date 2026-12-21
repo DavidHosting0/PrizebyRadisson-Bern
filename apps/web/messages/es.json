@@ -1423,6 +1423,8 @@
     "openPdf": "Abrir PDF",
     "opening": "Abriendo…",
     "openFailed": "No se pudo abrir la guía. Inténtalo de nuevo.",
+    "inGerman": "En alemán",
+    "inEnglish": "En inglés",
     "moreGuides": "Más guías"
   },
   "commandPalette": {

@@ -3,18 +3,28 @@
 // white text and print well.
 
 export const TOPICS = {
-  vorlage: { code: 'VOR', name: 'Vorlage', folder: '00 Vorlage', color: '#334155', order: 0 },
-  grundlagen: { code: 'GRU', name: 'Grundlagen', folder: '01 Grundlagen', color: '#334155', order: 1 },
-  gaeste: { code: 'GST', name: 'Gäste & Anreise', folder: '02 Gäste & Anreise', color: '#0E7490', order: 2 },
-  zimmer: { code: 'ZIM', name: 'Zimmer & Reinigung', folder: '03 Zimmer & Reinigung', color: '#15803D', order: 3 },
-  service: { code: 'SRV', name: 'Service & Anliegen', folder: '04 Service & Anliegen', color: '#C2410C', order: 4 },
-  schicht: { code: 'SCH', name: 'Schicht & Team', folder: '05 Schicht & Team', color: '#7E2A73', order: 5 },
-  kueche: { code: 'KUE', name: 'Küche & Frühstück', folder: '06 Küche & Frühstück', color: '#A16207', order: 6 },
-  planung: { code: 'PLN', name: 'Planung & Bewertungen', folder: '07 Planung & Bewertungen', color: '#BE185D', order: 7 },
-  puzzel: { code: 'PUZ', name: 'Puzzel', folder: '08 Puzzel', color: '#1D4ED8', order: 8 },
-  inventur: { code: 'INV', name: 'Inventur', folder: '09 Inventur', color: '#7C2D12', order: 9, brand: 'Prize Inventur' },
-  admin: { code: 'ADM', name: 'Administration', folder: '10 Administration', color: '#4D7C0F', order: 10 },
+  vorlage: { code: 'VOR', name: 'Vorlage', folder: '00 Vorlage', color: '#334155', order: 0, nameEn: 'Template' },
+  grundlagen: { code: 'GRU', name: 'Grundlagen', folder: '01 Grundlagen', color: '#334155', order: 1, nameEn: 'Basics' },
+  gaeste: { code: 'GST', name: 'Gäste & Anreise', folder: '02 Gäste & Anreise', color: '#0E7490', order: 2, nameEn: 'Guests & Arrivals' },
+  zimmer: { code: 'ZIM', name: 'Zimmer & Reinigung', folder: '03 Zimmer & Reinigung', color: '#15803D', order: 3, nameEn: 'Rooms & Cleaning' },
+  service: { code: 'SRV', name: 'Service & Anliegen', folder: '04 Service & Anliegen', color: '#C2410C', order: 4, nameEn: 'Service & Requests' },
+  schicht: { code: 'SCH', name: 'Schicht & Team', folder: '05 Schicht & Team', color: '#7E2A73', order: 5, nameEn: 'Shifts & Team' },
+  kueche: { code: 'KUE', name: 'Küche & Frühstück', folder: '06 Küche & Frühstück', color: '#A16207', order: 6, nameEn: 'Kitchen & Breakfast' },
+  planung: { code: 'PLN', name: 'Planung & Bewertungen', folder: '07 Planung & Bewertungen', color: '#BE185D', order: 7, nameEn: 'Planning & Reviews' },
+  puzzel: { code: 'PUZ', name: 'Puzzel', folder: '08 Puzzel', color: '#1D4ED8', order: 8, nameEn: 'Puzzel' },
+  inventur: { code: 'INV', name: 'Inventur', folder: '09 Inventur', color: '#7C2D12', order: 9, brand: 'Prize Inventur', nameEn: 'Inventory' },
+  admin: { code: 'ADM', name: 'Administration', folder: '10 Administration', color: '#4D7C0F', order: 10, nameEn: 'Administration' },
 };
+
+/**
+ * A topic with its name and PDF folder in one language ("de" or "en"). The English
+ * folder is the German number with the English name ("03 Rooms & Cleaning").
+ */
+export function topicIn(key, lang = 'de') {
+  const topic = TOPICS[key];
+  if (!topic || lang === 'de') return topic;
+  return { ...topic, name: topic.nameEn, folder: `${topic.folder.slice(0, 2)} ${topic.nameEn}` };
+}
 
 function hexToRgb(hex) {
   const h = hex.replace('#', '');
