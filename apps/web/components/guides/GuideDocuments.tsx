@@ -88,7 +88,7 @@ export function GuideDocuments({ documents }: { documents: GuideDocumentDto[] })
                   {doc.subtitle && <span className="mt-2 line-clamp-3 flex-1 text-sm text-sidebar-muted">{doc.subtitle}</span>}
                   <span className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sidebar-muted">
                     {doc.lang !== readerLanguage && (
-                      <span className="rounded border border-sidebar-muted/40 px-1.5 py-0.5 font-medium">{t('inGerman')}</span>
+                      <span className="rounded border border-sidebar-muted/40 px-1.5 py-0.5 font-medium">{t(doc.lang === 'en' ? 'inEnglish' : 'inGerman')}</span>
                     )}
                     {doc.audience && <span>{t('forAudience', { audience: doc.audience })}</span>}
                     {doc.audience && doc.pages > 0 && <span aria-hidden>·</span>}

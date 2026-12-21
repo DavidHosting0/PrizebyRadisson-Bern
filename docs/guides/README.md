@@ -80,7 +80,7 @@ Stolperfallen bei Punkten:
 
 ## Englische Fassungen
 
-Für Mitarbeitende, die PrizeBern auf Englisch benutzen, gibt es englische Fassungen, zuerst für das Housekeeping. Eine englische Fassung ist eine Übersetzung der deutschen Anleitung mit demselben Code.
+Für Mitarbeitende, die PrizeBern auf Englisch benutzen, gibt es englische Fassungen, zuerst für das Housekeeping. Eine englische Fassung ist meist eine Übersetzung der deutschen Anleitung mit demselben Code. Es gibt auch Anleitungen nur auf Englisch (zum Beispiel GRU-04 Horeca HERO); der Build meldet sie mit „there is no German guide with this code“, das ist dann gewollt.
 
 - Quelle: `content-en/<Themenordner>/<CODE>-<englischer-name>.md`, zum Beispiel `content-en/03-zimmer/ZIM-03-cleaning-rooms.md`. Kopf wie im Deutschen; `code`, `topic`, `version` und `related` bleiben gleich.
 - Aufbau 1:1 wie die deutsche Anleitung: gleiche Kapitel, Schritte, Tabellen, Skizzen und Punkte. Einfaches Englisch, kurze Sätze.
@@ -89,7 +89,7 @@ Für Mitarbeitende, die PrizeBern auf Englisch benutzen, gibt es englische Fassu
 - Verweise mit Code (`see ZIM-04`) werden zum englischen Titel. Gibt es eine Anleitung nur auf Deutsch, steht ihr deutscher Titel mit „(in German)“.
 - Ändert sich eine deutsche Anleitung, muss die englische Fassung nachgezogen werden.
 
-Auf der Website sieht, wer die App auf Englisch eingestellt hat, die englische Fassung. Anleitungen ohne englische Fassung erscheinen dort auf Deutsch, mit dem Hinweis „In German“. Alle anderen Sprachen sehen die deutschen Anleitungen. Wer welche Anleitung sehen darf, gilt pro Code für beide Sprachen.
+Auf der Website sieht, wer die App auf Englisch eingestellt hat, die englische Fassung. Anleitungen ohne englische Fassung erscheinen dort auf Deutsch, mit dem Hinweis „In German“. Alle anderen Sprachen sehen die deutschen Anleitungen, dazu die Anleitungen, die es nur auf Englisch gibt (Hinweis „Nur auf Englisch“). Wer welche Anleitung sehen darf, gilt pro Code für beide Sprachen.
 
 ## Themen und Farben
 

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-21T09:08:58.666Z",
+  "generated": "2026-12-21T09:49:22.368Z",
   "lang": "en",
   "topics": {
     "grundlagen": "Basics",
@@ -207,6 +207,65 @@
       "source": "content-en/01-grundlagen/GRU-03-team-chat.md",
       "pdf": "pdf/en/01 Basics/GRU-03 Team chat.pdf",
       "text": "Reception, housekeeping, kitchen and maintenance all write in the same chat. Service requests and damage reports are there too, as cards, and announcements appear in red at the very top. Every message is translated into the language you have set in PrizeBern.\nIn short\nWrite in your own language. The others read the message in their language.\nWith @ and a name, you mention someone. That person gets a notification.\nRed bars at the top are announcements for everyone. Tap one to read it.\nBefore you start\nHow to open the chat: on the computer at reception, click \"Chat\" in the left sidebar. Supervisors also find it under \"Chat\" in the left sidebar. On the phone and the tablet, tap \"Chat\" at the bottom.\nReading the chat\nThe newest messages are at the bottom. You see older ones when you scroll up. If you are far up, \"Jump to latest messages\" takes you back to the end.\nFigure: The team chat at reception, with an announcement and open requests\nA: An announcement for everyone. A click opens it.\nB: Open requests and damage. \"show\" lists them.\nC: The message was translated. The arrow icon shows the original.\nD: A service request as a card, with its status.\nE: Profile photo, new service request, new maintenance report and attach a photo.\nIf someone writes in another language, you see the message in your language. Below it you see “This message was translated by AI”. With the small arrow icon next to it (C), you switch to the original and back.\nWriting a message\nType your text. Tap the “Message…” field at the bottom and type.\nMention someone. Type @ and the start of the name. Choose the person from the list.\nSend. Click the blue button with the arrow. On the computer, the Enter key is enough.\nOn the computer, Shift and Enter make a new line. On the phone and the tablet, the Enter key always makes a new line. There you only send with the button.\nSending photos and videos\nOn the computer, click the camera icon next to the field. On the phone, tap the + on the left and then \"Attach photo or video\" (A). Above the field you then see “Photo ready to send”. Add some text if you want, and send.\nFigure: On the phone, the plus opens more actions\nA: Chooses photos or a video, or opens the camera.\nB: Reports damage to maintenance.\nC: Changes the photo next to your name.\nD: The plus turns into a cross. Tap it to close the menu.\nOne message can hold up to 100 photos. A photo can be up to 25 MB, a video up to 250 MB. Videos are made smaller before they are sent. With long videos this can take a moment.\nReplying, reacting, deleting\nOn the phone, keep your finger on a message. On the computer, right-click it. A menu opens:\nReact. Tap an emoji. You find more under \"More emojis\". If you tap the same emoji again, you take it back.\n\"Reply\". Your message then appears as an answer under a quote. On the phone, you can also swipe the message to the right.\n\"Delete\". You only see this if you are allowed to delete messages, mostly at reception.\nImportant: If you can delete, you can delete every message, also messages from others. After the question “Delete this message?” it is gone for everyone.\nRequests and damage in the chat\nNew service requests and damage reports appear in the chat as cards. This way the whole hotel sees what is going on.\nCard What you do there\n\"Service request\" Shows the room, the wish and the status, for example \"Open\" or \"Claimed\". In housekeeping you tap \"Claim\" and later \"Mark done\".\n\"Damage report\" Shows the photo, room and description. Whoever handles damage chooses \"Reported\", \"Acknowledged\" or \"Resolved\" right on the card.\nFinished cards shrink to one line. A click opens them again. The grey strip at the top (B) counts what is still open. With \"show\" you see the list, and a click jumps to the card.\nYou can create a new request or report right in the chat, with \"New service request\" or \"New maintenance report\". The guides SRV-01 and SRV-03 explain how the forms work.\nReading announcements\nImportant news for everyone comes as an announcement. The next time you open PrizeBern, it appears once as a window. After that, it stays as a red bar at the top of the chat until it ends.\nFigure: A new announcement with a poll appears when you open PrizeBern\nA: How long the announcement stays in the chat.\nB: Tap an answer to vote.\nC: After 5 seconds, the button says \"Got it\".\nRead. Read the announcement. You can only close the window after 5 seconds.\nVote. If there is a poll, tap your answer (B). Then you see what percentage chose each answer.\nClose. Tap \"Got it\" (C). The window does not come back, not even in the PrizeBern Panel.\nLater, you open the announcement with a click on the red bar in the chat. There you can still change your vote. If you tap your answer again, you take it back.\nIf something goes wrong\nProblem What you do\n“Could not send message” Check the internet connection and send the message again.\n“That photo is too large (max 25 MB).” Choose a smaller photo or take a screenshot of it.\n“That video is too large …” Send a shorter video or split it into two.\nThe field for writing is missing at the bottom. You can only read the chat. Tell the admin if you need to write.\n“Could not load chat.” Reload the page. If that does not help, check the internet connection.\nFrequently asked questions\nCan I change a message later?\nNo. Ask someone who can delete messages to delete it, and write it again.\nWho gets a notification?\nFor every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You find the notifications under the bell (see GRU-01).\nCan others see how I voted?\nAfter you vote, you see the percentages of all answers. Only an admin can see who chose what.\nThe translation sounds wrong. What can I do?\nLook at the original with the arrow icon. For important things like room numbers or times, ask quickly.\nWho writes announcements?\nAn admin publishes announcements. The admin decides how long they stay in the chat and can also end them earlier."
+    },
+    {
+      "code": "GRU-04",
+      "lang": "en",
+      "title": "Signing in to Horeca HERO",
+      "subtitle": "Horeca HERO is where you do your required trainings. You find your sign-in link in hotelkit.",
+      "topic": "grundlagen",
+      "topicName": "Basics",
+      "color": "#334155",
+      "topicOrder": 1,
+      "audience": "Room attendants, Housekeeping",
+      "where": "hotelkit › Handovers › message from Horeca Hero",
+      "permission": null,
+      "keywords": [
+        "horeca hero",
+        "horeca",
+        "hero",
+        "training",
+        "trainings",
+        "instruction",
+        "safety training",
+        "hygiene",
+        "fire safety",
+        "work safety",
+        "data protection",
+        "video",
+        "videos",
+        "certificate",
+        "sign in",
+        "log in",
+        "login",
+        "sign-in link",
+        "link expired",
+        "new link",
+        "hotelkit",
+        "handover",
+        "handovers",
+        "Übergabe",
+        "Radisson account",
+        "progress",
+        "Schulungsfortschritt",
+        "Anmeldelink"
+      ],
+      "related": [
+        "GRU-01"
+      ],
+      "version": "1.0",
+      "updated": "2026-12-21",
+      "sections": [
+        "Finding your sign-in link",
+        "When the link has expired",
+        "Doing your trainings",
+        "If something goes wrong",
+        "Frequently asked questions"
+      ],
+      "pages": 5,
+      "source": "content-en/01-grundlagen/GRU-04-signing-in-to-horeca-hero.md",
+      "pdf": "pdf/en/01 Basics/GRU-04 Signing in to Horeca HERO.pdf",
+      "text": "Horeca HERO is our online training platform. There you watch short videos about hygiene, safety at work, fire safety and data protection. These trainings are required by law, and everyone in the team does them.\nIn short\nYour sign-in link is in hotelkit, in a handover from Horeca Hero.\nThe link works for 3 days. If it has expired, tap it anyway and you get a new one.\nWatch each video carefully. Your training is saved automatically.\nBefore you start\nYou need your Radisson account to sign in to hotelkit. If you do not know your sign-in details, ask your supervisor. You can do the trainings on your phone or on a computer.\nFinding your sign-in link\nOpen hotelkit. Open the hotelkit app on your phone, or hotelkit on the computer. Sign in with your Radisson account.\nOpen your handovers. Go to \"Handovers\". In German this is called \"Übergaben\".\nFind the message from Horeca Hero. Its title starts with \"Horeca HERO Login\" (A). Open the newest one.\nTap the sign-in link. Under \"Anmelden\", tap the link (B). Horeca HERO opens, and you are signed in. You do not need a password.\nFigure: The handover from Horeca Hero in hotelkit (simplified)\nA: The title of the message. It also shows how many trainings you have done.\nB: The sign-in link. Tap it.\nC: The date until which the link works.\nThe message is in German. These words help you read it:\nGerman English\n\"Anmelden\" Sign in\n\"Anmeldelink\" Sign-in link\n\"Schulungsfortschritt\" Training progress, for example 21 of 28 trainings done\n“Der Link gilt nur 3 Tage” The link only works for 3 days\nWhen the link has expired\nThe link only works for 3 days. The last day is in the message, next to \"WICHTIG\" (C).\nTap the old link anyway. You get a new sign-in link.\nUse the new link. Open the newest handover from Horeca Hero in hotelkit and tap the link there.\nTip: Always use the newest handover from Horeca Hero. Older links may no longer work.\nDoing your trainings\nAfter you sign in, Horeca HERO shows you the trainings you still have to do. The videos are short, in simple language, and available in many languages.\nOpen a training. Start with one you have not done yet.\nWatch the video. Watch it carefully, right to the end.\nFinish the training. Follow the steps on the screen. Some trainings end with a few short questions.\nGo on to the next one. Continue until all trainings are done.\nResult: Your training is saved automatically. For each training you get a certificate with a digital signature. It is filed for you, so you do not need to print or keep anything.\nAs long as trainings are open, Horeca Hero sends you new handovers in hotelkit. When new trainings are added, you get a new handover too. Sign in again with the link in the newest one.\nIf something goes wrong\nProblem What you do\nYou cannot find a handover from Horeca Hero. Ask your supervisor. You may not be added to Horeca HERO yet.\nYou cannot sign in to hotelkit. Ask your supervisor for help with your Radisson account.\nThe link says it has expired. Tap it anyway. You get a new sign-in link.\nThe video does not start or keeps stopping. Check the internet connection, for example the Wi-Fi, and reload the page.\nThe training is not in your language. Look for a language choice on the screen. If there is none, tell your supervisor.\nFrequently asked questions\nDo I have to do the trainings?\nYes. They are required by law and are for everyone in the team. They help you work safely.\nCan I stop and continue later?\nYes. Trainings you have finished stay saved. Later, sign in again with the link in the newest handover. Watch each video to the end in one go, so you do not have to start it again.\nCan I send my link to a colleague?\nNo. The link signs you in as yourself. Your colleague's training would be saved under your name. Everyone uses their own link from hotelkit.\nDo I need to print my certificate?\nNo. Your certificates are filed automatically."
     },
     {
       "code": "ZIM-01",

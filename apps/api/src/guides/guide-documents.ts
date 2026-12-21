@@ -7,9 +7,10 @@ import { GUIDE_LANGUAGES, type GuideDocumentDto, type GuideLanguage } from '@hou
  * written by docs/guides/tools/build.mjs). The API serves the PDFs from there, so a
  * new guide only needs a commit and a deploy, no database change.
  *
- * German is the main language: pdf/index.json lists every guide. Translations have their
- * own index (pdf/en/index.json) and replace the German version of the same code for
- * people who read that language.
+ * German is the main language: pdf/index.json lists the German guides. Translations have
+ * their own index (pdf/en/index.json). Each reader gets every guide once, in their language
+ * where it exists, otherwise in the other one (a guide written only in English is listed
+ * for German readers too).
  */
 
 export const GUIDE_CODE = /^[A-Z]{3}-\d{2}$/;
@@ -99,16 +100,19 @@ export function parseGuideTopicNames(raw: string): Map<string, string> {
 }
 
 /**
- * The guides in one language: every German guide, replaced by its translation where one
- * exists. German guides that stay German get the topic name in the asked language.
+ * Adds the guides of another language to a reader's list: only codes the list does not
+ * have yet, with the topic name in the reader's language where it is known.
  */
-export function mergeGuideTranslations(
-  base: GuideDocumentEntry[],
-  translated: GuideDocumentEntry[],
+export function addOtherLanguage(
+  own: GuideDocumentEntry[],
+  other: GuideDocumentEntry[],
   topicNames: Map<string, string>,
 ): GuideDocumentEntry[] {
-  const byCode = new Map(translated.map((e) => [e.code, e]));
-  return base.map((doc) => byCode.get(doc.code) ?? { ...doc, topicName: topicNames.get(doc.topic) ?? doc.topicName });
+  const codes = new Set(own.map((e) => e.code));
+  const rest = other
+    .filter((e) => !codes.has(e.code))
+    .map((doc) => ({ ...doc, topicName: topicNames.get(doc.topic) ?? doc.topicName }));
+  return [...own, ...rest].sort((a, b) => a.code.localeCompare(b.code));
 }
 
 /** File name for the download header, with an ASCII fallback. */
@@ -150,14 +154,20 @@ export class GuideDocumentStore {
     return next;
   }
 
-  /** Every guide; in `lang` where a translation exists, otherwise German. */
+  /** Every guide once: in `lang` where it exists, otherwise in another language (German first). */
   list(lang: GuideLanguage = 'de'): GuideDocumentEntry[] {
     const root = this.root();
     if (!root) return [];
-    const base = this.read(root, 'de')?.entries ?? [];
-    if (lang === 'de' || !(GUIDE_LANGUAGES as readonly string[]).includes(lang)) return base;
-    const translated = this.read(root, lang);
-    return translated ? mergeGuideTranslations(base, translated.entries, translated.topics) : base;
+    const want: GuideLanguage = (GUIDE_LANGUAGES as readonly string[]).includes(lang) ? lang : 'de';
+    const own = this.read(root, want);
+    const topics = own?.topics ?? new Map<string, string>();
+    let out = own?.entries ?? [];
+    for (const other of GUIDE_LANGUAGES) {
+      if (other === want) continue;
+      const index = this.read(root, other);
+      if (index) out = addOtherLanguage(out, index.entries, topics);
+    }
+    return out;
   }
 
   find(code: string, lang: GuideLanguage = 'de'): GuideDocumentEntry | null {

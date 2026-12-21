@@ -8,7 +8,7 @@ import {
   GuideDocumentStore,
   guidePdfDisposition,
   guideRootCandidates,
-  mergeGuideTranslations,
+  addOtherLanguage,
   parseGuideIndex,
   parseGuideTopicNames,
 } from './guide-documents';
@@ -101,6 +101,7 @@ describe('GuideDocumentStore', () => {
       path.join(dir, 'pdf', 'index.json'),
       JSON.stringify({
         lang: 'de',
+        topics: { gaeste: 'Gäste & Anreise', zimmer: 'Zimmer & Reinigung' },
         guides: [
           { code: 'GST-02', title: 'Arrival Check', topic: 'gaeste', topicName: 'Gäste & Anreise', pdf: 'pdf/de/GST-02.pdf' },
           { code: 'ZIM-03', title: 'Zimmer reinigen', topic: 'zimmer', topicName: 'Zimmer & Reinigung', pdf: 'pdf/de/ZIM-03.pdf' },
@@ -116,7 +117,7 @@ describe('GuideDocumentStore', () => {
           topics: { gaeste: 'Guests & Arrivals', zimmer: 'Rooms & Cleaning' },
           guides: [
             { code: 'ZIM-03', title: 'Cleaning rooms', topic: 'zimmer', topicName: 'Rooms & Cleaning', pdf: 'pdf/en/rooms/ZIM-03.pdf' },
-            // No German guide with this code: not listed.
+            // No German guide with this code: listed for everyone.
             { code: 'ZIM-77', title: 'Only English', topic: 'zimmer', topicName: 'Rooms & Cleaning', pdf: 'pdf/en/rooms/ZIM-77.pdf' },
             // PDF missing: the German version stays.
             { code: 'GST-02', title: 'Arrival check', topic: 'gaeste', topicName: 'Guests & Arrivals', pdf: 'pdf/en/missing.pdf' },
@@ -136,22 +137,24 @@ describe('GuideDocumentStore', () => {
         ['GST-02', 'de', 'Arrival Check', 'Guests & Arrivals'],
         ['ZIM-03', 'en', 'Cleaning rooms', 'Rooms & Cleaning'],
         ['ZIM-09', 'de', 'Zimmerverwaltung', 'Rooms & Cleaning'],
+        ['ZIM-77', 'en', 'Only English', 'Rooms & Cleaning'],
       ],
     );
     assert.ok(store.find('ZIM-03', 'en')?.pdfPath.endsWith(path.join('en', 'rooms', 'ZIM-03.pdf')));
     assert.equal(store.find('ZIM-09', 'en')?.lang, 'de');
-    assert.equal(store.find('ZIM-77', 'en'), null);
+    assert.equal(store.find('ZIM-77', 'en')?.lang, 'en');
   });
 
-  it('leaves German readers and the German list untouched', () => {
+  it('gives German readers German, plus guides that exist only in English', () => {
     const { store } = storeWithEnglish();
-    assert.deepEqual(store.list().map((g) => [g.code, g.lang, g.title]), [
-      ['GST-02', 'de', 'Arrival Check'],
-      ['ZIM-03', 'de', 'Zimmer reinigen'],
-      ['ZIM-09', 'de', 'Zimmerverwaltung'],
+    assert.deepEqual(store.list().map((g) => [g.code, g.lang, g.title, g.topicName]), [
+      ['GST-02', 'de', 'Arrival Check', 'Gäste & Anreise'],
+      ['ZIM-03', 'de', 'Zimmer reinigen', 'Zimmer & Reinigung'],
+      ['ZIM-09', 'de', 'Zimmerverwaltung', 'Zimmer & Reinigung'],
+      ['ZIM-77', 'en', 'Only English', 'Zimmer & Reinigung'],
     ]);
     assert.equal(store.find('ZIM-03', 'de')?.title, 'Zimmer reinigen');
-    assert.equal(store.list('de')[1].topicName, 'Zimmer & Reinigung');
+    assert.ok(store.find('ZIM-77', 'de')?.pdfPath.endsWith(path.join('en', 'rooms', 'ZIM-77.pdf')));
   });
 
   it('falls back to German when there is no English index', () => {
@@ -164,16 +167,16 @@ describe('GuideDocumentStore', () => {
   });
 });
 
-describe('mergeGuideTranslations and parseGuideTopicNames', () => {
+describe('addOtherLanguage and parseGuideTopicNames', () => {
   it('reads topic names and ignores bad ones', () => {
     const names = parseGuideTopicNames(JSON.stringify({ topics: { zimmer: 'Rooms & Cleaning', gaeste: '', x: 3 } }));
     assert.deepEqual([...names], [['zimmer', 'Rooms & Cleaning']]);
     assert.equal(parseGuideTopicNames('{}').size, 0);
   });
 
-  it('keeps the German topic name when the translation does not name the topic', () => {
-    const base = parseGuideIndex(JSON.stringify({ guides: [{ code: 'PUZ-01', title: 'Ticketliste', topic: 'puzzel', topicName: 'Puzzel', pdf: 'pdf/p.pdf' }] }), root);
-    assert.equal(mergeGuideTranslations(base, [], new Map())[0].topicName, 'Puzzel');
+  it('keeps the other topic name when the reader language does not name the topic', () => {
+    const other = parseGuideIndex(JSON.stringify({ guides: [{ code: 'PUZ-01', title: 'Ticketliste', topic: 'puzzel', topicName: 'Puzzel', pdf: 'pdf/p.pdf' }] }), root);
+    assert.equal(addOtherLanguage([], other, new Map())[0].topicName, 'Puzzel');
   });
 });
 
