@@ -2010,9 +2010,12 @@
         "guestAfterMail": "ім’я після листа",
         "otherGuestMailWindow": "інші гості біля дати листа",
         "companyMailWindow": "компанія біля дати листа",
-        "guestEarlier": "ім’я за 3–12 місяців до листа"
+        "guestEarlier": "ім’я за 3–12 місяців до листа",
+        "similarStay": "схоже ім’я та дати",
+        "similarPeriod": "схоже ім’я за період"
       },
       "steps": "{count, plural, one {Пошук (# крок)} few {Пошук (# кроки)} many {Пошук (# кроків)} other {Пошук (# кроку)}}",
+      "similarName": "Ім’я лише подібно написане, порівняйте.",
       "onlySuggestion": "лише пропозиція",
       "arrivalOn": "заїзд {date}",
       "departureOn": "виїзд {date}",
@@ -2031,7 +2034,9 @@
         "guestAfterMail": "{name} після листа ({from} – {to})",
         "otherGuestMailWindow": "Інший гість {name} біля дати листа ({from} – {to})",
         "companyMailWindow": "Компанія {company} біля дати листа ({from} – {to})",
-        "guestEarlier": "{name} за 3–12 місяців до листа ({from} – {to})"
+        "guestEarlier": "{name} за 3–12 місяців до листа ({from} – {to})",
+        "similarStay": "Схоже на {name}, {dates} (±1 день)",
+        "similarPeriod": "Схоже на {name} за період {from} – {to}"
       },
       "outcome": {
         "found": "знайдено",

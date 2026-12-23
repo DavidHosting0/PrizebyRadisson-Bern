@@ -2047,9 +2047,12 @@
         "guestAfterMail": "name after the email",
         "otherGuestMailWindow": "other guests around the email",
         "companyMailWindow": "company around the email",
-        "guestEarlier": "name 3 to 12 months before the email"
+        "guestEarlier": "name 3 to 12 months before the email",
+        "similarStay": "similar name and dates",
+        "similarPeriod": "similar name in the period"
       },
       "steps": "{count, plural, one {Search path (# step)} other {Search path (# steps)}}",
+      "similarName": "The name is only spelled similarly, please compare.",
       "onlySuggestion": "suggestion only",
       "arrivalOn": "arrival {date}",
       "departureOn": "departure {date}",
@@ -2068,7 +2071,9 @@
         "guestAfterMail": "{name} after the email ({from} – {to})",
         "otherGuestMailWindow": "Other guest {name} around the email ({from} – {to})",
         "companyMailWindow": "Company {company} around the email ({from} – {to})",
-        "guestEarlier": "{name} 3 to 12 months before the email ({from} – {to})"
+        "guestEarlier": "{name} 3 to 12 months before the email ({from} – {to})",
+        "similarStay": "Similar to {name}, {dates} (±1 day)",
+        "similarPeriod": "Similar to {name} in the period {from} – {to}"
       },
       "outcome": {
         "found": "found",

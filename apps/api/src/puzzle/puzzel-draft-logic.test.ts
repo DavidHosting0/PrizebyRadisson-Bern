@@ -18,6 +18,7 @@ import {
   isPlaceholderName,
   sameCompany,
   sameGuest,
+  similarGuest,
   sameRoom,
   stayFits,
   stayWindow,
@@ -269,9 +270,51 @@ test('sameGuest compares names loosely: accents, order, titles, initials', () =>
   assert.equal(sameGuest('Peter Müller', ['Anna Müller']), false, 'another first name');
   assert.equal(sameGuest('Anna Müller', ['Anna Meier', 'Peter Müller']), false);
   assert.equal(sameGuest('Web Guest', ['WEB GUEST']), false, 'a placeholder never matches');
+  // Letters hotel systems write differently
+  assert.equal(sameGuest('Paweł Wójcik', ['WOJCIK, PAWEL']), true);
+  assert.equal(sameGuest('Søren Kjær', ['KJAER, SOREN']), true);
+  assert.equal(sameGuest('Søren Kjær', ['KJAER, SOEREN']), true);
+  assert.equal(sameGuest('Işık Yıldız', ['YILDIZ, ISIK']), true);
+  assert.equal(sameGuest('Miloš Đorđević', ['DORDEVIC, MILOS']), true);
+  // One word or several
+  assert.equal(sameGuest('Siobhan O’Brien', ['OBRIEN, SIOBHAN']), true);
+  assert.equal(sameGuest("Siobhan O'Brien", ['O BRIEN, SIOBHAN']), true);
+  assert.equal(sameGuest('Pieter van den Berg', ['VANDENBERG, PIETER']), true);
+  assert.equal(sameGuest('Anna-Maria Muster', ['MUSTER, ANNAMARIA']), true);
+  assert.equal(sameGuest('Anna Meyer', ['MEIER, ANNA']), false, 'only similar');
   assert.equal(isPlaceholderName('WEB GUEST'), true);
   assert.equal(isPlaceholderName('Mr. X'), true);
   assert.equal(isPlaceholderName('Mia Beispiel'), false);
+});
+
+test('similarGuest: other spellings and typing mistakes, but not other people', () => {
+  for (const [given, name] of [
+    ['Anna Meyer', 'MEIER, ANNA'],
+    ['Anna Mayer', 'MEIER, ANNA'],
+    ['Katarina Schmitt', 'SCHMIDT, KATHARINA'],
+    ['Stefan Filipp', 'PHILIPP, STEPHAN'],
+    ['Oskar Lindeman', 'LINDEMANN, OSKAR'],
+    ['James Smtih', 'SMITH, JAMES'],
+    ['A. Meyer', 'MEIER, ANNA'],
+    ['Anna Sophie Muster', 'MUSTER, ANNA MARIA'],
+    ['Anna Meyer', 'MEIER, ANNA'],
+  ]) {
+    assert.equal(similarGuest(given, [name]), true, `${given} / ${name}`);
+    assert.equal(similarGuest(given, [name], false), true, `${given} / ${name}, without dates`);
+  }
+  for (const [given, name] of [
+    ['Peter Meyer', 'MEIER, ANNA'],
+    ['Hans Peter Müller', 'MEIER, HANS PETER'],
+    ['Anna Weber', 'HUBER, ANNA'],
+    ['Mia Beispiel', 'BEISPIEL, LIA'],
+    ['Anna Meyer', 'WEB GUEST'],
+    ['A.', 'ANNA MEIER'],
+  ]) {
+    assert.equal(similarGuest(given, [name]), false, `${given} / ${name}`);
+  }
+  // Two people as often as a typing mistake: only offered when the dates fit too.
+  assert.equal(similarGuest('Daniel Weber', ['WEBER, DANIELA']), true);
+  assert.equal(similarGuest('Daniel Weber', ['WEBER, DANIELA'], false), false);
 });
 
 test('sameRoom and sameCompany ignore labels, zeros and legal forms', () => {
@@ -324,7 +367,7 @@ const HOTEL: FakeReservation[] = [
     arrivalDate: '2027-03-20',
     departureDate: '2027-03-22',
     roomNumber: '301',
-    companyName: 'Muster Holding AG',
+    companyNames: ['Muster Holding AG'],
     numbers: { reservationNumber: 'R-2002', invoiceNumber: 'INV-2' },
   },
   {
@@ -334,7 +377,7 @@ const HOTEL: FakeReservation[] = [
     arrivalDate: '2027-03-20',
     departureDate: '2027-03-22',
     roomNumber: '302',
-    companyName: 'Muster Holding AG',
+    companyNames: ['Muster Holding AG'],
   },
 ];
 
@@ -491,6 +534,7 @@ test('buildSearchPlan: numbers first, then names with dates, the period, the tim
     'guestMailWindow:strong',
     'otherGuestMailWindow:weak',
     'companyMailWindow:weak',
+    'similarStay:weak',
     'guestEarlier:weak',
   ]);
   const byKind = Object.fromEntries(plan.steps.map((st) => [st.kind, st]));
@@ -528,6 +572,7 @@ test('findReservation: a full name alone is found in the three months before the
   assert.deepEqual(out.steps.map((st) => [st.kind, st.outcome, st.hits]), [
     ['guestMailWindow', 'found', 1],
     ['guestEarlier', 'skipped', 0],
+    ['similarPeriod', 'skipped', 0],
   ]);
 });
 
@@ -552,7 +597,42 @@ test('findReservation: wrong dates fall back to the name before the mail, and a 
   if (out.status !== 'choose') return;
   assert.deepEqual(out.candidates.map((c) => c.reservationId), ['P1']);
   assert.equal(out.note, 'Name in den 3 Monaten vor der E-Mail gehört zu einer Reservierung mit anderem Namen oder anderen Daten.');
-  assert.deepEqual(out.steps.map((st) => st.outcome), ['none', 'conflict', 'none']);
+  assert.deepEqual(out.steps.map((st) => st.outcome), ['none', 'conflict', 'none', 'none']);
+});
+
+test('findReservation: a similar name is only offered, next to the exact name at another time', async () => {
+  const meier: FakeReservation = { reservationId: 'M1', label: 'MEIER, ANNA', guestNames: ['MEIER, ANNA'], arrivalDate: '2026-12-10', departureDate: '2026-12-12' };
+  const meyer: FakeReservation = { reservationId: 'M2', label: 'MEYER, ANNA', guestNames: ['MEYER, ANNA'], arrivalDate: '2026-11-20', departureDate: '2026-11-21' };
+  const given = keys({ guestName: 'Anna Meyer', arrivalDate: '2026-12-10' });
+  const only = await findReservation(fakeSource([meier]), given, { mailDay: MAIL_DAY });
+  assert.equal(only.status, 'choose', 'one hit, still a person decides');
+  if (only.status === 'choose') {
+    assert.deepEqual(only.candidates.map((c) => c.reservationId), ['M1']);
+    assert.equal(only.note, 'Nur über Ähnlicher Name und Daten gefunden, das reicht nicht sicher.');
+  }
+  const both = await findReservation(fakeSource([meier, meyer]), given, { mailDay: MAIL_DAY });
+  assert.deepEqual(both.status === 'choose' && both.candidates.map((c) => c.reservationId), ['M1', 'M2']);
+
+  const noDate = await findReservation(fakeSource([meier]), keys({ guestName: 'Anna Meyer' }), { mailDay: MAIL_DAY });
+  assert.deepEqual([noDate.status, noDate.steps.map((st) => st.kind)], ['choose', ['guestMailWindow', 'guestEarlier', 'similarPeriod']]);
+  // A last name alone without dates: no such step, it would fit too many.
+  assert.ok(!buildSearchPlan(keys({ guestName: 'Meyer' }), { mailDay: MAIL_DAY }).steps.some((st) => st.kind === 'similarPeriod'));
+});
+
+test('findReservation: colleagues of the same company are not offered for a guest nobody knows', async () => {
+  const staff: FakeReservation[] = Array.from({ length: 7 }, (_, i) => ({
+    reservationId: `F${i}`,
+    label: `Firma ${i}`,
+    guestNames: [`Kollege ${'abcdefg'[i]}xx`],
+    arrivalDate: `2026-12-1${i}`,
+    departureDate: `2026-12-2${i}`,
+    companyNames: ['Muster Holding AG'],
+  }));
+  const given = keys({ guestName: 'Mia Beispiel', companyName: 'Muster Holding' });
+  assert.equal((await findReservation(fakeSource(staff), given, { mailDay: MAIL_DAY })).status, 'not_found');
+  // A few can be looked through by a person.
+  const few = await findReservation(fakeSource(staff.slice(0, 2)), given, { mailDay: MAIL_DAY });
+  assert.equal(few.status === 'choose' && few.candidates.length, 2);
 });
 
 test('findReservation: cancellations look after the mail, a period is searched as given', async () => {
@@ -591,7 +671,7 @@ test('findReservation: a failing step is noted and the next one is tried', async
     findByStay: async () => Promise.reject(new Error('offline')),
   };
   const none = await findReservation(down, keys({ reservationNumber: '0100000009', guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
-  assert.deepEqual([none.status, none.note], ['not_found', '3 Suchschritte fehlgeschlagen; Keine passende Reservierung gefunden.']);
+  assert.deepEqual([none.status, none.note], ['not_found', '4 Suchschritte fehlgeschlagen; Keine passende Reservierung gefunden.']);
 });
 
 test('findReservation: a weak step with too many results does not stop the search', async () => {
@@ -601,7 +681,7 @@ test('findReservation: a weak step with too many results does not stop the searc
     guestNames: [`Gast ${'abcdefg'[i]}xx`],
     arrivalDate: `2026-12-1${i}`,
     departureDate: `2026-12-2${i}`,
-    companyName: 'Muster Holding AG',
+    companyNames: ['Muster Holding AG'],
   }));
   const out = await findReservation(fakeSource(many), keys({ companyName: 'Muster Holding' }), { mailDay: MAIL_DAY });
   assert.deepEqual([out.status, out.note], ['not_found', 'Firma rund um das E-Mail-Datum: 7 Treffer, zu viele für einen Vorschlag; Keine passende Reservierung gefunden.']);

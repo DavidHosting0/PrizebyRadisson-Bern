@@ -1,0 +1,607 @@
+import type { InvoiceAction, ReservationKeys, TicketTopic } from '../../src/puzzle/puzzel-guest-request';
+import type { StayKey } from './hotel';
+
+/**
+ * Made-up test mails for the ticket analysis and the reservation search, with
+ * what a careful person would read in them and which reservation they mean
+ * (hotel.ts). Every name, number and address is invented (example.com); never
+ * put a real guest mail here, the repository is public.
+ *
+ * "reads" is what the AI should write down. The search is measured with it
+ * (free, runs as a test) or with what the real AI wrote (run-with-ai.ts).
+ */
+
+/** What the search should bring for one reservation. */
+export type Goal =
+  /** Exactly this reservation, found without a person. */
+  | { found: StayKey }
+  /** Offered to a person, all of them; taking one alone would be a guess. */
+  | { choose: StayKey[] }
+  /** Nothing: there is no such reservation, or nothing to search with. */
+  | 'nothing';
+
+export type ExpectedRequest = {
+  action: InvoiceAction;
+  reservation: Partial<ReservationKeys>;
+  goal: Goal;
+  /** Not possible yet, and which step of the plan of December 2026 should bring it. */
+  later?: string;
+};
+
+export type TestMail = {
+  id: string;
+  /** What this mail tests. */
+  about: string;
+  subject: string;
+  from: { name: string; address: string };
+  /** Oldest first; sent is hotel time, YYYY-MM-DD. by: who wrote it (default: the guest). */
+  mails: { sent: string; body: string; by?: 'hotel' }[];
+  topic: TicketTopic;
+  requests: ExpectedRequest[];
+};
+
+const guest = (name: string, address: string) => ({ name, address: `${address}@example.com` });
+
+export const TEST_MAILS: TestMail[] = [
+  // ------------------------------------------------------------------ plain
+  {
+    id: 'number-without-zeros',
+    about: 'Reservation number without the leading zero',
+    subject: 'Rechnung',
+    from: guest('Nina Hofstetter', 'nina.h'),
+    mails: [{ sent: '2026-12-01', body: 'Guten Tag\n\nKönnen Sie mir bitte die Rechnung zu meiner Reservierung 190000001 noch einmal schicken?\n\nFreundliche Grüsse\nNina Hofstetter' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Nina Hofstetter', reservationNumber: '190000001' }, goal: { found: 'hofstetter' } }],
+  },
+  {
+    id: 'name-and-dates',
+    about: 'Full name with both dates, English',
+    subject: 'Invoice request',
+    from: guest('Gerald Whitcombe', 'g.whitcombe'),
+    mails: [{ sent: '2026-12-10', body: 'Dear team,\n\nI stayed with you from 2 to 5 December 2026. Could you please email me the invoice?\n\nKind regards,\nGerald Whitcombe' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Gerald Whitcombe', arrivalDate: '2026-12-02', departureDate: '2026-12-05' },
+        goal: { found: 'whitcombe' },
+      },
+    ],
+  },
+  {
+    id: 'name-only',
+    about: 'Only the name, French: found in the three months before the mail',
+    subject: 'Facture',
+    from: guest('Élodie Marchand', 'elodie.m'),
+    mails: [{ sent: '2026-12-14', body: "Bonjour,\n\nPourriez-vous m'envoyer la facture de mon dernier séjour, s'il vous plaît ?\n\nMerci d'avance\nÉlodie Marchand" }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Élodie Marchand' }, goal: { found: 'marchand' } }],
+  },
+  {
+    id: 'three-in-one-mail',
+    about: 'Three reservations in one mail, each with its own guest and dates',
+    subject: 'Rechnungen Projektteam',
+    from: guest('Buchhaltung Nordlicht Bau AG', 'buchhaltung.nordlicht'),
+    mails: [
+      {
+        sent: '2026-12-09',
+        body: 'Guten Tag\n\nWir benötigen die Rechnungen für folgende Übernachtungen, alle auf die Nordlicht Bau AG:\n\n- Remo Odermatt, 23.11. bis 25.11.2026\n- Petra Zimmerli, 23.11. bis 26.11.2026\n- Urs Abegglen, 24.11. bis 26.11.2026\n\nBesten Dank\nBuchhaltung Nordlicht Bau AG',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Remo Odermatt', arrivalDate: '2026-11-23', departureDate: '2026-11-25', companyName: 'Nordlicht Bau AG' },
+        goal: { found: 'teamA' },
+      },
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Petra Zimmerli', arrivalDate: '2026-11-23', departureDate: '2026-11-26', companyName: 'Nordlicht Bau AG' },
+        goal: { found: 'teamB' },
+      },
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Urs Abegglen', arrivalDate: '2026-11-24', departureDate: '2026-11-26', companyName: 'Nordlicht Bau AG' },
+        goal: { found: 'teamC' },
+      },
+    ],
+  },
+  {
+    id: 'wrong-number-right-name',
+    about: 'The number does not exist, name and dates are right',
+    subject: 'Fattura soggiorno',
+    from: guest('Chiara Rossetti', 'chiara.r'),
+    mails: [{ sent: '2026-11-19', body: 'Buongiorno,\n\navrei bisogno della fattura del mio soggiorno dal 28 al 30 ottobre 2026, prenotazione 0177777777.\n\nGrazie\nChiara Rossetti' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Chiara Rossetti', reservationNumber: '0177777777', arrivalDate: '2026-10-28', departureDate: '2026-10-30' },
+        goal: { found: 'rossetti' },
+      },
+    ],
+  },
+  {
+    id: 'number-of-someone-else',
+    about: 'The number belongs to another guest: a person has to look',
+    subject: 'Facture 0190000008',
+    from: guest('Hugo Delacroix', 'hugo.d'),
+    mails: [{ sent: '2026-11-25', body: 'Bonjour,\n\nmerci de me renvoyer la facture, réservation 0190000008, arrivée le 3 novembre 2026.\n\nCordialement\nHugo Delacroix' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Hugo Delacroix', reservationNumber: '0190000008', arrivalDate: '2026-11-03' },
+        goal: { choose: ['delacroix'] },
+      },
+    ],
+  },
+  {
+    id: 'second-mail-months-later',
+    about: 'The guest asks again months later: the first mail counts',
+    subject: 'Rechnung Aufenthalt',
+    from: guest('Sven Grünenfelder', 'sven.g'),
+    mails: [
+      { sent: '2026-07-08', body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung meines Aufenthalts.\n\nSven Grünenfelder' },
+      { sent: '2026-12-11', body: 'Guten Tag\n\nIch habe die Rechnung leider nie erhalten. Können Sie das bitte prüfen?\n\nSven Grünenfelder' },
+    ],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Sven Grünenfelder' }, goal: { found: 'followUp' } }],
+  },
+  // ------------------------------------------------- letters EMMA writes differently
+  {
+    id: 'polish-l',
+    about: 'ł in the mail, L in EMMA',
+    subject: 'Faktura',
+    from: guest('Paweł Wójcik', 'pawel.w'),
+    mails: [{ sent: '2026-11-24', body: 'Dzień dobry,\n\nproszę o przesłanie faktury za pobyt 9–11 listopada 2026.\n\nPozdrawiam\nPaweł Wójcik' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Paweł Wójcik', arrivalDate: '2026-11-09', departureDate: '2026-11-11' }, goal: { found: 'wojcik' } },
+    ],
+  },
+  {
+    id: 'danish-o',
+    about: 'ø and æ in the mail, OE and AE in EMMA',
+    subject: 'Receipt for my stay',
+    from: guest('Søren Kjær', 'soren.k'),
+    mails: [{ sent: '2026-12-12', body: 'Hello,\n\nI need a receipt for my stay, I arrived on 7 December.\n\nBest regards\nSøren Kjær' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Søren Kjær', arrivalDate: '2026-12-07' }, goal: { found: 'kjaer' } }],
+  },
+  {
+    id: 'turkish-i',
+    about: 'ı without a dot in the mail, only the name',
+    subject: 'Fatura talebi',
+    from: guest('Işık Yıldız', 'isik.y'),
+    mails: [{ sent: '2026-11-26', body: 'Merhaba,\n\nson konaklamamın faturasını gönderebilir misiniz?\n\nTeşekkürler\nIşık Yıldız' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Işık Yıldız' }, goal: { found: 'yildiz' } }],
+  },
+  {
+    id: 'serbian-d',
+    about: 'Đ in the mail, D in EMMA',
+    subject: 'Invoice',
+    from: guest('Miloš Đorđević', 'milos.d'),
+    mails: [{ sent: '2026-12-08', body: 'Hello,\n\nplease send me the invoice, arrival was 30 November 2026.\n\nThanks\nMiloš Đorđević' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Miloš Đorđević', arrivalDate: '2026-11-30' }, goal: { found: 'dordevic' } }],
+  },
+  {
+    id: 'apostrophe',
+    about: "O'Brien in the mail, OBRIEN in EMMA",
+    subject: 'Invoice November',
+    from: guest("Siobhan O'Brien", 'siobhan.ob'),
+    mails: [{ sent: '2026-12-02', body: "Hi there,\n\ncould you resend the invoice for my stay 12-14 November 2026?\n\nMany thanks,\nSiobhan O'Brien" }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: "Siobhan O'Brien", arrivalDate: '2026-11-12', departureDate: '2026-11-14' },
+        goal: { found: 'obrien' },
+      },
+    ],
+  },
+  {
+    id: 'name-in-several-words',
+    about: '"van den Berg" in the mail, VANDENBERG in EMMA',
+    subject: 'Factuur',
+    from: guest('Pieter van den Berg', 'pieter.vdb'),
+    mails: [{ sent: '2026-11-02', body: 'Goedendag,\n\nkunt u mij de factuur sturen van mijn verblijf, aankomst 5 oktober 2026?\n\nMet vriendelijke groet\nPieter van den Berg' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Pieter van den Berg', arrivalDate: '2026-10-05' }, goal: { found: 'vandenberg' } }],
+  },
+  {
+    id: 'double-surname',
+    about: 'Two surnames in the mail, one in EMMA',
+    subject: 'Factura',
+    from: guest('María García López', 'maria.gl'),
+    mails: [{ sent: '2026-12-10', body: 'Buenos días:\n\nNecesito la factura de mi estancia del 27 al 29 de noviembre de 2026.\n\nUn saludo\nMaría García López' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'María García López', arrivalDate: '2026-11-27', departureDate: '2026-11-29' },
+        goal: { found: 'garcia' },
+      },
+    ],
+  },
+  {
+    id: 'umlaut',
+    about: 'ü in the mail, UE in EMMA',
+    subject: 'Quittung',
+    from: guest('Jürg Müller', 'juerg.m'),
+    mails: [{ sent: '2026-12-14', body: 'Guten Tag\n\nIch brauche noch die Quittung vom 10. auf den 11. Dezember.\n\nGruss\nJürg Müller' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Jürg Müller', arrivalDate: '2026-12-10', departureDate: '2026-12-11' }, goal: { found: 'juerg' } },
+    ],
+  },
+  // ---------------------------------------------------- spelled differently: suggest, never take
+  {
+    id: 'meyer-meier',
+    about: 'Meyer in the mail, MEIER in EMMA, same dates',
+    subject: 'Rechnungskopie',
+    from: guest('Sekretariat', 'sekretariat'),
+    mails: [{ sent: '2026-12-03', body: 'Guten Tag\n\nBitte senden Sie uns die Rechnung von Frau Anna-Lena Meyer, Aufenthalt vom 18. bis 20. November 2026.\n\nFreundliche Grüsse\nSekretariat' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Anna-Lena Meyer', arrivalDate: '2026-11-18', departureDate: '2026-11-20' },
+        goal: { choose: ['meier'] },
+      },
+    ],
+  },
+  {
+    id: 'schmitt-schmidt',
+    about: 'First and last name spelled differently, no date',
+    subject: 'Rechnung für Katarina Schmitt',
+    from: guest('Reisestelle', 'reisestelle'),
+    mails: [{ sent: '2026-11-20', body: 'Guten Tag\n\nWir bitten um die Rechnung für den Aufenthalt von Katarina Schmitt.\n\nBesten Dank\nReisestelle' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Katarina Schmitt' }, goal: { choose: ['schmidt'] } }],
+  },
+  {
+    id: 'typing-mistake',
+    about: 'Typing mistake in the last name, with the arrival date',
+    subject: 'Rechnung',
+    from: guest('Empfang', 'empfang'),
+    mails: [{ sent: '2026-12-14', body: 'Hallo\n\nBrauche die Rechnung von Oskar Lindeman, Anreise 4.12.2026.\n\nDanke' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Oskar Lindeman', arrivalDate: '2026-12-04' }, goal: { choose: ['lindemann'] } }],
+  },
+  {
+    id: 'other-second-name',
+    about: 'Another second first name than in EMMA',
+    subject: 'Beleg',
+    from: guest('Anna Sophie Tobler', 'anna.t'),
+    mails: [{ sent: '2026-11-28', body: 'Guten Tag\n\nIch war vom 5. bis 7. November 2026 bei Ihnen und brauche den Beleg.\n\nAnna Sophie Tobler' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Anna Sophie Tobler', arrivalDate: '2026-11-05', departureDate: '2026-11-07' },
+        goal: { choose: ['annaMaria'] },
+      },
+    ],
+  },
+  {
+    id: 'nobody-by-that-name',
+    about: 'The guest was never here: nothing may be offered as if it fitted',
+    subject: 'Invoice missing',
+    from: guest('Oliver Hartwigsen', 'oliver.h'),
+    mails: [{ sent: '2026-12-10', body: 'Hello,\n\nI am still missing the invoice for my stay from 24 to 26 November 2026.\n\nOliver Hartwigsen' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Oliver Hartwigsen', arrivalDate: '2026-11-24', departureDate: '2026-11-26' }, goal: 'nothing' },
+    ],
+  },
+  // ------------------------------------------------------------------ companies
+  {
+    id: 'company-with-dates',
+    about: 'Only the company and the dates; EMMA has the company as the client',
+    subject: 'Rechnung Alpenkran Montage',
+    from: guest('Alpenkran Montage GmbH', 'office.alpenkran'),
+    mails: [{ sent: '2026-12-01', body: 'Sehr geehrte Damen und Herren\n\nBitte senden Sie uns die Rechnung für die Übernachtung unseres Monteurs vom 11. bis 13. November 2026.\n\nAlpenkran Montage GmbH' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { companyName: 'Alpenkran Montage GmbH', arrivalDate: '2026-11-11', departureDate: '2026-11-13' },
+        goal: { choose: ['alpenkran'] },
+      },
+    ],
+  },
+  {
+    id: 'company-only',
+    about: 'Only the company, no date and no guest',
+    subject: 'Rechnungskopie',
+    from: guest('Seeblick Treuhand AG', 'info.seeblick'),
+    mails: [{ sent: '2026-11-17', body: 'Guten Tag\n\nUns fehlt die Rechnung für eine Übernachtung auf die Firma Seeblick Treuhand AG. Können Sie diese bitte nochmals senden?\n\nFreundliche Grüsse' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { companyName: 'Seeblick Treuhand AG' }, goal: { choose: ['seeblick'] } }],
+  },
+  {
+    id: 'group-name',
+    about: 'The name of the group',
+    subject: 'Abrechnung Kammerchor',
+    from: guest('Kammerchor Birkenau', 'kasse.chor'),
+    mails: [{ sent: '2026-11-22', body: 'Guten Tag\n\nFür unsere Vereinskasse brauchen wir die Rechnung vom 6. bis 8. November 2026, gebucht als Kammerchor Birkenau.\n\nHerzliche Grüsse' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { companyName: 'Kammerchor Birkenau', arrivalDate: '2026-11-06', departureDate: '2026-11-08' },
+        goal: { choose: ['choir'] },
+      },
+    ],
+  },
+  {
+    id: 'company-decides-between-two',
+    about: 'Same guest twice, once private and once for the company named in the mail',
+    subject: 'Rechnung Quellwerk Software AG',
+    from: guest('Jonas Rieder', 'jonas.r'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte schicken Sie mir die Rechnung meines Aufenthalts für die Quellwerk Software AG.\n\nJonas Rieder' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Jonas Rieder', companyName: 'Quellwerk Software AG' }, goal: { found: 'companyStay' } }],
+  },
+  // -------------------------------------------------------- several that could be meant
+  {
+    id: 'regular-guest',
+    about: 'Three stays in three months, no date: a person chooses',
+    subject: 'Rechnung',
+    from: guest('Stefan Baumgartner', 'stefan.b'),
+    mails: [{ sent: '2026-12-13', body: 'Guten Tag\n\nKönnen Sie mir bitte die Rechnung schicken?\n\nStefan Baumgartner' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Stefan Baumgartner' }, goal: { choose: ['regular1', 'regular2', 'regular3'] } }],
+  },
+  {
+    id: 'same-last-name',
+    about: 'Two guests with the same last name and dates: the first name decides',
+    subject: 'Rechnung Zimmer Frei',
+    from: guest('Urs Frei', 'urs.f'),
+    mails: [{ sent: '2026-12-09', body: 'Guten Tag\n\nBitte die Rechnung für mein Zimmer, 28. bis 30. November 2026.\n\nUrs Frei' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Urs Frei', arrivalDate: '2026-11-28', departureDate: '2026-11-30' }, goal: { found: 'freiUrs' } }],
+  },
+  {
+    id: 'two-rooms',
+    about: 'Two rooms in the same name for the same nights',
+    subject: 'Fattura',
+    from: guest('Fabio Langenegger', 'fabio.l'),
+    mails: [{ sent: '2026-12-14', body: 'Guten Tag\n\nIch war vom 5. bis 7. Dezember 2026 bei Ihnen und bräuchte die Rechnung.\n\nFabio Langenegger' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Fabio Langenegger', arrivalDate: '2026-12-05', departureDate: '2026-12-07' },
+        goal: { choose: ['twoRooms1', 'twoRooms2'] },
+      },
+    ],
+  },
+  {
+    id: 'last-name-only',
+    about: 'Only a last name and "last week"',
+    subject: 'Rechnung Brunnschweiler',
+    from: guest('Assistenz', 'assistenz'),
+    mails: [{ sent: '2026-12-15', body: 'Guten Tag\n\nHerr Brunnschweiler war letzte Woche bei Ihnen. Bitte senden Sie uns seine Rechnung.\n\nBesten Dank' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Herr Brunnschweiler', periodFrom: '2026-12-07', periodTo: '2026-12-13', datesText: 'letzte Woche' },
+        goal: { choose: ['brunnschweiler'] },
+      },
+    ],
+  },
+  // ------------------------------------------------------ dates, room, period, other guests
+  {
+    id: 'one-day-off',
+    about: 'The arrival date is one day off',
+    subject: 'Fattura',
+    from: guest('Luca Cattaneo', 'luca.c'),
+    mails: [{ sent: '2026-12-01', body: 'Buongiorno,\n\nmi serve la fattura, sono arrivato il 14 novembre 2026.\n\nSaluti\nLuca Cattaneo' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Luca Cattaneo', arrivalDate: '2026-11-14' }, goal: { found: 'offByOne' } }],
+  },
+  {
+    id: 'day-and-month-swapped',
+    about: '12/11 read as 11 December: the name is right, the date is not',
+    subject: 'Invoice for my stay 11/12/2026',
+    from: guest('Emily Hargreaves', 'emily.h'),
+    mails: [{ sent: '2026-12-14', body: 'Hi,\n\nplease send the invoice for my stay, check-in 11/12/2026.\n\nEmily Hargreaves' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Emily Hargreaves', arrivalDate: '2026-12-11' }, goal: { choose: ['swapped'] } }],
+  },
+  {
+    id: 'room-and-date',
+    about: 'Lost item: only the room and the night',
+    subject: 'Ladegerät vergessen',
+    from: guest('N. S.', 'ns.reisen'),
+    mails: [{ sent: '2026-12-11', body: 'Hallo\n\nIch habe in Zimmer 532 mein Ladegerät liegen lassen (Nacht vom 9. auf den 10. Dezember 2026). Haben Sie es gefunden?\n\nDanke' }],
+    topic: 'lost_and_found',
+    requests: [
+      { action: 'lost_item', reservation: { roomNumber: '532', arrivalDate: '2026-12-09', departureDate: '2026-12-10' }, goal: { found: 'roomOnly' } },
+    ],
+  },
+  {
+    id: 'in-october',
+    about: 'Full name and "in October"',
+    subject: 'Spesenabrechnung',
+    from: guest('Moritz Engelhardt', 'moritz.e'),
+    mails: [{ sent: '2026-12-09', body: 'Guten Tag\n\nFür meine Spesen brauche ich die Rechnung von meinem Aufenthalt im Oktober.\n\nMoritz Engelhardt' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Moritz Engelhardt', periodFrom: '2026-10-01', periodTo: '2026-10-31', datesText: 'im Oktober' },
+        goal: { found: 'october' },
+      },
+    ],
+  },
+  {
+    id: 'booked-by-husband',
+    about: 'The booking is in the name of the other guest',
+    subject: 'Beschwerde Zimmer',
+    from: guest('Lea Kellenberger', 'lea.k'),
+    mails: [
+      {
+        sent: '2026-11-25',
+        body: 'Guten Tag\n\nMein Mann Tom Kellenberger und ich waren vom 21. bis 23. November 2026 bei Ihnen. Die Heizung ging beide Nächte nicht. Das ist sehr enttäuschend.\n\nLea Kellenberger',
+      },
+    ],
+    topic: 'complaint',
+    requests: [
+      {
+        action: 'complaint',
+        reservation: { guestName: 'Lea Kellenberger', otherGuestNames: 'Tom Kellenberger', arrivalDate: '2026-11-21', departureDate: '2026-11-23' },
+        goal: { found: 'bookedByHusband' },
+      },
+    ],
+  },
+  {
+    id: 'assistant-writes',
+    about: 'An assistant writes for the guest and wants another address on the invoice',
+    subject: 'Rechnungsadresse ändern',
+    from: guest('Brigitte Aeschlimann', 'b.aeschlimann'),
+    mails: [
+      {
+        sent: '2026-12-08',
+        body: 'Guten Tag\n\nBitte stellen Sie die Rechnung von Herrn Rolf Steinegger (Anreise 1. Dezember 2026) auf die Hochufer Immobilien AG, Uferweg 9, 3000 Bern aus.\n\nFreundliche Grüsse\nBrigitte Aeschlimann, Assistenz',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'correct_and_reissue',
+        reservation: { guestName: 'Rolf Steinegger', arrivalDate: '2026-12-01', companyName: 'Hochufer Immobilien AG' },
+        goal: { found: 'boss' },
+      },
+    ],
+  },
+  {
+    id: 'still-in-house',
+    about: 'Complaint while the guest is still here',
+    subject: 'Noise',
+    from: guest('Sara Pellegrini', 'sara.p'),
+    mails: [{ sent: '2026-12-15', body: 'Hello,\n\nI am in room 536 and it has been extremely loud every night since I arrived. Please do something.\n\nSara Pellegrini' }],
+    topic: 'complaint',
+    requests: [{ action: 'complaint', reservation: { guestName: 'Sara Pellegrini', roomNumber: '536' }, goal: { found: 'inHouse' } }],
+  },
+  {
+    id: 'older-stay',
+    about: 'Stay seven months ago, only the name: offered, not taken',
+    subject: 'Rechnung für die Steuererklärung',
+    from: guest('Alain Zurbrügg', 'alain.z'),
+    mails: [{ sent: '2026-12-14', body: 'Guten Tag\n\nFür die Steuern brauche ich noch die Rechnung von meinem Aufenthalt in diesem Jahr.\n\nAlain Zurbrügg' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Alain Zurbrügg' }, goal: { choose: ['sevenMonths'] } }],
+  },
+  {
+    id: 'agency-two-guests',
+    about: 'Travel agency with two guests, one date is wrong by days',
+    subject: 'Rechnungen Fernweh Reisen',
+    from: guest('Fernweh Reisen GmbH', 'fernweh'),
+    mails: [
+      {
+        sent: '2026-12-15',
+        body: 'Guten Tag\n\nBitte senden Sie uns die Rechnungen für:\n1) Aino Lehtinen, Anreise 6. Dezember 2026\n2) Eero Korhonen, Anreise 1. Dezember 2026\n\nFernweh Reisen GmbH',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Aino Lehtinen', arrivalDate: '2026-12-06', companyName: 'Fernweh Reisen GmbH' },
+        goal: { found: 'agency1' },
+      },
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Eero Korhonen', arrivalDate: '2026-12-01', companyName: 'Fernweh Reisen GmbH' },
+        goal: { choose: ['agency2'] },
+      },
+    ],
+  },
+  // ------------------------------------------------------------ numbers and other topics
+  {
+    id: 'charged-twice',
+    about: 'Refund with a booking number that is on the reservation',
+    subject: 'Double charge',
+    from: guest('Accounts', 'accounts.jn'),
+    mails: [{ sent: '2026-12-10', body: 'Hello,\n\nwe were charged twice for booking TRV 5582034. Please refund one of the payments.\n\nRegards' }],
+    topic: 'refund',
+    requests: [{ action: 'payment_refund', reservation: { bookingReference: 'TRV 5582034' }, goal: { found: 'doubleCharge' } }],
+  },
+  {
+    id: 'platform-number-only',
+    about: 'Only a Booking.com number that is not on the stored reservation',
+    subject: 'Invoice booking 4417.882.310',
+    from: guest('Guest', 'guest.4417'),
+    mails: [{ sent: '2026-12-01', body: 'Dear Sir or Madam,\n\nplease send the invoice for Booking.com reservation 4417882310.\n\nThank you' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { bookingReference: '4417882310', bookingPlatform: 'Booking.com' },
+        goal: { found: 'otaNumber' },
+        later: 'Etappe 6',
+      },
+    ],
+  },
+  {
+    id: 'invoice-number-only',
+    about: 'Only the invoice number',
+    subject: 'Rechnung 880412',
+    from: guest('Kreditoren', 'kreditoren'),
+    mails: [{ sent: '2026-11-30', body: 'Guten Tag\n\nZu Ihrer Rechnung 880412 fehlt uns die MwSt.-Nummer. Bitte senden Sie uns eine korrigierte Rechnung.\n\nKreditorenbuchhaltung' }],
+    topic: 'invoice',
+    requests: [{ action: 'correct_and_reissue', reservation: { invoiceNumber: '880412' }, goal: { found: 'invoiceOnly' }, later: 'Etappe 6' }],
+  },
+  {
+    id: 'future-stay',
+    about: 'Cancellation of a stay that is still to come: not stored yet',
+    subject: 'Stornierung',
+    from: guest('Bettina Schwarzenbach', 'bettina.s'),
+    mails: [{ sent: '2026-12-14', body: 'Guten Tag\n\nIch muss meine Reservierung vom 20. bis 22. Januar 2027 leider stornieren.\n\nBettina Schwarzenbach' }],
+    topic: 'cancellation',
+    requests: [
+      {
+        action: 'cancellation',
+        reservation: { guestName: 'Bettina Schwarzenbach', arrivalDate: '2027-01-20', departureDate: '2027-01-22' },
+        // Not in the made-up hotel, as in the real one: the sync keeps a reservation from its arrival on.
+        goal: 'nothing',
+      },
+    ],
+  },
+  {
+    id: 'email-address-only',
+    about: 'No name anywhere, only the sender address',
+    subject: 'Rechnung letzter Aufenthalt',
+    from: guest('', 'mirjam.fankhauser'),
+    mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung meines letzten Aufenthalts an diese Adresse.\n\nDanke und Gruss' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestEmail: 'mirjam.fankhauser@example.com' }, goal: { found: 'emailOnly' }, later: 'Etappe 4' },
+    ],
+  },
+  {
+    id: 'parking-question',
+    about: 'General question without any reservation',
+    subject: 'Parkplatz',
+    from: guest('Dominik Rütimann', 'dominik.r'),
+    mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nHaben Sie Parkplätze für Elektroautos und was kosten sie?\n\nDanke' }],
+    topic: 'information',
+    requests: [{ action: 'general_question', reservation: {}, goal: 'nothing' }],
+  },
+  {
+    id: 'newsletter',
+    about: 'Advertising: nothing to search',
+    subject: 'Boost your hotel revenue by 40%',
+    from: guest('Revenue Boosters', 'newsletter'),
+    mails: [{ sent: '2026-12-10', body: 'Dear hotelier,\n\nour platform increases your direct bookings by 40%. Book a free demo today!\n\nUnsubscribe' }],
+    topic: 'advertising',
+    requests: [],
+  },
+];

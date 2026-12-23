@@ -4,7 +4,14 @@ import { PuzzelMessageDirection, type Prisma } from '@prisma/client';
 import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import type { ReservationSensitivePayload } from '../reservations/reservation-sensitive';
 import { emptyReservation, hideReservationDetails, type GuestRequest, type ReservationKeys } from './puzzel-guest-request';
-import { mailDayOf, searchRequests } from './puzzel-reservation-search.service';
+import {
+  PuzzelReservationSearchService,
+  RETRIES_PER_RUN,
+  RETRY_AFTER_MS,
+  mailDayOf,
+  searchDue,
+  searchRequests,
+} from './puzzel-reservation-search.service';
 import {
   MAX_STAY_ROWS,
   StoredReservationSource,
@@ -75,7 +82,7 @@ test('candidateFromSnapshot: names, label, numbers; lost web bookings do not cou
   assert.ok(c);
   assert.equal(c.label, 'BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410');
   assert.deepEqual(c.guestNames, ['BEISPIEL, MIA', 'Booking.com']);
-  assert.equal(c.companyName, 'Muster Seminar');
+  assert.deepEqual(c.companyNames, ['Booking.com', 'Muster Seminar']);
   assert.deepEqual(c.references, ['BK-778899']);
   assert.equal(candidateFromSnapshot(row('x', '2026-11-10', '2026-11-12'), JSON.parse(sensitive({ emmaStatus: '04' }))), null);
   assert.equal(candidateFromSnapshot(row('x', '2026-11-10', '2026-11-12'), null)?.label, '— · 10.11.–12.11.2026');
@@ -152,7 +159,7 @@ test('searchRequests: one result per reservation, in order, with the steps', asy
     [2, 'skipped', null, null],
   ]);
   assert.equal(results[0].match?.label, 'BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410');
-  assert.deepEqual(results[0].steps.map((st) => st.outcome), ['found', 'skipped']);
+  assert.deepEqual(results[0].steps.map((st) => st.outcome), ['found', 'skipped', 'skipped']);
 
   const hidden = hideReservationDetails({ searchedAt: 'now', source: 'emma_stored', mailDay: '2027-01-05', results });
   assert.deepEqual(hidden.results.map((r) => [r.status, r.match, r.candidates.length]), [
@@ -160,5 +167,98 @@ test('searchRequests: one result per reservation, in order, with the steps', asy
     ['found', null, 0],
     ['skipped', null, 0],
   ]);
-  assert.equal(hidden.results[0].steps.length, 2, 'what was searched stays visible');
+  assert.equal(hidden.results[0].steps.length, 3, 'what was searched stays visible');
+});
+
+// ---------------------------------------------------------------------------
+// Searching again
+// ---------------------------------------------------------------------------
+
+const NOW = new Date('2027-01-05T12:00:00.000Z');
+const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
+const searchResult = (status: string) => ({ requestIndex: 0, status, via: null, match: null, candidates: [], note: null, steps: [] });
+const analysisDetails = (search: { hoursAgo: number; statuses: string[] } | null, guestName = 'Mia Beispiel') => ({
+  schemaVersion: 3,
+  topics: ['invoice'],
+  requests: [request({ guestName })],
+  reservationSearch: search && { searchedAt: hoursAgo(search.hoursAgo), source: 'emma_stored', mailDay: '2027-01-05', results: search.statuses.map(searchResult) },
+});
+
+test('searchDue: never searched, or something not found and long enough ago', () => {
+  const due = (search: Parameters<typeof analysisDetails>[0]) => searchDue(analysisDetails(search) as never, NOW);
+  const old = RETRY_AFTER_MS / 3600_000 + 1;
+  assert.equal(due(null), true);
+  assert.equal(due({ hoursAgo: old, statuses: ['found', 'not_found'] }), true);
+  assert.equal(due({ hoursAgo: 1, statuses: ['not_found'] }), false);
+  assert.equal(due({ hoursAgo: old, statuses: ['found', 'choose', 'skipped'] }), false);
+  assert.equal(searchDue({ requests: [], reservationSearch: null }, NOW), false);
+});
+
+type TicketFixture = { id: string; team: string; details: unknown };
+const ANALYSED_AT = new Date('2027-01-05T08:00:00.000Z');
+
+function searchService(tickets: TicketFixture[], stays: SnapshotRow[]) {
+  const saved: { id: string; where: Record<string, unknown>; data: { updatedAt: Date; details: { topics: string[]; reservationSearch: { results: { status: string }[] } } } }[] = [];
+  const seen: { where?: Record<string, unknown> } = {};
+  const prisma = {
+    ...fakeDb(stays),
+    puzzelTicket: {
+      findMany: async ({ where }: { where: Record<string, unknown> }) => {
+        seen.where = where;
+        return tickets.map((t) => ({ id: t.id, team: { name: t.team }, analysis: { details: t.details } }));
+      },
+      findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
+        const t = tickets.find((x) => x.id === where.id)!;
+        return {
+          reference: t.id,
+          openedAt: null,
+          team: { name: t.team },
+          analysis: { messagesHash: `hash-${t.id}`, category: 'RECHNUNG_ANGEFRAGT', details: t.details, updatedAt: ANALYSED_AT },
+          messages: [{ direction: PuzzelMessageDirection.INBOUND, sentAt: new Date('2027-01-05T09:00:00Z') }],
+        };
+      },
+    },
+    puzzelTicketAnalysis: {
+      updateMany: async ({ where, data }: { where: { ticketId: string }; data: never }) => {
+        saved.push({ id: where.ticketId, where, data });
+        return { count: 1 };
+      },
+    },
+  };
+  return { service: new PuzzelReservationSearchService(prisma as never, cipher), saved, seen };
+}
+
+test('retryOpenTickets: finds a reservation that EMMA brought later, without touching the time of the analysis', async () => {
+  const bern = 'PZ | Billing Bern';
+  const { service, saved, seen } = searchService(
+    [
+      { id: 'waiting', team: bern, details: analysisDetails({ hoursAgo: 20, statuses: ['not_found'] }) },
+      { id: 'found', team: bern, details: analysisDetails({ hoursAgo: 20, statuses: ['found'] }) },
+      { id: 'just-searched', team: bern, details: analysisDetails({ hoursAgo: 1, statuses: ['not_found'] }) },
+      { id: 'hamburg', team: 'PZ | Billing Hamburg-City', details: analysisDetails({ hoursAgo: 20, statuses: ['not_found'] }) },
+    ],
+    [row('0100000001', '2027-01-03', '2027-01-04', { mainGuestName: 'BEISPIEL, MIA' })],
+  );
+  assert.equal(await service.retryOpenTickets(NOW), 1);
+  assert.deepEqual(saved.map((x) => x.id), ['waiting']);
+  assert.equal(saved[0].data.details.reservationSearch.results[0].status, 'found');
+  assert.deepEqual(saved[0].data.details.topics, ['invoice'], 'the rest of the analysis stays');
+  // The sync compares this time with the last loaded mails: a search must not hide mails that still need an analysis.
+  assert.equal(saved[0].data.updatedAt, ANALYSED_AT);
+  assert.deepEqual(saved[0].where, { ticketId: 'waiting', messagesHash: 'hash-waiting', updatedAt: ANALYSED_AT });
+  assert.deepEqual((seen.where?.analysis as { is: unknown }).is, { category: { not: 'SPAM' } });
+});
+
+test('retryOpenTickets: a few per run, longest waiting first, and it never throws', async () => {
+  const many = Array.from({ length: RETRIES_PER_RUN + 3 }, (_, i) => ({
+    id: `t${i}`,
+    team: 'PZ | Billing Bern',
+    details: analysisDetails({ hoursAgo: 10 + i, statuses: ['not_found'] }),
+  }));
+  const { service, saved } = searchService(many, []);
+  assert.equal(await service.retryOpenTickets(NOW), RETRIES_PER_RUN);
+  assert.deepEqual(saved.map((x) => x.id), ['t7', 't6', 't5', 't4', 't3']);
+
+  const broken = new PuzzelReservationSearchService({ puzzelTicket: { findMany: async () => Promise.reject(new Error('offline')) } } as never, cipher);
+  assert.equal(await broken.retryOpenTickets(NOW), 0);
 });

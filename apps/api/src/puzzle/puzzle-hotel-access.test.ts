@@ -22,6 +22,35 @@ const TICKETS = [
   { id: 'w1', teamId: 'wro', status: 'OPEN' },
   { id: 'x1', teamId: null, status: 'OPEN' },
 ];
+/** A stored analysis with a found reservation, as after a search. Names and numbers are made up. */
+const ANALYSES: Record<string, unknown> = {
+  b1: {
+    category: 'SONSTIGES',
+    summary: 'Beschwerde über das Zimmer.',
+    updatedAt: new Date('2026-12-20T10:00:00Z'),
+    details: {
+      schemaVersion: 3,
+      topics: ['complaint', 'refund'],
+      requests: [{ action: 'complaint', label: 'Beschwerde', reservation: { guestName: 'Mia Beispiel', arrivalDate: '2026-11-10' }, changes: [], sendTo: null }],
+      reservationSearch: {
+        searchedAt: '2026-12-20T10:00:01.000Z',
+        source: 'emma_stored',
+        mailDay: '2026-12-15',
+        results: [
+          {
+            requestIndex: 0,
+            status: 'found',
+            via: 'guestArrival',
+            match: { reservationId: '0100000001', label: 'BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410' },
+            candidates: [],
+            note: null,
+            steps: [],
+          },
+        ],
+      },
+    },
+  },
+};
 const teamOf = (id: string | null) => TEAMS.find((t) => t.id === id) ?? null;
 
 type Where = { teamId?: { in: string[] }; status?: { in: string[] }; syncEnabled?: boolean; id?: string };
@@ -46,7 +75,7 @@ function fakePrisma() {
       },
       findMany: async ({ where }: { where: Where }) => {
         calls.findMany = where;
-        return TICKETS.filter((t) => matches(t, where)).map((t) => ({ ...t, analysis: null }));
+        return TICKETS.filter((t) => matches(t, where)).map((t) => ({ ...t, analysis: ANALYSES[t.id] ?? null }));
       },
       findUnique: async ({ where }: { where: { id: string } }) => {
         const t = TICKETS.find((x) => x.id === where.id);
@@ -71,7 +100,7 @@ function service(prisma = fakePrisma()) {
   const ai = { isConfigured: async () => true };
   const drafts = { statesFor: async () => new Map() };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any);
+  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any, {} as any);
 }
 
 const reception = { role: UserRole.RECEPTION, effectivePermissions: [PermissionCode.PUZZEL_ACCESS] };
@@ -105,6 +134,16 @@ test('listTickets: without a team the home hotel, with a team that hotel', async
   assert.deepEqual((await s.listTickets({ bucket: 'all' }, switcher)).map((t) => t.id), ['b1', 'b2']);
   assert.deepEqual((await s.listTickets({ bucket: 'active', teamId: 'ham' }, switcher)).map((t) => t.id), ['h1', 'h2']);
   assert.deepEqual((await s.listTickets({ bucket: 'active' }, admin)).map((t) => t.id), ['b1']);
+});
+
+test('listTickets: the list carries the topics, never the guest details or the reservation found', async () => {
+  // Also for people who may see reservations: the list does not show them, so it does not send them.
+  const withReservations = { ...reception, effectivePermissions: [...reception.effectivePermissions, PermissionCode.RESERVATIONS_READ] };
+  for (const user of [reception, withReservations, admin]) {
+    const rows = await service().listTickets({ bucket: 'active' }, user);
+    assert.deepEqual(rows.map((r) => [r.id, r.analysis?.summary, r.analysis?.details]), [['b1', 'Beschwerde über das Zimmer.', { topics: ['complaint', 'refund'] }]]);
+    assert.doesNotMatch(JSON.stringify(rows), /0100000001|BEISPIEL|Mia Beispiel/);
+  }
 });
 
 test('listTickets: another hotel or a switched-off team is refused', async () => {

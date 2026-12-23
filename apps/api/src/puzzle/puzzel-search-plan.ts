@@ -15,12 +15,13 @@ import {
   DATE_TOLERANCE_DAYS,
   addDays,
   daysBetween,
+  hasCompany,
   isPlaceholderName,
   nameWords,
-  sameCompany,
   sameGuest,
   sameReference,
   sameRoom,
+  similarGuest,
   stayFits,
   stayWindow,
   type ReservationCandidate,
@@ -89,7 +90,9 @@ export const STEP_KIND_LABEL: Record<SearchStepKind, string> = {
   guestAfterMail: 'Name in Reservierungen nach der E-Mail',
   otherGuestMailWindow: 'Mitreisende rund um das E-Mail-Datum',
   companyMailWindow: 'Firma rund um das E-Mail-Datum',
+  similarStay: 'Ähnlicher Name und Daten',
   guestEarlier: 'Name 3 bis 12 Monate vor der E-Mail',
+  similarPeriod: 'Ähnlicher Name im Zeitraum',
 };
 
 // ---------------------------------------------------------------------------
@@ -236,8 +239,17 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
       add('companyMailWindow', 'weak', byStay(mail), { companyName: r.companyName }, `Firma «${r.companyName}» in Aufenthalten vom ${range(mail)} suchen`);
     }
   }
+  // 5. The name spelled differently, with the dates. After the exact name at other times, so a person sees both.
+  if (stay && guest) {
+    add('similarStay', 'weak', byStay(stay), { names: [guest], similar: true, ...dates }, `Ähnlich geschriebenen Namen wie «${guest}» mit ${datesText} suchen (±1 Tag)`);
+  }
   if (earlier && guest) {
     add('guestEarlier', 'weak', byStay(earlier, guest), { names: [guest] }, `Name «${guest}» in Aufenthalten vom ${range(earlier)} suchen (3 bis 12 Monate vor der E-Mail)`);
+  }
+  // 6. Last resort without dates: the name spelled differently. A last name alone would fit too many.
+  const around = period ?? mail;
+  if (!stay && around && guest && isFullName(guest)) {
+    add('similarPeriod', 'weak', byStay(around), { names: [guest], similar: true }, `Ähnlich geschriebenen Namen wie «${guest}» in Aufenthalten vom ${range(around)} suchen`);
   }
 
   return { steps, keys: r };
@@ -250,17 +262,20 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
 /** The reservation matches what the step looks for. */
 export function stepMatches(m: SearchMatch, c: ReservationCandidate): boolean {
   if (!stayFits(m, c)) return false;
-  if (m.names.length && !m.names.some((n) => sameGuest(n, c.guestNames))) return false;
+  const withDates = !!(m.arrivalDate || m.departureDate);
+  const fits = (n: string) => (m.similar ? similarGuest(n, c.guestNames, withDates) : sameGuest(n, c.guestNames));
+  if (m.names.length && !m.names.some(fits)) return false;
   if (m.roomNumber && !sameRoom(m.roomNumber, c.roomNumber)) return false;
-  if (m.companyName && !(c.companyName && sameCompany(m.companyName, c.companyName))) return false;
+  if (m.companyName && !hasCompany(m.companyName, c.companyNames)) return false;
   if (m.reference && !sameReference(m.reference, c.references)) return false;
   return true;
 }
 
 /** The names or the dates from the mail speak against this reservation. Only what both sides know is compared. */
-function contradicts(c: ReservationCandidate, r: ReservationKeys, mailNames: string[]): boolean {
+function contradicts(c: ReservationCandidate, r: ReservationKeys, mailNames: string[], similar = false): boolean {
   const names = c.guestNames.filter((n) => !isPlaceholderName(n));
-  if (mailNames.length && names.length && !mailNames.some((n) => sameGuest(n, names))) return true;
+  const fits = (n: string) => (similar ? similarGuest(n, names) : sameGuest(n, names));
+  if (mailNames.length && names.length && !mailNames.some(fits)) return true;
   return !stayFits(r, c);
 }
 
@@ -273,7 +288,7 @@ function narrow(list: ReservationCandidate[], r: ReservationKeys): ReservationCa
   };
   if (r.bookingReference) keep((c) => sameReference(r.bookingReference!, c.references));
   if (r.roomNumber) keep((c) => sameRoom(r.roomNumber, c.roomNumber));
-  if (r.companyName) keep((c) => !!c.companyName && sameCompany(r.companyName!, c.companyName));
+  if (r.companyName) keep((c) => hasCompany(r.companyName!, c.companyNames));
   if (r.arrivalDate) keep((c) => c.arrivalDate === r.arrivalDate);
   if (r.departureDate) keep((c) => c.departureDate === r.departureDate);
   if (r.nights) keep((c) => !!c.arrivalDate && !!c.departureDate && daysBetween(c.arrivalDate, c.departureDate) === Number(r.nights));
@@ -339,8 +354,12 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
       continue;
     }
 
-    const fitting = hits.filter((c) => !contradicts(c, r, mailNames));
-    for (const c of hits) if (!fitting.includes(c)) doubtful.set(c.reservationId, c);
+    const fitting = hits.filter((c) => !contradicts(c, r, mailNames, step.match.similar));
+    // Many stays of the company under other names say nothing about this guest.
+    const others = hits.filter((c) => !fitting.includes(c));
+    if (step.match.names.length || step.strength !== 'weak' || others.length <= MAX_CHOICES) {
+      for (const c of others) doubtful.set(c.reservationId, c);
+    }
     if (!fitting.length) {
       step.outcome = 'conflict';
       notes.push(`${what} gehört zu einer Reservierung mit anderem Namen oder anderen Daten`);

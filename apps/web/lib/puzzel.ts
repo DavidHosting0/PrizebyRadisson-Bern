@@ -170,7 +170,9 @@ export type SearchStepKind =
   | 'guestAfterMail'
   | 'otherGuestMailWindow'
   | 'companyMailWindow'
-  | 'guestEarlier';
+  | 'similarStay'
+  | 'guestEarlier'
+  | 'similarPeriod';
 
 export type SearchStepOutcome = 'found' | 'several' | 'conflict' | 'none' | 'unsupported' | 'error' | 'skipped';
 
@@ -182,6 +184,8 @@ export type SearchStepRun = {
     | { by: 'stay'; from: string; to: string; lastName: string | null; roomNumber: string | null };
   match: {
     names: string[];
+    /** The names may be spelled differently ("Meyer" and "MEIER"). */
+    similar?: boolean;
     companyName: string | null;
     roomNumber: string | null;
     reference: string | null;
@@ -292,7 +296,8 @@ export type PuzzelTicketRow = {
   analysis: {
     category: PuzzelCategory;
     summary: string;
-    details: PuzzelAnalysisDetails | null;
+    /** Only the topics; the rest comes with the ticket itself. */
+    details: Pick<PuzzelAnalysisDetails, 'topics'> | null;
     updatedAt: string;
   } | null;
   _count: { messages: number };

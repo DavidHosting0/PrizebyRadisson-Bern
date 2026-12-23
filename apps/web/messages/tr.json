@@ -2010,9 +2010,12 @@
         "guestAfterMail": "e-postadan sonra ad",
         "otherGuestMailWindow": "e-posta tarihi civarında diğer misafirler",
         "companyMailWindow": "e-posta tarihi civarında şirket",
-        "guestEarlier": "e-postadan 3–12 ay önce ad"
+        "guestEarlier": "e-postadan 3–12 ay önce ad",
+        "similarStay": "benzer ad ve tarihler",
+        "similarPeriod": "dönemde benzer ad"
       },
       "steps": "{count, plural, other {Arama yolu (# adım)}}",
+      "similarName": "Ad yalnızca benzer yazılıyor, lütfen karşılaştırın.",
       "onlySuggestion": "yalnızca öneri",
       "arrivalOn": "giriş {date}",
       "departureOn": "çıkış {date}",
@@ -2031,7 +2034,9 @@
         "guestAfterMail": "{name}, e-postadan sonra ({from} – {to})",
         "otherGuestMailWindow": "Diğer misafir {name}, e-posta tarihi civarında ({from} – {to})",
         "companyMailWindow": "Şirket {company}, e-posta tarihi civarında ({from} – {to})",
-        "guestEarlier": "{name}, e-postadan 3–12 ay önce ({from} – {to})"
+        "guestEarlier": "{name}, e-postadan 3–12 ay önce ({from} – {to})",
+        "similarStay": "{name} adına benzer, {dates} (±1 gün)",
+        "similarPeriod": "{from} – {to} döneminde {name} adına benzer"
       },
       "outcome": {
         "found": "bulundu",

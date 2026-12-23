@@ -298,9 +298,11 @@ export function ReservationCard({
 
 function SearchResultView({ result, hidden }: { result: ReservationSearchResult; hidden: boolean }) {
   const t = useTranslations('puzzle');
+  const similarOnly = result.status === 'choose' && result.steps.some((s) => s.match.similar && (s.outcome === 'found' || s.outcome === 'several'));
   return (
     <>
       <span className="block">{searchVerdict(result, hidden, t)}</span>
+      {similarOnly && <span className="block text-xs text-[#F3D19B]">{t('search.similarName')}</span>}
       {result.status === 'found' && result.via && <span className="block text-xs text-sidebar-muted">{t('search.via', { via: t(`search.kind.${result.via}`) })}</span>}
       {result.status === 'found' && result.match && (
         <span className="mt-0.5 block text-xs text-sidebar-muted">

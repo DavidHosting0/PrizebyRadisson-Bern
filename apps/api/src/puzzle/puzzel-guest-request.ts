@@ -149,7 +149,9 @@ export const SEARCH_STEP_KINDS = [
   'guestAfterMail',
   'otherGuestMailWindow',
   'companyMailWindow',
+  'similarStay',
   'guestEarlier',
+  'similarPeriod',
 ] as const;
 export type SearchStepKind = (typeof SEARCH_STEP_KINDS)[number];
 
@@ -168,6 +170,8 @@ export type SearchQuery =
 export type SearchMatch = {
   /** One of these names is on the reservation (compared loosely). */
   names: string[];
+  /** The names may also be spelled differently ("Meyer" and "MEIER"); only in weak steps. */
+  similar?: boolean;
   companyName: string | null;
   roomNumber: string | null;
   /** A booking number of a platform or company on the reservation. */
@@ -322,6 +326,7 @@ function coerceStep(raw: unknown): SearchStepRun | null {
     query,
     match: {
       names: stringList(m.names, 4, 200),
+      ...(m.similar === true ? { similar: true } : {}),
       companyName: strOrNull(m.companyName, 200),
       roomNumber: strOrNull(m.roomNumber, 20),
       reference: strOrNull(m.reference, 80),

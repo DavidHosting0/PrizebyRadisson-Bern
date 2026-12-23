@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   RESERVATION_FIELDS,
   normalizeAnalysisDetails,
+  type AnalysisDetails,
   type GuestRequest,
   type SearchHit,
   type StoredReservationSearch,
@@ -14,7 +15,7 @@ import {
 import { isHomeTeam } from './puzzel-hotels';
 import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
 import { findReservation } from './puzzel-search-plan';
-import { readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservations';
 
 /**
@@ -23,12 +24,19 @@ import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservat
  * and store the outcome with the analysis (details.reservationSearch). Only
  * reads reservations; never writes to EMMA or Puzzel. Only for the home
  * hotel (Bern): the stored reservations are Bern's.
+ *
+ * Open tickets with a reservation that was not found are searched again by
+ * the sync, a few per run (retryOpenTickets). That costs no AI call.
  */
 
 const HOTEL_TIME_ZONE = 'Europe/Zurich';
 const dayInHotel = dateTimeFormat('en-CA', { timeZone: HOTEL_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 /** Candidates kept per reservation for a person to choose from. */
 const MAX_CANDIDATES = 8;
+/** Open tickets without a hit are searched again after this time: the EMMA sync adds reservations all day. */
+export const RETRY_AFTER_MS = 6 * 3600_000;
+/** Tickets searched again per sync run. */
+export const RETRIES_PER_RUN = 5;
 
 export class ReservationSearchUnavailableError extends Error {}
 
@@ -65,6 +73,15 @@ export async function searchRequests(source: ReservationSource, requests: GuestR
   return out;
 }
 
+/** A ticket's search should run (again): there is none yet, or it did not find every reservation and is old enough. */
+export function searchDue(details: Pick<AnalysisDetails, 'requests' | 'reservationSearch'>, now: Date): boolean {
+  if (!details.requests.length) return false;
+  const last = details.reservationSearch;
+  if (!last) return true;
+  const age = now.getTime() - Date.parse(last.searchedAt);
+  return last.results.some((r) => r.status === 'not_found') && !(age < RETRY_AFTER_MS);
+}
+
 @Injectable()
 export class PuzzelReservationSearchService {
   private readonly log = new Logger(PuzzelReservationSearchService.name);
@@ -88,7 +105,7 @@ export class PuzzelReservationSearchService {
         reference: true,
         openedAt: true,
         team: { select: { name: true } },
-        analysis: { select: { messagesHash: true, category: true, details: true } },
+        analysis: { select: { messagesHash: true, category: true, details: true, updatedAt: true } },
         messages: { select: { direction: true, sentAt: true } },
       },
     });
@@ -109,18 +126,51 @@ export class PuzzelReservationSearchService {
       results: await searchRequests(source, details.requests, mailDay),
     };
 
-    // Store it only with the analysis it was made for (a newer one brings its own search).
+    // Store it only with the analysis it was made for (a newer one brings its own search). The time of the
+    // analysis stays: the sync compares it with the last loaded mails to see whether a new analysis is due.
     const raw = ticket.analysis.details;
     const base = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Prisma.JsonObject) : {};
     const saved = await this.prisma.puzzelTicketAnalysis.updateMany({
-      where: { ticketId, messagesHash: ticket.analysis.messagesHash },
-      data: { details: { ...base, reservationSearch: search as unknown as Prisma.InputJsonValue } },
+      where: { ticketId, messagesHash: ticket.analysis.messagesHash, updatedAt: ticket.analysis.updatedAt },
+      data: {
+        details: { ...base, reservationSearch: search as unknown as Prisma.InputJsonValue },
+        updatedAt: ticket.analysis.updatedAt,
+      },
     });
     const found = search.results.filter((r) => r.status === 'found').length;
     this.log.log(
       `[Puzzel] Ticket ${ticket.reference}: Reservierungen gesucht, ${found}/${search.results.length} gefunden (${Date.now() - started} ms)${saved.count ? '' : ', nicht gespeichert (Analyse inzwischen neu)'}`,
     );
     return search;
+  }
+
+  /**
+   * For the sync: search open tickets again whose reservations were not all
+   * found, longest waiting first. Never throws. Returns how many were searched.
+   */
+  async retryOpenTickets(now = new Date()): Promise<number> {
+    try {
+      const tickets = await this.prisma.puzzelTicket.findMany({
+        where: {
+          status: { in: ACTIVE_TICKET_STATUSES },
+          team: { syncEnabled: true },
+          analysis: { is: { category: { not: PuzzelTicketCategory.SPAM } } },
+        },
+        select: { id: true, team: { select: { name: true } }, analysis: { select: { details: true } } },
+      });
+      const due = tickets
+        .filter((t) => isHomeTeam(t.team?.name, this.config.defaultTeamName))
+        .map((t) => ({ id: t.id, details: normalizeAnalysisDetails(t.analysis?.details) }))
+        .filter((t) => searchDue(t.details, now))
+        .map((t) => ({ id: t.id, searchedAt: t.details.reservationSearch?.searchedAt ?? '' }))
+        .sort((a, b) => a.searchedAt.localeCompare(b.searchedAt))
+        .slice(0, RETRIES_PER_RUN);
+      for (const t of due) await this.searchAfterAnalysis(t.id);
+      return due.length;
+    } catch (e) {
+      this.log.warn(`[Puzzel] Reservierungen nicht erneut gesucht: ${safeErrorText(e)}`);
+      return 0;
+    }
   }
 
   /** Like searchTicket, for after an analysis: never throws, skips other hotels quietly. */

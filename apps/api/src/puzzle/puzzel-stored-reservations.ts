@@ -80,7 +80,8 @@ export function candidateFromSnapshot(row: SnapshotRow, s: ReservationSensitiveP
     arrivalDate,
     departureDate,
     roomNumber: room,
-    companyName: s?.companyName?.trim() || s?.groupName?.trim() || null,
+    // The lists the sync reads have no company column, so the client is mostly the only place with the company.
+    companyNames: [s?.mainClientName, s?.companyName, s?.groupName].map((n) => n?.trim()).filter((n): n is string => !!n),
     references: [s?.bookingFileId, s?.groupId].filter((x): x is string => !!x?.trim()).map((x) => x.trim()),
   };
 }

@@ -151,6 +151,7 @@ export class PuzzelSyncService implements OnModuleInit {
 
       messagesLoaded = await this.loadChangedMessages(warnings);
       await this.analyzeChangedTickets(warnings);
+      await this.reservations.retryOpenTickets();
       await this.drafts.supersedeInactive();
 
       await this.prisma.puzzelSyncRun.update({

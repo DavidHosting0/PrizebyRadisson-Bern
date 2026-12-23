@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { hideReservationDetails, normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
+import { coerceTopics, hideReservationDetails, normalizeAnalysisDetails, record, reservationLookup } from './puzzel-guest-request';
 import {
   hotelLabel,
   isHomeTeam,
@@ -183,7 +183,9 @@ export class PuzzleService {
     const drafts = await this.drafts.statesFor(rows.map((r) => r.id));
     return rows.map((r) => ({
       ...r,
-      analysis: r.analysis ? { ...r.analysis, details: normalizeAnalysisDetails(r.analysis.details) } : null,
+      // Only what the list shows. What the guest wrote and which reservation was found needs more rights
+      // than the list does; both come with the ticket itself (getTicket).
+      analysis: r.analysis ? { ...r.analysis, details: { topics: coerceTopics(record(r.analysis.details).topics) } } : null,
       draftState: drafts.get(r.id) ?? null,
     }));
   }

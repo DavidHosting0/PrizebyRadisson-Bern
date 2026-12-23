@@ -23,6 +23,7 @@ Code:
 | Source over the stored EMMA reservations | `apps/api/src/puzzle/puzzel-stored-reservations.ts` |
 | Running it after each analysis; storing the result | `apps/api/src/puzzle/puzzel-reservation-search.service.ts` |
 | Ticket page | `apps/web/components/puzzle/TicketSidebar.tsx` (`ReservationCard`) |
+| Made-up test mails that measure all of this (section 7) | `apps/api/test/puzzel-eval/` |
 
 ## 1. What the AI writes down per reservation
 
@@ -81,7 +82,9 @@ steps are left out):
 | 10 | `guestAfterMail` | instead of 10 for `cancellation` and `booking_change`: the name in reservations from the day before the mail to **365 days after** it | strong with first and last name, else weak |
 | 11 | `otherGuestMailWindow` | another guest's name in the same window | weak |
 | 12 | `companyMailWindow` | the company in the same window | weak |
-| 13 | `guestEarlier` | the name **3 to 12 months** before the mail (not for cancellations and changes) | weak |
+| 13 | `similarStay` | a name **spelled similarly**, with the dates | weak |
+| 14 | `guestEarlier` | the name **3 to 12 months** before the mail (not for cancellations and changes) | weak |
+| 15 | `similarPeriod` | only without any date, and only for first and last name: a name spelled similarly in the approximate period, else in the window of step 10 | weak |
 
 If the nights and one date are known, the other date is filled in from them.
 
@@ -100,6 +103,7 @@ Each step is plain data:
   },
   "match": {                       // what a listed reservation must match for this step
     "names": ["Mia Beispiel"],     // one of them on the reservation (compared loosely, see 3.)
+                                   // "similar": true (steps 13 and 15): also when spelled differently
     "companyName": null,
     "roomNumber": null,
     "reference": null,             // a booking number on the reservation
@@ -120,16 +124,19 @@ Each step is plain data:
    - A `stay` step lists the stays that touch `from`..`to` and keeps those that match `match`.
    - A window that was already read can answer a narrower one; it is not read twice.
 2. Compare loosely, exactly as `puzzel-reservation-match.ts` does:
-   - **Names**: lower case, no accents, `ü`/`ue`/`u` the same, titles ignored (`Herr`, `Mrs`, `Dr` …).
+   - **Names**: lower case, no accents, `ü`/`ue`/`u` the same, titles ignored (`Herr`, `Mrs`, `Dr` …). Letters without a plain form are written as EMMA does: `ł` is `l`, `ø` is `oe` or `o`, `ı` is `i`, `đ` is `d`.
+   - **One word or several** is the same: `O'Brien` and `OBRIEN`, `van den Berg` and `VANDENBERG`.
    - **Word order** does not matter. An initial matches a word with that first letter. Every word of the shorter name must be in the longer one.
+   - **Similar names** (`similar: true`, `similarGuest`): the same sound (`Meyer`/`Maier`, `Schmidt`/`Schmitt`, `Stefan`/`Stephan`) or a typing mistake of one letter, two in words of eight letters or more. Another second first name is fine when first name and last name fit. Without dates, only the last name may have a typing mistake, because `Daniel` and `Daniela` are two people. Such a reservation is **only ever offered** to a person, never taken.
    - **Placeholders** such as `WEB GUEST` never match.
    - **Dates**: each date may be one day off. A single date may also lie inside the stay.
    - **Rooms**: `Zimmer 0512` is `512`.
-   - **Companies**: the legal form (`AG`, `GmbH` …) does not count.
+   - **Companies**: the legal form (`AG`, `GmbH` …) does not count. Compared with every company on the reservation: client, company and group.
    - **Booking numbers**: compared without spaces, dashes and leading zeros.
 3. A result **conflicts** when the names or dates from the mail speak against it. All names from the mail are compared (guest and other guests); only what both sides know is compared.
    - A conflicting result is never taken on its own.
    - It is kept as a candidate, and the search goes on.
+   - Exception: when a weak company step brings more than 5 stays under other names, none of them is kept. They are colleagues, not this guest.
 4. Several results: keep those that also match, in this order, as long as at least one is left: the booking number, the room, the company, the exact arrival, the exact departure, the number of nights.
 5. The **first step with fitting results decides**:
    - **Found**: exactly one result, the step is `exact` or `strong`, and no conflicting result was seen before.
@@ -167,8 +174,10 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 ```
 
 - It runs **after every analysis**, for tickets of the own hotel (the home team, Bern) only. Advertising (`SPAM`) is never searched. It is stored only if the analysis was not replaced in the meantime.
+- The sync runs it **again for open tickets** with a reservation that was not found, because the EMMA sync adds reservations all day: every 6 hours per ticket, at most 5 tickets per run, longest waiting first (`retryOpenTickets`). This costs no AI call.
+- A search never changes `PuzzelTicketAnalysis.updatedAt`. The sync compares that time with the last loaded mails to see whether a new analysis is due.
 - `POST /puzzle/tickets/:id/reservation-search` runs it again (permission `PUZZEL_TICKETS_READ`; refused for other hotels). The ticket page calls it once by itself for analyses made before the search existed.
-- **Which** reservation was found (number, label, candidates) is shown only to people with `RESERVATIONS_READ`. Others see the status and the steps.
+- **Which** reservation was found (number, label, candidates) is shown only to people with `RESERVATIONS_READ`. Others see the status and the steps. The ticket list (`GET /puzzle/tickets`) only gets the topics, for everyone: no guest details and no search result.
 - The prepared reply's invoice step uses the same plan with the same `mailDay`.
 - It never writes to EMMA or Puzzel. The reply is still sent only by a person.
 
@@ -182,7 +191,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
   - The encrypted part is decrypted in code.
   - It stops at 40,000 rows per window.
 - Each window is read once per ticket.
-- Names on a reservation: main guest and booker (`mainGuestName`, `mainClientName`). Company: `companyName`, otherwise `groupName`. Booking numbers: `bookingFileId`, `groupId`.
+- Names on a reservation: main guest and booker (`mainGuestName`, `mainClientName`). Companies: `mainClientName`, `companyName` and `groupName`. The client counts because the EMMA lists the sync reads have no company column, so `companyName` is practically always empty there. Booking numbers: `bookingFileId`, `groupId`.
 - Lost or declined web bookings (`Status 04`, "WEB GUEST") are left out.
 
 Limits:
@@ -231,3 +240,20 @@ changes.
 If the name or the dates on what was found differ from the mail, check before using it.
 
 The ticket page shows this list per reservation, with what each step found ("Suchweg").
+
+## 7. Test mails
+
+`apps/api/test/puzzel-eval/` holds about 45 **made-up** mails (`mails.ts`) and a made-up hotel with about 1,550 stays (`hotel.ts`). Each mail says what a careful person would read in it, and which reservation it means. Use them to see whether a change helps or hurts.
+
+Every result is one of: `reached` (exactly the goal), `by_hand` (a person still has to pick), `missed`, or `wrong` (another reservation was taken). **`wrong` must never happen.**
+
+- **The search alone** (free, offline, also a test). From `apps/api`:
+
+  ```bash
+  node --require ts-node/register/transpile-only --test src/puzzle/*.test.ts test/puzzel-eval/*.test.ts
+  ```
+
+  It fails when a mail no longer reaches its goal. Mails marked `later` cannot be solved yet; the mark says which step of the plan should bring them.
+- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it. The key goes into `PUZZEL_EVAL_API_KEY` for that one command, never into a file.
+
+When a real mail was not understood, add a **made-up** one with the same difficulty. Never copy a guest's mail, name or number: the repository is public.

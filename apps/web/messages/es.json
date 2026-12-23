@@ -2010,9 +2010,12 @@
         "guestAfterMail": "nombre después del correo",
         "otherGuestMailWindow": "otros huéspedes en torno al correo",
         "companyMailWindow": "empresa en torno al correo",
-        "guestEarlier": "nombre de 3 a 12 meses antes del correo"
+        "guestEarlier": "nombre de 3 a 12 meses antes del correo",
+        "similarStay": "nombre parecido y fechas",
+        "similarPeriod": "nombre parecido en el periodo"
       },
       "steps": "{count, plural, one {Búsqueda (# paso)} other {Búsqueda (# pasos)}}",
+      "similarName": "El nombre solo se escribe de forma parecida, compárelo.",
       "onlySuggestion": "solo sugerencia",
       "arrivalOn": "llegada {date}",
       "departureOn": "salida {date}",
@@ -2031,7 +2034,9 @@
         "guestAfterMail": "{name} después del correo ({from} – {to})",
         "otherGuestMailWindow": "Otro huésped {name} en torno al correo ({from} – {to})",
         "companyMailWindow": "Empresa {company} en torno al correo ({from} – {to})",
-        "guestEarlier": "{name} de 3 a 12 meses antes del correo ({from} – {to})"
+        "guestEarlier": "{name} de 3 a 12 meses antes del correo ({from} – {to})",
+        "similarStay": "Parecido a {name}, {dates} (±1 día)",
+        "similarPeriod": "Parecido a {name} en el periodo {from} – {to}"
       },
       "outcome": {
         "found": "encontrada",

@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
+import { emptyReservation } from '../../src/puzzle/puzzel-guest-request';
+import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary } from './evaluate';
+import { TEST_MAILS, type TestMail } from './mails';
+
+/**
+ * The made-up test mails against the search, without the AI: free and offline.
+ * Run: node --require ts-node/register/transpile-only --test test/puzzel-eval/*.test.ts
+ * (from apps/api).
+ */
+
+test('test mails: made up, unique, enough', () => {
+  assert.ok(TEST_MAILS.length >= 40);
+  assert.equal(new Set(TEST_MAILS.map((m) => m.id)).size, TEST_MAILS.length);
+  for (const m of TEST_MAILS) {
+    const addresses = [m.from.address, ...m.mails.flatMap((x) => x.body.match(/\S+@\S+/g) ?? [])];
+    for (const a of addresses) assert.match(a, /@example\.com$/, `${m.id}: only example.com addresses, never a real guest`);
+  }
+});
+
+test('the search reaches the goal of every test mail, and never takes a wrong reservation', async () => {
+  const reports = await evaluateSearch(TEST_MAILS);
+  const summary = searchSummary(reports);
+  assert.equal(countVerdicts(reports).wrong, 0, summary);
+  assert.deepEqual(reports.filter((r) => r.verdict !== 'reached' && !r.expected.later).map((r) => r.mail), [], summary);
+  // Reached earlier than planned: take "later" out of the mail, so it stays reached.
+  assert.deepEqual(reports.filter((r) => r.verdict === 'reached' && r.expected.later).map((r) => r.mail), [], summary);
+});
+
+/** What the AI would answer if it read a mail like a careful person. */
+const perfectAnswer = (m: TestMail) =>
+  coerceAiOutput({
+    category: 'SONSTIGES',
+    topics: [m.topic],
+    requests: m.requests.map((r) => ({ action: r.action, label: '', reservation: { ...emptyReservation(), ...r.reservation }, changes: [], sendTo: '' })),
+    reply: { kind: 'answer_only', text: '' },
+  });
+
+test('the run with the AI: a perfect analysis brings the same result, mistakes are counted', async () => {
+  const mails = TEST_MAILS.filter((m) => ['name-and-dates', 'three-in-one-mail', 'parking-question'].includes(m.id));
+  const perfect = await evaluateWithAi(mails, async (_input, m) => perfectAnswer(m));
+  assert.deepEqual(perfect.flatMap((r) => r.differences), []);
+  assert.ok(perfect.every((r) => r.topicOk && r.requests.read === r.requests.expected && r.search.every((x) => x.verdict === 'reached')));
+
+  const poor = await evaluateWithAi(mails, async (input, m) => {
+    if (m.id === 'parking-question') throw new Error('offline');
+    // In another order, and one reservation left out: entries are still compared with the right reservation.
+    const all = perfectAnswer(m).details as { requests: unknown[] };
+    assert.match(input.messages[0].bodyText, /\w/);
+    return { details: { ...all, topics: ['tax'], requests: m.requests.length > 1 ? [all.requests[2], all.requests[0]] : all.requests } };
+  });
+  const three = poor.find((r) => r.mail === 'three-in-one-mail')!;
+  assert.deepEqual([three.topicOk, three.requests.read, three.requests.expected], [false, 2, 3]);
+  assert.deepEqual(three.search.map((x) => x.verdict).sort(), ['missed', 'reached', 'reached']);
+  assert.equal(poor.find((r) => r.mail === 'parking-question')!.error, 'offline');
+  assert.match(aiSummary(poor), /Analyse fehlgeschlagen: 1/);
+});

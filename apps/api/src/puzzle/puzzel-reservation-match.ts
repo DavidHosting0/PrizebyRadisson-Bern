@@ -30,7 +30,8 @@ export type ReservationCandidate = {
   /** YYYY-MM-DD */
   departureDate: string | null;
   roomNumber?: string | null;
-  companyName?: string | null;
+  /** Every company or group on the reservation: the client it is booked for, the company, the group. */
+  companyNames?: string[];
   /** Booking numbers of a platform, a company or a group on the reservation. */
   references?: string[];
 };
@@ -58,16 +59,21 @@ const TITLES = new Set([
   'mlle', 'monsieur', 'sig', 'signor', 'signora', 'sra', 'sr', 'dott', 'familie', 'family', 'fam',
 ]);
 
+/** Letters that are no plain letter with an accent, as hotel systems write them ("Søren" is SOREN or SOEREN, "Paweł" PAWEL). */
+const PLAIN_LETTERS: Record<string, string> = { ß: 'ss', ł: 'l', ø: 'oe', æ: 'ae', œ: 'oe', ı: 'i', đ: 'd', ð: 'd', þ: 'th', ħ: 'h' };
+
 /**
  * The words of a name in a comparable form: lower case, no accents, no
- * titles; "Müller", "Mueller" and "Muller" become the same word.
+ * titles; "Müller", "Mueller" and "Muller" become the same word, "O'Brien"
+ * is one word.
  */
 export function nameWords(name: string): string[] {
   return name
     .toLowerCase()
-    .replace(/ß/g, 'ss')
+    .replace(/[ßłøæœıđðþħ]/g, (c) => PLAIN_LETTERS[c])
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
+    .replace(/(?<=\p{L})['’‘`´](?=\p{L})/gu, '')
     .split(/[^\p{L}]+/u)
     .filter((w) => w && !TITLES.has(w))
     .map((w) => w.replace(/([aou])e/g, '$1'));
@@ -96,10 +102,110 @@ function sameWords(a: string[], b: string[]): boolean {
   return short.every((w) => (w.length > 1 ? long.includes(w) : long.some((l) => l.startsWith(w))));
 }
 
+/** Neighbouring words that the other name writes as one: "van den berg" becomes "vandenberg" when the other name has that word. */
+function joinLike(words: string[], other: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < words.length; ) {
+    const n = [3, 2].find((k) => i + k <= words.length && other.includes(words.slice(i, i + k).join('')));
+    out.push(n ? words.slice(i, i + n).join('') : words[i]);
+    i += n ?? 1;
+  }
+  return out;
+}
+
+/** Both names in words, with the same words joined. */
+function wordPair(a: string, b: string): [string[], string[]] {
+  const x = nameWords(a);
+  const y = nameWords(b);
+  return [joinLike(x, y), joinLike(y, x)];
+}
+
 /** The name from the mail is one of the names on the reservation. */
 export function sameGuest(given: string, names: string[]): boolean {
-  const g = nameWords(given);
-  return names.some((n) => !isPlaceholderName(n) && sameWords(g, nameWords(n)));
+  return names.some((n) => !isPlaceholderName(n) && sameWords(...wordPair(given, n)));
+}
+
+// ---------------------------------------------------------------------------
+// Similar names: for suggestions only, a person decides
+// ---------------------------------------------------------------------------
+
+/** Spellings that sound the same get the same letters: Meyer/Maier, Schmidt/Schmitt, Stephan/Stefan, Katharina/Catarina. */
+const soundKey = (word: string): string =>
+  word
+    .replace(/y/g, 'i')
+    .replace(/ai/g, 'ei')
+    .replace(/ph/g, 'f')
+    .replace(/th/g, 't')
+    .replace(/dt/g, 't')
+    .replace(/c(?!h)/g, 'k')
+    .replace(/(.)\1+/g, '$1');
+
+/** At most max letters added, left out, changed or swapped with their neighbour. */
+function withinEdits(a: string, b: string, max: number): boolean {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let before: number[] = [];
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      let d = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, before[j - 2] + 1);
+      next.push(d);
+    }
+    if (Math.min(...next) > max) return false;
+    before = row;
+    row = next;
+  }
+  return row[b.length] <= max;
+}
+
+/** The same word up to its sound; an initial fits a word with that letter. */
+const soundsLike = (a: string, b: string): boolean => (a.length === 1 || b.length === 1 ? a[0] === b[0] : soundKey(a) === soundKey(b));
+
+/** The same word up to its sound or a typing mistake: one letter, two in long words. */
+function similarWord(a: string, b: string): boolean {
+  if (soundsLike(a, b)) return true;
+  const close = (x: string, y: string) => {
+    const long = Math.max(x.length, y.length);
+    return Math.min(x.length, y.length) >= 3 && long >= 4 && withinEdits(x, y, long >= 8 ? 2 : 1);
+  };
+  // As written too: a mistake can change the sound ("SMTIH" and "SMITH").
+  return close(a, b) || close(soundKey(a), soundKey(b));
+}
+
+/** The words of the last name: before the comma, else the last word. */
+function lastNameWords(name: string): string[] {
+  const comma = name.indexOf(',');
+  return comma > 0 ? nameWords(name.slice(0, comma)) : nameWords(name).slice(-1);
+}
+
+/**
+ * The name from the mail is probably one of the names on the reservation,
+ * only spelled differently ("Meyer" and "MEIER", a typing mistake, another
+ * second first name). Good enough to offer to a person, never to take.
+ *
+ * Without dates to check it with (withDates false), only the last name may
+ * have a typing mistake: "Daniel" and "Daniela" are two people, and in a few
+ * months of stays there is nearly always one like that.
+ */
+export function similarGuest(given: string, names: string[], withDates = true): boolean {
+  return names.some((name) => {
+    if (isPlaceholderName(name) || isPlaceholderName(given)) return false;
+    const [g, n] = wordPair(given, name);
+    const last = lastNameWords(name);
+    const [short, long] = g.length <= n.length ? [g, n] : [n, g];
+    const free = [...long];
+    const hits = short.filter((w) => {
+      const i = free.findIndex((l) => soundsLike(w, l) || ((withDates || last.includes(w) || last.includes(l)) && similarWord(w, l)));
+      if (i >= 0) free.splice(i, 1);
+      return i >= 0;
+    });
+    if (!hits.some((w) => w.length > 1)) return false;
+    if (hits.length === short.length) return true;
+    // Not every word fits: a first name and the last name have to.
+    const lastNames = [...lastNameWords(given), ...last];
+    return hits.length >= 2 && hits.some((w) => lastNames.some((l) => similarWord(w, l)));
+  });
 }
 
 const LEGAL_FORMS = new Set(['ag', 'gmbh', 'sa', 'sarl', 'sagl', 'ltd', 'limited', 'inc', 'llc', 'co', 'kg', 'se', 'plc', 'bv', 'nv', 'spa', 'srl', 'the']);
@@ -111,6 +217,9 @@ export function sameCompany(a: string, b: string): boolean {
   const y = words(b);
   return x.length > 0 && y.length > 0 && sameWords(x, y);
 }
+
+/** The company from the mail is one of those on the reservation. */
+export const hasCompany = (given: string, companies: string[] | undefined): boolean => !!companies?.some((c) => sameCompany(given, c));
 
 /** A booking number in a comparable form: letters and digits only, upper case, no leading zeros. */
 export const referenceKey = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, '');
