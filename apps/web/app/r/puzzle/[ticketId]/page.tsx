@@ -13,7 +13,7 @@ import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { AttachmentPicker, ReplySendDialog, TicketActionPanel, assignedByName } from '@/components/puzzle/TicketActions';
 import { TicketThread } from '@/components/puzzle/TicketThread';
-import { ReservationCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
+import { RelatedCard, ReservationCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
 import { PreparedReply } from '@/components/puzzle/PreparedReply';
 import {
   PUZZEL_LIST_URL_KEY,
@@ -31,8 +31,12 @@ const CHROME_BTN =
   'inline-flex items-center gap-1.5 rounded-btn border border-sidebar-border bg-transparent px-3 py-1.5 text-sm text-white hover:bg-white/10';
 
 export default function PuzzelTicketPage() {
-  const params = useParams();
-  const ticketId = String(params.ticketId ?? '');
+  const ticketId = String(useParams().ticketId ?? '');
+  // From one ticket to a related one: start afresh, so no text or file of the first ends up in the second.
+  return <PuzzelTicketView key={ticketId} ticketId={ticketId} />;
+}
+
+function PuzzelTicketView({ ticketId }: { ticketId: string }) {
   const t = useTranslations('puzzle');
   const { locale } = useLocale();
   const loc = intlLocale(locale);
@@ -249,6 +253,7 @@ export default function PuzzelTicketPage() {
             loc={loc}
           />
           <ReservationCard ticket={ticket} found={draft?.reservations ?? null} analyzing={autoAnalyzeMut.isPending} loc={loc} />
+          <RelatedCard ticket={ticket} loc={loc} />
           <TicketInfoCard ticket={ticket} takenOverBy={takenOverBy} loc={loc} />
         </aside>
       </div>

@@ -19,6 +19,12 @@ export const PUZZEL_CATEGORIES: PuzzelCategory[] = [
 
 export type PuzzelBucket = 'active' | 'closed' | 'other';
 
+/** The view a ticket belongs to (API: ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES). */
+export function bucketOf(status: PuzzelTicketStatus): PuzzelBucket {
+  if (status === 'OPEN' || status === 'PENDING' || status === 'ON_HOLD') return 'active';
+  return status === 'RESOLVED' || status === 'CLOSED' ? 'closed' : 'other';
+}
+
 /** sessionStorage key: the ticket list URL with its filters, for the "back" link. */
 export const PUZZEL_LIST_URL_KEY = 'puzzel:listUrl';
 
@@ -286,6 +292,8 @@ export type PuzzelDraft = {
   updatedAt: string;
 };
 
+export type ListReservationStatus = 'found' | 'choose' | 'not_found';
+
 export type PuzzelTicketRow = {
   id: string;
   reference: string;
@@ -307,14 +315,32 @@ export type PuzzelTicketRow = {
   team: { id: string; name: string } | null;
   analysis: {
     category: PuzzelCategory;
-    summary: string;
-    /** Only the topics; the rest comes with the ticket itself. */
-    details: Pick<PuzzelAnalysisDetails, 'topics'> | null;
+    /** Null for people who may not open tickets. */
+    summary: string | null;
+    /** Only what the list shows; the rest comes with the ticket itself. */
+    details: Pick<PuzzelAnalysisDetails, 'topics' | 'urgency'> | null;
+    /** What is left to do about the reservations; null when none was searched (missing from an older API). */
+    reservationStatus?: ListReservationStatus | null;
     updatedAt: string;
   } | null;
   _count: { messages: number };
   /** State of the prepared reply, if there is one. */
   draftState?: DraftState | null;
+};
+
+/** Why another ticket belongs to this one, strongest first (API: puzzel-ticket-search.ts). */
+export type RelatedReason = 'reservation' | 'number' | 'sender' | 'guest';
+
+export type RelatedTicket = {
+  id: string;
+  reference: string;
+  subject: string;
+  status: PuzzelTicketStatus;
+  openedAt: string | null;
+  lastActivityAt: string | null;
+  /** Set only when it is another hotel's ticket. */
+  hotel: string | null;
+  reasons: RelatedReason[];
 };
 
 /** An email split into simple parts by the API (no HTML reaches the page). */

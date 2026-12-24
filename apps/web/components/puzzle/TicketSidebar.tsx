@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
@@ -9,6 +10,7 @@ import {
   STATUS_DOT,
   apiErrorText,
   extraTopics,
+  formatActivity,
   formatDateTimeCompact,
   parseLooseDate,
   relativeTime,
@@ -17,6 +19,7 @@ import {
   type PuzzelAnalysisDetails,
   type PuzzelDraft,
   type PuzzelTicketDetail,
+  type RelatedTicket,
   type ReservationSearchResult,
   type SearchStepRun,
 } from '@/lib/puzzel';
@@ -447,6 +450,48 @@ function reservationRows(r: GuestRequest, t: ReturnType<typeof useTranslations>,
   if (b.amount) rows.push({ label: t('detail.amount'), value: b.amount });
   if (b.companyName) rows.push({ label: t('detail.company'), value: b.companyName });
   return rows;
+}
+
+const RELATED_SHORT = 4;
+
+/** Other tickets of the same guest, sender or reservation; nothing when there are none. */
+export function RelatedCard({ ticket, loc }: { ticket: PuzzelTicketDetail; loc: string }) {
+  const t = useTranslations('puzzle');
+  const [all, setAll] = useState(false);
+  const relatedQuery = useQuery({
+    // A new analysis or new emails may point to other tickets.
+    queryKey: ['puzzle', 'related', ticket.id, ticket.messagesLoadedAt, ticket.analysis?.updatedAt, ticket.analysis?.details?.reservationSearch?.searchedAt],
+    queryFn: () => api<RelatedTicket[]>(`/puzzle/tickets/${encodeURIComponent(ticket.id)}/related`),
+    staleTime: 60_000,
+  });
+  const tickets = relatedQuery.data ?? [];
+  if (!tickets.length) return null;
+  const shown = all ? tickets : tickets.slice(0, RELATED_SHORT);
+  return (
+    <SideCard title={t('related.title')} aside={<span className="text-xs tabular-nums text-sidebar-muted">{tickets.length}</span>}>
+      <ul className="space-y-1">
+        {shown.map((r) => (
+          <li key={r.id}>
+            <Link href={`/r/puzzle/${r.id}`} className="-mx-2 block rounded-md px-2 py-1.5 hover:bg-white/5">
+              <span className="line-clamp-2 leading-snug text-slate-100">{r.subject}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-sidebar-muted">
+                <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT[r.status])} />
+                <span className="truncate">
+                  {[t(`status.${r.status}`), formatActivity(r.lastActivityAt, loc), `#${r.reference}`, r.hotel].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              <span className="mt-0.5 block text-xs text-slate-300">{r.reasons.map((reason) => t(`related.reason.${reason}`)).join(' · ')}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {tickets.length > RELATED_SHORT && (
+        <button type="button" className="mt-2 text-xs text-[#85B7EB] hover:underline" onClick={() => setAll((v) => !v)}>
+          {all ? t('detail.showLess') : t('related.showAll', { count: tickets.length })}
+        </button>
+      )}
+    </SideCard>
+  );
 }
 
 /** Status, deadlines and where the ticket sits in Puzzel. */

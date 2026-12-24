@@ -1903,7 +1903,8 @@
       "SPAM": "Spam"
     },
     "hotelTitle": "Otel",
-    "searchPlaceholder": "Numara, konu, gönderen veya metinle ara",
+    "searchPlaceholder": "Ad, numara, konu veya metin; çözülmüş biletlerde de",
+    "hitsTitle": "Sonuçlar",
     "notConnected": "Puzzel henüz bağlı değil. Bir yönetici giriş bilgilerini Admin → Puzzel altında girebilir.",
     "noTeam": "Hiçbir Puzzel ekibi açık değil. Bir yönetici bunu Admin → Puzzel altında değiştirebilir.",
     "lastSyncFailed": "Son senkronizasyon ({time}) başarısız oldu. Son başarılı durum gösteriliyor.",
@@ -1931,6 +1932,33 @@
       "UNKNOWN": "Belirsiz"
     },
     "limitNote": "En yeni {count} bilet gösteriliyor. Eskileri bulmak için aramayı kullanın.",
+    "limitNoteSearch": "En yeni {count} sonuç gösteriliyor. Aramayı daraltmak için bir kelime daha ekleyin.",
+    "filter": {
+      "button": "Filtreler",
+      "reset": "Filtreleri temizle",
+      "empty": "Bu filtrelere uyan bilet yok.",
+      "topic": "Konu türü",
+      "reservation": {
+        "found": "Bulundu",
+        "choose": "Seçilecek",
+        "not_found": "Bulunamadı"
+      },
+      "reservationLong": {
+        "found": "Rezervasyon bulundu",
+        "choose": "Rezervasyonu seçin",
+        "not_found": "Rezervasyon bulunamadı"
+      }
+    },
+    "related": {
+      "title": "Diğer biletler",
+      "showAll": "Tümünü göster ({count})",
+      "reason": {
+        "reservation": "Aynı rezervasyon",
+        "number": "Aynı numara",
+        "sender": "Aynı gönderen",
+        "guest": "Aynı misafir adı"
+      }
+    },
     "urgency": {
       "critical": "Kritik",
       "high": "Yüksek",

@@ -100,6 +100,7 @@ Reception (`/r/puzzle`) and Admin (`/a/puzzle`) views of Puzzel billing tickets,
 
 - **Actions:** staff can assign a ticket, change its status and send a reply with attachments (PDF, JPG, PNG) from the ticket view. Everything goes through the team's shared Puzzel account. PrizeBern records who asked and puts the sender's name into the signature. Actions are off until an admin turns on "Aktionen in Puzzel erlauben" and lists who may act; admins always may.
 - **Safety:** before writing, PrizeBern re-reads the ticket and stops on new emails, a changed status or different recipients. A reply with an unclear result is marked "Unklar" and never sent again automatically.
+- **Finding tickets:** the search looks at open and resolved tickets together and needs every word (names, numbers, senders, text). The list can be filtered by category, urgency, topic and by whether the reservation was found; a ticket shows other tickets of the same guest, sender or reservation.
 - **Endpoints and details:** [docs/PUZZEL-API.md](docs/PUZZEL-API.md) lists the HTTP requests, the action rules and the open questions.
 - **Live system:** Puzzel is production and shared by the billing team. Investigate read-only; see the rules in that document.
 - **Tests:** `cd apps/api && node --require ts-node/register/transpile-only --test src/puzzle/*.test.ts` (not part of `npm test`).

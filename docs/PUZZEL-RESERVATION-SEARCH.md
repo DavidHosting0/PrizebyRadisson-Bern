@@ -258,7 +258,23 @@ Every result is one of: `reached` (exactly the goal), `by_hand` (a person still 
   ```
 
   It fails when a mail no longer reaches its goal. Mails marked `later` cannot be solved yet; the mark says which step of the plan should bring them.
-- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it. With `--replies` it also writes and prints the replies, which doubles the number of calls. The key goes into `PUZZEL_EVAL_API_KEY` for that one command, never into a file.
+- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it, and how many tokens it used. With `--replies` it also writes and prints the replies, which doubles the number of calls. Without mail names it takes all 50.
+
+  It says how many calls it will make and then asks for the key of the module "Puzzel-Ticket-Analyse"; the key does not show while it is typed or pasted and is stored nowhere. Do not run it in a cloud session, because no key belongs there. On the server, a separate folder leaves the running app alone (no installation, no migration, no restart):
+
+  ```bash
+  cd /var/www/PrizeByRadissonBern && git fetch origin <branch> && git worktree add --detach /root/puzzel-ki-test FETCH_HEAD && ln -s /var/www/PrizeByRadissonBern/node_modules /root/puzzel-ki-test/node_modules
+  ```
+
+  ```bash
+  cd /root/puzzel-ki-test/apps/api && node --require ts-node/register/transpile-only test/puzzel-eval/run-with-ai.ts --replies name-and-dates three-in-one-mail wrong-number-right-name charged-twice parking-question
+  ```
+
+  Afterwards remove the folder; this removes only the link to `node_modules`, not the packages:
+
+  ```bash
+  cd /var/www/PrizeByRadissonBern && git worktree remove --force /root/puzzel-ki-test
+  ```
 
 When a real mail was not understood, add a **made-up** one with the same difficulty. Never copy a guest's mail, name or number: the repository is public.
 
@@ -301,3 +317,27 @@ For every reservation that was found, `checkSender` compares the person who gets
 - The ticket page shows the reason. Before a reply **with attachments** goes to a sender who does not fit, the send dialog asks for a tick that the address was checked.
 - Addresses and other guests are compared only when they are stored (`detailEnc`, filled when someone opened the reservation's details in PrizeBern). This reads the one reservation that was found, never many.
 - Searches from before this check have no result (`sender` is missing). "Erneut suchen" adds it.
+
+## 10. Finding tickets
+
+**Search** (`GET /puzzle/tickets?q=`, `PuzzelTicketFinderService.search`). The page searches open, resolved and unclear tickets of the chosen hotel together.
+
+- A ticket must have **every** word, each anywhere: number, subject, sender, assignee, the text and the senders of its emails, and what the analysis read in them (names, numbers, addresses).
+- Typing "Müller" also finds "Mueller" and "Muller", and "Mueller" also finds "Müller"; "Muller" finds only itself. Numbers of seven digits and more are found without their leading zeros and when the email writes them with spaces.
+- The number and the guest of the reservation that was **found** count only for people with `RESERVATIONS_READ`. Otherwise a search would tell them which reservation it is.
+- `%` and `_` stand for themselves. Prisma's `contains` treats them as placeholders, so the finder escapes them.
+- The emails of a resolved ticket are searched only if they are stored: it was open while PrizeBern synced it, or somebody opened it here. Otherwise the search knows its number, subject and sender.
+- No index supports this; it reads the texts. With 5,000 made-up tickets and 15,000 emails a search took 0.6 to 1.5 seconds.
+
+**Filters** (`apps/web/lib/puzzel-filters.ts`): category, urgency, reservation and topic work on the loaded rows. For the reservation the least finished one counts: `not_found` (also when the mail names nothing to search by), then `choose`, then `found`. The list gets this one word, never which reservation it is. The summary is sent only to people who may open tickets (`PUZZEL_TICKETS_READ`).
+
+**Related tickets** (`GET /puzzle/tickets/:id/related`), strongest reason first:
+
+| `reason` | Meaning |
+| --- | --- |
+| `reservation` | the search found the same reservation for both (only with `RESERVATIONS_READ`) |
+| `number` | a reservation, booking or invoice number of this ticket stands in the other one |
+| `sender` | same sender address, or the address of the guest; not for hotel addresses and no-reply senders |
+| `guest` | the guest of this ticket is the guest or the sender of the other one: first and last name, same rules as the reservation search |
+
+"Same guest name" can be two people. The card only points to the tickets; nothing is merged or taken over. Tickets of another hotel appear only for people with the hotel switch.

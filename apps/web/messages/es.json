@@ -1903,7 +1903,8 @@
       "SPAM": "Spam"
     },
     "hotelTitle": "Hotel",
-    "searchPlaceholder": "Buscar por número, asunto, remitente o texto",
+    "searchPlaceholder": "Nombre, número, asunto o texto, también en tickets resueltos",
+    "hitsTitle": "Resultados en",
     "notConnected": "Puzzel aún no está conectado. Un administrador puede introducir el acceso en Admin → Puzzel.",
     "noTeam": "No hay ningún equipo de Puzzel activado. Un administrador puede cambiarlo en Admin → Puzzel.",
     "lastSyncFailed": "La última sincronización ({time}) falló. Se muestra el último estado correcto.",
@@ -1931,6 +1932,33 @@
       "UNKNOWN": "Sin aclarar"
     },
     "limitNote": "Se muestran los {count} tickets más recientes. Usa la búsqueda para encontrar los anteriores.",
+    "limitNoteSearch": "Se muestran los {count} resultados más recientes. Añada otra palabra para acotar la búsqueda.",
+    "filter": {
+      "button": "Filtros",
+      "reset": "Quitar filtros",
+      "empty": "Ningún ticket coincide con estos filtros.",
+      "topic": "Tema",
+      "reservation": {
+        "found": "Encontrada",
+        "choose": "Por elegir",
+        "not_found": "No encontrada"
+      },
+      "reservationLong": {
+        "found": "Reserva encontrada",
+        "choose": "Elegir la reserva",
+        "not_found": "Reserva no encontrada"
+      }
+    },
+    "related": {
+      "title": "Otros tickets",
+      "showAll": "Mostrar los {count}",
+      "reason": {
+        "reservation": "Misma reserva",
+        "number": "Mismo número",
+        "sender": "Mismo remitente",
+        "guest": "Mismo nombre de huésped"
+      }
+    },
     "urgency": {
       "critical": "Crítica",
       "high": "Alta",

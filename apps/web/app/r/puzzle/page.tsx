@@ -14,27 +14,34 @@ import { AppPageChrome, AppPageBody, APP_DARK_INPUT } from '@/components/nav/App
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { DraftStateChip } from '@/components/puzzle/PreparedReply';
 import {
-  PUZZEL_CATEGORIES,
   PUZZEL_HOTEL_KEY,
   PUZZEL_LIST_URL_KEY,
   STATUS_DOT,
   apiErrorText,
+  bucketOf,
   formatActivity,
   type DraftState,
+  type ListReservationStatus,
   type PuzzelBucket,
-  type PuzzelCategory,
   type PuzzelHotel,
   type PuzzelOverview,
   type PuzzelTicketRow,
   extraTopics,
 } from '@/lib/puzzel';
+import { FILTER_KEYS, filterOptions, filterRows, filterTotal, filtersFrom, type FilterKey } from '@/lib/puzzel-filters';
 
 /** Prepared-reply states worth a chip in the list (what someone has to do). */
 const LIST_DRAFT_STATES: DraftState[] = ['ready', 'needs_invoice', 'invoice_failed', 'outdated', 'sending', 'send_failed', 'send_unclear'];
 
 const BUCKETS: PuzzelBucket[] = ['active', 'closed', 'other'];
 const LIST_LIMIT = 500;
-type CategoryFilter = 'all' | 'none' | PuzzelCategory;
+const NO_FILTERS: Record<string, null> = Object.fromEntries(FILTER_KEYS.map((key) => [key, null]));
+
+const RESERVATION_DOT: Record<ListReservationStatus, string> = {
+  found: 'bg-[#5DCAA5]',
+  choose: 'bg-[#F3D19B]',
+  not_found: 'bg-[#E08A8A]',
+};
 
 const CHROME_BTN =
   'inline-flex items-center gap-1.5 rounded-btn border border-sidebar-border bg-transparent px-3 py-1.5 text-sm text-white hover:bg-white/10 disabled:opacity-50';
@@ -62,13 +69,14 @@ function PuzzelTicketsView() {
 
   const view = params.get('view');
   const bucket: PuzzelBucket = BUCKETS.includes(view as PuzzelBucket) ? (view as PuzzelBucket) : 'active';
-  const categoryParam = params.get('category') ?? 'all';
-  const category: CategoryFilter =
-    categoryParam === 'none' || PUZZEL_CATEGORIES.includes(categoryParam as PuzzelCategory)
-      ? (categoryParam as CategoryFilter)
-      : 'all';
+  const filters = useMemo(() => filtersFrom(params), [params]);
+  const filterCount = Object.keys(filters).length;
   const teamParam = params.get('team') ?? '';
   const q = params.get('q') ?? '';
+  // A search looks at all tickets, whatever view was open; "in" narrows its hits down to one view.
+  const searching = q !== '';
+  const hitsIn = BUCKETS.find((b) => b === params.get('in')) ?? 'all';
+  const [showFilters, setShowFilters] = useState(false);
   // The hotel chosen last time; this view renders only in the browser (useSearchParams).
   const [storedTeam, setStoredTeam] = useState(() => {
     try {
@@ -99,7 +107,7 @@ function PuzzelTicketsView() {
   useEffect(() => {
     const value = search.trim();
     if (value === q) return;
-    const id = setTimeout(() => paramsRef.current({ q: value || null }), 300);
+    const id = setTimeout(() => paramsRef.current(value ? { q: value } : { q: null, in: null }), 300);
     return () => clearTimeout(id);
   }, [search, q]);
 
@@ -120,9 +128,9 @@ function PuzzelTicketsView() {
   const listTeam = hotel?.home ? '' : teamId;
 
   const ticketsQuery = useQuery({
-    queryKey: ['puzzle', 'tickets', bucket, listTeam, q],
+    queryKey: ['puzzle', 'tickets', searching ? 'all' : bucket, listTeam, q],
     queryFn: () => {
-      const qs = new URLSearchParams({ bucket });
+      const qs = new URLSearchParams({ bucket: searching ? 'all' : bucket });
       if (listTeam) qs.set('teamId', listTeam);
       if (q) qs.set('q', q);
       return api<PuzzelTicketRow[]>(`/puzzle/tickets?${qs.toString()}`);
@@ -143,14 +151,12 @@ function PuzzelTicketsView() {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'overview'] }),
   });
 
-  const rows = useMemo(() => ticketsQuery.data ?? [], [ticketsQuery.data]);
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: rows.length, none: 0 };
-    for (const c of PUZZEL_CATEGORIES) counts[c] = 0;
-    for (const r of rows) counts[r.analysis?.category ?? 'none'] += 1;
-    return counts;
-  }, [rows]);
-  const visible = category === 'all' ? rows : rows.filter((r) => (r.analysis?.category ?? 'none') === category);
+  const loaded = useMemo(() => ticketsQuery.data ?? [], [ticketsQuery.data]);
+  const rows = useMemo(
+    () => (searching && hitsIn !== 'all' ? loaded.filter((r) => bucketOf(r.status) === hitsIn) : loaded),
+    [loaded, searching, hitsIn],
+  );
+  const visible = useMemo(() => filterRows(rows, filters), [rows, filters]);
 
   const enabledTeams = overview?.teams.filter((tm) => tm.syncEnabled) ?? [];
   const teamLabel = hotel?.label ?? (teamId ? (overview?.teams.find((tm) => tm.id === teamId)?.name ?? '') : '');
@@ -169,26 +175,42 @@ function PuzzelTicketsView() {
       /* private mode: the link still carries it */
     }
     setStoredTeam(remembered);
-    setParams({ team: remembered || null, category: null });
+    setParams({ team: remembered || null, ...NO_FILTERS });
   };
   const lastRun = overview?.lastRun;
   const syncing = Boolean(overview?.syncRunning) || syncMut.isPending;
   const stand = overview?.lastSuccessAt ? t('updatedAt', { time: formatActivity(overview.lastSuccessAt, loc) }) : null;
 
-  const categoryOptions: CategoryFilter[] = [
-    'all',
-    ...PUZZEL_CATEGORIES,
-    ...(categoryCounts.none ? (['none'] as const) : []),
-  ];
-  const categoryLabel = (c: CategoryFilter) =>
-    c === 'all' ? t('categoryAll') : c === 'none' ? t('categoryNone') : t(`category.${c}`);
+  const filterTitle: Record<FilterKey, string> = {
+    category: t('categoryTitle'),
+    urgency: t('detail.urgency'),
+    reservation: t('detail.reservation'),
+    topic: t('filter.topic'),
+  };
+  const filterLabel = (key: FilterKey, value: string) =>
+    key === 'category' && value === 'none' ? t('categoryNone') : t(key === 'reservation' ? `filter.reservation.${value}` : `${key}.${value}`);
+  const filterLists = FILTER_KEYS.map((key) => ({ key, options: filterOptions(rows, filters, key), total: filterTotal(rows, filters, key) })).filter(
+    (f) => f.options.length > 0,
+  );
   /** The category, and the main topic when it adds something ("Sonstiges · Beschwerde"). */
   const categoryText = (a: NonNullable<PuzzelTicketRow['analysis']>) => {
     const topic = extraTopics(a.category, a.details?.topics)[0];
     return topic ? `${t(`category.${a.category}`)} · ${t(`topic.${topic}`)}` : t(`category.${a.category}`);
   };
-  const bucketLabel = (b: PuzzelBucket) => t(`view.${b}`);
-  const selectBucket = (b: PuzzelBucket) => setParams({ view: b === 'active' ? null : b, category: null });
+  // The views, or during a search where its hits are.
+  const views = (searching ? (['all', ...BUCKETS] as const) : BUCKETS).map((value) => ({
+    value,
+    label: value === 'all' ? t('categoryAll') : t(`view.${value}`),
+    count: !searching ? bucketCounts?.[value as PuzzelBucket] : value === 'all' ? loaded.length : loaded.filter((r) => bucketOf(r.status) === value).length,
+    active: value === (searching ? hitsIn : bucket),
+    select: () => setParams(searching ? { in: value === 'all' ? null : value } : { view: value === 'active' ? null : value, ...NO_FILTERS }),
+  }));
+  const viewsTitle = searching ? t('hitsTitle') : t('viewsTitle');
+  const resetFilters = (
+    <button type="button" className="text-xs text-[#85B7EB] hover:underline" onClick={() => setParams(NO_FILTERS)}>
+      {t('filter.reset')}
+    </button>
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -223,26 +245,33 @@ function PuzzelTicketsView() {
       <AppPageBody>
         <div className="flex min-h-full flex-col lg:flex-row">
           <aside className="hidden w-52 shrink-0 border-r border-sidebar-border bg-[#161f2c] px-3 py-4 text-sm lg:block">
-            <RailTitle>{t('viewsTitle')}</RailTitle>
-            {BUCKETS.map((b) => (
+            <RailTitle>{viewsTitle}</RailTitle>
+            {views.map((v) => (
               <RailItem
-                key={b}
-                active={bucket === b}
-                label={bucketLabel(b)}
-                hint={b === 'closed' && overview ? t('closedHint', { days: overview.settings.closedDays }) : undefined}
-                count={bucketCounts?.[b]}
-                onClick={() => selectBucket(b)}
+                key={v.value}
+                active={v.active}
+                label={v.label}
+                hint={v.value === 'closed' && !searching && overview ? t('closedHint', { days: overview.settings.closedDays }) : undefined}
+                count={v.count}
+                onClick={v.select}
               />
             ))}
-            <RailTitle className="mt-5">{t('categoryTitle')}</RailTitle>
-            {categoryOptions.map((c) => (
-              <RailItem
-                key={c}
-                active={category === c}
-                label={categoryLabel(c)}
-                count={categoryCounts[c]}
-                onClick={() => setParams({ category: c === 'all' ? null : c })}
-              />
+            {/* Keeps its place, so the entries below do not move when it appears. */}
+            <div className={clsx('mt-3 px-2', filterCount === 0 && 'invisible')}>{resetFilters}</div>
+            {filterLists.map(({ key, options }) => (
+              <div key={key} role="group" aria-label={filterTitle[key]}>
+                <RailTitle className="mt-3">{filterTitle[key]}</RailTitle>
+                {options.map((o) => (
+                  <RailItem
+                    key={o.value}
+                    active={filters[key] === o.value}
+                    label={filterLabel(key, o.value)}
+                    count={o.count}
+                    // A second click takes the filter away again.
+                    onClick={() => setParams({ [key]: filters[key] === o.value ? null : o.value })}
+                  />
+                ))}
+              </div>
             ))}
           </aside>
 
@@ -251,31 +280,31 @@ function PuzzelTicketsView() {
               {hotels && hotels.length > 1 && (
                 <HotelSwitch hotels={hotels} selected={teamId} label={t('hotelTitle')} onSelect={selectHotel} />
               )}
-              <div className="flex overflow-hidden rounded-btn border border-sidebar-border text-sm lg:hidden">
-                {BUCKETS.map((b) => (
+              <div role="group" aria-label={viewsTitle} className="flex overflow-hidden rounded-btn border border-sidebar-border text-sm lg:hidden">
+                {views.map((v) => (
                   <button
-                    key={b}
+                    key={v.value}
                     type="button"
-                    onClick={() => selectBucket(b)}
-                    className={clsx('px-3 py-1.5', bucket === b ? 'bg-sidebar-hover text-white' : 'text-sidebar-muted')}
+                    aria-pressed={v.active}
+                    onClick={v.select}
+                    className={clsx('px-3 py-1.5', v.active ? 'bg-sidebar-hover text-white' : 'text-sidebar-muted')}
                   >
-                    {bucketLabel(b)}
-                    {bucketCounts ? ` ${bucketCounts[b]}` : ''}
+                    {v.label}
+                    {v.count !== undefined ? ` ${v.count}` : ''}
                   </button>
                 ))}
               </div>
-              <select
-                value={category}
-                onChange={(e) => setParams({ category: e.target.value === 'all' ? null : e.target.value })}
-                className={clsx(APP_DARK_INPUT, 'py-1.5 lg:hidden')}
-                aria-label={t('categoryTitle')}
-              >
-                {categoryOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {categoryLabel(c)} ({categoryCounts[c]})
-                  </option>
-                ))}
-              </select>
+              {(filterLists.length > 0 || filterCount > 0) && (
+                <button
+                  type="button"
+                  aria-expanded={showFilters}
+                  onClick={() => setShowFilters((v) => !v)}
+                  className={clsx(CHROME_BTN, 'lg:hidden', (showFilters || filterCount > 0) && 'bg-sidebar-hover')}
+                >
+                  {t('filter.button')}
+                  {filterCount > 0 && <span className="tabular-nums text-sidebar-muted">{filterCount}</span>}
+                </button>
+              )}
               <input
                 type="search"
                 value={search}
@@ -285,6 +314,30 @@ function PuzzelTicketsView() {
                 className={clsx(APP_DARK_INPUT, 'min-w-[12rem] flex-1 py-1.5')}
               />
             </div>
+            {showFilters && (
+              <div className="grid grid-cols-2 gap-3 border-b border-sidebar-border px-4 py-3 lg:hidden">
+                {filterLists.map(({ key, options, total }) => (
+                  <label key={key} className="min-w-0 text-xs text-sidebar-muted">
+                    {filterTitle[key]}
+                    <select
+                      value={filters[key] ?? ''}
+                      onChange={(e) => setParams({ [key]: e.target.value || null })}
+                      className={clsx(APP_DARK_INPUT, 'mt-1 w-full py-1.5')}
+                    >
+                      <option value="">
+                        {t('categoryAll')} ({total})
+                      </option>
+                      {options.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {filterLabel(key, o.value)} ({o.count})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+                {filterCount > 0 && <div className="col-span-2">{resetFilters}</div>}
+              </div>
+            )}
 
             {notConnected && <Notice tone="info">{t('notConnected')}</Notice>}
             {noTeam && <Notice tone="info">{t('noTeam')}</Notice>}
@@ -300,14 +353,17 @@ function PuzzelTicketsView() {
             ) : ticketsQuery.isPending ? (
               <p className="px-4 py-8 text-sm text-sidebar-muted">{t('loading')}</p>
             ) : visible.length === 0 ? (
-              <p className="px-4 py-10 text-center text-sm text-sidebar-muted">{q ? t('emptySearch') : t('empty')}</p>
+              <div className="px-4 py-10 text-center text-sm text-sidebar-muted">
+                <p>{rows.length > 0 ? t('filter.empty') : searching ? t('emptySearch') : t('empty')}</p>
+                {rows.length > 0 && <div className="mt-2">{resetFilters}</div>}
+              </div>
             ) : (
               <table className="w-full table-fixed border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-sidebar-border bg-[#1A2332] text-left text-xs text-sidebar-muted">
                     <th className="w-24 px-4 py-2 font-normal">{t('col.number')}</th>
                     <th className="px-2 py-2 font-normal">{t('col.subject')}</th>
-                    <th className="hidden w-40 px-2 py-2 font-normal xl:table-cell">{t('col.category')}</th>
+                    <th className="hidden w-56 px-2 py-2 font-normal xl:table-cell">{t('col.category')}</th>
                     <th className="hidden w-32 px-2 py-2 font-normal md:table-cell">{t('col.status')}</th>
                     <th className="w-28 px-4 py-2 text-right font-normal">{t('col.activity')}</th>
                   </tr>
@@ -317,6 +373,8 @@ function PuzzelTicketsView() {
                     const href = `/r/puzzle/${r.id}`;
                     const overdue = r.slaOverdue && ['OPEN', 'PENDING', 'ON_HOLD'].includes(r.status);
                     const secondary = [r.fromText, r.assignedName].filter(Boolean).join(' · ');
+                    const urgency = r.analysis?.details?.urgency;
+                    const reservation = r.analysis?.reservationStatus;
                     return (
                       <tr
                         key={r.id}
@@ -345,24 +403,56 @@ function PuzzelTicketsView() {
                               <DraftStateChip state={r.draftState} className="shrink-0" />
                             )}
                           </div>
-                          <div className="truncate text-xs text-sidebar-muted">
-                            {overdue && (
-                              <span className="text-[#E08A8A]">
-                                {t('overdue')}
-                                {secondary ? ' · ' : r.analysis ? <span className="xl:hidden"> · </span> : null}
-                              </span>
-                            )}
-                            {r.analysis && (
-                              <span className="xl:hidden">
-                                {categoryText(r.analysis)}
-                                {secondary ? ' · ' : ''}
-                              </span>
-                            )}
-                            {secondary}
+                          {r.analysis?.summary && (
+                            <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-400" title={r.analysis.summary}>
+                              {r.analysis.summary}
+                            </p>
+                          )}
+                          <div className="mt-0.5 truncate text-xs text-sidebar-muted">
+                            {[
+                              overdue && (
+                                <span key="overdue" className="text-[#E08A8A]">
+                                  {t('overdue')}
+                                </span>
+                              ),
+                              (urgency === 'critical' || urgency === 'high') && (
+                                <span key="urgency" className={urgency === 'critical' ? 'text-[#E08A8A]' : 'text-[#F3D19B]'}>
+                                  {t('detail.urgency')}: {t(`urgency.${urgency}`)}
+                                </span>
+                              ),
+                              // The status has its own column on wider screens.
+                              searching && (
+                                <span key="status" className="md:hidden">
+                                  {t(`status.${r.status}`)}
+                                </span>
+                              ),
+                              r.analysis && (
+                                <span key="category" className="xl:hidden">
+                                  {categoryText(r.analysis)}
+                                </span>
+                              ),
+                              secondary && <span key="people">{secondary}</span>,
+                            ]
+                              .filter((part): part is JSX.Element => Boolean(part))
+                              .map((part) => (
+                                <span key={part.key} className={clsx('after:mx-1 after:content-["·"] last:after:hidden', part.props.className)}>
+                                  {part.props.children}
+                                </span>
+                              ))}
                           </div>
                         </td>
-                        <td className="hidden truncate px-2 py-2.5 align-top text-slate-300 xl:table-cell">
-                          {r.analysis ? categoryText(r.analysis) : <span className="text-sidebar-muted">–</span>}
+                        <td className="hidden px-2 py-2.5 align-top text-slate-300 xl:table-cell">
+                          {r.analysis ? (
+                            <span className="block truncate">{categoryText(r.analysis)}</span>
+                          ) : (
+                            <span className="text-sidebar-muted">–</span>
+                          )}
+                          {reservation && (
+                            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-sidebar-muted">
+                              <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', RESERVATION_DOT[reservation])} />
+                              <span className="truncate">{t(`filter.reservationLong.${reservation}`)}</span>
+                            </span>
+                          )}
                         </td>
                         <td className="hidden px-2 py-2.5 align-top text-slate-300 md:table-cell">
                           <span className="inline-flex items-center gap-1.5">
@@ -379,8 +469,8 @@ function PuzzelTicketsView() {
                 </tbody>
               </table>
             )}
-            {rows.length >= LIST_LIMIT && (
-              <p className="px-4 py-3 text-xs text-sidebar-muted">{t('limitNote', { count: LIST_LIMIT })}</p>
+            {loaded.length >= LIST_LIMIT && (
+              <p className="px-4 py-3 text-xs text-sidebar-muted">{t(searching ? 'limitNoteSearch' : 'limitNote', { count: LIST_LIMIT })}</p>
             )}
           </section>
         </div>
@@ -446,6 +536,7 @@ function RailItem({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={clsx(
         'flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left',

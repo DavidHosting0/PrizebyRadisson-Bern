@@ -1940,7 +1940,8 @@
       "SPAM": "Spam"
     },
     "hotelTitle": "Hotel",
-    "searchPlaceholder": "Suchen nach Nummer, Betreff, Absender oder Text",
+    "searchPlaceholder": "Name, Nummer, Betreff oder Text, auch in erledigten Tickets",
+    "hitsTitle": "Treffer in",
     "notConnected": "Puzzel ist noch nicht verbunden. Ein Administrator kann die Zugangsdaten unter Admin → Puzzel eintragen.",
     "noTeam": "Es ist kein Puzzel-Team eingeschaltet. Ein Administrator kann das unter Admin → Puzzel ändern.",
     "lastSyncFailed": "Die letzte Synchronisation ({time}) ist fehlgeschlagen. Angezeigt wird der letzte erfolgreiche Stand.",
@@ -1968,6 +1969,33 @@
       "UNKNOWN": "Unklar"
     },
     "limitNote": "Angezeigt werden die neuesten {count} Tickets. Ältere Tickets findet die Suche.",
+    "limitNoteSearch": "Angezeigt werden die neuesten {count} Treffer. Ein weiteres Wort grenzt die Suche ein.",
+    "filter": {
+      "button": "Filter",
+      "reset": "Filter zurücksetzen",
+      "empty": "Keine Tickets mit diesen Filtern.",
+      "topic": "Thema",
+      "reservation": {
+        "found": "Gefunden",
+        "choose": "Auswählen",
+        "not_found": "Nicht gefunden"
+      },
+      "reservationLong": {
+        "found": "Reservierung gefunden",
+        "choose": "Reservierung auswählen",
+        "not_found": "Reservierung nicht gefunden"
+      }
+    },
+    "related": {
+      "title": "Weitere Tickets",
+      "showAll": "Alle {count} zeigen",
+      "reason": {
+        "reservation": "Gleiche Reservierung",
+        "number": "Gleiche Nummer",
+        "sender": "Gleicher Absender",
+        "guest": "Gleicher Gastname"
+      }
+    },
     "urgency": {
       "critical": "Kritisch",
       "high": "Hoch",

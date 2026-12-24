@@ -1940,7 +1940,8 @@
       "SPAM": "Spam"
     },
     "hotelTitle": "Hotel",
-    "searchPlaceholder": "Search by number, subject, sender or text",
+    "searchPlaceholder": "Name, number, subject or text, in resolved tickets too",
+    "hitsTitle": "Results in",
     "notConnected": "Puzzel is not connected yet. An administrator can enter the login under Admin → Puzzel.",
     "noTeam": "No Puzzel team is switched on. An administrator can change this under Admin → Puzzel.",
     "lastSyncFailed": "The last sync ({time}) failed. Showing the last successful state.",
@@ -1968,6 +1969,33 @@
       "UNKNOWN": "Unclear"
     },
     "limitNote": "Showing the newest {count} tickets. Use search to find older ones.",
+    "limitNoteSearch": "The latest {count} results are shown. Add another word to narrow the search.",
+    "filter": {
+      "button": "Filters",
+      "reset": "Clear filters",
+      "empty": "No tickets match these filters.",
+      "topic": "Topic",
+      "reservation": {
+        "found": "Found",
+        "choose": "To choose",
+        "not_found": "Not found"
+      },
+      "reservationLong": {
+        "found": "Reservation found",
+        "choose": "Choose the reservation",
+        "not_found": "Reservation not found"
+      }
+    },
+    "related": {
+      "title": "Related tickets",
+      "showAll": "Show all {count}",
+      "reason": {
+        "reservation": "Same reservation",
+        "number": "Same number",
+        "sender": "Same sender",
+        "guest": "Same guest name"
+      }
+    },
     "urgency": {
       "critical": "Critical",
       "high": "High",

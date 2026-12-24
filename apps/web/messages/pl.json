@@ -1903,7 +1903,8 @@
       "SPAM": "Spam"
     },
     "hotelTitle": "Hotel",
-    "searchPlaceholder": "Szukaj po numerze, temacie, nadawcy lub treści",
+    "searchPlaceholder": "Nazwisko, numer, temat lub treść, także w rozwiązanych zgłoszeniach",
+    "hitsTitle": "Wyniki w",
     "notConnected": "Puzzel nie jest jeszcze połączony. Administrator może wpisać dane logowania w Admin → Puzzel.",
     "noTeam": "Żaden zespół Puzzel nie jest włączony. Administrator może to zmienić w Admin → Puzzel.",
     "lastSyncFailed": "Ostatnia synchronizacja ({time}) nie powiodła się. Wyświetlany jest ostatni poprawny stan.",
@@ -1931,6 +1932,33 @@
       "UNKNOWN": "Niejasne"
     },
     "limitNote": "Wyświetlane są najnowsze zgłoszenia ({count}). Starsze można znaleźć wyszukiwaniem.",
+    "limitNoteSearch": "Pokazano {count} najnowszych wyników. Dodaj kolejne słowo, aby zawęzić wyszukiwanie.",
+    "filter": {
+      "button": "Filtry",
+      "reset": "Wyczyść filtry",
+      "empty": "Brak zgłoszeń pasujących do tych filtrów.",
+      "topic": "Temat",
+      "reservation": {
+        "found": "Znaleziona",
+        "choose": "Do wyboru",
+        "not_found": "Nie znaleziono"
+      },
+      "reservationLong": {
+        "found": "Rezerwacja znaleziona",
+        "choose": "Wybierz rezerwację",
+        "not_found": "Nie znaleziono rezerwacji"
+      }
+    },
+    "related": {
+      "title": "Powiązane zgłoszenia",
+      "showAll": "Pokaż wszystkie ({count})",
+      "reason": {
+        "reservation": "Ta sama rezerwacja",
+        "number": "Ten sam numer",
+        "sender": "Ten sam nadawca",
+        "guest": "To samo nazwisko gościa"
+      }
+    },
     "urgency": {
       "critical": "Krytyczna",
       "high": "Wysoka",

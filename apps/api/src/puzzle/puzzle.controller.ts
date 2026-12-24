@@ -87,6 +87,14 @@ export class PuzzleController {
     return { ...ticket, permissions };
   }
 
+  /** Other tickets of the same guest, sender or reservation (stored tickets only, nothing is read from Puzzel). */
+  @Get('tickets/:id/related')
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
+  async relatedTickets(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
+    return this.puzzle.relatedTickets(id, user, viewFor(user));
+  }
+
   // --- Actions in Puzzel (queued; the result shows in the ticket's action list) ---
 
   @Post('tickets/:id/assign-to-me')

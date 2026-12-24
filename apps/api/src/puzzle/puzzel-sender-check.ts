@@ -60,6 +60,9 @@ const isChannel = (name: string): boolean => CHANNELS.has(nameWords(name)[0]) &&
 const domainOf = (address: string): string => address.slice(address.lastIndexOf('@') + 1).toLowerCase();
 const underDomain = (domain: string, parent: string): boolean => domain === parent || domain.endsWith(`.${parent}`);
 
+/** An address of the hotel itself. */
+export const isHotelAddress = (address: string): boolean => HOTEL_DOMAINS.some((d) => underDomain(domainOf(address), d));
+
 /** Letters only, spelled like nameWords spells them, as one word. */
 const squash = (words: string[]): string => nameWords(words.join('')).join('');
 
@@ -113,7 +116,7 @@ export function checkSender({ sender, request, match, via, contacts }: SenderChe
   const domain = domainOf(address);
   const relay = isOtaPlaceholderGuestEmail(address);
 
-  if (HOTEL_DOMAINS.some((d) => underDomain(domain, d))) return yes('hotel');
+  if (sender.address && isHotelAddress(sender.address)) return yes('hotel');
   const stored = contacts.mails.map((m) => m.trim().toLowerCase()).filter((m) => m.includes('@'));
   if (stored.includes(address)) return yes('email');
   // A platform's guest address on the reservation says nothing about a private one.

@@ -1,10 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
+import { PermissionCode, PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { coerceTopics, hideReservationDetails, normalizeAnalysisDetails, record, reservationLookup } from './puzzel-guest-request';
+import { hideReservationDetails, normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
 import {
   hotelLabel,
   isHomeTeam,
@@ -18,6 +18,8 @@ import { PuzzelReplyService } from './puzzel-reply.service';
 import { PuzzelReservationSearchService, ReservationSearchUnavailableError } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
+import { PuzzelTicketFinderService } from './puzzel-ticket-finder.service';
+import { RELATED_REASONS, listReservationStatus, relatedKeys, searchWords } from './puzzel-ticket-search';
 import { emailBody, type EmailBody } from './puzzel-email-body';
 import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 
@@ -46,6 +48,9 @@ const BUCKET_STATUSES: Record<Exclude<PuzzelTicketBucket, 'all'>, PuzzelTicketSt
 };
 
 const LIST_LIMIT = 500;
+const RELATED_LIMIT = 30;
+
+const may = (user: HotelUser, code: PermissionCode): boolean => (user.effectivePermissions ?? []).includes(code);
 
 const OTHER_HOTEL = 'Dieses Ticket gehört zu einem anderen Hotel. Dafür fehlt dir die Berechtigung «Hotel wechseln».';
 
@@ -72,6 +77,7 @@ export class PuzzleService {
     private readonly drafts: PuzzelDraftService,
     private readonly reservations: PuzzelReservationSearchService,
     private readonly replies: PuzzelReplyService,
+    private readonly finder: PuzzelTicketFinderService,
   ) {}
 
   async overview(user: HotelUser) {
@@ -128,34 +134,37 @@ export class PuzzleService {
     };
   }
 
-  /**
-   * One hotel's tickets: the team chosen with teamId, or else the first hotel
-   * this user sees (Bern). A hotel the user may not see is refused.
-   */
-  async listTickets(query: PuzzelTicketListQuery, user: HotelUser) {
+  /** The hotels (teams) whose tickets this user sees, home hotel first. */
+  private async visibleTeamIds(user: HotelUser): Promise<string[]> {
     const teams = await this.prisma.puzzelTeam.findMany({
       where: { syncEnabled: true },
       select: { id: true, name: true, syncEnabled: true },
     });
-    const visibleIds = visibleTeams(teams, this.config.defaultTeamName, maySwitchHotel(user)).map((t) => t.id);
+    return visibleTeams(teams, this.config.defaultTeamName, maySwitchHotel(user)).map((t) => t.id);
+  }
+
+  /**
+   * One hotel's tickets: the team chosen with teamId, or else the first hotel
+   * this user sees (Bern). A hotel the user may not see is refused.
+   * A search needs every word; the reservation that was found counts only for
+   * people who may see reservations.
+   */
+  async listTickets(query: PuzzelTicketListQuery, user: HotelUser) {
+    const visibleIds = await this.visibleTeamIds(user);
     if (query.teamId && !visibleIds.includes(query.teamId)) {
       throw new ForbiddenException('Dieses Hotel ist für dich in Puzzel nicht freigeschaltet');
     }
-    const where: Prisma.PuzzelTicketWhereInput = { teamId: { in: query.teamId ? [query.teamId] : visibleIds.slice(0, 1) } };
+    const teamIds = query.teamId ? [query.teamId] : visibleIds.slice(0, 1);
     const bucket = query.bucket ?? 'active';
-    if (bucket !== 'all') where.status = { in: BUCKET_STATUSES[bucket] ?? BUCKET_STATUSES.active };
+    const statuses = bucket === 'all' ? null : (BUCKET_STATUSES[bucket] ?? BUCKET_STATUSES.active);
+    const where: Prisma.PuzzelTicketWhereInput = { teamId: { in: teamIds }, ...(statuses ? { status: { in: statuses } } : {}) };
     if (query.category && (Object.values(PuzzelTicketCategory) as string[]).includes(query.category)) {
       where.analysis = { category: query.category as PuzzelTicketCategory };
     }
-    const q = query.q?.trim();
-    if (q) {
-      where.OR = [
-        { reference: { contains: q } },
-        { subject: { contains: q, mode: 'insensitive' } },
-        { fromText: { contains: q, mode: 'insensitive' } },
-        { assignedName: { contains: q, mode: 'insensitive' } },
-        { messages: { some: { bodyText: { contains: q, mode: 'insensitive' } } } },
-      ];
+    const words = searchWords(query.q ?? '');
+    if (words.length) {
+      const withReservation = may(user, PermissionCode.RESERVATIONS_READ);
+      where.id = { in: await this.finder.search(words, { teamIds, statuses, withReservation, limit: LIST_LIMIT }) };
     }
     const rows = await this.prisma.puzzelTicket.findMany({
       where,
@@ -185,13 +194,66 @@ export class PuzzleService {
       },
     });
     const drafts = await this.drafts.statesFor(rows.map((r) => r.id));
-    return rows.map((r) => ({
-      ...r,
-      // Only what the list shows. What the guest wrote and which reservation was found needs more rights
-      // than the list does; both come with the ticket itself (getTicket).
-      analysis: r.analysis ? { ...r.analysis, details: { topics: coerceTopics(record(r.analysis.details).topics) } } : null,
-      draftState: drafts.get(r.id) ?? null,
-    }));
+    // The summary retells the emails, so it is for people who may open them.
+    const mayOpen = may(user, PermissionCode.PUZZEL_TICKETS_READ);
+    return rows.map((r) => {
+      const details = r.analysis ? normalizeAnalysisDetails(r.analysis.details) : null;
+      return {
+        ...r,
+        // Only what the list shows. What the guest wrote and which reservation was found needs more rights
+        // than the list does; both come with the ticket itself (getTicket).
+        analysis:
+          r.analysis && details
+            ? {
+                ...r.analysis,
+                summary: mayOpen ? r.analysis.summary : null,
+                details: { topics: details.topics, urgency: details.urgency },
+                reservationStatus: listReservationStatus(details.reservationSearch),
+              }
+            : null,
+        draftState: drafts.get(r.id) ?? null,
+      };
+    });
+  }
+
+  /**
+   * Other tickets of the same guest, sender or reservation, in the hotels this
+   * user sees. "Same reservation found" is told only to people who may see
+   * reservations.
+   */
+  async relatedTickets(id: string, user: HotelUser, view: TicketViewOptions) {
+    const ticket = await this.prisma.puzzelTicket.findUnique({
+      where: { id },
+      select: {
+        teamId: true,
+        messages: { where: { direction: 'INBOUND' }, select: { fromAddress: true } },
+        analysis: { select: { details: true } },
+      },
+    });
+    if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
+    const keys = relatedKeys(
+      ticket.analysis ? normalizeAnalysisDetails(ticket.analysis.details) : null,
+      ticket.messages.map((m) => m.fromAddress),
+    );
+    if (!view.reservationDetails) keys.reservationIds = [];
+    const reasons = await this.finder.relatedReasons(keys);
+    reasons.delete(id);
+    if (!reasons.size) return [];
+    const rows = await this.prisma.puzzelTicket.findMany({
+      where: { id: { in: [...reasons.keys()] }, teamId: { in: await this.visibleTeamIds(user) } },
+      orderBy: [{ lastActivityAt: { sort: 'desc', nulls: 'last' } }, { reference: 'desc' }],
+      select: { id: true, reference: true, subject: true, status: true, openedAt: true, lastActivityAt: true, team: { select: { id: true, name: true } } },
+    });
+    const strongest = (r: { id: string }) => RELATED_REASONS.indexOf(reasons.get(r.id)![0]);
+    return rows
+      .sort((a, b) => strongest(a) - strongest(b))
+      .slice(0, RELATED_LIMIT)
+      .map(({ team, ...r }) => ({
+        ...r,
+        /** Set only when it is another hotel's ticket. */
+        hotel: team && team.id !== ticket.teamId ? hotelLabel(team.name) : null,
+        reasons: reasons.get(r.id)!,
+      }));
   }
 
   // --- Hotel access: another hotel's tickets need the hotel switch ---

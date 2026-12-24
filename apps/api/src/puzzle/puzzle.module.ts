@@ -9,6 +9,7 @@ import { PuzzelReplyService } from './puzzel-reply.service';
 import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
+import { PuzzelTicketFinderService } from './puzzel-ticket-finder.service';
 import { PuzzleController } from './puzzle.controller';
 import { PuzzleScheduler } from './puzzle.scheduler';
 import { PuzzleService } from './puzzle.service';
@@ -36,6 +37,7 @@ import { PuzzleService } from './puzzle.service';
     PuzzelDraftService,
     PuzzelReservationSearchService,
     PuzzelReplyService,
+    PuzzelTicketFinderService,
     { provide: PUZZEL_INVOICE_BRIDGE, useClass: NotConnectedInvoiceBridge },
     PuzzleService,
     PuzzleScheduler,
