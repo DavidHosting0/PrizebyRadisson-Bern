@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
@@ -13,11 +13,13 @@ import {
   visibleTeams,
   type HotelUser,
 } from './puzzel-hotels';
+import { openQuestions } from './puzzel-reply';
+import { PuzzelReplyService } from './puzzel-reply.service';
 import { PuzzelReservationSearchService, ReservationSearchUnavailableError } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
-import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 
 /** Formatted bodies kept between polls of an open ticket page. */
 const BODY_CACHE_MAX = 500;
@@ -57,6 +59,7 @@ function bucketCounts(byStatus: Partial<Record<PuzzelTicketStatus, number>>): Bu
 /** Read side for the Puzzel pages: tickets, details, status. */
 @Injectable()
 export class PuzzleService {
+  private readonly log = new Logger(PuzzleService.name);
   private readonly config = readPuzzelConfig();
   private readonly bodyCache = new Map<string, EmailBody>();
 
@@ -68,6 +71,7 @@ export class PuzzleService {
     private readonly ai: PuzzelAiService,
     private readonly drafts: PuzzelDraftService,
     private readonly reservations: PuzzelReservationSearchService,
+    private readonly replies: PuzzelReplyService,
   ) {}
 
   async overview(user: HotelUser) {
@@ -243,6 +247,8 @@ export class PuzzleService {
             ...ticket.analysis,
             details: {
               ...details,
+              // Changes with the search: what is found need not be asked for.
+              missingInfo: openQuestions(details),
               // How to find each reservation, best first (the page lists them; EMMA will use them).
               requests: details.requests.map((r) => ({ ...r, lookup: reservationLookup(r.reservation) })),
               reservationSearch:
@@ -258,8 +264,8 @@ export class PuzzleService {
         available: isHomeTeam(ticket.team?.name, this.config.defaultTeamName),
         detailsHidden: !view.reservationDetails,
       },
-      /** No analysis yet, or not for these emails: the page asks for one when it opens the ticket. */
-      analysisDue: analysisDue(ticket.analysis, ticket.messages),
+      /** No analysis yet, not for these emails, or its reply is missing: the page asks for it when it opens the ticket. */
+      analysisDue: analysisDue(ticket.analysis, ticket.messages) || (await this.replies.isDue(id)),
       // The raw HTML stays on the server; the page gets it only for "show original".
       messages: ticket.messages.map(({ bodyHtml, ...m }) => ({ ...m, body: this.formattedBody(m.id, m.updatedAt, bodyHtml, m.bodyText) })),
       actions: await this.listActions(id),
@@ -287,7 +293,10 @@ export class PuzzleService {
     return this.getTicket(id, view);
   }
 
-  /** Search the ticket's reservations again (read-only) and return the ticket. */
+  /**
+   * Search the ticket's reservations again (read-only) and return the ticket.
+   * If the prepared reply asks for details that are known now, it is written again.
+   */
   async searchReservations(id: string, view: TicketViewOptions) {
     const exists = await this.prisma.puzzelTicket.count({ where: { id } });
     if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
@@ -297,6 +306,8 @@ export class PuzzleService {
       if (e instanceof ReservationSearchUnavailableError) throw new BadRequestException(e.message);
       throw e;
     }
+    // The search result counts even when the AI cannot write now; the sync catches up.
+    await this.replies.update(id).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Suche nicht vorbereitet: ${safeErrorText(e)}`));
     return this.getTicket(id, view);
   }
 

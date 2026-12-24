@@ -9,12 +9,14 @@ import {
   type AnalysisDetails,
   type GuestRequest,
   type SearchHit,
+  type SenderCheck,
   type StoredReservationSearch,
   type StoredSearchResult,
 } from './puzzel-guest-request';
 import { isHomeTeam } from './puzzel-hotels';
 import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
-import { findReservation } from './puzzel-search-plan';
+import { findReservation, type ReservationSearch } from './puzzel-search-plan';
+import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
 import { ACTIVE_TICKET_STATUSES, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservations';
 
@@ -23,7 +25,8 @@ import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservat
  * reservations PrizeBern keeps from EMMA, following each one's search plan,
  * and store the outcome with the analysis (details.reservationSearch). Only
  * reads reservations; never writes to EMMA or Puzzel. Only for the home
- * hotel (Bern): the stored reservations are Bern's.
+ * hotel (Bern): the stored reservations are Bern's. A reservation that was
+ * found is compared with the sender of the newest mail (puzzel-sender-check).
  *
  * Open tickets with a reservation that was not found are searched again by
  * the sync, a few per run (retryOpenTickets). That costs no AI call.
@@ -54,8 +57,22 @@ export function mailDayOf(messages: MailRow[], openedAt: Date | null): string | 
 
 const hit = (c: ReservationCandidate): SearchHit => ({ reservationId: c.reservationId, label: c.label });
 
-/** Search every request in turn with the same source (it keeps windows it already read). */
-export async function searchRequests(source: ReservationSource, requests: GuestRequest[], mailDay: string | null): Promise<StoredSearchResult[]> {
+/** Does the sender fit the reservation that was found? Null without a sender, or when nothing was found. */
+async function senderOf(source: ReservationSource, sender: MailSender | null, request: GuestRequest, search: ReservationSearch): Promise<SenderCheck | null> {
+  if (!sender || search.status !== 'found') return null;
+  const { match, via } = search;
+  // Without the stored addresses the names still tell a lot.
+  const contacts = (await source.contactsOf?.(match.reservationId).catch(() => null)) ?? { names: [], mails: [] };
+  return checkSender({ sender, request, match, via, contacts });
+}
+
+/** Search every request in turn with the same source (it keeps windows it already read), and compare what was found with the sender. */
+export async function searchRequests(
+  source: ReservationSource,
+  requests: GuestRequest[],
+  mailDay: string | null,
+  sender: MailSender | null = null,
+): Promise<StoredSearchResult[]> {
   const out: StoredSearchResult[] = [];
   for (const [requestIndex, request] of requests.entries()) {
     const search = await findReservation(source, request.reservation, { mailDay, action: request.action });
@@ -66,6 +83,7 @@ export async function searchRequests(source: ReservationSource, requests: GuestR
       via: search.status === 'found' ? search.via : null,
       match: search.status === 'found' ? hit(search.match) : null,
       candidates: search.status === 'choose' ? search.candidates.slice(0, MAX_CANDIDATES).map(hit) : [],
+      sender: await senderOf(source, sender, request, search),
       note: search.note,
       steps: search.steps,
     });
@@ -106,7 +124,7 @@ export class PuzzelReservationSearchService {
         openedAt: true,
         team: { select: { name: true } },
         analysis: { select: { messagesHash: true, category: true, details: true, updatedAt: true } },
-        messages: { select: { direction: true, sentAt: true } },
+        messages: { select: { puzzelEmailId: true, direction: true, sentAt: true, fromName: true, fromAddress: true } },
       },
     });
     if (!ticket.analysis || ticket.analysis.category === PuzzelTicketCategory.SPAM) return null;
@@ -123,12 +141,14 @@ export class PuzzelReservationSearchService {
       searchedAt: new Date().toISOString(),
       source: STORED_SOURCE,
       mailDay,
-      results: await searchRequests(source, details.requests, mailDay),
+      results: await searchRequests(source, details.requests, mailDay, newestSender(ticket.messages, details.sender)),
     };
 
     // Store it only with the analysis it was made for (a newer one brings its own search). The time of the
     // analysis stays: the sync compares it with the last loaded mails to see whether a new analysis is due.
-    const raw = ticket.analysis.details;
+    // Read again: the reply may have been stored while the search was running.
+    const now = await this.prisma.puzzelTicketAnalysis.findUnique({ where: { ticketId }, select: { details: true } });
+    const raw = now?.details ?? ticket.analysis.details;
     const base = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Prisma.JsonObject) : {};
     const saved = await this.prisma.puzzelTicketAnalysis.updateMany({
       where: { ticketId, messagesHash: ticket.analysis.messagesHash, updatedAt: ticket.analysis.updatedAt },
@@ -138,8 +158,9 @@ export class PuzzelReservationSearchService {
       },
     });
     const found = search.results.filter((r) => r.status === 'found').length;
+    const doubt = search.results.filter((r) => r.sender && !r.sender.fits).length;
     this.log.log(
-      `[Puzzel] Ticket ${ticket.reference}: Reservierungen gesucht, ${found}/${search.results.length} gefunden (${Date.now() - started} ms)${saved.count ? '' : ', nicht gespeichert (Analyse inzwischen neu)'}`,
+      `[Puzzel] Ticket ${ticket.reference}: Reservierungen gesucht, ${found}/${search.results.length} gefunden${doubt ? `, Absender passt bei ${doubt} nicht` : ''} (${Date.now() - started} ms)${saved.count ? '' : ', nicht gespeichert (Analyse inzwischen neu)'}`,
     );
     return search;
   }

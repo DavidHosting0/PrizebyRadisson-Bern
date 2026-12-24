@@ -18,6 +18,7 @@ import {
   apiErrorText,
   formatDateTimeCompact,
   languageName,
+  senderInDoubt,
   type PuzzelAttachmentMeta,
   type PuzzelDraft,
   type PuzzelTicketDetail,
@@ -128,20 +129,29 @@ export function PreparedReply({
   if (draft.kind === 'decline') requestStep = { tone: 'none', text: t('draft.noInvoiceTopic') };
   else if (missing.length && draft.kind === 'ask_for_details') requestStep = { tone: 'warn', text: t('draft.requestAsks', { items: missing.join(', ') }) };
   else if (missing.length) requestStep = { tone: 'warn', text: t('draft.requestMissing', { items: missing.join(', ') }) };
+  // A later search found the reservation, but this text was changed by hand and stays.
+  else if (draft.kind === 'ask_for_details' && details?.replyBasis !== undefined) requestStep = { tone: 'warn', text: t('draft.asksNeedlessly') };
   else if (requests.length) requestStep = { tone: 'ok', text: requests.map((r) => r.label || t(`invoiceAction.${r.action}`)).join(' · ') };
   else requestStep = { tone: 'ok', text: details?.issueLabel || '–' };
 
   let reservationStep: { tone: StepTone; text: string };
   const found = draft.reservations ?? [];
   if (!requests.length) reservationStep = { tone: 'none', text: t('draft.reservationNone') };
-  else if (found.length) reservationStep = { tone: 'ok', text: found.map((f) => t('lookup.found', { label: f.label })).join(' · ') };
+  else if (found.length) {
+    const text = found.map((f) => t('lookup.found', { label: f.label })).join(' · ');
+    reservationStep = senderInDoubt(details) ? { tone: 'warn', text: `${text} – ${t('draft.checkSender')}` } : { tone: 'ok', text };
+  }
   else {
     // The search in the stored reservations where it ran, else how well the details should find it.
     const hidden = ticket.reservationSearch?.detailsHidden ?? true;
     const results = details?.reservationSearch?.results ?? [];
     const per = requests.map((r, i) => {
       const result = results.find((x) => x.requestIndex === i);
-      if (result && result.status !== 'skipped') return { ok: result.status === 'found', text: searchVerdict(result, hidden, t) };
+      if (result && result.status !== 'skipped') {
+        const doubt = result.status === 'found' && result.sender?.fits === false;
+        const verdict = searchVerdict(result, hidden, t);
+        return { ok: result.status === 'found' && !doubt, text: doubt ? `${verdict} – ${t('draft.checkSender')}` : verdict };
+      }
       return { ok: !!r.lookup?.enough, text: lookupVerdict(r, t).text };
     });
     reservationStep = {

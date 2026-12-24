@@ -236,7 +236,8 @@ export function ReservationCard({
           const hit = found?.find((f) => f.requestIndex === i);
           const result = search?.results.find((x) => x.requestIndex === i) ?? null;
           const v = lookupVerdict(r, t);
-          const dot = hit ? SEARCH_DOT.found : result && result.status !== 'skipped' ? SEARCH_DOT[result.status] : v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20';
+          const searched = result?.status === 'found' && result.sender?.fits === false ? 'choose' : result?.status;
+          const dot = hit ? SEARCH_DOT.found : searched && searched !== 'skipped' ? SEARCH_DOT[searched] : v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20';
           return (
             <div key={i} className={clsx(i > 0 && 'border-t border-sidebar-border pt-3')}>
               {requests.length > 1 && (
@@ -307,6 +308,11 @@ function SearchResultView({ result, hidden }: { result: ReservationSearchResult;
       {result.status === 'found' && result.match && (
         <span className="mt-0.5 block text-xs text-sidebar-muted">
           {t('detail.reservation')} <CopyValue value={result.match.reservationId} />
+        </span>
+      )}
+      {result.status === 'found' && result.sender && (result.sender.reason || !result.sender.fits) && (
+        <span className={clsx('mt-0.5 block text-xs', result.sender.fits ? 'text-sidebar-muted' : 'text-[#F3D19B]')}>
+          {t(`search.sender.${result.sender.reason ?? 'hidden'}`)}
         </span>
       )}
       {result.status === 'choose' && result.candidates.length > 0 && (

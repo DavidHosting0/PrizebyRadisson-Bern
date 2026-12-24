@@ -5,6 +5,7 @@ import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { NotConnectedInvoiceBridge, PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
+import { PuzzelReplyService } from './puzzel-reply.service';
 import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
@@ -18,11 +19,12 @@ import { PuzzleService } from './puzzle.service';
  * changes and replies go back to Puzzel through PuzzelActionsService. See
  * docs/PUZZEL-API.md.
  *
- * Each analysed ticket gets a prepared reply (PuzzelDraftService) that a
- * person checks and sends. The invoice for it comes from the bridge; until
- * EMMA is connected that is NotConnectedInvoiceBridge (attach by hand).
  * After each analysis, PuzzelReservationSearchService looks for the
- * reservations in the ones PrizeBern keeps from EMMA (read-only).
+ * reservations in the ones PrizeBern keeps from EMMA (read-only) and compares
+ * the sender with them. Only then PuzzelReplyService has the reply written,
+ * and PuzzelDraftService keeps it for a person who checks and sends it. The
+ * invoice for it comes from the bridge; until EMMA is connected that is
+ * NotConnectedInvoiceBridge (attach by hand).
  */
 @Module({
   imports: [SettingsModule, CryptoModule],
@@ -33,6 +35,7 @@ import { PuzzleService } from './puzzle.service';
     PuzzelAiService,
     PuzzelDraftService,
     PuzzelReservationSearchService,
+    PuzzelReplyService,
     { provide: PUZZEL_INVOICE_BRIDGE, useClass: NotConnectedInvoiceBridge },
     PuzzleService,
     PuzzleScheduler,

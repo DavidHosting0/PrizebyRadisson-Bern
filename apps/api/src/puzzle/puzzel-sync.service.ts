@@ -8,11 +8,12 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
-import { PuzzelAiNotConfiguredError, PuzzelAiService } from './puzzel-ai.service';
+import { PuzzelAiNotConfiguredError, PuzzelAiService, aiInputOf } from './puzzel-ai.service';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { normalizeAnalysisDetails } from './puzzel-guest-request';
+import { PuzzelReplyService, isGeneralAiFailure } from './puzzel-reply.service';
 import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
-import { hotelNameForTeam } from './puzzel-hotels';
 import type { PuzzelHttpReader } from './puzzel-http-client';
 import {
   PUZZEL_ACTIVE_STATUS_NAMES,
@@ -80,6 +81,7 @@ export class PuzzelSyncService implements OnModuleInit {
     private readonly settings: SettingsService,
     private readonly drafts: PuzzelDraftService,
     private readonly reservations: PuzzelReservationSearchService,
+    private readonly replies: PuzzelReplyService,
   ) {}
 
   /** A run still marked RUNNING after a restart can never finish. */
@@ -152,6 +154,7 @@ export class PuzzelSyncService implements OnModuleInit {
       messagesLoaded = await this.loadChangedMessages(warnings);
       await this.analyzeChangedTickets(warnings);
       await this.reservations.retryOpenTickets();
+      if (this.config.analysisBudget > 0) warnings.push(...(await this.replies.writeDue()));
       await this.drafts.supersedeInactive();
 
       await this.prisma.puzzelSyncRun.update({
@@ -395,8 +398,9 @@ export class PuzzelSyncService implements OnModuleInit {
   }
 
   /**
-   * Analyse when someone opens a ticket: only if there is no analysis yet or it
-   * no longer fits the emails. Returns whether the AI was asked.
+   * When someone opens a ticket: analyse it if there is no analysis yet or it
+   * no longer fits the emails, or write a reply that is still missing.
+   * Returns whether the AI was asked.
    */
   async ensureAnalysis(ticketId: string): Promise<{ analyzed: boolean }> {
     const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
@@ -406,8 +410,13 @@ export class PuzzelSyncService implements OnModuleInit {
         messages: { select: { puzzelEmailId: true, direction: true, bodyText: true } },
       },
     });
-    if (!analysisDue(ticket.analysis, ticket.messages)) return { analyzed: false };
-    await this.analyzeTicket(ticketId);
+    if (this.analyzing.has(ticketId) || analysisDue(ticket.analysis, ticket.messages)) {
+      await this.analyzeTicket(ticketId);
+      return { analyzed: true };
+    }
+    if (!(await this.replies.isDue(ticketId))) return { analyzed: false };
+    if (!normalizeAnalysisDetails(ticket.analysis?.details).reservationSearch) await this.reservations.searchAfterAnalysis(ticketId);
+    await this.replies.update(ticketId);
     return { analyzed: true };
   }
 
@@ -431,28 +440,13 @@ export class PuzzelSyncService implements OnModuleInit {
       throw new Error('Für dieses Ticket sind noch keine E-Mails geladen.');
     }
     const hotel = await this.settings.get();
-    const result = await this.ai.analyze({
-      // A Hamburg-City ticket is answered for Hamburg-City, not for the hotel in the settings (Bern).
-      hotelName: hotelNameForTeam(ticket.team?.name, this.config.defaultTeamName, hotel.name),
-      reference: ticket.reference,
-      subject: ticket.subject,
-      teamName: ticket.team?.name ?? null,
-      today: new Date().toISOString().slice(0, 10),
-      messages: ticket.messages.map((m) => ({
-        direction: m.direction,
-        sentAtText: m.sentAtText,
-        fromName: m.fromName,
-        fromAddress: m.fromAddress,
-        subject: m.subject,
-        bodyText: m.bodyText,
-        attachmentCount: m.attachmentCount,
-      })),
-    });
+    const result = await this.ai.analyze(aiInputOf(ticket, { homeTeam: this.config.defaultTeamName, homeHotel: hotel.name }));
     const data = {
       messagesHash: messagesHash(ticket.messages),
       category: result.category,
       summary: result.summary,
-      suggestedReply: result.suggestedReply,
+      // Written after the search, by PuzzelReplyService.
+      suggestedReply: null,
       details: result.details,
       model: result.model,
     };
@@ -461,13 +455,14 @@ export class PuzzelSyncService implements OnModuleInit {
       create: { ticketId, ...data },
       update: data,
     });
-    // Find the reservations first: the invoice step of the draft counts from the same mail day.
+    // Find the reservations first: the reply then does not ask for what the hotel already has.
     await this.reservations.searchAfterAnalysis(ticketId);
     try {
-      await this.drafts.syncFromAnalysis(ticketId, { force: opts.forceDraft });
+      await this.replies.update(ticketId, { force: opts.forceDraft });
     } catch (e) {
-      this.log.warn(`[Puzzel] Ticket ${ticket.reference}: Entwurf nicht aktualisiert: ${safeErrorText(e)}`);
-      if (opts.forceDraft) throw e;
+      this.log.warn(`[Puzzel] Ticket ${ticket.reference}: Antwort nicht vorbereitet: ${safeErrorText(e)}`);
+      // The analysis is saved, a later sync catches up on the reply (writeDue). Tell when the AI is the reason.
+      if (opts.forceDraft || e instanceof AiError || e instanceof PuzzelAiNotConfiguredError) throw e;
     }
     return analysis;
   }
@@ -520,10 +515,9 @@ export class PuzzelSyncService implements OnModuleInit {
         await this.analyzeTicket(t.id);
         done++;
       } catch (e) {
-        warnings.push(`Ticket ${t.reference}: KI-Analyse fehlgeschlagen (${safeErrorText(e, 120)}).`);
+        warnings.push(`Ticket ${t.reference}: KI-Analyse oder Antwort fehlgeschlagen (${safeErrorText(e, 120)}).`);
         // No key, key rejected or limit reached: the next tickets would fail the same way.
-        if (e instanceof PuzzelAiNotConfiguredError) break;
-        if (e instanceof AiError && (e.kind === 'auth' || e.kind === 'rate_limited')) break;
+        if (isGeneralAiFailure(e)) break;
       }
     }
     return done;

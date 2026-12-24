@@ -4,13 +4,16 @@ import {
   normalizeAnalysisDetails,
   type AnalysisDetails,
   type GuestRequest,
+  type ReplyKind,
   type ReservationField,
   type ReservationKeys,
   type StoredSearchResult,
 } from '../../src/puzzle/puzzel-guest-request';
 import type { PuzzelAiInput } from '../../src/puzzle/puzzel-ai.service';
+import { expectedReplyKind, expectsNoReply, type WrittenReply } from '../../src/puzzle/puzzel-reply';
 import { nameWords, referenceKey } from '../../src/puzzle/puzzel-reservation-match';
 import { searchRequests } from '../../src/puzzle/puzzel-reservation-search.service';
+import { newestSender } from '../../src/puzzle/puzzel-sender-check';
 import { StoredReservationSource } from '../../src/puzzle/puzzel-stored-reservations';
 import { STAYS, madeUpDatabase, type StayKey } from './hotel';
 import type { ExpectedRequest, Goal, TestMail } from './mails';
@@ -54,15 +57,19 @@ const asRequest = (e: ExpectedRequest): GuestRequest => ({
 /** Day of the guest's first mail, as mailDayOf finds it from the stored mails. */
 const firstDay = (m: TestMail) => m.mails.filter((x) => x.by !== 'hotel').map((x) => x.sent).sort()[0];
 
-async function search(m: TestMail, requests: GuestRequest[]): Promise<StoredSearchResult[]> {
-  return searchRequests(new StoredReservationSource(madeUpDatabase(), cipher, 'CHBRNPR'), requests, firstDay(m));
+/** Who signs the mail and for which company, as a careful person reads it. */
+export const signature = (m: TestMail): AnalysisDetails['sender'] => ({ name: m.signed?.name ?? (m.from.name || null), company: m.signed?.company ?? null });
+
+async function search(m: TestMail, requests: GuestRequest[], signed: AnalysisDetails['sender']): Promise<StoredSearchResult[]> {
+  const inbound = m.mails.flatMap((x, i) => (x.by === 'hotel' ? [] : [{ puzzelEmailId: i, direction: 'INBOUND', fromName: m.from.name || null, fromAddress: m.from.address }]));
+  return searchRequests(new StoredReservationSource(madeUpDatabase(), cipher, 'CHBRNPR'), requests, firstDay(m), newestSender(inbound, signed));
 }
 
 /** The search alone: with the details a careful person reads in the mail. */
 export async function evaluateSearch(mails: TestMail[]): Promise<SearchReport[]> {
   const out: SearchReport[] = [];
   for (const m of mails) {
-    const results = await search(m, m.requests.map(asRequest));
+    const results = await search(m, m.requests.map(asRequest), signature(m));
     m.requests.forEach((expected, index) => out.push({ mail: m.id, index, expected, result: results[index], verdict: judge(expected.goal, results[index]) }));
   }
   return out;
@@ -84,7 +91,12 @@ export type AiReport = {
   differences: string[];
   fields: { right: number; expected: number };
   search: SearchReport[];
+  /** With a reply writer: what it wrote, and the kind that follows from the search (null: only the mail can tell). */
+  reply?: { kind: ReplyKind; expected: ReplyKind | null; text: string | null };
 };
+
+type Analyze = (input: PuzzelAiInput, m: TestMail) => Promise<{ category?: string; details: unknown }>;
+type WriteReply = (input: PuzzelAiInput, details: AnalysisDetails, m: TestMail) => Promise<WrittenReply>;
 
 /** One mail as the sync hands it to the analysis. */
 export const aiInput = (m: TestMail): PuzzelAiInput => ({
@@ -120,13 +132,16 @@ const overlap = (e: ExpectedRequest, r: ReservationKeys) =>
 /** Fields that only repeat another one in the guest's own words. */
 const NOT_COMPARED: readonly ReservationField[] = ['datesText', 'bookingPlatform'];
 
-/** The whole way: analysis (a function, so a test can hand in a fake one), then the search with what it wrote. */
-export async function evaluateWithAi(mails: TestMail[], analyze: (input: PuzzelAiInput, m: TestMail) => Promise<{ details: unknown }>): Promise<AiReport[]> {
+/** The whole way: analysis (a function, so a test can hand in a fake one), then the search with what it wrote, then the reply if wanted. */
+export async function evaluateWithAi(mails: TestMail[], analyze: Analyze, writeReply?: WriteReply): Promise<AiReport[]> {
   const out: AiReport[] = [];
   for (const m of mails) {
     let details: AnalysisDetails;
+    let category = '';
     try {
-      details = normalizeAnalysisDetails((await analyze(aiInput(m), m)).details);
+      const analysis = await analyze(aiInput(m), m);
+      category = analysis.category ?? '';
+      details = normalizeAnalysisDetails(analysis.details);
     } catch (e) {
       out.push({
         mail: m.id,
@@ -140,7 +155,7 @@ export async function evaluateWithAi(mails: TestMail[], analyze: (input: PuzzelA
       });
       continue;
     }
-    const results = await search(m, details.requests);
+    const results = await search(m, details.requests, details.sender);
     const report: AiReport = {
       mail: m.id,
       error: null,
@@ -169,6 +184,14 @@ export async function evaluateWithAi(mails: TestMail[], analyze: (input: PuzzelA
       const result = i === undefined ? undefined : results[i];
       report.search.push({ mail: m.id, index, expected, result, verdict: judge(expected.goal, result) });
     });
+    if (writeReply && !expectsNoReply(category, details)) {
+      const searched = { ...details, reservationSearch: { searchedAt: '', source: '', mailDay: firstDay(m), results } };
+      try {
+        report.reply = { ...(await writeReply(aiInput(m), searched, m)), expected: expectedReplyKind(searched) };
+      } catch (e) {
+        report.error = `Antwort: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    }
     out.push(report);
   }
   return out;
@@ -210,8 +233,15 @@ export function aiSummary(reports: AiReport[]): string {
       !r.error && !r.topicOk && `Themen: ${r.topics.join(', ') || 'keine'}`,
       !r.error && r.requests.read !== r.requests.expected && `${r.requests.read} statt ${r.requests.expected} Reservierungen`,
       ...r.differences,
+      r.reply?.expected && r.reply.kind !== r.reply.expected && `Antwort ${r.reply.kind} statt ${r.reply.expected}`,
     ].filter(Boolean);
     if (notes.length) lines.push(`  ${r.mail}: ${notes.join('; ')}`);
+  }
+  const replies = reports.filter((r) => r.reply);
+  if (replies.length) {
+    const judged = replies.filter((r) => r.reply!.expected);
+    lines.push(`Antworten: ${replies.length} · Art wie erwartet: ${judged.filter((r) => r.reply!.kind === r.reply!.expected).length}/${judged.length}`);
+    for (const r of replies) lines.push('', `--- ${r.mail} (${r.reply!.kind})`, r.reply!.text ?? '(kein Text)');
   }
   return [...lines, '', searchSummary(reports.flatMap((r) => r.search))].join('\n');
 }

@@ -115,8 +115,16 @@ export type AnalysisDetails = {
   missingInfo: string[];
   otherDetails: string[];
   guestLanguage: string;
-  /** Null for analyses made before prepared replies existed. */
+  /** Who wrote the newest mail, as they sign it (not who stayed); both null in older analyses. */
+  sender: { name: string | null; company: string | null };
+  /** Kind of the prepared reply; null as long as none is written (and in analyses from before prepared replies). */
   replyKind: ReplyKind | null;
+  /**
+   * What was known about the reservations when the reply was written (see
+   * puzzel-reply). Null: not written yet. Undefined: an analysis from before
+   * replies were written after the search; its reply came with the analysis.
+   */
+  replyBasis?: string | null;
   rationale: string;
   confidence: (typeof CONFIDENCES)[number];
   /** Result of the automatic search in the stored hotel reservations (see puzzel-reservation-search). */
@@ -202,6 +210,27 @@ export type StepOutcome = (typeof STEP_OUTCOMES)[number];
 
 export type SearchStepRun = SearchStep & { outcome: StepOutcome; hits: number };
 
+export const SENDER_REASONS = ['hotel', 'email', 'colleague', 'company', 'name', 'name_only', 'other_email', 'last_name', 'stranger'] as const;
+/**
+ * Why the sender of the mail fits the reservation, or why not:
+ * hotel: a colleague of the hotel wrote (forwarded mail); email: their address
+ * is on the reservation; colleague: same company mail domain as an address on
+ * it; company: they write for a company on it; name: the guest's name, and the
+ * mail knows the number, the dates or the room.
+ * Not enough: name_only: the same name, but nothing else shows it is them;
+ * other_email: the same name, but the reservation has another address and the
+ * mail knows no date or number; last_name: only the last name is the same;
+ * stranger: nothing in common.
+ */
+export type SenderReason = (typeof SENDER_REASONS)[number];
+
+/** Whether the person who gets the reply belongs to the reservation (see puzzel-sender-check). */
+export type SenderCheck = {
+  fits: boolean;
+  /** Null for people who may not see reservations. */
+  reason: SenderReason | null;
+};
+
 export type StoredSearchResult = {
   requestIndex: number;
   status: 'found' | 'choose' | 'not_found' | 'skipped';
@@ -209,6 +238,8 @@ export type StoredSearchResult = {
   via: SearchStepKind | null;
   match: SearchHit | null;
   candidates: SearchHit[];
+  /** Only for a found reservation; null when it was not compared (searches from before the check). */
+  sender: SenderCheck | null;
   /** German, for staff. */
   note: string | null;
   /** The whole plan with what each step brought: the instructions for a script in EMMA's Search Reservation. */
@@ -229,10 +260,15 @@ const MAX_CHANGES = 12;
 
 /**
  * The search as a person without the right to see reservations gets it: what
- * was searched and whether it was found, but not which reservation.
+ * was searched and whether it was found, but not which reservation. They still
+ * learn that the sender does not fit (they may be the one who sends the
+ * invoice), but not why: that would tell what is on the reservation.
  */
 export function hideReservationDetails(search: StoredReservationSearch): StoredReservationSearch {
-  return { ...search, results: search.results.map((r) => ({ ...r, match: null, candidates: [] })) };
+  return {
+    ...search,
+    results: search.results.map((r) => ({ ...r, match: null, candidates: [], sender: r.sender && { fits: r.sender.fits, reason: null } })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -302,6 +338,13 @@ function coerceHit(raw: unknown): SearchHit | null {
   return reservationId ? { reservationId, label: str(h.label, 200) } : null;
 }
 
+function coerceSenderCheck(raw: unknown): SenderCheck | null {
+  const c = record(raw);
+  if (typeof c.fits !== 'boolean') return null;
+  const known = typeof c.reason === 'string' && (SENDER_REASONS as readonly string[]).includes(c.reason);
+  return { fits: c.fits, reason: known ? (c.reason as SenderReason) : null };
+}
+
 function coerceQuery(raw: unknown): SearchQuery | null {
   const q = record(raw);
   if (q.by === 'number') {
@@ -355,6 +398,7 @@ export function coerceReservationSearch(raw: unknown): StoredReservationSearch |
         via: typeof r.via === 'string' && (SEARCH_STEP_KINDS as readonly string[]).includes(r.via) ? (r.via as SearchStepKind) : null,
         match: coerceHit(r.match),
         candidates: (Array.isArray(r.candidates) ? r.candidates : []).map(coerceHit).filter((h): h is SearchHit => !!h).slice(0, 8),
+        sender: coerceSenderCheck(r.sender),
         note: strOrNull(r.note, 600),
         steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, MAX_STEPS).map(coerceStep).filter((t): t is SearchStepRun => !!t),
       };
@@ -404,6 +448,8 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
     issueLabel: str(d.issueLabel, 120),
     otherDetails: stringList(d.otherDetails, 12),
     guestLanguage: str(d.guestLanguage, 12) || 'de',
+    sender: { name: strOrNull(record(d.sender).name, 120), company: strOrNull(record(d.sender).company, 200) },
+    ...(d.replyBasis === null || typeof d.replyBasis === 'string' ? { replyBasis: strOrNull(d.replyBasis, 400) } : {}),
     rationale: str(d.rationale, 1200),
     confidence: oneOf(d.confidence, CONFIDENCES, 'low'),
   };

@@ -219,6 +219,17 @@ test('planDraft: a new analysis replaces an untouched draft but keeps an edited 
   assert.equal(plan({ existing: { ...open, edited: true }, force: true }), 'replace');
 });
 
+test('planDraft: a reply written again for the same mails replaces only an untouched, unsent draft', () => {
+  const same = { ...open, messagesHash: 'h2' };
+  assert.equal(plan({ existing: same, renewed: true }), 'replace');
+  assert.equal(plan({ existing: { ...same, sendState: 'failed' }, renewed: true }), 'replace');
+  assert.equal(plan({ existing: { ...same, edited: true }, renewed: true }), 'keep');
+  assert.equal(plan({ existing: same, renewed: true, replyText: null }), 'keep');
+  assert.equal(plan({ existing: same, renewed: true, ticketActive: false }), 'keep');
+  for (const sendState of ['pending', 'sent', 'unclear'] as const) assert.equal(plan({ existing: { ...same, sendState }, renewed: true }), 'keep');
+  assert.equal(plan({ existing: { ...same, status: 'DISCARDED' }, renewed: true }), 'keep');
+});
+
 test('planDraft: answered in Puzzel or closed makes an open draft superseded', () => {
   assert.equal(plan({ existing: open, latestInbound: false }), 'supersede');
   assert.equal(plan({ existing: { ...open, edited: true }, ticketActive: false }), 'supersede');

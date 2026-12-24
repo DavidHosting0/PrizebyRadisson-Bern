@@ -34,7 +34,7 @@ function makeService(opts: { hasPassword?: boolean; pausedWithoutSession?: boole
         ? { loginPausedUntil: new Date(now + 10 * MIN), hasSession: false }
         : { loginPausedUntil: null, hasSession: true },
   };
-  const svc = new PuzzelSyncService(prisma as never, session as never, {} as never, settings as never, {} as never, {} as never);
+  const svc = new PuzzelSyncService(prisma as never, session as never, {} as never, settings as never, {} as never, {} as never, {} as never);
   // The run itself is not under test: finish at once.
   (svc as unknown as { execute: () => Promise<void> }).execute = async () => undefined;
   return { svc, starts: () => created };

@@ -10,10 +10,12 @@ import type { Prisma } from '@prisma/client';
  */
 
 type Names = { guest: string; client?: string; company?: string; group?: string; bookingFile?: string };
-export type MadeUpStay = Names & { id: string; arrival: string; departure: string; room: string | null };
+/** mails and others: in the details of the reservation, which PrizeBern has only for some. */
+type Contacts = { mails?: string[]; others?: string[] };
+export type MadeUpStay = Names & Contacts & { id: string; arrival: string; departure: string; room: string | null };
 
 let next = 1;
-const stay = (guest: string, arrival: string, departure: string, room: string | null, more: Partial<Names> = {}): MadeUpStay => ({
+const stay = (guest: string, arrival: string, departure: string, room: string | null, more: Partial<Names> & Contacts = {}): MadeUpStay => ({
   id: `01900${String(next++).padStart(5, '0')}`,
   guest,
   arrival,
@@ -75,10 +77,17 @@ export const STAYS = {
   doubleCharge: stay('NOVOTNY, JAN', '2026-11-29', '2026-12-01', '537', { client: 'Trivago', bookingFile: 'TRV-5582034' }),
   otaNumber: stay('ANDERSSON, LINNEA', '2026-11-14', '2026-11-16', '538', { client: 'Booking.com' }),
   invoiceOnly: stay('KAUFMANN, RETO', '2026-11-04', '2026-11-05', '539'),
-  emailOnly: stay('FANKHAUSER, MIRJAM', '2026-12-03', '2026-12-04', '540'),
+  emailOnly: stay('FANKHAUSER, MIRJAM', '2026-12-03', '2026-12-04', '540', { mails: ['mirjam.fankhauser@example.com'] }),
   sevenMonths: stay('ZURBRUEGG, ALAIN', '2026-05-11', '2026-05-13', '541'),
   agency1: stay('LEHTINEN, AINO', '2026-12-06', '2026-12-08', '542', { client: 'Fernweh Reisen GmbH' }),
   agency2: stay('KORHONEN, EERO', '2026-12-06', '2026-12-08', '543', { client: 'Fernweh Reisen GmbH' }),
+  // Who may get the invoice
+  namesake: stay('ROTHENFLUH, DANIELA', '2026-11-17', '2026-11-19', '550', { client: 'Booking.com', mails: ['daniela.rothenfluh@gmx.example.com'] }),
+  relayMail: stay('BOSSHARDT, NILS', '2026-11-26', '2026-11-28', '551', { client: 'Booking.com', mails: ['nbossh.482913@guest.booking.com'] }),
+  colleague: stay('TSCHUDIN, MARLENE', '2026-12-02', '2026-12-04', '552', { mails: ['m.tschudin@steinbock-druck.example.com'] }),
+  travelsTogether: stay('ZELLWEGER, PASCAL', '2026-11-13', '2026-11-15', '553', { others: ['Indergand, Rahel'] }),
+  forwarded: stay('STUDHALTER, IVO', '2026-12-06', '2026-12-07', '554'),
+  competitor: stay('HUGENTOBLER, SILVIA', '2026-11-30', '2026-12-02', '555', { client: 'Glarisegg Elektro AG' }),
 } satisfies Record<string, MadeUpStay>;
 
 export type StayKey = keyof typeof STAYS;
@@ -147,6 +156,12 @@ export function madeUpDatabase(others = 1500): SnapshotReader {
   const rows = [...Object.values(STAYS), ...otherStays(others)].map(toRow).sort((a, b) => a.id.localeCompare(b.id));
   return {
     reservationSnapshot: {
+      findFirst: async (args: Prisma.ReservationSnapshotFindFirstArgs) => {
+        const s = Object.values<MadeUpStay>(STAYS).find((x) => x.id === args.where?.reservationId);
+        if (!s?.mails && !s?.others) return { detailEnc: null };
+        const guests = [...(s.mails ?? []).map((Mail) => ({ Name: s.guest, Mail })), ...(s.others ?? []).map((Name) => ({ Name, Mail: '' }))];
+        return { detailEnc: JSON.stringify({ guests }) };
+      },
       findMany: async (args: Prisma.ReservationSnapshotFindManyArgs) => {
         const where = args.where as { reservationId?: { in: string[] }; arrivalDate?: { lte: Date }; departureDate?: { gte: Date } };
         const cursor = (args.cursor as { id?: string } | undefined)?.id;

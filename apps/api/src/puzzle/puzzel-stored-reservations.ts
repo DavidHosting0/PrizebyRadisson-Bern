@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
+import { decryptDetailBundle } from '../reservations/reservation-detail-bundle';
 import { decryptSensitivePayload, type ReservationSensitivePayload } from '../reservations/reservation-sensitive';
-import type { NumberKind, ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
+import type { NumberKind, ReservationCandidate, ReservationContacts, ReservationSource } from './puzzel-reservation-match';
 
 /**
  * The reservations PrizeBern already keeps from EMMA (ReservationSnapshot:
@@ -16,6 +17,10 @@ import type { NumberKind, ReservationCandidate, ReservationSource } from './puzz
  * arrive, and invoice numbers and platform booking numbers cannot be
  * searched directly; the plan then looks through the stays of the time in
  * question.
+ *
+ * Other guests and mail addresses are only in the details of a reservation
+ * (detailEnc), which are kept only when someone loaded them in PrizeBern;
+ * contactsOf reads them for one reservation, after it was found.
  */
 
 export const STORED_SOURCE = 'emma_stored';
@@ -40,7 +45,10 @@ export type SnapshotRow = Prisma.ReservationSnapshotGetPayload<{ select: typeof 
 
 /** The part of PrismaService this source uses. */
 export type SnapshotReader = {
-  reservationSnapshot: { findMany(args: Prisma.ReservationSnapshotFindManyArgs): Promise<SnapshotRow[]> };
+  reservationSnapshot: {
+    findMany(args: Prisma.ReservationSnapshotFindManyArgs): Promise<SnapshotRow[]>;
+    findFirst(args: Prisma.ReservationSnapshotFindFirstArgs): Promise<{ detailEnc: string | null } | null>;
+  };
 };
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -117,6 +125,16 @@ export class StoredReservationSource implements ReservationSource {
       hit.catch(() => this.windows.delete(key));
     }
     return hit;
+  }
+
+  async contactsOf(reservationId: string): Promise<ReservationContacts> {
+    const row = await this.db.reservationSnapshot.findFirst({ where: { hotelId: this.hotelId, reservationId }, select: { detailEnc: true } });
+    const guests = decryptDetailBundle(this.cipher, row?.detailEnc)?.guests ?? [];
+    const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    return {
+      names: guests.map((g) => (text(g.Surname) ? [text(g.Surname), text(g.FirstName)].filter(Boolean).join(', ') : text(g.Name))).filter(Boolean),
+      mails: guests.map((g) => text(g.Mail)).filter(Boolean),
+    };
   }
 
   private async readWindow(from: string, to: string): Promise<ReservationCandidate[]> {

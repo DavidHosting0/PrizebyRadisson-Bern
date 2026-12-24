@@ -44,6 +44,8 @@ export type DraftPlanInput = {
   latestInbound: boolean;
   /** A person asked for a new draft. */
   force?: boolean;
+  /** The reply was written again for the same emails: a later search found the reservation. */
+  renewed?: boolean;
 };
 
 /**
@@ -69,7 +71,7 @@ export function planDraft(input: DraftPlanInput): DraftPlan {
   }
   // Open and not sent.
   if (input.force) return hasText ? 'replace' : 'keep';
-  if (existing.messagesHash === input.analysisHash) return 'keep';
+  if (existing.messagesHash === input.analysisHash) return input.renewed && wanted && !existing.edited ? 'replace' : 'keep';
   if (!input.ticketActive || !input.latestInbound) return 'supersede';
   if (existing.edited) return 'keep';
   return hasText ? 'replace' : 'keep';

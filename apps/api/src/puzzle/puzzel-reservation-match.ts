@@ -36,6 +36,9 @@ export type ReservationCandidate = {
   references?: string[];
 };
 
+/** Names and mail addresses of all guests of a reservation, where the hotel system has them. */
+export type ReservationContacts = { names: string[]; mails: string[] };
+
 /** The two searches the hotel system offers. Both only read. */
 export interface ReservationSource {
   /** Reservations with exactly this number: the hotel's reservation number, an invoice number, or a platform or company booking number. */
@@ -48,6 +51,8 @@ export interface ReservationSource {
   findByStay(from: string, to: string): Promise<ReservationCandidate[]>;
   /** False when this source cannot search by that kind of number (the step is then skipped). Default: it can. */
   canFindByNumber?(kind: NumberKind): boolean;
+  /** Who is on one reservation, to compare with the sender of the mail. Reads only that reservation. */
+  contactsOf?(reservationId: string): Promise<ReservationContacts>;
 }
 
 // ---------------------------------------------------------------------------
@@ -179,6 +184,19 @@ function lastNameWords(name: string): string[] {
   return comma > 0 ? nameWords(name.slice(0, comma)) : nameWords(name).slice(-1);
 }
 
+/** The last name of someone on the reservation is in the given name: "Lea Muster" and "MUSTER, TOM". */
+export function sameLastName(given: string, names: string[]): boolean {
+  return names.some((n) => {
+    if (isPlaceholderName(n)) return false;
+    const [g] = wordPair(given, n);
+    const last = lastNameWords(n);
+    return last.some((w) => w.length > 1) && (last.every((w) => g.includes(w)) || g.includes(last.join('')));
+  });
+}
+
+/** The given name is this person's: like sameGuest, and the last name is part of it ("Anna" alone is not "MUSTER, ANNA"). */
+export const samePerson = (given: string, names: string[]): boolean => names.some((n) => sameGuest(given, [n]) && sameLastName(given, [n]));
+
 /**
  * The name from the mail is probably one of the names on the reservation,
  * only spelled differently ("Meyer" and "MEIER", a typing mistake, another
@@ -210,11 +228,13 @@ export function similarGuest(given: string, names: string[], withDates = true): 
 
 const LEGAL_FORMS = new Set(['ag', 'gmbh', 'sa', 'sarl', 'sagl', 'ltd', 'limited', 'inc', 'llc', 'co', 'kg', 'se', 'plc', 'bv', 'nv', 'spa', 'srl', 'the']);
 
+/** The words of a company name without the legal form. */
+export const companyWords = (name: string): string[] => nameWords(name).filter((w) => !LEGAL_FORMS.has(w));
+
 /** "Beispiel AG" fits "Beispiel"; the legal form does not count. */
 export function sameCompany(a: string, b: string): boolean {
-  const words = (s: string) => nameWords(s).filter((w) => !LEGAL_FORMS.has(w));
-  const x = words(a);
-  const y = words(b);
+  const x = companyWords(a);
+  const y = companyWords(b);
   return x.length > 0 && y.length > 0 && sameWords(x, y);
 }
 

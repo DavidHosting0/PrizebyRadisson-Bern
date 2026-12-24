@@ -61,8 +61,11 @@ export class PuzzelDraftService implements OnModuleInit {
   // From the analysis
   // -------------------------------------------------------------------------
 
-  /** Bring the ticket's draft in line with its analysis (after every analysis). */
-  async syncFromAnalysis(ticketId: string, opts: { force?: boolean } = {}): Promise<void> {
+  /**
+   * Bring the ticket's draft in line with its analysis (after every analysis).
+   * renewed: the reply was written again for the same emails.
+   */
+  async syncFromAnalysis(ticketId: string, opts: { force?: boolean; renewed?: boolean } = {}): Promise<void> {
     const ticket = await this.prisma.puzzelTicket.findUnique({
       where: { id: ticketId },
       select: {
@@ -89,6 +92,7 @@ export class PuzzelDraftService implements OnModuleInit {
       ticketActive: ACTIVE_TICKET_STATUSES.includes(ticket.status),
       latestInbound: ticket.messages[0]?.direction === 'INBOUND',
       force: opts.force,
+      renewed: opts.renewed,
     });
     if (plan === 'keep') return;
     if (plan === 'supersede') {

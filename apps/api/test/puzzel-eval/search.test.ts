@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
 import { emptyReservation } from '../../src/puzzle/puzzel-guest-request';
-import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary } from './evaluate';
+import { replyInstructions } from '../../src/puzzle/puzzel-reply';
+import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary, signature } from './evaluate';
 import { TEST_MAILS, type TestMail } from './mails';
 
 /**
@@ -16,7 +17,7 @@ test('test mails: made up, unique, enough', () => {
   assert.equal(new Set(TEST_MAILS.map((m) => m.id)).size, TEST_MAILS.length);
   for (const m of TEST_MAILS) {
     const addresses = [m.from.address, ...m.mails.flatMap((x) => x.body.match(/\S+@\S+/g) ?? [])];
-    for (const a of addresses) assert.match(a, /@example\.com$/, `${m.id}: only example.com addresses, never a real guest`);
+    for (const a of addresses) assert.match(a, /@([a-z-]+\.)?example\.com$|^front\.office@radissonhotels\.com$/, `${m.id}: only example.com addresses, never a real guest`);
   }
 });
 
@@ -29,14 +30,50 @@ test('the search reaches the goal of every test mail, and never takes a wrong re
   assert.deepEqual(reports.filter((r) => r.verdict === 'reached' && r.expected.later).map((r) => r.mail), [], summary);
 });
 
+test('the sender is compared with every reservation that is found', async () => {
+  const found = (await evaluateSearch(TEST_MAILS)).filter((r) => r.result?.status === 'found');
+  const label = (r: (typeof found)[number]) => `${r.mail}#${r.index + 1}`;
+  assert.deepEqual(
+    found.map((r) => [label(r), r.result!.sender?.reason]),
+    found.map((r) => [label(r), r.expected.sender]),
+  );
+  const fits = (r: (typeof found)[number]) => ['hotel', 'email', 'colleague', 'company', 'name'].includes(r.expected.sender!);
+  assert.deepEqual(found.filter((r) => r.result!.sender!.fits !== fits(r)).map(label), []);
+});
+
 /** What the AI would answer if it read a mail like a careful person. */
 const perfectAnswer = (m: TestMail) =>
   coerceAiOutput({
     category: 'SONSTIGES',
     topics: [m.topic],
     requests: m.requests.map((r) => ({ action: r.action, label: '', reservation: { ...emptyReservation(), ...r.reservation }, changes: [], sendTo: '' })),
-    reply: { kind: 'answer_only', text: '' },
+    senderName: signature(m).name ?? '',
+    senderCompany: signature(m).company ?? '',
   });
+
+test('the reply follows the search: it asks for details only where the reservation stays unknown', async () => {
+  const kinds = async (ids: string[]) =>
+    (await evaluateWithAi(TEST_MAILS.filter((m) => ids.includes(m.id)), async (_input, m) => perfectAnswer(m), async (_input, details) => ({
+      kind: 'answer_only',
+      text: replyInstructions(details),
+    }))).map((r) => [r.mail, r.reply?.expected]);
+  // name-only: found although the guest names no date. regular-guest: three stays fit, only the guest knows which.
+  assert.deepEqual(await kinds(['name-only', 'name-and-dates', 'regular-guest', 'parking-question', 'future-stay']), [
+    ['name-and-dates', 'invoice_attached'],
+    ['name-only', 'invoice_attached'],
+    ['regular-guest', 'ask_for_details'],
+    ['future-stay', null],
+    ['parking-question', null],
+  ]);
+  // Nothing from the hotel system gets into the prompt of a reply.
+  const replies = await evaluateWithAi(TEST_MAILS, async (_input, m) => perfectAnswer(m), async (_input, details) => ({ kind: 'answer_only', text: replyInstructions(details) }));
+  for (const r of replies) {
+    for (const x of r.search) {
+      for (const hit of [x.result?.match, ...(x.result?.candidates ?? [])]) if (hit) assert.ok(!r.reply!.text!.includes(hit.label), r.mail);
+    }
+  }
+  assert.match(aiSummary(replies), /Antwort answer_only statt invoice_attached/);
+});
 
 test('the run with the AI: a perfect analysis brings the same result, mistakes are counted', async () => {
   const mails = TEST_MAILS.filter((m) => ['name-and-dates', 'three-in-one-mail', 'parking-question'].includes(m.id));

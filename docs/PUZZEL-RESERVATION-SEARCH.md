@@ -5,7 +5,8 @@ lists **every reservation the mail mentions as its own entry**, with everything
 that helps to find it: number, names, dates, room, company and so on. For each
 entry, PrizeBern builds a **search plan**: an ordered list of searches, best
 first, with fallbacks. It follows the plan right after the analysis and stores
-the result with the analysis.
+the result with the analysis. Only then is the reply written (section 8), so it
+does not ask the guest for dates the hotel has already found.
 
 Today the plan runs against the reservations PrizeBern already keeps from EMMA
 (`ReservationSnapshot`). This document also covers how a later script should
@@ -22,7 +23,9 @@ Code:
 | Name, date, room and number comparisons | `apps/api/src/puzzle/puzzel-reservation-match.ts` |
 | Source over the stored EMMA reservations | `apps/api/src/puzzle/puzzel-stored-reservations.ts` |
 | Running it after each analysis; storing the result | `apps/api/src/puzzle/puzzel-reservation-search.service.ts` |
-| Ticket page | `apps/web/components/puzzle/TicketSidebar.tsx` (`ReservationCard`) |
+| Does the sender belong to the reservation (section 9) | `apps/api/src/puzzle/puzzel-sender-check.ts` |
+| Writing the reply after the search (section 8) | `apps/api/src/puzzle/puzzel-reply.ts` (rules, prompt), `puzzel-reply.service.ts` |
+| Ticket page | `apps/web/components/puzzle/TicketSidebar.tsx` (`ReservationCard`), `PreparedReply.tsx`, `TicketActions.tsx` (send dialog) |
 | Made-up test mails that measure all of this (section 7) | `apps/api/test/puzzel-eval/` |
 
 ## 1. What the AI writes down per reservation
@@ -166,6 +169,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
       "via": "guestArrival",
       "match": { "reservationId": "0100000001", "label": "BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410" },
       "candidates": [],                  // for "choose", at most 8
+      "sender": { "fits": true, "reason": "name" },   // only for "found", see section 9; null when not compared
       "note": "Gefunden über Name und Anreise.",
       "steps": [ /* the whole plan with outcome and hits, see 2. */ ]
     }
@@ -177,7 +181,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 - The sync runs it **again for open tickets** with a reservation that was not found, because the EMMA sync adds reservations all day: every 6 hours per ticket, at most 5 tickets per run, longest waiting first (`retryOpenTickets`). This costs no AI call.
 - A search never changes `PuzzelTicketAnalysis.updatedAt`. The sync compares that time with the last loaded mails to see whether a new analysis is due.
 - `POST /puzzle/tickets/:id/reservation-search` runs it again (permission `PUZZEL_TICKETS_READ`; refused for other hotels). The ticket page calls it once by itself for analyses made before the search existed.
-- **Which** reservation was found (number, label, candidates) is shown only to people with `RESERVATIONS_READ`. Others see the status and the steps. The ticket list (`GET /puzzle/tickets`) only gets the topics, for everyone: no guest details and no search result.
+- **Which** reservation was found (number, label, candidates) is shown only to people with `RESERVATIONS_READ`. Others see the status and the steps, and whether the sender fits, but not why. The ticket list (`GET /puzzle/tickets`) only gets the topics, for everyone: no guest details and no search result.
 - The prepared reply's invoice step uses the same plan with the same `mailDay`.
 - It never writes to EMMA or Puzzel. The reply is still sent only by a person.
 
@@ -243,7 +247,7 @@ The ticket page shows this list per reservation, with what each step found ("Suc
 
 ## 7. Test mails
 
-`apps/api/test/puzzel-eval/` holds about 45 **made-up** mails (`mails.ts`) and a made-up hotel with about 1,550 stays (`hotel.ts`). Each mail says what a careful person would read in it, and which reservation it means. Use them to see whether a change helps or hurts.
+`apps/api/test/puzzel-eval/` holds 50 **made-up** mails (`mails.ts`) and a made-up hotel with about 1,550 stays (`hotel.ts`). Each mail says what a careful person would read in it, which reservation it means, and whether its sender belongs to that reservation. Use them to see whether a change helps or hurts.
 
 Every result is one of: `reached` (exactly the goal), `by_hand` (a person still has to pick), `missed`, or `wrong` (another reservation was taken). **`wrong` must never happen.**
 
@@ -254,6 +258,46 @@ Every result is one of: `reached` (exactly the goal), `by_hand` (a person still 
   ```
 
   It fails when a mail no longer reaches its goal. Mails marked `later` cannot be solved yet; the mark says which step of the plan should bring them.
-- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it. The key goes into `PUZZEL_EVAL_API_KEY` for that one command, never into a file.
+- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it. With `--replies` it also writes and prints the replies, which doubles the number of calls. The key goes into `PUZZEL_EVAL_API_KEY` for that one command, never into a file.
 
 When a real mail was not understood, add a **made-up** one with the same difficulty. Never copy a guest's mail, name or number: the repository is public.
+
+## 8. The reply comes after the search
+
+Order for every new analysis: **analysis** (AI) → **search** (no AI) → **reply** (a second, smaller AI call).
+
+The analysis writes no reply any more. For each request, `reservationState` says what the search means for the reply:
+
+| State | When | Effect |
+| --- | --- | --- |
+| `known` | found; or exactly one suggestion; or the mail names enough (a number, or a name with a date) for a person to find it | the reply never asks for it |
+| `ask` | not found, or several stays fit, and the mail names too little; the request needs the reservation (invoice, refund, cancellation) | the reply asks for the number, or the name with the dates |
+| `optional` | not found, but the answer works without it (a complaint, a question) | nothing is asked |
+
+- The AI is told only the state, **never which reservation was found or whose it is**. So nothing from EMMA can get into a mail to a stranger. The reply also never says that a reservation was found.
+- `details.missingInfo` holds only what is missing for the change itself (an address, for example). What is missing to find the reservation is added when the ticket is read (`openQuestions`), so it disappears once a later search finds the reservation.
+- `details.replyBasis` stores the states the reply was written for. `null` means that it is not written yet. Analyses from before this order have no `replyBasis`; they keep the reply they came with.
+- The AI is asked only when a draft would be used: the ticket is open, the guest wrote last, and nobody has edited, sent or discarded the draft. Advertising gets no reply and no call.
+- When a later search finds the reservation, a draft that still asks for details is **written once more**. A draft somebody has edited stays as it is; the ticket page then says that nothing is missing any more.
+- If the reply fails, the analysis and the search stay. The sync writes missing replies later (at most 5 per run) and waits one hour before it tries a failed ticket again.
+
+## 9. Does the sender belong to the reservation?
+
+For every reservation that was found, `checkSender` compares the person who gets the reply (the sender of the newest mail from outside) with the reservation. An invoice holds an address and stay dates, so it must not go to someone who only knows a guest's name.
+
+| `reason` | `fits` | Meaning |
+| --- | --- | --- |
+| `hotel` | yes | an address of the hotel (a colleague forwards the mail) |
+| `email` | yes | the address is on the reservation |
+| `colleague` | yes | same mail domain as the guest's address on the reservation (not for public providers such as Gmail) |
+| `company` | yes | writes for the company on the reservation (signature or mail domain); booking channels do not count |
+| `name` | yes | the guest's name, and the mail knows the dates, the room or a number |
+| `name_only` | **no** | only the name is the same; the mail knows nothing about the stay |
+| `other_email` | **no** | as `name_only`, and the reservation has another address |
+| `last_name` | **no** | only the last name is the same |
+| `stranger` | **no** | neither name nor company fits |
+
+- It **only warns**. Assistants, accounting departments and family members write for guests every day, and an address can be forged. A person decides.
+- The ticket page shows the reason. Before a reply **with attachments** goes to a sender who does not fit, the send dialog asks for a tick that the address was checked.
+- Addresses and other guests are compared only when they are stored (`detailEnc`, filled when someone opened the reservation's details in PrizeBern). This reads the one reservation that was found, never many.
+- Searches from before this check have no result (`sender` is missing). "Erneut suchen" adds it.

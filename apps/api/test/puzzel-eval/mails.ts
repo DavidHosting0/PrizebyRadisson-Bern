@@ -1,11 +1,11 @@
-import type { InvoiceAction, ReservationKeys, TicketTopic } from '../../src/puzzle/puzzel-guest-request';
+import type { InvoiceAction, ReservationKeys, SenderReason, TicketTopic } from '../../src/puzzle/puzzel-guest-request';
 import type { StayKey } from './hotel';
 
 /**
  * Made-up test mails for the ticket analysis and the reservation search, with
  * what a careful person would read in them and which reservation they mean
- * (hotel.ts). Every name, number and address is invented (example.com); never
- * put a real guest mail here, the repository is public.
+ * (hotel.ts). Every name, number and address is invented (example.com, or a
+ * made-up company or mail provider under it); never put a real guest mail here, the repository is public.
  *
  * "reads" is what the AI should write down. The search is measured with it
  * (free, runs as a test) or with what the real AI wrote (run-with-ai.ts).
@@ -24,6 +24,8 @@ export type ExpectedRequest = {
   action: InvoiceAction;
   reservation: Partial<ReservationKeys>;
   goal: Goal;
+  /** For a reservation that is found: why the sender fits it, or why not (puzzel-sender-check). */
+  sender?: SenderReason;
   /** Not possible yet, and which step of the plan of December 2026 should bring it. */
   later?: string;
 };
@@ -34,6 +36,8 @@ export type TestMail = {
   about: string;
   subject: string;
   from: { name: string; address: string };
+  /** Who signs, where that is not the name in "from", and the company they write for. */
+  signed?: { name?: string; company?: string };
   /** Oldest first; sent is hotel time, YYYY-MM-DD. by: who wrote it (default: the guest). */
   mails: { sent: string; body: string; by?: 'hotel' }[];
   topic: TicketTopic;
@@ -51,7 +55,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Nina Hofstetter', 'nina.h'),
     mails: [{ sent: '2026-12-01', body: 'Guten Tag\n\nKönnen Sie mir bitte die Rechnung zu meiner Reservierung 190000001 noch einmal schicken?\n\nFreundliche Grüsse\nNina Hofstetter' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Nina Hofstetter', reservationNumber: '190000001' }, goal: { found: 'hofstetter' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Nina Hofstetter', reservationNumber: '190000001' }, goal: { found: 'hofstetter' }, sender: 'name' }],
   },
   {
     id: 'name-and-dates',
@@ -65,6 +69,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: 'Gerald Whitcombe', arrivalDate: '2026-12-02', departureDate: '2026-12-05' },
         goal: { found: 'whitcombe' },
+        sender: 'name',
       },
     ],
   },
@@ -75,7 +80,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Élodie Marchand', 'elodie.m'),
     mails: [{ sent: '2026-12-14', body: "Bonjour,\n\nPourriez-vous m'envoyer la facture de mon dernier séjour, s'il vous plaît ?\n\nMerci d'avance\nÉlodie Marchand" }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Élodie Marchand' }, goal: { found: 'marchand' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Élodie Marchand' }, goal: { found: 'marchand' }, sender: 'name_only' }],
   },
   {
     id: 'three-in-one-mail',
@@ -94,16 +99,19 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: 'Remo Odermatt', arrivalDate: '2026-11-23', departureDate: '2026-11-25', companyName: 'Nordlicht Bau AG' },
         goal: { found: 'teamA' },
+        sender: 'company',
       },
       {
         action: 'resend_only',
         reservation: { guestName: 'Petra Zimmerli', arrivalDate: '2026-11-23', departureDate: '2026-11-26', companyName: 'Nordlicht Bau AG' },
         goal: { found: 'teamB' },
+        sender: 'company',
       },
       {
         action: 'resend_only',
         reservation: { guestName: 'Urs Abegglen', arrivalDate: '2026-11-24', departureDate: '2026-11-26', companyName: 'Nordlicht Bau AG' },
         goal: { found: 'teamC' },
+        sender: 'company',
       },
     ],
   },
@@ -119,6 +127,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: 'Chiara Rossetti', reservationNumber: '0177777777', arrivalDate: '2026-10-28', departureDate: '2026-10-30' },
         goal: { found: 'rossetti' },
+        sender: 'name',
       },
     ],
   },
@@ -147,7 +156,7 @@ export const TEST_MAILS: TestMail[] = [
       { sent: '2026-12-11', body: 'Guten Tag\n\nIch habe die Rechnung leider nie erhalten. Können Sie das bitte prüfen?\n\nSven Grünenfelder' },
     ],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Sven Grünenfelder' }, goal: { found: 'followUp' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Sven Grünenfelder' }, goal: { found: 'followUp' }, sender: 'name_only' }],
   },
   // ------------------------------------------------- letters EMMA writes differently
   {
@@ -158,7 +167,7 @@ export const TEST_MAILS: TestMail[] = [
     mails: [{ sent: '2026-11-24', body: 'Dzień dobry,\n\nproszę o przesłanie faktury za pobyt 9–11 listopada 2026.\n\nPozdrawiam\nPaweł Wójcik' }],
     topic: 'invoice',
     requests: [
-      { action: 'resend_only', reservation: { guestName: 'Paweł Wójcik', arrivalDate: '2026-11-09', departureDate: '2026-11-11' }, goal: { found: 'wojcik' } },
+      { action: 'resend_only', reservation: { guestName: 'Paweł Wójcik', arrivalDate: '2026-11-09', departureDate: '2026-11-11' }, goal: { found: 'wojcik' }, sender: 'name' },
     ],
   },
   {
@@ -168,7 +177,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Søren Kjær', 'soren.k'),
     mails: [{ sent: '2026-12-12', body: 'Hello,\n\nI need a receipt for my stay, I arrived on 7 December.\n\nBest regards\nSøren Kjær' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Søren Kjær', arrivalDate: '2026-12-07' }, goal: { found: 'kjaer' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Søren Kjær', arrivalDate: '2026-12-07' }, goal: { found: 'kjaer' }, sender: 'name' }],
   },
   {
     id: 'turkish-i',
@@ -177,7 +186,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Işık Yıldız', 'isik.y'),
     mails: [{ sent: '2026-11-26', body: 'Merhaba,\n\nson konaklamamın faturasını gönderebilir misiniz?\n\nTeşekkürler\nIşık Yıldız' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Işık Yıldız' }, goal: { found: 'yildiz' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Işık Yıldız' }, goal: { found: 'yildiz' }, sender: 'name_only' }],
   },
   {
     id: 'serbian-d',
@@ -186,7 +195,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Miloš Đorđević', 'milos.d'),
     mails: [{ sent: '2026-12-08', body: 'Hello,\n\nplease send me the invoice, arrival was 30 November 2026.\n\nThanks\nMiloš Đorđević' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Miloš Đorđević', arrivalDate: '2026-11-30' }, goal: { found: 'dordevic' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Miloš Đorđević', arrivalDate: '2026-11-30' }, goal: { found: 'dordevic' }, sender: 'name' }],
   },
   {
     id: 'apostrophe',
@@ -200,6 +209,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: "Siobhan O'Brien", arrivalDate: '2026-11-12', departureDate: '2026-11-14' },
         goal: { found: 'obrien' },
+        sender: 'name',
       },
     ],
   },
@@ -210,7 +220,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Pieter van den Berg', 'pieter.vdb'),
     mails: [{ sent: '2026-11-02', body: 'Goedendag,\n\nkunt u mij de factuur sturen van mijn verblijf, aankomst 5 oktober 2026?\n\nMet vriendelijke groet\nPieter van den Berg' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Pieter van den Berg', arrivalDate: '2026-10-05' }, goal: { found: 'vandenberg' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Pieter van den Berg', arrivalDate: '2026-10-05' }, goal: { found: 'vandenberg' }, sender: 'name' }],
   },
   {
     id: 'double-surname',
@@ -224,6 +234,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: 'María García López', arrivalDate: '2026-11-27', departureDate: '2026-11-29' },
         goal: { found: 'garcia' },
+        sender: 'name',
       },
     ],
   },
@@ -235,7 +246,7 @@ export const TEST_MAILS: TestMail[] = [
     mails: [{ sent: '2026-12-14', body: 'Guten Tag\n\nIch brauche noch die Quittung vom 10. auf den 11. Dezember.\n\nGruss\nJürg Müller' }],
     topic: 'invoice',
     requests: [
-      { action: 'resend_only', reservation: { guestName: 'Jürg Müller', arrivalDate: '2026-12-10', departureDate: '2026-12-11' }, goal: { found: 'juerg' } },
+      { action: 'resend_only', reservation: { guestName: 'Jürg Müller', arrivalDate: '2026-12-10', departureDate: '2026-12-11' }, goal: { found: 'juerg' }, sender: 'name' },
     ],
   },
   // ---------------------------------------------------- spelled differently: suggest, never take
@@ -345,7 +356,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Jonas Rieder', 'jonas.r'),
     mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte schicken Sie mir die Rechnung meines Aufenthalts für die Quellwerk Software AG.\n\nJonas Rieder' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Jonas Rieder', companyName: 'Quellwerk Software AG' }, goal: { found: 'companyStay' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Jonas Rieder', companyName: 'Quellwerk Software AG' }, goal: { found: 'companyStay' }, sender: 'company' }],
   },
   // -------------------------------------------------------- several that could be meant
   {
@@ -364,7 +375,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Urs Frei', 'urs.f'),
     mails: [{ sent: '2026-12-09', body: 'Guten Tag\n\nBitte die Rechnung für mein Zimmer, 28. bis 30. November 2026.\n\nUrs Frei' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Urs Frei', arrivalDate: '2026-11-28', departureDate: '2026-11-30' }, goal: { found: 'freiUrs' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Urs Frei', arrivalDate: '2026-11-28', departureDate: '2026-11-30' }, goal: { found: 'freiUrs' }, sender: 'name' }],
   },
   {
     id: 'two-rooms',
@@ -404,7 +415,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Luca Cattaneo', 'luca.c'),
     mails: [{ sent: '2026-12-01', body: 'Buongiorno,\n\nmi serve la fattura, sono arrivato il 14 novembre 2026.\n\nSaluti\nLuca Cattaneo' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestName: 'Luca Cattaneo', arrivalDate: '2026-11-14' }, goal: { found: 'offByOne' } }],
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Luca Cattaneo', arrivalDate: '2026-11-14' }, goal: { found: 'offByOne' }, sender: 'name' }],
   },
   {
     id: 'day-and-month-swapped',
@@ -423,7 +434,7 @@ export const TEST_MAILS: TestMail[] = [
     mails: [{ sent: '2026-12-11', body: 'Hallo\n\nIch habe in Zimmer 532 mein Ladegerät liegen lassen (Nacht vom 9. auf den 10. Dezember 2026). Haben Sie es gefunden?\n\nDanke' }],
     topic: 'lost_and_found',
     requests: [
-      { action: 'lost_item', reservation: { roomNumber: '532', arrivalDate: '2026-12-09', departureDate: '2026-12-10' }, goal: { found: 'roomOnly' } },
+      { action: 'lost_item', reservation: { roomNumber: '532', arrivalDate: '2026-12-09', departureDate: '2026-12-10' }, goal: { found: 'roomOnly' }, sender: 'stranger' },
     ],
   },
   {
@@ -438,6 +449,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: 'Moritz Engelhardt', periodFrom: '2026-10-01', periodTo: '2026-10-31', datesText: 'im Oktober' },
         goal: { found: 'october' },
+        sender: 'name',
       },
     ],
   },
@@ -458,6 +470,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'complaint',
         reservation: { guestName: 'Lea Kellenberger', otherGuestNames: 'Tom Kellenberger', arrivalDate: '2026-11-21', departureDate: '2026-11-23' },
         goal: { found: 'bookedByHusband' },
+        sender: 'last_name',
       },
     ],
   },
@@ -478,6 +491,7 @@ export const TEST_MAILS: TestMail[] = [
         action: 'correct_and_reissue',
         reservation: { guestName: 'Rolf Steinegger', arrivalDate: '2026-12-01', companyName: 'Hochufer Immobilien AG' },
         goal: { found: 'boss' },
+        sender: 'company',
       },
     ],
   },
@@ -488,7 +502,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Sara Pellegrini', 'sara.p'),
     mails: [{ sent: '2026-12-15', body: 'Hello,\n\nI am in room 536 and it has been extremely loud every night since I arrived. Please do something.\n\nSara Pellegrini' }],
     topic: 'complaint',
-    requests: [{ action: 'complaint', reservation: { guestName: 'Sara Pellegrini', roomNumber: '536' }, goal: { found: 'inHouse' } }],
+    requests: [{ action: 'complaint', reservation: { guestName: 'Sara Pellegrini', roomNumber: '536' }, goal: { found: 'inHouse' }, sender: 'name' }],
   },
   {
     id: 'older-stay',
@@ -516,11 +530,108 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { guestName: 'Aino Lehtinen', arrivalDate: '2026-12-06', companyName: 'Fernweh Reisen GmbH' },
         goal: { found: 'agency1' },
+        sender: 'company',
       },
       {
         action: 'resend_only',
         reservation: { guestName: 'Eero Korhonen', arrivalDate: '2026-12-01', companyName: 'Fernweh Reisen GmbH' },
         goal: { choose: ['agency2'] },
+      },
+    ],
+  },
+  // ------------------------------------------------------------ who may get the invoice
+  {
+    id: 'same-name-other-address',
+    about: 'Same name as a guest, no date, and the reservation has another address: maybe not the guest',
+    subject: 'Rechnung',
+    from: guest('Daniela Rothenfluh', 'd.rothenfluh77'),
+    mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung meines Aufenthalts.\n\nDaniela Rothenfluh' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestName: 'Daniela Rothenfluh' }, goal: { found: 'namesake' }, sender: 'other_email' }],
+  },
+  {
+    id: 'platform-address-on-file',
+    about: 'The reservation only has the address of the booking platform: says nothing about the sender',
+    subject: 'Invoice',
+    from: guest('Nils Bosshardt', 'nils.b'),
+    mails: [{ sent: '2026-12-10', body: 'Hello,\n\ncould you send me the invoice for my stay from 26 to 28 November 2026?\n\nNils Bosshardt' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Nils Bosshardt', arrivalDate: '2026-11-26', departureDate: '2026-11-28' },
+        goal: { found: 'relayMail' },
+        sender: 'name',
+      },
+    ],
+  },
+  {
+    id: 'colleague-of-the-guest',
+    about: 'Someone else with an address of the same company',
+    subject: 'Rechnung Hotel',
+    from: { name: 'Einkauf', address: 'einkauf@steinbock-druck.example.com' },
+    mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nBitte senden Sie uns die Rechnung für Marlene Tschudin, 2. bis 4. Dezember 2026.\n\nFreundliche Grüsse\nEinkauf' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Marlene Tschudin', arrivalDate: '2026-12-02', departureDate: '2026-12-04' },
+        goal: { found: 'colleague' },
+        sender: 'colleague',
+      },
+    ],
+  },
+  {
+    id: 'second-guest-writes',
+    about: 'The other guest of the room writes, with another last name',
+    subject: 'Facture',
+    from: guest('Rahel Indergand', 'rahel.i'),
+    mails: [{ sent: '2026-11-20', body: 'Guten Tag\n\nIch war mit Pascal Zellweger vom 13. bis 15. November 2026 bei Ihnen. Können Sie mir die Rechnung senden?\n\nRahel Indergand' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Pascal Zellweger', otherGuestNames: 'Rahel Indergand', arrivalDate: '2026-11-13', departureDate: '2026-11-15' },
+        goal: { found: 'travelsTogether' },
+        sender: 'name',
+      },
+    ],
+  },
+  {
+    id: 'forwarded-by-the-hotel',
+    about: 'A colleague of the hotel forwards the wish of a guest',
+    subject: 'WG: Rechnung Studhalter',
+    from: { name: 'Front Office', address: 'front.office@radissonhotels.com' },
+    mails: [{ sent: '2026-12-10', body: 'Hallo zusammen\n\nHerr Ivo Studhalter (Anreise 6. Dezember 2026) braucht seine Rechnung noch einmal.\n\nDanke und Gruss' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Ivo Studhalter', arrivalDate: '2026-12-06' },
+        goal: { found: 'forwarded' },
+        sender: 'hotel',
+      },
+    ],
+  },
+  {
+    id: 'another-company-asks',
+    about: 'A company that has nothing to do with the reservation wants the invoice of a guest',
+    subject: 'Rechnungskopie',
+    from: { name: 'Oliver Zgraggen', address: 'o.zgraggen@rheintal-elektro.example.com' },
+    signed: { company: 'Rheintal Elektro GmbH' },
+    mails: [
+      {
+        sent: '2026-12-10',
+        body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung von Silvia Hugentobler, Aufenthalt 30. November bis 2. Dezember 2026.\n\nOliver Zgraggen\nRheintal Elektro GmbH',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Silvia Hugentobler', arrivalDate: '2026-11-30', departureDate: '2026-12-02' },
+        goal: { found: 'competitor' },
+        sender: 'stranger',
       },
     ],
   },
@@ -532,7 +643,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Accounts', 'accounts.jn'),
     mails: [{ sent: '2026-12-10', body: 'Hello,\n\nwe were charged twice for booking TRV 5582034. Please refund one of the payments.\n\nRegards' }],
     topic: 'refund',
-    requests: [{ action: 'payment_refund', reservation: { bookingReference: 'TRV 5582034' }, goal: { found: 'doubleCharge' } }],
+    requests: [{ action: 'payment_refund', reservation: { bookingReference: 'TRV 5582034' }, goal: { found: 'doubleCharge' }, sender: 'stranger' }],
   },
   {
     id: 'platform-number-only',

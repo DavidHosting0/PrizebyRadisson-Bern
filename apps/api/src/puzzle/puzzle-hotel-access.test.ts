@@ -100,7 +100,7 @@ function service(prisma = fakePrisma()) {
   const ai = { isConfigured: async () => true };
   const drafts = { statesFor: async () => new Map() };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any, {} as any);
+  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any, {} as any, {} as any);
 }
 
 const reception = { role: UserRole.RECEPTION, effectivePermissions: [PermissionCode.PUZZEL_ACCESS] };

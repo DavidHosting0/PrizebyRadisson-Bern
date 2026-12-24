@@ -21,6 +21,7 @@ import {
   isActionBusy,
   mentionsAttachment,
   newDedupeKey,
+  senderInDoubt,
   type PuzzelAction,
   type PuzzelAttachmentMeta,
   type PuzzelSettableStatus,
@@ -251,7 +252,10 @@ export function ReplySendDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, send.isPending]);
 
-  const blocked = !recipients.to.length || ticket.messagesStale || !text.trim();
+  // Files (above all invoices) must not go to someone who only knows a guest's name.
+  const checkRecipient = attachments.length > 0 && recipients.to.length > 0 && senderInDoubt(ticket.analysis?.details);
+  const [recipientChecked, setRecipientChecked] = useState(false);
+  const blocked = !recipients.to.length || ticket.messagesStale || !text.trim() || (checkRecipient && !recipientChecked);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -308,6 +312,15 @@ export function ReplySendDialog({
           {ticket.messagesStale && <p className="text-[#F3D19B]">{t('dialog.stale')}</p>}
           {!attachments.length && mentionsAttachment(text) && (
             <p className="text-[#F3D19B]">{t('attachments.mentionedButMissing')}</p>
+          )}
+          {checkRecipient && (
+            <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-[#F3D19B]">
+              <p>{t('dialog.senderDoubt')}</p>
+              <label className="mt-2 flex cursor-pointer items-start gap-2 text-slate-100">
+                <input type="checkbox" className="mt-0.5" checked={recipientChecked} onChange={(e) => setRecipientChecked(e.target.checked)} />
+                <span className="min-w-0 break-words">{t('dialog.senderChecked', { address: recipients.to.join(', ') })}</span>
+              </label>
+            </div>
           )}
           {send.isError && <p className="text-[#E08A8A]">{apiErrorText(send.error, tp('actionFailed'))}</p>}
         </div>

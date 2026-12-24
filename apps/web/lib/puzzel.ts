@@ -200,6 +200,9 @@ export type SearchStepRun = {
 
 export type ReservationHit = { reservationId: string; label: string };
 
+/** Why the sender of the mail fits the reservation that was found, or why not (API: puzzel-sender-check.ts). */
+export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
+
 export type ReservationSearchResult = {
   requestIndex: number;
   status: 'found' | 'choose' | 'not_found' | 'skipped';
@@ -207,6 +210,8 @@ export type ReservationSearchResult = {
   /** Null when the person may not see reservations. */
   match: ReservationHit | null;
   candidates: ReservationHit[];
+  /** Missing when it was not compared (older searches). reason: null when the person may not see reservations. */
+  sender?: { fits: boolean; reason: SenderReason | null } | null;
   note: string | null;
   steps: SearchStepRun[];
 };
@@ -228,13 +233,20 @@ export type PuzzelAnalysisDetails = {
   missingInfo?: string[];
   otherDetails?: string[];
   guestLanguage?: string;
-  /** Null for analyses made before prepared replies. */
+  /** Null as long as no reply is written, and for analyses made before prepared replies. */
   replyKind?: ReplyKind | null;
+  /** Set (or null, not written yet) when the reply is written after the reservation search; missing in older analyses. */
+  replyBasis?: string | null;
   rationale?: string;
   confidence?: 'high' | 'medium' | 'low';
   /** The search in the stored EMMA reservations; null until it ran. */
   reservationSearch?: ReservationSearch | null;
 };
+
+/** A reservation was found, but the person who gets the reply may not belong to it. */
+export function senderInDoubt(details: PuzzelAnalysisDetails | null | undefined): boolean {
+  return (details?.reservationSearch?.results ?? []).some((r) => r.status === 'found' && r.sender?.fits === false);
+}
 
 /** Where a prepared reply stands; also shown in the ticket list. */
 export type DraftState =
