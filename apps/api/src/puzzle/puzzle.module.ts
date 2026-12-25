@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
 import { CryptoModule } from '../common/crypto/crypto.module';
+import { EmmaModule } from '../emma/emma.module';
 import { SettingsModule } from '../settings/settings.module';
 import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { NotConnectedInvoiceBridge, PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
+import { EmmaInvoiceBridge } from './puzzel-emma-invoices';
+import { PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
+import { PuzzelInvoiceEditorController } from './puzzel-invoice-editor.controller';
+import { PuzzelInvoiceEditorService } from './puzzel-invoice-editor.service';
 import { PuzzelReplyService } from './puzzel-reply.service';
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
 import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
@@ -26,12 +30,13 @@ import { PuzzleService } from './puzzle.service';
  * the sender with them. Only then PuzzelReplyService has the reply written,
  * and PuzzelDraftService keeps it for a person who checks and sends it. When
  * a person confirms the reservation (PuzzelReservationDecisionService), its
- * invoices come from the bridge; until EMMA is connected that is
- * NotConnectedInvoiceBridge (attach by hand).
+ * invoices come from EMMA as PDF (EmmaInvoiceBridge, read-only), with the
+ * recipient the guest asks for written into them. PuzzelInvoiceEditorService
+ * is for doing that by hand.
  */
 @Module({
-  imports: [SettingsModule, CryptoModule],
-  controllers: [PuzzleController],
+  imports: [SettingsModule, CryptoModule, EmmaModule],
+  controllers: [PuzzleController, PuzzelInvoiceEditorController],
   providers: [
     PuzzelSessionService,
     PuzzelSyncService,
@@ -41,7 +46,8 @@ import { PuzzleService } from './puzzle.service';
     PuzzelReservationDecisionService,
     PuzzelReplyService,
     PuzzelTicketFinderService,
-    { provide: PUZZEL_INVOICE_BRIDGE, useClass: NotConnectedInvoiceBridge },
+    { provide: PUZZEL_INVOICE_BRIDGE, useClass: EmmaInvoiceBridge },
+    PuzzelInvoiceEditorService,
     PuzzleService,
     PuzzleScheduler,
     PuzzelActionsService,

@@ -13,7 +13,7 @@ import {
   type StoredSearchResult,
 } from './puzzel-guest-request';
 import { cleanDraftText, draftState, planDraft, sendStateOf, type DraftPlanInput } from './puzzel-draft-logic';
-import { CHANGES_NOTE, CONFIRM_NOTE, NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { CONFIRM_NOTE, NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { buildSearchPlan, findReservation, lastNameOf, runSearchPlan } from './puzzel-search-plan';
 import {
   isPlaceholderName,
@@ -779,14 +779,19 @@ test('runInvoiceStep waits for the confirmation: a reservation that was only fou
   assert.deepEqual(bridge.asked, [], 'the hotel system is not even asked');
 });
 
-test('runInvoiceStep: what the guest wants changed is changed in EMMA first', async () => {
+test('runInvoiceStep: amounts and dates are changed in EMMA first', async () => {
   const bridge = fakeBridge();
-  const change = request({ changes: [{ field: 'company_name', value: 'Muster AG', note: null }] });
-  for (const r of [change, request({ action: 'correct_and_reissue' })]) {
-    assert.deepEqual(await runInvoiceStep(bridge, [r], [result(0, 'E1')]), { step: 'TODO', note: CHANGES_NOTE });
-  }
+  const amount = request({
+    changes: [
+      { field: 'company_name', value: 'Muster AG', note: null },
+      { field: 'amount', value: '100', note: null },
+    ],
+  });
+  assert.deepEqual(await runInvoiceStep(bridge, [amount], [result(0, 'E1')]), { step: 'TODO', note: 'Bitte zuerst in EMMA ändern (Betrag) und danach die Rechnung holen.' });
+  const vague = await runInvoiceStep(bridge, [request({ action: 'correct_and_reissue' })], [result(0, 'E1')]);
+  assert.match(vague.step === 'TODO' ? vague.note : '', /zuerst in EMMA ändern/);
   assert.deepEqual(bridge.asked, []);
-  assert.equal((await runInvoiceStep(bridge, [change], [result(0, 'E1')], { changesDone: true })).step, 'DONE', 'a person says it is done');
+  assert.equal((await runInvoiceStep(bridge, [request({ action: 'correct_and_reissue' })], [result(0, 'E1')], { changesDone: true })).step, 'DONE', 'a person says it is done');
 });
 
 test('runInvoiceStep attaches all invoices or none', async () => {

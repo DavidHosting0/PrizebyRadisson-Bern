@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
@@ -281,11 +282,19 @@ export function PreparedReply({
           tone={invoiceStep.tone}
           title={t('draft.step.invoice')}
           text={invoiceStep.text}
+          note={pdfs.length ? draft.invoiceNote : null}
           action={
-            canFetch && !pdfs.length && canSend ? (
-              <button type="button" className={LINK_BTN} disabled={busy} onClick={() => invoiceMut.mutate()}>
-                {invoiceMut.isPending ? t('draft.invoiceRunning') : t(draft.invoiceStep === 'FAILED' ? 'draft.retryInvoice' : 'decide.fetchInvoice')}
-              </button>
+            canSend ? (
+              <span className="inline-flex flex-wrap gap-x-4">
+                {canFetch && !pdfs.length && (
+                  <button type="button" className={LINK_BTN} disabled={busy} onClick={() => invoiceMut.mutate()}>
+                    {invoiceMut.isPending ? t('draft.invoiceRunning') : t(draft.invoiceStep === 'FAILED' ? 'draft.retryInvoice' : 'decide.fetchInvoice')}
+                  </button>
+                )}
+                <Link href={`/r/puzzle/${encodeURIComponent(ticket.id)}/rechnung`} className={LINK_BTN}>
+                  {t('editor.open')}
+                </Link>
+              </span>
             ) : null
           }
         />
@@ -398,15 +407,18 @@ export function PreparedReply({
   );
 }
 
-/** below: a button gets its own line, a link stays in the text. */
-function Step({ tone, title, text, action, below }: { tone: StepTone; title: string; text: string; action?: React.ReactNode; below?: boolean }) {
+/** below: a button gets its own line, a link stays in the text. note: something to look at, although the step is done. */
+function Step({ tone, title, text, note, action, below }: { tone: StepTone; title: string; text: string; note?: string | null; action?: React.ReactNode; below?: boolean }) {
   return (
     <li className="grid grid-cols-[1.25rem_7.5rem_minmax(0,1fr)] items-start gap-x-2 px-4 py-2 text-sm">
       <StepIcon tone={tone} />
       <span className="text-sidebar-muted">{title}</span>
       <span className="min-w-0 text-slate-200">
         <span className={clsx('whitespace-pre-line', tone === 'warn' && 'text-[#F3D19B]', tone === 'fail' && 'text-[#F0A3A3]')}>{text}</span>
-        {action && <span className={below ? 'mb-1 mt-2 block' : 'ml-2'}>{action}</span>}
+        {note && <span className="block text-[#F3D19B]">{note}</span>}
+        {/* A space instead of a margin, so a link that wraps starts at the left edge. */}
+        {action && !below && !note && '\u2002'}
+        {action && <span className={below ? 'mb-1 mt-2 block' : note ? 'block' : undefined}>{action}</span>}
       </span>
     </li>
   );

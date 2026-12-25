@@ -724,6 +724,27 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat die Rechnungsangaben im Entwurf für {ticket} neu geladen',
     { targets: { ticket } },
   ),
+  'GET /puzzle/tickets/:id/invoices/:reservationId/:invoiceNumber/file': view('puzzle.invoice.view', INTEGRATIONS, NORMAL, 'hat eine Rechnung zu {ticket} aus EMMA geöffnet', {
+    targets: { ticket },
+  }),
+  'GET /puzzle/attachments/:id/file': view('puzzle.attachment.view', INTEGRATIONS, NORMAL, 'hat {file} geöffnet', {
+    targets: { file: param('puzzleAttachment') },
+  }),
+  'POST /puzzle/tickets/:id/invoice-editor/read': skip('puzzle.invoice.read', INTEGRATIONS),
+  'POST /puzzle/tickets/:id/invoice-editor/change': ev(
+    'puzzle.invoice.change',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat den Empfänger auf einer Rechnung zu {ticket} geändert (Vorschau)',
+    { targets: { ticket }, keep: ['lines'] },
+  ),
+  'POST /puzzle/tickets/:id/invoice-editor/attach': ev(
+    'puzzle.invoice.attach',
+    INTEGRATIONS,
+    NORMAL,
+    'hat eine Rechnung an die Antwort zu {ticket} gehängt',
+    { targets: { ticket } },
+  ),
   'POST /puzzle/tickets/:id/refresh': ev('puzzle.ticket.messages.refresh', INTEGRATIONS, TECHNICAL, 'hat {ticket} neu geladen', {
     targets: { ticket },
   }),

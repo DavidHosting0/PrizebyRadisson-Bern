@@ -5,6 +5,7 @@
  * request and carries it out in Puzzel; this panel shows the queue's state.
  */
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
@@ -27,6 +28,7 @@ import {
   type PuzzelSettableStatus,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
+import { attachmentBlob } from '@/lib/puzzel-invoice';
 
 const BTN =
   'inline-flex items-center justify-center rounded-btn border border-sidebar-border px-3 py-1.5 text-sm text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50';
@@ -392,6 +394,20 @@ export function AttachmentPicker({
     }
   };
 
+  const view = async (item: PuzzelAttachmentMeta) => {
+    setError(null);
+    // Opened before the file is there, or the browser takes it for a pop-up.
+    const tab = window.open('', '_blank');
+    try {
+      const url = URL.createObjectURL(await attachmentBlob(item.id));
+      if (tab) tab.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      tab?.close();
+      setError(apiErrorText(e, tp('actionFailed')));
+    }
+  };
+
   const remove = async (item: PuzzelAttachmentMeta) => {
     setError(null);
     onChange(current.current.filter((a) => a.id !== item.id));
@@ -414,6 +430,14 @@ export function AttachmentPicker({
                 {formatBytes(a.size, loc)}
                 {a.source === 'INVOICE' && ` · ${t('fromInvoiceStep')}`}
               </span>
+              <button type="button" className="shrink-0 text-xs text-[#85B7EB] hover:underline" onClick={() => void view(a)}>
+                {t('view')}
+              </button>
+              {toDraft && !disabled && a.mimeType === 'application/pdf' && (
+                <Link href={`/r/puzzle/${encodeURIComponent(ticketId)}/rechnung?datei=${encodeURIComponent(a.fileName)}`} className="shrink-0 text-xs text-[#85B7EB] hover:underline">
+                  {t('adjust')}
+                </Link>
+              )}
               <button
                 type="button"
                 className="shrink-0 text-xs text-[#85B7EB] hover:underline disabled:opacity-50"

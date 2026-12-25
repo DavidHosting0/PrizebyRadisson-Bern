@@ -410,5 +410,5 @@ test('without EMMA the click only says that the PDF is attached by hand', async 
   found('0100000001', true);
   await service.reservationsDecided('t1');
   assert.deepEqual([draft.invoiceStep, files.length, asked.length], ['TODO', 0, 0]);
-  assert.match(draft.invoiceNote ?? '', /noch nicht angebunden/);
+  assert.match(draft.invoiceNote ?? '', /nicht verbunden/);
 });

@@ -85,6 +85,19 @@ export function invoiceEntityPath(
   return `Invoice(InvoiceNumber=${q(invoiceNumber)},HotelId=${q(hotelId)})?sap-client=${sapClient}`;
 }
 
+/** The invoice list of Folio Management for one reservation (as the browser asks for it). */
+export function reservationInvoiceListPath(hotelId: string, reservationId: string, sapClient: string): string {
+  const q = emmaODataStringLiteral;
+  const filter = encodeODataFilter(`HotelId eq ${q(hotelId)} and ReservationId eq ${q(reservationId)}`);
+  return `Invoice?sap-client=${sapClient}&$skip=0&$top=999&$filter=${filter}`;
+}
+
+/** The PDF of an invoice: its media stream. */
+export function invoicePdfPath(hotelId: string, invoiceNumber: string, sapClient: string): string {
+  const q = (v: string) => encodeURIComponent(emmaODataStringLiteral(v)).replace(/'/g, '%27');
+  return `Invoice(InvoiceNumber=${q(invoiceNumber)},HotelId=${q(hotelId)})/$value?sap-client=${encodeURIComponent(sapClient)}`;
+}
+
 export function normalizeEmmaChargeRowId(value: string): string {
   const s = value.trim();
   const n = parseInt(s, 10);

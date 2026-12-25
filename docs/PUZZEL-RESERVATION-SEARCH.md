@@ -262,8 +262,10 @@ changes.
 
 **The invoices** (`PuzzelInvoiceBridge.invoicesOf`, section 11), after the source:
 
-- `Reservations(…)/Invoices` lists the invoices of a reservation (`reservationInvoicesPath` in `emma-odata-client.ts`): number, folio, status, amount.
-- **To check live first**: how an **existing** invoice is read as PDF. EMMA's registration card is a plain `GET Documents(HotelId=…,ReservationId=…,Id='RF_FORM')/$value`; an invoice is probably read the same way with another `Id`, or through the invoice itself. Also: what the status values mean, so a cancelled or draft invoice is never attached.
+- Built (`emma-invoice-fetch.ts`, `puzzel-emma-invoices.ts`), tried only against a made-up EMMA so far.
+- The list is `GET Invoice?$filter=HotelId eq … and ReservationId eq …`, as EMMA's own page asks for it (seen in a recording of the page): number, folio, date, holder, status, amount.
+- The PDF is `GET Invoice(InvoiceNumber='…',HotelId='…')/$value`. The address stands in the list's answer (`media_src`), but **has not been called live yet**.
+- **To check live first**: that this address gives the PDF without changing anything, and which status values exist. Only `Billed`, `Paid` and `Closed` are fetched by themselves. Cancelled ones are left out; with any other word a person decides in the editor.
 - Only read what exists. `CreateInvoice`, `RoundInvoice`, `showInvoicePopup` and the like **write** in EMMA: never without the user's explicit OK. A stay without an invoice is an error with a clear text ("noch keine Rechnung").
 
 **What a person does today** (the same steps by hand), for each request:
@@ -406,9 +408,43 @@ decides each one in the card.
 
 - Only for **confirmed** reservations, so nobody gets an invoice because of a guess. If several requests need one, all must be confirmed.
 - All invoices or none. If one cannot be fetched, the step shows why and can be tried again.
-- If the guest wants something **changed** (address, company, an additional invoice), nothing is fetched by itself. The person changes it in EMMA first and then clicks "Rechnung holen".
-- If the decision is taken back or corrected, the fetched files are removed. Files a person attached stay.
+- If the guest wants something **changed**, section 12 decides: another recipient is written into the PDF, anything else has to be changed in EMMA first.
+- If the decision is taken back or corrected, the fetched files are removed, also those changed in the invoice editor. Files a person attached from their computer stay.
 - At most 5 files per reply, PDF only, 10 MB each.
-- Until EMMA is connected, `NotConnectedInvoiceBridge` is used: the click confirms, and the PDF is attached by hand. To connect it, implement `PuzzelInvoiceBridge` and change the provider `PUZZEL_INVOICE_BRIDGE` in `puzzle.module.ts`; the page needs no change.
+- `EmmaInvoiceBridge` is the provider of `PUZZEL_INVOICE_BRIDGE` in `puzzle.module.ts`. It uses the EMMA login stored in PrizeBern. While EMMA is switched off or has no login, the click only confirms, and the PDF is attached by hand.
 
 **Hit rate** (Admin → Puzzel, `GET /puzzle/search-quality`, last 90 days). Each decision also stores what the search had said at that moment. Counted once per request: found by itself and right, only suggested, not found (a number was typed in), wrong. No names, and nothing about who clicked how often.
+
+## 12. Changing the invoice PDF
+
+What the guest wants on the invoice is written into the PDF from EMMA
+(`apps/api/src/invoice-pdf/`, `puzzel-invoice-changes.ts`). **EMMA itself is
+never changed**: there the invoice keeps its old recipient, and the page says so.
+
+| The guest wants | Where |
+| --- | --- |
+| another recipient: name, company, address, VAT number, a reference | in the PDF |
+| another amount, date, payment, a split or an additional invoice | in EMMA first, by a person; then the invoice is fetched again |
+
+**By itself**, after the reservation is confirmed, only when everything is clear:
+the recipient on the invoice was found for sure (EMMA's holder name helps), and
+the mail gives a complete new one. Otherwise nothing is attached and the note says
+what is missing, e.g. "Die Adresse des neuen Empfängers fehlt". If any one invoice
+is unclear, none is attached.
+
+**By hand** in the invoice editor (`/r/puzzle/[ticketId]/rechnung`, link
+"Rechnungs-Editor" in the prepared reply): choose an invoice of the confirmed
+reservations or a PDF from the computer, check or type the recipient, look at the
+result next to the original, attach it to the reply. For a second invoice of the
+same stay the editor offers the recipient typed for the first one.
+
+Rules of the PDF part (`changeRecipient`):
+
+- Amounts, dates, the invoice number, the hotel's own details and labels are **locked**, on the server too. Whole rows with an amount are locked.
+- The old text is taken out of the file, not covered up, and the finished file is read again to check that everything else is unchanged.
+- It refuses what it cannot do safely, with a German reason: encrypted or signed files, electronic invoices (ZUGFeRD), scans without text, letters the font does not have (e.g. Chinese), more lines than there is room for.
+- The new lines use Liberation Sans (`apps/api/assets/fonts`, open licence), so they look like Arial or Helvetica. If EMMA's invoices use another font, adjust it here.
+
+Routes, all under `/puzzle`: `GET tickets/:id/invoices`, `GET tickets/:id/invoices/:reservationId/:invoiceNumber/file`, `POST tickets/:id/invoice-editor/read`, `…/change`, `…/attach`, `GET attachments/:id/file`. They need `PUZZEL_TICKETS_READ` and `PUZZEL_TICKETS_WRITE` (looking at an attachment only the first), and `RESERVATIONS_READ` for anything from EMMA. An invoice is only given out when its reservation is confirmed for that ticket. Nothing is stored before "An die Antwort anhängen".
+
+Tests: `test/invoice-pdf/`, `src/puzzle/puzzel-invoice-changes.test.ts`. All invoices in them are made up. **Not tried yet with a real invoice from EMMA.**
