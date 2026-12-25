@@ -2015,6 +2015,7 @@
       "searchedAt": "Buscado {time}",
       "source": {
         "emma_stored": "en las reservas de EMMA guardadas",
+        "emma_live": "por número en EMMA, por fecha en las reservas guardadas",
         "other": "en EMMA"
       },
       "unavailable": "Las reservas solo se buscan para tickets del propio hotel.",

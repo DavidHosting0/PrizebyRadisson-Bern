@@ -370,7 +370,7 @@ export function ReservationCard({
         <div className="mt-3 border-t border-sidebar-border pt-2 text-xs text-sidebar-muted">
           {search && (
             <p>
-              {t('search.searchedAt', { time: formatDateTimeCompact(search.searchedAt, loc) })} · {t(`search.source.${search.source === 'emma_stored' ? 'emma_stored' : 'other'}`)}
+              {t('search.searchedAt', { time: formatDateTimeCompact(search.searchedAt, loc) })} · {t(`search.source.${search.source === 'emma_stored' || search.source === 'emma_live' ? search.source : 'other'}`)}
             </p>
           )}
           {requests.length > 0 && !available && <p>{t('search.unavailable')}</p>}

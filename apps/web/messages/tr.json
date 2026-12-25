@@ -2015,6 +2015,7 @@
       "searchedAt": "Arandı: {time}",
       "source": {
         "emma_stored": "kayıtlı EMMA rezervasyonlarında",
+        "emma_live": "numaraya göre EMMA içinde, tarihe göre kayıtlı rezervasyonlarda",
         "other": "EMMA içinde"
       },
       "unavailable": "Rezervasyonlar yalnızca kendi otelinizin talepleri için aranır.",

@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { CryptoModule } from '../common/crypto/crypto.module';
+import { EmmaModule } from '../emma/emma.module';
 import { SettingsModule } from '../settings/settings.module';
 import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { PuzzelEmmaReaderService } from './puzzel-emma-reader.service';
 import { NotConnectedInvoiceBridge, PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
 import { PuzzelReplyService } from './puzzel-reply.service';
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
@@ -22,21 +24,22 @@ import { PuzzleService } from './puzzle.service';
  * docs/PUZZEL-API.md.
  *
  * After each analysis, PuzzelReservationSearchService looks for the
- * reservations in the ones PrizeBern keeps from EMMA (read-only) and compares
- * the sender with them. Only then PuzzelReplyService has the reply written,
+ * reservations in EMMA (PuzzelEmmaReaderService, only reads) and in the ones
+ * PrizeBern keeps from EMMA, and compares the sender with them. Only then PuzzelReplyService has the reply written,
  * and PuzzelDraftService keeps it for a person who checks and sends it. When
  * a person confirms the reservation (PuzzelReservationDecisionService), its
  * invoices come from the bridge; until EMMA is connected that is
  * NotConnectedInvoiceBridge (attach by hand).
  */
 @Module({
-  imports: [SettingsModule, CryptoModule],
+  imports: [SettingsModule, CryptoModule, EmmaModule],
   controllers: [PuzzleController],
   providers: [
     PuzzelSessionService,
     PuzzelSyncService,
     PuzzelAiService,
     PuzzelDraftService,
+    PuzzelEmmaReaderService,
     PuzzelReservationSearchService,
     PuzzelReservationDecisionService,
     PuzzelReplyService,

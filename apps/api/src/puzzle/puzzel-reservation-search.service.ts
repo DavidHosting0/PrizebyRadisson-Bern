@@ -1,5 +1,5 @@
 import { dateTimeFormat } from '@housekeeping/shared';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, PuzzelMessageDirection, PuzzelTicketCategory } from '@prisma/client';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,6 +14,8 @@ import {
   type StoredReservationSearch,
   type StoredSearchResult,
 } from './puzzel-guest-request';
+import { PuzzelEmmaReaderService, type EmmaReservationReader } from './puzzel-emma-reader.service';
+import { EmmaReservationSource, LIVE_SOURCE } from './puzzel-emma-reservations';
 import { isHomeTeam } from './puzzel-hotels';
 import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } from './puzzel-reservation-decision';
 import { isPlaceholderName, sameGuest, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
@@ -23,12 +25,13 @@ import { ACTIVE_TICKET_STATUSES, readPuzzelConfig, safeErrorText } from './puzze
 import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservations';
 
 /**
- * After each analysis: look for every reservation the guest mentions in the
- * reservations PrizeBern keeps from EMMA, following each one's search plan,
- * and store the outcome with the analysis (details.reservationSearch). Only
- * reads reservations; never writes to EMMA or Puzzel. Only for the home
- * hotel (Bern): the stored reservations are Bern's. A reservation that was
- * found is compared with the sender of the newest mail (puzzel-sender-check).
+ * After each analysis: look for every reservation the guest mentions, in
+ * EMMA by its number and in the reservations PrizeBern keeps from EMMA by the
+ * dates (puzzel-emma-reservations), following each one's search plan, and
+ * store the outcome with the analysis (details.reservationSearch). Only
+ * reads; never writes to EMMA or Puzzel. Only for the home hotel (Bern). A
+ * reservation that was found is compared with the sender of the newest mail
+ * (puzzel-sender-check).
  *
  * Open tickets with a reservation that was not found are searched again by
  * the sync, a few per run (retryOpenTickets). That costs no AI call.
@@ -199,7 +202,18 @@ export class PuzzelReservationSearchService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: SecretCipherService,
+    @Inject(PuzzelEmmaReaderService) private readonly emma: EmmaReservationReader,
   ) {}
+
+  /** Where this ticket's reservations are searched: EMMA first, or only the stored ones while EMMA cannot be asked. */
+  private async openSource(reference: string): Promise<{ source: ReservationSource; name: () => string }> {
+    const stored = new StoredReservationSource(this.prisma, this.cipher, this.hotelId);
+    if (!(await this.emma.isAvailable().catch(() => false))) return { source: stored, name: () => STORED_SOURCE };
+    const live = new EmmaReservationSource(this.emma, stored, this.hotelId, (e) =>
+      this.log.warn(`[Puzzel] Ticket ${reference}: EMMA nicht erreichbar, suche in den gespeicherten Reservierungen: ${safeErrorText(e)}`),
+    );
+    return { source: live, name: () => (live.answered ? LIVE_SOURCE : STORED_SOURCE) };
+  }
 
   /**
    * Search the ticket's reservations and store the outcome with its analysis.
@@ -226,14 +240,10 @@ export class PuzzelReservationSearchService {
     if (!details.requests.length) return null;
 
     const mailDay = mailDayOf(ticket.messages, ticket.openedAt);
-    const source = new StoredReservationSource(this.prisma, this.cipher, this.hotelId);
     const started = Date.now();
-    const search: StoredReservationSearch = {
-      searchedAt: new Date().toISOString(),
-      source: STORED_SOURCE,
-      mailDay,
-      results: await searchRequests(source, details.requests, mailDay, newestSender(ticket.messages, details.sender), ticket.reservationDecisions),
-    };
+    const { source, name } = await this.openSource(ticket.reference);
+    const results = await searchRequests(source, details.requests, mailDay, newestSender(ticket.messages, details.sender), ticket.reservationDecisions);
+    const search: StoredReservationSearch = { searchedAt: new Date().toISOString(), source: name(), mailDay, results };
 
     // Store it only with the analysis it was made for (a newer one brings its own search). The time of the
     // analysis stays: the sync compares it with the last loaded mails to see whether a new analysis is due.

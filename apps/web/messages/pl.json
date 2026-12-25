@@ -2015,6 +2015,7 @@
       "searchedAt": "Szukano {time}",
       "source": {
         "emma_stored": "w zapisanych rezerwacjach EMMA",
+        "emma_live": "po numerze w EMMA, po dacie w zapisanych rezerwacjach",
         "other": "w EMMA"
       },
       "unavailable": "Rezerwacje są wyszukiwane tylko dla zgłoszeń własnego hotelu.",
