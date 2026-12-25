@@ -472,13 +472,25 @@ reservations or a PDF from the computer, check or type the recipient, look at th
 result next to the original, attach it to the reply. For a second invoice of the
 same stay the editor offers the recipient typed for the first one.
 
-Rules of the PDF part (`changeRecipient`):
+**EMMA's own form** (seen on a real invoice, 2026-12-25; form `ZEY_IL_SMTF_INVOICE_OT`).
+The user's rule: only the company address top left may be changed, and it has to
+look as if EMMA had printed it. So in this form everything else is locked.
+
+- The address stands under "Fiscal information:", one piece per line: VAT number, company number, name, street, postcode alone, "City - Country". `emma-form.ts` finds it by how the form is built, not by its words.
+- `emma-write.ts` writes the new lines into the page's own instructions with EMMA's fonts, size, letter widths and line distance; umlauts come from the second font EMMA keeps for them. Writing the same address again gives the same picture, pixel by pixel.
+- With more or fewer lines, the two rows below (Party/Branch, Reservation/Voucher) move along, as they do in EMMA. Their text stays: the party number is still the one of the old customer. There is room for about five more lines.
+- `emma-address.ts` puts the guest's address in EMMA's order ("3011 Bern, Schweiz" becomes "3011" and "Bern - Switzerland"). The country is taken from the address or the VAT number; if neither names it, it is left out and the note says "Das Land ist nicht genannt". Without a clear postcode and city a person decides.
+- Letters EMMA's fonts do not have (Polish "ł", Czech "ř") are drawn between the others in Liberation Sans.
+- A reference the guest wants (order number, cost centre) becomes the last line of the address; EMMA has no line of its own for it.
+- Not known yet: whether EMMA leaves lines empty when a customer has no VAT or company number. If the invoice shows empty lines there, they are kept; otherwise the address closes up.
+
+Rules of the PDF part (`changeRecipient`), for every PDF:
 
 - Amounts, dates, the invoice number, the hotel's own details and labels are **locked**, on the server too. Whole rows with an amount are locked.
 - The old text is taken out of the file, not covered up, and the finished file is read again to check that everything else is unchanged.
 - It refuses what it cannot do safely, with a German reason: encrypted or signed files, electronic invoices (ZUGFeRD), scans without text, letters the font does not have (e.g. Chinese), more lines than there is room for.
-- The new lines use Liberation Sans (`apps/api/assets/fonts`, open licence), so they look like Arial or Helvetica. If EMMA's invoices use another font, adjust it here.
+- In a PDF that is not EMMA's form, the new lines are laid over it in Liberation Sans (`apps/api/assets/fonts`, open licence), which looks like Arial or Helvetica.
 
 Routes, all under `/puzzle`: `GET tickets/:id/invoices`, `GET tickets/:id/invoices/:reservationId/:invoiceNumber/file`, `POST tickets/:id/invoice-editor/read`, `…/change`, `…/attach`, `GET attachments/:id/file`. They need `PUZZEL_TICKETS_READ` and `PUZZEL_TICKETS_WRITE` (looking at an attachment only the first), and `RESERVATIONS_READ` for anything from EMMA. An invoice is only given out when its reservation is confirmed for that ticket. Nothing is stored before "An die Antwort anhängen".
 
-Tests: `test/invoice-pdf/`, `src/puzzle/puzzel-invoice-changes.test.ts`. All invoices in them are made up. **Not tried yet with a real invoice from EMMA.**
+Tests: `test/invoice-pdf/`, `src/puzzle/puzzel-invoice-changes.test.ts`. All invoices in them are made up; `sample-emma-invoice.ts` is built like EMMA's form. Tried by hand on one real invoice, which is not in the repository. Fetching an invoice from the real EMMA has not been tried yet.

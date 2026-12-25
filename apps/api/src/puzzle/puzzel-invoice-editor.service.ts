@@ -113,13 +113,14 @@ export class PuzzelInvoiceEditorService {
       const emma = inEmma(r);
       if (!inPdf(r).length && !emma.length) return [];
       const match = reservationSearch?.results.find((x) => x.requestIndex === requestIndex);
+      const { hints, ...proposal } = proposeRecipient(view.recipient?.lines ?? [], r, view.recipient?.emma);
       return [
         {
           requestIndex,
           label: r.label,
           reservationId: match && isConfirmed(match) ? match.match!.reservationId : null,
-          ...proposeRecipient(view.recipient?.lines ?? [], r),
-          notes: r.changes.flatMap((c) => (c.note ? [c.note] : [])),
+          ...proposal,
+          notes: [...r.changes.flatMap((c) => (c.note ? [c.note] : [])), ...hints],
           inEmma: emma,
         },
       ];

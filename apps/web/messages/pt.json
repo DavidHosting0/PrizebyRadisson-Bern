@@ -2140,6 +2140,7 @@
       "new": "Novo, um dado por linha",
       "unsure": "Verifica se este é mesmo o destinatário. Caso contrário, escolhe outras linhas.",
       "hint": "Por exemplo empresa, rua, código postal e cidade, país, número de IVA.",
+      "hintEmma": "Como a EMMA escreve: número de IVA, empresa, rua, código postal e depois «Cidade - País». Omita as linhas que faltarem.",
       "alsoNamed": "O nome antigo ainda aparece noutro lugar: {text}",
       "preview": "Ver pré-visualização",
       "previewing": "A alterar …",

@@ -41,7 +41,8 @@ export type EditorProposal = {
 export type EditorView = {
   pages: number;
   lines: { id: string; text: string; locked: LineLock | null }[];
-  recipient: { lineIds: string[]; lines: string[]; sure: boolean } | null;
+  /** emma: in EMMA's own form, where only the address can be changed. */
+  recipient: { lineIds: string[]; lines: string[]; name: string; sure: boolean; emma: boolean } | null;
   alsoNamed: string[];
   proposals: EditorProposal[];
 };

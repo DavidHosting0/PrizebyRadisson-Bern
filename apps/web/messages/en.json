@@ -2177,6 +2177,7 @@
       "new": "New, one detail per line",
       "unsure": "Please check that this really is the recipient. Otherwise choose other lines.",
       "hint": "For example company, street, postcode and town, country, VAT number.",
+      "hintEmma": "The way EMMA writes it: VAT number, company, street, postcode, then “City - Country”. Leave out lines you do not have.",
       "alsoNamed": "The old name still appears in another place: {text}",
       "preview": "Show preview",
       "previewing": "Changing …",

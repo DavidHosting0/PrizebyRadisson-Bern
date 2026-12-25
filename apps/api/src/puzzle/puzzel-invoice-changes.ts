@@ -1,3 +1,5 @@
+import { bareNumber, emmaAddress } from '../invoice-pdf/emma-address';
+import { isCompanyNumber, splitAddress } from '../invoice-pdf/emma-form';
 import { InvoicePdfError, changeRecipient, cleanRecipient, readInvoice, type InvoiceView } from '../invoice-pdf/invoice-pdf';
 import type { Known } from '../invoice-pdf/invoice-recipient';
 import type { ChangeField, GuestRequest, InvoiceChange } from './puzzel-guest-request';
@@ -47,6 +49,8 @@ export type RecipientProposal = {
   changed: boolean;
   /** Why a person has to look at it first (German); empty: clear enough to do it alone. */
   doubts: string[];
+  /** Worth a look, but no reason to wait (German). */
+  hints: string[];
 };
 
 const squeeze = (s: string) =>
@@ -91,8 +95,12 @@ export function addressLines(value: string): string[] {
   return lines;
 }
 
-/** The recipient the guest asks for, starting from the one on the invoice. */
-export function proposeRecipient(current: string[], request: Pick<GuestRequest, 'changes'>): RecipientProposal {
+/**
+ * The recipient the guest asks for, starting from the one on the invoice. With
+ * `emma` in the order and spelling of EMMA's own form: company numbers first
+ * and without a label, the postcode alone, then "City - Country".
+ */
+export function proposeRecipient(current: string[], request: Pick<GuestRequest, 'changes'>, emma = false): RecipientProposal {
   const doubts: string[] = [];
   const changes = inPdf(request);
   const wish = (field: ChangeField): string | null => {
@@ -104,8 +112,9 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   };
   const [company, person, address, vat, reference] = [wish('company_name'), wish('recipient_name'), wish('address'), wish('vat_number'), wish('reference')];
 
-  const oldNames = current.slice(0, 1);
-  const rest = current.slice(1);
+  const { numbers, rest: named } = emma ? splitAddress(current) : { numbers: [], rest: current };
+  const oldNames = named.slice(0, 1);
+  const rest = named.slice(1);
   const oldVat = rest.filter((l) => VAT_LINE.test(l));
   const oldRef = rest.filter((l) => REF_LINE.test(l));
   const oldAddress = rest.filter((l) => !oldVat.includes(l) && !oldRef.includes(l));
@@ -115,14 +124,22 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   // Somebody else: the old address, VAT number and reference are not theirs.
   const same = !newNames.length || (oldNames.length > 0 && newNames.some((n) => related(n, oldNames[0])));
 
+  const hints: string[] = [];
   let place = same ? oldAddress : [];
-  if (address) {
+  if (address && emma) {
+    const parts = addressLines(address).filter((l) => !names.some((n) => squeeze(n) === squeeze(l)));
+    const sorted = emmaAddress(parts, { vat: vat ?? (same ? numbers[0] : null), current });
+    place = sorted.lines;
+    if (!sorted.clear) doubts.push('Die Adresse ist unvollständig oder nicht eindeutig');
+    else if (sorted.noCountry) hints.push('Das Land ist nicht genannt');
+  } else if (address) {
     // People often write the company into the address as well.
     place = addressLines(address).filter((l) => !names.some((n) => squeeze(n) === squeeze(l)));
     if (!place.some((l) => /\d/.test(l))) doubts.push('Die Adresse ist unvollständig');
   } else if (!same) {
     doubts.push('Die Adresse des neuen Empfängers fehlt');
   }
+  if (emma) return emmaProposal();
   const vatLines = vat ? [VAT_LINE.test(vat) ? vat : `VAT No.: ${vat}`] : same ? oldVat : [];
   const refLines = reference ? [REF_LINE.test(reference) ? reference : `Ref.: ${reference}`] : same ? oldRef : [];
   const lines = [...names, ...place, ...vatLines, ...refLines];
@@ -133,7 +150,21 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   const already = newNames.every((n) => shown.includes(squeeze(n))) && wanted.every((w) => shown.some((l) => l.endsWith(w)));
   const changed = newNames.length + wanted.length > 0 && !already;
   if (changed && !current.length) doubts.push('Der Empfänger wurde auf der Rechnung nicht gefunden');
-  return { lines: changed ? lines : current, changed, doubts: [...new Set(doubts)] };
+  return { lines: changed ? lines : current, changed, doubts: [...new Set(doubts)], hints };
+
+  function emmaProposal(): RecipientProposal {
+    // The company number below the VAT number stays with the same company.
+    const top = vat ? [bareNumber(vat), ...(same ? numbers.slice(1) : [])] : same ? numbers : [];
+    if (vat && !isCompanyNumber(top[0])) doubts.push('Die USt-Nummer ist nicht eindeutig');
+    const ref = reference ? [REF_LINE.test(reference) ? reference : `Ref.: ${reference}`] : same ? oldRef : [];
+    const next = [...top, ...names, ...place, ...ref];
+    // Only the case of the letters differs: EMMA keeps its spelling.
+    const asWanted = next.map(squeeze).join('\n') === current.map(squeeze).join('\n');
+    const wants = newNames.length + (address ? 1 : 0) + (vat ? 1 : 0) + (reference ? 1 : 0) > 0;
+    if (wants && !current.length) doubts.push('Der Empfänger wurde auf der Rechnung nicht gefunden');
+    const differs = wants && !asWanted;
+    return { lines: differs ? next : current, changed: differs, doubts: [...new Set(doubts)], hints: differs ? hints : [] };
+  }
 }
 
 export type EditOutcome =
@@ -149,15 +180,17 @@ export async function applyWishes(pdf: Buffer, request: Pick<GuestRequest, 'chan
   try {
     const view: InvoiceView = await readInvoice(pdf, known);
     const current = view.recipient;
-    const proposal = proposeRecipient(current?.lines ?? [], request);
+    const proposal = proposeRecipient(current?.lines ?? [], request, current?.emma);
     if (proposal.doubts.length) return { ok: false, why: proposal.doubts.join('; ') };
     if (!proposal.changed) return { ok: true, pdf, note: null };
     if (!current?.sure) return { ok: false, why: 'Der Empfänger ist auf der Rechnung nicht eindeutig zu erkennen' };
     const lines = cleanRecipient(proposal.lines);
     const changed = await changeRecipient(pdf, { lineIds: current.lineIds, lines }, known);
-    const detail = squeeze(lines[0]) === squeeze(current.lines[0]) ? `Angaben zu ${show(lines[0])} geändert` : `Empfänger ${show(lines[0])} statt ${show(current.lines[0])}`;
+    const name = (current.emma && splitAddress(lines).rest[0]) || lines[0];
+    const detail = squeeze(name) === squeeze(current.name) ? `Angaben zu ${show(name)} geändert` : `Empfänger ${show(name)} statt ${show(current.name)}`;
+    const hints = proposal.hints.map((h) => ` ${h}.`).join('');
     const also = view.alsoNamed.length ? ` Der alte Name steht noch an anderer Stelle: ${show(view.alsoNamed[0])}.` : '';
-    return { ok: true, pdf: changed, note: `${detail}.${also}` };
+    return { ok: true, pdf: changed, note: `${detail}.${hints}${also}` };
   } catch (e) {
     if (e instanceof InvoicePdfError) return { ok: false, why: e.message.replace(/\.$/, '') };
     throw e;

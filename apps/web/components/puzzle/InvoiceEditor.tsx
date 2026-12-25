@@ -268,7 +268,7 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
             <section className={CARD}>
               <h2 className={clsx(CARD_HEAD, 'flex items-baseline justify-between gap-3')}>
                 {t('recipient')}
-                {open.view.lines.length > 0 && (
+                {open.view.lines.length > 0 && !open.view.recipient?.emma && (
                   <button type="button" className={clsx(LINK_BTN, 'font-normal')} onClick={() => setChoosing((v) => !v)}>
                     {choosing ? t('chooseDone') : t('chooseLines')}
                   </button>
@@ -297,7 +297,7 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
                       spellCheck={false}
                       className="mt-1 block w-full resize-y rounded-btn border border-sidebar-border bg-sidebar px-3 py-2 leading-relaxed text-white focus:border-action focus:outline-none focus:ring-2 focus:ring-action/30"
                     />
-                    <p className="mt-1.5 text-xs text-sidebar-muted">{t('hint')}</p>
+                    <p className="mt-1.5 text-xs text-sidebar-muted">{t(open.view.recipient?.emma ? 'hintEmma' : 'hint')}</p>
                     {fresh && open.view.alsoNamed.length > 0 && <p className="mt-1.5 text-xs text-[#F3D19B]">{t('alsoNamed', { text: open.view.alsoNamed[0] })}</p>}
                   </div>
                 </>

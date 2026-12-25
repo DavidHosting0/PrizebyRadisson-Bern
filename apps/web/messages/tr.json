@@ -2140,6 +2140,7 @@
       "new": "Yeni, her satıra bir bilgi",
       "unsure": "Bunun gerçekten alıcı olup olmadığını kontrol et. Değilse başka satırlar seç.",
       "hint": "Örneğin şirket, sokak, posta kodu ve şehir, ülke, vergi numarası.",
+      "hintEmma": "EMMA'nın yazdığı gibi: vergi numarası, şirket, sokak, posta kodu, sonra “Şehir - Ülke”. Eksik satırları atlayın.",
       "alsoNamed": "Eski ad başka bir yerde hâlâ duruyor: {text}",
       "preview": "Önizlemeyi göster",
       "previewing": "Değiştiriliyor …",

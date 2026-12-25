@@ -1,3 +1,4 @@
+import { findEmmaForm, splitAddress } from './emma-form';
 import type { TextLine } from './pdf-text';
 
 /**
@@ -37,9 +38,17 @@ export function lockOf(text: string, known: Pick<Known, 'invoiceNumber'> = {}): 
   return LABEL.test(text) ? 'label' : null;
 }
 
-/** The locked lines of an invoice. What stands in one row with an amount is a charge, not a name. */
+/**
+ * The locked lines of an invoice. What stands in one row with an amount is a
+ * charge, not a name. In EMMA's own form everything but the address is locked.
+ */
 export function locksOf(lines: TextLine[], known: Known = {}): Map<string, Lock> {
   const locks = new Map<string, Lock>();
+  const form = findEmmaForm(lines);
+  if (form) {
+    for (const l of lines) if (!form.address.includes(l)) locks.set(l.id, lockOf(l.text, known) ?? 'label');
+    return locks;
+  }
   for (const l of lines) {
     const lock = lockOf(l.text, known);
     // "Date Sushi AG" is a name when the hotel system says so.
@@ -105,8 +114,11 @@ const POSTCODE = /\b(?:[A-Z]{1,2}-)?\d{4,6}\b|\b[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}\
 
 export type Recipient = {
   lines: TextLine[];
-  /** Found by the name EMMA has on this invoice, in one place only: may be changed without asking. */
+  name: string;
+  /** Found by EMMA's form, or by the name EMMA has on this invoice, in one place only: may be changed without asking. */
   sure: boolean;
+  /** Found by EMMA's own form. */
+  emma: boolean;
 };
 
 /**
@@ -114,6 +126,19 @@ export type Recipient = {
  * the block that starts with it; without, the best guess for a person to check.
  */
 export function findRecipient(lines: TextLine[], known: Known = {}): Recipient | null {
+  const form = findEmmaForm(lines);
+  if (form) {
+    const texts = form.address.map((l) => l.text);
+    const number = known.invoiceNumber?.trim();
+    // Another number on it than the one asked for: a person has to look.
+    const right = !number || lines.some((l) => l.text.replace(/\s/g, '').includes(number));
+    return { lines: form.address, name: splitAddress(texts).rest[0] ?? texts[0], sure: right, emma: true };
+  }
+  const found = findBlock(lines, known);
+  return found && { ...found, name: found.lines[0].text, emma: false };
+}
+
+function findBlock(lines: TextLine[], known: Known): Pick<Recipient, 'lines' | 'sure'> | null {
   const blocks = blocksOf(
     lines.filter((l) => l.page === 0),
     known,

@@ -13,15 +13,21 @@ import {
   type PDFPage,
 } from 'pdf-lib';
 import PdfKit from 'pdfkit';
+import { findEmmaForm } from './emma-form';
+import { plainSigns, writeInForm, type Edit, type Piece } from './emma-write';
 import { findRecipient, locksOf, type Known, type Lock } from './invoice-recipient';
-import { PageReader, linesOf, type ContentStream, type PageText, type TextLine, type TextRun } from './pdf-text';
+import { PageReader, linesOf, type PageText, type TextLine, type TextRun } from './pdf-text';
 import { replaceRanges } from './pdf-tokens';
 
 /**
  * Changes the recipient on an invoice PDF and nothing else. The old lines are
  * taken out of the file (not covered up), the new ones are written in their
  * place, and the result is read again: every other piece of text must stand
- * exactly where it stood, or the changed file is thrown away.
+ * exactly where it belongs, or the changed file is thrown away.
+ *
+ * An invoice in EMMA's own form (emma-form.ts) is written the way EMMA does
+ * it, with the invoice's own fonts (emma-write.ts). Any other PDF, e.g. one
+ * opened from the computer, gets the lines laid over it in a similar font.
  */
 
 /** With a German text for staff. */
@@ -38,7 +44,15 @@ export type InvoiceView = {
   pages: number;
   /** The text of the first page, to choose the recipient by hand. */
   lines: InvoiceLineView[];
-  recipient: { lineIds: string[]; lines: string[]; sure: boolean } | null;
+  recipient: {
+    lineIds: string[];
+    lines: string[];
+    /** The line with the name; company numbers can stand above it. */
+    name: string;
+    sure: boolean;
+    /** In EMMA's own form: its address is the only thing that can be changed. */
+    emma: boolean;
+  } | null;
   /** Lines outside the recipient, on any page, that show the same name. */
   alsoNamed: string[];
 };
@@ -81,11 +95,11 @@ export async function readInvoice(bytes: Uint8Array, known: Known = {}): Promise
   const { doc, lines } = await load(bytes);
   const recipient = findRecipient(lines, known);
   const locks = locksOf(lines, known);
-  const name = recipient ? plain(recipient.lines[0].text) : '';
+  const name = recipient ? plain(recipient.name) : '';
   return {
     pages: doc.getPageCount(),
     lines: lines.filter((l) => l.page === 0).map((l) => ({ id: l.id, text: l.text, locked: locks.get(l.id) ?? null })),
-    recipient: recipient && { lineIds: recipient.lines.map((l) => l.id), lines: recipient.lines.map((l) => l.text), sure: recipient.sure },
+    recipient: recipient && { lineIds: recipient.lines.map((l) => l.id), lines: recipient.lines.map((l) => l.text), name: recipient.name, sure: recipient.sure, emma: recipient.emma },
     alsoNamed: name.length > 4 ? lines.filter((l) => !recipient!.lines.includes(l) && plain(l.text).includes(name)).map((l) => l.text) : [],
   };
 }
@@ -163,7 +177,7 @@ function layOut(lines: string[], block: TextLine[], room: { right: number; botto
 }
 
 /** A page of the same size with only the new lines, to be laid over the invoice. */
-async function drawLines(page: PDFPage, make: (doc: PDFKit.PDFDocument) => Placed[]): Promise<{ pdf: Buffer; placed: Placed[] }> {
+async function drawLines<T extends Placed>(page: PDFPage, make: (doc: PDFKit.PDFDocument) => T[]): Promise<{ pdf: Buffer; placed: T[] }> {
   const box = page.getCropBox();
   const doc = new PdfKit({ size: [box.width, box.height], margin: 0, autoFirstPage: true });
   const chunks: Buffer[] = [];
@@ -194,20 +208,24 @@ function assertLetters(doc: PDFKit.PDFDocument, lines: string[]) {
   if (missing.length) throw new InvoicePdfError(`Diese Zeichen kann die Rechnung nicht zeigen: ${missing.slice(0, 5).join(' ')}. Bitte in lateinischer Schrift schreiben.`);
 }
 
-/** Take the text of these runs out of their streams, and copies of it for screen readers with it. */
-function removeRuns(doc: PDFDocument, pages: PDFPage[], runs: TextRun[]) {
-  const streams = new Map<string, { stream: ContentStream; page: number; runs: TextRun[] }>();
-  for (const r of runs) {
-    const entry = streams.get(r.stream.key) ?? { stream: r.stream, page: r.page, runs: [] };
-    entry.runs.push(r);
-    streams.set(r.stream.key, entry);
+/** Take the text of these runs out, and copies of it for screen readers with it. */
+const removalOf = (runs: TextRun[]): Edit[] =>
+  runs.flatMap((r) => [
+    { page: r.page, stream: r.stream, start: r.op.start, end: r.op.end, text: r.blank },
+    ...r.marks.map((m) => ({ page: r.page, stream: r.stream, start: m.start, end: m.end, text: '/Span BMC' })),
+  ]);
+
+function applyEdits(doc: PDFDocument, pages: PDFPage[], edits: Edit[]) {
+  const streams = new Map<string, { first: Edit; ranges: Map<number, Edit> }>();
+  for (const e of edits) {
+    const entry = streams.get(e.stream.key) ?? { first: e, ranges: new Map<number, Edit>() };
+    entry.ranges.set(e.start, e);
+    streams.set(e.stream.key, entry);
   }
-  for (const { stream, page, runs: gone } of streams.values()) {
-    const ranges = new Map<number, { start: number; end: number; text: string }>();
-    for (const r of gone) {
-      ranges.set(r.op.start, { start: r.op.start, end: r.op.end, text: r.blank });
-      for (const m of r.marks) ranges.set(m.start, { start: m.start, end: m.end, text: '/Span BMC' });
-    }
+  for (const {
+    first: { stream, page },
+    ranges,
+  } of streams.values()) {
     const bytes = replaceRanges(stream.bytes, [...ranges.values()]);
     if (stream.form) {
       const old = doc.context.lookup(stream.form) as PDFRawStream;
@@ -240,27 +258,29 @@ function removeSpokenText(doc: PDFDocument, old: string[]) {
   }
 }
 
-const sameRun = (a: TextRun, b: TextRun) =>
-  a.page === b.page && a.text === b.text && Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y - b.y) < 0.05 && Math.abs(a.endX - b.endX) < 0.05 && Math.abs(a.size - b.size) < 0.05 && a.plain === b.plain;
+const sameRun = (a: TextRun, b: TextRun, up: number) =>
+  a.page === b.page && a.text === b.text && Math.abs(a.x - b.x) < 0.05 && Math.abs(a.y + up - b.y) < 0.05 && Math.abs(a.endX - b.endX) < 0.05 && Math.abs(a.size - b.size) < 0.05 && a.font === b.font && a.plain === b.plain;
 
 /** Read the finished file again: everything but the recipient is as it was, and the new recipient is there. */
-async function verify(result: Uint8Array, before: PageText[], gone: Set<TextRun>, page: number, placed: Placed[]) {
+async function verify(result: Uint8Array, before: PageText[], gone: Set<TextRun>, moved: Map<TextRun, number>, placed: Piece[]) {
   const after = (await load(result)).pages;
   const failed = new InvoicePdfError('Die Kontrolle nach dem Ändern hat etwas Unerwartetes gefunden. Die Rechnung wurde nicht geändert.');
   if (after.length !== before.length) throw failed;
-  const added: TextRun[] = [];
-  before.forEach((p, i) => {
+  before.forEach((p, page) => {
     const kept = p.runs.filter((r) => !gone.has(r) && r.text);
-    const now = after[i].runs.filter((r) => r.text);
-    kept.forEach((r, k) => {
-      if (!now[k] || !sameRun(r, now[k])) throw failed;
-    });
-    if (i !== page && now.length !== kept.length) throw failed;
-    if (i === page) added.push(...now.slice(kept.length));
+    const added: TextRun[] = [];
+    let k = 0;
+    for (const r of after[page].runs) {
+      if (!r.text) continue;
+      if (k < kept.length && sameRun(kept[k], r, moved.get(kept[k]) ?? 0)) k++;
+      else added.push(r);
+    }
+    if (k !== kept.length) throw failed;
+    const lines = linesOf({ ...after[page], runs: added }, page);
+    const wanted = placed.filter((l) => l.page === page);
+    const fits = lines.length === wanted.length && lines.every((l, i) => plain(l.text) === plain(wanted[i].text) && Math.abs(l.y - wanted[i].y) < 0.1 && Math.abs(l.x - wanted[i].x) < 2);
+    if (!fits) throw failed;
   });
-  const lines = linesOf({ runs: added, rules: [] }, page);
-  const fits = lines.length === placed.length && lines.every((l, i) => plain(l.text) === plain(placed[i].text) && Math.abs(l.y - placed[i].y) < 0.5 && Math.abs(l.x - placed[i].x) < 2);
-  if (!fits) throw failed;
 }
 
 export type RecipientChange = { lineIds: string[]; lines: string[] };
@@ -280,32 +300,89 @@ export async function changeRecipient(bytes: Uint8Array, change: RecipientChange
     const lock = locks.get(l.id);
     if (lock) throw new InvoicePdfError(`«${l.text.slice(0, 60)}» ist ${LOCK_TEXT[lock]} und darf nicht geändert werden. Bitte in EMMA ändern.`);
   }
+  const pdfPages = doc.getPages();
+  assertChangeable(doc, pdfPages[0]);
+
+  const inForm = await changeInForm(loaded, block, wanted.map(plainSigns));
+  if (inForm) return inForm;
+
   const between = lines.filter((l) => l.page === 0 && !block.includes(l) && l.y < block[0].y && l.y > block.at(-1)!.y && l.x < Math.max(...block.map((b) => b.endX)) && l.endX > block[0].x);
   if (block.some((l) => Math.abs(l.x - block[0].x) > 3) || between.length) throw new InvoicePdfError('Die gewählten Zeilen stehen nicht direkt untereinander.');
-
-  const pdfPages = doc.getPages();
-  const page = pdfPages[0];
-  assertChangeable(doc, page);
   const gone = new Set(block.flatMap((l) => l.runs));
-  for (const r of gone) {
-    // A part of the file that is placed more than once would change in every place.
-    if (r.stream.form && pages.some((p) => p.runs.some((x) => x.stream.key === r.stream.key && x.stream !== r.stream))) throw new InvoicePdfError('Der Empfänger steht in einem Teil, der mehrmals vorkommt. Bitte in EMMA ändern.');
-    if (!r.stream.form && r.stream.key !== `page:${r.page}`) throw new InvoicePdfError('Der Aufbau dieses PDFs wird nicht unterstützt.');
-  }
+  assertOwnPlace(pages, gone);
 
+  const page = pdfPages[0];
   const room = roomFor(block, loaded, page);
   const drawn = await drawLines(page, (pen) => {
     assertLetters(pen, wanted);
     return layOut(wanted, block, room, (text, size, bold) => pen.font(bold ? 'bold' : 'regular').fontSize(size).widthOfString(text));
   });
-
-  removeRuns(doc, pdfPages, [...gone]);
+  applyEdits(doc, pdfPages, removalOf([...gone]));
   removeSpokenText(doc, block.map((l) => l.text));
-  const [overlay] = await doc.embedPdf(drawn.pdf);
+  await layOver(doc, page, drawn.pdf);
+  return finish(loaded, gone, new Map(), drawn.placed.map((p) => ({ ...p, page: 0 })));
+}
+
+/** The text to change must stand in one place only, else it would change somewhere else as well. */
+function assertOwnPlace(pages: PageText[], gone: Set<TextRun>) {
+  for (const r of gone) {
+    if (r.stream.form && pages.some((p) => p.runs.some((x) => x.stream.key === r.stream.key && x.stream !== r.stream))) throw new InvoicePdfError('Der Empfänger steht in einem Teil, der mehrmals vorkommt. Bitte in EMMA ändern.');
+    if (!r.stream.form && r.stream.key !== `page:${r.page}`) throw new InvoicePdfError('Der Aufbau dieses PDFs wird nicht unterstützt.');
+  }
+}
+
+async function layOver(doc: PDFDocument, page: PDFPage, pdf: Buffer) {
+  const [overlay] = await doc.embedPdf(pdf);
   // A page need not start at 0/0.
   const box = page.getCropBox();
   page.drawPage(overlay, { x: box.x, y: box.y, width: box.width, height: box.height });
+}
+
+async function finish({ doc, pages }: Loaded, gone: Set<TextRun>, moved: Map<TextRun, number>, placed: Piece[]): Promise<Buffer> {
   const result = Buffer.from(await doc.save({ useObjectStreams: false, updateFieldAppearances: false }));
-  await verify(result, pages, gone, 0, drawn.placed);
+  await verify(result, pages, gone, moved, placed);
   return result;
+}
+
+/** EMMA's own form: write the address like EMMA, on every page that shows it. Null when it is not that form. */
+async function changeInForm(loaded: Loaded, block: TextLine[], wanted: string[]): Promise<Buffer | null> {
+  const { doc, lines, pages } = loaded;
+  const main = findEmmaForm(lines);
+  if (!main) return null;
+  if (block.length !== main.address.length) throw new InvoicePdfError('Bitte die ganze Anschrift ersetzen, nicht nur einzelne Zeilen davon.');
+  const shown = (ls: TextLine[]) => ls.map((l) => l.text).join('\n');
+  const pdfPages = doc.getPages();
+  const metrics = new PdfKit({ autoFirstPage: false });
+  metrics.registerFont('regular', fontFile(false));
+  metrics.registerFont('bold', fontFile(true));
+
+  const edits: Edit[] = [];
+  const placed: Piece[] = [];
+  const foreign: Piece[] = [];
+  const moved = new Map<TextRun, number>();
+  const gone = new Set<TextRun>();
+  for (let i = 0; i < pages.length; i++) {
+    const form = i ? findEmmaForm(lines, i) : main;
+    if (!form) continue;
+    if (shown(form.address) !== shown(main.address)) throw new InvoicePdfError(`Auf Seite ${i + 1} steht eine andere Anschrift als auf der ersten. Bitte in EMMA ändern.`);
+    const others = lines.filter((l) => l.page === i && !form.address.includes(l) && !form.below.includes(l));
+    const box = pdfPages[i].getCropBox();
+    const done = writeInForm(form, pages[i], others, wanted, box.x + box.width - 24, (letter, bold) => (metrics.font(bold ? 'bold' : 'regular').fontSize(1).widthOfString(letter) * 1.1));
+    if (!done) return null;
+    if ('tooLong' in done) throw new InvoicePdfError(`Die Zeile «${done.tooLong.slice(0, 60)}» ist zu lang für den Platz auf der Rechnung. Bitte auf zwei Zeilen verteilen.`);
+    if ('tooMany' in done) throw new InvoicePdfError(`Für ${wanted.length} Zeilen ist auf der Rechnung kein Platz. Bitte Zeilen zusammenfassen.`);
+    assertLetters(metrics, done.foreign.map((f) => f.text));
+    edits.push(...done.edits);
+    placed.push(...done.lines);
+    foreign.push(...done.foreign);
+    done.moved.forEach((up, r) => moved.set(r, up));
+    form.address.forEach((l) => l.runs.forEach((r) => gone.add(r)));
+  }
+  applyEdits(doc, pdfPages, edits);
+  removeSpokenText(doc, main.address.map((l) => l.text));
+  for (const i of new Set(foreign.map((f) => f.page))) {
+    const drawn = await drawLines(pdfPages[i], () => foreign.filter((f) => f.page === i));
+    await layOver(doc, pdfPages[i], drawn.pdf);
+  }
+  return finish(loaded, gone, moved, placed);
 }

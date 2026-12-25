@@ -2140,6 +2140,7 @@
       "new": "Nowe dane, jedna informacja w wierszu",
       "unsure": "Sprawdź, czy to na pewno odbiorca. Jeśli nie, wybierz inne wiersze.",
       "hint": "Na przykład firma, ulica, kod pocztowy i miasto, kraj, numer VAT.",
+      "hintEmma": "Tak jak zapisuje to EMMA: numer VAT, firma, ulica, kod pocztowy, potem „Miasto - Kraj”. Brakujące wiersze po prostu pomiń.",
       "alsoNamed": "Stara nazwa jest jeszcze w innym miejscu: {text}",
       "preview": "Pokaż podgląd",
       "previewing": "Zmienianie …",

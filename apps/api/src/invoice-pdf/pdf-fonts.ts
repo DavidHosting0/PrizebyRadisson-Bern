@@ -27,6 +27,12 @@ export type FontReader = {
   name: string;
   bold: boolean;
   decode(bytes: Uint8Array): Glyph[];
+  /**
+   * The codes this font can write, by letter, with their widths. Only for the
+   * built-in fonts every PDF program has (Helvetica and the like): a font
+   * inside the file may lack the letters the file does not use.
+   */
+  letters: Map<string, { code: number; width: number }>;
 };
 
 const UNKNOWN = '\uFFFD';
@@ -177,6 +183,7 @@ export function readFont(context: PDFContext, font: PDFDict): FontReader {
     return {
       name,
       bold: isBold(context, name, dict),
+      letters: new Map(),
       decode(bytes) {
         const out: Glyph[] = [];
         for (let i = 0; i + 1 < bytes.length; i += 2) {
@@ -211,19 +218,24 @@ export function readFont(context: PDFContext, font: PDFDict): FontReader {
   const matrix = get(context, font, 'FontMatrix');
   const unit = matrix instanceof PDFArray ? (numberOf(lookup(context, matrix.get(0))) ?? 0.001) * 1000 : 1;
 
-  return {
-    name,
-    bold,
-    decode(bytes) {
-      return Array.from(bytes, (code) => {
-        const text = unicode?.map.get(code) ?? differences.get(code) ?? fromBase(code);
-        const width = standard
-          ? standard(text)
-          : (numberOf(lookup(context, (widthArray as PDFArray).size() > code - firstChar && code >= firstChar ? (widthArray as PDFArray).get(code - firstChar) : undefined)) ?? missing) * unit;
-        return { text, width, wordSpace: code === 32 };
-      });
-    },
+  const glyph = (code: number): Glyph => {
+    const text = unicode?.map.get(code) ?? differences.get(code) ?? fromBase(code);
+    const width = standard
+      ? standard(text)
+      : (numberOf(lookup(context, (widthArray as PDFArray).size() > code - firstChar && code >= firstChar ? (widthArray as PDFArray).get(code - firstChar) : undefined)) ?? missing) * unit;
+    return { text, width, wordSpace: code === 32 };
   };
+  const descriptor = get(context, font, 'FontDescriptor');
+  const inFile = descriptor instanceof PDFDict && ['FontFile', 'FontFile2', 'FontFile3'].some((k) => descriptor.has(PDFName.of(k)));
+  const letters: FontReader['letters'] = new Map();
+  if (!inFile && nameOf(get(context, font, 'Subtype')) !== 'Type3') {
+    // Codes 127 to 160 are control characters in EMMA's own code page; their widths are placeholders.
+    for (let code = 32; code < 256; code++) {
+      const { text, width } = glyph(code);
+      if ((code < 127 || code > 160) && width > 0 && text !== UNKNOWN && !letters.has(text)) letters.set(text, { code, width });
+    }
+  }
+  return { name, bold, letters, decode: (bytes) => Array.from(bytes, glyph) };
 }
 
 function isBold(context: PDFContext, name: string, font: PDFDict | undefined): boolean {

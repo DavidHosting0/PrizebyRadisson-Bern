@@ -2177,6 +2177,7 @@
       "new": "Neu, eine Angabe pro Zeile",
       "unsure": "Bitte prüfen, ob das wirklich der Empfänger ist. Sonst andere Zeilen wählen.",
       "hint": "Zum Beispiel Firma, Strasse, Postleitzahl und Ort, Land, USt-Nummer.",
+      "hintEmma": "So wie EMMA es schreibt: USt-Nummer, Firma, Strasse, Postleitzahl, dann «Ort - Land». Fehlende Zeilen einfach weglassen.",
       "alsoNamed": "Der alte Name steht noch an einer anderen Stelle: {text}",
       "preview": "Vorschau zeigen",
       "previewing": "Wird geändert …",

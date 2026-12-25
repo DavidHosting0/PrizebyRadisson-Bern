@@ -44,6 +44,16 @@ export type TextRun = {
   color: Color;
   /** Level text from left to right that can be seen. */
   plain: boolean;
+  /** Name of the font on this page, e.g. "F1". */
+  fontKey: string;
+  /** Where the instruction starts writing, spaces included. */
+  at: [number, number];
+  /**
+   * The one "x y Td" that puts this text where it is, when nothing else has a
+   * say in it (no scaling, no extra spacing): then it can be moved or written
+   * anew with the same font. Else null.
+   */
+  place: ContentOp | null;
   /** Instruction with the same effect on what follows, but without the text. */
   blank: string;
   /** Marked with a copy of the text for screen readers; it has to go with the text. */
@@ -53,7 +63,12 @@ export type TextRun = {
 /** A horizontal line or the edge of a box; new text must not run over it. */
 export type Rule = { page: number; y: number; x1: number; x2: number };
 
-export type PageText = { runs: TextRun[]; rules: Rule[] };
+export type PageText = {
+  runs: TextRun[];
+  rules: Rule[];
+  /** All fonts the page knows, by their name on it. */
+  fonts: Map<string, FontReader>;
+};
 
 export type TextLine = {
   id: string;
@@ -71,6 +86,7 @@ type State = {
   ctm: Matrix;
   color: Color;
   font: FontReader | null;
+  fontKey: string;
   size: number;
   charSpace: number;
   wordSpace: number;
@@ -121,9 +137,12 @@ export class PageReader {
 
   read(page: PDFPage, index: number): PageText {
     const bytes = PageReader.contentBytes(page);
-    const out: PageText = { runs: [], rules: [] };
+    const resources = page.node.Resources();
+    const names = this.dict(resources, 'Font')?.keys() ?? [];
+    const fonts = new Map(names.flatMap((k) => { const f = this.fontOf(resources, k.decodeText()); return f ? [[k.decodeText(), f] as const] : []; }));
+    const out: PageText = { runs: [], rules: [], fonts };
     const stream: ContentStream = { key: `page:${index}`, form: null, bytes, ops: parseContent(bytes) };
-    this.run(stream, page.node.Resources(), IDENTITY, index, out, 0);
+    this.run(stream, resources, IDENTITY, index, out, 0);
     return out;
   }
 
@@ -137,12 +156,14 @@ export class PageReader {
 
   private run(stream: ContentStream, resources: PDFDict | undefined, start: Matrix, page: number, out: PageText, depth: number, inherited?: State) {
     let s: State = {
-      ...(inherited ?? { color: [0, 0, 0], font: null, size: 0, charSpace: 0, wordSpace: 0, scale: 1, leading: 0, rise: 0, invisible: false }),
+      ...(inherited ?? { color: [0, 0, 0], font: null, fontKey: '', size: 0, charSpace: 0, wordSpace: 0, scale: 1, leading: 0, rise: 0, invisible: false }),
       ctm: start,
     };
     const stack: State[] = [];
     let tm: Matrix = IDENTITY;
     let tlm: Matrix = IDENTITY;
+    // How the text of the current BT ... ET came to its place.
+    let moves: ContentOp[] = [];
     const marks: (ContentOp | null)[] = [];
     let path: Rule[] = [];
     let at: [number, number] = [0, 0];
@@ -203,6 +224,9 @@ export class PageReader {
         size,
         bold: s.font?.bold ?? false,
         font: s.font?.name ?? '',
+        fontKey: s.fontKey,
+        at: [placed[4], placed[5]],
+        place: moves.length === 1 && moves[0].op === 'Td' && s.ctm.every((v, i) => v === IDENTITY[i]) && !s.charSpace && !s.wordSpace && s.scale === 1 && !s.rise && s.size > 0 ? moves[0] : null,
         color: s.color,
         plain: !s.invisible && size > 0 && user[0] * s.size > 0 && Math.abs(user[1]) < 1e-3 && Math.abs(user[2]) < 1e-3 * Math.abs(user[3]) + 1e-6 && user[3] * s.size > 0,
         blank: `${before}[${fixed(kern)}] TJ`,
@@ -212,6 +236,7 @@ export class PageReader {
 
     for (const op of stream.ops) {
       const n = nums(op.args);
+      if (['Td', 'TD', 'Tm', 'T*', "'", '"'].includes(op.op)) moves.push(op);
       switch (op.op) {
         case 'q':
           stack.push(s);
@@ -225,9 +250,10 @@ export class PageReader {
           break;
         case 'BT':
           tm = tlm = IDENTITY;
+          moves = [];
           break;
         case 'Tf':
-          s = { ...s, font: isName(op.args[0]) ? this.fontOf(resources, op.args[0].name) : null, size: n[1] ?? 0 };
+          s = { ...s, fontKey: isName(op.args[0]) ? op.args[0].name : '', font: isName(op.args[0]) ? this.fontOf(resources, op.args[0].name) : null, size: n[1] ?? 0 };
           break;
         case 'Tc':
           s = { ...s, charSpace: n[0] ?? 0 };
