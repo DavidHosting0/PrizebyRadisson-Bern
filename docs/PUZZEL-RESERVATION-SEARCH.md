@@ -28,7 +28,7 @@ Code:
 | Building and following the plan | `apps/api/src/puzzle/puzzel-search-plan.ts` |
 | Name, date, room and number comparisons | `apps/api/src/puzzle/puzzel-reservation-match.ts` |
 | EMMA as the source, with the stored reservations behind it (section 5a) | `apps/api/src/puzzle/puzzel-emma-reservations.ts`, `puzzel-emma-reader.service.ts` (the calls, only GET) |
-| The look into EMMA (section 6) | `scripts/puzzel-emma-look.js` |
+| The look into EMMA (section 6) | `scripts/puzzel-emma-check.js` (tests, only GET), `scripts/puzzel-emma-look.js` (listens) |
 | Source over the stored EMMA reservations | `apps/api/src/puzzle/puzzel-stored-reservations.ts` |
 | Running it after each analysis; storing the result | `apps/api/src/puzzle/puzzel-reservation-search.service.ts` |
 | Does the sender belong to the reservation (section 9) | `apps/api/src/puzzle/puzzel-sender-check.ts` |
@@ -232,7 +232,8 @@ stored source behind it:
 - When the sign-in ran out, it is renewed once for all who wait, and at the earliest again after 10 minutes, so a wrong password does not lock the account.
 - At most 30 reads per ticket (`MAX_EMMA_READS`).
 - When EMMA does not answer, the stored reservations are searched and EMMA is not asked again for this ticket. The search never fails because of EMMA. Errors are logged without EMMA's own text, which may name a guest.
-- Checked with made-up answers only. **Not yet tried on the real EMMA**, above all what it answers for a number that does not exist (assumed: 404; anything else counts as "does not answer").
+- Without a sign-in the real EMMA answers `302` to `/my.policy` (checked on 2026-12-25); that is how the reader notices a sign-in that ran out.
+- Otherwise checked with made-up answers only. **Not yet tried signed in on the real EMMA**, above all what it answers for a number that does not exist (assumed: 404; anything else counts as "does not answer").
 
 ### 5b. The stored reservations
 
@@ -264,8 +265,16 @@ console, searches and opens an invoice as usual, and copies the result. The
 script only listens: it notes the form of EMMA's own requests, and the names of
 the fields that came back. Its single request is EMMA's description of its
 fields (`$metadata`, a `GET`). Names, numbers, dates, addresses and amounts are
-covered up before anything is noted. The result goes into the chat, not into
-the repository.
+covered up before anything is noted.
+
+**In a session on the user's computer** (Claude desktop app, built-in browser)
+it goes faster. The user prefers this way (2026-12-25). A cloud session cannot
+do it: it has no browser window the user can see.
+
+1. Open `https://emma.rhg.radissonhotels.com/sap/bc/ui2/flp` in the built-in browser. The user signs in; Claude never types or reads the password.
+2. Run `scripts/puzzel-emma-check.js` in that tab. It is a promise with the result as text: at most about 45 `GET` requests, one after the other, no detail page, no PDF. It tells which way of searching by date, name, room, booking number, mail address and invoice number finds a known reservation again, what EMMA answers for an unknown number, and which invoice states exist.
+3. Run `scripts/puzzel-emma-look.js`, then the **user** opens an existing invoice as PDF ("Display"). The notes show the address EMMA itself uses.
+4. Write what was found into this section (only counts, yes/no, field names and codes), then build what is listed below.
 
 Goal: `EmmaReservationSource` also asks EMMA's Search Reservation app by date and
 name, so reservations PrizeBern does not keep (future stays, older stays) are

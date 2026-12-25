@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { PuzzelEmmaReaderService, needsSignIn, type EmmaReservationReader, type EmmaRow } from './puzzel-emma-reader.service';
+import { EMMA_BROWSER, PuzzelEmmaReaderService, needsSignIn, type EmmaReservationReader, type EmmaRow } from './puzzel-emma-reader.service';
 import { EmmaReservationSource, MAX_EMMA_READS, candidateFromEmma, emmaReservationNumber } from './puzzel-emma-reservations';
 import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
 
@@ -166,6 +168,10 @@ test('reader: signs in once when the sign-in ran out, together for all who wait,
   const broken = reader([expired, expired, expired], { refresh: async () => Promise.reject(new Error('Passwort falsch')) });
   for (let i = 0; i < 3; i++) await assert.rejects(broken.reader.reservation('CHBRNPR', '0100000001'), /Anmeldung abgelaufen/);
   assert.equal(broken.signIns(), 1, 'a wrong password must not be tried again and again');
+});
+
+test('reader: goes by the same browser name as the sign-in', () => {
+  assert.ok(readFileSync(join(__dirname, '../emma/emma-http-auth.ts'), 'utf8').includes(`'${EMMA_BROWSER}'`));
 });
 
 test('needsSignIn: 401, a redirect or a page instead of data', () => {

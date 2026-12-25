@@ -31,6 +31,9 @@ export interface EmmaReservationReader {
 const READ_TIMEOUT_MS = 15_000;
 /** After a sign-in, wait this long before the next one: a wrong password must not lock the account. */
 export const RENEW_PAUSE_MS = 10 * 60_000;
+/** The same browser name the app signs in to EMMA with (BROWSER_UA in emma-http-auth.ts): one sign-in, one browser. */
+export const EMMA_BROWSER =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const GUEST_FIELDS = ['Name', 'FirstName', 'Surname', 'Mail'].join(',');
 
 type Session = { jar: EmmaCookieJar; root: string; sapClient: string };
@@ -95,6 +98,7 @@ export class PuzzelEmmaReaderService implements EmmaReservationReader {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
       headers: {
         Accept: 'application/json',
+        'User-Agent': EMMA_BROWSER,
         'X-Requested-With': 'XMLHttpRequest',
         DataServiceVersion: '2.0',
         MaxDataServiceVersion: '2.0',
