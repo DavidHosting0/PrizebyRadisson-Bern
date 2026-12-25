@@ -491,7 +491,7 @@ look as if EMMA had printed it. So in this form everything else is locked.
 - `emma-address.ts` puts the guest's address in EMMA's order ("3011 Bern, Schweiz" becomes "3011" and "Bern - Switzerland"). The country is taken from the address or the VAT number; if neither names it, it is left out and the note says "Das Land ist nicht genannt". Without a clear postcode and city a person decides.
 - Letters EMMA's fonts do not have (Polish "ł", Czech "ř") are drawn between the others in Liberation Sans.
 - A reference the guest wants (order number, cost centre) becomes the last line of the address; EMMA has no line of its own for it.
-- Not known yet: whether EMMA leaves lines empty when a customer has no VAT or company number. If the invoice shows empty lines there, they are kept; otherwise the address closes up.
+- A customer without a VAT or company number: EMMA leaves no empty lines, the address moves up (confirmed by the user, 2026-12-25), and so does ours.
 
 Rules of the PDF part (`changeRecipient`), for every PDF:
 

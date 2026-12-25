@@ -98,24 +98,18 @@ export function writeInForm(
   right: number,
   otherWidth: (letter: string, bold: boolean) => number,
 ): FormChange | FormProblem | null {
-  const { address, below, heading, pitch } = form;
+  const { address, below, pitch } = form;
   const runs = [...address, ...below].flatMap((l) => l.runs);
   if (runs.some((r) => !r.place || r.stream.form)) return null;
   if (address.some((l) => !hasLetters(page.fonts.get(l.runs[0].fontKey)))) return null;
 
   const first = address[0];
   const [x] = originOf(first);
-  // Line 0 is right below the heading. Where EMMA leaves the lines of missing numbers empty, the name keeps its line.
-  const lead = Math.max(0, Math.round((heading.y - first.y) / pitch) - 1);
-  const rowOf = (l: TextLine) => lead + Math.round((first.y - l.y) / pitch);
-  const yOf = (row: number) => first.y + (lead - row) * pitch;
+  // No empty lines: without a company number EMMA moves the name up.
   const { numbers, rest } = splitAddress(wanted);
-  const oldNumbers = splitAddress(address.map((l) => l.text)).numbers.length;
-  const oldName = address[oldNumbers] ? rowOf(address[oldNumbers]) : oldNumbers;
-  const nameRow = oldName > oldNumbers ? Math.max(oldName, numbers.length) : numbers.length;
   // EMMA starts the lines with the numbers with a space.
-  const rows = [...numbers.map((t, i) => ({ text: ` ${t}`, y: yOf(i) })), ...rest.map((t, i) => ({ text: t, y: yOf(nameRow + i) }))];
-  const up = rows.at(-1)!.y - yOf(rowOf(address.at(-1)!));
+  const rows = [...numbers.map((t) => ` ${t}`), ...rest].map((text, i) => ({ text, y: first.y - i * pitch }));
+  const up = rows.at(-1)!.y - (first.y - Math.round((first.y - address.at(-1)!.y) / pitch) * pitch);
 
   if (up < 0) {
     const lowest = below.at(-1)!;

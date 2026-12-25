@@ -12,8 +12,6 @@ export const EMMA_ADDRESS = ['NL000000000B00', '00000000', 'SAMPLE TRAVEL BV', '
 
 export type EmmaSampleOptions = {
   address?: string[];
-  /** Lines left empty above the name, where EMMA has no number. */
-  emptyAbove?: number;
   pages?: number;
   /** Another address on the second page. */
   second?: string[];
@@ -80,7 +78,7 @@ export async function sampleEmmaInvoice(o: EmmaSampleOptions = {}): Promise<Buff
 
     heading(31.2, 716.5, o.heading ?? 'Fiscal information:');
     const address = (i && o.second) || o.address || EMMA_ADDRESS;
-    let y = 706.9 - 9.6 * (o.emptyAbove ?? 0);
+    let y = 706.9;
     for (const l of address) {
       at(31.2, y, /^[A-Z]{0,3}[\d.-]{6}/.test(l) ? ` ${l}` : l, 'C002', 5.6);
       y -= 9.6;

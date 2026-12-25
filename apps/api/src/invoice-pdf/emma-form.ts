@@ -6,6 +6,8 @@ import type { TextLine } from './pdf-text';
  *
  *   VAT number, company number, name, street, postcode, "City - Country"
  *
+ * What a customer does not have is left out, and the rest moves up.
+ *
  * Right below come rows with bold labels (party, reservation, voucher). They
  * belong to EMMA's booking, not to the address; they only move along when the
  * address gets longer or shorter. The form is recognised by how it is built,
@@ -36,7 +38,6 @@ export function findEmmaForm(all: TextLine[], page = 0): EmmaForm | null {
     let last = heading;
     let label: TextLine | undefined;
     for (const l of column) {
-      // An empty line or two are possible where EMMA has no number.
       if (last.y - l.y > 6 * l.size) break;
       if (startsBold(l)) {
         label = l;

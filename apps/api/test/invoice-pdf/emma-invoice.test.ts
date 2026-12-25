@@ -84,12 +84,14 @@ test('a longer address pushes the rows below down, until there is no room', asyn
   await assert.rejects(change(await sampleEmmaInvoice({ note: 'Thank you for your stay' }), nine), refused(/kein Platz/));
 });
 
-test('where EMMA leaves lines empty, the name keeps its line', async () => {
-  const pdf = await sampleEmmaInvoice({ emptyAbove: 2, address: ['Erika Muster', 'Beispielweg 7', '3011', 'Bern - Switzerland'] });
-  const [page] = await pagesOf(await change(pdf, ['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 9', '3011', 'Bern - Switzerland']));
-  const y = (text: string) => linesOf(page, 0).find((l) => l.text === text)!.y;
-  assert.ok(Math.abs(y('CHE-000.000.000') - 706.9) < 0.01);
-  assert.ok(Math.abs(y('Beispiel AG') - 687.7) < 0.01);
+test('without a company number the address moves up, and back down with one', async () => {
+  const guest = ['Erika Muster', 'Beispielweg 7', '3011', 'Bern - Switzerland'];
+  // Written into an invoice with both numbers, it looks like one that never had any.
+  const fromCompany = await change(await sampleEmmaInvoice(), guest);
+  const printed = await sampleEmmaInvoice({ address: guest });
+  const places = async (pdf: Buffer) => linesOf((await pagesOf(pdf))[0], 0).map((l) => [l.text, l.x.toFixed(2), l.y.toFixed(2), l.size]);
+  assert.deepEqual(await places(fromCompany), await places(printed));
+  assert.deepEqual(await places(await change(printed, EMMA_ADDRESS)), await places(await sampleEmmaInvoice()));
 });
 
 test('letters EMMA has not are drawn in between', async () => {
