@@ -232,7 +232,8 @@ stored source behind it:
 - When the sign-in ran out, it is renewed once for all who wait, and at the earliest again after 10 minutes, so a wrong password does not lock the account.
 - At most 30 reads per ticket (`MAX_EMMA_READS`).
 - When EMMA does not answer, the stored reservations are searched and EMMA is not asked again for this ticket. The search never fails because of EMMA. Errors are logged without EMMA's own text, which may name a guest.
-- Checked with made-up answers only. **Not yet tried on the real EMMA**, above all what it answers for a number that does not exist (assumed: 404; anything else counts as "does not answer").
+- Without a sign-in the real EMMA answers `302` to `/my.policy` (checked on 2026-12-25); that is how the reader notices a sign-in that ran out.
+- Otherwise checked with made-up answers only. **Not yet tried signed in on the real EMMA**, above all what it answers for a number that does not exist (assumed: 404; anything else counts as "does not answer").
 
 ### 5b. The stored reservations
 
