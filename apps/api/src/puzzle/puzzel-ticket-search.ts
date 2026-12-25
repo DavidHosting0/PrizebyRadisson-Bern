@@ -1,4 +1,4 @@
-import { isHotelAddress } from './puzzel-sender-check';
+import { isPersonalAddress } from './puzzel-sender-check';
 import type { AnalysisDetails, StoredReservationSearch } from './puzzel-guest-request';
 import { isPlaceholderName, nameWords } from './puzzel-reservation-match';
 
@@ -84,9 +84,6 @@ export type RelatedKeys = {
   guestNames: string[];
 };
 
-/** Senders many unrelated mails come from. */
-const SYSTEM_SENDER = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?|bounces?)\b/i;
-
 const plainNumber = (value: string): string => value.replace(/[^0-9A-Za-z]/g, '').replace(/^0+/, '');
 
 export function relatedKeys(details: AnalysisDetails | null, senders: (string | null)[]): RelatedKeys {
@@ -99,7 +96,7 @@ export function relatedKeys(details: AnalysisDetails | null, senders: (string | 
       (n) => n.length >= 6 && /\d{4}/.test(n),
     ),
     addresses: unique([...senders, ...reservations.map((r) => r.guestEmail)].map((a) => a?.trim().toLowerCase())).filter(
-      (a) => a.includes('@') && !isHotelAddress(a) && !SYSTEM_SENDER.test(a),
+      isPersonalAddress,
     ),
     // A last name alone says too little.
     guestNames: unique(reservations.map((r) => r.guestName)).filter(

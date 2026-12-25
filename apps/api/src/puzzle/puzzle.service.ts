@@ -15,6 +15,7 @@ import {
 } from './puzzel-hotels';
 import { openQuestions } from './puzzel-reply';
 import { PuzzelReplyService } from './puzzel-reply.service';
+import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
 import { PuzzelReservationSearchService, ReservationSearchUnavailableError } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
@@ -32,7 +33,12 @@ export type PuzzelTicketBucket = 'active' | 'closed' | 'other' | 'all';
 export type TicketViewOptions = {
   /** May see which reservation the search found (permission RESERVATIONS_READ). */
   reservationDetails: boolean;
+  /** May say which reservation is the right one. */
+  decideReservations?: boolean;
 };
+
+/** Untrusted values from the page; checked by PuzzelReservationDecisionService. */
+export type ReservationChange = { confirm: unknown } | { reject: unknown } | { undo: string };
 
 export type PuzzelTicketListQuery = {
   bucket?: PuzzelTicketBucket;
@@ -78,6 +84,7 @@ export class PuzzleService {
     private readonly reservations: PuzzelReservationSearchService,
     private readonly replies: PuzzelReplyService,
     private readonly finder: PuzzelTicketFinderService,
+    private readonly decisions: PuzzelReservationDecisionService,
   ) {}
 
   async overview(user: HotelUser) {
@@ -302,6 +309,7 @@ export class PuzzleService {
     });
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     const details = ticket.analysis ? normalizeAnalysisDetails(ticket.analysis.details) : null;
+    const draft = await this.drafts.view(id, ticket.analysis?.messagesHash ?? null);
     return {
       ...ticket,
       analysis: ticket.analysis && details
@@ -320,11 +328,17 @@ export class PuzzleService {
             },
           }
         : null,
-      draft: await this.drafts.view(id, ticket.analysis?.messagesHash ?? null),
+      // Which reservations the invoices came from: only for people who may see reservations.
+      draft: draft && !view.reservationDetails ? { ...draft, reservations: null } : draft,
       /** The reservation search runs for the own hotel only (its reservations are the stored ones). */
       reservationSearch: {
         available: isHomeTeam(ticket.team?.name, this.config.defaultTeamName),
         detailsHidden: !view.reservationDetails,
+        canDecide: view.decideReservations ?? false,
+        /** After the reservation is confirmed, its invoices are fetched and attached. */
+        fetchesInvoices: await this.drafts.invoicesComeAlone(),
+        /** What people decided about the ticket's reservations. */
+        ...(view.reservationDetails ? await this.decisions.view(id) : { confirmed: [], rejected: [] }),
       },
       /** No analysis yet, not for these emails, or its reply is missing: the page asks for it when it opens the ticket. */
       analysisDue: analysisDue(ticket.analysis, ticket.messages) || (await this.replies.isDue(id)),
@@ -371,6 +385,26 @@ export class PuzzleService {
     // The search result counts even when the AI cannot write now; the sync catches up.
     await this.replies.update(id).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Suche nicht vorbereitet: ${safeErrorText(e)}`));
     return this.getTicket(id, view);
+  }
+
+  /**
+   * A person says which reservation the ticket is about, that one is wrong, or
+   * takes that back. Then everything that follows from it: the search result,
+   * the reply if it still asks for the details, and the invoices. Returns the
+   * ticket. Nothing is written to Puzzel or EMMA, and nothing is sent.
+   */
+  async decideReservation(id: string, userId: string, change: ReservationChange, view: TicketViewOptions) {
+    if ('confirm' in change) await this.decisions.confirm(id, userId, change.confirm);
+    else if ('reject' in change) await this.decisions.reject(id, userId, change.reject);
+    else await this.decisions.undo(id, change.undo);
+    await this.reservations.searchTicket(id);
+    await this.replies.update(id).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Bestätigung nicht vorbereitet: ${safeErrorText(e)}`));
+    await this.drafts.reservationsDecided(id);
+    return this.getTicket(id, view);
+  }
+
+  searchQuality() {
+    return this.decisions.quality();
   }
 
   async analyzeTicket(id: string, opts: { forceDraft?: boolean } = {}) {

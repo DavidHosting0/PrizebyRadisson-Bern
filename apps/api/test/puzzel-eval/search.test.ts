@@ -4,6 +4,7 @@ import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
 import { emptyReservation } from '../../src/puzzle/puzzel-guest-request';
 import { replyInstructions } from '../../src/puzzle/puzzel-reply';
 import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary, signature } from './evaluate';
+import { emmaSource } from './emma';
 import { TEST_MAILS, type TestMail } from './mails';
 
 /**
@@ -21,17 +22,23 @@ test('test mails: made up, unique, enough', () => {
   }
 });
 
-test('the search reaches the goal of every test mail, and never takes a wrong reservation', async () => {
+test('with EMMA itself the same plan reaches the goal of every test mail', async () => {
+  const reports = await evaluateSearch(TEST_MAILS, emmaSource);
+  assert.deepEqual(reports.filter((r) => r.verdict !== 'reached').map((r) => `${r.mail}: ${r.verdict}`), [], searchSummary(reports));
+});
+
+test('with the stored reservations the search reaches what it can, and never takes a wrong reservation', async () => {
   const reports = await evaluateSearch(TEST_MAILS);
   const summary = searchSummary(reports);
   assert.equal(countVerdicts(reports).wrong, 0, summary);
   assert.deepEqual(reports.filter((r) => r.verdict !== 'reached' && !r.expected.later).map((r) => r.mail), [], summary);
-  // Reached earlier than planned: take "later" out of the mail, so it stays reached.
+  // Reached without EMMA after all: take "later" out of the mail, so it stays reached.
   assert.deepEqual(reports.filter((r) => r.verdict === 'reached' && r.expected.later).map((r) => r.mail), [], summary);
 });
 
 test('the sender is compared with every reservation that is found', async () => {
-  const found = (await evaluateSearch(TEST_MAILS)).filter((r) => r.result?.status === 'found');
+  const reports = [...(await evaluateSearch(TEST_MAILS)), ...(await evaluateSearch(TEST_MAILS, emmaSource))];
+  const found = reports.filter((r) => r.result?.status === 'found');
   const label = (r: (typeof found)[number]) => `${r.mail}#${r.index + 1}`;
   assert.deepEqual(
     found.map((r) => [label(r), r.result!.sender?.reason]),

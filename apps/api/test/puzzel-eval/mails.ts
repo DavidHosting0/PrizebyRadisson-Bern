@@ -1,5 +1,5 @@
 import type { InvoiceAction, ReservationKeys, SenderReason, TicketTopic } from '../../src/puzzle/puzzel-guest-request';
-import type { StayKey } from './hotel';
+import { STAYS, type StayKey } from './hotel';
 
 /**
  * Made-up test mails for the ticket analysis and the reservation search, with
@@ -26,8 +26,8 @@ export type ExpectedRequest = {
   goal: Goal;
   /** For a reservation that is found: why the sender fits it, or why not (puzzel-sender-check). */
   sender?: SenderReason;
-  /** Not possible yet, and which step of the plan of December 2026 should bring it. */
-  later?: string;
+  /** Not possible with what PrizeBern has stored, only with EMMA itself (emma.ts). */
+  later?: 'EMMA';
 };
 
 export type TestMail = {
@@ -657,7 +657,8 @@ export const TEST_MAILS: TestMail[] = [
         action: 'resend_only',
         reservation: { bookingReference: '4417882310', bookingPlatform: 'Booking.com' },
         goal: { found: 'otaNumber' },
-        later: 'Etappe 6',
+        sender: 'stranger',
+        later: 'EMMA',
       },
     ],
   },
@@ -668,7 +669,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Kreditoren', 'kreditoren'),
     mails: [{ sent: '2026-11-30', body: 'Guten Tag\n\nZu Ihrer Rechnung 880412 fehlt uns die MwSt.-Nummer. Bitte senden Sie uns eine korrigierte Rechnung.\n\nKreditorenbuchhaltung' }],
     topic: 'invoice',
-    requests: [{ action: 'correct_and_reissue', reservation: { invoiceNumber: '880412' }, goal: { found: 'invoiceOnly' }, later: 'Etappe 6' }],
+    requests: [{ action: 'correct_and_reissue', reservation: { invoiceNumber: '880412' }, goal: { found: 'invoiceOnly' }, sender: 'stranger', later: 'EMMA' }],
   },
   {
     id: 'future-stay',
@@ -681,8 +682,10 @@ export const TEST_MAILS: TestMail[] = [
       {
         action: 'cancellation',
         reservation: { guestName: 'Bettina Schwarzenbach', arrivalDate: '2027-01-20', departureDate: '2027-01-22' },
-        // Not in the made-up hotel, as in the real one: the sync keeps a reservation from its arrival on.
-        goal: 'nothing',
+        // The sync stores a reservation only from its arrival on.
+        goal: { found: 'future' },
+        sender: 'name',
+        later: 'EMMA',
       },
     ],
   },
@@ -694,8 +697,107 @@ export const TEST_MAILS: TestMail[] = [
     mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung meines letzten Aufenthalts an diese Adresse.\n\nDanke und Gruss' }],
     topic: 'invoice',
     requests: [
-      { action: 'resend_only', reservation: { guestEmail: 'mirjam.fankhauser@example.com' }, goal: { found: 'emailOnly' }, later: 'Etappe 4' },
+      { action: 'resend_only', reservation: { guestEmail: 'mirjam.fankhauser@example.com' }, goal: { found: 'emailOnly' }, sender: 'email', later: 'EMMA' },
     ],
+  },
+  // ------------------------------------------ mail addresses and other guests
+  {
+    id: 'address-and-dates',
+    about: 'Dates but no name; the reservation has the sender address',
+    subject: 'Rechnung',
+    from: guest('', 'leo.zgraggen'),
+    mails: [{ sent: '2026-12-08', body: 'Hallo\n\nich war vom 19. bis 21. November 2026 bei euch, könnt ihr mir die Rechnung schicken?\n\nDanke' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestEmail: 'leo.zgraggen@example.com', arrivalDate: '2026-11-19', departureDate: '2026-11-21' },
+        goal: { found: 'addressDates' },
+        sender: 'email',
+        later: 'EMMA',
+      },
+    ],
+  },
+  {
+    id: 'address-with-two-stays',
+    about: 'Only the sender address, and that guest was here twice',
+    subject: 'Rechnung',
+    from: guest('', 'tim.oberholzer'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nKönnen Sie mir die Rechnung für meinen Aufenthalt senden?\n\nGruss' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestEmail: 'tim.oberholzer@example.com' }, goal: { choose: ['addressTwice1', 'addressTwice2'] }, later: 'EMMA' }],
+  },
+  {
+    id: 'address-of-someone-else',
+    about: 'Somebody asks for the invoice of another address: only a person may decide',
+    subject: 'Rechnung',
+    from: guest('Assistenz', 'assistenz.sf'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte senden Sie uns die Rechnung zur Buchung, die auf svenja.felder@example.com läuft.\n\nDanke' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestEmail: 'svenja.felder@example.com' }, goal: { choose: ['addressInText'] }, later: 'EMMA' }],
+  },
+  {
+    id: 'address-but-other-name',
+    about: 'The address is on a reservation, but the mail names another guest',
+    subject: 'Rechnung',
+    from: guest('Yvonne Marthaler', 'buero.leuenberger'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung für meinen Aufenthalt.\n\nYvonne Marthaler' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Yvonne Marthaler', guestEmail: 'buero.leuenberger@example.com' }, goal: { choose: ['sharedAddress'] }, later: 'EMMA' },
+    ],
+  },
+  {
+    id: 'agency-address',
+    about: 'An agency that booked many rooms with its address: no use to offer all of them',
+    subject: 'Rechnung',
+    from: { name: 'Wanderfalk Reisen', address: 'buchung@wanderfalk-reisen.example.com' },
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nUns fehlt noch eine Rechnung zu einer unserer Buchungen.\n\nWanderfalk Reisen' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { guestEmail: 'buchung@wanderfalk-reisen.example.com' }, goal: 'nothing' }],
+  },
+  {
+    id: 'other-guest-with-number',
+    about: 'The other guest of the room writes with the number; the reservation is under another name',
+    subject: 'Rechnung',
+    from: guest('Lia Sonderegger', 'lia.s'),
+    mails: [{ sent: '2026-12-10', body: `Guten Tag\n\nIch brauche die Rechnung zu Reservierung ${STAYS.otherWithNumber.id}.\n\nLia Sonderegger` }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Lia Sonderegger', reservationNumber: STAYS.otherWithNumber.id }, goal: { found: 'otherWithNumber' }, sender: 'name' },
+    ],
+  },
+  {
+    id: 'same-name-address-decides',
+    about: 'Two guests with the same name; the address is on one of the reservations',
+    subject: 'Rechnung',
+    from: guest('Sara Bühlmann', 'sara.buehlmann'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte schicken Sie mir die Rechnung zu meinem Aufenthalt.\n\nSara Bühlmann' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Sara Bühlmann', guestEmail: 'sara.buehlmann@example.com' }, goal: { found: 'twinA' }, sender: 'email' },
+    ],
+  },
+  {
+    id: 'address-known-once',
+    about: 'A guest who came twice, with the address on the older stay only: the newer one may be meant',
+    subject: 'Rechnung',
+    from: guest('Joel Tanner', 'joel.tanner'),
+    mails: [{ sent: '2026-12-08', body: 'Hallo\n\nkönnen Sie mir bitte die Rechnung schicken?\n\nJoel Tanner' }],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { guestName: 'Joel Tanner', guestEmail: 'joel.tanner@example.com' }, goal: { choose: ['knownOnce1', 'knownOnce2'] } },
+    ],
+  },
+  {
+    id: 'accountant-with-own-stay',
+    about: 'The accountant stayed here too, but asks for the stays of the company',
+    subject: 'Rechnung Rosenberg Optik AG',
+    from: { name: 'Claudia Bieri', address: 'c.bieri@rosenberg-optik.example.com' },
+    signed: { name: 'Claudia Bieri', company: 'Rosenberg Optik AG' },
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nUns fehlt die Rechnung zum letzten Aufenthalt unseres Mitarbeiters.\n\nClaudia Bieri\nRosenberg Optik AG' }],
+    topic: 'invoice',
+    requests: [{ action: 'resend_only', reservation: { companyName: 'Rosenberg Optik AG' }, goal: { choose: ['accountantsFirm', 'accountantsOwn'] } }],
   },
   {
     id: 'parking-question',

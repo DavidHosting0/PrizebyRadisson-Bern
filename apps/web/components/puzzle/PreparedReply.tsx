@@ -13,11 +13,13 @@ import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { AttachmentPicker, ReplySendDialog } from '@/components/puzzle/TicketActions';
+import { DecisionError, RESERVATION_CARD_ID, confirmingFetches, useReservationDecision } from '@/components/puzzle/ReservationDecision';
 import { lookupVerdict, searchVerdict } from '@/components/puzzle/TicketSidebar';
 import {
   apiErrorText,
   formatDateTimeCompact,
   languageName,
+  readyToConfirm,
   senderInDoubt,
   type PuzzelAttachmentMeta,
   type PuzzelDraft,
@@ -98,7 +100,8 @@ export function PreparedReply({
     mutationFn: () => api<PuzzelDraft>(`${base}/invoice`, { method: 'POST' }),
     onSuccess: (next) => setDraft(next),
   });
-  const busy = saveMut.isPending || discardMut.isPending || regenMut.isPending || invoiceMut.isPending;
+  const decideMut = useReservationDecision(ticket.id);
+  const busy = saveMut.isPending || discardMut.isPending || regenMut.isPending || invoiceMut.isPending || decideMut.isPending;
   const error = [saveMut, discardMut, regenMut, invoiceMut].find((m) => m.isError)?.error;
 
   const details = ticket.analysis?.details ?? null;
@@ -136,15 +139,15 @@ export function PreparedReply({
 
   let reservationStep: { tone: StepTone; text: string };
   const found = draft.reservations ?? [];
+  const results = details?.reservationSearch?.results ?? [];
   if (!requests.length) reservationStep = { tone: 'none', text: t('draft.reservationNone') };
-  else if (found.length) {
-    const text = found.map((f) => t('lookup.found', { label: f.label })).join(' · ');
+  else if (found.length && !results.length) {
+    const text = found.map((f) => t('lookup.found', { label: f.label })).join('\n');
     reservationStep = senderInDoubt(details) ? { tone: 'warn', text: `${text} – ${t('draft.checkSender')}` } : { tone: 'ok', text };
   }
   else {
     // The search in the stored reservations where it ran, else how well the details should find it.
     const hidden = ticket.reservationSearch?.detailsHidden ?? true;
-    const results = details?.reservationSearch?.results ?? [];
     const per = requests.map((r, i) => {
       const result = results.find((x) => x.requestIndex === i);
       if (result && result.status !== 'skipped') {
@@ -156,9 +159,43 @@ export function PreparedReply({
     });
     reservationStep = {
       tone: per.every((p) => p.ok) ? 'ok' : 'warn',
-      text: requests.length > 1 ? per.map((p, i) => `${i + 1}. ${p.text}`).join(' · ') : per[0].text,
+      text: requests.length > 1 ? per.map((p, i) => `${i + 1}. ${p.text}`).join('\n') : per[0].text,
     };
   }
+
+  // One click where the search was sure; otherwise the card with the reservations is where a person decides.
+  const rights = ticket.reservationSearch;
+  const ready = readyToConfirm(details);
+  const undecided = results.filter((r) => !r.confirmed && r.status !== 'skipped');
+  let reservationAction: React.ReactNode = null;
+  if (rights?.canDecide && undecided.length) {
+    if (ready.length === undecided.length) {
+      reservationAction = (
+        <button
+          type="button"
+          className={PRIMARY_BTN}
+          // Not while saving: leaving the text field saves it, and the same click must still count.
+          disabled={busy && !saveMut.isPending}
+          onClick={() => decideMut.mutate({ confirm: ready.map((r) => ({ requestIndex: r.requestIndex, reservationId: r.match!.reservationId })) })}
+        >
+          {decideMut.isPending
+            ? t('decide.confirming')
+            : ready.length > 1
+              ? t('decide.confirmAll', { count: ready.length })
+              : t(confirmingFetches(ticket) ? 'decide.confirmFetch' : 'decide.confirm')}
+        </button>
+      );
+    } else {
+      const choose = undecided.some((r) => r.status !== 'not_found');
+      reservationAction = (
+        <button type="button" className={LINK_BTN} onClick={() => document.getElementById(RESERVATION_CARD_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          {t(choose ? 'decide.choose' : 'decide.enterNumber')}
+        </button>
+      );
+    }
+  }
+  // Before the confirmation, and without EMMA, there is nothing to fetch.
+  const canFetch = draft.invoiceStep === 'FAILED' || (draft.invoiceStep === 'TODO' && !!rights?.fetchesInvoices && !undecided.length);
 
   let invoiceStep: { tone: StepTone; text: string };
   if (draft.invoiceStep === 'NOT_NEEDED') invoiceStep = { tone: 'none', text: t('draft.invoiceNotNeeded') };
@@ -234,15 +271,20 @@ export function PreparedReply({
 
       <ol className="divide-y divide-sidebar-border/60 border-b border-sidebar-border">
         <Step tone={requestStep.tone} title={t('draft.step.request')} text={requestStep.text} />
-        <Step tone={reservationStep.tone} title={t('draft.step.reservation')} text={reservationStep.text} />
+        <Step tone={reservationStep.tone} title={t('draft.step.reservation')} text={reservationStep.text} action={reservationAction} below={ready.length > 0 && ready.length === undecided.length} />
+        {decideMut.error != null && (
+          <li className="px-4 pb-2">
+            <DecisionError error={decideMut.error} />
+          </li>
+        )}
         <Step
           tone={invoiceStep.tone}
           title={t('draft.step.invoice')}
           text={invoiceStep.text}
           action={
-            draft.invoiceStep !== 'NOT_NEEDED' && !pdfs.length && draft.invoiceStep !== 'RUNNING' && canSend ? (
+            canFetch && !pdfs.length && canSend ? (
               <button type="button" className={LINK_BTN} disabled={busy} onClick={() => invoiceMut.mutate()}>
-                {invoiceMut.isPending ? t('draft.invoiceRunning') : t('draft.retryInvoice')}
+                {invoiceMut.isPending ? t('draft.invoiceRunning') : t(draft.invoiceStep === 'FAILED' ? 'draft.retryInvoice' : 'decide.fetchInvoice')}
               </button>
             ) : null
           }
@@ -356,14 +398,15 @@ export function PreparedReply({
   );
 }
 
-function Step({ tone, title, text, action }: { tone: StepTone; title: string; text: string; action?: React.ReactNode }) {
+/** below: a button gets its own line, a link stays in the text. */
+function Step({ tone, title, text, action, below }: { tone: StepTone; title: string; text: string; action?: React.ReactNode; below?: boolean }) {
   return (
     <li className="grid grid-cols-[1.25rem_7.5rem_minmax(0,1fr)] items-start gap-x-2 px-4 py-2 text-sm">
       <StepIcon tone={tone} />
       <span className="text-sidebar-muted">{title}</span>
       <span className="min-w-0 text-slate-200">
-        <span className={clsx(tone === 'warn' && 'text-[#F3D19B]', tone === 'fail' && 'text-[#F0A3A3]')}>{text}</span>
-        {action && <span className="ml-2">{action}</span>}
+        <span className={clsx('whitespace-pre-line', tone === 'warn' && 'text-[#F3D19B]', tone === 'fail' && 'text-[#F0A3A3]')}>{text}</span>
+        {action && <span className={below ? 'mb-1 mt-2 block' : 'ml-2'}>{action}</span>}
       </span>
     </li>
   );

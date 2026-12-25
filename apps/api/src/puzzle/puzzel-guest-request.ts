@@ -132,7 +132,24 @@ export type AnalysisDetails = {
 };
 
 /** One reservation the search found or offers, as stored with the analysis. */
-export type SearchHit = { reservationId: string; label: string };
+export type SearchHit = {
+  reservationId: string;
+  label: string;
+  /** What the page shows of it; null for searches from before December 2026, and for a number typed in that the search does not know. */
+  stay: ReservationFacts | null;
+};
+
+/** The reservation as staff need it to compare with the mail. */
+export type ReservationFacts = {
+  guestName: string | null;
+  arrivalDate: string | null;
+  departureDate: string | null;
+  roomNumber: string | null;
+  /** Company, group or booking channel it is booked for. */
+  companies: string[];
+  /** Booking numbers of a platform, a company or a group. */
+  references: string[];
+};
 
 /** Numbers the hotel system can look a reservation up by. */
 export const SEARCH_NUMBER_KINDS = ['reservationNumber', 'invoiceNumber', 'bookingReference'] as const;
@@ -151,10 +168,12 @@ export const SEARCH_STEP_KINDS = [
   'guestDeparture',
   'otherGuestStay',
   'roomArrival',
+  'addressStay',
   'companyArrival',
   'guestPeriod',
   'guestMailWindow',
   'guestAfterMail',
+  'addressPeriod',
   'otherGuestMailWindow',
   'companyMailWindow',
   'similarStay',
@@ -172,7 +191,9 @@ export type SearchQuery =
    * departure on or after "from"). lastName and roomNumber may narrow the
    * search in the hotel system; the result is checked with "match" anyway.
    */
-  | { by: 'stay'; from: string; to: string; lastName: string | null; roomNumber: string | null };
+  | { by: 'stay'; from: string; to: string; lastName: string | null; roomNumber: string | null }
+  /** Reservations with this mail address on one of the guests, whose stay touches from..to. */
+  | { by: 'address'; address: string; from: string; to: string };
 
 /** What a listed reservation must match to count for the step; empty fields are not compared. */
 export type SearchMatch = {
@@ -237,6 +258,8 @@ export type StoredSearchResult = {
   /** The step that found the reservation. */
   via: SearchStepKind | null;
   match: SearchHit | null;
+  /** A person said that this is the one; it was not searched for. */
+  confirmed: boolean;
   candidates: SearchHit[];
   /** Only for a found reservation; null when it was not compared (searches from before the check). */
   sender: SenderCheck | null;
@@ -330,12 +353,25 @@ export function coerceTopics(raw: unknown): TicketTopic[] {
 
 const SEARCH_STATUSES = ['found', 'choose', 'not_found', 'skipped'] as const;
 const STRENGTHS = ['exact', 'strong', 'weak'] as const;
-const MAX_STEPS = 20;
+const MAX_STEPS = 24;
 
 function coerceHit(raw: unknown): SearchHit | null {
   const h = record(raw);
   const reservationId = str(h.reservationId, 40);
-  return reservationId ? { reservationId, label: str(h.label, 200) } : null;
+  return reservationId ? { reservationId, label: str(h.label, 200), stay: coerceFacts(h.stay) } : null;
+}
+
+function coerceFacts(raw: unknown): ReservationFacts | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = record(raw);
+  return {
+    guestName: strOrNull(s.guestName, 200),
+    arrivalDate: isoDate(s.arrivalDate),
+    departureDate: isoDate(s.departureDate),
+    roomNumber: strOrNull(s.roomNumber, 20),
+    companies: stringList(s.companies, 3),
+    references: stringList(s.references, 3, 80),
+  };
 }
 
 function coerceSenderCheck(raw: unknown): SenderCheck | null {
@@ -353,6 +389,10 @@ function coerceQuery(raw: unknown): SearchQuery | null {
   }
   const from = isoDate(q.from);
   const to = isoDate(q.to);
+  if (q.by === 'address') {
+    const address = emailOrNull(q.address);
+    return address && from && to ? { by: 'address', address, from, to } : null;
+  }
   return q.by === 'stay' && from && to
     ? { by: 'stay', from, to, lastName: strOrNull(q.lastName, 80), roomNumber: strOrNull(q.roomNumber, 20) }
     : null;
@@ -397,6 +437,7 @@ export function coerceReservationSearch(raw: unknown): StoredReservationSearch |
         status: oneOf(r.status, SEARCH_STATUSES, 'not_found'),
         via: typeof r.via === 'string' && (SEARCH_STEP_KINDS as readonly string[]).includes(r.via) ? (r.via as SearchStepKind) : null,
         match: coerceHit(r.match),
+        confirmed: r.confirmed === true,
         candidates: (Array.isArray(r.candidates) ? r.candidates : []).map(coerceHit).filter((h): h is SearchHit => !!h).slice(0, 8),
         sender: coerceSenderCheck(r.sender),
         note: strOrNull(r.note, 600),

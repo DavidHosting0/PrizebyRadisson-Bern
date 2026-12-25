@@ -30,14 +30,18 @@ import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
-import { PuzzleService, type PuzzelTicketBucket, type TicketViewOptions } from './puzzle.service';
+import { PuzzleService, type PuzzelTicketBucket, type ReservationChange, type TicketViewOptions } from './puzzle.service';
 
 const BUCKETS: PuzzelTicketBucket[] = ['active', 'closed', 'other', 'all'];
 
 type ActionBody = Record<string, unknown> | undefined;
 
+/** Deciding about a reservation: handle tickets, and see reservations. */
+const DECIDE_RESERVATION = [PermissionCode.PUZZEL_TICKETS_READ, PermissionCode.PUZZEL_TICKETS_WRITE, PermissionCode.RESERVATIONS_READ];
+
 const viewFor = (user: AuthenticatedUser): TicketViewOptions => ({
   reservationDetails: user.effectivePermissions.includes(PermissionCode.RESERVATIONS_READ),
+  decideReservations: DECIDE_RESERVATION.every((p) => user.effectivePermissions.includes(p)),
 });
 
 /** Turn an invalid action request into a 400 with its German message. */
@@ -229,6 +233,37 @@ export class PuzzleController {
     return { ...ticket, permissions };
   }
 
+  // --- Which reservation it is, said by a person (stays in PrizeBern). Same answer as GET tickets/:id. ---
+
+  /** "This is the right one", for one or more requests of the mail: { reservations: [{ requestIndex, reservationId }] }. Prepares the reply and its invoices. */
+  @Post('tickets/:id/reservation/confirm')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(...DECIDE_RESERVATION)
+  confirmReservation(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    return this.decideReservation(id, user, { confirm: body?.reservations });
+  }
+
+  /** "Not this one": { requestIndex, reservationId }. The search looks for another one. */
+  @Post('tickets/:id/reservation/reject')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(...DECIDE_RESERVATION)
+  rejectReservation(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    return this.decideReservation(id, user, { reject: body });
+  }
+
+  /** Take back what was said about a reservation. */
+  @Delete('tickets/:id/reservation/:reservationId')
+  @RequirePermissions(...DECIDE_RESERVATION)
+  undoReservation(@Param('id') id: string, @Param('reservationId') reservationId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.decideReservation(id, user, { undo: reservationId });
+  }
+
+  private async decideReservation(id: string, user: AuthenticatedUser, change: ReservationChange) {
+    await this.puzzle.assertTicketAccess(id, user);
+    const [ticket, permissions] = await Promise.all([this.puzzle.decideReservation(id, user.id, change, viewFor(user)), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
+  }
+
   /**
    * Analyse the ticket now. ?ifDue=1 (the page, when a ticket is opened): only
    * if there is no analysis yet or it no longer fits the emails.
@@ -259,6 +294,13 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.SETTINGS_READ)
   syncRuns() {
     return this.puzzle.listRuns();
+  }
+
+  /** How often the reservation search was right, judged by what people confirmed. Numbers only. */
+  @Get('search-quality')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  searchQuality() {
+    return this.puzzle.searchQuality();
   }
 
   @Patch('teams/:id')

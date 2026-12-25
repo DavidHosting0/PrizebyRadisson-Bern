@@ -63,6 +63,12 @@ const underDomain = (domain: string, parent: string): boolean => domain === pare
 /** An address of the hotel itself. */
 export const isHotelAddress = (address: string): boolean => HOTEL_DOMAINS.some((d) => underDomain(domainOf(address), d));
 
+/** Automatic senders: no person behind them. */
+const SYSTEM_SENDER = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|notifications?|bounces?)\b/i;
+
+/** An address that can stand for one person: not the hotel's own, not an automatic sender. */
+export const isPersonalAddress = (address: string): boolean => address.includes('@') && !isHotelAddress(address) && !SYSTEM_SENDER.test(address);
+
 /** Letters only, spelled like nameWords spells them, as one word. */
 const squash = (words: string[]): string => nameWords(words.join('')).join('');
 

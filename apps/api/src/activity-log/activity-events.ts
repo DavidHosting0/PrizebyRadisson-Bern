@@ -737,6 +737,27 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat die Reservierungen zu {ticket} neu gesucht',
     { targets: { ticket } },
   ),
+  'POST /puzzle/tickets/:id/reservation/confirm': ev(
+    'puzzle.ticket.reservation.confirm',
+    INTEGRATIONS,
+    NORMAL,
+    'hat die Reservierung zu {ticket} bestätigt',
+    { targets: { ticket }, keep: 'all' },
+  ),
+  'POST /puzzle/tickets/:id/reservation/reject': ev(
+    'puzzle.ticket.reservation.reject',
+    INTEGRATIONS,
+    NORMAL,
+    'hat eine Reservierung zu {ticket} als falsch markiert',
+    { targets: { ticket }, keep: 'all' },
+  ),
+  'DELETE /puzzle/tickets/:id/reservation/:reservationId': ev(
+    'puzzle.ticket.reservation.undo',
+    INTEGRATIONS,
+    NORMAL,
+    'hat die Angabe zur Reservierung von {ticket} zurückgenommen',
+    { targets: { ticket } },
+  ),
   'POST /puzzle/sync': ev('puzzle.sync', INTEGRATIONS, NORMAL, 'hat den Puzzel-Abgleich gestartet'),
   'POST /puzzle/connection/test': ev('puzzle.connection.test', INTEGRATIONS, TECHNICAL, 'hat die Puzzel-Verbindung getestet'),
 

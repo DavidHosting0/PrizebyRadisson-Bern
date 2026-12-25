@@ -10,9 +10,10 @@ import {
   requestsNeedingInvoice,
   type GuestRequest,
   type ReservationKeys,
+  type StoredSearchResult,
 } from './puzzel-guest-request';
 import { cleanDraftText, draftState, planDraft, sendStateOf, type DraftPlanInput } from './puzzel-draft-logic';
-import { NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { CHANGES_NOTE, CONFIRM_NOTE, NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { buildSearchPlan, findReservation, lastNameOf, runSearchPlan } from './puzzel-search-plan';
 import {
   isPlaceholderName,
@@ -169,7 +170,7 @@ test('coerceReservationSearch reads a stored result and drops junk', () => {
         status: 'found',
         via: 'guestMailWindow',
         match: { reservationId: '0100000001', label: 'M. B. · 12.03.–14.03.2027' },
-        candidates: [{ reservationId: '' }, { reservationId: '0100000002', label: 'x' }],
+        candidates: [{ reservationId: '' }, { reservationId: '0100000002', label: 'x', stay: { guestName: 'Mia Beispiel', arrivalDate: '2027-03-12', departureDate: 'soon', companies: ['Muster AG', 7] } }],
         note: null,
         steps: [step, { ...step, kind: 'nonsense' }, { ...step, query: { by: 'stay', from: 'x', to: 'y' } }],
       },
@@ -181,7 +182,14 @@ test('coerceReservationSearch reads a stored result and drops junk', () => {
   assert.equal(s.results[0].requestIndex, 1);
   assert.equal(s.results[0].via, 'guestMailWindow');
   assert.equal(s.results[0].match?.reservationId, '0100000001');
-  assert.deepEqual(s.results[0].candidates, [{ reservationId: '0100000002', label: 'x' }]);
+  assert.deepEqual([s.results[0].match?.stay, s.results[0].confirmed], [null, false], 'stored before there were stay details and decisions');
+  assert.deepEqual(s.results[0].candidates, [
+    {
+      reservationId: '0100000002',
+      label: 'x',
+      stay: { guestName: 'Mia Beispiel', arrivalDate: '2027-03-12', departureDate: null, roomNumber: null, companies: ['Muster AG'], references: [] },
+    },
+  ]);
   assert.equal(s.results[0].steps.length, 1, 'unknown kinds and broken windows are dropped');
   assert.deepEqual(s.results[0].steps[0].match, {
     names: ['Mia Beispiel'],
@@ -703,7 +711,7 @@ test('runSearchPlan asks for a date window once when a wider one was already lis
   const plan = buildSearchPlan(keys({ guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
   const wide = { ...plan.steps[0], match: { ...plan.steps[0].match, names: ['Nobody Here'] } };
   const narrow = { ...plan.steps[0], query: { ...plan.steps[0].query, from: '2026-11-01', to: '2026-11-30' } };
-  const out = await runSearchPlan(source, { keys: plan.keys, steps: [wide, narrow] });
+  const out = await runSearchPlan(source, { ...plan, steps: [wide, narrow] });
   assert.equal(out.status === 'found' && out.match.reservationId, 'P1');
   assert.deepEqual(source.stayCalls, ['2026-10-05..2027-01-06']);
 });
@@ -714,72 +722,81 @@ test('runSearchPlan asks for a date window once when a wider one was already lis
 
 const PDF = Buffer.from('%PDF-1.7\nmade up\n%%EOF');
 
-function fakeBridge(pdf: Buffer = PDF): PuzzelInvoiceBridge & { prepared: string[] } {
-  const prepared: string[] = [];
+/** A hotel system with these invoices per reservation; keeps what it was asked for. */
+function fakeBridge(invoices: Record<string, Buffer[]> = { E1: [PDF], E3: [PDF, PDF] }): PuzzelInvoiceBridge & { asked: string[] } {
+  const asked: string[] = [];
   return {
-    ...fakeSource(),
     name: 'Fake',
-    prepared,
+    asked,
     isConnected: async () => true,
-    prepareInvoice: async (m) => {
-      prepared.push(m.reservationId);
-      return { fileName: `Rechnung ${m.reservationId}.pdf`, pdf, note: 'Firmenadresse eingetragen.' };
+    invoicesOf: async ({ reservationId }) => {
+      asked.push(reservationId);
+      return (invoices[reservationId] ?? []).map((pdf, n) => ({ fileName: `Rechnung ${reservationId}-${n + 1}.pdf`, pdf }));
     },
   };
 }
 
+const result = (requestIndex: number, reservationId: string | null, confirmed = true): StoredSearchResult => ({
+  requestIndex,
+  status: reservationId ? 'found' : 'not_found',
+  via: null,
+  match: reservationId ? { reservationId, label: `Gast ${reservationId}`, stay: null } : null,
+  confirmed: confirmed && !!reservationId,
+  candidates: [],
+  sender: null,
+  note: null,
+  steps: [],
+});
+
 test('runInvoiceStep without EMMA asks for the PDF by hand', async () => {
-  const out = await runInvoiceStep(new NotConnectedInvoiceBridge(), [request({}, { reservationNumber: 'R-1001' })]);
+  const out = await runInvoiceStep(new NotConnectedInvoiceBridge(), [request()], [result(0, 'E1')]);
   assert.deepEqual(out, { step: 'TODO', note: NOT_CONNECTED_NOTE });
 });
 
-test('runInvoiceStep attaches one checked PDF per request', async () => {
+test('runInvoiceStep fetches all invoices of the confirmed reservations, once each', async () => {
   const bridge = fakeBridge();
-  const out = await runInvoiceStep(bridge, [
-    request({ action: 'resend_only' }, { reservationNumber: 'R-1001' }),
-    request({ action: 'payment_refund' }, { reservationNumber: 'R-9' }),
-    request({ action: 'correct_and_reissue' }, { invoiceNumber: 'INV-2' }),
-  ]);
+  const requests = [request(), request({ action: 'payment_refund' }), request(), request()];
+  const out = await runInvoiceStep(bridge, requests, [result(0, 'E1'), result(1, 'E9'), result(2, 'E3'), result(3, 'E3')]);
   assert.equal(out.step, 'DONE');
   if (out.step !== 'DONE') return;
-  assert.deepEqual(bridge.prepared, ['E1', 'E3'], 'the refund request needs no invoice');
-  assert.deepEqual(out.files.map((f) => [f.fileName, f.mimeType]), [['Rechnung E1.pdf', 'application/pdf'], ['Rechnung E3.pdf', 'application/pdf']]);
-  assert.deepEqual(out.reservations.map((r) => [r.requestIndex, r.reservationId, r.note]), [
-    [0, 'E1', 'Firmenadresse eingetragen.'],
-    [2, 'E3', 'Firmenadresse eingetragen.'],
+  assert.deepEqual(bridge.asked, ['E1', 'E3'], 'the refund needs no invoice, and the same stay is asked for once');
+  assert.deepEqual(out.files.map((f) => [f.fileName, f.mimeType]), [
+    ['Rechnung E1-1.pdf', 'application/pdf'],
+    ['Rechnung E3-1.pdf', 'application/pdf'],
+    ['Rechnung E3-2.pdf', 'application/pdf'],
+  ]);
+  assert.deepEqual(out.reservations, [
+    { requestIndex: 0, reservationId: 'E1', label: 'Gast E1' },
+    { requestIndex: 2, reservationId: 'E3', label: 'Gast E3' },
   ]);
 });
 
-test('runInvoiceStep finds the reservation by name and dates and tells staff how', async () => {
-  const out = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel', departureDate: '2027-03-14' })]);
-  assert.equal(out.step, 'DONE');
-  if (out.step === 'DONE') assert.equal(out.reservations[0].note, 'Gefunden über Name und Abreise. Firmenadresse eingetragen.');
-});
-
-test('runInvoiceStep searches a name alone in the months before the mail', async () => {
-  const out = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel' })], '2027-04-01');
-  assert.equal(out.step, 'DONE');
-  if (out.step === 'DONE') assert.equal(out.reservations[0].note, 'Gefunden über Name in den 3 Monaten vor der E-Mail. Firmenadresse eingetragen.');
-});
-
-test('runInvoiceStep leaves the choice to a person when the reservation is not clear', async () => {
-  const none = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Mia Beispiel' })]);
-  assert.equal(none.step, 'FAILED');
-  if (none.step === 'FAILED') assert.match(none.note, /Zu wenig Angaben/);
-  const many = await runInvoiceStep(fakeBridge(), [request({}, { guestName: 'Anna Müller', arrivalDate: '2027-03-20' })]);
-  assert.equal(many.step, 'FAILED');
-  if (many.step === 'FAILED') {
-    assert.equal(
-      many.note,
-      'Mehrere Reservierungen passen zu Name und Anreise. In Frage kommen: Müller, 20.–22.03.2027, Zimmer 301; Müller, 20.–22.03.2027, Zimmer 302. Bitte von Hand wählen.',
-    );
+test('runInvoiceStep waits for the confirmation: a reservation that was only found gives no invoice', async () => {
+  const bridge = fakeBridge();
+  for (const results of [[result(0, 'E1'), result(1, 'E3', false)], [result(0, 'E1'), result(1, null)], [result(0, 'E1')], []]) {
+    assert.deepEqual(await runInvoiceStep(bridge, [request(), request()], results), { step: 'TODO', note: CONFIRM_NOTE });
   }
-  const noKeys = await runInvoiceStep(fakeBridge(), [request()]);
-  assert.equal(noKeys.step, 'FAILED');
+  assert.deepEqual(bridge.asked, [], 'the hotel system is not even asked');
 });
 
-test('runInvoiceStep refuses a file that is not a PDF', async () => {
-  const out = await runInvoiceStep(fakeBridge(Buffer.from('<html>')), [request({}, { reservationNumber: 'R-1001' })]);
-  assert.equal(out.step, 'FAILED');
-  if (out.step === 'FAILED') assert.match(out.note, /kein PDF/);
+test('runInvoiceStep: what the guest wants changed is changed in EMMA first', async () => {
+  const bridge = fakeBridge();
+  const change = request({ changes: [{ field: 'company_name', value: 'Muster AG', note: null }] });
+  for (const r of [change, request({ action: 'correct_and_reissue' })]) {
+    assert.deepEqual(await runInvoiceStep(bridge, [r], [result(0, 'E1')]), { step: 'TODO', note: CHANGES_NOTE });
+  }
+  assert.deepEqual(bridge.asked, []);
+  assert.equal((await runInvoiceStep(bridge, [change], [result(0, 'E1')], { changesDone: true })).step, 'DONE', 'a person says it is done');
+});
+
+test('runInvoiceStep attaches all invoices or none', async () => {
+  const two = [request(), request()];
+  const results = [result(0, 'E1'), result(1, 'E2')];
+  const none = await runInvoiceStep(fakeBridge(), two, results);
+  assert.equal(none.step === 'FAILED' && none.note, 'Anfrage 2: Rechnung konnte nicht geholt werden: Zu dieser Reservierung gibt es in Fake keine Rechnung.');
+  const html = await runInvoiceStep(fakeBridge({ E1: [Buffer.from('<html>')] }), [request()], results);
+  assert.match(html.step === 'FAILED' ? html.note : '', /^Rechnung konnte nicht geholt werden: .*kein PDF/);
+  const many = await runInvoiceStep(fakeBridge({ E1: Array(6).fill(PDF) }), [request()], results);
+  assert.match(many.step === 'FAILED' ? many.note : '', /6 Rechnungen, eine Antwort kann höchstens 5/);
+  assert.equal((await runInvoiceStep(fakeBridge(), [], [])).step, 'TODO');
 });

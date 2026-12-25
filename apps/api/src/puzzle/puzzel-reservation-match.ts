@@ -10,8 +10,8 @@ import type { SearchNumberKind } from './puzzel-guest-request';
  * compared loosely (accents, order, titles), dates may be off by a day, and a
  * number that belongs to someone else is not taken. When in doubt, a person
  * chooses. The order of the searches is the search plan
- * (puzzel-search-plan); this file holds the comparisons and the two
- * read-only calls a ReservationSource offers.
+ * (puzzel-search-plan); this file holds the comparisons and the read-only
+ * calls a ReservationSource offers.
  */
 
 /** Numbers the hotel system can look up directly. */
@@ -23,7 +23,7 @@ export type ReservationCandidate = {
   reservationId: string;
   /** Short text for staff, e.g. "Muster, 12.–14.03.2027, Zimmer 512". */
   label: string;
-  /** Every name on the reservation: main guest, other guests, booker. Placeholders such as "WEB GUEST" are ignored. */
+  /** The names the hotel system lists: main guest and booker, and other guests if it lists them. Placeholders such as "WEB GUEST" are ignored. */
   guestNames: string[];
   /** YYYY-MM-DD */
   arrivalDate: string | null;
@@ -39,7 +39,7 @@ export type ReservationCandidate = {
 /** Names and mail addresses of all guests of a reservation, where the hotel system has them. */
 export type ReservationContacts = { names: string[]; mails: string[] };
 
-/** The two searches the hotel system offers. Both only read. */
+/** The searches the hotel system offers. All of them only read. */
 export interface ReservationSource {
   /** Reservations with exactly this number: the hotel's reservation number, an invoice number, or a platform or company booking number. */
   findByNumber(kind: NumberKind, value: string): Promise<ReservationCandidate[]>;
@@ -51,7 +51,13 @@ export interface ReservationSource {
   findByStay(from: string, to: string): Promise<ReservationCandidate[]>;
   /** False when this source cannot search by that kind of number (the step is then skipped). Default: it can. */
   canFindByNumber?(kind: NumberKind): boolean;
-  /** Who is on one reservation, to compare with the sender of the mail. Reads only that reservation. */
+  /** Reservations with this mail address on one of the guests, whose stay touches from..to. Leave it out where the hotel system cannot search by address. */
+  findByAddress?(address: string, from: string, to: string): Promise<ReservationCandidate[]>;
+  /**
+   * All guests of one reservation and their addresses: to compare with the
+   * sender of the mail, and to tell a few similar hits apart. Reads only that
+   * reservation, so the search asks for a handful at most.
+   */
   contactsOf?(reservationId: string): Promise<ReservationContacts>;
 }
 

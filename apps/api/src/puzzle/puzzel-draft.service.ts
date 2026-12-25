@@ -16,6 +16,7 @@ import {
   type DraftState,
 } from './puzzel-draft-logic';
 import { normalizeAnalysisDetails, replyNeedsInvoice } from './puzzel-guest-request';
+import { isConfirmed } from './puzzel-reservation-decision';
 import { PUZZEL_INVOICE_BRIDGE, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { ACTIVE_TICKET_STATUSES, safeErrorText } from './puzzel-sync-logic';
 
@@ -167,8 +168,43 @@ export class PuzzelDraftService implements OnModuleInit {
   // Invoice
   // -------------------------------------------------------------------------
 
+  /** Would the invoices come by themselves after the reservation is confirmed? */
+  async invoicesComeAlone(): Promise<boolean> {
+    return this.bridge.isConnected().catch(() => false);
+  }
+
+  /**
+   * A person confirmed a reservation of the ticket, or took that back: bring
+   * the draft's invoices in line. Fetched invoices of a reservation that is no
+   * longer confirmed are removed; files a person attached stay. Throws when
+   * they cannot be removed, so nobody sends a wrong invoice unnoticed.
+   */
+  async reservationsDecided(ticketId: string): Promise<void> {
+    const draft = await this.prisma.puzzelReplyDraft.findUnique({
+      where: { ticketId },
+      select: { id: true, status: true, reservations: true, sentAction: { select: { status: true } }, ticket: { select: { analysis: { select: { details: true } } } } },
+    });
+    if (!draft || draft.status !== PuzzelDraftStatus.OPEN) return;
+    const send = sendStateOf(draft.sentAction?.status);
+    if (send !== 'none' && send !== 'failed') return;
+    const results = normalizeAnalysisDetails(draft.ticket.analysis?.details).reservationSearch?.results ?? [];
+    const confirmed = results.filter(isConfirmed).map((r) => r.match!.reservationId);
+    const fetched = Array.isArray(draft.reservations) ? (draft.reservations as { reservationId?: unknown }[]) : [];
+    if (fetched.some((f) => !confirmed.includes(String(f?.reservationId)))) {
+      await this.prisma.$transaction([
+        this.prisma.puzzelAttachment.deleteMany({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE } }),
+        this.prisma.puzzelReplyDraft.updateMany({
+          where: { id: draft.id, invoiceStep: { in: [PuzzelInvoiceStep.DONE, PuzzelInvoiceStep.FAILED] } },
+          data: { invoiceStep: PuzzelInvoiceStep.TODO, invoiceNote: null },
+        }),
+        this.prisma.puzzelReplyDraft.update({ where: { id: draft.id }, data: { reservations: Prisma.DbNull } }),
+      ]);
+    }
+    await this.prepareInvoice(draft.id);
+  }
+
   /** Run the invoice step if the draft needs one and has none yet. Never throws. */
-  async prepareInvoice(draftId: string): Promise<void> {
+  async prepareInvoice(draftId: string, opts: { changesDone?: boolean } = {}): Promise<void> {
     try {
       const draft = await this.prisma.puzzelReplyDraft.findUnique({
         where: { id: draftId },
@@ -197,7 +233,7 @@ export class PuzzelDraftService implements OnModuleInit {
       const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
       let outcome: Awaited<ReturnType<typeof runInvoiceStep>>;
       try {
-        outcome = await runInvoiceStep(this.bridge, details.requests, details.reservationSearch?.mailDay ?? null);
+        outcome = await runInvoiceStep(this.bridge, details.requests, details.reservationSearch?.results ?? [], opts);
       } catch (e) {
         outcome = { step: 'FAILED', note: `Rechnungsschritt fehlgeschlagen: ${safeErrorText(e, 200)}`, reservations: [] };
       }
@@ -354,7 +390,7 @@ export class PuzzelDraftService implements OnModuleInit {
     return this.view(ticketId, null);
   }
 
-  /** Try the invoice step again (after a failure, or once EMMA is connected). */
+  /** Fetch the invoice now: after a failure, or after the changes the guest wants were made in EMMA. */
   async retryInvoice(ticketId: string) {
     const draft = await this.editable(ticketId);
     if (draft.invoiceStep === PuzzelInvoiceStep.NOT_NEEDED) throw new BadRequestException('Diese Antwort braucht keine Rechnung');
@@ -362,7 +398,7 @@ export class PuzzelDraftService implements OnModuleInit {
       where: { id: draft.id, invoiceStep: { in: [PuzzelInvoiceStep.FAILED, PuzzelInvoiceStep.DONE] } },
       data: { invoiceStep: PuzzelInvoiceStep.TODO },
     });
-    await this.prepareInvoice(draft.id);
+    await this.prepareInvoice(draft.id, { changesDone: true });
     return this.view(ticketId, null);
   }
 

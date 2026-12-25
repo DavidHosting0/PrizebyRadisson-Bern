@@ -12,10 +12,13 @@ import type { Prisma } from '@prisma/client';
 type Names = { guest: string; client?: string; company?: string; group?: string; bookingFile?: string };
 /** mails and others: in the details of the reservation, which PrizeBern has only for some. */
 type Contacts = { mails?: string[]; others?: string[] };
-export type MadeUpStay = Names & Contacts & { id: string; arrival: string; departure: string; room: string | null };
+/** What only EMMA itself knows (emma.ts): invoice numbers, the platform's booking number, and stays that are still to come. */
+type OnlyInEmma = { invoices?: string[]; platformNumber?: string; notStored?: boolean };
+type More = Partial<Names> & Contacts & OnlyInEmma;
+export type MadeUpStay = Names & Contacts & OnlyInEmma & { id: string; arrival: string; departure: string; room: string | null };
 
 let next = 1;
-const stay = (guest: string, arrival: string, departure: string, room: string | null, more: Partial<Names> & Contacts = {}): MadeUpStay => ({
+const stay = (guest: string, arrival: string, departure: string, room: string | null, more: More = {}): MadeUpStay => ({
   id: `01900${String(next++).padStart(5, '0')}`,
   guest,
   arrival,
@@ -75,8 +78,8 @@ export const STAYS = {
   boss: stay('STEINEGGER, ROLF', '2026-12-01', '2026-12-02', '535', { client: 'Hochufer Immobilien AG' }),
   inHouse: stay('PELLEGRINI, SARA', '2026-12-13', '2026-12-17', '536'),
   doubleCharge: stay('NOVOTNY, JAN', '2026-11-29', '2026-12-01', '537', { client: 'Trivago', bookingFile: 'TRV-5582034' }),
-  otaNumber: stay('ANDERSSON, LINNEA', '2026-11-14', '2026-11-16', '538', { client: 'Booking.com' }),
-  invoiceOnly: stay('KAUFMANN, RETO', '2026-11-04', '2026-11-05', '539'),
+  otaNumber: stay('ANDERSSON, LINNEA', '2026-11-14', '2026-11-16', '538', { client: 'Booking.com', platformNumber: '4417882310' }),
+  invoiceOnly: stay('KAUFMANN, RETO', '2026-11-04', '2026-11-05', '539', { invoices: ['880412'] }),
   emailOnly: stay('FANKHAUSER, MIRJAM', '2026-12-03', '2026-12-04', '540', { mails: ['mirjam.fankhauser@example.com'] }),
   sevenMonths: stay('ZURBRUEGG, ALAIN', '2026-05-11', '2026-05-13', '541'),
   agency1: stay('LEHTINEN, AINO', '2026-12-06', '2026-12-08', '542', { client: 'Fernweh Reisen GmbH' }),
@@ -88,7 +91,27 @@ export const STAYS = {
   travelsTogether: stay('ZELLWEGER, PASCAL', '2026-11-13', '2026-11-15', '553', { others: ['Indergand, Rahel'] }),
   forwarded: stay('STUDHALTER, IVO', '2026-12-06', '2026-12-07', '554'),
   competitor: stay('HUGENTOBLER, SILVIA', '2026-11-30', '2026-12-02', '555', { client: 'Glarisegg Elektro AG' }),
+  // Mail addresses and other guests
+  future: stay('SCHWARZENBACH, BETTINA', '2027-01-20', '2027-01-22', null, { notStored: true }),
+  addressDates: stay('ZGRAGGEN, LEO', '2026-11-19', '2026-11-21', '560', { mails: ['leo.zgraggen@example.com'] }),
+  addressTwice1: stay('OBERHOLZER, TIM', '2026-10-20', '2026-10-22', '561', { mails: ['tim.oberholzer@example.com'] }),
+  addressTwice2: stay('OBERHOLZER, TIM', '2026-11-24', '2026-11-25', '562', { mails: ['tim.oberholzer@example.com'] }),
+  addressInText: stay('FELDER, SVENJA', '2026-11-17', '2026-11-18', '563', { mails: ['svenja.felder@example.com'] }),
+  otherWithNumber: stay('HEUBERGER, MAX', '2026-12-04', '2026-12-06', '564', { others: ['Sonderegger, Lia'] }),
+  twinA: stay('BUEHLMANN, SARA', '2026-11-12', '2026-11-13', '565', { mails: ['sara.buehlmann@example.com'] }),
+  twinB: stay('BUEHLMANN, SARA', '2026-11-25', '2026-11-27', '566', { mails: ['sbuehlmann@bergahorn.example.com'] }),
+  knownOnce1: stay('TANNER, JOEL', '2026-10-13', '2026-10-15', '567', { mails: ['joel.tanner@example.com'] }),
+  knownOnce2: stay('TANNER, JOEL', '2026-11-29', '2026-11-30', '568'),
+  accountantsOwn: stay('BIERI, CLAUDIA', '2026-11-05', '2026-11-06', '569', { client: 'Rosenberg Optik AG', mails: ['c.bieri@rosenberg-optik.example.com'] }),
+  accountantsFirm: stay('AESCHLIMANN, ROLAND', '2026-11-26', '2026-11-27', '570', { client: 'Rosenberg Optik AG' }),
+  sharedAddress: stay('LEUENBERGER, KARL', '2026-11-10', '2026-11-12', '571', { mails: ['buero.leuenberger@example.com'] }),
 } satisfies Record<string, MadeUpStay>;
+
+/** An agency books with its own address: that address says nothing about one stay. */
+export const AGENCY_STAYS: MadeUpStay[] = ['ABDERHALDEN, IDA', 'BLATTER, NICO', 'CAMENZIND, EVI', 'DUBACH, JAN', 'ESCHMANN, LUZ', 'FLUECKIGER, BEN', 'GASSER, TIA'].map((guest, i) =>
+  stay(guest, '2026-11-18', '2026-11-20', String(580 + i), { mails: ['buchung@wanderfalk-reisen.example.com'] }),
+);
+const NAMED_STAYS: MadeUpStay[] = [...Object.values<MadeUpStay>(STAYS), ...AGENCY_STAYS];
 
 export type StayKey = keyof typeof STAYS;
 
@@ -151,13 +174,16 @@ const toRow = (s: MadeUpStay): SnapshotRow => ({
   }),
 });
 
+/** All stays, or those that PrizeBern has stored. */
+export const allStays = (others = 1500): MadeUpStay[] => [...NAMED_STAYS, ...otherStays(others)];
+
 /** Answers the queries StoredReservationSource makes, from the made-up stays. */
-export function madeUpDatabase(others = 1500): SnapshotReader {
-  const rows = [...Object.values(STAYS), ...otherStays(others)].map(toRow).sort((a, b) => a.id.localeCompare(b.id));
+export function madeUpDatabase(stays = allStays().filter((s) => !s.notStored)): SnapshotReader {
+  const rows = stays.map(toRow).sort((a, b) => a.id.localeCompare(b.id));
   return {
     reservationSnapshot: {
       findFirst: async (args: Prisma.ReservationSnapshotFindFirstArgs) => {
-        const s = Object.values<MadeUpStay>(STAYS).find((x) => x.id === args.where?.reservationId);
+        const s = NAMED_STAYS.find((x) => x.id === args.where?.reservationId);
         if (!s?.mails && !s?.others) return { detailEnc: null };
         const guests = [...(s.mails ?? []).map((Mail) => ({ Name: s.guest, Mail })), ...(s.others ?? []).map((Name) => ({ Name, Mail: '' }))];
         return { detailEnc: JSON.stringify({ guests }) };

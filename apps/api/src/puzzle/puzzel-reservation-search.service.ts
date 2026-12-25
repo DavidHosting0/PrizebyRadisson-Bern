@@ -9,12 +9,14 @@ import {
   type AnalysisDetails,
   type GuestRequest,
   type SearchHit,
+  type SearchStepKind,
   type SenderCheck,
   type StoredReservationSearch,
   type StoredSearchResult,
 } from './puzzel-guest-request';
 import { isHomeTeam } from './puzzel-hotels';
-import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
+import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } from './puzzel-reservation-decision';
+import { isPlaceholderName, sameGuest, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
 import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
 import { ACTIVE_TICKET_STATUSES, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
@@ -30,6 +32,10 @@ import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservat
  *
  * Open tickets with a reservation that was not found are searched again by
  * the sync, a few per run (retryOpenTickets). That costs no AI call.
+ *
+ * What a person decided about a ticket's reservations comes first
+ * (puzzel-reservation-decision): a confirmed one is taken without a search, a
+ * rejected one is left out.
  */
 
 const HOTEL_TIME_ZONE = 'Europe/Zurich';
@@ -55,35 +61,119 @@ export function mailDayOf(messages: MailRow[], openedAt: Date | null): string | 
   return first ? dayInHotel.format(first) : null;
 }
 
-const hit = (c: ReservationCandidate): SearchHit => ({ reservationId: c.reservationId, label: c.label });
+const hit = (c: ReservationCandidate): SearchHit => {
+  const guestName = c.guestNames.find((n) => !isPlaceholderName(n)) ?? null;
+  return {
+    reservationId: c.reservationId,
+    label: c.label,
+    stay: {
+      guestName,
+      arrivalDate: c.arrivalDate,
+      departureDate: c.departureDate,
+      roomNumber: c.roomNumber ?? null,
+      // The client of a private booking is the guest.
+      companies: [...new Set(c.companyNames ?? [])].filter((n) => !guestName || !sameGuest(n, [guestName])).slice(0, 3),
+      references: [...new Set(c.references ?? [])].slice(0, 3),
+    },
+  };
+};
+
+/**
+ * The hotel system as one ticket sees it: without the reservations a person
+ * turned down, and each reservation is opened only once.
+ */
+function forTicket(source: ReservationSource, rejected: string[]): ReservationSource {
+  const left = (list: ReservationCandidate[]) => (rejected.length ? list.filter((c) => !rejected.includes(c.reservationId)) : list);
+  const opened = new Map<string, Promise<ReservationContacts>>();
+  return {
+    findByNumber: async (kind, value) => left(await source.findByNumber(kind, value)),
+    findByStay: async (from, to) => left(await source.findByStay(from, to)),
+    ...(source.canFindByNumber ? { canFindByNumber: (kind) => source.canFindByNumber!(kind) } : {}),
+    ...(source.findByAddress ? { findByAddress: async (address, from, to) => left(await source.findByAddress!(address, from, to)) } : {}),
+    ...(source.contactsOf
+      ? {
+          contactsOf: (id) => {
+            const known = opened.get(id) ?? source.contactsOf!(id);
+            opened.set(id, known);
+            return known;
+          },
+        }
+      : {}),
+  };
+}
 
 /** Does the sender fit the reservation that was found? Null without a sender, or when nothing was found. */
-async function senderOf(source: ReservationSource, sender: MailSender | null, request: GuestRequest, search: ReservationSearch): Promise<SenderCheck | null> {
-  if (!sender || search.status !== 'found') return null;
-  const { match, via } = search;
+async function senderOf(source: ReservationSource, sender: MailSender | null, request: GuestRequest, found: { match: ReservationCandidate; via: SearchStepKind } | null): Promise<SenderCheck | null> {
+  if (!sender || !found) return null;
+  const { match, via } = found;
   // Without the stored addresses the names still tell a lot.
   const contacts = (await source.contactsOf?.(match.reservationId).catch(() => null)) ?? { names: [], mails: [] };
+  // Found by an address: then it stands in the reservation.
+  const by = via === 'addressStay' || via === 'addressPeriod' ? request.reservation.guestEmail : null;
+  if (by) return checkSender({ sender, request, match, via, contacts: { ...contacts, mails: [...contacts.mails, by] } });
   return checkSender({ sender, request, match, via, contacts });
 }
 
-/** Search every request in turn with the same source (it keeps windows it already read), and compare what was found with the sender. */
-export async function searchRequests(
+/** A reservation a person confirmed. Its number may be one that PrizeBern does not have. */
+async function confirmedResult(
   source: ReservationSource,
+  requestIndex: number,
+  request: GuestRequest,
+  { reservationId, candidate }: ConfirmedReservation,
+  sender: MailSender | null,
+): Promise<StoredSearchResult> {
+  return {
+    requestIndex,
+    status: 'found',
+    via: null,
+    match: candidate ? hit(candidate) : { reservationId, label: `Reservierung ${reservationId}`, stay: null },
+    confirmed: true,
+    candidates: [],
+    // Like a number in the mail: the person knows the stay.
+    sender: await senderOf(source, sender, request, candidate && { match: candidate, via: 'reservationNumber' }),
+    note: null,
+    steps: [],
+  };
+}
+
+/**
+ * Search every request in turn with the same source (it keeps windows it
+ * already read), and compare what was found with the sender. What a person
+ * decided about the ticket's reservations counts more than the search.
+ */
+export async function searchRequests(
+  hotel: ReservationSource,
   requests: GuestRequest[],
   mailDay: string | null,
   sender: MailSender | null = null,
+  decisions: ReservationDecision[] = [],
 ): Promise<StoredSearchResult[]> {
+  const source = forTicket(hotel, decisions.filter((d) => d.decision === 'REJECTED').map((d) => d.reservationId));
+  const known: ConfirmedReservation[] = [];
+  for (const d of decisions.filter((x) => x.decision === 'CONFIRMED')) {
+    const candidate = (await source.findByNumber('reservationNumber', d.reservationId).catch(() => []))[0] ?? null;
+    known.push({ reservationId: d.reservationId, requestIndex: d.requestIndex, candidate });
+  }
+  const confirmed = assignConfirmed(requests, known);
+
   const out: StoredSearchResult[] = [];
   for (const [requestIndex, request] of requests.entries()) {
-    const search = await findReservation(source, request.reservation, { mailDay, action: request.action });
+    const decided = confirmed.get(requestIndex);
+    if (decided) {
+      out.push(await confirmedResult(source, requestIndex, request, decided, sender));
+      continue;
+    }
+    const search = await findReservation(source, request.reservation, { mailDay, action: request.action, senderAddress: sender?.address });
     const nothing = !RESERVATION_FIELDS.some((f) => request.reservation[f]) && !search.steps.length;
     out.push({
       requestIndex,
       status: nothing ? 'skipped' : search.status,
       via: search.status === 'found' ? search.via : null,
       match: search.status === 'found' ? hit(search.match) : null,
+      // Two requests about the same stay: confirmed once is enough.
+      confirmed: search.status === 'found' && known.some((k) => k.reservationId === search.match.reservationId),
       candidates: search.status === 'choose' ? search.candidates.slice(0, MAX_CANDIDATES).map(hit) : [],
-      sender: await senderOf(source, sender, request, search),
+      sender: await senderOf(source, sender, request, search.status === 'found' ? search : null),
       note: search.note,
       steps: search.steps,
     });
@@ -125,6 +215,7 @@ export class PuzzelReservationSearchService {
         team: { select: { name: true } },
         analysis: { select: { messagesHash: true, category: true, details: true, updatedAt: true } },
         messages: { select: { puzzelEmailId: true, direction: true, sentAt: true, fromName: true, fromAddress: true } },
+        reservationDecisions: { orderBy: { updatedAt: 'asc' }, select: { reservationId: true, decision: true, requestIndex: true } },
       },
     });
     if (!ticket.analysis || ticket.analysis.category === PuzzelTicketCategory.SPAM) return null;
@@ -141,7 +232,7 @@ export class PuzzelReservationSearchService {
       searchedAt: new Date().toISOString(),
       source: STORED_SOURCE,
       mailDay,
-      results: await searchRequests(source, details.requests, mailDay, newestSender(ticket.messages, details.sender)),
+      results: await searchRequests(source, details.requests, mailDay, newestSender(ticket.messages, details.sender), ticket.reservationDecisions),
     };
 
     // Store it only with the analysis it was made for (a newer one brings its own search). The time of the

@@ -606,6 +606,7 @@ model PuzzelTicket {
   draft                PuzzelReplyDraft?
   actions              PuzzelAction[]
   attachments          PuzzelAttachment[]
+  reservationDecisions PuzzelTicketReservation[]
 
   @@index([status, lastActivityAt])
   @@index([teamId, status])
@@ -653,6 +654,38 @@ model PuzzelTicketAnalysis {
   model          String
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
+}
+
+enum PuzzelReservationDecision {
+  /// This is the reservation the ticket is about.
+  CONFIRMED
+  /// It is not: the search leaves it out for this ticket.
+  REJECTED
+}
+
+/// What a person decided about a reservation of a ticket. Kept apart from the
+/// analysis, which is made again with every new email.
+model PuzzelTicketReservation {
+  id              String                    @id @default(cuid())
+  ticketId        String
+  ticket          PuzzelTicket              @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  /// EMMA reservation number. No relation: it may not be stored in PrizeBern.
+  reservationId   String
+  decision        PuzzelReservationDecision
+  /// Which request of the analysis it was decided for (a new analysis may order them differently).
+  requestIndex    Int                       @default(0)
+  /// What the search had for that request: found, choose, not_found or skipped, and by which step.
+  searchStatus    String?
+  searchVia       String?
+  /// The search had found or offered this reservation.
+  suggested       Boolean                   @default(false)
+  /// App user. No relation, so the User model stays unchanged.
+  decidedByUserId String
+  createdAt       DateTime                  @default(now())
+  updatedAt       DateTime                  @updatedAt
+
+  @@unique([ticketId, reservationId])
+  @@index([reservationId])
 }
 
 /// One sync run against Puzzel: history and current status.

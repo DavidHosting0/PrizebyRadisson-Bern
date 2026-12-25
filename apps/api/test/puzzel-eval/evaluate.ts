@@ -1,4 +1,3 @@
-import type { SecretCipherService } from '../../src/common/crypto/secret-cipher.service';
 import {
   emptyReservation,
   normalizeAnalysisDetails,
@@ -11,11 +10,11 @@ import {
 } from '../../src/puzzle/puzzel-guest-request';
 import type { PuzzelAiInput } from '../../src/puzzle/puzzel-ai.service';
 import { expectedReplyKind, expectsNoReply, type WrittenReply } from '../../src/puzzle/puzzel-reply';
-import { nameWords, referenceKey } from '../../src/puzzle/puzzel-reservation-match';
+import { nameWords, referenceKey, type ReservationSource } from '../../src/puzzle/puzzel-reservation-match';
 import { searchRequests } from '../../src/puzzle/puzzel-reservation-search.service';
 import { newestSender } from '../../src/puzzle/puzzel-sender-check';
-import { StoredReservationSource } from '../../src/puzzle/puzzel-stored-reservations';
-import { STAYS, madeUpDatabase, type StayKey } from './hotel';
+import { storedSource } from './emma';
+import { STAYS, type StayKey } from './hotel';
 import type { ExpectedRequest, Goal, TestMail } from './mails';
 
 /** Runs the test mails (mails.ts) through the search and says how good the result is. */
@@ -43,9 +42,6 @@ export function judge(goal: Goal, r: StoredSearchResult | undefined): Verdict {
 
 export type SearchReport = { mail: string; index: number; expected: ExpectedRequest; result: StoredSearchResult | undefined; verdict: Verdict };
 
-/** Stored as plain JSON in the made-up hotel; the real cipher encrypts it. */
-const cipher = { decryptSafe: (s: string) => s } as unknown as SecretCipherService;
-
 const asRequest = (e: ExpectedRequest): GuestRequest => ({
   action: e.action,
   label: '',
@@ -60,16 +56,16 @@ const firstDay = (m: TestMail) => m.mails.filter((x) => x.by !== 'hotel').map((x
 /** Who signs the mail and for which company, as a careful person reads it. */
 export const signature = (m: TestMail): AnalysisDetails['sender'] => ({ name: m.signed?.name ?? (m.from.name || null), company: m.signed?.company ?? null });
 
-async function search(m: TestMail, requests: GuestRequest[], signed: AnalysisDetails['sender']): Promise<StoredSearchResult[]> {
+async function search(m: TestMail, requests: GuestRequest[], signed: AnalysisDetails['sender'], source = storedSource()): Promise<StoredSearchResult[]> {
   const inbound = m.mails.flatMap((x, i) => (x.by === 'hotel' ? [] : [{ puzzelEmailId: i, direction: 'INBOUND', fromName: m.from.name || null, fromAddress: m.from.address }]));
-  return searchRequests(new StoredReservationSource(madeUpDatabase(), cipher, 'CHBRNPR'), requests, firstDay(m), newestSender(inbound, signed));
+  return searchRequests(source, requests, firstDay(m), newestSender(inbound, signed));
 }
 
 /** The search alone: with the details a careful person reads in the mail. */
-export async function evaluateSearch(mails: TestMail[]): Promise<SearchReport[]> {
+export async function evaluateSearch(mails: TestMail[], source: () => ReservationSource = storedSource): Promise<SearchReport[]> {
   const out: SearchReport[] = [];
   for (const m of mails) {
-    const results = await search(m, m.requests.map(asRequest), signature(m));
+    const results = await search(m, m.requests.map(asRequest), signature(m), source());
     m.requests.forEach((expected, index) => out.push({ mail: m.id, index, expected, result: results[index], verdict: judge(expected.goal, results[index]) }));
   }
   return out;
