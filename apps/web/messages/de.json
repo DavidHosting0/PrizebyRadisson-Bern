@@ -2052,6 +2052,7 @@
       "searchedAt": "Gesucht {time}",
       "source": {
         "emma_stored": "in den gespeicherten EMMA-Reservierungen",
+        "emma_live": "nach Nummer in EMMA, nach Datum in den gespeicherten Reservierungen",
         "other": "in EMMA"
       },
       "unavailable": "Reservierungen werden nur für Tickets des eigenen Hotels gesucht.",

@@ -8,10 +8,12 @@ first, with fallbacks. It follows the plan right after the analysis and stores
 the result with the analysis. Only then is the reply written (section 8), so it
 does not ask the guest for dates the hotel has already found.
 
-Today the plan runs against the reservations PrizeBern already keeps from EMMA
-(`ReservationSnapshot`). This is only the interim: the goal is that the
-reservation is found **in EMMA itself**, with what Puzzel says. Section 6 has
-the instructions for that. Nothing more is built to search inside PrizeBern.
+The goal is that the reservation is found **in EMMA itself**, with what Puzzel
+says. Today EMMA is asked for a reservation by its **number**, and for the
+**guests** of a reservation (section 5a). Searches by date and name still run
+against the reservations PrizeBern already keeps from EMMA
+(`ReservationSnapshot`, section 5b) until a look into EMMA has shown how EMMA
+filters its list (section 6). Nothing more is built to search inside PrizeBern.
 
 On the ticket page a person sees the reservation with its data and confirms it
 with **one click**. The click prepares the rest: the invoices from EMMA (once
@@ -25,6 +27,8 @@ Code:
 | AI prompt and schema (one entry per reservation, topics) | `apps/api/src/puzzle/puzzel-ai.service.ts` |
 | Building and following the plan | `apps/api/src/puzzle/puzzel-search-plan.ts` |
 | Name, date, room and number comparisons | `apps/api/src/puzzle/puzzel-reservation-match.ts` |
+| EMMA as the source, with the stored reservations behind it (section 5a) | `apps/api/src/puzzle/puzzel-emma-reservations.ts`, `puzzel-emma-reader.service.ts` (the calls, only GET) |
+| The look into EMMA (section 6) | `scripts/puzzel-emma-look.js` |
 | Source over the stored EMMA reservations | `apps/api/src/puzzle/puzzel-stored-reservations.ts` |
 | Running it after each analysis; storing the result | `apps/api/src/puzzle/puzzel-reservation-search.service.ts` |
 | Does the sender belong to the reservation (section 9) | `apps/api/src/puzzle/puzzel-sender-check.ts` |
@@ -178,7 +182,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 ```jsonc
 {
   "searchedAt": "2026-12-21T12:15:00.000Z",
-  "source": "emma_stored",
+  "source": "emma_live",                 // EMMA answered; "emma_stored": only the stored reservations were searched
   "mailDay": "2026-12-15",
   "results": [
     {
@@ -209,7 +213,28 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 - The prepared reply's invoice step uses the same plan with the same `mailDay`.
 - It never writes to EMMA or Puzzel. The reply is still sent only by a person.
 
-## 5. The stored source (today)
+## 5. The sources (today)
+
+### 5a. EMMA itself
+
+`EmmaReservationSource` is made once per ticket. It asks EMMA first and has the
+stored source behind it:
+
+| Asked for | Where |
+| --- | --- |
+| Reservation number | EMMA: `GET Reservations(HotelId=…,ReservationId=…)` on `ZEYUI_RSRVS_SRV`. Also finds stays to come and long past, with today's data. When EMMA has none, the stored ones are asked. |
+| Guests and their mail addresses (`contactsOf`) | EMMA: `GET Reservations(…)/Guests`, only `Name`, `FirstName`, `Surname`, `Mail`. |
+| Stays by date | Only the stored reservations, until section 6 is done. |
+| Invoice number, platform number, mail address | Not possible yet (`unsupported`). |
+
+- `PuzzelEmmaReaderService` sends only `GET` requests and has one method per thing it reads. No draft is opened, so nothing is locked for colleagues.
+- It uses the EMMA sign-in the app already has (Admin → EMMA) and is off when the EMMA integration is off, without a stored sign-in, and in the night audit (02:00 to 07:00).
+- When the sign-in ran out, it is renewed once for all who wait, and at the earliest again after 10 minutes, so a wrong password does not lock the account.
+- At most 30 reads per ticket (`MAX_EMMA_READS`).
+- When EMMA does not answer, the stored reservations are searched and EMMA is not asked again for this ticket. The search never fails because of EMMA. Errors are logged without EMMA's own text, which may name a guest.
+- Checked with made-up answers only. **Not yet tried on the real EMMA**, above all what it answers for a number that does not exist (assumed: 404; anything else counts as "does not answer").
+
+### 5b. The stored reservations
 
 `StoredReservationSource` reads `ReservationSnapshot`:
 
@@ -224,16 +249,27 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 
 Limits:
 
-- **Reservations that have not arrived yet** are not in it. The sync keeps arrivals of the day and in-house guests, and keeps them two years. So cancellations and changes of future stays need the EMMA script.
+- **Reservations that have not arrived yet** are not in it. The sync keeps arrivals of the day and in-house guests, and keeps them two years. By number they are found in EMMA (5a); by name and date not yet.
 - **Invoice numbers** and **platform booking numbers** cannot be looked up directly (`unsupported`). A booking number is still found through step 4 when it is in `bookingFileId` or `groupId`. Whether EMMA keeps the OTA number there is **not checked yet**.
 - Email addresses cannot be searched (`unsupported`).
-- Other guests and email addresses of a reservation are known only when someone opened its details in PrizeBern (`detailEnc`). Otherwise only main guest and booker are compared.
+- Other guests and email addresses of a reservation are known here only when someone opened its details in PrizeBern (`detailEnc`). While EMMA answers, they come from there (5a).
 
-## 6. Instructions for the EMMA script (later)
+## 6. Connecting the rest of EMMA: dates, names, invoices
 
-Goal: a second `ReservationSource` that asks EMMA's Search Reservation app
-directly, so reservations PrizeBern does not keep (future stays, older stays)
-are found too. The plan and the rules above stay as they are. Only the source
+**The look comes first.** Three things cannot be known from the code: how EMMA
+filters its list by date and name, how it opens an existing invoice as PDF, and
+what the invoice status values mean. `scripts/puzzel-emma-look.js` finds out
+without guessing: a person who is signed in to EMMA pastes it into the browser
+console, searches and opens an invoice as usual, and copies the result. The
+script only listens: it notes the form of EMMA's own requests, and the names of
+the fields that came back. Its single request is EMMA's description of its
+fields (`$metadata`, a `GET`). Names, numbers, dates, addresses and amounts are
+covered up before anything is noted. The result goes into the chat, not into
+the repository.
+
+Goal: `EmmaReservationSource` also asks EMMA's Search Reservation app by date and
+name, so reservations PrizeBern does not keep (future stays, older stays) are
+found without a number too. The plan and the rules above stay as they are. Only the source
 changes.
 
 **Rules for any work against live EMMA** (see also `docs/PUZZEL-API.md` and the EMMA notes):
@@ -244,21 +280,19 @@ changes.
 
 **What to build:**
 
-1. Implement `ReservationSource` (`puzzel-reservation-match.ts`):
-   - `findByNumber('reservationNumber', value)`: `GET Reservations(HotelId='CHBRNPR',ReservationId='0175…')` on `ZEYUI_RSRVS_SRV` (see `reservationEntityKey` in `emma-odata-client.ts`). Try the 10-digit padded form (`reservationNumberVariants`).
+1. Complete `EmmaReservationSource` (`puzzel-emma-reservations.ts`), with one new method per search in `PuzzelEmmaReaderService`:
+   - `findByNumber('reservationNumber', value)` and `contactsOf(reservationId)`: **done** (section 5a).
    - `findByNumber('bookingReference' | 'invoiceNumber', …)`: only once a live check shows which EMMA field or service holds these numbers. Until then, `canFindByNumber` returns `false` for them, and the plan falls back to step 4.
    - `findByAddress(address, from, to)`: the reservations with this email address on a guest whose stay touches `from`..`to`. **To check live first**: whether a list can be filtered by the address (on the reservation or on the guest profile). If not, leave the method out; the address steps are then marked `unsupported`, and the address still helps through `contactsOf`.
-   - `contactsOf(reservationId)`: names and email addresses of all guests of one reservation (its `Guests`; `contactsOf` in `puzzel-stored-reservations.ts` shows the fields). It is asked for at most 6 reservations per step, each once per ticket.
    - `findByStay(from, to)`: the `Reservations` list with the Search Reservation app's filter, `HotelId eq 'CHBRNPR'` plus a date filter.
      - The app's filter uses `MainGuestName eq ''` and `RoomId eq ''` as "no filter" (`inHouseHarUiFilter`).
      - With `query.lastName`, try `MainGuestName` as a narrowing filter, and with `query.roomNumber`, `RoomId`.
      - **To check live first**: how the app filters by date (arrival, departure or stay), whether `ArrivalDate le … and DepartureDate ge …` works, and whether `MainGuestName` matches a part of the name or the whole of it.
      - Without a name filter, page through the window (`$top`/`$skip`).
    - Select only the columns a `ReservationCandidate` needs: `ReservationId`, `ArrivalDate`, `DepartureDate`, `RoomId`, `MainGuestName`, `MainClientName`, `CompanyName`, `GroupName`, `GroupId`, `BookingFileId`, `Status`. Leave out status `04`, as `candidateFromSnapshot` does.
-2. In `PuzzelReservationSearchService`, combine the sources: first the stored one (fast, no EMMA load), then EMMA for requests that are `not_found`, or that are `choose` because the plan ran out of steps. Store `source` accordingly, e.g. `emma_live`.
-3. Use the EMMA session and its single-flight lock like the other EMMA reads. Do not run the EMMA source during the night audit (`isNightAuditWindow` in `@housekeeping/shared`).
-4. Tests with a made-up EMMA answer, like `puzzel-reservation-search.test.ts`. `test/puzzel-eval/emma.ts` is a stand-in for the finished source: with it, all test mails reach their goal.
-5. Live test (after the user's OK): a few closed tickets the user chooses. Compare with what staff found by hand.
+2. Keep the stored source behind EMMA, as in section 5a.
+3. Tests with a made-up EMMA answer, like `puzzel-emma-reservations.test.ts`. `test/puzzel-eval/emma.ts` is a stand-in for the finished source: with it, all test mails reach their goal.
+4. Live test (after the user's OK): a few closed tickets the user chooses. Compare with what staff found by hand.
 
 **The invoices** (`PuzzelInvoiceBridge.invoicesOf`, section 11), after the source:
 

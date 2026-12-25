@@ -4,6 +4,7 @@ import { PuzzelMessageDirection, type Prisma } from '@prisma/client';
 import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import type { ReservationSensitivePayload } from '../reservations/reservation-sensitive';
 import { emptyReservation, hideReservationDetails, normalizeAnalysisDetails, type GuestRequest, type ReservationKeys } from './puzzel-guest-request';
+import type { EmmaReservationReader } from './puzzel-emma-reader.service';
 import {
   PuzzelReservationSearchService,
   RETRIES_PER_RUN,
@@ -232,8 +233,10 @@ test('searchDue: never searched, or something not found and long enough ago', ()
 type TicketFixture = { id: string; team: string; details: unknown };
 const ANALYSED_AT = new Date('2027-01-05T08:00:00.000Z');
 
-function searchService(tickets: TicketFixture[], stays: SnapshotRow[]) {
-  const saved: { id: string; where: Record<string, unknown>; data: { updatedAt: Date; details: { topics: string[]; replyBasis: string; reservationSearch: { results: { status: string; sender: unknown }[] } } } }[] = [];
+const NO_EMMA: EmmaReservationReader = { isAvailable: async () => false, reservation: async () => assert.fail('EMMA is off'), guests: async () => assert.fail('EMMA is off') };
+
+function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO_EMMA) {
+  const saved: { id: string; where: Record<string, unknown>; data: { updatedAt: Date; details: { topics: string[]; replyBasis: string; reservationSearch: { source: string; results: { status: string; sender: unknown }[] } } } }[] = [];
   const seen: { where?: Record<string, unknown> } = {};
   const prisma = {
     ...fakeDb(stays),
@@ -264,7 +267,7 @@ function searchService(tickets: TicketFixture[], stays: SnapshotRow[]) {
       },
     },
   };
-  return { service: new PuzzelReservationSearchService(prisma as never, cipher), saved, seen };
+  return { service: new PuzzelReservationSearchService(prisma as never, cipher, emma), saved, seen };
 }
 
 test('retryOpenTickets: finds a reservation that EMMA brought later, without touching the time of the analysis', async () => {
@@ -300,6 +303,25 @@ test('retryOpenTickets: a few per run, longest waiting first, and it never throw
   assert.equal(await service.retryOpenTickets(NOW), RETRIES_PER_RUN);
   assert.deepEqual(saved.map((x) => x.id), ['t7', 't6', 't5', 't4', 't3']);
 
-  const broken = new PuzzelReservationSearchService({ puzzelTicket: { findMany: async () => Promise.reject(new Error('offline')) } } as never, cipher);
+  const broken = new PuzzelReservationSearchService({ puzzelTicket: { findMany: async () => Promise.reject(new Error('offline')) } } as never, cipher, NO_EMMA);
   assert.equal(await broken.retryOpenTickets(NOW), 0);
+});
+
+test('searchTicket: with EMMA, a number is found that PrizeBern does not have stored; the search says where it looked', async () => {
+  const details = { ...analysisDetails(null), requests: [request({ guestName: 'Mia Beispiel', reservationNumber: '100000009' })] };
+  const ticket = { id: 'future', team: 'PZ | Billing Bern', details };
+  const emmaDay = (iso: string) => `/Date(${Date.parse(`${iso}T00:00:00Z`)})/`;
+  const emma: EmmaReservationReader = {
+    isAvailable: async () => true,
+    reservation: async (_, id) => ({ ReservationId: id, ArrivalDate: emmaDay('2027-04-01'), DepartureDate: emmaDay('2027-04-03'), MainGuestName: 'BEISPIEL, MIA', Status: '03' }),
+    guests: async () => [{ Surname: 'BEISPIEL', FirstName: 'MIA', Mail: 'mia@example.com' }],
+  };
+  const live = searchService([ticket], [], emma);
+  await live.service.searchTicket('future');
+  const search = live.saved[0].data.details.reservationSearch;
+  assert.deepEqual([search.source, search.results[0].status, search.results[0].sender], ['emma_live', 'found', { fits: true, reason: 'email' }]);
+
+  const off = searchService([ticket], []);
+  await off.service.searchTicket('future');
+  assert.deepEqual([off.saved[0].data.details.reservationSearch.source, off.saved[0].data.details.reservationSearch.results[0].status], ['emma_stored', 'not_found']);
 });

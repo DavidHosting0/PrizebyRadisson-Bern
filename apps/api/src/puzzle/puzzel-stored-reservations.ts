@@ -71,8 +71,14 @@ export function reservationNumberVariants(value: string): string[] {
   return [...out];
 }
 
-/** A stored reservation as the search compares it; null when it does not count. */
-export function candidateFromSnapshot(row: SnapshotRow, s: ReservationSensitivePayload | null): ReservationCandidate | null {
+/** The names and numbers of a reservation the search compares. */
+export type ReservationTexts = Pick<ReservationSensitivePayload, 'mainGuestName' | 'mainClientName' | 'companyName' | 'groupName' | 'bookingFileId' | 'groupId' | 'emmaStatus'>;
+
+/** A reservation (stored, or just read from EMMA) as the search compares it; null when it does not count. */
+export function candidateFromSnapshot(
+  row: Pick<SnapshotRow, 'reservationId' | 'arrivalDate' | 'departureDate' | 'roomId'>,
+  s: ReservationTexts | null,
+): ReservationCandidate | null {
   if (s?.emmaStatus && SKIPPED_STATUSES.has(s.emmaStatus.trim())) return null;
   const arrivalDate = isoDay(row.arrivalDate);
   const departureDate = isoDay(row.departureDate);
@@ -91,6 +97,15 @@ export function candidateFromSnapshot(row: SnapshotRow, s: ReservationSensitiveP
     // The lists the sync reads have no company column, so the client is mostly the only place with the company.
     companyNames: [s?.mainClientName, s?.companyName, s?.groupName].map((n) => n?.trim()).filter((n): n is string => !!n),
     references: [s?.bookingFileId, s?.groupId].filter((x): x is string => !!x?.trim()).map((x) => x.trim()),
+  };
+}
+
+/** Names and mail addresses from the guests of one reservation (EMMA's Guests rows). */
+export function contactsFromGuests(guests: Record<string, unknown>[]): ReservationContacts {
+  const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  return {
+    names: guests.map((g) => (text(g.Surname) ? [text(g.Surname), text(g.FirstName)].filter(Boolean).join(', ') : text(g.Name))).filter(Boolean),
+    mails: guests.map((g) => text(g.Mail)).filter(Boolean),
   };
 }
 
@@ -129,12 +144,7 @@ export class StoredReservationSource implements ReservationSource {
 
   async contactsOf(reservationId: string): Promise<ReservationContacts> {
     const row = await this.db.reservationSnapshot.findFirst({ where: { hotelId: this.hotelId, reservationId }, select: { detailEnc: true } });
-    const guests = decryptDetailBundle(this.cipher, row?.detailEnc)?.guests ?? [];
-    const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-    return {
-      names: guests.map((g) => (text(g.Surname) ? [text(g.Surname), text(g.FirstName)].filter(Boolean).join(', ') : text(g.Name))).filter(Boolean),
-      mails: guests.map((g) => text(g.Mail)).filter(Boolean),
-    };
+    return contactsFromGuests(decryptDetailBundle(this.cipher, row?.detailEnc)?.guests ?? []);
   }
 
   private async readWindow(from: string, to: string): Promise<ReservationCandidate[]> {

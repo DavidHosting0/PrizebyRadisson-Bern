@@ -6,6 +6,7 @@ import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { EmmaInvoiceBridge } from './puzzel-emma-invoices';
+import { PuzzelEmmaReaderService } from './puzzel-emma-reader.service';
 import { PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
 import { PuzzelInvoiceEditorController } from './puzzel-invoice-editor.controller';
 import { PuzzelInvoiceEditorService } from './puzzel-invoice-editor.service';
@@ -26,8 +27,8 @@ import { PuzzleService } from './puzzle.service';
  * docs/PUZZEL-API.md.
  *
  * After each analysis, PuzzelReservationSearchService looks for the
- * reservations in the ones PrizeBern keeps from EMMA (read-only) and compares
- * the sender with them. Only then PuzzelReplyService has the reply written,
+ * reservations in EMMA (PuzzelEmmaReaderService, only reads) and in the ones
+ * PrizeBern keeps from EMMA, and compares the sender with them. Only then PuzzelReplyService has the reply written,
  * and PuzzelDraftService keeps it for a person who checks and sends it. When
  * a person confirms the reservation (PuzzelReservationDecisionService), its
  * invoices come from EMMA as PDF (EmmaInvoiceBridge, read-only), with the
@@ -42,6 +43,7 @@ import { PuzzleService } from './puzzle.service';
     PuzzelSyncService,
     PuzzelAiService,
     PuzzelDraftService,
+    PuzzelEmmaReaderService,
     PuzzelReservationSearchService,
     PuzzelReservationDecisionService,
     PuzzelReplyService,
