@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import type { BernTicketConnectionStatus } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { BERN_TICKET_2FA_REQUIRED, BtApiError } from './bernticket.types';
+import { BernTicketService } from './bernticket.service';
 import { PumaClientService } from './puma-client.service';
 
 const DELAY_BETWEEN_REQUESTS_MS = 800;
@@ -10,8 +11,9 @@ const DELAY_BETWEEN_REQUESTS_MS = 800;
 type SyncStats = NonNullable<BernTicketConnectionStatus['lastSync']>;
 
 /**
- * Puma status (REDEEMED, CANCELLED, …) of the tickets that are still valid,
- * every 30 minutes, as in the former gateway. Never logs in by itself: without
+ * Every 30 minutes: first adds tickets of the arrival check that are on Puma but
+ * not in our list, then reads the Puma status (REDEEMED, CANCELLED, …) of the
+ * tickets that are still valid. Never logs in by itself: without
  * an API token it only runs while a login session is open (a login can send a
  * 2FA e-mail). BERNTICKET_AUTO_SYNC=false switches it off.
  */
@@ -24,6 +26,7 @@ export class BernTicketSyncService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly puma: PumaClientService,
+    private readonly tickets: BernTicketService,
   ) {}
 
   lastSync(): SyncStats | null {
@@ -54,6 +57,14 @@ export class BernTicketSyncService {
 
     this.running = true;
     try {
+      try {
+        const recovered = await this.tickets.recoverArrivalTickets();
+        if (recovered > 0) stats.recovered = recovered;
+      } catch (e) {
+        stats.errors++;
+        this.log.warn(`Fehlende Tickets nicht nachgetragen: ${(e as Error).message}`);
+      }
+
       const startOfToday = new Date();
       startOfToday.setUTCHours(0, 0, 0, 0);
       const tickets = await this.prisma.bernTicket.findMany({

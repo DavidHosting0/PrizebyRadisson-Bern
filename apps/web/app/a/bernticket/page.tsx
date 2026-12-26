@@ -175,6 +175,7 @@ export default function AdminBernTicketPage() {
                       <>
                         {dateTime(status.lastSync.at)} · {status.lastSync.checked} geprüft, {status.lastSync.updated}{' '}
                         aktualisiert
+                        {status.lastSync.recovered ? `, ${status.lastSync.recovered} fehlende nachgetragen` : ''}
                         {status.lastSync.errors ? `, ${status.lastSync.errors} Fehler` : ''}
                         {status.lastSync.skipped && (
                           <span className="block text-xs text-sidebar-muted">Übersprungen: {status.lastSync.skipped}</span>

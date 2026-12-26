@@ -148,7 +148,15 @@ export type BernTicketConnectionStatus = {
   pending2FA: boolean;
   pending2FAType: 'email' | 'totp' | null;
   cycleTls: boolean;
-  lastSync: { at: string; checked: number; updated: number; errors: number; skipped?: string } | null;
+  lastSync: {
+    at: string;
+    checked: number;
+    updated: number;
+    errors: number;
+    skipped?: string;
+    /** Tickets of the arrival check that were on Puma but missing in our list. */
+    recovered?: number;
+  } | null;
 };
 
 /** Admin → BernTicket: Puma access as stored (secrets only as flags). */

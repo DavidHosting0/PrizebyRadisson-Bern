@@ -263,6 +263,85 @@ export function bookingIdFrom(data: Record<string, unknown>): string | undefined
   return typeof data.bookingNumber === 'string' ? data.bookingNumber : undefined;
 }
 
+/** Puma answers its booking list in `data`; other wrappers are read as well. */
+export function bookingListFrom(data: unknown): Array<Record<string, unknown>> {
+  const rows = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : null;
+  if (!data || typeof data !== 'object') return [];
+  const direct = rows(data);
+  if (direct) return direct;
+  const keys = ['data', 'items', 'bookings', 'results'];
+  const body = data as Record<string, unknown>;
+  for (const k of keys) {
+    const list = rows(body[k]);
+    if (list) return list;
+  }
+  if (body.data && typeof body.data === 'object') {
+    const inner = body.data as Record<string, unknown>;
+    for (const k of keys) {
+      const list = rows(inner[k]);
+      if (list) return list;
+    }
+  }
+  return [];
+}
+
+/** The booking with exactly this number that still counts (a cancelled one is no ticket). */
+export function workingBookingByNumber(
+  list: Array<Record<string, unknown>>,
+  bookingNumber: string,
+): Record<string, unknown> | null {
+  const matching = list.filter(
+    (b) => b.id != null && String(b.bookingNumber ?? '').trim() === bookingNumber && b.state !== 'CANCELLED',
+  );
+  return matching.find((b) => b.state !== 'EXPIRED') ?? matching[0] ?? null;
+}
+
+const SWISS_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Zurich',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Day of a Puma date: a date-time in UTC counts as the day it is in Switzerland. */
+function pumaDay(value: unknown): string | null {
+  if (typeof value === 'string' && /T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(value.trim())) {
+    const at = new Date(value.trim());
+    if (!Number.isNaN(at.getTime())) return SWISS_DAY.format(at);
+  }
+  return toIsoDateOrNull(value);
+}
+
+/** What a booking on Puma says about itself; null where Puma does not tell. */
+export function pumaBookingFacts(booking: Record<string, unknown>): {
+  guestName: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  ticketsAmount: number | null;
+  state: string | null;
+} {
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const persons = Number(booking.nrOfTickets);
+  return {
+    guestName: text(booking.guestName),
+    validFrom: pumaDay(booking.validFrom),
+    validTo: pumaDay(booking.validTo),
+    ticketsAmount: Number.isInteger(persons) && persons > 0 ? persons : null,
+    state: text(booking.state),
+  };
+}
+
+/**
+ * No clear answer to "create this booking": Puma may have it or not. The number
+ * is unique there, so asking again is safe and gives a clear answer.
+ */
+export function isUnclearCreateAnswer(res: { ok: boolean; status: number; data: Record<string, unknown> } | null): boolean {
+  if (!res) return true;
+  if (res.ok) return Object.keys(res.data).length === 0;
+  return res.status === 408 || (res.status >= 500 && Object.keys(res.data).length === 0);
+}
+
 /**
  * Ways a reservation number may be stored in our list: without zeros (now),
  * with EMMA's zeros (arrival check until December 2026).

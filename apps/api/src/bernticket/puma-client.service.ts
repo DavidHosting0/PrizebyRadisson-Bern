@@ -9,6 +9,7 @@ import {
   PUMA_ORIGIN_HEADERS,
   activationCodeFrom,
   bookingIdFrom,
+  bookingListFrom,
   buildCreateBookingBody,
   detectsNeed2FA,
   extractCookies,
@@ -16,10 +17,12 @@ import {
   hostIdFromJwt,
   hostIdFromResponse,
   importThrottleMs,
+  isUnclearCreateAnswer,
   pumaApiUrl,
   pumaErrorMessage,
   toIsoDateOrNull,
   tokenFromResponse,
+  workingBookingByNumber,
   type CreateTicketInput,
 } from './puma-logic';
 
@@ -91,6 +94,11 @@ function proxyError(message: string): BtApiError {
 async function readJson(res: Response): Promise<Record<string, unknown>> {
   const data = (await res.json().catch(() => ({}))) as unknown;
   return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+}
+
+/** Puma refuses the number as taken, but its search does not show the booking. */
+function alreadyThereMessage(bookingNumber: string, problem: string): string {
+  return `Für ${bookingNumber} gibt es auf Puma schon ein BernTicket, die Suche dort findet es aber nicht (${problem}).`;
 }
 
 function messageOf(data: Record<string, unknown>, fallback: string): string {
@@ -491,24 +499,87 @@ export class PumaClientService {
   // ---------------------------------------------------------------- bookings
 
   /**
-   * GET /api/v1/bernticket/booking?search=… — the booking with exactly this
-   * number, a working one before a cancelled one.
+   * The working booking Puma has under exactly this number.
+   * GET /api/v1/bernticket/booking filters by `bookingNumber`. The former
+   * gateway sent `search`, which Puma does not document: it stays as a second try.
+   * `problem` says why nothing was found, `asked` whether Puma answered at all.
    */
   private async findBookingByNumber(
     token: string,
     useApiToken: boolean,
     bookingNumber: string,
-  ): Promise<Record<string, unknown> | null> {
+  ): Promise<{ booking: Record<string, unknown> | null; asked: boolean; problem: string }> {
     const headers = useApiToken ? this.apiTokenHeaders(token) : this.authHeaders(token);
-    const res = await this.fetch(`/bernticket/booking?search=${encodeURIComponent(bookingNumber)}`, {
-      method: 'GET',
-      headers,
-    });
-    if (!res?.ok) return null;
-    const data = (await res.json().catch(() => ({}))) as { data?: Array<Record<string, unknown>> };
-    const list = Array.isArray(data.data) ? data.data : [];
-    const matching = list.filter((b) => String(b.bookingNumber ?? '') === bookingNumber);
-    return matching.find((b) => b.state !== 'CANCELLED') ?? matching[0] ?? null;
+    const problems: string[] = [];
+    let asked = false;
+    for (const param of ['bookingNumber', 'search']) {
+      const res = await this.fetch(`/bernticket/booking?${param}=${encodeURIComponent(bookingNumber)}`, {
+        method: 'GET',
+        headers,
+      });
+      if (!res?.ok) {
+        problems.push(`${param}: ${res ? `HTTP ${res.status}` : 'keine Antwort'}`);
+        continue;
+      }
+      asked = true;
+      const list = bookingListFrom(await res.json().catch(() => null));
+      const booking = workingBookingByNumber(list, bookingNumber);
+      if (booking) return { booking: await this.withActivationCode(booking), asked, problem: '' };
+      problems.push(`${param}: ${list.length} Buchungen, keine passt`);
+    }
+    const problem = problems.join(', ');
+    this.log.warn(`Buchung ${bookingNumber} auf Puma nicht gefunden (${problem}).`);
+    return { booking: null, asked, problem };
+  }
+
+  /** The booking list may leave out the activation code: then take it from the details. */
+  private async withActivationCode(booking: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (activationCodeFrom(booking)) return booking;
+    const details = await this.getBooking(String(booking.id), { background: true }).catch(() => null);
+    return details ? { ...booking, ...details } : booking;
+  }
+
+  /**
+   * For the repair of our list: the working booking under this number, null when
+   * Puma has none. Changes nothing on Puma and never logs in. Throws when Puma
+   * gave no answer.
+   */
+  async lookupBooking(bookingNumber: string): Promise<Record<string, unknown> | null> {
+    const c = await this.cfg();
+    if (!c.baseUrl) throw new BtApiError(NOT_CONFIGURED, 503, 'NOT_CONFIGURED');
+    const token = c.apiToken || (await this.getAccessToken({ allowLogin: false }));
+    const found = await this.findBookingByNumber(token, !!c.apiToken, bookingNumber);
+    if (!found.booking && !found.asked) throw proxyError(`Buchungssuche auf Puma fehlgeschlagen (${found.problem}).`);
+    return found.booking;
+  }
+
+  /**
+   * POST /api/v1/bernticket/booking. When the answer got lost, Puma may already
+   * have the booking: asked once more, it either creates it or says so.
+   */
+  private async postBooking(
+    body: unknown,
+    headers: Record<string, string>,
+  ): Promise<{ ok: boolean; status: number; data: Record<string, unknown>; text: string } | null> {
+    const send = async () => {
+      const res = await this.fetch('/bernticket/booking', { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res) return null;
+      const text = await res.text().catch(() => '');
+      let data: Record<string, unknown> = {};
+      try {
+        const parsed = JSON.parse(text) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed as Record<string, unknown>;
+      } catch {
+        /* not JSON */
+      }
+      return { ok: res.ok, status: res.status, data, text };
+    };
+    const first = await send();
+    if (!isUnclearCreateAnswer(first)) return first;
+    this.log.warn(`Buchung erstellen: unklare Antwort (${first ? `HTTP ${first.status}` : 'keine'}), frage nochmals.`);
+    const second = (await send()) ?? first;
+    // "OK" without a booking is no ticket: better an error than an entry without a code.
+    return second?.ok && isUnclearCreateAnswer(second) ? { ...second, ok: false } : second;
   }
 
   /**
@@ -531,24 +602,21 @@ export class PumaClientService {
       ? this.apiTokenHeaders(token, { 'Content-Type': 'application/json' })
       : this.authHeaders(token, { 'Content-Type': 'application/json' });
 
-    const post = () =>
-      this.fetch('/bernticket/booking', { method: 'POST', headers, body: JSON.stringify(body) });
-
-    const res = await post();
+    const res = await this.postBooking(body, headers);
     if (!res) throw proxyError(CONNECTION_FAILED);
-    const data = await readJson(res);
+    const { data } = res;
     this.log.log(`Buchung erstellen (${useApiToken ? 'API-Token' : 'Login'}) HTTP ${res.status}`);
 
     if (res.ok) return this.created(data);
 
     const message = messageOf(data, `Bern-Ticket-Fehler (HTTP ${res.status}).`);
     if (message.includes('BOOKING_ALREADY_EXISTS')) {
-      const existing = await this.findBookingByNumber(token, useApiToken, body.bookingNumber);
-      const existingId = existing?.id != null ? String(existing.id) : '';
-      if (!existingId) throw proxyError(`${message} (bestehende Buchung nicht gefunden)`);
+      const { booking: existing, problem } = await this.findBookingByNumber(token, useApiToken, body.bookingNumber);
+      if (!existing) throw proxyError(alreadyThereMessage(body.bookingNumber, problem));
+      const existingId = String(existing.id);
       if (opts.onExisting === 'keep') {
         this.log.log(`BOOKING_ALREADY_EXISTS für ${body.bookingNumber}: bestehende Buchung ${existingId} bleibt.`);
-        return { ...this.created(existing!), existed: true };
+        return { ...this.created(existing), existed: true };
       }
 
       this.log.warn(
@@ -564,13 +632,18 @@ export class PumaClientService {
         throw proxyError(messageOf(cancelData, `Annullierung fehlgeschlagen (HTTP ${cancelRes.status}).`));
       }
 
-      const retry = await post();
+      const retry = await this.postBooking(body, headers);
       if (!retry) throw proxyError('Verbindung zur Bern-Ticket-Plattform fehlgeschlagen (Retry).');
-      const retryData = await readJson(retry);
       if (!retry.ok) {
-        throw proxyError(messageOf(retryData, `Erneutes Erstellen fehlgeschlagen (HTTP ${retry.status}).`));
+        const retryMessage = messageOf(retry.data, `Erneutes Erstellen fehlgeschlagen (HTTP ${retry.status}).`);
+        // The new booking was made, only its answer got lost.
+        const made = retryMessage.includes('BOOKING_ALREADY_EXISTS')
+          ? (await this.findBookingByNumber(token, useApiToken, body.bookingNumber)).booking
+          : null;
+        if (!made || String(made.id) === existingId) throw proxyError(retryMessage);
+        return { ...this.created(made), replacedBookingId: existingId };
       }
-      return { ...this.created(retryData), replacedBookingId: existingId };
+      return { ...this.created(retry.data), replacedBookingId: existingId };
     }
 
     if (detectsNeed2FA(data, res.status)) return this.reloginFor2FA();
@@ -757,18 +830,16 @@ export class PumaClientService {
       if (row.guestEmail?.trim()) body.guestEmail = row.guestEmail.trim();
 
       try {
-        const res = await this.fetch('/bernticket/booking', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-        });
+        const res = await this.postBooking(body, headers);
         if (!res) throw new Error('Netzwerkfehler');
-        const text = await res.text();
+        const { data, text } = res;
         if (!res.ok) {
-          const msg = pumaErrorMessage(text, res.status);
+          let msg = pumaErrorMessage(text, res.status);
           if (msg.includes('BOOKING_ALREADY_EXISTS')) {
-            const existing = await this.findBookingByNumber(token, useApiToken, row.bookingNumber);
-            if (existing) {
+            const { booking: existing, problem } = await this.findBookingByNumber(token, useApiToken, row.bookingNumber);
+            if (!existing) {
+              msg = alreadyThereMessage(row.bookingNumber, problem);
+            } else {
               result.created.push({
                 bookingNumber: row.bookingNumber,
                 externalId: String(existing.id ?? ''),
@@ -782,7 +853,6 @@ export class PumaClientService {
           result.errors.push({ bookingNumber: row.bookingNumber, error: msg });
           continue;
         }
-        const data = JSON.parse(text) as Record<string, unknown>;
         result.created.push({
           bookingNumber: row.bookingNumber,
           externalId: String(data.id ?? ''),

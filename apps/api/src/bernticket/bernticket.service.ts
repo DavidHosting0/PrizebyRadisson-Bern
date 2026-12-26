@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { BernTicket, BernTicketImport, Prisma } from '@prisma/client';
 import { normalizeBernTicketBookingNumber } from '@housekeeping/shared';
 import type {
@@ -18,12 +18,26 @@ import { PrismaService } from '../prisma/prisma.service';
 import { bernRowsToCsvBuffer, parseExcelToBernRows, type ImportTicketType } from './bernticket-excel';
 import { BtApiError } from './bernticket.types';
 import { PumaClientService, type PumaImportResult } from './puma-client.service';
-import { bernTicketGap, bookingNumberVariants, isWorkingTicket, toIsoDateOrNull } from './puma-logic';
+import {
+  activationCodeFrom,
+  bernTicketGap,
+  bookingNumberVariants,
+  isWorkingTicket,
+  pumaBookingFacts,
+  toIsoDateOrNull,
+} from './puma-logic';
 
 /** Who did it: the signed-in user, or for the arrival check the user who started the run. */
 export type BernTicketActor = { id: string | null; name: string | null; email: string | null };
 
 type TicketWithCreator = BernTicket & { createdBy: { id: string; name: string; email: string } | null };
+
+/** Pause between two questions to Puma while repairing our list. */
+const RECOVER_DELAY_MS = 800;
+/** A reservation Puma has no ticket for is asked again after this long. */
+const RECOVER_ASK_AGAIN_MS = 6 * 60 * 60 * 1000;
+/** Tickets are valid for 30 nights at most: older arrival checks do not matter. */
+const RECOVER_DAYS = 31;
 
 const CREATOR = { select: { id: true, name: true, email: true } } as const;
 
@@ -48,6 +62,10 @@ function escapeCsv(s: string): string {
  */
 @Injectable()
 export class BernTicketService {
+  private readonly log = new Logger('BernTicket');
+  /** Reservation numbers Puma has no ticket for, and when we asked. */
+  private readonly notOnPuma = new Map<string, number>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly puma: PumaClientService,
@@ -112,7 +130,12 @@ export class BernTicketService {
       const contains = { contains: search, mode: 'insensitive' as const };
       // "0175792544" copied from EMMA also finds the ticket stored without the zero.
       const number = normalizeBernTicketBookingNumber(search);
+      // "Muster Anna" and "Muster, Anna" also find "Anna Muster".
+      const words = search.split(/[\s,]+/).filter(Boolean);
       where.OR = [
+        ...(words.length > 1
+          ? [{ AND: words.map((w) => ({ guestName: { contains: w, mode: 'insensitive' as const } })) }]
+          : []),
         ...(number !== search ? [{ bookingNumber: { contains: number, mode: 'insensitive' as const } }] : []),
         { guestName: contains },
         { bookingNumber: contains },
@@ -245,20 +268,22 @@ export class BernTicketService {
     }
 
     const now = new Date();
+    // A ticket that was there already is listed as it is on Puma, not as we wanted it.
+    const facts = created.existed ? pumaBookingFacts(created.data) : null;
     const ticket = await this.prisma.bernTicket.create({
       data: {
         guestName,
         bookingNumber: bookingNumber || null,
         otaNumber: body.otaNumber?.trim() || null,
-        validFrom: dateOnly(validFrom),
-        validTo: dateOnly(validTo),
-        ticketsAmount,
+        validFrom: dateOnly(facts?.validFrom ?? validFrom),
+        validTo: dateOnly(facts?.validTo ?? validTo),
+        ticketsAmount: facts?.ticketsAmount ?? ticketsAmount,
         externalId: created.bookingId ?? null,
         activationCode: created.activationCode,
         rawData: created.data as Prisma.InputJsonValue,
         status: 'CREATED',
         source: 'CREATED',
-        platformState: created.bookingId ? 'CREATED' : null,
+        platformState: created.bookingId ? (facts?.state ?? 'CREATED') : null,
         platformStateUpdatedAt: created.bookingId ? now : null,
         createdById: actor.id,
         createdByName: actor.name,
@@ -291,6 +316,102 @@ export class BernTicketService {
       const message = e instanceof Error ? e.message : 'BernTicket-Erstellung fehlgeschlagen.';
       throw new BtApiError(message, 400);
     }
+  }
+
+  /**
+   * Repair of our list: the arrival check asked Puma for a ticket, but the answer
+   * got lost or Puma said "exists already" and we could not find it. Then the
+   * guest has a ticket that neither the list nor the panel shows. Looks each such
+   * reservation up on Puma and adds the ticket; never creates one there. Guests
+   * who have left are skipped. Returns the number of tickets added.
+   */
+  async recoverArrivalTickets(): Promise<number> {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const items = await this.prisma.arrivalCheckRunItem.findMany({
+      where: {
+        bernTicketStatus: { in: ['FAILED', 'PENDING'] },
+        status: { not: 'IN_PROGRESS' },
+        run: { startedAt: { gte: new Date(today.getTime() - RECOVER_DAYS * 86_400_000) } },
+      },
+      select: {
+        id: true,
+        reservationId: true,
+        bernTicketError: true,
+        run: { select: { createdBy: CREATOR } },
+      },
+      orderBy: { run: { startedAt: 'desc' } },
+    });
+    // "… — BernTicket nicht erstellt.": our own rules said no, Puma was never asked.
+    const asked = items.filter((i) => !i.bernTicketError?.endsWith('BernTicket nicht erstellt.'));
+    if (asked.length === 0) return 0;
+
+    const staying = await this.prisma.reservationSnapshot.findMany({
+      where: { reservationId: { in: [...new Set(asked.map((i) => i.reservationId))] }, departureDate: { gte: today } },
+      select: { reservationId: true },
+    });
+    const stayingIds = new Set(staying.map((s) => s.reservationId));
+    const byReservation = new Map<string, typeof asked>();
+    for (const item of asked) {
+      if (!stayingIds.has(item.reservationId)) continue;
+      byReservation.set(item.reservationId, [...(byReservation.get(item.reservationId) ?? []), item]);
+    }
+
+    const known = await this.workingTickets([...byReservation.keys()]);
+    let added = 0;
+    for (const [reservationId, group] of byReservation) {
+      const number = normalizeBernTicketBookingNumber(reservationId);
+      let ticket = known.get(number) ?? null;
+      if (!ticket) {
+        if (Date.now() - (this.notOnPuma.get(number) ?? 0) < RECOVER_ASK_AGAIN_MS) continue;
+        const booking = await this.puma.lookupBooking(number);
+        await new Promise((r) => setTimeout(r, RECOVER_DELAY_MS));
+        if (!booking) {
+          this.notOnPuma.set(number, Date.now());
+          continue;
+        }
+        ticket = await this.ticketByExternalId(String(booking.id));
+        if (!ticket) {
+          ticket = await this.listPumaBooking(booking, number, group[0]!.run.createdBy);
+          added++;
+        }
+      }
+      await this.prisma.arrivalCheckRunItem.updateMany({
+        where: { id: { in: group.map((i) => i.id) }, status: { not: 'IN_PROGRESS' } },
+        data: { bernTicketStatus: 'CREATED', bernTicketId: ticket.id, bernTicketError: null },
+      });
+    }
+    if (added > 0) this.log.log(`${added} Ticket(s) des Anreise-Checks von Puma in die Liste nachgetragen.`);
+    return added;
+  }
+
+  /** Adds a booking that is only on Puma to our list, as Puma has it. */
+  private listPumaBooking(
+    booking: Record<string, unknown>,
+    bookingNumber: string,
+    actor: BernTicketActor,
+  ): Promise<TicketWithCreator> {
+    const facts = pumaBookingFacts(booking);
+    return this.prisma.bernTicket.create({
+      data: {
+        guestName: facts.guestName ?? bookingNumber,
+        bookingNumber,
+        validFrom: dateOnly(facts.validFrom),
+        validTo: dateOnly(facts.validTo),
+        ticketsAmount: facts.ticketsAmount ?? 1,
+        externalId: String(booking.id),
+        activationCode: activationCodeFrom(booking),
+        rawData: booking as Prisma.InputJsonValue,
+        status: 'CREATED',
+        source: 'CREATED',
+        platformState: facts.state ?? 'CREATED',
+        platformStateUpdatedAt: new Date(),
+        createdById: actor.id,
+        createdByName: actor.name,
+        createdByEmail: actor.email,
+      },
+      include: { createdBy: CREATOR },
+    });
   }
 
   async update(id: string, body: BernTicketUpdateBody): Promise<BernTicketDto> {
@@ -539,20 +660,21 @@ export class BernTicketService {
         else existing++;
         continue;
       }
+      const facts = item.existed ? pumaBookingFacts(item.data) : null;
       const ticket = await this.prisma.bernTicket.create({
         data: {
           guestName: row?.guestName ?? item.bookingNumber,
           bookingNumber: item.bookingNumber || null,
           otaNumber: row?.otaNumber || null,
-          validFrom: dateOnly(row?.validFrom),
-          validTo: dateOnly(row?.validTo),
-          ticketsAmount: row?.ticketsAmount ?? 1,
+          validFrom: dateOnly(facts?.validFrom ?? row?.validFrom),
+          validTo: dateOnly(facts?.validTo ?? row?.validTo),
+          ticketsAmount: facts?.ticketsAmount ?? row?.ticketsAmount ?? 1,
           externalId: item.externalId || null,
           activationCode: item.activationCode,
           rawData: item.data as Prisma.InputJsonValue,
           status: 'IMPORTED',
           source: 'IMPORTED',
-          platformState: 'CREATED',
+          platformState: facts?.state ?? 'CREATED',
           platformStateUpdatedAt: now,
           createdById: actor.id,
           createdByName: actor.name,
@@ -560,6 +682,8 @@ export class BernTicketService {
         },
       });
       ids.push(ticket.id);
+      const gap = facts && row ? this.gapOf({ ...ticket, createdBy: null }, row) : null;
+      if (gap) gaps.push({ bookingNumber: item.bookingNumber, error: gap });
     }
 
     await this.prisma.bernTicketImport.update({
