@@ -184,6 +184,14 @@ export default function AdminBernTicketPage() {
                       'seit dem letzten Neustart noch nicht gelaufen (alle 30 Min.)'
                     )}
                   </Item>
+                  {status.lastSync?.recovered !== undefined && (
+                    <Item label="Fehlende Tickets">
+                      {status.lastSync.recovered} von Puma nachgetragen seit dem letzten Neustart
+                      {status.lastSync.recoverProblem && (
+                        <span className="block text-xs text-amber-300">{status.lastSync.recoverProblem}</span>
+                      )}
+                    </Item>
+                  )}
                 </dl>
 
                 <div className="flex flex-wrap items-center gap-2">

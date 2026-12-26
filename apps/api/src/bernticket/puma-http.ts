@@ -141,7 +141,9 @@ async function fetchViaCycleTls(url: string, init: RequestInit): Promise<Respons
         return fetch(url, init);
     }
     const ab = await res.arrayBuffer();
-    return new Response(ab, { status: res.status, headers: cycleHeadersToFetch(res.headers) });
+    // These may not have a body: `new Response` would throw and the request be sent twice.
+    const empty = res.status === 204 || res.status === 205 || res.status === 304;
+    return new Response(empty ? null : ab, { status: res.status, headers: cycleHeadersToFetch(res.headers) });
   } catch (e) {
     log.warn(`CycleTLS-Request fehlgeschlagen, weiter mit fetch: ${(e as Error).message}`);
     return fetch(url, init);

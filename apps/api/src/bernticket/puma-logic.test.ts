@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  bookingListFrom,
   buildCreateBookingBody,
   detectsNeed2FA,
   hostIdForImport,
   hostIdFromJwt,
   hostIdFromResponse,
   importThrottleMs,
+  isUnclearCreateAnswer,
   pumaApiUrl,
+  pumaBookingFacts,
   pumaErrorMessage,
   toIsoDateOrNull,
+  workingBookingByNumber,
 } from './puma-logic';
 
 function jwt(payload: Record<string, unknown>): string {
@@ -109,5 +113,43 @@ describe('Puma requests', () => {
     assert.equal(importThrottleMs(0), 0);
     assert.equal(importThrottleMs(1, () => 0), 650);
     assert.equal(importThrottleMs(5, () => 0.999), 1099);
+  });
+});
+
+describe('a booking that is already on Puma', () => {
+  it('reads the booking list, also in another wrapper', () => {
+    const row = { id: 1, bookingNumber: '175792544' };
+    assert.deepEqual(bookingListFrom({ data: [row], total: 1 }), [row]);
+    assert.deepEqual(bookingListFrom([row]), [row]);
+    assert.deepEqual(bookingListFrom({ data: { items: [row] } }), [row]);
+    assert.deepEqual(bookingListFrom({ message: 'x' }), []);
+    assert.deepEqual(bookingListFrom(null), []);
+  });
+
+  it('takes only the whole number, never a cancelled booking', () => {
+    const list = [
+      { id: 1, bookingNumber: '1175792544', state: 'CREATED' },
+      { id: 2, bookingNumber: 175792544, state: 'CANCELLED' },
+      { id: 3, bookingNumber: '175792544', state: 'EXPIRED' },
+      { id: 4, bookingNumber: 175792544, state: 'REDEEMED' },
+    ];
+    assert.equal(workingBookingByNumber(list, '175792544')?.id, 4);
+    assert.equal(workingBookingByNumber(list.slice(0, 2), '175792544'), null);
+  });
+
+  it('reads days as they are in Switzerland', () => {
+    const facts = pumaBookingFacts({ validFrom: '2026-06-30T22:00:00.000Z', validTo: '2026-07-03', nrOfTickets: '2' });
+    assert.deepEqual([facts.validFrom, facts.validTo, facts.ticketsAmount], ['2026-07-01', '2026-07-03', 2]);
+    assert.equal(pumaBookingFacts({ validFrom: '2026-12-12T00:00:00.000Z' }).validFrom, '2026-12-12');
+    assert.equal(pumaBookingFacts({}).validFrom, null);
+  });
+
+  it('knows when an answer leaves open whether the booking was made', () => {
+    assert.equal(isUnclearCreateAnswer(null), true);
+    assert.equal(isUnclearCreateAnswer({ ok: true, status: 201, data: {} }), true);
+    assert.equal(isUnclearCreateAnswer({ ok: false, status: 502, data: {} }), true);
+    assert.equal(isUnclearCreateAnswer({ ok: true, status: 201, data: { id: 1 } }), false);
+    assert.equal(isUnclearCreateAnswer({ ok: false, status: 400, data: {} }), false);
+    assert.equal(isUnclearCreateAnswer({ ok: false, status: 500, data: { message: 'x' } }), false);
   });
 });

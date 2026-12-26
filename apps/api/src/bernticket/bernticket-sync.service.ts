@@ -1,33 +1,72 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { BernTicketConnectionStatus } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { BERN_TICKET_2FA_REQUIRED, BtApiError } from './bernticket.types';
+import { BernTicketService } from './bernticket.service';
 import { PumaClientService } from './puma-client.service';
 
 const DELAY_BETWEEN_REQUESTS_MS = 800;
+/** After a start (update, restart): missing tickets are looked for this soon. */
+const START_DELAY_MS = 20_000;
 
 type SyncStats = NonNullable<BernTicketConnectionStatus['lastSync']>;
 
 /**
- * Puma status (REDEEMED, CANCELLED, …) of the tickets that are still valid,
- * every 30 minutes, as in the former gateway. Never logs in by itself: without
+ * Every 30 minutes: first adds tickets that are on Puma but not in our list (also
+ * right after the API started), then reads the Puma status (REDEEMED, CANCELLED, …) of the
+ * tickets that are still valid. Never logs in by itself: without
  * an API token it only runs while a login session is open (a login can send a
  * 2FA e-mail). BERNTICKET_AUTO_SYNC=false switches it off.
  */
 @Injectable()
-export class BernTicketSyncService {
+export class BernTicketSyncService implements OnApplicationBootstrap {
   private readonly log = new Logger('BernTicketSync');
   private running = false;
   private last: SyncStats | null = null;
+  /** Tickets added to our list since the API started. */
+  private recovered = 0;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly puma: PumaClientService,
+    private readonly tickets: BernTicketService,
   ) {}
 
   lastSync(): SyncStats | null {
     return this.last;
+  }
+
+  onApplicationBootstrap(): void {
+    setTimeout(() => void this.recoverAtStart(), START_DELAY_MS).unref();
+  }
+
+  /** Only the missing tickets: a restart does not need the whole status round. */
+  async recoverAtStart(): Promise<void> {
+    if (process.env.BERNTICKET_AUTO_SYNC === 'false' || this.running) return;
+    this.running = true;
+    try {
+      if (!(await this.puma.isConfigured()) || !(await this.puma.canRunWithoutLogin()).ok) return;
+      const stats: SyncStats = { at: new Date().toISOString(), checked: 0, updated: 0, errors: 0 };
+      await this.recover(stats);
+      this.last = stats;
+    } catch (e) {
+      this.log.warn(`Fehlende Tickets nach dem Start nicht geprüft: ${(e as Error).message}`);
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async recover(stats: SyncStats): Promise<void> {
+    try {
+      const { added, problem } = await this.tickets.recoverMissingTickets();
+      this.recovered += added;
+      if (problem) stats.recoverProblem = problem;
+    } catch (e) {
+      stats.recoverProblem = (e as Error).message;
+      this.log.warn(`Fehlende Tickets nicht nachgetragen: ${stats.recoverProblem}`);
+    }
+    stats.recovered = this.recovered;
   }
 
   @Cron('0 5,35 * * * *')
@@ -54,6 +93,8 @@ export class BernTicketSyncService {
 
     this.running = true;
     try {
+      await this.recover(stats);
+
       const startOfToday = new Date();
       startOfToday.setUTCHours(0, 0, 0, 0);
       const tickets = await this.prisma.bernTicket.findMany({
