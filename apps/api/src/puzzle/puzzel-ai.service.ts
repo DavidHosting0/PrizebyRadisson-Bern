@@ -102,6 +102,7 @@ export const PUZZEL_AI_SCHEMA = {
               properties: Object.fromEntries(RESERVATION_FIELDS.map((f) => [f, optionalString])),
               required: [...RESERVATION_FIELDS],
             },
+            allStays: { type: 'boolean' },
             changes: {
               type: 'array',
               items: {
@@ -117,7 +118,7 @@ export const PUZZEL_AI_SCHEMA = {
             },
             sendTo: optionalString,
           },
-          required: ['action', 'label', 'reservation', 'changes', 'sendTo'],
+          required: ['action', 'label', 'reservation', 'allStays', 'changes', 'sendTo'],
         },
       },
       missingInfo: { type: 'array', items: { type: 'string' } },
@@ -183,6 +184,7 @@ Felder:
     roomNumber, invoiceNumber, companyName (Firma, auf die gebucht oder abgerechnet wurde).
     Was nicht im Verlauf steht, ist ein leerer String "".
     Um die Reservierung sicher zu finden, reicht eines davon: reservationNumber, invoiceNumber, bookingReference, guestName mit arrivalDate oder departureDate, roomNumber mit arrivalDate. Eine Reservierungsnummer ist also nicht nötig, wenn Name und An- oder Abreisedatum da sind. Das System sucht aber mit allem, was da ist, auch nur mit einem Namen in den Monaten vor der E-Mail; deshalb jede Angabe eintragen, die im Verlauf steht.
+  • "allStays": true, wenn der Absender keine einzelne Reservierung meint, sondern alle, die passen: alle Aufenthalte eines Gastes in einer Zeit ("alle meine Rechnungen von Oktober und November", "sämtliche Rechnungen der letzten zwei Monate", "meine Rechnungen für dieses Jahr") oder alle Zimmer einer Buchung ("die Rechnungen für alle Zimmer der Buchung 123"). Dann ein einziger Eintrag pro Gast bzw. Buchung, mit guestName oder bookingReference. Die Zeit immer in periodFrom und periodTo, auch wenn sie mit genauen Tagen genannt ist ("vom 1. Oktober bis 30. November"); arrivalDate, departureDate und nights bleiben "". Ohne genannte Zeit bleiben auch periodFrom und periodTo "". Sind die Aufenthalte einzeln aufgezählt (eigene Nummern oder eigene Daten), bekommt jeder seinen Eintrag mit allStays false. Sonst immer false.
   • "changes": was auf dieser Rechnung anders sein soll; leer bei reiner Zusendung. field:
     recipient_name (Rechnungsempfänger), company_name, address (vollständige neue Adresse in "value", Teile mit ", " getrennt), vat_number, guest_name, reference (Bestellnummer, Kostenstelle, Referenz der Firma), billing_email (Rechnungs-E-Mail), split (aufteilen, z. B. pro Gast), remove_charge (Position entfernen), amount (Betrag), payment (Zahlungsart, Anzahlung, Rückerstattung), stay_dates, other.
     Jede gewünschte Änderung ist ein eigener Eintrag, auch wenn sie in derselben Nachricht steht; nichts davon in "otherDetails". Beispiel: "Bitte auf die Beispiel AG, Hauptgasse 2, 3000 Bern ausstellen und unsere Bestellnummer PO-123 angeben" ergibt company_name "Beispiel AG", address "Hauptgasse 2, 3000 Bern" und reference "PO-123".
@@ -279,7 +281,8 @@ function topicsOf(raw: unknown, category: PuzzelTicketCategory, requests: Analys
 export function coerceAiOutput(raw: unknown): PuzzelAiResult {
   const o = record(raw);
   const category = oneOf(o.category, CATEGORIES, PuzzelTicketCategory.SONSTIGES) as PuzzelTicketCategory;
-  const requests = Array.isArray(o.requests) ? o.requests.slice(0, MAX_REQUESTS).map(coerceRequest) : [];
+  const named = Array.isArray(o.requests) ? o.requests : [];
+  const requests = named.slice(0, MAX_REQUESTS).map(coerceRequest);
   const details: AnalysisDetails = {
     schemaVersion: 3,
     topics: topicsOf(o.topics, category, requests),
@@ -287,6 +290,7 @@ export function coerceAiOutput(raw: unknown): PuzzelAiResult {
     urgency: oneOf(o.urgency, URGENCIES, 'normal'),
     issueLabel: str(o.issueLabel, 120),
     requests,
+    requestsLeftOut: named.length - requests.length,
     missingInfo: stringList(o.missingInfo, 10),
     otherDetails: stringList(o.otherDetails, 12),
     guestLanguage: str(o.guestLanguage, 12) || 'de',
@@ -294,6 +298,7 @@ export function coerceAiOutput(raw: unknown): PuzzelAiResult {
     // Written after the search (puzzel-reply.service).
     replyKind: null,
     replyBasis: null,
+    platformInvoices: [],
     rationale: str(o.rationale, 1200),
     confidence: oneOf(o.confidence, CONFIDENCES, 'low'),
     reservationSearch: null,

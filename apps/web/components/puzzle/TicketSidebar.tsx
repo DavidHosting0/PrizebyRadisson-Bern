@@ -6,15 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
-import {
-  DECIDE_BTN,
-  DECIDE_LINK,
-  DecisionError,
-  NumberEntry,
-  RESERVATION_CARD_ID,
-  confirmingFetches,
-  useReservationDecision,
-} from '@/components/puzzle/ReservationDecision';
+import { DECIDE_BTN } from '@/components/puzzle/ReservationDecision';
 import {
   STATUS_DOT,
   apiErrorText,
@@ -22,7 +14,6 @@ import {
   formatActivity,
   formatDateTimeCompact,
   parseLooseDate,
-  readyToConfirm,
   relativeTime,
   type GuestRequest,
   type LookupKey,
@@ -39,11 +30,11 @@ import {
 const ACTIVE = ['OPEN', 'PENDING', 'ON_HOLD'];
 
 /** A titled box in the ticket sidebar. */
-export function SideCard({ id, title, aside, children }: { id?: string; title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+export function SideCard({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-lg border border-sidebar-border bg-[#1A2332]">
+    <section className="rounded-lg border border-sidebar-border bg-[#1A2332]">
       <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{title}</h3>
+        <h3 className="text-[13px] font-medium text-slate-300">{title}</h3>
         {aside}
       </header>
       <div className="px-4 pb-4 pt-1">{children}</div>
@@ -83,7 +74,7 @@ export function TaskCard({
   const missing = a?.details?.missingInfo ?? [];
 
   return (
-    <SideCard title={t('detail.task')}>
+    <SideCard title={t('detail.aiAnalysis')}>
       {a ? (
         <>
           <p className="text-[15px] font-medium leading-snug text-slate-100">{a.details?.issueLabel || t(`category.${a.category}`)}</p>
@@ -197,8 +188,9 @@ export function searchVerdict(result: ReservationSearchResult, hidden: boolean, 
 }
 
 /**
- * The reservation of each request with its data, for a person to confirm with
- * one click, and everything the emails say that helps to find it.
+ * The reservation of each request with its data, and everything the emails say
+ * that helps to find it. Only to read: which one it is, is decided on the
+ * check page (ReservationCheck).
  */
 export function ReservationCard({
   ticket,
@@ -223,14 +215,13 @@ export function ReservationCard({
   const hidden = ticket.reservationSearch?.detailsHidden ?? true;
 
   const searchMut = useMutation({
+    // The check page waits for it (useAutoPrepare).
+    mutationKey: ['puzzle', 'search', ticket.id],
     mutationFn: () => api<PuzzelTicketDetail>(`/puzzle/tickets/${encodeURIComponent(ticket.id)}/reservation-search`, { method: 'POST' }),
     onSuccess: (next) => {
       queryClient.setQueryData<PuzzelTicketDetail>(['puzzle', 'ticket', ticket.id], (prev) => (prev ? { ...prev, ...next } : next));
     },
   });
-  const decideMut = useReservationDecision(ticket.id);
-  const canDecide = ticket.reservationSearch?.canDecide ?? false;
-  const rejected = ticket.reservationSearch?.rejected ?? [];
   // Analyses from before the search have none yet: search once when the ticket is opened (reads only).
   const searchedFor = useRef<string | null>(null);
   const due = available && !!details && !search && requests.length > 0 && !analyzing && !ticket.analysisDue;
@@ -242,23 +233,16 @@ export function ReservationCard({
   }, [due, ticket.analysis?.updatedAt, searchMut]);
 
   if (!details || (!requests.length && !other.length)) return null;
-  const ready = readyToConfirm(details);
-  const busy = decideMut.isPending || searchMut.isPending || analyzing;
 
   const aside =
     available && requests.length > 0 ? (
-      <button
-        type="button"
-        className="text-xs text-[#85B7EB] hover:underline disabled:opacity-50"
-        disabled={busy}
-        onClick={() => searchMut.mutate()}
-      >
+      <button type="button" className="text-xs text-[#85B7EB] hover:underline disabled:opacity-50" disabled={searchMut.isPending || analyzing} onClick={() => searchMut.mutate()}>
         {searchMut.isPending ? t('search.searching') : search ? t('search.again') : t('search.searchNow')}
       </button>
     ) : undefined;
 
   return (
-    <SideCard id={RESERVATION_CARD_ID} title={t('detail.sectionReservation')} aside={aside}>
+    <SideCard title={t('detail.reservation')} aside={aside}>
       <div className="space-y-4">
         {requests.map((r, i) => {
           const hit = found?.find((f) => f.requestIndex === i);
@@ -275,7 +259,7 @@ export function ReservationCard({
                   {r.label && <span className="font-normal"> · {r.label}</span>}
                 </p>
               )}
-              <div className="mb-2.5 flex items-start gap-2 text-sm text-slate-100">
+              <div className="mb-3 flex items-start gap-2 text-sm text-slate-100">
                 <span className={clsx('mt-1.5 h-2 w-2 shrink-0 rounded-full', dot)} />
                 <div className="min-w-0 flex-1">
                   {seen ? (
@@ -284,8 +268,6 @@ export function ReservationCard({
                       hidden={hidden}
                       loc={loc}
                       decision={ticket.reservationSearch?.confirmed?.find((c) => c.reservationId === result.match?.reservationId)}
-                      onChoose={canDecide ? (reservationId) => decideMut.mutate({ confirm: [{ requestIndex: i, reservationId }] }) : undefined}
-                      busy={busy}
                     />
                   ) : hit ? (
                     <>
@@ -302,70 +284,12 @@ export function ReservationCard({
                   )}
                 </div>
               </div>
-              {canDecide && search && (
-                <div className="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 pl-4">
-                  {result?.status === 'found' && result.match && !result.confirmed && (
-                    <>
-                      <button
-                        type="button"
-                        className={DECIDE_BTN}
-                        disabled={busy}
-                        onClick={() => decideMut.mutate({ confirm: [{ requestIndex: i, reservationId: result.match!.reservationId }] })}
-                      >
-                        {decideMut.isPending ? t('decide.confirming') : t(confirmingFetches(ticket) ? 'decide.confirmFetch' : 'decide.confirm')}
-                      </button>
-                      <button
-                        type="button"
-                        className={DECIDE_LINK}
-                        disabled={busy}
-                        onClick={() => decideMut.mutate({ reject: { requestIndex: i, reservationId: result.match!.reservationId } })}
-                      >
-                        {t('decide.wrong')}
-                      </button>
-                    </>
-                  )}
-                  {result?.confirmed && result.match ? (
-                    <button type="button" className={DECIDE_LINK} disabled={busy} onClick={() => decideMut.mutate({ undo: result.match!.reservationId })}>
-                      {t('decide.undo')}
-                    </button>
-                  ) : (
-                    <NumberEntry disabled={busy} onTake={(reservationId) => decideMut.mutate({ confirm: [{ requestIndex: i, reservationId }] })} />
-                  )}
-                </div>
-              )}
               <MailDetails rows={reservationRows(r, t, loc)} titled={seen && result.status !== 'not_found' && !hidden} />
               {result && result.steps.length > 0 && <SearchSteps steps={result.steps} loc={loc} />}
             </div>
           );
         })}
       </div>
-      {canDecide && ready.length > 1 && (
-        <button
-          type="button"
-          className={clsx(DECIDE_BTN, 'mt-3 w-full')}
-          disabled={busy}
-          onClick={() => decideMut.mutate({ confirm: ready.map((r) => ({ requestIndex: r.requestIndex, reservationId: r.match!.reservationId })) })}
-        >
-          {decideMut.isPending ? t('decide.confirming') : t('decide.confirmAll', { count: ready.length })}
-        </button>
-      )}
-      <DecisionError error={decideMut.error} />
-      {rejected.length > 0 && (
-        <p className="mt-3 text-xs text-sidebar-muted">
-          {t('decide.rejected')}:{' '}
-          {rejected.map((x, n) => (
-            <span key={x.reservationId} className="whitespace-nowrap">
-              {n > 0 && ', '}
-              <span className="font-mono">{x.reservationId}</span>
-              {canDecide && (
-                <button type="button" className={clsx(DECIDE_LINK, 'ml-1.5')} disabled={busy} onClick={() => decideMut.mutate({ undo: x.reservationId })}>
-                  {t('decide.undo')}
-                </button>
-              )}
-            </span>
-          ))}
-        </p>
-      )}
       {(search || searchMut.error != null || (requests.length > 0 && !available)) && (
         <div className="mt-3 border-t border-sidebar-border pt-2 text-xs text-sidebar-muted">
           {search && (
@@ -404,7 +328,7 @@ function MailDetails({ rows, titled }: { rows: { label: string; value: React.Rea
 }
 
 /** One reservation from the hotel system with its data. */
-function ReservationFacts({ hit, loc, children }: { hit: ReservationHit; loc: string; children?: React.ReactNode }) {
+export function ReservationFacts({ hit, loc, children }: { hit: ReservationHit; loc: string; children?: React.ReactNode }) {
   const t = useTranslations('puzzle');
   const s = hit.stay;
   const stay = s && stayText(s.arrivalDate, s.departureDate, loc);
@@ -434,13 +358,14 @@ function ReservationFacts({ hit, loc, children }: { hit: ReservationHit; loc: st
   );
 }
 
-function SearchResultView({
+/** What the search brought for one request: the reservation with its data, or those to choose from. */
+export function SearchResultView({
   result,
   hidden,
   loc,
   decision,
   onChoose,
-  busy,
+  busy = false,
 }: {
   result: ReservationSearchResult;
   hidden: boolean;
@@ -449,7 +374,7 @@ function SearchResultView({
   decision?: ReservationDecisionInfo;
   /** Set for people who may decide which one it is. */
   onChoose?: (reservationId: string) => void;
-  busy: boolean;
+  busy?: boolean;
 }) {
   const t = useTranslations('puzzle');
   const { match } = result;

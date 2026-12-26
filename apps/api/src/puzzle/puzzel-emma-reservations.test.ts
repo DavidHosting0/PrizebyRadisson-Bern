@@ -3,8 +3,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { EMMA_BROWSER, PuzzelEmmaReaderService, needsSignIn, type EmmaReservationReader, type EmmaRow } from './puzzel-emma-reader.service';
-import { EmmaReservationSource, MAX_EMMA_READS, candidateFromEmma, emmaReservationNumber } from './puzzel-emma-reservations';
+import {
+  EmmaReservationSource,
+  MANY_OF_A_NAME,
+  MAX_EMMA_READS,
+  bookingNumberQueries,
+  candidateFromEmma,
+  emmaInvoiceNumber,
+  emmaReservationNumber,
+  nameQueries,
+} from './puzzel-emma-reservations';
+import { emptyReservation, type ReservationKeys, type SearchMatch } from './puzzel-guest-request';
 import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
+import { buildSearchPlan, findReservation, namesInAddress } from './puzzel-search-plan';
 
 /** All reservations, names and addresses are made up. */
 
@@ -44,6 +55,35 @@ test('candidateFromEmma: not another reservation, no lost web booking, nothing w
   assert.equal(candidateFromEmma(null, '0100000001'), null);
 });
 
+test('candidateFromEmma: the platform number stands in the single reservation, twice', () => {
+  assert.deepEqual(candidateFromEmma(emmaRow({ Voucher: '4417882310', ExternalReference: '4417882310,1A23B4CD' }), '0100000001')!.references, ['4417882310', '1A23B4CD', 'BF-77']);
+});
+
+test('invoice and booking numbers as EMMA wants them', () => {
+  assert.deepEqual(['AIS0TEST01', 'ais 0test-01', '880412', 'Rechnung', 'AIS0TEST012', ''].map(emmaInvoiceNumber), ['AIS0TEST01', 'AIS0TEST01', '0000880412', null, null, null]);
+  assert.deepEqual(bookingNumberQueries('4417.882.310'), ['4417882310']);
+  assert.deepEqual(bookingNumberQueries(' TRV-5582034 '), ['TRV5582034', 'TRV-5582034']);
+  for (const v of ['', '123', 'Booking', "1' or '1"]) assert.deepEqual(bookingNumberQueries(v), [], v);
+});
+
+test('nameQueries: the ways EMMA finds a name', () => {
+  const cases: [string, string[]][] = [
+    ['Mia Beispiel', ['Beispiel, Mia*', 'Mia Beispiel']],
+    ['BEISPIEL, MIA', ['Beispiel, Mia*', 'Mia Beispiel']],
+    ['Frau Dr. Mia Beispiel', ['Beispiel, Mia*', 'Mia Beispiel']],
+    ['Müller, Jörg', ['Müller, Jörg*', 'Mueller, Joerg*', 'Muller, Jorg*', 'Jörg Müller']],
+    ['Søren Lévy', ['Lévy, Søren*', 'Levy, Soeren*', 'Søren Lévy']],
+    ['Jan van der Berg', ['Berg, Jan*', 'van der Berg, Jan*', 'Jan Berg']],
+    ['van der Berg, Jan', ['van der Berg, Jan*', 'Jan van der Berg']],
+    ["Siobhan O'Brien", ["O'Brien, Siobhan*", "Siobhan O'Brien"]],
+    ['M. Beispiel', ['Beispiel, M*']],
+    ['Beispiel', ['Beispiel*']],
+    ['*', []],
+    ['M.', []],
+  ];
+  for (const [name, wanted] of cases) assert.deepEqual(nameQueries(name), wanted, name);
+});
+
 function twoSources(emma: Partial<EmmaReservationReader>) {
   const asked: string[] = [];
   const errors: unknown[] = [];
@@ -57,6 +97,10 @@ function twoSources(emma: Partial<EmmaReservationReader>) {
       asked.push(`emma-guests ${id}`);
       return emma.guests ? emma.guests(hotel, id) : [];
     },
+    staysOn: async (hotel, which, day) => (asked.push(`emma ${which} ${day}`), emma.staysOn ? emma.staysOn(hotel, which, day) : []),
+    staysOfName: async (hotel, name) => (asked.push(`emma name ${name}`), emma.staysOfName ? emma.staysOfName(hotel, name) : []),
+    staysOfNumber: async (hotel, number) => (asked.push(`emma number ${number}`), emma.staysOfNumber ? emma.staysOfNumber(hotel, number) : []),
+    reservationOfInvoice: async (hotel, number) => (asked.push(`emma invoice ${number}`), emma.reservationOfInvoice ? emma.reservationOfInvoice(hotel, number) : null),
   };
   const behind: ReservationSource = {
     canFindByNumber: (kind) => kind === 'reservationNumber',
@@ -77,12 +121,137 @@ test('a number is asked in EMMA, the stored reservations only when EMMA has none
   assert.deepEqual(none.asked, ['emma CHBRNPR 0100000001', 'stored 100000001']);
 });
 
-test('what EMMA cannot be asked for yet stays with the stored reservations', async () => {
+test('a window of weeks comes from the stored reservations, EMMA cannot list it', async () => {
   const { source, asked } = twoSources({ reservation: async () => emmaRow() });
   await source.findByStay('2027-03-01', '2027-03-31');
   await source.findByNumber('reservationNumber', 'ABC');
-  assert.equal(source.canFindByNumber('invoiceNumber'), false);
   assert.deepEqual([asked, source.answered], [['stored 2027-03-01..2027-03-31', 'stored ABC'], false]);
+});
+
+const NOTHING: SearchMatch = { names: [], companyName: null, roomNumber: null, reference: null, arrivalDate: null, departureDate: null };
+const window = (from: string, to: string) => ({ by: 'stay' as const, from, to, lastName: null, roomNumber: null });
+
+test('with a date: the day and its neighbours, each asked once per ticket', async () => {
+  const { source, asked } = twoSources({ staysOn: async (_, which, day) => (which === 'ArrivalDate' && day === '2027-03-12' ? [emmaRow(), emmaRow({ ReservationId: '0100000009', Status: '04' })] : []) });
+  const q = window('2027-03-11', '2027-03-15');
+  const arrival = await source.findForStep(q, { ...NOTHING, names: ['Mia Beispiel'], arrivalDate: '2027-03-12', departureDate: '2027-03-14' });
+  assert.deepEqual([arrival.list.map((c) => c.reservationId), arrival.complete], [['0100000001'], true], 'without the declined web booking');
+  await source.findForStep(q, { ...NOTHING, roomNumber: '512', arrivalDate: '2027-03-12' });
+  assert.deepEqual(asked, ['emma ArrivalDate 2027-03-11', 'emma ArrivalDate 2027-03-12', 'emma ArrivalDate 2027-03-13']);
+
+  asked.length = 0;
+  await source.findForStep(q, { ...NOTHING, names: ['Mia Beispiel'], departureDate: '2027-03-14' });
+  assert.deepEqual(asked, ['emma DepartureDate 2027-03-13', 'emma DepartureDate 2027-03-14', 'emma DepartureDate 2027-03-15']);
+});
+
+test('without a date: by name, and only what really has this name', async () => {
+  // EMMA does not know the name: it lists any reservations and says nothing.
+  const anything = Array.from({ length: 100 }, (_, i) => emmaRow({ ReservationId: String(200000000 + i), MainGuestName: 'MUSTER, TOM' }));
+  const unknown = twoSources({ staysOfName: async () => anything });
+  assert.deepEqual(await unknown.source.findForStep(window('2027-01-01', '2027-03-31'), { ...NOTHING, names: ['Mia Beispiel'] }), { list: [], complete: true });
+
+  const known = twoSources({ staysOfName: async (_, name) => (name === 'Beispiel, Mia*' ? [emmaRow()] : anything) });
+  const q = window('2027-01-01', '2027-03-31');
+  const found = await known.source.findForStep(q, { ...NOTHING, names: ['Mia Beispiel'] });
+  assert.deepEqual([found.list.map((c) => c.reservationId), found.complete], [['0100000001'], true]);
+  await known.source.findForStep(window('2026-01-01', '2026-12-31'), { ...NOTHING, names: ['Mia Beispiel'] });
+  assert.deepEqual(known.asked, ['emma name Beispiel, Mia*', 'emma name Mia Beispiel'], 'the other window needs no new question');
+
+  // Spelled differently, or only a company: EMMA has no search for that.
+  for (const m of [{ names: ['Mia Beispiel'], similar: true }, { companyName: 'Muster AG' }]) assert.deepEqual((await known.source.findForStep(q, { ...NOTHING, ...m })).list, []);
+  assert.equal(known.asked.length, 2);
+});
+
+const keys = (over: Partial<ReservationKeys>): ReservationKeys => ({ ...emptyReservation(), ...over });
+const noStored = (source: EmmaReservationSource): ReservationSource => ({
+  findByNumber: (kind, value) => source.findByNumber(kind, value),
+  canFindByNumber: (kind) => source.canFindByNumber(kind),
+  findForStep: (q, m) => source.findForStep(q, m),
+  contactsOf: (id) => source.contactsOf(id),
+  findByStay: async () => [],
+});
+
+test('a very common name: EMMA shows only some, so one hit is offered and not taken', async () => {
+  const old = Array.from({ length: MANY_OF_A_NAME }, (_, i) => emmaRow({ ReservationId: String(300000000 + i), ArrivalDate: DAY('2024-05-01'), DepartureDate: DAY('2024-05-02') }));
+  const staysOfName = async () => [...old, emmaRow()];
+  const ask = (emma: Partial<EmmaReservationReader>, more: Partial<ReservationKeys> = {}) =>
+    findReservation(noStored(twoSources({ staysOfName, ...emma }).source), keys({ guestName: 'Mia Beispiel', ...more }), { mailDay: '2027-03-20', senderAddress: 'mia@example.com' });
+
+  const unsure = await ask({});
+  assert.deepEqual([unsure.status, unsure.note], ['choose', 'Über Name in den 3 Monaten vor der E-Mail gefunden, aber EMMA zeigt zu diesem Namen nicht alle Reservierungen.']);
+  assert.deepEqual(unsure.status === 'choose' && unsure.candidates.map((c) => c.reservationId), ['0100000001']);
+  // The guest's own address is on it: then it is the one.
+  assert.equal((await ask({ guests: async () => [{ Name: 'Mia Beispiel', Mail: 'mia@example.com' }] })).status, 'found');
+  // Only old stays shown: say that there may be more.
+  const none = await findReservation(noStored(twoSources({ staysOfName: async () => old }).source), keys({ guestName: 'Mia Beispiel' }), { mailDay: '2027-03-20' });
+  assert.deepEqual([none.status, /nicht alle Reservierungen/.test(none.note ?? '')], ['not_found', true]);
+});
+
+test('namesInAddress: first and last name, both ways round, nothing for a mailbox', () => {
+  const both = ['Mia Beispiel', 'Beispiel Mia'];
+  for (const a of ['mia.beispiel@example.com', 'mia_beispiel84@example.com', 'mia-beispiel+hotel@example.com']) assert.deepEqual(namesInAddress(a), both, a);
+  assert.deepEqual(namesInAddress('anna.maria.tobler@example.com'), ['Anna Maria Tobler', 'Maria Tobler Anna']);
+  for (const a of ['info@example.com', 'mbeispiel@example.com', 'm.beispiel@example.com', 'mbeisp.123456@example.com', 'a.b.c@example.com', 'eins.zwei.drei.vier@example.com']) {
+    assert.deepEqual(namesInAddress(a), [], a);
+  }
+});
+
+test('no name in the mail: the name in the address finds the stay, the address on it proves it', async () => {
+  const address = 'mia.beispiel@example.com';
+  const at = { mailDay: '2027-03-20', senderAddress: address };
+  const mail = (Mail: string, asked: string[] = []): ReservationSource => {
+    const two = twoSources({ staysOfName: async () => [emmaRow()], staysOn: async () => [emmaRow()], guests: async () => [{ Name: 'Mia Beispiel', Mail }] });
+    return { ...noStored(two.source), contactsOf: (id) => (asked.push(id), two.source.contactsOf(id)) };
+  };
+  for (const more of [{}, { arrivalDate: '2027-03-12' }]) {
+    const found = await findReservation(mail(address), keys({ guestEmail: address, ...more }), at);
+    assert.deepEqual([found.status, found.status === 'found' && found.via, found.note], ['found', 'addressName', 'Gefunden über Name aus der E-Mail-Adresse.']);
+  }
+  // No address on it, a platform's or another one: a person decides.
+  for (const other of ['', 'mbeis.123@guest.booking.com', 'someone@example.com']) {
+    assert.equal((await findReservation(mail(other), keys({ guestEmail: address }), at)).status, 'choose', other);
+  }
+  // The address only stands in the text of somebody else's mail, or nobody knows who wrote.
+  for (const senderAddress of ['office@example.com', null]) {
+    assert.equal((await findReservation(mail(address), keys({ guestEmail: address }), { ...at, senderAddress })).status, 'choose', String(senderAddress));
+  }
+  // With a name in the mail, that one counts.
+  const kinds = buildSearchPlan(keys({ guestEmail: address, guestName: 'Tom Muster' }), at).steps.map((s) => s.kind);
+  assert.ok(kinds.includes('addressPeriod') && !kinds.includes('addressName'));
+});
+
+test('a booking number: the search field finds it, the opened reservation proves it', async () => {
+  const withNumber = emmaRow({ Voucher: '4417882310', ExternalReference: '4417882310,1A23B4CD' });
+  const right = twoSources({ staysOfNumber: async () => [emmaRow()], reservation: async () => withNumber });
+  assert.deepEqual((await right.source.findByNumber('bookingReference', '4417.882.310')).map((c) => c.reservationId), ['0100000001']);
+  assert.deepEqual(right.asked, ['emma number 4417882310', 'emma CHBRNPR 0100000001']);
+
+  // The number is something else on that reservation, e.g. a phone number.
+  const other = twoSources({ staysOfNumber: async () => [emmaRow()], reservation: async () => emmaRow() });
+  assert.deepEqual(await other.source.findByNumber('bookingReference', '4417882310'), []);
+  // EMMA lists just anything: that is no answer.
+  const any = twoSources({ staysOfNumber: async () => Array.from({ length: 100 }, () => emmaRow()) });
+  await assert.rejects(any.source.findByNumber('bookingReference', '4417882310'), /zu viele Treffer/);
+  assert.equal(any.asked.length, 1);
+});
+
+test('an invoice number leads to its reservation', async () => {
+  const has = twoSources({ reservationOfInvoice: async () => '0100000001', reservation: async () => emmaRow() });
+  assert.deepEqual((await has.source.findByNumber('invoiceNumber', 'AIS 0TEST01')).map((c) => c.reservationId), ['0100000001']);
+  assert.deepEqual(has.asked, ['emma invoice AIS0TEST01', 'emma CHBRNPR 0100000001']);
+  const none = twoSources({});
+  assert.deepEqual(await none.source.findByNumber('invoiceNumber', 'AIS0TEST01'), []);
+  assert.deepEqual(await none.source.findByNumber('invoiceNumber', 'keine Nummer'), []);
+  assert.deepEqual(none.asked, ['emma invoice AIS0TEST01']);
+});
+
+test('EMMA does not answer: a step only EMMA can do has failed, it did not "find nothing"', async () => {
+  const { source, errors } = twoSources({ reservationOfInvoice: async () => Promise.reject(new Error('offline')) });
+  assert.equal(source.canFindByNumber('invoiceNumber'), true);
+  await assert.rejects(source.findByNumber('invoiceNumber', 'AIS0TEST01'), /nicht geantwortet/);
+  assert.equal(source.canFindByNumber('invoiceNumber'), false, 'now only the stored reservations are left');
+  assert.deepEqual(await source.findForStep(window('2027-03-11', '2027-03-15'), { ...NOTHING, arrivalDate: '2027-03-12' }), { list: [], complete: true });
+  assert.equal(errors.length, 1);
 });
 
 test('guests and their addresses come from EMMA', async () => {
@@ -150,6 +319,40 @@ test('reader: plain GETs for one reservation and its guests, nothing else', asyn
   );
   await assert.rejects(r.reservation('CHBRNPR', "1') or true"), /ungültige/);
   assert.equal(calls.length, 2);
+});
+
+test('reader: the lists are asked for the way EMMA understands', async () => {
+  const list = json({ results: [emmaRow()] });
+  const { reader: r, calls } = reader([list, list, list, list, json({ InvoiceNumber: 'AIS0TEST01', ReservationId: '0100000001' }), { status: 404 }]);
+  assert.equal((await r.staysOn('CHBRNPR', 'ArrivalDate', '2027-03-12')).length, 1);
+  await r.staysOn('CHBRNPR', 'DepartureDate', '2027-03-14');
+  await r.staysOfName('CHBRNPR', "O'Brien, Siobhan*");
+  await r.staysOfNumber('CHBRNPR', '4417882310');
+  assert.equal(await r.reservationOfInvoice('CHBRNPR', 'AIS0TEST01'), '0100000001');
+  assert.equal(await r.reservationOfInvoice('CHBRNPR', 'AIS0TEST02'), null);
+  assert.deepEqual([...new Set(calls.map((c) => c.method))], ['GET']);
+  const asked = calls.map((c) => {
+    const url = new URL(c.url);
+    return [decodeURIComponent(url.pathname.split('/').pop()!), url.searchParams.get('search'), url.searchParams.get('$filter'), url.searchParams.get('$top')];
+  });
+  assert.deepEqual(asked, [
+    ['Reservations', null, "HotelId eq 'CHBRNPR' and ArrivalDate eq datetime'2027-03-12T00:00:00'", '500'],
+    ['Reservations', null, "HotelId eq 'CHBRNPR' and DepartureDate eq datetime'2027-03-14T00:00:00'", '500'],
+    ['Reservations', null, "HotelId eq 'CHBRNPR' and MainGuestName eq 'O''Brien, Siobhan*'", '100'],
+    ['Reservations', '4417882310', "HotelId eq 'CHBRNPR'", '100'],
+    ["Invoice(InvoiceNumber='AIS0TEST01',HotelId='CHBRNPR')", null, null, null],
+    ["Invoice(InvoiceNumber='AIS0TEST02',HotelId='CHBRNPR')", null, null, null],
+  ]);
+  await assert.rejects(r.staysOn('CHBRNPR', 'ArrivalDate', "2027' or"), /ungültiges Datum/);
+  await assert.rejects(r.reservationOfInvoice('CHBRNPR', "AIS0'TEST0"), /ungültige Rechnungsnummer/);
+  assert.equal(calls.length, 6);
+});
+
+test('reader: a day with more than one page is read to the end', async () => {
+  const page = (n: number) => json({ results: Array.from({ length: n }, () => emmaRow()) });
+  const { reader: r, calls } = reader([page(500), page(3)]);
+  assert.equal((await r.staysOn('CHBRNPR', 'ArrivalDate', '2027-03-12')).length, 503);
+  assert.deepEqual(calls.map((c) => new URL(c.url).searchParams.get('$skip')), [null, '500']);
 });
 
 test('reader: unknown number is no error; an error never carries the text from EMMA', async () => {

@@ -71,7 +71,8 @@ export const bareNumber = (value: string) => (NUMBER.exec(value)?.[0] ?? value).
 /** The language of "AMSTERDAM - Netherlands" on the invoice; without such a line English, like most of EMMA's forms. */
 function languageOf(current: string[]): string {
   for (const l of [...current].reverse()) {
-    const hit = / - /.test(l) ? countries().get(plain(l.slice(l.lastIndexOf(' - ') + 3))) : undefined;
+    // Without a city it is only "- Switzerland".
+    const hit = countries().get(plain(/(?:^|.* )- (.+)$/.exec(l)?.[1] ?? ''));
     if (hit) return hit.lang;
   }
   return 'en';

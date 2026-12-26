@@ -7,6 +7,7 @@ import {
   normalizeAnalysisDetails,
   type AnalysisDetails,
   type GuestRequest,
+  type PlatformInvoice,
   type ReservationKeys,
   type StoredSearchResult,
 } from './puzzel-guest-request';
@@ -16,6 +17,7 @@ import {
   buildReplySystemPrompt,
   coerceReply,
   expectedReplyKind,
+  onlyPlatformNote,
   openQuestions,
   replyBasis,
   replyDue,
@@ -34,6 +36,7 @@ const request = (reservation: Partial<ReservationKeys> = {}, over: Partial<Guest
   reservation: { ...emptyReservation(), ...reservation },
   changes: [],
   sendTo: null,
+  allStays: false,
   ...over,
 });
 
@@ -44,6 +47,7 @@ const result = (requestIndex: number, status: StoredSearchResult['status'], cand
   via: status === 'found' ? 'guestMailWindow' : null,
   match: status === 'found' ? { reservationId: '0100000001', label: EMMA_LABEL, stay: null } : null,
   confirmed: false,
+  more: [],
   candidates: Array.from({ length: candidates }, (_, i) => ({ reservationId: `010000001${i}`, label: EMMA_LABEL, stay: null })),
   sender: status === 'found' ? { fits: false, reason: 'name_only' } : null,
   note: null,
@@ -128,6 +132,67 @@ test('reply prompt and schema', () => {
   assert.deepEqual(coerceReply(null), { kind: 'answer_only', text: null });
 });
 
+// The stay found for a request, confirmed by a person, and what EMMA showed about its invoices.
+const stayOf = (requestIndex: number, reservationId: string): StoredSearchResult => ({ ...result(requestIndex, 'found'), match: { reservationId, label: EMMA_LABEL, stay: null }, confirmed: true });
+const EXPEDIA_ONLY = { reservationId: 'R1', platform: 'Expedia', ours: false };
+const EXPEDIA_AND_HOTEL = { ...EXPEDIA_ONLY, ours: true };
+
+test('Expedia sends the only invoice: the reply says so, and nobody is asked for an address', () => {
+  const d = details([request(NAME_ONLY, { action: 'correct_and_reissue' })], [stayOf(0, 'R1')], { missingInfo: ['Firmenadresse'], platformInvoices: [EXPEDIA_ONLY] });
+  assert.equal(replyBasis(d), 'known:platform');
+  assert.equal(expectedReplyKind(d), 'answer_only');
+  assert.deepEqual(openQuestions({ ...d, replyBasis: 'known:platform' }), []);
+  assert.match(onlyPlatformNote(d) ?? '', /^Nicht angehängt: .* direkt von Expedia\.$/);
+  const text = replyInstructions(d);
+  assert.match(text, /Rechnung: kommt von Expedia\n/);
+  assert.match(text, /Art der Antwort: answer_only/);
+  assert.doesNotMatch(text, /Firmenadresse|R1|BEISPIEL, MIA/);
+});
+
+test('one invoice from Expedia, one from the hotel: attached, and both are explained', () => {
+  const d = details([request(NAME_ONLY)], [stayOf(0, 'R1')], { platformInvoices: [EXPEDIA_AND_HOTEL] });
+  assert.deepEqual([replyBasis(d), expectedReplyKind(d), onlyPlatformNote(d)], ['known:platform+hotel', 'invoice_attached', null]);
+  assert.match(replyInstructions(d), /Rechnung: im Anhang, eine weitere kommt von Expedia\n/);
+  assert.equal(expectedReplyKind({ ...d, missingInfo: ['Firmenadresse'] }), 'ask_for_details', 'the address is for the invoice of the hotel');
+
+  // Two stays: only the second one's invoice comes from Expedia.
+  const two = details([request(NAME_ONLY), request(NAME_ONLY)], [stayOf(0, 'R0'), stayOf(1, 'R1')], { platformInvoices: [EXPEDIA_ONLY] });
+  assert.deepEqual([replyBasis(two), expectedReplyKind(two), onlyPlatformNote(two)], ['known,known:platform', 'invoice_attached', null]);
+});
+
+test('one request for several stays: all are meant, and Expedia may send only some of the invoices', () => {
+  const all = request(NAME_ONLY, { allStays: true });
+  assert.equal(reservationState(all, result(0, 'choose', 3)), 'known', 'a person ticks them, the guest is not asked which one');
+  assert.equal(reservationState(all, result(0, 'not_found')), 'ask');
+  const several: StoredSearchResult = { ...stayOf(0, 'R0'), more: [{ reservationId: 'R1', label: EMMA_LABEL, stay: null }] };
+  const d = details([all], [several]);
+  assert.match(replyInstructions(d), /Mehrere Aufenthalte: alle gemeint\n {3}Reservierung: bekannt\n/);
+  assert.doesNotMatch(replyInstructions(d), /R0|R1|BEISPIEL, MIA/);
+  const part = { ...d, platformInvoices: [EXPEDIA_ONLY] };
+  assert.deepEqual([replyBasis(part), expectedReplyKind(part), onlyPlatformNote(part)], ['known:platform+hotel', 'invoice_attached', null]);
+  assert.match(replyInstructions(part), /Rechnung: im Anhang, für einen Teil der Aufenthalte kommt sie von Expedia\n/);
+  const none = { ...d, platformInvoices: [EXPEDIA_ONLY, { reservationId: 'R0', platform: 'Agoda', ours: false }] };
+  assert.deepEqual([replyBasis(none), expectedReplyKind(none)], ['known:platform', 'answer_only']);
+  assert.match(onlyPlatformNote(none) ?? '', /direkt von Agoda und Expedia\.$/);
+  assert.match(buildReplySystemPrompt('Test Hotel'), /"Mehrere Aufenthalte"[^]*"Rechnung: im Anhang, für einen Teil der Aufenthalte kommt sie von <Plattform>"|für einen Teil der Aufenthalte kommt sie von <Plattform>"[^]*"Mehrere Aufenthalte"/);
+});
+
+test('what was seen about the invoices counts only for the reservation that is confirmed', () => {
+  const of = (r: StoredSearchResult, over: Partial<GuestRequest> = {}) => details([request(NAME_ONLY, over)], [r], { platformInvoices: [EXPEDIA_ONLY] });
+  assert.equal(replyBasis(of({ ...stayOf(0, 'R1'), confirmed: false })), 'known');
+  assert.equal(replyBasis(of(stayOf(0, 'R2'))), 'known');
+  assert.equal(replyBasis(of(stayOf(0, 'R1'), { action: 'complaint' })), 'known', 'no invoice wanted');
+  assert.deepEqual(normalizeAnalysisDetails({ schemaVersion: 3, platformInvoices: [EXPEDIA_ONLY, { reservationId: 'R2' }, null] }).platformInvoices, [EXPEDIA_ONLY]);
+  assert.deepEqual(normalizeAnalysisDetails({ schemaVersion: 3 }).platformInvoices, []);
+});
+
+test('the prompt explains whose invoice it is, without the reason', () => {
+  const prompt = buildReplySystemPrompt('Test Hotel');
+  assert.match(prompt, /"Rechnung: kommt von <Plattform>"/);
+  assert.match(prompt, /"Rechnung: im Anhang, eine weitere kommt von <Plattform>"/);
+  assert.match(prompt, /keine Beträge, Preisunterschiede oder Kommissionen erwähnen/);
+});
+
 test('replyDue: once per analysis, and again only for a draft that asks for something now known', () => {
   const due = (over: Partial<ReplyDueInput>) => replyDue({ draftWanted: true, writtenFor: null, basis: 'known', draft: null, ...over });
   assert.equal(due({}), true);
@@ -140,6 +205,12 @@ test('replyDue: once per analysis, and again only for a draft that asks for some
   assert.equal(due({ writtenFor: 'known', draft: asks }), false, 'nothing changed: do not pay twice');
   assert.equal(due({ writtenFor: 'ask', draft: { kind: 'answer_only', sameMails: true } }), false);
   assert.equal(due({ writtenFor: 'ask' }), false, 'the AI wrote no text');
+  const attached = { kind: 'invoice_attached', sameMails: true };
+  assert.equal(due({ writtenFor: 'known', basis: 'known:platform', draft: attached }), true, 'it promises an invoice Expedia sends');
+  assert.equal(due({ writtenFor: 'known:platform', basis: 'known:platform', draft: { ...attached, kind: 'answer_only' } }), false);
+  assert.equal(due({ writtenFor: 'known:platform', basis: 'known', draft: { ...attached, kind: 'answer_only' } }), true, 'the confirmation was taken back');
+  assert.equal(due({ writtenFor: 'ask,known', basis: 'known,known', draft: attached }), false);
+  assert.equal(due({ writtenFor: 'known', basis: 'known:platform', draft: { ...attached, sameMails: false } }), false);
   assert.equal(due({ writtenFor: undefined }), false, 'older analyses came with their reply');
   assert.equal(due({ writtenFor: undefined, force: true }), true);
 });
@@ -192,7 +263,12 @@ type TicketFixture = {
   draft?: { kind: string; messagesHash?: string; text?: string; aiText?: string; status?: string } | null;
 };
 
-function setup(fixtures: TicketFixture[], write: (n: number) => Promise<unknown> = async () => ({ kind: 'invoice_attached', text: 'Guten Tag', model: 'm' })) {
+function setup(
+  fixtures: TicketFixture[],
+  write: (n: number) => Promise<unknown> = async () => ({ kind: 'invoice_attached', text: 'Guten Tag', model: 'm' }),
+  /** What EMMA says about the invoices; null: no answer. */
+  look: () => PlatformInvoice[] | null = () => [],
+) {
   const tickets = fixtures.map((f, i) => ({
     id: f.id ?? `t${i}`,
     reference: f.id ?? `t${i}`,
@@ -222,7 +298,7 @@ function setup(fixtures: TicketFixture[], write: (n: number) => Promise<unknown>
     },
   };
   const ai = { isConfigured: async () => true, writeReply: async () => write(asked++) };
-  const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]) };
+  const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]), platformInvoices: async () => look() };
   const service = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, drafts as never);
   return { service, saved, synced, asked: () => asked };
 }
@@ -253,6 +329,35 @@ test('update: asks the AI only for a reply somebody can use', async () => {
   assert.equal(await asks({ draft: { kind: 'ask_for_details' } }), 1, 'the draft asks for what is known now');
   assert.equal(await asks({ draft: { kind: 'answer_only', status: 'DISCARDED' } }), 0);
   assert.equal(await asks({ details: { schemaVersion: 3, requests: [request(NAME_ONLY)], replyKind: 'answer_only' } }), 0, 'older analysis with its own reply');
+});
+
+test('update: Expedia sends the invoice: seen before the reply is written, which is written once more', async () => {
+  const known = (over: Partial<AnalysisDetails> = {}) => details([request(NAME_ONLY)], [stayOf(0, 'R1')], { replyBasis: 'known', ...over });
+  const draft = { kind: 'invoice_attached' };
+  const seen = setup([{ details: known(), draft }], undefined, () => [EXPEDIA_ONLY]);
+  assert.equal(await seen.service.update('t0'), true);
+  assert.equal(seen.asked(), 1);
+  assert.equal(seen.saved.length, 2);
+  assert.deepEqual(seen.saved[0].data.details.platformInvoices, [EXPEDIA_ONLY], 'kept first, so a failed reply is still due');
+  assert.equal('suggestedReply' in seen.saved[0].data, false);
+  assert.equal(seen.saved[1].data.details.replyBasis, 'known:platform');
+  assert.deepEqual(seen.synced, [['t0', { force: false, renewed: true }]]);
+
+  const nothingNew = setup([{ details: known(), draft }]);
+  assert.equal(await nothingNew.service.update('t0'), false);
+  assert.deepEqual([nothingNew.asked(), nothingNew.saved.length], [0, 0]);
+  const noAnswer = setup([{ details: known(), draft }], undefined, () => null);
+  await noAnswer.service.update('t0');
+  assert.deepEqual([noAnswer.asked(), noAnswer.saved.length], [0, 0], 'the reply stays, the invoice step tells the person');
+  const again = setup([{ details: known({ replyBasis: 'known:platform', platformInvoices: [EXPEDIA_ONLY] }), draft: { kind: 'answer_only' } }], undefined, () => [EXPEDIA_ONLY]);
+  await again.service.update('t0');
+  assert.deepEqual([again.asked(), again.saved.length], [0, 0], 'not paid for twice');
+
+  let looked = 0;
+  const count = () => (looked++, [EXPEDIA_ONLY]);
+  await setup([{ details: known(), draft: { kind: 'invoice_attached', text: 'von Hand' } }], undefined, count).service.update('t0');
+  await setup([{ details: known(), draft, status: 'RESOLVED' }], undefined, count).service.update('t0');
+  assert.equal(looked, 0, 'EMMA is not asked for a reply nobody would use');
 });
 
 test('update: advertising gets no reply and costs nothing', async () => {

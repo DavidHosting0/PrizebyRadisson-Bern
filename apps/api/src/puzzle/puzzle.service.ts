@@ -317,6 +317,8 @@ export class PuzzleService {
             ...ticket.analysis,
             details: {
               ...details,
+              // Only for writing the reply; it names reservations.
+              platformInvoices: undefined,
               // Changes with the search: what is found need not be asked for.
               missingInfo: openQuestions(details),
               // How to find each reservation, best first (the page lists them; EMMA will use them).
@@ -401,6 +403,17 @@ export class PuzzleService {
     await this.replies.update(id).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Bestätigung nicht vorbereitet: ${safeErrorText(e)}`));
     await this.drafts.reservationsDecided(id);
     return this.getTicket(id, view);
+  }
+
+  /** Run the invoice step of the prepared reply again. */
+  async retryInvoice(id: string) {
+    // The hotel system may answer only now: the reply has to fit to who sends the invoice.
+    const rewritten = await this.replies.update(id).catch((e) => {
+      this.log.warn(`[Puzzel] Antwort vor dem Holen der Rechnung nicht geprüft: ${safeErrorText(e)}`);
+      return false;
+    });
+    // A new draft has already run the step; what it found must be seen before a second try.
+    return rewritten ? this.drafts.view(id, null) : this.drafts.retryInvoice(id);
   }
 
   searchQuality() {

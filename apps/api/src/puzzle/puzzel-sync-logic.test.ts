@@ -245,6 +245,22 @@ test('coerceAiOutput clamps unknown values instead of failing', () => {
   assert.equal(coerceAiOutput(null).summary, 'Keine Zusammenfassung erhalten.');
 });
 
+test('coerceAiOutput: all stays of a guest in a period, and more reservations than fit', () => {
+  const of = (requests: unknown[]) => coerceAiOutput({ requests }).details as Record<string, any>;
+  const dates = { guestName: 'Mia Beispiel', arrivalDate: '2026-10-01', departureDate: '2026-11-30', nights: '60' };
+  const all = of([{ action: 'resend_only', reservation: dates, allStays: true }]).requests[0];
+  assert.equal(all.allStays, true);
+  const { arrivalDate, departureDate, nights, periodFrom, periodTo } = all.reservation;
+  assert.deepEqual([arrivalDate, departureDate, nights, periodFrom, periodTo], [null, null, null, '2026-10-01', '2026-11-30'], 'the dates are the period');
+  const one = of([{ action: 'resend_only', reservation: dates }]).requests[0];
+  assert.deepEqual([one.allStays, one.reservation.arrivalDate, one.reservation.periodFrom], [false, '2026-10-01', null]);
+  assert.match(buildSystemPrompt('Test Hotel'), /"allStays": true, wenn .* alle Aufenthalte eines Gastes in einer Zeit/);
+
+  assert.equal(of([{}]).requestsLeftOut, 0);
+  const many = of(Array.from({ length: 20 }, () => ({ action: 'resend_only' })));
+  assert.deepEqual([many.requests.length, many.requestsLeftOut], [12, 8]);
+});
+
 test('coerceAiOutput: topics from the AI, or a fallback from the category', () => {
   const topics = (o: Record<string, unknown>) => (coerceAiOutput(o).details as unknown as { topics: string[] }).topics;
   assert.deepEqual(topics({ category: 'SONSTIGES', topics: ['complaint', 'refund', 'nonsense'] }), ['complaint', 'refund']);

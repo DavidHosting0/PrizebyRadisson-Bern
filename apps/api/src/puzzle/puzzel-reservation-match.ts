@@ -1,4 +1,4 @@
-import type { SearchNumberKind } from './puzzel-guest-request';
+import type { SearchMatch, SearchNumberKind, SearchQuery } from './puzzel-guest-request';
 
 /**
  * Finding the reservation a guest means: by the hotel's reservation number
@@ -39,6 +39,11 @@ export type ReservationCandidate = {
 /** Names and mail addresses of all guests of a reservation, where the hotel system has them. */
 export type ReservationContacts = { names: string[]; mails: string[] };
 
+export type StayQuery = Extract<SearchQuery, { by: 'stay' }>;
+
+/** What the hotel system itself found for a step. complete: false when it shows only some of the stays with this name. */
+export type StepAnswer = { list: ReservationCandidate[]; complete: boolean };
+
 /** The searches the hotel system offers. All of them only read. */
 export interface ReservationSource {
   /** Reservations with exactly this number: the hotel's reservation number, an invoice number, or a platform or company booking number. */
@@ -49,6 +54,12 @@ export interface ReservationSource {
    * are compared here, not in the hotel system.
    */
   findByStay(from: string, to: string): Promise<ReservationCandidate[]>;
+  /**
+   * For a hotel system that cannot list a whole window: ask it for the stays
+   * of one step, by the exact days or the name. Comes on top of findByStay;
+   * the result is compared with "match" either way.
+   */
+  findForStep?(query: StayQuery, match: SearchMatch): Promise<StepAnswer>;
   /** False when this source cannot search by that kind of number (the step is then skipped). Default: it can. */
   canFindByNumber?(kind: NumberKind): boolean;
   /** Reservations with this mail address on one of the guests, whose stay touches from..to. Leave it out where the hotel system cannot search by address. */
@@ -71,7 +82,7 @@ const TITLES = new Set([
 ]);
 
 /** Letters that are no plain letter with an accent, as hotel systems write them ("Søren" is SOREN or SOEREN, "Paweł" PAWEL). */
-const PLAIN_LETTERS: Record<string, string> = { ß: 'ss', ł: 'l', ø: 'oe', æ: 'ae', œ: 'oe', ı: 'i', đ: 'd', ð: 'd', þ: 'th', ħ: 'h' };
+export const PLAIN_LETTERS: Record<string, string> = { ß: 'ss', ł: 'l', ø: 'oe', æ: 'ae', œ: 'oe', ı: 'i', đ: 'd', ð: 'd', þ: 'th', ħ: 'h' };
 
 /**
  * The words of a name in a comparable form: lower case, no accents, no

@@ -1,5 +1,5 @@
 import { reservationNumberVariants } from './puzzel-stored-reservations';
-import type { GuestRequest, SearchStepKind, StoredReservationSearch, StoredSearchResult } from './puzzel-guest-request';
+import { MAX_STAYS, type GuestRequest, type SearchHit, type SearchStepKind, type StoredReservationSearch, type StoredSearchResult } from './puzzel-guest-request';
 import type { ReservationCandidate } from './puzzel-reservation-match';
 import { mayBeMeant } from './puzzel-search-plan';
 
@@ -39,12 +39,15 @@ export function parseChoice(raw: unknown, requests: number): ReservationChoice {
   return { requestIndex, reservationId: reservationIdFrom(c.reservationId) };
 }
 
-/** One or more reservations confirmed with one click, each request once. */
+/**
+ * One or more reservations confirmed with one click. A request can have
+ * several: all stays of a guest in some months, or all rooms of a booking.
+ */
 export function parseChoices(raw: unknown, requests: number): ReservationChoice[] {
-  if (!Array.isArray(raw) || !raw.length || raw.length > requests) throw new DecisionInputError('Es fehlt, welche Reservierung bestätigt wird.');
+  if (!Array.isArray(raw) || !raw.length) throw new DecisionInputError('Es fehlt, welche Reservierung bestätigt wird.');
+  if (raw.length > MAX_STAYS) throw new DecisionInputError(`Es können höchstens ${MAX_STAYS} Reservierungen auf einmal bestätigt werden.`);
   const choices = raw.map((c) => parseChoice(c, requests));
-  if (new Set(choices.map((c) => c.requestIndex)).size !== choices.length) throw new DecisionInputError('Pro Anfrage kann nur eine Reservierung bestätigt werden.');
-  return choices;
+  return choices.filter((c, i) => choices.findIndex((x) => x.requestIndex === c.requestIndex && x.reservationId === c.reservationId) === i);
 }
 
 /** How the search had a reservation when a person decided about it; stored for the hit rate. */
@@ -67,28 +70,40 @@ export type ConfirmedReservation = ReservationChoice & {
 /**
  * Which request each confirmed reservation belongs to: the one that names its
  * number, else the one it was confirmed for, unless a newer analysis has
- * another request it fits better.
+ * another request it fits better. A request can have several.
  */
-export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], confirmed: ConfirmedReservation[]): Map<number, ConfirmedReservation> {
-  const out = new Map<number, ConfirmedReservation>();
-  const open = (i: number) => i >= 0 && i < requests.length && !out.has(i);
+export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], confirmed: ConfirmedReservation[]): Map<number, ConfirmedReservation[]> {
+  const out = new Map<number, ConfirmedReservation[]>();
+  const open = (i: number) => !out.has(i);
+  const put = (i: number, c: ConfirmedReservation) => out.set(i, [...(out.get(i) ?? []), c]);
   const left: ConfirmedReservation[] = [];
   for (const c of confirmed) {
     const i = requests.findIndex((r, n) => open(n) && !!r.reservation.reservationNumber && reservationNumberVariants(r.reservation.reservationNumber).includes(c.reservationId));
-    if (i >= 0) out.set(i, c);
+    if (i >= 0) put(i, c);
     else left.push(c);
   }
   const fits = (c: ConfirmedReservation, i: number) => !c.candidate || mayBeMeant(c.candidate, requests[i].reservation);
   for (const c of left) {
     const own = requests.length === 1 ? 0 : c.requestIndex;
-    const other = requests.findIndex((_, n) => open(n) && fits(c, n));
-    if (open(own) && (fits(c, own) || other < 0)) out.set(own, c);
-    else if (other >= 0) out.set(other, c);
+    const known = own >= 0 && own < requests.length;
+    if (known && fits(c, own)) {
+      put(own, c);
+      continue;
+    }
+    // First a request that has none yet.
+    const free = requests.findIndex((_, n) => open(n) && fits(c, n));
+    const other = free >= 0 ? free : requests.findIndex((_, n) => fits(c, n));
+    if (other >= 0) put(other, c);
+    else if (known) put(own, c);
   }
   return out;
 }
 
-export const isConfirmed = (r: Pick<StoredSearchResult, 'status' | 'confirmed' | 'match'> | null | undefined): boolean => !!r?.confirmed && !!r.match;
+export const isConfirmed = (r: Pick<StoredSearchResult, 'confirmed' | 'match'> | null | undefined): boolean => !!r?.confirmed && !!r.match;
+
+/** The reservations a person confirmed for a request; empty as long as nobody has. */
+export const confirmedStays = (r: Pick<StoredSearchResult, 'confirmed' | 'match' | 'more'> | null | undefined): SearchHit[] =>
+  r?.confirmed && r.match ? [r.match, ...r.more] : [];
 
 // ---------------------------------------------------------------------------
 // Hit rate
@@ -116,8 +131,10 @@ export function searchQuality(rows: DecisionRow[]): SearchQuality {
     byRequest.set(key, [...(byRequest.get(key) ?? []), r]);
   }
   for (const list of byRequest.values()) {
-    const confirmed = list.find((r) => r.decision === 'CONFIRMED');
-    const tookWrong = list.some((r) => r.searchStatus === 'found' && (r.decision === 'REJECTED' ? r.suggested : !r.suggested));
+    const taken = list.filter((r) => r.decision === 'CONFIRMED');
+    // Several for one request: what the search had among them counts.
+    const confirmed = taken.find((r) => r.suggested) ?? taken[0];
+    const tookWrong = list.some((r) => r.searchStatus === 'found' && (r.decision === 'REJECTED' ? r.suggested : !confirmed.suggested));
     if (tookWrong) out.wrong++;
     // Only offers were turned down, or the search had no part in it: nothing is known.
     else if (!confirmed?.searchStatus) continue;

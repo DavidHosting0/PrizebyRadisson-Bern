@@ -4,11 +4,12 @@ import { reservationInvoiceListPath, invoicePdfPath } from '../emma/emma-odata-c
 import { invoicePdfFrom, invoicesFromRows, type EmmaInvoice } from '../emma/emma-invoice-fetch';
 import { readInvoice } from '../invoice-pdf/invoice-pdf';
 import { SAMPLE_HOLDER, SAMPLE_NUMBER, SAMPLE_RECIPIENT, sampleInvoice } from '../../test/invoice-pdf/sample-invoice';
-import { EMMA_ADDRESS, EMMA_NUMBER, sampleEmmaInvoice } from '../../test/invoice-pdf/sample-emma-invoice';
-import { chooseInvoices } from './puzzel-emma-invoices';
+import { EMMA_ADDRESS, EMMA_NUMBER, GUEST_ADDRESS, sampleEmmaInvoice } from '../../test/invoice-pdf/sample-emma-invoice';
+import { EmmaInvoiceBridge, chooseInvoices } from './puzzel-emma-invoices';
 import { emptyReservation, type ChangeField, type GuestRequest, type StoredSearchResult } from './puzzel-guest-request';
-import { NOT_IN_EMMA_NOTE, runInvoiceStep, type InvoicePdf, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { NOT_IN_EMMA_NOTE, runInvoiceStep, type InvoicePdf, type InvoiceStepOutcome, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { addressLines, inEmma, proposeRecipient } from './puzzel-invoice-changes';
+import { platformInList, platformNamed, platformOnInvoice } from './puzzel-platform-invoices';
 
 // All names, numbers and addresses below are made up.
 
@@ -18,8 +19,11 @@ const wishes = (...changes: [ChangeField, string | null][]): GuestRequest => ({
   reservation: emptyReservation(),
   changes: changes.map(([field, value]) => ({ field, value, note: null })),
   sendTo: null,
+  allStays: false,
 });
 const COMPANY = wishes(['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern, Schweiz'], ['vat_number', 'CHE-000.000.000'], ['reference', 'PO-123']);
+/** A booking platform as EMMA prints it; the address is made up. */
+const EXPEDIA = ['EXPEDIA TRAVEL', 'SAMPLE STREET 1', '1011 AB', 'AMSTERDAM - Netherlands'];
 const COMPANY_LINES = ['Beispiel AG', 'Beispielweg 7', '3011 Bern', 'Schweiz', 'VAT No.: CHE-000.000.000', 'Ref.: PO-123'];
 
 test('who the invoice is for goes into the PDF, money and dates belong to EMMA', () => {
@@ -78,7 +82,11 @@ test('unclear wishes are for a person', () => {
 
 // --- The whole step, with a hotel system that has real PDFs ---------------------
 
-const bridge = (invoices: InvoicePdf[]): PuzzelInvoiceBridge => ({ name: 'Fake', isConnected: async () => true, invoicesOf: async () => invoices });
+const bridge = (invoices: InvoicePdf[], platform: string | null = null): PuzzelInvoiceBridge => ({
+  name: 'Fake',
+  isConnected: async () => true,
+  invoicesOf: async () => ({ invoices, platform }),
+});
 const invoice = async (number = SAMPLE_NUMBER, over: Partial<InvoicePdf> = {}): Promise<InvoicePdf> => ({ fileName: `Rechnung ${number}.pdf`, pdf: await sampleInvoice({ number }), holder: SAMPLE_HOLDER, invoiceNumber: number, ...over });
 const confirmed = (requestIndex: number, reservationId = '0100000001'): StoredSearchResult => ({
   requestIndex,
@@ -86,6 +94,7 @@ const confirmed = (requestIndex: number, reservationId = '0100000001'): StoredSe
   via: null,
   match: { reservationId, label: 'Muster', stay: null },
   confirmed: true,
+  more: [],
   candidates: [],
   sender: null,
   note: null,
@@ -100,6 +109,145 @@ test('both invoices of a stay come with the new recipient', async () => {
   assert.equal(out.files.length, 2);
   for (const f of out.files) assert.deepEqual(await recipientOf(f.data, 'Beispiel AG'), COMPANY_LINES);
   assert.equal(out.note, `AIS0TEST01, AIS0TEST02: Empfänger «Beispiel AG» statt «SAMPLE TRAVEL BV». ${NOT_IN_EMMA_NOTE}`);
+});
+
+const BOOKING = ['BOOKING.COM BV', 'SAMPLE STREET 2', '1011 AB', 'AMSTERDAM - Netherlands'];
+const LEFT_OUT = 'Nicht angehängt: die Rechnung für das, was im Voraus über Expedia bezahlt wurde. Die bekommt der Gast direkt von Expedia.';
+/** EMMA with these invoices of the stay; pdfs: the numbers whose PDF was asked for. */
+function emmaBridge(invoices: { number: string; holder: string; address: string[]; status?: string; paid?: boolean }[]) {
+  const pdfs: string[] = [];
+  const emma = {
+    isReady: async () => true,
+    fetchReservationInvoices: async (reservationId: string): Promise<EmmaInvoice[]> =>
+      invoices.map((i) => ({ invoiceNumber: i.number, reservationId, folioId: '01', date: null, holder: i.holder, total: null, currency: null, status: i.status ?? 'Billed' })),
+    fetchInvoicePdfs: async (numbers: string[]) => {
+      pdfs.push(...numbers);
+      const of = (n: string) => invoices.find((i) => i.number === n)!;
+      return Promise.all(numbers.map((n) => sampleEmmaInvoice({ address: of(n).address, paid: of(n).paid, pages: of(n).paid ? 2 : 1 })));
+    },
+  };
+  return { bridge: new EmmaInvoiceBridge(emma as never), pdfs };
+}
+const GUEST = ['ERIKA MUSTER', 'MUSTERWEG 1', '3011', 'BERN - Switzerland'];
+// The sample PDF always shows EMMA_NUMBER, so that is the one that can be changed.
+const PREPAID = { number: 'AIS0TEST02', holder: 'EXPEDIA TRAVEL', address: EXPEDIA };
+const ON_ARRIVAL = { number: EMMA_NUMBER, holder: 'ERIKA MUSTER', address: GUEST };
+const linesOf = async (out: InvoiceStepOutcome) => (out.step === 'DONE' ? Promise.all(out.files.map(async (f) => (await readInvoice(f.data)).recipient?.lines)) : out);
+
+test('paid in advance through Expedia: only the invoice for what was paid on arrival is sent', async () => {
+  const wanted = ['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 7', '3011', 'Bern - Switzerland', 'Ref.: PO-123'];
+  // The state of the invoice made out to Expedia does not matter.
+  for (const status of ['Billed', 'Draft']) {
+    const { bridge: emma, pdfs } = emmaBridge([{ ...PREPAID, status }, ON_ARRIVAL]);
+    const out = await runInvoiceStep(emma, [COMPANY], [confirmed(0)]);
+    assert.deepEqual(await linesOf(out), [wanted]);
+    assert.deepEqual(pdfs, status === 'Billed' ? ['AIS0TEST02', EMMA_NUMBER] : [EMMA_NUMBER]);
+    assert.equal(out.step === 'DONE' && out.note, `Empfänger «Beispiel AG» statt «ERIKA MUSTER». ${NOT_IN_EMMA_NOTE} ${LEFT_OUT}`);
+  }
+
+  const only = emmaBridge([PREPAID]);
+  const nothing = await runInvoiceStep(only.bridge, [COMPANY], [confirmed(0)]);
+  assert.deepEqual(nothing, { step: 'TODO', note: `${LEFT_OUT} Bitte prüfen, ob der Text dazu passt.` });
+  // "Fetch it as it is" does not get around the rule.
+  assert.deepEqual(await runInvoiceStep(only.bridge, [COMPANY], [confirmed(0)], { changesDone: true }), nothing);
+});
+
+test('only the address top left on the invoice counts, not how the stay was booked', async () => {
+  const COPY: GuestRequest = { ...wishes(), action: 'resend_only' };
+  // Booked through Expedia, as the reservation and the mail say, but made out to the guest: sent.
+  const stay = { guestName: null, arrivalDate: null, departureDate: null, roomNumber: null, companies: ['EXPEDIA TRAVEL'], references: ['EXPEDIA 1'] };
+  const booked = { ...confirmed(0), match: { ...confirmed(0).match!, stay } };
+  const inMail = { ...COPY, reservation: { ...COPY.reservation, bookingPlatform: 'Expedia' } };
+  const sent = await runInvoiceStep(emmaBridge([ON_ARRIVAL]).bridge, [inMail], [booked]);
+  assert.deepEqual([await linesOf(sent), sent.step === 'DONE' && sent.note], [[GUEST], null]);
+
+  // EMMA's list and the invoice name somebody else: the invoice decides.
+  assert.deepEqual(await linesOf(await runInvoiceStep(emmaBridge([{ ...ON_ARRIVAL, holder: 'EXPEDIA TRAVEL' }]).bridge, [COPY], [booked])), [GUEST]);
+  assert.equal((await runInvoiceStep(emmaBridge([{ ...PREPAID, number: EMMA_NUMBER, holder: 'ERIKA MUSTER' }]).bridge, [COPY], [booked])).step, 'TODO');
+  // With company numbers above the name, and when nothing can be read.
+  const view = (lines: string[], over = {}, text = lines) => ({
+    recipient: { lineIds: [], lines, name: '', sure: true, emma: true, ...over },
+    lines: text.map((t, i) => ({ id: String(i), text: t, locked: null })),
+  });
+  assert.equal(platformOnInvoice(view(['NL000000000B00', '00000000', ...EXPEDIA]), null), 'Expedia');
+  // The address is not found: the holder counts when the invoice names it too, or has no text.
+  const unsure = { sure: false, emma: false };
+  assert.equal(platformOnInvoice(view(GUEST, unsure, [...GUEST, 'EXPEDIA TRAVEL']), 'EXPEDIA TRAVEL'), 'Expedia');
+  assert.equal(platformOnInvoice(view(GUEST, unsure), 'EXPEDIA TRAVEL'), null);
+  assert.equal(platformOnInvoice({ ...view(GUEST), recipient: null }, 'EXPEDIA TRAVEL'), null);
+  assert.equal(platformOnInvoice(view([], unsure), 'EXPEDIA TRAVEL'), 'Expedia');
+  assert.equal(platformOnInvoice(null, 'EXPEDIA TRAVEL'), 'Expedia');
+  assert.equal(platformOnInvoice(null, null), null);
+});
+
+test('as in the real EMMA: its list names Expedia for both, the one paid at the hotel shows the guest', async () => {
+  const paid = { number: EMMA_NUMBER, holder: 'EXPEDIA TRAVEL', address: GUEST_ADDRESS, status: 'Paid', paid: true };
+  const wanted = ['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 7', '3011', 'Bern - Switzerland', 'Ref.: PO-123'];
+  const out = await runInvoiceStep(emmaBridge([paid, PREPAID]).bridge, [COMPANY], [confirmed(0)]);
+  assert.deepEqual(await linesOf(out), [wanted]);
+  // The guest is still in the second address, on the right: staff are told.
+  assert.equal(out.step === 'DONE' && out.note, `Empfänger «Beispiel AG» statt «ERIKA MUSTER». Der alte Name steht noch an anderer Stelle: «ERIKA MUSTER». ${NOT_IN_EMMA_NOTE} ${LEFT_OUT}`);
+
+  // Only another address for the same guest: the name stays, and so does the number above it.
+  const moved = await runInvoiceStep(emmaBridge([paid]).bridge, [wishes(['address', 'Beispielweg 7, 3011 Bern, Schweiz'])], [confirmed(0)]);
+  assert.deepEqual(await linesOf(moved), [['X1A23B45', 'ERIKA MUSTER', 'Beispielweg 7', '3011', 'Bern - Switzerland']]);
+
+  // Two stays in one request: the rule counts for each of them.
+  const two = { ...confirmed(0), more: [{ reservationId: '0100000002', label: 'Muster', stay: null }] };
+  const both = await runInvoiceStep(emmaBridge([paid, PREPAID]).bridge, [COMPANY], [two]);
+  assert.deepEqual(await linesOf(both), [wanted, wanted]);
+  assert.match(both.step === 'DONE' ? (both.note ?? '') : '', /Reservierung 0100000001, Reservierung 0100000002: Nicht angehängt: die Rechnung für das, was im Voraus über Expedia/);
+});
+
+test('the other booking platforms are like Expedia', async () => {
+  const address = ['AGODA COMPANY PTE. LTD', 'SAMPLE STREET 3', '000000', 'SINGAPORE - Singapore'];
+  const out = await runInvoiceStep(emmaBridge([{ number: 'AIS0TEST02', holder: address[0], address }, ON_ARRIVAL]).bridge, [COMPANY], [confirmed(0)]);
+  assert.equal(out.step === 'DONE' && out.files.length, 1);
+  assert.match(out.step === 'DONE' ? (out.note ?? '') : '', /im Voraus über Agoda bezahlt wurde\. Die bekommt der Gast direkt von Agoda\.$/);
+});
+
+test('Booking.com: the invoice is always sent, and changed when the guest wants that', async () => {
+  const booking = { number: EMMA_NUMBER, holder: 'BOOKING.COM BV', address: BOOKING };
+  const plain = await runInvoiceStep(emmaBridge([booking, { ...ON_ARRIVAL, number: 'AIS0TEST03' }]).bridge, [{ ...wishes(), action: 'resend_only' }], [confirmed(0)]);
+  assert.deepEqual([await linesOf(plain), plain.step === 'DONE' && plain.note], [[BOOKING, GUEST], null]);
+  const changed = await linesOf(await runInvoiceStep(emmaBridge([booking]).bridge, [COMPANY], [confirmed(0)]));
+  assert.deepEqual(changed, [['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 7', '3011', 'Bern - Switzerland', 'Ref.: PO-123']]);
+});
+
+test('the platforms by name', () => {
+  const inList = (status: string | null, holder = 'EXPEDIA GROUP INC') => platformInList({ holder, status });
+  assert.deepEqual([inList('Billed'), inList(null), inList('Paid'), inList('Billed', 'ERIKA MUSTER')], ['Expedia', 'Expedia', null, null]);
+  const of = (...names: (string | null)[]) => names.map(platformNamed);
+  assert.deepEqual(of('EXPEDIA TRAVEL', 'Expedia, Inc.', 'expedia.de', 'VACATIONSPOT SL'), Array(4).fill('Expedia'));
+  assert.deepEqual(of('AGODA', 'HOTELS.COM LP', 'Airbnb Ireland UC', 'TRIP.COM TRAVEL', 'HRS GmbH', 'HRS - Hotel Reservation Service'), ['Agoda', 'Hotels.com', 'Airbnb', 'Trip.com', 'HRS', 'HRS']);
+  // Always from the hotel: Booking.com, Radisson, guests, and companies that only sound similar.
+  const ours = ['BOOKING.COM BV', 'Booking', 'RADISSON HOTELS', 'WEB GUEST', 'DIRECT', 'ERIKA MUSTER', 'HRS Beispielbau AG', 'Hotels Muster AG', 'Trip Muster', '', null];
+  assert.deepEqual(of(...ours), ours.map(() => null));
+});
+
+test('several requests: about one stay, or about two', async () => {
+  const prepaid = { ...(await invoice(EMMA_NUMBER)), holder: 'SAMPLE TRAVEL BV', pdf: await sampleEmmaInvoice() };
+  const onArrival = { ...(await invoice(EMMA_NUMBER)), holder: 'ERIKA MUSTER', pdf: await sampleEmmaInvoice({ address: GUEST }) };
+  const wanted = ['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 7', '3011', 'Bern - Switzerland', 'Ref.: PO-123'];
+  // The mail names both invoices: two requests about one stay, with the wish in both or only in one.
+  const plain: GuestRequest = { ...wishes(), action: 'resend_only' };
+  for (const requests of [[COMPANY, COMPANY], [COMPANY, plain], [plain, COMPANY]]) {
+    assert.deepEqual(await linesOf(await runInvoiceStep(bridge([prepaid, onArrival]), requests, [confirmed(0), confirmed(1)])), [wanted, wanted]);
+  }
+
+  // Two stays, Expedia sends the invoice of the second one.
+  const two: PuzzelInvoiceBridge = { ...bridge([]), invoicesOf: async ({ reservationId }) => (reservationId === 'R1' ? { invoices: [onArrival], platform: null } : { invoices: [], platform: 'Expedia' }) };
+  const out = await runInvoiceStep(two, [plain, { ...plain }], [confirmed(0, 'R1'), confirmed(1, 'R2')]);
+  assert.deepEqual([out.step === 'DONE' && out.files.length, out.step === 'DONE' && out.note], [1, `Anfrage 2: ${LEFT_OUT}`]);
+});
+
+test("an address or VAT number without a name does not go under a booking platform's name", () => {
+  const of = (current: string[], ...changes: [ChangeField, string | null][]) => proposeRecipient(current, wishes(...changes), true).doubts;
+  assert.deepEqual(of(BOOKING, ['vat_number', 'CHE-000.000.000']), ['Der Name des neuen Empfängers fehlt']);
+  assert.deepEqual(of(BOOKING, ['address', 'Beispielweg 7, 3011 Bern, Schweiz']), ['Der Name des neuen Empfängers fehlt']);
+  assert.deepEqual(of(BOOKING, ['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern, Schweiz']), []);
+  assert.deepEqual(of(BOOKING, ['reference', 'PO-123']), []);
+  assert.deepEqual(of(['ERIKA MUSTER', 'MUSTERWEG 1', '3011', 'BERN - Switzerland'], ['vat_number', 'CHE-000.000.000']), []);
 });
 
 test('a plain copy is not touched', async () => {
@@ -121,8 +269,9 @@ test('when it is not clear, a person gets the editor, or the invoice as it is', 
   assert.match(unknownHolder.step === 'TODO' ? unknownHolder.note : '', /nicht eindeutig zu erkennen/);
   const broken = await runInvoiceStep(bridge([await invoice(SAMPLE_NUMBER, { pdf: Buffer.from('%PDF-1.4 x') })]), [COMPANY], [confirmed(0)]);
   assert.match(broken.step === 'TODO' ? broken.note : '', /kann nicht gelesen werden\.$/);
-  const twoWishes = await runInvoiceStep(bridge([one]), [COMPANY, noAddress], [confirmed(0), confirmed(1)]);
-  assert.match(twoWishes.step === 'TODO' ? twoWishes.note : '', /mehrere Rechnungen mit Änderungen/);
+  const other = wishes(['company_name', 'Vorlage GmbH'], ['address', 'Musterweg 1, 3011 Bern']);
+  const twoWishes = await runInvoiceStep(bridge([one]), [COMPANY, other], [confirmed(0), confirmed(1)]);
+  assert.match(twoWishes.step === 'TODO' ? twoWishes.note : '', /Firma ist mehrmals verschieden genannt/);
 });
 
 // --- EMMA ---------------------------------------------------------------------
@@ -159,12 +308,10 @@ test('only a PDF is taken as the invoice', () => {
   assert.throws(() => invoicePdfFrom(res('<html>', 200, 'text/html; charset=utf-8')), /etwas anderes geliefert \(text\/html\)/);
 });
 
-test('which invoices the guest gets', () => {
+test('all finished invoices of the stay are looked at', () => {
   const inv = (invoiceNumber: string, status: string | null = 'Billed'): EmmaInvoice => ({ invoiceNumber, reservationId: 'R', folioId: '01', date: null, holder: null, total: null, currency: null, status });
-  const numbers = (list: EmmaInvoice[], wanted: string | null = null) => chooseInvoices(list, wanted).map((i) => i.invoiceNumber);
+  const numbers = (list: EmmaInvoice[]) => chooseInvoices(list).finished.map((i) => i.invoiceNumber);
   assert.deepEqual(numbers([inv('A1'), inv('A2', 'Paid')]), ['A1', 'A2']);
-  assert.deepEqual(numbers([inv('A1'), inv('A2')], 'a 2'), ['A2']);
-  assert.deepEqual(numbers([inv('A1'), inv('A2')], 'other'), ['A1', 'A2']);
   assert.deepEqual(numbers([inv('A1', 'Cancelled'), inv('A2')]), ['A2']);
   assert.deepEqual(numbers([]), []);
   for (const status of ['Draft', null]) assert.throws(() => numbers([inv('A1', status)]), /Rechnungs-Editor auswählen/);

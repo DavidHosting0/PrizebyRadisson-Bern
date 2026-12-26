@@ -11,8 +11,9 @@ import { invoiceFileName } from './puzzel-emma-invoices';
 import { normalizeAnalysisDetails } from './puzzel-guest-request';
 import { inEmma, inPdf, proposeRecipient } from './puzzel-invoice-changes';
 import type { FoundReservation } from './puzzel-invoice-bridge';
-import { isConfirmed } from './puzzel-reservation-decision';
-import { safeErrorText } from './puzzel-sync-logic';
+import { platformInList, platformOnInvoice } from './puzzel-platform-invoices';
+import { confirmedStays } from './puzzel-reservation-decision';
+import { readEach, safeErrorText } from './puzzel-sync-logic';
 
 /**
  * The invoice editor of a ticket: which invoices there are, what is on one,
@@ -24,13 +25,17 @@ import { safeErrorText } from './puzzel-sync-logic';
 type Upload = { originalname?: string; size?: number; buffer?: Buffer } | undefined;
 type Actor = Parameters<PuzzelActionsService['uploadAttachment']>[1];
 
-export type EditorInvoice = EmmaInvoice & { fileName: string };
+/** platform: by the holder's name; what counts is the address on the PDF (read). */
+export type EditorInvoice = EmmaInvoice & { fileName: string; platform: string | null };
 export type EditorReservation = { reservationId: string; label: string; invoices: EditorInvoice[]; error: string | null };
 
 export type EditorProposal = {
   requestIndex: number;
   label: string;
+  /** The first of reservationIds. */
   reservationId: string | null;
+  /** The confirmed reservations of this request: the wishes count for the invoices of all of them. */
+  reservationIds: string[];
   lines: string[];
   changed: boolean;
   doubts: string[];
@@ -59,22 +64,23 @@ export class PuzzelInvoiceEditorService {
   /** The reservations a person has confirmed for this ticket. */
   private async confirmed(ticketId: string): Promise<FoundReservation[]> {
     const results = (await this.details(ticketId)).reservationSearch?.results ?? [];
-    const hits = results.filter(isConfirmed).map((r) => ({ requestIndex: r.requestIndex, reservationId: r.match!.reservationId, label: r.match!.label }));
+    const hits = results.flatMap((r) => confirmedStays(r).map(({ reservationId, label }) => ({ requestIndex: r.requestIndex, reservationId, label })));
     return [...new Map(hits.map((h) => [h.reservationId, h])).values()];
   }
 
   /** What can be opened: the invoices in EMMA and the PDFs already on the prepared reply. */
   async sources(ticketId: string, mayReadReservations: boolean) {
     const [connected, confirmed, draftId] = await Promise.all([this.emma.isReady().catch(() => false), this.confirmed(ticketId), this.drafts.openDraftId(ticketId)]);
-    const reservations: EditorReservation[] = [];
-    for (const r of connected && mayReadReservations ? confirmed : []) {
+    // One that fails says so in its own row; the others are still read.
+    const read = await readEach(connected && mayReadReservations ? confirmed : [], async ({ reservationId, label }): Promise<EditorReservation> => {
       try {
-        const invoices = await this.emma.fetchReservationInvoices(r.reservationId);
-        reservations.push({ reservationId: r.reservationId, label: r.label, invoices: invoices.map((i) => ({ ...i, fileName: invoiceFileName(i.invoiceNumber) })), error: null });
+        const invoices = await this.emma.fetchReservationInvoices(reservationId);
+        return { reservationId, label, invoices: invoices.map((i) => ({ ...i, fileName: invoiceFileName(i.invoiceNumber), platform: platformInList(i) })), error: null };
       } catch (e) {
-        reservations.push({ reservationId: r.reservationId, label: r.label, invoices: [], error: safeErrorText(e, 200) });
+        return { reservationId, label, invoices: [], error: safeErrorText(e, 200) };
       }
-    }
+    });
+    const reservations = read.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
     const attached = draftId
       ? await this.prisma.puzzelAttachment.findMany({
           where: { draftId, mimeType: PDF, data: { not: null } },
@@ -105,27 +111,32 @@ export class PuzzelInvoiceEditorService {
     return { fileName: row.fileName, mimeType: row.mimeType, data: Buffer.from(row.data) };
   }
 
-  /** What is on the invoice, and the recipient each request of the mail asks for. */
-  async read(ticketId: string, file: Upload, known: Known): Promise<InvoiceView & { proposals: EditorProposal[] }> {
+  /**
+   * What is on the invoice, and the recipient each request of the mail asks
+   * for. platform: the invoice is made out to it, so it sends the guest one
+   * itself and the hotel does not (e.g. "Expedia").
+   */
+  async read(ticketId: string, file: Upload, known: Known): Promise<InvoiceView & { proposals: EditorProposal[]; platform: string | null }> {
     const view = await checked(() => readInvoice(pdfOf(file), known));
     const { requests, reservationSearch } = await this.details(ticketId);
     const proposals = requests.flatMap((r, requestIndex): EditorProposal[] => {
       const emma = inEmma(r);
       if (!inPdf(r).length && !emma.length) return [];
-      const match = reservationSearch?.results.find((x) => x.requestIndex === requestIndex);
+      const reservationIds = confirmedStays(reservationSearch?.results.find((x) => x.requestIndex === requestIndex)).map((s) => s.reservationId);
       const { hints, ...proposal } = proposeRecipient(view.recipient?.lines ?? [], r, view.recipient?.emma);
       return [
         {
           requestIndex,
           label: r.label,
-          reservationId: match && isConfirmed(match) ? match.match!.reservationId : null,
+          reservationId: reservationIds[0] ?? null,
+          reservationIds,
           ...proposal,
           notes: [...r.changes.flatMap((c) => (c.note ? [c.note] : [])), ...hints],
           inEmma: emma,
         },
       ];
     });
-    return { ...view, proposals };
+    return { ...view, proposals, platform: platformOnInvoice(view, known.holder) };
   }
 
   change(file: Upload, change: { lineIds: unknown; lines: unknown }, known: Known): Promise<Buffer> {

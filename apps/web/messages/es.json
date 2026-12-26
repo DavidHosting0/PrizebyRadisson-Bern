@@ -1914,14 +1914,13 @@
     "emptySearch": "No se encontraron tickets.",
     "empty": "No hay tickets en esta vista.",
     "col": {
-      "number": "N.º",
+      "from": "De",
       "subject": "Asunto",
       "category": "Categoría",
-      "status": "Estado",
       "activity": "Actividad"
     },
     "unread": "No leído en Puzzel",
-    "overdue": "Respuesta vencida",
+    "dueAt": "hasta {time}",
     "status": {
       "OPEN": "Abierto",
       "PENDING": "Pendiente",
@@ -1933,8 +1932,20 @@
     },
     "limitNote": "Se muestran los {count} tickets más recientes. Usa la búsqueda para encontrar los anteriores.",
     "limitNoteSearch": "Se muestran los {count} resultados más recientes. Añada otra palabra para acotar la búsqueda.",
+    "work": {
+      "title": "Situación",
+      "answer": "Listo",
+      "decide": "Por aclarar",
+      "sent": "Respondido",
+      "open": "Sin borrador"
+    },
+    "sort": {
+      "title": "Orden",
+      "newest": "Más recientes primero",
+      "oldest": "Más antiguos primero",
+      "deadline": "Plazo más próximo primero"
+    },
     "filter": {
-      "button": "Filtros",
       "reset": "Quitar filtros",
       "empty": "Ningún ticket coincide con estos filtros.",
       "topic": "Tema",
@@ -2015,7 +2026,7 @@
       "searchedAt": "Buscado {time}",
       "source": {
         "emma_stored": "en las reservas de EMMA guardadas",
-        "emma_live": "por número en EMMA, por fecha en las reservas guardadas",
+        "emma_live": "en EMMA y en las reservas guardadas",
         "other": "en EMMA"
       },
       "unavailable": "Las reservas solo se buscan para tickets del propio hotel.",
@@ -2039,6 +2050,7 @@
         "guestMailWindow": "nombre en los 3 meses antes del correo",
         "guestAfterMail": "nombre después del correo",
         "addressPeriod": "dirección de correo en el período",
+        "addressName": "nombre tomado de la dirección de correo",
         "otherGuestMailWindow": "otros huéspedes en torno al correo",
         "companyMailWindow": "empresa en torno al correo",
         "guestEarlier": "nombre de 3 a 12 meses antes del correo",
@@ -2077,6 +2089,7 @@
         "guestMailWindow": "{name} en los 3 meses antes del correo ({from} – {to})",
         "guestAfterMail": "{name} después del correo ({from} – {to})",
         "addressPeriod": "Dirección de correo {address} en el período {from} – {to}",
+        "addressName": "{name} (de la dirección de correo), {from} – {to}",
         "otherGuestMailWindow": "Otro huésped {name} en torno al correo ({from} – {to})",
         "companyMailWindow": "Empresa {company} en torno al correo ({from} – {to})",
         "guestEarlier": "{name} de 3 a 12 meses antes del correo ({from} – {to})",
@@ -2095,8 +2108,6 @@
     },
     "decide": {
       "confirm": "Es la correcta",
-      "confirmFetch": "Correcta, obtener la factura",
-      "confirmAll": "Confirmar las {count}",
       "confirming": "Preparando …",
       "wrong": "Reserva incorrecta",
       "choose": "Elegir",
@@ -2112,10 +2123,51 @@
       "fromMail": "Del correo",
       "fetchInvoice": "Obtener la factura"
     },
+    "review": {
+      "title": "Revisar la respuesta",
+      "back": "Volver al ticket",
+      "send": "Enviar",
+      "sending": "Enviando …",
+      "next": "Ticket siguiente",
+      "toList": "A la lista",
+      "reply": "Respuesta",
+      "email": "Correo al huésped",
+      "manual": "Escrita a mano",
+      "preview": "Vista previa",
+      "guestEmail": "Correo del huésped",
+      "openTab": "Abrir en una pestaña nueva",
+      "previewWaiting": "La factura aparece aquí en cuanto esté lista.",
+      "writeAnother": "Escribir otra respuesta",
+      "reading": "La IA está leyendo el ticket …",
+      "searching": "Buscando en EMMA …",
+      "waiting": "A continuación",
+      "fetching": "Se está obteniendo y adaptando …",
+      "writing": "Se está escribiendo …",
+      "ready": "Lista para revisar",
+      "notNeeded": "No es necesaria",
+      "confirmIt": "Confirmar, por favor",
+      "pdfs": "{count, plural, one {# PDF adjunto} other {# PDF adjuntos}}",
+      "ticksTitle": "Confirmar antes de enviar",
+      "tick": {
+        "no_invoice": "No hay ninguna factura adjunta. La respuesta debe salir así de todos modos.",
+        "outdated": "Ha llegado un correo nuevo después de este borrador. La respuesta sigue siendo correcta."
+      },
+      "stop": {
+        "preparing": "Todavía se está preparando",
+        "busy": "En Puzzel todavía hay otra acción en curso para este ticket.",
+        "no_text": "Todavía sin texto",
+        "ticks": "Confirma primero los puntos pendientes"
+      },
+      "outcome": {
+        "sending": "Enviando la respuesta",
+        "sent": "Respuesta enviada",
+        "unclear": "Envío dudoso"
+      }
+    },
     "editor": {
       "title": "Editar factura",
       "open": "Editor de facturas",
-      "back": "Volver al ticket",
+      "back": "Volver a la respuesta",
       "invoices": "Facturas",
       "loadingList": "Buscando las facturas en EMMA …",
       "notConnected": "EMMA no está conectado. Puedes abrir un PDF de tu ordenador.",
@@ -2123,6 +2175,9 @@
       "noInvoices": "No hay ninguna factura en EMMA para esta reserva.",
       "attachedFiles": "Adjunto a la respuesta",
       "attachedBadge": "Adjunta",
+      "platformBadge": "La envía {platform}",
+      "platformTitle": "No enviar",
+      "platformNote": "El huésped recibe esta factura automáticamente de {platform}. En la nuestra figura un importe distinto del que ha pagado el huésped.",
       "openFile": "Abrir un PDF del ordenador",
       "opening": "Abriendo la factura …",
       "wishes": "Lo que quiere el huésped",
@@ -2181,8 +2236,6 @@
       }
     },
     "draft": {
-      "title": "Respuesta preparada",
-      "preparing": "La IA está evaluando el ticket y preparando una respuesta …",
       "state": {
         "ready": "Lista para revisar",
         "needs_invoice": "Falta la factura",
@@ -2203,22 +2256,11 @@
         "decline": "Rechazo"
       },
       "step": {
-        "request": "Solicitud",
         "reservation": "Reserva",
-        "invoice": "Factura",
-        "review": "Revisar"
+        "invoice": "Factura"
       },
-      "noInvoiceTopic": "No trata de una factura",
-      "requestAsks": "Faltan datos; la respuesta los pide: {items}",
-      "requestMissing": "Falta: {items}",
-      "asksNeedlessly": "Ya no falta nada, pero el texto sigue pidiendo datos. Ajústelo o vuelva a redactarlo.",
       "checkSender": "comprobar el remitente",
-      "reservationNone": "No se menciona factura ni reserva",
-      "invoiceNotNeeded": "No hace falta factura",
-      "invoiceAttached": "Adjunto: {names}",
-      "invoiceRunning": "Creando …",
       "retryInvoice": "Reintentar",
-      "reviewHint": "Revisa el texto y los adjuntos y envía. La respuesta se firma con «{name}».",
       "cannotSend": "El envío está desactivado o no puedes gestionar tickets.",
       "outdatedHint": "Llegó un correo nuevo después de este borrador. Puede que ya no encaje.",
       "regenerate": "Volver a redactar",
@@ -2229,18 +2271,15 @@
       "resetText": "Restaurar texto de la IA",
       "saving": "Guardando …",
       "editedBy": "Editado por {name}, {time}",
-      "aiWritten": "Redactado por la IA. Los cambios se guardan al salir del campo.",
-      "sendChecked": "Revisado – enviar",
-      "noInvoiceConfirm": "No hay ninguna factura en PDF adjunta, aunque la respuesta la menciona. ¿Continuar con el envío de todos modos?",
       "sentBy": "Enviada por {name}, {time}",
       "sendingInfo": "Enviando en Puzzel …",
       "unclearInfo": "No está claro si se envió la respuesta. Compruébalo en Puzzel.",
       "discardedBy": "Descartada por {name}, {time}",
-      "supersededInfo": "Ya no es necesaria: respondida en Puzzel o ticket cerrado.",
-      "showText": "Mostrar texto",
-      "hideText": "Ocultar texto"
+      "supersededInfo": "Ya no es necesaria: respondida en Puzzel o ticket cerrado."
     },
     "detail": {
+      "answer": "Responder",
+      "aiAnalysis": "Análisis de la IA",
       "title": "Ticket",
       "back": "Tickets",
       "notFound": "Ticket no encontrado.",
@@ -2262,7 +2301,6 @@
       "opened": "Abierto el",
       "lastActivity": "Última actividad",
       "urgency": "Urgencia",
-      "task": "Tarea",
       "notAssessed": "Aún no evaluado.",
       "aiNotConfigured": "La evaluación automática no está configurada.",
       "assessedAt": "Evaluado automáticamente, {time}",
@@ -2287,12 +2325,8 @@
       "emptyEmail": "Este correo no contiene texto.",
       "showQuoted": "Mostrar mensajes anteriores",
       "hideQuoted": "Ocultar mensajes anteriores",
-      "replyDraft": "Respuesta sugerida",
-      "replyNote": "nunca se envía automáticamente",
-      "resetDraft": "Restablecer",
       "copied": "Copiado",
       "copy": "Copiar",
-      "sectionReservation": "Encontrar la reserva",
       "request": "Solicitud {n}",
       "bookingReference": "N.º de reserva",
       "missingInfo": "Aún falta",
@@ -2323,9 +2357,6 @@
       "statusLabel": "Estado en Puzzel",
       "statusApply": "Cambiar",
       "takenOverBy": "asumido por {name}",
-      "replyTitle": "Respuesta",
-      "replyNoteSend": "solo se envía tras confirmar",
-      "sendInPuzzel": "Enviar en Puzzel …",
       "type": {
         "ASSIGN": "Asumir",
         "STATUS": "Estado: {status}",
@@ -2339,21 +2370,15 @@
         "UNKNOWN": "Sin aclarar"
       },
       "dialog": {
-        "title": "Enviar respuesta en Puzzel",
         "to": "Para",
         "cc": "CC",
-        "recipientsNote": "Puzzel responde a esta dirección. Si Puzzel muestra otra, no se envía nada. Otros destinatarios solo directamente en Puzzel.",
         "recipientsFromPuzzel": "Destinatarios tomados de Puzzel (último intento).",
         "statusAfter": "Estado después",
-        "text": "Texto",
         "puzzelAdds": "Puzzel completa el correo como al responder en Puzzel (p. ej. firma).",
         "noRecipient": "No se conoce la dirección del huésped. Responder directamente en Puzzel.",
         "stale": "Hay correos más recientes en Puzzel. Primero volver a cargar los correos y revisar la respuesta.",
         "senderDoubt": "Puede que esta persona no pertenezca a la reserva encontrada. Una factura contiene datos personales del huésped.",
-        "senderChecked": "Comprobado: {address} puede recibir los archivos adjuntos.",
-        "cancel": "Cancelar",
-        "send": "Enviar",
-        "sending": "Enviando …"
+        "senderChecked": "Comprobado: {address} puede recibir los archivos adjuntos."
       },
       "attachments": {
         "label": "Adjuntos",

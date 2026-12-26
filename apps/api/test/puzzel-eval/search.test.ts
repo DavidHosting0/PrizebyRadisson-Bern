@@ -4,7 +4,8 @@ import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
 import { emptyReservation } from '../../src/puzzle/puzzel-guest-request';
 import { replyInstructions } from '../../src/puzzle/puzzel-reply';
 import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary, signature } from './evaluate';
-import { emmaSource } from './emma';
+import { emmaSource, liveSource } from './emma';
+import { STAYS } from './hotel';
 import { TEST_MAILS, type TestMail } from './mails';
 
 /**
@@ -22,7 +23,26 @@ test('test mails: made up, unique, enough', () => {
   }
 });
 
-test('with EMMA itself the same plan reaches the goal of every test mail', async () => {
+test('with EMMA as it answers, only an address with another name is left, and never a wrong reservation is taken', async () => {
+  const reports = await evaluateSearch(TEST_MAILS, () => liveSource());
+  const summary = searchSummary(reports);
+  assert.equal(countVerdicts(reports).wrong, 0, summary);
+  assert.deepEqual(
+    reports.filter((r) => r.verdict !== 'reached').map((r) => r.mail),
+    ['address-but-other-name'],
+    summary,
+  );
+});
+
+test('one mail asks EMMA only a few times', async () => {
+  for (const m of TEST_MAILS) {
+    const asked: string[] = [];
+    await evaluateSearch([m], () => liveSource(asked));
+    assert.ok(asked.length <= 12, `${m.id}: ${asked.length}`);
+  }
+});
+
+test('a hotel system that can be asked for everything reaches the goal of every test mail', async () => {
   const reports = await evaluateSearch(TEST_MAILS, emmaSource);
   assert.deepEqual(reports.filter((r) => r.verdict !== 'reached').map((r) => `${r.mail}: ${r.verdict}`), [], searchSummary(reports));
 });
@@ -34,6 +54,17 @@ test('with the stored reservations the search reaches what it can, and never tak
   assert.deepEqual(reports.filter((r) => r.verdict !== 'reached' && !r.expected.later).map((r) => r.mail), [], summary);
   // Reached without EMMA after all: take "later" out of the mail, so it stays reached.
   assert.deepEqual(reports.filter((r) => r.verdict === 'reached' && r.expected.later).map((r) => r.mail), [], summary);
+});
+
+test('all invoices of a guest: exactly the stays of the period, and those of the sender are marked', async () => {
+  const [r] = await evaluateSearch(TEST_MAILS.filter((m) => m.id === 'all-invoices-of-two-months'), () => liveSource());
+  const { oftenOctober1, oftenOctober2, oftenNamesake, oftenNovember } = STAYS;
+  assert.deepEqual(r.result?.candidates.map((c) => [c.reservationId, c.sender?.reason]), [
+    [oftenOctober1.id, 'email'],
+    [oftenOctober2.id, 'email'],
+    [oftenNamesake.id, 'other_email'],
+    [oftenNovember.id, 'name_only'],
+  ]);
 });
 
 test('the sender is compared with every reservation that is found', async () => {
@@ -53,7 +84,7 @@ const perfectAnswer = (m: TestMail) =>
   coerceAiOutput({
     category: 'SONSTIGES',
     topics: [m.topic],
-    requests: m.requests.map((r) => ({ action: r.action, label: '', reservation: { ...emptyReservation(), ...r.reservation }, changes: [], sendTo: '' })),
+    requests: m.requests.map((r) => ({ action: r.action, label: '', reservation: { ...emptyReservation(), ...r.reservation }, allStays: r.allStays === true, changes: [], sendTo: '' })),
     senderName: signature(m).name ?? '',
     senderCompany: signature(m).company ?? '',
   });
@@ -65,10 +96,12 @@ test('the reply follows the search: it asks for details only where the reservati
       text: replyInstructions(details),
     }))).map((r) => [r.mail, r.reply?.expected]);
   // name-only: found although the guest names no date. regular-guest: three stays fit, only the guest knows which.
-  assert.deepEqual(await kinds(['name-only', 'name-and-dates', 'regular-guest', 'parking-question', 'future-stay']), [
+  // all-invoices-of-two-months: several fit as well, but all are meant.
+  assert.deepEqual(await kinds(['name-only', 'name-and-dates', 'regular-guest', 'all-invoices-of-two-months', 'parking-question', 'future-stay']), [
     ['name-and-dates', 'invoice_attached'],
     ['name-only', 'invoice_attached'],
     ['regular-guest', 'ask_for_details'],
+    ['all-invoices-of-two-months', 'invoice_attached'],
     ['future-stay', null],
     ['parking-question', null],
   ]);

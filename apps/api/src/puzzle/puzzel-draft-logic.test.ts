@@ -13,7 +13,8 @@ import {
   type StoredSearchResult,
 } from './puzzel-guest-request';
 import { cleanDraftText, draftState, planDraft, sendStateOf, type DraftPlanInput } from './puzzel-draft-logic';
-import { CONFIRM_NOTE, NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { CONFIRM_NOTE, NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, leftOutRequestsNote, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { readEach } from './puzzel-sync-logic';
 import { buildSearchPlan, findReservation, lastNameOf, runSearchPlan } from './puzzel-search-plan';
 import {
   isPlaceholderName,
@@ -38,6 +39,7 @@ const request = (over: Partial<GuestRequest> = {}, res: Partial<ReservationKeys>
   reservation: { ...EMPTY, ...res },
   changes: [],
   sendTo: null,
+  allStays: false,
   ...over,
 });
 
@@ -706,6 +708,32 @@ test('findReservation: a weak step with too many results does not stop the searc
   assert.deepEqual([out.status, out.note], ['not_found', 'Firma rund um das E-Mail-Datum: 7 Treffer, zu viele für einen Vorschlag; Keine passende Reservierung gefunden.']);
 });
 
+test('all stays of a guest: every one in the period is offered, nothing is narrowed down', async () => {
+  const stay = (n: number, guest: string, arrivalDate: string, departureDate: string, more: Partial<FakeReservation> = {}): FakeReservation => ({ reservationId: `010000010${n}`, label: guest, guestNames: [guest], arrivalDate, departureDate, ...more });
+  const list = [
+    stay(1, 'BEISPIEL, MIA', '2026-12-08', '2026-12-10', { companyNames: ['Muster AG'] }),
+    stay(2, 'BEISPIEL, MIA', '2026-11-02', '2026-11-04'),
+    stay(3, 'BEISPIEL, MIA', '2026-10-30', '2026-11-01'),
+    stay(4, 'BEISPIEL, MIA', '2026-08-01', '2026-08-02'),
+    stay(5, 'BEISPIEL, MIA', '2026-10-29', '2026-10-31'),
+    stay(6, 'MUSTER, LEO', '2026-11-02', '2026-11-04'),
+  ];
+  const find = (over: Partial<ReservationKeys>, ctx = {}) => findReservation(fakeSource(list), keys({ guestName: 'Mia Beispiel', ...over }), { mailDay: MAIL_DAY, allStays: true, ...ctx });
+  const ids = (out: Awaited<ReturnType<typeof find>>) => out.status === 'choose' && out.candidates.map((c) => c.reservationId.slice(-1)).join('');
+
+  const period = { periodFrom: '2026-11-01', periodTo: '2026-12-31' };
+  const two = await find({ ...period, companyName: 'Muster AG' });
+  assert.equal(ids(two), '321', 'by arrival, up to the edges of the period; the company leaves none out');
+  assert.equal(two.note, 'Alle Aufenthalte sind gemeint: 3 gefunden über Name im genannten Zeitraum (01.11.2026 bis 31.12.2026).');
+  assert.equal(ids(await find({ ...period, reservationNumber: '0100000102' })), '321', 'a number that is named as an example does not end the search');
+  assert.equal(ids(await find({})), '45321', 'without a period: the year before the mail');
+  assert.equal(ids(await find({ periodFrom: '2026-10-30' })), '5321', 'open at the end: up to the mail');
+  const one = await find({ periodFrom: '2026-12-01', periodTo: '2026-12-31' });
+  assert.equal(one.status === 'found' && one.match.reservationId, '0100000101');
+  // Without the flag nothing changes.
+  assert.equal(ids(await find({ ...period, companyName: 'Muster AG' }, { allStays: false })), false);
+});
+
 test('runSearchPlan asks for a date window once when a wider one was already listed', async () => {
   const source = fakeSource(PAST);
   const plan = buildSearchPlan(keys({ guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
@@ -731,7 +759,7 @@ function fakeBridge(invoices: Record<string, Buffer[]> = { E1: [PDF], E3: [PDF, 
     isConnected: async () => true,
     invoicesOf: async ({ reservationId }) => {
       asked.push(reservationId);
-      return (invoices[reservationId] ?? []).map((pdf, n) => ({ fileName: `Rechnung ${reservationId}-${n + 1}.pdf`, pdf }));
+      return { invoices: (invoices[reservationId] ?? []).map((pdf, n) => ({ fileName: `Rechnung ${reservationId}-${n + 1}.pdf`, pdf })), platform: null };
     },
   };
 }
@@ -742,6 +770,7 @@ const result = (requestIndex: number, reservationId: string | null, confirmed = 
   via: null,
   match: reservationId ? { reservationId, label: `Gast ${reservationId}`, stay: null } : null,
   confirmed: confirmed && !!reservationId,
+  more: [],
   candidates: [],
   sender: null,
   note: null,
@@ -769,6 +798,47 @@ test('runInvoiceStep fetches all invoices of the confirmed reservations, once ea
     { requestIndex: 0, reservationId: 'E1', label: 'Gast E1' },
     { requestIndex: 2, reservationId: 'E3', label: 'Gast E3' },
   ]);
+});
+
+test('runInvoiceStep: one request for several stays brings the invoices of all of them', async () => {
+  const bridge = fakeBridge({ E1: [PDF], E3: [PDF, PDF], E4: [PDF] });
+  const several = { ...result(0, 'E1'), more: [result(0, 'E3').match!, result(0, 'E4').match!] };
+  const out = await runInvoiceStep(bridge, [request({ allStays: true })], [several]);
+  assert.deepEqual([out.step === 'DONE' && out.files.length, bridge.asked], [4, ['E1', 'E3', 'E4']]);
+  assert.deepEqual(out.step === 'DONE' && out.reservations.map((r) => [r.requestIndex, r.reservationId]), [[0, 'E1'], [0, 'E3'], [0, 'E4']]);
+
+  // The second one has no invoice: nothing is attached, and the note says which one it is.
+  const none = await runInvoiceStep(fakeBridge({ E1: [PDF], E4: [PDF] }), [request({ allStays: true })], [several]);
+  assert.equal(none.step === 'FAILED' && none.note, 'Reservierung E3: Rechnung konnte nicht geholt werden: Zu dieser Reservierung gibt es in Fake keine Rechnung.');
+
+  // Expedia sends two of them: said once, for both.
+  const expedia: PuzzelInvoiceBridge = { ...bridge, invoicesOf: async ({ reservationId }) => (reservationId === 'E1' ? { invoices: [{ fileName: 'a.pdf', pdf: PDF }], platform: null } : { invoices: [], platform: 'Expedia' }) };
+  const part = await runInvoiceStep(expedia, [request({ allStays: true })], [several]);
+  assert.match(part.step === 'DONE' ? (part.note ?? '') : '', /^Reservierung E3, Reservierung E4: Nicht angehängt: .* direkt von Expedia\.$/);
+});
+
+test('readEach: in order, the first one alone, a few at a time, and it stops after a failure', async () => {
+  let running = 0;
+  const most: number[] = [];
+  const read = async (n: number) => {
+    most.push(++running);
+    await new Promise((r) => setTimeout(r, 2));
+    running--;
+    if (n === 7) throw new Error('offline');
+    return n * 10;
+  };
+  const all = await readEach([1, 2, 3, 4, 5, 6], read);
+  assert.deepEqual(all.map((r) => r.status === 'fulfilled' && r.value), [10, 20, 30, 40, 50, 60]);
+  assert.deepEqual([most[0], Math.max(...most)], [1, 4]);
+  const failed = await readEach([7, 1, 2], read);
+  assert.deepEqual(failed.map((r) => r.status), ['rejected'], 'the others are not asked for');
+  assert.deepEqual(await readEach([], read), []);
+});
+
+test('leftOutRequestsNote: only when the mail names more than the system takes', () => {
+  assert.equal(leftOutRequestsNote(0), null);
+  assert.equal(leftOutRequestsNote(1), 'Die E-Mail nennt mehr als 12 Reservierungen: 1 fehlt hier und muss von Hand erledigt werden.');
+  assert.match(leftOutRequestsNote(8) ?? '', /8 fehlen hier und müssen/);
 });
 
 test('runInvoiceStep waits for the confirmation: a reservation that was only found gives no invoice', async () => {
@@ -801,7 +871,7 @@ test('runInvoiceStep attaches all invoices or none', async () => {
   assert.equal(none.step === 'FAILED' && none.note, 'Anfrage 2: Rechnung konnte nicht geholt werden: Zu dieser Reservierung gibt es in Fake keine Rechnung.');
   const html = await runInvoiceStep(fakeBridge({ E1: [Buffer.from('<html>')] }), [request()], results);
   assert.match(html.step === 'FAILED' ? html.note : '', /^Rechnung konnte nicht geholt werden: .*kein PDF/);
-  const many = await runInvoiceStep(fakeBridge({ E1: Array(6).fill(PDF) }), [request()], results);
-  assert.match(many.step === 'FAILED' ? many.note : '', /6 Rechnungen, eine Antwort kann höchstens 5/);
+  const many = await runInvoiceStep(fakeBridge({ E1: Array(16).fill(PDF) }), [request()], results);
+  assert.match(many.step === 'FAILED' ? many.note : '', /16 Rechnungen, eine Antwort kann höchstens 15/);
   assert.equal((await runInvoiceStep(fakeBridge(), [], [])).step, 'TODO');
 });

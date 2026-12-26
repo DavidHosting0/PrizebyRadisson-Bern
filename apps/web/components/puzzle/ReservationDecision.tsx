@@ -16,18 +16,10 @@ import { apiErrorText, type PuzzelTicketDetail } from '@/lib/puzzel';
 type Choice = { requestIndex: number; reservationId: string };
 type Change = { confirm: Choice[] } | { reject: Choice } | { undo: string };
 
-/** Scroll target for "choose" and "enter the number" in the prepared reply. */
-export const RESERVATION_CARD_ID = 'puzzel-reservation';
-
-/** Outlined: the filled button of the page is the next step in the prepared reply. */
+/** Outlined: the filled button of the page is the next step, top right. */
 export const DECIDE_BTN =
   'inline-flex items-center justify-center rounded-btn border border-sidebar-border px-3 py-1.5 text-sm text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50';
 export const DECIDE_LINK = 'text-xs text-[#85B7EB] hover:underline disabled:opacity-50 disabled:no-underline';
-
-/** The click also fetches the invoices: EMMA is connected and the prepared reply needs one. */
-export function confirmingFetches(ticket: PuzzelTicketDetail): boolean {
-  return !!ticket.reservationSearch?.fetchesInvoices && !!ticket.draft && ticket.draft.invoiceStep !== 'NOT_NEEDED';
-}
 
 /** Sends a decision and puts the server's answer (the whole ticket) on the page. */
 export function useReservationDecision(ticketId: string) {

@@ -28,6 +28,8 @@ import {
   type ReservationCandidate,
   type ReservationContacts,
   type ReservationSource,
+  type StayQuery,
+  type StepAnswer,
 } from './puzzel-reservation-match';
 import { isPersonalAddress } from './puzzel-sender-check';
 
@@ -38,6 +40,10 @@ import { isPersonalAddress } from './puzzel-sender-check';
  * in an approximate period, then to the name in the months before the mail
  * (invoice requests are mostly about a stay in the three months before), and
  * so on.
+ *
+ * When the guest means all their stays (GuestRequest.allStays), the name in the
+ * period comes first, and every stay that fits is offered instead of narrowed
+ * down to one. A person ticks those that are meant.
  *
  * The plan is plain data. Each step says what to ask the hotel system for
  * (a number, a mail address, or the stays in a date window, optionally with a
@@ -67,6 +73,8 @@ export type PlanContext = {
   action?: InvoiceAction;
   /** Address the newest mail came from. Unlike an address in the text, it is where the reply goes. */
   senderAddress?: string | null;
+  /** The guest means every stay that fits, not one. */
+  allStays?: boolean;
 };
 
 export type SearchPlan = {
@@ -75,6 +83,10 @@ export type SearchPlan = {
   keys: ReservationKeys;
   /** The guest's own addresses, as far as the mail tells: the sender's and the one named in the text. */
   addresses: string[];
+  /** The one of them the newest mail came from. */
+  senderAddress: string | null;
+  /** Offer every stay that fits. */
+  allStays: boolean;
 };
 
 export type ReservationSearch =
@@ -100,6 +112,7 @@ export const STEP_KIND_LABEL: Record<SearchStepKind, string> = {
   guestMailWindow: 'Name in den 3 Monaten vor der E-Mail',
   guestAfterMail: 'Name in Reservierungen nach der E-Mail',
   addressPeriod: 'E-Mail-Adresse im Zeitraum',
+  addressName: 'Name aus der E-Mail-Adresse',
   otherGuestMailWindow: 'Mitreisende rund um das E-Mail-Datum',
   companyMailWindow: 'Firma rund um das E-Mail-Datum',
   similarStay: 'Ähnlicher Name und Daten',
@@ -132,6 +145,22 @@ export function lastNameOf(name: string): string | null {
   return tokens.length ? tokens[tokens.length - 1] : null;
 }
 
+/**
+ * First and last name from an address like "mia.beispiel84@example.com", both
+ * ways round, because nobody can tell which comes first. Empty for
+ * "info@…" and "mbeispiel@…".
+ */
+export function namesInAddress(address: string): string[] {
+  const words = address
+    .split('@')[0]
+    .split('+')[0]
+    .split(/[^\p{L}]+/u)
+    .filter((w) => w.length > 1)
+    .map((w) => w[0].toUpperCase() + w.slice(1));
+  if (words.length > 3 || !isFullName(words.join(' '))) return [];
+  return [words.join(' '), [...words.slice(1), words[0]].join(' ')];
+}
+
 /** Other guests of the same reservation, separated by ";" or line breaks. */
 function otherNames(r: ReservationKeys): string[] {
   return (r.otherGuestNames ?? '')
@@ -159,6 +188,16 @@ function periodWindow(r: ReservationKeys): Window | null {
   const from = r.periodFrom ?? r.periodTo;
   const to = r.periodTo ?? r.periodFrom;
   return from && to ? { from: addDays(from, -DATE_TOLERANCE_DAYS), to: addDays(to, DATE_TOLERANCE_DAYS) } : null;
+}
+
+/**
+ * All stays of a guest: in the period the mail names. Open at one end, it goes
+ * up to the mail, or a year back; without one it is the year before the mail.
+ */
+function allStaysWindow(r: ReservationKeys, mailDay: string | null, ahead: boolean): Window | null {
+  const to = r.periodTo ?? (mailDay && addDays(mailDay, ahead ? AHEAD_WINDOW_DAYS : 0));
+  const from = r.periodFrom ?? (ahead ? mailDay : to && addDays(to, -EARLIER_WINDOW_DAYS));
+  return from && to && from <= to ? { from, to } : null;
 }
 
 /**
@@ -192,14 +231,17 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
   // The analysis names the guest's address, also when it is the sender's. Someone who writes for a guest is not searched for.
   const address = plainAddress(r.guestEmail);
   const byAddress = (w: Window): SearchQuery => ({ by: 'address', address: address!, from: w.from, to: w.to });
+  // Where the mail has no name, the address may have one. EMMA cannot search for the address itself.
+  const addressNames = address && !guest ? namesInAddress(address) : [];
   const dates = { arrivalDate: r.arrivalDate, departureDate: r.departureDate };
   const datesText = [r.arrivalDate && `Anreise ${de(r.arrivalDate)}`, r.departureDate && `Abreise ${de(r.departureDate)}`]
     .filter(Boolean)
     .join(', ');
   const stay = stayWindow(r);
-  const period = periodWindow(r);
   const mailDay = isoDate(ctx.mailDay);
   const ahead = !!ctx.action && AHEAD_ACTIONS.includes(ctx.action);
+  const allStays = ctx.allStays === true;
+  const period = (allStays && allStaysWindow(r, mailDay, ahead)) || periodWindow(r);
   const mail: Window | null = mailDay
     ? ahead
       ? { from: addDays(mailDay, -DATE_TOLERANCE_DAYS), to: addDays(mailDay, AHEAD_WINDOW_DAYS) }
@@ -207,6 +249,14 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
     : null;
   const earlier: Window | null =
     mailDay && !ahead ? { from: addDays(mailDay, -EARLIER_WINDOW_DAYS), to: addDays(mailDay, -MAIL_WINDOW_DAYS - 1) } : null;
+
+  const guestInPeriod = () => {
+    if (period && guest) {
+      add('guestPeriod', isFullName(guest) ? 'strong' : 'weak', byStay(period, guest), { names: [guest] }, `Name «${guest}» im Zeitraum ${range(period)} suchen`);
+    }
+  };
+  // All stays of the guest: a reservation number would only bring one of them. A booking number can bring all its rooms.
+  if (allStays && !r.bookingReference) guestInPeriod();
 
   // 1. Numbers: one search, one answer.
   if (r.reservationNumber) {
@@ -233,15 +283,16 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
       add('roomArrival', 'strong', byStay(stay, null, r.roomNumber), { roomNumber: r.roomNumber, ...dates }, `Zimmer ${r.roomNumber} mit ${datesText} suchen (±1 Tag)`);
     }
     if (address) add('addressStay', 'strong', byAddress(stay), dates, `E-Mail-Adresse ${address} mit ${datesText} suchen (±1 Tag)`);
+    if (addressNames.length) {
+      add('addressName', 'weak', byStay(stay, addressNames[0]), { names: addressNames, ...dates }, `Name «${addressNames[0]}» aus der E-Mail-Adresse mit ${datesText} suchen (±1 Tag)`);
+    }
     if (r.companyName) {
       add('companyArrival', 'weak', byStay(stay), { companyName: r.companyName, ...dates }, `Firma «${r.companyName}» mit ${datesText} suchen (±1 Tag)`);
     }
   }
 
   // 3. The name in the approximate period the guest names ("im März").
-  if (period && guest) {
-    add('guestPeriod', isFullName(guest) ? 'strong' : 'weak', byStay(period, guest), { names: [guest] }, `Name «${guest}» im Zeitraum ${range(period)} suchen`);
-  }
+  guestInPeriod();
 
   // 4. Around the mail: before it for invoices and complaints, after it for cancellations and changes.
   if (mail) {
@@ -262,6 +313,9 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
   if (address && time) {
     // Anyone can write an address into a mail; the sender's own one gets the reply.
     add('addressPeriod', address === senderAddress ? 'strong' : 'weak', byAddress(time), {}, `E-Mail-Adresse ${address} in Aufenthalten vom ${range(time)} suchen`);
+    if (addressNames.length) {
+      add('addressName', 'weak', byStay(time, addressNames[0]), { names: addressNames }, `Name «${addressNames[0]}» aus der E-Mail-Adresse in Aufenthalten vom ${range(time)} suchen`);
+    }
   }
   if (mail) {
     for (const n of others) add('otherGuestMailWindow', 'weak', byStay(mail, n), { names: [n] }, `Mitreisende «${n}» in Aufenthalten vom ${range(mail)} suchen`);
@@ -281,7 +335,7 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
     add('similarPeriod', 'weak', byStay(time), { names: [guest], similar: true }, `Ähnlich geschriebenen Namen wie «${guest}» in Aufenthalten vom ${range(time)} suchen`);
   }
 
-  return { steps, keys: r, addresses: [...new Set([senderAddress, address])].filter((a): a is string => !!a) };
+  return { steps, keys: r, addresses: [...new Set([senderAddress, address])].filter((a): a is string => !!a), senderAddress, allStays };
 }
 
 // ---------------------------------------------------------------------------
@@ -336,8 +390,8 @@ class LookInto {
   }
 
   /** One of the guest's addresses is on the reservation. */
-  hasAddress(c: ReservationCandidate): boolean {
-    return this.mails(c).some((m) => this.addresses.includes(m));
+  hasAddress(c: ReservationCandidate, addresses = this.addresses): boolean {
+    return this.mails(c).some((m) => addresses.includes(m));
   }
 
   /** The reservation has an address, and it is somebody else's. A platform's stand-in address tells nothing. */
@@ -372,6 +426,7 @@ function narrow(list: ReservationCandidate[], r: ReservationKeys): ReservationCa
 }
 
 const touches = (c: ReservationCandidate, w: Window) => (!c.arrivalDate || c.arrivalDate <= w.to) && (!c.departureDate || c.departureDate >= w.from);
+const NOT_ALL_SHOWN = 'EMMA zeigt zu diesem Namen nicht alle Reservierungen';
 const sentence = (parts: string[]) => `${parts.join('; ')}.`;
 
 /**
@@ -403,6 +458,14 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
     fetched.push({ ...w, list });
     return list;
   };
+  /** The stays of a step: those of the window, and what the hotel system itself finds. Its own data is the newer one. */
+  const staysFor = async (q: StayQuery, m: SearchMatch): Promise<StepAnswer> => {
+    const listed = await stays(q);
+    const asked = await source.findForStep?.(q, m);
+    if (!asked) return { list: listed, complete: true };
+    const ids = new Set(asked.list.map((c) => c.reservationId));
+    return { list: [...asked.list, ...listed.filter((c) => !ids.has(c.reservationId))].filter((c) => touches(c, q)), complete: asked.complete };
+  };
   let failed = 0;
 
   for (const step of steps) {
@@ -410,6 +473,8 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
     const q = step.query;
     const what = q.by === 'number' ? `${label} ${q.value}` : q.by === 'address' ? `E-Mail-Adresse ${q.address}` : label;
     let hits: ReservationCandidate[];
+    /** The hotel system showed all stays that fit; else one hit may not be the only one. */
+    let complete = true;
     try {
       if (q.by === 'number') {
         if (source.canFindByNumber && !source.canFindByNumber(q.numberKind)) {
@@ -424,7 +489,9 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
         }
         hits = (await source.findByAddress(q.address, q.from, q.to)).filter((c) => touches(c, q) && stepMatches(step.match, c));
       } else {
-        hits = (await stays(q)).filter((c) => stepMatches(step.match, c));
+        const answer = await staysFor(q, step.match);
+        hits = answer.list.filter((c) => stepMatches(step.match, c));
+        complete = answer.complete;
       }
     } catch {
       step.outcome = 'error';
@@ -435,6 +502,7 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
     if (!hits.length) {
       step.outcome = 'none';
       if (q.by === 'number') notes.push(`${what} nicht gefunden`);
+      else if (!complete) notes.push(`${label}: ${NOT_ALL_SHOWN}`);
       continue;
     }
 
@@ -454,11 +522,13 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
       continue;
     }
 
-    let best = narrow(fitting, r);
+    // The guest means all of them: none is left out, whatever else the mail says.
+    const all = plan.allStays && fitting.length > 1;
+    let best = all ? [...fitting].sort((a, b) => (a.arrivalDate ?? '').localeCompare(b.arrivalDate ?? '')) : narrow(fitting, r);
     // The same name several times, or not quite the name: who is on them? Only among hits by name:
     // whoever writes for a company or a group may have a stay of their own among its stays.
     const byName = step.match.names.length > 0;
-    if (byName && (best.length > 1 || step.strength === 'weak')) {
+    if (byName && !all && (best.length > 1 || step.strength === 'weak' || !complete)) {
       await inside.open(best);
       // One that nothing is known of stays in: it can be the right one just as well.
       if (best.some((c) => inside.hasAddress(c))) best = best.filter((c) => !inside.hasOtherAddress(c));
@@ -472,7 +542,9 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
       continue;
     }
     // A name that is only similar, or a last name alone, is enough with the guest's address on the reservation. Not for old stays: there may be a newer one.
-    const sure = step.strength !== 'weak' || (byName && step.kind !== 'guestEarlier' && inside.hasAddress(best[0]));
+    // A name that is only in the address: it must be the address the mail came from. Anyone can write another one into a mail.
+    const proof = step.kind === 'addressName' ? plan.addresses.filter((a) => a === plan.senderAddress) : plan.addresses;
+    const sure = (step.strength !== 'weak' && complete) || (byName && step.kind !== 'guestEarlier' && inside.hasAddress(best[0], proof));
     if (best.length === 1 && sure && !doubtful.size) {
       const plain = step.kind === 'reservationNumber' || step.kind === 'invoiceNumber';
       return {
@@ -483,12 +555,16 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
         steps,
       };
     }
-    const why =
-      step.strength === 'weak'
+    if (all && !complete) notes.push(NOT_ALL_SHOWN);
+    const why = all
+      ? `Alle Aufenthalte sind gemeint: ${best.length} gefunden über ${label}${q.by === 'stay' ? ` (${range(q)})` : ''}`
+      : step.strength === 'weak'
         ? `Nur über ${label} gefunden, das reicht nicht sicher`
         : best.length > 1
           ? `Mehrere Reservierungen passen zu ${label}`
-          : `Über ${label} gefunden, aber die Angaben widersprechen sich`;
+          : !complete && !doubtful.size
+            ? `Über ${label} gefunden, aber ${NOT_ALL_SHOWN}`
+            : `Über ${label} gefunden, aber die Angaben widersprechen sich`;
     const candidates = [...best, ...[...doubtful.values()].filter((c) => !best.includes(c))];
     return { status: 'choose', candidates, note: sentence([...notes, why]), steps };
   }

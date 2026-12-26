@@ -48,6 +48,7 @@ const asRequest = (e: ExpectedRequest): GuestRequest => ({
   reservation: { ...emptyReservation(), ...e.reservation },
   changes: [],
   sendTo: null,
+  allStays: e.allStays === true,
 });
 
 /** Day of the guest's first mail, as mailDayOf finds it from the stored mails. */

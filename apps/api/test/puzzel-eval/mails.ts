@@ -24,6 +24,8 @@ export type ExpectedRequest = {
   action: InvoiceAction;
   reservation: Partial<ReservationKeys>;
   goal: Goal;
+  /** The guest means every stay that fits, not one. */
+  allStays?: true;
   /** For a reservation that is found: why the sender fits it, or why not (puzzel-sender-check). */
   sender?: SenderReason;
   /** Not possible with what PrizeBern has stored, only with EMMA itself (emma.ts). */
@@ -369,6 +371,71 @@ export const TEST_MAILS: TestMail[] = [
     requests: [{ action: 'resend_only', reservation: { guestName: 'Stefan Baumgartner' }, goal: { choose: ['regular1', 'regular2', 'regular3'] } }],
   },
   {
+    id: 'all-invoices-of-two-months',
+    about: 'One guest wants all invoices of two months: every stay in them is offered, also one of a namesake',
+    subject: 'Rechnungen Oktober und November',
+    from: guest('Lena Aebischer', 'lena.aebischer'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nIch war im Oktober und November mehrmals bei Ihnen. Können Sie mir bitte alle meine Rechnungen aus diesen zwei Monaten schicken?\n\nFreundliche Grüsse\nLena Aebischer' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Lena Aebischer', guestEmail: 'lena.aebischer@example.com', periodFrom: '2026-10-01', periodTo: '2026-11-30' },
+        allStays: true,
+        goal: { choose: ['oftenOctober1', 'oftenOctober2', 'oftenNamesake', 'oftenNovember'] },
+      },
+    ],
+  },
+  {
+    id: 'all-invoices-exact-days',
+    about: 'The same in English, the period with exact days and a new address for all of them',
+    subject: 'All invoices',
+    from: guest('Lena Aebischer', 'lena.aebischer'),
+    mails: [{ sent: '2026-12-08', body: 'Hello,\n\nfor my tax return I need all my invoices from 1 October to 30 November 2026, please. Could you put my company on them: Beispiel Consulting GmbH, Musterweg 4, 3011 Bern.\n\nBest regards\nLena Aebischer' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'correct_and_reissue',
+        reservation: { guestName: 'Lena Aebischer', guestEmail: 'lena.aebischer@example.com', periodFrom: '2026-10-01', periodTo: '2026-11-30' },
+        allStays: true,
+        goal: { choose: ['oftenOctober1', 'oftenOctober2', 'oftenNamesake', 'oftenNovember'] },
+      },
+    ],
+  },
+  {
+    id: 'all-invoices-no-period',
+    about: 'All invoices without a period: the year before the mail',
+    subject: 'Meine Rechnungen',
+    from: guest('Lena Aebischer', 'lena.aebischer'),
+    mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte schicken Sie mir sämtliche Rechnungen meiner Aufenthalte bei Ihnen.\n\nLena Aebischer' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Lena Aebischer', guestEmail: 'lena.aebischer@example.com' },
+        allStays: true,
+        goal: { choose: ['oftenAugust', 'oftenOctober1', 'oftenOctober2', 'oftenNamesake', 'oftenNovember', 'oftenDecember'] },
+      },
+    ],
+  },
+  {
+    id: 'three-rooms-one-booking',
+    about: 'The invoices of all rooms of one Booking.com number, one of them under another name',
+    subject: 'Rechnungen Buchung 5120099812',
+    from: guest('Timo Niederberger', 'timo.n'),
+    mails: [{ sent: '2026-12-01', body: 'Guten Tag\n\nWir hatten drei Zimmer unter der Booking.com-Nummer 5120099812. Bitte senden Sie mir die Rechnungen für alle Zimmer.\n\nTimo Niederberger' }],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { guestName: 'Timo Niederberger', bookingReference: '5120099812', bookingPlatform: 'Booking.com' },
+        allStays: true,
+        goal: { choose: ['rooms1', 'rooms2', 'rooms3'] },
+        later: 'EMMA',
+      },
+    ],
+  },
+  {
     id: 'same-last-name',
     about: 'Two guests with the same last name and dates: the first name decides',
     subject: 'Rechnung Zimmer Frei',
@@ -697,7 +764,7 @@ export const TEST_MAILS: TestMail[] = [
     mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nBitte senden Sie mir die Rechnung meines letzten Aufenthalts an diese Adresse.\n\nDanke und Gruss' }],
     topic: 'invoice',
     requests: [
-      { action: 'resend_only', reservation: { guestEmail: 'mirjam.fankhauser@example.com' }, goal: { found: 'emailOnly' }, sender: 'email', later: 'EMMA' },
+      { action: 'resend_only', reservation: { guestEmail: 'mirjam.fankhauser@example.com' }, goal: { found: 'emailOnly' }, sender: 'email' },
     ],
   },
   // ------------------------------------------ mail addresses and other guests
@@ -714,7 +781,6 @@ export const TEST_MAILS: TestMail[] = [
         reservation: { guestEmail: 'leo.zgraggen@example.com', arrivalDate: '2026-11-19', departureDate: '2026-11-21' },
         goal: { found: 'addressDates' },
         sender: 'email',
-        later: 'EMMA',
       },
     ],
   },
@@ -725,7 +791,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('', 'tim.oberholzer'),
     mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nKönnen Sie mir die Rechnung für meinen Aufenthalt senden?\n\nGruss' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestEmail: 'tim.oberholzer@example.com' }, goal: { choose: ['addressTwice1', 'addressTwice2'] }, later: 'EMMA' }],
+    requests: [{ action: 'resend_only', reservation: { guestEmail: 'tim.oberholzer@example.com' }, goal: { choose: ['addressTwice1', 'addressTwice2'] } }],
   },
   {
     id: 'address-of-someone-else',
@@ -734,7 +800,7 @@ export const TEST_MAILS: TestMail[] = [
     from: guest('Assistenz', 'assistenz.sf'),
     mails: [{ sent: '2026-12-08', body: 'Guten Tag\n\nBitte senden Sie uns die Rechnung zur Buchung, die auf svenja.felder@example.com läuft.\n\nDanke' }],
     topic: 'invoice',
-    requests: [{ action: 'resend_only', reservation: { guestEmail: 'svenja.felder@example.com' }, goal: { choose: ['addressInText'] }, later: 'EMMA' }],
+    requests: [{ action: 'resend_only', reservation: { guestEmail: 'svenja.felder@example.com' }, goal: { choose: ['addressInText'] } }],
   },
   {
     id: 'address-but-other-name',

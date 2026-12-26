@@ -90,7 +90,7 @@ export function relatedKeys(details: AnalysisDetails | null, senders: (string | 
   const reservations = (details?.requests ?? []).map((r) => r.reservation);
   const unique = (values: (string | null | undefined)[]) => [...new Set(values.filter((v): v is string => !!v))].slice(0, 10);
   return {
-    reservationIds: unique((details?.reservationSearch?.results ?? []).map((r) => (r.status === 'found' ? r.match?.reservationId : null))),
+    reservationIds: unique((details?.reservationSearch?.results ?? []).flatMap((r) => (r.status === 'found' ? [r.match, ...r.more].map((h) => h?.reservationId) : []))),
     // Short ones ("4711") would be found in any mail.
     numbers: unique(reservations.flatMap((r) => [r.reservationNumber, r.bookingReference, r.invoiceNumber]).map((v) => v && plainNumber(v))).filter(
       (n) => n.length >= 6 && /\d{4}/.test(n),

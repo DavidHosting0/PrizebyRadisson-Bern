@@ -3,6 +3,7 @@ import { isCompanyNumber, splitAddress } from '../invoice-pdf/emma-form';
 import { InvoicePdfError, changeRecipient, cleanRecipient, readInvoice, type InvoiceView } from '../invoice-pdf/invoice-pdf';
 import type { Known } from '../invoice-pdf/invoice-recipient';
 import type { ChangeField, GuestRequest, InvoiceChange } from './puzzel-guest-request';
+import { isChannel } from './puzzel-sender-check';
 
 /**
  * Which of the guest's wishes are written into the invoice PDF, and which have
@@ -123,6 +124,9 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   const names = newNames.length ? newNames : oldNames;
   // Somebody else: the old address, VAT number and reference are not theirs.
   const same = !newNames.length || (oldNames.length > 0 && newNames.some((n) => related(n, oldNames[0])));
+
+  // Made out to a booking platform, and the mail names only an address or a VAT number: those are not the platform's.
+  if (!newNames.length && (address || vat) && oldNames.length && isChannel(oldNames[0])) doubts.push('Der Name des neuen Empfängers fehlt');
 
   const hints: string[] = [];
   let place = same ? oldAddress : [];

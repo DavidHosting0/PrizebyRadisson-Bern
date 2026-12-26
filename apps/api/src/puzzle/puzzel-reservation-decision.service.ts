@@ -3,7 +3,7 @@ import { Prisma, PuzzelReservationDecision } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeAnalysisDetails } from './puzzel-guest-request';
 import { isHomeTeam } from './puzzel-hotels';
-import { DecisionInputError, isConfirmed, parseChoice, parseChoices, reservationIdFrom, searchQuality, searchedAs, type SearchQuality } from './puzzel-reservation-decision';
+import { DecisionInputError, confirmedStays, parseChoice, parseChoices, reservationIdFrom, searchQuality, searchedAs, type SearchQuality } from './puzzel-reservation-decision';
 import { readPuzzelConfig } from './puzzel-sync-logic';
 
 /** The hit rate looks back this far, so it shows how the search is now. */
@@ -40,15 +40,16 @@ export class PuzzelReservationDecisionService {
     return normalizeAnalysisDetails(ticket.analysis?.details);
   }
 
-  /** "This is the right one", for one or more requests at once. Replaces what was confirmed for them before. */
+  /** "This is the right one", or "these are", for one or more requests at once. Replaces what was confirmed for them before. */
   async confirm(ticketId: string, userId: string, raw: unknown): Promise<void> {
     const details = await this.load(ticketId);
     const choices = checked(() => parseChoices(raw, details.requests.length));
     const results = details.reservationSearch?.results ?? [];
-    const replaced = choices.flatMap((c) => {
-      const r = results.find((x) => x.requestIndex === c.requestIndex);
-      return r && isConfirmed(r) && r.match!.reservationId !== c.reservationId ? [r.match!.reservationId] : [];
-    });
+    const replaced = results
+      .filter((r) => choices.some((c) => c.requestIndex === r.requestIndex))
+      .flatMap(confirmedStays)
+      .map((s) => s.reservationId)
+      .filter((id) => !choices.some((c) => c.reservationId === id));
     // Two requests about the same reservation: one decision.
     const unique = choices.filter((c, i) => choices.findIndex((x) => x.reservationId === c.reservationId) === i);
     await this.prisma.$transaction(async (tx) => {

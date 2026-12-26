@@ -13,6 +13,8 @@ export type EditorInvoice = {
   currency: string | null;
   status: string | null;
   fileName: string;
+  /** The holder is this booking platform; whether the hotel sends the invoice is decided by its address (EditorView). */
+  platform: string | null;
 };
 
 export type EditorSources = {
@@ -45,10 +47,12 @@ export type EditorView = {
   recipient: { lineIds: string[]; lines: string[]; name: string; sure: boolean; emma: boolean } | null;
   alsoNamed: string[];
   proposals: EditorProposal[];
+  /** Made out to this platform, which sends the guest an invoice itself (e.g. "Expedia"): not to be sent. */
+  platform: string | null;
 };
 
 export type EditorSource =
-  | { kind: 'emma'; key: string; fileName: string; reservationId: string; invoiceNumber: string; holder: string | null }
+  | { kind: 'emma'; key: string; fileName: string; reservationId: string; invoiceNumber: string; holder: string | null; platform: string | null }
   | { kind: 'attached'; key: string; fileName: string; id: string }
   | { kind: 'file'; key: string; fileName: string; file: File };
 
@@ -65,6 +69,7 @@ export const sourceOfInvoice = (i: EditorInvoice): EditorSource => ({
   reservationId: i.reservationId,
   invoiceNumber: i.invoiceNumber,
   holder: i.holder,
+  platform: i.platform,
 });
 export const sourceOfAttachment = (a: { id: string; fileName: string }): EditorSource => ({ kind: 'attached', key: `file:${a.id}`, fileName: a.fileName, id: a.id });
 

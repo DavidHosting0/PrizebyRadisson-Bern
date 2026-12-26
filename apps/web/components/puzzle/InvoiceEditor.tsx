@@ -110,12 +110,12 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
         if (turn.current !== mine) return;
         const next = { source, pdf, view };
         const reservationId = source.kind === 'emma' ? source.reservationId : null;
-        const own = proposalsFor(next);
+        const own = view.platform ? [] : proposalsFor(next);
         const proposal = own.length === 1 && own[0].changed ? own[0] : null;
         const ids = view.recipient?.lineIds ?? [];
         const now = (view.recipient?.lines ?? []).join('\n');
         // What the person made of the first invoice counts more than the proposal, unless the mail wants several.
-        const last = own.length < 2 && reservationId && lastLines.current?.reservationId === reservationId ? lastLines.current.text : null;
+        const last = !view.platform && own.length < 2 && reservationId && lastLines.current?.reservationId === reservationId ? lastLines.current.text : null;
         const value = last ?? proposal?.lines.join('\n') ?? now;
         setOpen(next);
         setText(value);
@@ -139,7 +139,8 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
     if (!data || started.current) return;
     started.current = true;
     const all = listOf(data);
-    const pick = all.find((s) => s.fileName === wanted) ?? (all.length === 1 ? all[0] : null);
+    const toSend = all.filter((s) => !(s.kind === 'emma' && s.platform));
+    const pick = all.find((s) => s.fileName === wanted) ?? (toSend.length === 1 ? toSend[0] : all.length === 1 ? all[0] : null);
     if (pick) void openSource(pick);
   }, [data, wanted, openSource]);
 
@@ -177,6 +178,7 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
   const ready = !open ? null : fresh ? changed.pdf : edited ? null : open.pdf;
   const isDone = !!open && done.includes(open.pdf.name) && working !== 'attach';
   const proposals = open ? proposalsFor(open) : [];
+  const platform = open?.view.platform;
 
   return (
     <div className="grid min-h-full lg:h-full lg:grid-cols-[26rem_minmax(0,1fr)]">
@@ -198,7 +200,15 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
                   title={i.invoiceNumber}
                   detail={[formatDay(i.date, loc), i.holder].filter(Boolean).join(' · ')}
                   amount={amountOf(i)}
-                  badge={data.attached.some((a) => a.fileName === i.fileName) ? t('attachedBadge') : i.status && !/^billed$/i.test(i.status) ? i.status : null}
+                  badge={
+                    data.attached.some((a) => a.fileName === i.fileName)
+                      ? t('attachedBadge')
+                      : i.platform
+                        ? t('platformBadge', { platform: i.platform })
+                        : i.status && !/^billed$/i.test(i.status)
+                          ? i.status
+                          : null
+                  }
                   active={(open?.source.key ?? opening) === `emma:${i.invoiceNumber}`}
                   loading={opening === `emma:${i.invoiceNumber}`}
                   onClick={() => void openSource(sourceOfInvoice(i))}
@@ -243,7 +253,19 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
         {error && <p className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-2.5 text-[#F0A3A3]">{error}</p>}
         {opening && <p className="px-1 text-sidebar-muted">{t('opening')}</p>}
 
-        {open && (
+        {open && platform && (
+          <section className={CARD}>
+            <h2 className={CARD_HEAD}>{t('platformTitle')}</h2>
+            <p className="px-4 py-3 text-[#F3D19B]">{t('platformNote', { platform })}</p>
+            <footer className="border-t border-sidebar-border px-4 py-2.5">
+              <button type="button" className={BTN} onClick={() => save(open.pdf)}>
+                {t('download')}
+              </button>
+            </footer>
+          </section>
+        )}
+
+        {open && !platform && (
           <>
             {proposals.length > 0 && (
               <section className={CARD}>
@@ -323,7 +345,7 @@ export function InvoiceEditor({ ticketId, wanted }: { ticketId: string; wanted: 
               {isDone && (
                 <p className="border-t border-sidebar-border/60 px-4 py-2.5 text-[#8FD9BE]">
                   {t('attachedDone')}{' '}
-                  <Link href={`/r/puzzle/${encodeURIComponent(ticketId)}`} className={LINK_BTN}>
+                  <Link href={`/r/puzzle/${encodeURIComponent(ticketId)}/antwort`} className={LINK_BTN}>
                     {t('back')}
                   </Link>
                 </p>

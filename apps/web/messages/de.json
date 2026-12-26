@@ -1951,14 +1951,13 @@
     "emptySearch": "Keine Tickets gefunden.",
     "empty": "Keine Tickets in dieser Ansicht.",
     "col": {
-      "number": "Nr.",
+      "from": "Von",
       "subject": "Betreff",
       "category": "Kategorie",
-      "status": "Status",
       "activity": "Aktivität"
     },
     "unread": "In Puzzel ungelesen",
-    "overdue": "Antwort überfällig",
+    "dueAt": "bis {time}",
     "status": {
       "OPEN": "Offen",
       "PENDING": "Wartend",
@@ -1970,8 +1969,20 @@
     },
     "limitNote": "Angezeigt werden die neuesten {count} Tickets. Ältere Tickets findet die Suche.",
     "limitNoteSearch": "Angezeigt werden die neuesten {count} Treffer. Ein weiteres Wort grenzt die Suche ein.",
+    "work": {
+      "title": "Stand",
+      "answer": "Bereit",
+      "decide": "Zu klären",
+      "sent": "Beantwortet",
+      "open": "Ohne Entwurf"
+    },
+    "sort": {
+      "title": "Reihenfolge",
+      "newest": "Neueste zuerst",
+      "oldest": "Älteste zuerst",
+      "deadline": "Dringendste Frist zuerst"
+    },
     "filter": {
-      "button": "Filter",
       "reset": "Filter zurücksetzen",
       "empty": "Keine Tickets mit diesen Filtern.",
       "topic": "Thema",
@@ -2052,7 +2063,7 @@
       "searchedAt": "Gesucht {time}",
       "source": {
         "emma_stored": "in den gespeicherten EMMA-Reservierungen",
-        "emma_live": "nach Nummer in EMMA, nach Datum in den gespeicherten Reservierungen",
+        "emma_live": "in EMMA und in den gespeicherten Reservierungen",
         "other": "in EMMA"
       },
       "unavailable": "Reservierungen werden nur für Tickets des eigenen Hotels gesucht.",
@@ -2076,6 +2087,7 @@
         "guestMailWindow": "Name in den 3 Monaten vor der E-Mail",
         "guestAfterMail": "Name nach der E-Mail",
         "addressPeriod": "E-Mail-Adresse im Zeitraum",
+        "addressName": "Name aus der E-Mail-Adresse",
         "otherGuestMailWindow": "Mitreisende rund um die E-Mail",
         "companyMailWindow": "Firma rund um die E-Mail",
         "guestEarlier": "Name 3 bis 12 Monate vor der E-Mail",
@@ -2114,6 +2126,7 @@
         "guestMailWindow": "{name} in den 3 Monaten vor der E-Mail ({from} – {to})",
         "guestAfterMail": "{name} nach der E-Mail ({from} – {to})",
         "addressPeriod": "E-Mail-Adresse {address} im Zeitraum {from} – {to}",
+        "addressName": "{name} (aus der E-Mail-Adresse), {from} – {to}",
         "otherGuestMailWindow": "Mitreisende {name} rund um die E-Mail ({from} – {to})",
         "companyMailWindow": "Firma {company} rund um die E-Mail ({from} – {to})",
         "guestEarlier": "{name} 3 bis 12 Monate vor der E-Mail ({from} – {to})",
@@ -2132,8 +2145,6 @@
     },
     "decide": {
       "confirm": "Das ist die richtige",
-      "confirmFetch": "Richtig, Rechnung holen",
-      "confirmAll": "Alle {count} bestätigen",
       "confirming": "Wird vorbereitet …",
       "wrong": "Falsche Reservierung",
       "choose": "Auswählen",
@@ -2149,10 +2160,51 @@
       "fromMail": "Aus der E-Mail",
       "fetchInvoice": "Rechnung holen"
     },
+    "review": {
+      "title": "Antwort prüfen",
+      "back": "Zurück zum Ticket",
+      "send": "Senden",
+      "sending": "Wird gesendet …",
+      "next": "Nächstes Ticket",
+      "toList": "Zur Liste",
+      "reply": "Antwort",
+      "email": "E-Mail an den Gast",
+      "manual": "Selbst geschrieben",
+      "preview": "Vorschau",
+      "guestEmail": "E-Mail des Gastes",
+      "openTab": "In neuem Tab öffnen",
+      "previewWaiting": "Die Rechnung erscheint hier, sobald sie fertig ist.",
+      "writeAnother": "Weitere Antwort schreiben",
+      "reading": "Die K.I. liest das Ticket …",
+      "searching": "Wird in EMMA gesucht …",
+      "waiting": "Folgt",
+      "fetching": "Wird geholt und angepasst …",
+      "writing": "Wird geschrieben …",
+      "ready": "Bereit zum Prüfen",
+      "notNeeded": "Nicht nötig",
+      "confirmIt": "Bitte bestätigen",
+      "pdfs": "{count, plural, one {# PDF angehängt} other {# PDFs angehängt}}",
+      "ticksTitle": "Vor dem Senden bestätigen",
+      "tick": {
+        "no_invoice": "Es ist keine Rechnung angehängt. Die Antwort soll trotzdem so raus.",
+        "outdated": "Seit diesem Entwurf ist eine neue E-Mail eingegangen. Die Antwort passt trotzdem."
+      },
+      "stop": {
+        "preparing": "Wird noch vorbereitet",
+        "busy": "Zu diesem Ticket läuft in Puzzel gerade noch etwas anderes.",
+        "no_text": "Noch kein Text",
+        "ticks": "Bitte zuerst die offenen Punkte bestätigen"
+      },
+      "outcome": {
+        "sending": "Antwort wird gesendet",
+        "sent": "Antwort gesendet",
+        "unclear": "Senden unklar"
+      }
+    },
     "editor": {
       "title": "Rechnung bearbeiten",
       "open": "Rechnungs-Editor",
-      "back": "Zurück zum Ticket",
+      "back": "Zurück zur Antwort",
       "invoices": "Rechnungen",
       "loadingList": "Rechnungen werden in EMMA gesucht …",
       "notConnected": "EMMA ist nicht verbunden. Du kannst ein PDF von deinem Computer öffnen.",
@@ -2160,6 +2212,9 @@
       "noInvoices": "Zu dieser Reservierung gibt es in EMMA keine Rechnung.",
       "attachedFiles": "An der Antwort angehängt",
       "attachedBadge": "Angehängt",
+      "platformBadge": "Kommt von {platform}",
+      "platformTitle": "Nicht verschicken",
+      "platformNote": "Diese Rechnung bekommt der Gast automatisch von {platform}. Auf unserer steht ein anderer Betrag als der, den der Gast bezahlt hat.",
       "openFile": "PDF vom Computer öffnen",
       "opening": "Rechnung wird geöffnet …",
       "wishes": "Das möchte der Gast",
@@ -2218,8 +2273,6 @@
       }
     },
     "draft": {
-      "title": "Vorbereitete Antwort",
-      "preparing": "Die K.I. wertet das Ticket aus und bereitet eine Antwort vor …",
       "state": {
         "ready": "Bereit zur Prüfung",
         "needs_invoice": "Rechnung fehlt",
@@ -2240,22 +2293,11 @@
         "decline": "Absage"
       },
       "step": {
-        "request": "Anfrage",
         "reservation": "Reservierung",
-        "invoice": "Rechnung",
-        "review": "Prüfen"
+        "invoice": "Rechnung"
       },
-      "noInvoiceTopic": "Kein Rechnungsthema",
-      "requestAsks": "Es fehlen Angaben, die Antwort fragt danach: {items}",
-      "requestMissing": "Es fehlt: {items}",
-      "asksNeedlessly": "Es fehlt nichts mehr, der Text fragt aber noch nach Angaben. Bitte anpassen oder neu erstellen.",
       "checkSender": "Absender prüfen",
-      "reservationNone": "Keine Rechnung oder Buchung genannt",
-      "invoiceNotNeeded": "Keine Rechnung nötig",
-      "invoiceAttached": "Angehängt: {names}",
-      "invoiceRunning": "Wird erstellt …",
       "retryInvoice": "Erneut versuchen",
-      "reviewHint": "Text und Anhänge prüfen, dann senden. Die Antwort wird mit „{name}“ signiert.",
       "cannotSend": "Senden ist ausgeschaltet, oder du darfst Tickets nicht bearbeiten.",
       "outdatedHint": "Seit diesem Entwurf ist eine neue E-Mail eingegangen. Er passt eventuell nicht mehr.",
       "regenerate": "Neu erstellen",
@@ -2266,18 +2308,15 @@
       "resetText": "K.I.-Text wiederherstellen",
       "saving": "Wird gespeichert …",
       "editedBy": "Bearbeitet von {name}, {time}",
-      "aiWritten": "Von der K.I. geschrieben. Änderungen werden beim Verlassen des Feldes gespeichert.",
-      "sendChecked": "Geprüft – senden",
-      "noInvoiceConfirm": "Es ist keine Rechnung als PDF angehängt, obwohl die Antwort eine ankündigt. Trotzdem weiter zum Senden?",
       "sentBy": "Gesendet von {name}, {time}",
       "sendingInfo": "Wird in Puzzel gesendet …",
       "unclearInfo": "Unklar, ob die Antwort gesendet wurde. Bitte in Puzzel prüfen.",
       "discardedBy": "Verworfen von {name}, {time}",
-      "supersededInfo": "Nicht mehr nötig: in Puzzel beantwortet oder Ticket geschlossen.",
-      "showText": "Text anzeigen",
-      "hideText": "Text ausblenden"
+      "supersededInfo": "Nicht mehr nötig: in Puzzel beantwortet oder Ticket geschlossen."
     },
     "detail": {
+      "answer": "Beantworten",
+      "aiAnalysis": "K.I.-Analyse",
       "title": "Ticket",
       "back": "Tickets",
       "notFound": "Ticket nicht gefunden.",
@@ -2299,7 +2338,6 @@
       "opened": "Eröffnet",
       "lastActivity": "Letzte Aktivität",
       "urgency": "Dringlichkeit",
-      "task": "Aufgabe",
       "notAssessed": "Noch nicht ausgewertet.",
       "aiNotConfigured": "Die automatische Auswertung ist nicht eingerichtet.",
       "assessedAt": "Automatisch ausgewertet, {time}",
@@ -2324,12 +2362,8 @@
       "emptyEmail": "Diese E-Mail enthält keinen Text.",
       "showQuoted": "Früheren Verlauf anzeigen",
       "hideQuoted": "Früheren Verlauf ausblenden",
-      "replyDraft": "Antwortvorschlag",
-      "replyNote": "wird nicht automatisch gesendet",
-      "resetDraft": "Zurücksetzen",
       "copied": "Kopiert",
       "copy": "Kopieren",
-      "sectionReservation": "Reservierung finden",
       "request": "Anfrage {n}",
       "bookingReference": "Buchungsnr.",
       "missingInfo": "Es fehlt noch",
@@ -2360,9 +2394,6 @@
       "statusLabel": "Status in Puzzel",
       "statusApply": "Ändern",
       "takenOverBy": "übernommen von {name}",
-      "replyTitle": "Antwort",
-      "replyNoteSend": "wird erst nach Bestätigung gesendet",
-      "sendInPuzzel": "In Puzzel senden …",
       "type": {
         "ASSIGN": "Übernehmen",
         "STATUS": "Status: {status}",
@@ -2376,21 +2407,15 @@
         "UNKNOWN": "Unklar"
       },
       "dialog": {
-        "title": "Antwort in Puzzel senden",
         "to": "An",
         "cc": "CC",
-        "recipientsNote": "Puzzel antwortet an diese Adresse. Zeigt Puzzel eine andere an, wird nichts gesendet. Andere Empfänger nur direkt in Puzzel.",
         "recipientsFromPuzzel": "Empfänger aus Puzzel übernommen (letzter Versuch).",
         "statusAfter": "Status danach",
-        "text": "Text",
         "puzzelAdds": "Puzzel ergänzt die E-Mail wie beim Antworten in Puzzel (z. B. Signatur).",
         "noRecipient": "Keine Adresse des Gastes bekannt. Bitte direkt in Puzzel antworten.",
         "stale": "In Puzzel gibt es neuere E-Mails. Bitte zuerst die E-Mails neu laden und die Antwort prüfen.",
         "senderDoubt": "Diese Person gehört vielleicht nicht zur gefundenen Reservierung. Eine Rechnung enthält persönliche Angaben des Gastes.",
-        "senderChecked": "Geprüft: {address} darf die Anhänge bekommen.",
-        "cancel": "Abbrechen",
-        "send": "Senden",
-        "sending": "Wird übergeben …"
+        "senderChecked": "Geprüft: {address} darf die Anhänge bekommen."
       },
       "attachments": {
         "label": "Anhänge",

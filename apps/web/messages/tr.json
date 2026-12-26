@@ -1914,14 +1914,13 @@
     "emptySearch": "Bilet bulunamadı.",
     "empty": "Bu görünümde bilet yok.",
     "col": {
-      "number": "No.",
+      "from": "Gönderen",
       "subject": "Konu",
       "category": "Kategori",
-      "status": "Durum",
       "activity": "Etkinlik"
     },
     "unread": "Puzzel'da okunmamış",
-    "overdue": "Yanıt gecikti",
+    "dueAt": "son: {time}",
     "status": {
       "OPEN": "Açık",
       "PENDING": "Beklemede",
@@ -1933,8 +1932,20 @@
     },
     "limitNote": "En yeni {count} bilet gösteriliyor. Eskileri bulmak için aramayı kullanın.",
     "limitNoteSearch": "En yeni {count} sonuç gösteriliyor. Aramayı daraltmak için bir kelime daha ekleyin.",
+    "work": {
+      "title": "Durum",
+      "answer": "Hazır",
+      "decide": "Netleştirilecek",
+      "sent": "Yanıtlandı",
+      "open": "Taslak yok"
+    },
+    "sort": {
+      "title": "Sıralama",
+      "newest": "Önce en yeni",
+      "oldest": "Önce en eski",
+      "deadline": "Önce en yakın süre"
+    },
     "filter": {
-      "button": "Filtreler",
       "reset": "Filtreleri temizle",
       "empty": "Bu filtrelere uyan bilet yok.",
       "topic": "Konu türü",
@@ -2015,7 +2026,7 @@
       "searchedAt": "Arandı: {time}",
       "source": {
         "emma_stored": "kayıtlı EMMA rezervasyonlarında",
-        "emma_live": "numaraya göre EMMA içinde, tarihe göre kayıtlı rezervasyonlarda",
+        "emma_live": "EMMA içinde ve kayıtlı rezervasyonlarda",
         "other": "EMMA içinde"
       },
       "unavailable": "Rezervasyonlar yalnızca kendi otelinizin talepleri için aranır.",
@@ -2039,6 +2050,7 @@
         "guestMailWindow": "e-postadan önceki 3 ayda ad",
         "guestAfterMail": "e-postadan sonra ad",
         "addressPeriod": "dönemdeki e-posta adresi",
+        "addressName": "e-posta adresindeki ad",
         "otherGuestMailWindow": "e-posta tarihi civarında diğer misafirler",
         "companyMailWindow": "e-posta tarihi civarında şirket",
         "guestEarlier": "e-postadan 3–12 ay önce ad",
@@ -2077,6 +2089,7 @@
         "guestMailWindow": "{name}, e-postadan önceki 3 ayda ({from} – {to})",
         "guestAfterMail": "{name}, e-postadan sonra ({from} – {to})",
         "addressPeriod": "E-posta adresi {address}, {from} – {to} döneminde",
+        "addressName": "{name} (e-posta adresinden), {from} – {to}",
         "otherGuestMailWindow": "Diğer misafir {name}, e-posta tarihi civarında ({from} – {to})",
         "companyMailWindow": "Şirket {company}, e-posta tarihi civarında ({from} – {to})",
         "guestEarlier": "{name}, e-postadan 3–12 ay önce ({from} – {to})",
@@ -2095,8 +2108,6 @@
     },
     "decide": {
       "confirm": "Doğrusu bu",
-      "confirmFetch": "Doğru, faturayı getir",
-      "confirmAll": "Tümünü onayla ({count})",
       "confirming": "Hazırlanıyor …",
       "wrong": "Yanlış rezervasyon",
       "choose": "Seç",
@@ -2112,10 +2123,51 @@
       "fromMail": "E-postadan",
       "fetchInvoice": "Faturayı getir"
     },
+    "review": {
+      "title": "Yanıtı kontrol et",
+      "back": "Talebe dön",
+      "send": "Gönder",
+      "sending": "Gönderiliyor …",
+      "next": "Sonraki talep",
+      "toList": "Listeye dön",
+      "reply": "Yanıt",
+      "email": "Misafire e-posta",
+      "manual": "Elle yazıldı",
+      "preview": "Önizleme",
+      "guestEmail": "Misafirin e-postası",
+      "openTab": "Yeni sekmede aç",
+      "previewWaiting": "Fatura hazır olunca burada görünür.",
+      "writeAnother": "Bir yanıt daha yaz",
+      "reading": "Yapay zekâ talebi okuyor …",
+      "searching": "EMMA’da aranıyor …",
+      "waiting": "Sırada",
+      "fetching": "Alınıyor ve uyarlanıyor …",
+      "writing": "Yazılıyor …",
+      "ready": "Kontrole hazır",
+      "notNeeded": "Gerekli değil",
+      "confirmIt": "Lütfen onayla",
+      "pdfs": "{count, plural, one {# PDF eklendi} other {# PDF eklendi}}",
+      "ticksTitle": "Göndermeden önce onayla",
+      "tick": {
+        "no_invoice": "Ekte fatura yok. Yanıt yine de böyle gönderilsin.",
+        "outdated": "Bu taslaktan sonra yeni bir e-posta geldi. Yanıt yine de uygun."
+      },
+      "stop": {
+        "preparing": "Hâlâ hazırlanıyor",
+        "busy": "Puzzel’de bu talep için başka bir işlem sürüyor.",
+        "no_text": "Henüz metin yok",
+        "ticks": "Lütfen önce açık noktaları onayla"
+      },
+      "outcome": {
+        "sending": "Yanıt gönderiliyor",
+        "sent": "Yanıt gönderildi",
+        "unclear": "Gönderim belirsiz"
+      }
+    },
     "editor": {
       "title": "Faturayı düzenle",
       "open": "Fatura düzenleyici",
-      "back": "Talebe dön",
+      "back": "Yanıta dön",
       "invoices": "Faturalar",
       "loadingList": "Faturalar EMMA’da aranıyor …",
       "notConnected": "EMMA bağlı değil. Bilgisayarından bir PDF açabilirsin.",
@@ -2123,6 +2175,9 @@
       "noInvoices": "Bu rezervasyon için EMMA’da fatura yok.",
       "attachedFiles": "Yanıta eklenenler",
       "attachedBadge": "Eklendi",
+      "platformBadge": "{platform} gönderiyor",
+      "platformTitle": "Gönderme",
+      "platformNote": "Misafir bu faturayı {platform} üzerinden otomatik olarak alır. Bizim faturamızda misafirin ödediğinden farklı bir tutar yazar.",
       "openFile": "Bilgisayardan PDF aç",
       "opening": "Fatura açılıyor …",
       "wishes": "Misafirin isteği",
@@ -2181,8 +2236,6 @@
       }
     },
     "draft": {
-      "title": "Hazırlanan yanıt",
-      "preparing": "Yapay zekâ bileti değerlendiriyor ve bir yanıt hazırlıyor …",
       "state": {
         "ready": "Kontrole hazır",
         "needs_invoice": "Fatura eksik",
@@ -2203,22 +2256,11 @@
         "decline": "Ret"
       },
       "step": {
-        "request": "Talep",
         "reservation": "Rezervasyon",
-        "invoice": "Fatura",
-        "review": "Kontrol"
+        "invoice": "Fatura"
       },
-      "noInvoiceTopic": "Fatura konusu değil",
-      "requestAsks": "Bilgi eksik; yanıt bunları istiyor: {items}",
-      "requestMissing": "Eksik: {items}",
-      "asksNeedlessly": "Artık eksik bilgi yok, ama metin hâlâ bilgi istiyor. Lütfen düzeltin veya yeniden yazdırın.",
       "checkSender": "göndereni kontrol edin",
-      "reservationNone": "Fatura veya rezervasyon belirtilmemiş",
-      "invoiceNotNeeded": "Fatura gerekmiyor",
-      "invoiceAttached": "Eklendi: {names}",
-      "invoiceRunning": "Oluşturuluyor …",
       "retryInvoice": "Tekrar dene",
-      "reviewHint": "Metni ve ekleri kontrol et, sonra gönder. Yanıt “{name}” imzasıyla gider.",
       "cannotSend": "Gönderim kapalı ya da bilet işleme yetkin yok.",
       "outdatedHint": "Bu taslaktan sonra yeni bir e-posta geldi. Artık uymayabilir.",
       "regenerate": "Yeniden yaz",
@@ -2229,18 +2271,15 @@
       "resetText": "Yapay zekâ metnini geri getir",
       "saving": "Kaydediliyor …",
       "editedBy": "Düzenleyen: {name}, {time}",
-      "aiWritten": "Yapay zekâ yazdı. Değişiklikler alandan çıkınca kaydedilir.",
-      "sendChecked": "Kontrol edildi – gönder",
-      "noInvoiceConfirm": "Yanıt bir faturadan söz ediyor ama PDF fatura ekli değil. Yine de göndermeye devam edilsin mi?",
       "sentBy": "Gönderen: {name}, {time}",
       "sendingInfo": "Puzzel'de gönderiliyor …",
       "unclearInfo": "Yanıtın gönderilip gönderilmediği belirsiz. Lütfen Puzzel'de kontrol et.",
       "discardedBy": "Atan: {name}, {time}",
-      "supersededInfo": "Artık gerekmiyor: Puzzel'de yanıtlandı veya bilet kapandı.",
-      "showText": "Metni göster",
-      "hideText": "Metni gizle"
+      "supersededInfo": "Artık gerekmiyor: Puzzel'de yanıtlandı veya bilet kapandı."
     },
     "detail": {
+      "answer": "Yanıtla",
+      "aiAnalysis": "Yapay zekâ analizi",
       "title": "Bilet",
       "back": "Biletler",
       "notFound": "Bilet bulunamadı.",
@@ -2262,7 +2301,6 @@
       "opened": "Açılış",
       "lastActivity": "Son etkinlik",
       "urgency": "Aciliyet",
-      "task": "Görev",
       "notAssessed": "Henüz değerlendirilmedi.",
       "aiNotConfigured": "Otomatik değerlendirme ayarlanmamış.",
       "assessedAt": "Otomatik değerlendirildi, {time}",
@@ -2287,12 +2325,8 @@
       "emptyEmail": "Bu e-postada metin yok.",
       "showQuoted": "Önceki yazışmayı göster",
       "hideQuoted": "Önceki yazışmayı gizle",
-      "replyDraft": "Önerilen yanıt",
-      "replyNote": "asla otomatik gönderilmez",
-      "resetDraft": "Sıfırla",
       "copied": "Kopyalandı",
       "copy": "Kopyala",
-      "sectionReservation": "Rezervasyonu bul",
       "request": "Talep {n}",
       "bookingReference": "Rezervasyon no.",
       "missingInfo": "Hâlâ eksik",
@@ -2323,9 +2357,6 @@
       "statusLabel": "Puzzel'daki durum",
       "statusApply": "Değiştir",
       "takenOverBy": "üstlenen: {name}",
-      "replyTitle": "Yanıt",
-      "replyNoteSend": "yalnızca onaydan sonra gönderilir",
-      "sendInPuzzel": "Puzzel'da gönder …",
       "type": {
         "ASSIGN": "Üstlenme",
         "STATUS": "Durum: {status}",
@@ -2339,21 +2370,15 @@
         "UNKNOWN": "Belirsiz"
       },
       "dialog": {
-        "title": "Yanıtı Puzzel'da gönder",
         "to": "Kime",
         "cc": "Bilgi (CC)",
-        "recipientsNote": "Puzzel bu adrese yanıt verir. Puzzel farklı bir adres gösterirse hiçbir şey gönderilmez. Diğer alıcılar yalnızca doğrudan Puzzel'da.",
         "recipientsFromPuzzel": "Alıcılar Puzzel'dan alındı (son deneme).",
         "statusAfter": "Sonraki durum",
-        "text": "Metin",
         "puzzelAdds": "Puzzel e-postayı Puzzel'da yanıtlarken olduğu gibi tamamlar (ör. imza).",
         "noRecipient": "Misafirin adresi bilinmiyor. Lütfen doğrudan Puzzel'da yanıtlayın.",
         "stale": "Puzzel'da daha yeni e-postalar var. Lütfen önce e-postaları yeniden yükleyip yanıtı kontrol edin.",
         "senderDoubt": "Bu kişi bulunan rezervasyona ait olmayabilir. Fatura, misafirin kişisel bilgilerini içerir.",
-        "senderChecked": "Kontrol edildi: {address} ekleri alabilir.",
-        "cancel": "İptal",
-        "send": "Gönder",
-        "sending": "Aktarılıyor …"
+        "senderChecked": "Kontrol edildi: {address} ekleri alabilir."
       },
       "attachments": {
         "label": "Ekler",

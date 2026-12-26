@@ -4,6 +4,7 @@ import { Prisma, PuzzelMessageDirection, PuzzelTicketCategory } from '@prisma/cl
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  MAX_STAYS,
   RESERVATION_FIELDS,
   normalizeAnalysisDetails,
   type AnalysisDetails,
@@ -21,13 +22,13 @@ import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } 
 import { isPlaceholderName, sameGuest, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
 import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
-import { ACTIVE_TICKET_STATUSES, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, readEach, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservations';
 
 /**
  * After each analysis: look for every reservation the guest mentions, in
- * EMMA by its number and in the reservations PrizeBern keeps from EMMA by the
- * dates (puzzel-emma-reservations), following each one's search plan, and
+ * EMMA itself and in the reservations PrizeBern keeps from EMMA
+ * (puzzel-emma-reservations), following each one's search plan, and
  * store the outcome with the analysis (details.reservationSearch). Only
  * reads; never writes to EMMA or Puzzel. Only for the home hotel (Bern). A
  * reservation that was found is compared with the sender of the newest mail
@@ -43,8 +44,6 @@ import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservat
 
 const HOTEL_TIME_ZONE = 'Europe/Zurich';
 const dayInHotel = dateTimeFormat('en-CA', { timeZone: HOTEL_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
-/** Candidates kept per reservation for a person to choose from. */
-const MAX_CANDIDATES = 8;
 /** Open tickets without a hit are searched again after this time: the EMMA sync adds reservations all day. */
 export const RETRY_AFTER_MS = 6 * 3600_000;
 /** Tickets searched again per sync run. */
@@ -91,6 +90,14 @@ function forTicket(source: ReservationSource, rejected: string[]): ReservationSo
   return {
     findByNumber: async (kind, value) => left(await source.findByNumber(kind, value)),
     findByStay: async (from, to) => left(await source.findByStay(from, to)),
+    ...(source.findForStep
+      ? {
+          findForStep: async (query, match) => {
+            const answer = await source.findForStep!(query, match);
+            return { ...answer, list: left(answer.list) };
+          },
+        }
+      : {}),
     ...(source.canFindByNumber ? { canFindByNumber: (kind) => source.canFindByNumber!(kind) } : {}),
     ...(source.findByAddress ? { findByAddress: async (address, from, to) => left(await source.findByAddress!(address, from, to)) } : {}),
     ...(source.contactsOf
@@ -117,23 +124,43 @@ async function senderOf(source: ReservationSource, sender: MailSender | null, re
   return checkSender({ sender, request, match, via, contacts });
 }
 
-/** A reservation a person confirmed. Its number may be one that PrizeBern does not have. */
+const valueOf = <T>(r: PromiseSettledResult<T>): T | null => (r.status === 'fulfilled' ? r.value : null);
+
+/** Several reservations for one request, each with whether the sender fits it: another guest can have the same name. */
+async function comparedHits(source: ReservationSource, sender: MailSender | null, request: GuestRequest, list: ReservationCandidate[], via: SearchStepKind): Promise<SearchHit[]> {
+  const checks = await readEach(list, (match) => senderOf(source, sender, request, { match, via }));
+  return list.map((c, i) => ({ ...hit(c), sender: checks[i] ? valueOf(checks[i]) : null }));
+}
+
+/** Which of the offered ones are the sender's? A colleague who forwards the mail says nothing about that. */
+const offeredHits = async (...[source, sender, request, list]: [ReservationSource, MailSender | null, GuestRequest, ReservationCandidate[]]): Promise<SearchHit[]> =>
+  (await comparedHits(source, sender, request, list, 'guestMailWindow')).map((h) => (h.sender?.reason === 'hotel' ? { ...h, sender: null } : h));
+
+/** The reservations a person confirmed for a request, by arrival. Their numbers may be ones that PrizeBern does not have. */
 async function confirmedResult(
   source: ReservationSource,
   requestIndex: number,
   request: GuestRequest,
-  { reservationId, candidate }: ConfirmedReservation,
+  confirmed: ConfirmedReservation[],
   sender: MailSender | null,
 ): Promise<StoredSearchResult> {
+  const arrival = (c: ConfirmedReservation) => c.candidate?.arrivalDate ?? '9999';
+  const stays = [...confirmed].sort((a, b) => arrival(a).localeCompare(arrival(b)));
+  // Like a number in the mail: the person knows the stay.
+  const known = await comparedHits(source, sender, request, stays.flatMap((s) => s.candidate ?? []), 'reservationNumber');
+  const hits = stays.map(({ reservationId }): SearchHit => known.find((h) => h.reservationId === reservationId) ?? { reservationId, label: `Reservierung ${reservationId}`, stay: null, sender: null });
+  const checks = hits.flatMap((h) => h.sender ?? []);
+  const [match, ...more] = hits.length > 1 ? hits : hits.map(({ sender: _, ...h }) => h);
   return {
     requestIndex,
     status: 'found',
     via: null,
-    match: candidate ? hit(candidate) : { reservationId, label: `Reservierung ${reservationId}`, stay: null },
+    match,
+    more,
     confirmed: true,
     candidates: [],
-    // Like a number in the mail: the person knows the stay.
-    sender: await senderOf(source, sender, request, candidate && { match: candidate, via: 'reservationNumber' }),
+    // The invoices of all of them go to the sender.
+    sender: checks.find((c) => !c.fits) ?? checks[0] ?? null,
     note: null,
     steps: [],
   };
@@ -152,11 +179,9 @@ export async function searchRequests(
   decisions: ReservationDecision[] = [],
 ): Promise<StoredSearchResult[]> {
   const source = forTicket(hotel, decisions.filter((d) => d.decision === 'REJECTED').map((d) => d.reservationId));
-  const known: ConfirmedReservation[] = [];
-  for (const d of decisions.filter((x) => x.decision === 'CONFIRMED')) {
-    const candidate = (await source.findByNumber('reservationNumber', d.reservationId).catch(() => []))[0] ?? null;
-    known.push({ reservationId: d.reservationId, requestIndex: d.requestIndex, candidate });
-  }
+  const taken = decisions.filter((d) => d.decision === 'CONFIRMED');
+  const read = await readEach(taken, (d) => source.findByNumber('reservationNumber', d.reservationId).catch(() => []));
+  const known = taken.map(({ reservationId, requestIndex }, i): ConfirmedReservation => ({ reservationId, requestIndex, candidate: valueOf(read[i])?.[0] ?? null }));
   const confirmed = assignConfirmed(requests, known);
 
   const out: StoredSearchResult[] = [];
@@ -166,18 +191,22 @@ export async function searchRequests(
       out.push(await confirmedResult(source, requestIndex, request, decided, sender));
       continue;
     }
-    const search = await findReservation(source, request.reservation, { mailDay, action: request.action, senderAddress: sender?.address });
+    const search = await findReservation(source, request.reservation, { mailDay, action: request.action, senderAddress: sender?.address, allStays: request.allStays });
     const nothing = !RESERVATION_FIELDS.some((f) => request.reservation[f]) && !search.steps.length;
+    const offered = search.status === 'choose' ? search.candidates.slice(0, MAX_STAYS) : [];
+    const tooMany = search.status === 'choose' && search.candidates.length > MAX_STAYS ? ` Von ${search.candidates.length} werden nur die ersten ${MAX_STAYS} gezeigt.` : '';
     out.push({
       requestIndex,
       status: nothing ? 'skipped' : search.status,
       via: search.status === 'found' ? search.via : null,
       match: search.status === 'found' ? hit(search.match) : null,
+      more: [],
       // Two requests about the same stay: confirmed once is enough.
       confirmed: search.status === 'found' && known.some((k) => k.reservationId === search.match.reservationId),
-      candidates: search.status === 'choose' ? search.candidates.slice(0, MAX_CANDIDATES).map(hit) : [],
+      // All stays of a guest are ticked together: the name alone does not show whose they are.
+      candidates: request.allStays ? await offeredHits(source, sender, request, offered) : offered.map(hit),
       sender: await senderOf(source, sender, request, search.status === 'found' ? search : null),
-      note: search.note,
+      note: search.note && `${search.note}${tooMany}`,
       steps: search.steps,
     });
   }

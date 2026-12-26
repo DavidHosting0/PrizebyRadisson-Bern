@@ -13,7 +13,7 @@ import {
   type PDFPage,
 } from 'pdf-lib';
 import PdfKit from 'pdfkit';
-import { findEmmaForm } from './emma-form';
+import { findEmmaForm, originOf } from './emma-form';
 import { plainSigns, writeInForm, type Edit, type Piece } from './emma-write';
 import { findRecipient, locksOf, type Known, type Lock } from './invoice-recipient';
 import { PageReader, linesOf, type PageText, type TextLine, type TextRun } from './pdf-text';
@@ -96,11 +96,13 @@ export async function readInvoice(bytes: Uint8Array, known: Known = {}): Promise
   const recipient = findRecipient(lines, known);
   const locks = locksOf(lines, known);
   const name = recipient ? plain(recipient.name) : '';
+  // The same address on the other pages changes as well.
+  const changes = recipient?.emma ? doc.getPages().flatMap((_, i) => findEmmaForm(lines, i)?.address ?? []) : (recipient?.lines ?? []);
   return {
     pages: doc.getPageCount(),
     lines: lines.filter((l) => l.page === 0).map((l) => ({ id: l.id, text: l.text, locked: locks.get(l.id) ?? null })),
     recipient: recipient && { lineIds: recipient.lines.map((l) => l.id), lines: recipient.lines.map((l) => l.text), name: recipient.name, sure: recipient.sure, emma: recipient.emma },
-    alsoNamed: name.length > 4 ? lines.filter((l) => !recipient!.lines.includes(l) && plain(l.text).includes(name)).map((l) => l.text) : [],
+    alsoNamed: name.length > 4 ? lines.filter((l) => !changes.includes(l) && plain(l.text).includes(name)).map((l) => l.text) : [],
   };
 }
 
@@ -365,9 +367,10 @@ async function changeInForm(loaded: Loaded, block: TextLine[], wanted: string[])
     const form = i ? findEmmaForm(lines, i) : main;
     if (!form) continue;
     if (shown(form.address) !== shown(main.address)) throw new InvoicePdfError(`Auf Seite ${i + 1} steht eine andere Anschrift als auf der ersten. Bitte in EMMA ändern.`);
-    const others = lines.filter((l) => l.page === i && !form.address.includes(l) && !form.below.includes(l));
+    const others = lines.filter((l) => l.page === i && !form.address.includes(l) && !form.below.includes(l) && (form.right === null || originOf(l)[0] < form.right - 0.5));
     const box = pdfPages[i].getCropBox();
-    const done = writeInForm(form, pages[i], others, wanted, box.x + box.width - 24, (letter, bold) => (metrics.font(bold ? 'bold' : 'regular').fontSize(1).widthOfString(letter) * 1.1));
+    const right = form.right === null ? box.x + box.width - 24 : form.right - form.pitch;
+    const done = writeInForm(form, pages[i], others, wanted, right, (letter, bold) => (metrics.font(bold ? 'bold' : 'regular').fontSize(1).widthOfString(letter) * 1.1));
     if (!done) return null;
     if ('tooLong' in done) throw new InvoicePdfError(`Die Zeile «${done.tooLong.slice(0, 60)}» ist zu lang für den Platz auf der Rechnung. Bitte auf zwei Zeilen verteilen.`);
     if ('tooMany' in done) throw new InvoicePdfError(`Für ${wanted.length} Zeilen ist auf der Rechnung kein Platz. Bitte Zeilen zusammenfassen.`);

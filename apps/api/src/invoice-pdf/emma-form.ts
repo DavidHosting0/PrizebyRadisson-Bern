@@ -6,7 +6,11 @@ import type { TextLine } from './pdf-text';
  *
  *   VAT number, company number, name, street, postcode, "City - Country"
  *
- * What a customer does not have is left out, and the rest moves up.
+ * What a customer does not have is left out, and the rest moves up. For a guest
+ * the number of their document can stand above the name.
+ *
+ * What was paid at the hotel has a second address to the right, under a heading
+ * of its own ("Postal address:"). That one is not touched.
  *
  * Right below come rows with bold labels (party, reservation, voucher). They
  * belong to EMMA's booking, not to the address; they only move along when the
@@ -21,6 +25,8 @@ export type EmmaForm = {
   below: TextLine[];
   /** Distance from line to line. */
   pitch: number;
+  /** Where the second address starts, if there is one: up to there is room. */
+  right: number | null;
 };
 
 /** Where a line starts, spaces included. */
@@ -29,10 +35,15 @@ const startsBold = (l: TextLine) => l.runs[0].bold;
 const sameRow = (a: TextLine, b: TextLine) => Math.abs(a.y - b.y) < 0.3 * Math.min(a.size, b.size);
 
 export function findEmmaForm(all: TextLine[], page = 0): EmmaForm | null {
-  const lines = all.filter((l) => l.page === page);
-  for (const heading of lines) {
-    if (!startsBold(heading) || !heading.text.endsWith(':') || /\d/.test(heading.text)) continue;
+  const onPage = all.filter((l) => l.page === page);
+  const isHeading = (l: TextLine) => startsBold(l) && l.text.endsWith(':') && !/\d/.test(l.text);
+  for (const heading of onPage) {
+    if (!isHeading(heading)) continue;
     const x = originOf(heading)[0];
+    // One other heading beside it, to the right: the second address. Its rows are a bit off, so they look like columns of a table.
+    const beside = onPage.filter((l) => l !== heading && sameRow(l, heading));
+    const right = beside.length === 1 && isHeading(beside[0]) && originOf(beside[0])[0] > x ? originOf(beside[0])[0] : null;
+    const lines = right === null ? onPage : onPage.filter((l) => originOf(l)[0] < right - 0.5);
     const column = lines.filter((l) => l.y < heading.y && Math.abs(originOf(l)[0] - x) < 0.5 && Math.abs(l.size - heading.size) < 0.4 * heading.size);
     const address: TextLine[] = [];
     let last = heading;
@@ -59,13 +70,17 @@ export function findEmmaForm(all: TextLine[], page = 0): EmmaForm | null {
       below.push(l);
       bottom = l.y;
     }
-    return { heading, address, below, pitch };
+    return { heading, address, below, pitch, right };
   }
   return null;
 }
 
-/** "NL000000000B00", "CHE-000.000.000 MWST", "00000000": a number of the company, not a name, street or postcode. */
+/** One word of capitals and digits, with three digits or more: a passport or identity card ("X1A23B45"). */
+const DOCUMENT = /^(?=(?:\D*\d){3})[A-Z\d]{7,12}$/;
+
+/** "NL000000000B00", "CHE-000.000.000 MWST", "00000000", the number of a guest's document: not a name, street or postcode. */
 export function isCompanyNumber(text: string): boolean {
+  if (DOCUMENT.test(text.trim())) return true;
   const s = text.replace(/\b(?:MWST|TVA|IVA|VAT|HR)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
   const digits = s.replace(/\D/g, '').length;
   return digits >= 6 && digits >= 0.6 * s.length && !/\p{Ll}/u.test(s);

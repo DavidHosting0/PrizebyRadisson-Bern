@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {
   AttachmentError,
   MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_PER_REPLY,
   checkUpload,
   decodeUploadName,
   detectAttachmentType,
@@ -58,11 +59,13 @@ test('checkUpload accepts PDF/JPG/PNG up to 10 MB and refuses the rest', () => {
   assert.throws(() => checkUpload({ originalname: 'big.pdf', buffer: big }), AttachmentError);
 });
 
-test('parseAttachmentIds: unique ids, at most five', () => {
+test('parseAttachmentIds: unique ids, not too many', () => {
   const id = (n: number) => `cmxi451jp0004hi4gx2s5sc${n}d`;
+  const many = (n: number) => Array.from({ length: n }, (_, i) => id(i + 1));
   assert.deepEqual(parseAttachmentIds(undefined), []);
   assert.deepEqual(parseAttachmentIds([id(1), id(1), id(2)]), [id(1), id(2)]);
-  assert.throws(() => parseAttachmentIds([id(1), id(2), id(3), id(4), id(5), id(6)]), AttachmentError);
+  assert.equal(parseAttachmentIds(many(MAX_ATTACHMENTS_PER_REPLY)).length, 15);
+  assert.throws(() => parseAttachmentIds(many(MAX_ATTACHMENTS_PER_REPLY + 1)), /Höchstens 15 Anhänge/);
   assert.throws(() => parseAttachmentIds(['../x']), AttachmentError);
   assert.throws(() => parseAttachmentIds('x'), AttachmentError);
 });

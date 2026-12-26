@@ -142,6 +142,7 @@ const request = (reservation: Partial<ReservationKeys>, action: GuestRequest['ac
   reservation: { ...emptyReservation(), ...reservation },
   changes: [],
   sendTo: null,
+  allStays: false,
 });
 
 test('searchRequests: one result per reservation, in order, with the steps', async () => {
@@ -233,7 +234,16 @@ test('searchDue: never searched, or something not found and long enough ago', ()
 type TicketFixture = { id: string; team: string; details: unknown };
 const ANALYSED_AT = new Date('2027-01-05T08:00:00.000Z');
 
-const NO_EMMA: EmmaReservationReader = { isAvailable: async () => false, reservation: async () => assert.fail('EMMA is off'), guests: async () => assert.fail('EMMA is off') };
+const notAsked = async () => assert.fail('EMMA must not be asked for this');
+const NO_EMMA: EmmaReservationReader = {
+  isAvailable: async () => false,
+  reservation: notAsked,
+  guests: notAsked,
+  staysOn: notAsked,
+  staysOfName: notAsked,
+  staysOfNumber: notAsked,
+  reservationOfInvoice: notAsked,
+};
 
 function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO_EMMA) {
   const saved: { id: string; where: Record<string, unknown>; data: { updatedAt: Date; details: { topics: string[]; replyBasis: string; reservationSearch: { source: string; results: { status: string; sender: unknown }[] } } } }[] = [];
@@ -312,6 +322,7 @@ test('searchTicket: with EMMA, a number is found that PrizeBern does not have st
   const ticket = { id: 'future', team: 'PZ | Billing Bern', details };
   const emmaDay = (iso: string) => `/Date(${Date.parse(`${iso}T00:00:00Z`)})/`;
   const emma: EmmaReservationReader = {
+    ...NO_EMMA,
     isAvailable: async () => true,
     reservation: async (_, id) => ({ ReservationId: id, ArrivalDate: emmaDay('2027-04-01'), DepartureDate: emmaDay('2027-04-03'), MainGuestName: 'BEISPIEL, MIA', Status: '03' }),
     guests: async () => [{ Surname: 'BEISPIEL', FirstName: 'MIA', Mail: 'mia@example.com' }],

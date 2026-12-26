@@ -176,6 +176,7 @@ export type SearchStepKind =
   | 'guestMailWindow'
   | 'guestAfterMail'
   | 'addressPeriod'
+  | 'addressName'
   | 'otherGuestMailWindow'
   | 'companyMailWindow'
   | 'similarStay'

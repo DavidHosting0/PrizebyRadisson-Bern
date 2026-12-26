@@ -1951,14 +1951,13 @@
     "emptySearch": "No tickets found.",
     "empty": "No tickets in this view.",
     "col": {
-      "number": "No.",
+      "from": "From",
       "subject": "Subject",
       "category": "Category",
-      "status": "Status",
       "activity": "Activity"
     },
     "unread": "Unread in Puzzel",
-    "overdue": "Reply overdue",
+    "dueAt": "by {time}",
     "status": {
       "OPEN": "Open",
       "PENDING": "Pending",
@@ -1970,8 +1969,20 @@
     },
     "limitNote": "Showing the newest {count} tickets. Use search to find older ones.",
     "limitNoteSearch": "The latest {count} results are shown. Add another word to narrow the search.",
+    "work": {
+      "title": "Progress",
+      "answer": "Ready",
+      "decide": "To clarify",
+      "sent": "Answered",
+      "open": "No draft"
+    },
+    "sort": {
+      "title": "Order",
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "deadline": "Closest deadline first"
+    },
     "filter": {
-      "button": "Filters",
       "reset": "Clear filters",
       "empty": "No tickets match these filters.",
       "topic": "Topic",
@@ -2052,7 +2063,7 @@
       "searchedAt": "Searched {time}",
       "source": {
         "emma_stored": "in the stored EMMA reservations",
-        "emma_live": "by number in EMMA, by date in the stored reservations",
+        "emma_live": "in EMMA and in the stored reservations",
         "other": "in EMMA"
       },
       "unavailable": "Reservations are only searched for tickets of your own hotel.",
@@ -2076,6 +2087,7 @@
         "guestMailWindow": "name in the 3 months before the email",
         "guestAfterMail": "name after the email",
         "addressPeriod": "email address in the period",
+        "addressName": "name taken from the email address",
         "otherGuestMailWindow": "other guests around the email",
         "companyMailWindow": "company around the email",
         "guestEarlier": "name 3 to 12 months before the email",
@@ -2114,6 +2126,7 @@
         "guestMailWindow": "{name} in the 3 months before the email ({from} – {to})",
         "guestAfterMail": "{name} after the email ({from} – {to})",
         "addressPeriod": "Email address {address} in the period {from} – {to}",
+        "addressName": "{name} (from the email address), {from} – {to}",
         "otherGuestMailWindow": "Other guest {name} around the email ({from} – {to})",
         "companyMailWindow": "Company {company} around the email ({from} – {to})",
         "guestEarlier": "{name} 3 to 12 months before the email ({from} – {to})",
@@ -2132,8 +2145,6 @@
     },
     "decide": {
       "confirm": "This is the right one",
-      "confirmFetch": "Correct, get the invoice",
-      "confirmAll": "Confirm all {count}",
       "confirming": "Preparing …",
       "wrong": "Wrong reservation",
       "choose": "Choose",
@@ -2149,10 +2160,51 @@
       "fromMail": "From the email",
       "fetchInvoice": "Get the invoice"
     },
+    "review": {
+      "title": "Check the reply",
+      "back": "Back to the ticket",
+      "send": "Send",
+      "sending": "Sending …",
+      "next": "Next ticket",
+      "toList": "To the list",
+      "reply": "Reply",
+      "email": "Email to the guest",
+      "manual": "Written by hand",
+      "preview": "Preview",
+      "guestEmail": "Guest's email",
+      "openTab": "Open in a new tab",
+      "previewWaiting": "The invoice appears here as soon as it is ready.",
+      "writeAnother": "Write another reply",
+      "reading": "The AI is reading the ticket …",
+      "searching": "Searching in EMMA …",
+      "waiting": "Next",
+      "fetching": "Being fetched and adjusted …",
+      "writing": "Being written …",
+      "ready": "Ready to check",
+      "notNeeded": "Not needed",
+      "confirmIt": "Please confirm",
+      "pdfs": "{count, plural, one {# PDF attached} other {# PDFs attached}}",
+      "ticksTitle": "Confirm before sending",
+      "tick": {
+        "no_invoice": "No invoice is attached. The reply should go out like this anyway.",
+        "outdated": "A new email has arrived since this draft. The reply still fits."
+      },
+      "stop": {
+        "preparing": "Still being prepared",
+        "busy": "Something else is still running in Puzzel for this ticket.",
+        "no_text": "No text yet",
+        "ticks": "Please confirm the open points first"
+      },
+      "outcome": {
+        "sending": "Sending the reply",
+        "sent": "Reply sent",
+        "unclear": "Sending unclear"
+      }
+    },
     "editor": {
       "title": "Edit invoice",
       "open": "Invoice editor",
-      "back": "Back to the ticket",
+      "back": "Back to the reply",
       "invoices": "Invoices",
       "loadingList": "Looking for the invoices in EMMA …",
       "notConnected": "EMMA is not connected. You can open a PDF from your computer.",
@@ -2160,6 +2212,9 @@
       "noInvoices": "There is no invoice in EMMA for this reservation.",
       "attachedFiles": "Attached to the reply",
       "attachedBadge": "Attached",
+      "platformBadge": "Sent by {platform}",
+      "platformTitle": "Do not send",
+      "platformNote": "The guest gets this invoice from {platform} automatically. Ours shows a different amount from the one the guest paid.",
       "openFile": "Open a PDF from your computer",
       "opening": "Opening the invoice …",
       "wishes": "What the guest wants",
@@ -2218,8 +2273,6 @@
       }
     },
     "draft": {
-      "title": "Prepared reply",
-      "preparing": "The AI is assessing the ticket and preparing a reply …",
       "state": {
         "ready": "Ready to check",
         "needs_invoice": "Invoice missing",
@@ -2240,22 +2293,11 @@
         "decline": "Decline"
       },
       "step": {
-        "request": "Request",
         "reservation": "Reservation",
-        "invoice": "Invoice",
-        "review": "Check"
+        "invoice": "Invoice"
       },
-      "noInvoiceTopic": "Not about an invoice",
-      "requestAsks": "Details missing; the reply asks for: {items}",
-      "requestMissing": "Missing: {items}",
-      "asksNeedlessly": "Nothing is missing any more, but the text still asks for details. Please adjust it or write it again.",
       "checkSender": "check the sender",
-      "reservationNone": "No invoice or booking mentioned",
-      "invoiceNotNeeded": "No invoice needed",
-      "invoiceAttached": "Attached: {names}",
-      "invoiceRunning": "Creating …",
       "retryInvoice": "Try again",
-      "reviewHint": "Check the text and attachments, then send. The reply is signed “{name}”.",
       "cannotSend": "Sending is switched off, or you may not handle tickets.",
       "outdatedHint": "A new email arrived after this draft. It may no longer fit.",
       "regenerate": "Write again",
@@ -2266,18 +2308,15 @@
       "resetText": "Restore AI text",
       "saving": "Saving …",
       "editedBy": "Edited by {name}, {time}",
-      "aiWritten": "Written by AI. Changes are saved when you leave the field.",
-      "sendChecked": "Checked – send",
-      "noInvoiceConfirm": "No invoice PDF is attached, although the reply mentions one. Continue to send anyway?",
       "sentBy": "Sent by {name}, {time}",
       "sendingInfo": "Sending in Puzzel …",
       "unclearInfo": "Unclear whether the reply was sent. Please check in Puzzel.",
       "discardedBy": "Discarded by {name}, {time}",
-      "supersededInfo": "No longer needed: answered in Puzzel or ticket closed.",
-      "showText": "Show text",
-      "hideText": "Hide text"
+      "supersededInfo": "No longer needed: answered in Puzzel or ticket closed."
     },
     "detail": {
+      "answer": "Answer",
+      "aiAnalysis": "AI analysis",
       "title": "Ticket",
       "back": "Tickets",
       "notFound": "Ticket not found.",
@@ -2299,7 +2338,6 @@
       "opened": "Opened",
       "lastActivity": "Last activity",
       "urgency": "Urgency",
-      "task": "Task",
       "notAssessed": "Not assessed yet.",
       "aiNotConfigured": "Automatic assessment isn't set up.",
       "assessedAt": "Assessed automatically, {time}",
@@ -2324,12 +2362,8 @@
       "emptyEmail": "This email has no text.",
       "showQuoted": "Show earlier messages",
       "hideQuoted": "Hide earlier messages",
-      "replyDraft": "Suggested reply",
-      "replyNote": "never sent automatically",
-      "resetDraft": "Reset",
       "copied": "Copied",
       "copy": "Copy",
-      "sectionReservation": "Find the reservation",
       "request": "Request {n}",
       "bookingReference": "Booking no.",
       "missingInfo": "Still missing",
@@ -2360,9 +2394,6 @@
       "statusLabel": "Status in Puzzel",
       "statusApply": "Change",
       "takenOverBy": "taken over by {name}",
-      "replyTitle": "Reply",
-      "replyNoteSend": "sent only after confirmation",
-      "sendInPuzzel": "Send in Puzzel …",
       "type": {
         "ASSIGN": "Take over",
         "STATUS": "Status: {status}",
@@ -2376,21 +2407,15 @@
         "UNKNOWN": "Unclear"
       },
       "dialog": {
-        "title": "Send reply in Puzzel",
         "to": "To",
         "cc": "CC",
-        "recipientsNote": "Puzzel replies to this address. If Puzzel shows a different one, nothing is sent. Other recipients only directly in Puzzel.",
         "recipientsFromPuzzel": "Recipients taken from Puzzel (last attempt).",
         "statusAfter": "Status afterwards",
-        "text": "Text",
         "puzzelAdds": "Puzzel completes the email as when replying in Puzzel (e.g. signature).",
         "noRecipient": "No guest address known. Please reply directly in Puzzel.",
         "stale": "Puzzel has newer emails. Please reload the emails first and check the reply.",
         "senderDoubt": "This person may not belong to the reservation that was found. An invoice contains personal details of the guest.",
-        "senderChecked": "Checked: {address} may receive the attachments.",
-        "cancel": "Cancel",
-        "send": "Send",
-        "sending": "Handing over …"
+        "senderChecked": "Checked: {address} may receive the attachments."
       },
       "attachments": {
         "label": "Attachments",

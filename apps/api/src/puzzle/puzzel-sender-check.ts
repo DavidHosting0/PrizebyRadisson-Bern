@@ -55,7 +55,7 @@ const PUBLIC_MAIL = new Set(
 /** Booking channels stand in the client field without being the guest's company; anyone can book through them. */
 const CHANNELS = new Set('booking bookingcom expedia agoda trivago hrs airbnb hotels hotelscom ctrip trip tripcom radisson direct dayuse google web'.split(' ').map((w) => nameWords(w)[0]));
 
-const isChannel = (name: string): boolean => CHANNELS.has(nameWords(name)[0]) && !name.includes(',');
+export const isChannel = (name: string): boolean => CHANNELS.has(nameWords(name)[0]) && !name.includes(',');
 
 const domainOf = (address: string): string => address.slice(address.lastIndexOf('@') + 1).toLowerCase();
 const underDomain = (domain: string, parent: string): boolean => domain === parent || domain.endsWith(`.${parent}`);

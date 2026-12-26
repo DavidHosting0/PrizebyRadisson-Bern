@@ -224,6 +224,23 @@ export function loginPausedUntil(failedLogins: number, now: Date): Date | null {
   return new Date(now.getTime() + ms);
 }
 
+/** Requests to EMMA at the same time, at most. */
+const AT_ONCE = 4;
+
+/**
+ * Read something for each item, a few at a time, in the order of the items.
+ * The first one goes alone: if EMMA needs a new sign-in, that happens once.
+ * Nothing more is asked for after a failure, so the list may be shorter.
+ */
+export async function readEach<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = [];
+  while (out.length < items.length && !out.some((r) => r.status === 'rejected')) {
+    const next = items.slice(out.length, out.length + (out.length ? AT_ONCE : 1));
+    out.push(...(await Promise.allSettled(next.map((x) => read(x)))));
+  }
+  return out;
+}
+
 /** Error text that is safe to store and show: one line, no URLs with query strings. */
 export function safeErrorText(e: unknown, max = 300): string {
   const raw = e instanceof Error ? e.message : String(e);

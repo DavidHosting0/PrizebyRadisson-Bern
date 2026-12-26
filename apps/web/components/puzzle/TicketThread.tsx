@@ -279,7 +279,7 @@ function SenderTag({ guest }: { guest: boolean }) {
   return (
     <span
       className={clsx(
-        'shrink-0 rounded px-1.5 py-px text-[11px] font-medium uppercase tracking-wide',
+        'shrink-0 rounded px-1.5 py-px text-xs font-medium',
         guest ? 'bg-[#2B5A8C]/40 text-[#9CC5F0]' : 'bg-white/[0.07] text-slate-400',
       )}
     >

@@ -9,11 +9,11 @@ the result with the analysis. Only then is the reply written (section 8), so it
 does not ask the guest for dates the hotel has already found.
 
 The goal is that the reservation is found **in EMMA itself**, with what Puzzel
-says. Today EMMA is asked for a reservation by its **number**, and for the
-**guests** of a reservation (section 5a). Searches by date and name still run
-against the reservations PrizeBern already keeps from EMMA
-(`ReservationSnapshot`, section 5b) until a look into EMMA has shown how EMMA
-filters its list (section 6). Nothing more is built to search inside PrizeBern.
+says: by reservation, invoice and platform number, by the days, and by the
+guest's name (section 5a). The reservations PrizeBern already keeps from EMMA
+(`ReservationSnapshot`, section 5b) stand behind it, for what EMMA cannot list
+and for when it does not answer. Nothing more is built to search inside
+PrizeBern.
 
 On the ticket page a person sees the reservation with its data and confirms it
 with **one click**. The click prepares the rest: the invoices from EMMA (once
@@ -35,7 +35,8 @@ Code:
 | Writing the reply after the search (section 8) | `apps/api/src/puzzle/puzzel-reply.ts` (rules, prompt), `puzzel-reply.service.ts` |
 | What people decided, hit rate (section 11) | `apps/api/src/puzzle/puzzel-reservation-decision.ts` (rules), `puzzel-reservation-decision.service.ts` (table `PuzzelTicketReservation`) |
 | Fetching the invoices after the click (section 11) | `apps/api/src/puzzle/puzzel-invoice-bridge.ts`, `puzzel-draft.service.ts` |
-| Ticket page | `apps/web/components/puzzle/TicketSidebar.tsx` (`ReservationCard`), `ReservationDecision.tsx`, `PreparedReply.tsx`, `TicketActions.tsx` (send dialog) |
+| Ticket page (`/r/puzzle/[ticketId]`) | `apps/web/components/puzzle/TicketSidebar.tsx` (`ReservationCard`), `ReservationDecision.tsx` |
+| Check page, where the reply is sent (`/r/puzzle/[ticketId]/antwort`) | `apps/web/components/puzzle/ReplyReview.tsx`, `ReservationCheck.tsx`, `ReviewPreview.tsx`, `usePuzzelTicket.ts`; rules in `apps/web/lib/puzzel-review.ts` |
 | Made-up test mails that measure all of this (section 7) | `apps/api/test/puzzel-eval/` |
 
 ## 1. What the AI writes down per reservation
@@ -59,6 +60,11 @@ can be empty.
 A mail about several reservations gives several requests. Details that belong
 to all of them (the company, for example) are copied into each one. Two
 numbers of the same reservation go into one entry.
+
+`requests[i].allStays` is true when the mail means **all** stays of one guest in
+a period, or all rooms of one booking number, without listing them. That is one
+request, and its dates go into `periodFrom` / `periodTo` (section 2).
+`details.requestsLeftOut` says how many requests did not fit (more than 12).
 
 The analysis also stores `details.topics`: what the ticket is about, most
 important first, at most three. The topics are `invoice`, `payment`, `refund`,
@@ -91,11 +97,13 @@ steps are left out):
 | 6 | `otherGuestStay` | another guest's name with the dates | strong |
 | 7 | `roomArrival` | the room with the dates | strong |
 | 7a | `addressStay` | the guest's email address with the dates | strong |
+| 7b | `addressName` | only when the mail has no name: first and last name from the address (`mia.beispiel@…`, both ways round), with the dates | weak |
 | 8 | `companyArrival` | the company with the dates | weak |
 | 9 | `guestPeriod` | the name in the approximate period | strong with first and last name, else weak |
 | 10 | `guestMailWindow` | the name in stays from **92 days before** the first mail to the day after it | strong with first and last name, else weak |
 | 10 | `guestAfterMail` | instead of 10 for `cancellation` and `booking_change`: the name in reservations from the day before the mail to **365 days after** it | strong with first and last name, else weak |
 | 10a | `addressPeriod` | the guest's email address in the approximate period, else in the window of step 10 | strong when it is the sender's address, else weak |
+| 10b | `addressName` | as 7b, in the window of step 10a | weak |
 | 11 | `otherGuestMailWindow` | another guest's name in the same window | weak |
 | 12 | `companyMailWindow` | the company in the same window | weak |
 | 13 | `similarStay` | a name **spelled similarly**, with the dates | weak |
@@ -103,6 +111,19 @@ steps are left out):
 | 15 | `similarPeriod` | only without any date, and only for first and last name: a name spelled similarly in the approximate period, else in the window of step 10 | weak |
 
 If the nights and one date are known, the other date is filled in from them.
+
+**All stays of a guest** (`allStays`, e.g. "all my invoices from October and November"):
+
+- `guestPeriod` comes first, unless a booking number is named. It covers exactly the named period, without the extra day. A stay counts when any part of it lies inside.
+- Open at the end: up to the mail. Open at the start: one year back. No period at all: the year before the mail (for cancellations the year after it).
+- If several fit, **all** are offered, by arrival. None is dropped because of the room, the company or an address (rule 4 of section 3 does not apply), and a person ticks the right ones.
+- The note says how many were found and in which period, and also when EMMA does not show every reservation with that name.
+- Each offered stay has its own `sender` check (section 9), so that one of a namesake stands out.
+- A company that asks for all invoices without naming guests is not covered: a person does that by hand.
+
+A stay found by `addressName` is taken only when the address the mail came from
+is on the reservation. Otherwise (another address, a platform's stand-in
+address, none, or an address that only stands in the text) a person decides.
 
 Only the **guest's** address is searched. Someone who writes for a guest (an
 assistant, a travel agency) may have stays of their own. Addresses of the hotel
@@ -145,6 +166,8 @@ Each step is plain data:
    - A `stay` step lists the stays that touch `from`..`to` and keeps those that match `match`.
    - An `address` step asks for the reservations with that email address whose stay touches `from`..`to`. An address on more than 5 reservations is an agency's; the step does not decide.
    - A window that was already read can answer a narrower one; it is not read twice.
+   - A source that cannot list a window (EMMA) is asked for the days or the name of the step instead (`findForStep`). What it finds comes on top of the window and is compared the same way.
+   - When it shows only some of the stays with a name (`complete: false`), a single hit is offered to a person and not taken, unless the guest's address is on it.
 2. Compare loosely, exactly as `puzzel-reservation-match.ts` does:
    - **Names**: lower case, no accents, `ü`/`ue`/`u` the same, titles ignored (`Herr`, `Mrs`, `Dr` …). Letters without a plain form are written as EMMA does: `ł` is `l`, `ø` is `oe` or `o`, `ı` is `i`, `đ` is `d`.
    - **One word or several** is the same: `O'Brien` and `OBRIEN`, `van den Berg` and `VANDENBERG`.
@@ -196,7 +219,8 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
         "stay": { "guestName": "BEISPIEL, MIA", "arrivalDate": "2026-11-10", "departureDate": "2026-11-12", "roomNumber": "410", "companies": [], "references": [] }
       },
       "confirmed": false,                // true: a person said so, nothing was searched (section 11)
-      "candidates": [],                  // for "choose", at most 8
+      "more": [],                        // further confirmed stays of this request, by arrival (section 11)
+      "candidates": [],                  // for "choose", at most 15; each with its own "sender" when all stays are meant
       "sender": { "fits": true, "reason": "name" },   // only for "found", see section 9; null when not compared
       "note": "Gefunden über Name und Anreise.",
       "steps": [ /* the whole plan with outcome and hits, see 2. */ ]
@@ -220,20 +244,24 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 `EmmaReservationSource` is made once per ticket. It asks EMMA first and has the
 stored source behind it:
 
-| Asked for | Where |
+| Asked for | In EMMA (`ZEYUI_RSRVS_SRV`, only `GET`) |
 | --- | --- |
-| Reservation number | EMMA: `GET Reservations(HotelId=…,ReservationId=…)` on `ZEYUI_RSRVS_SRV`. Also finds stays to come and long past, with today's data. When EMMA has none, the stored ones are asked. |
-| Guests and their mail addresses (`contactsOf`) | EMMA: `GET Reservations(…)/Guests`, only `Name`, `FirstName`, `Surname`, `Mail`. |
-| Stays by date | Only the stored reservations, until section 6 is done. |
-| Invoice number, platform number, mail address | Not possible yet (`unsupported`). |
+| Reservation number | `Reservations(HotelId=…,ReservationId=…)`. When EMMA has none, the stored ones are asked. |
+| Invoice number | `Invoice(InvoiceNumber=…,HotelId=…)` names the reservation, which is then read. |
+| Platform's booking number | `Reservations?search=…`. Every hit is opened, and its `Voucher` or `ExternalReference` must be this number. |
+| Name or room with dates | All arrivals of the arrival day, the day before and the day after (`ArrivalDate eq …`, one request per day). Only a departure date: the same with `DepartureDate`. |
+| Name without dates | `MainGuestName eq 'Last, First*'` and `MainGuestName eq 'First Last'` (`nameQueries`), over all years. |
+| Guests and their addresses (`contactsOf`) | `Reservations(…)/Guests`, only `Name`, `FirstName`, `Surname`, `Mail`. |
+| Names spelled differently, companies without dates | Only the stored reservations: EMMA has no search for that. |
+| Mail address | EMMA cannot search for it (`unsupported`, section 6). The name in the address is searched instead (`addressName`), and the reservation is opened to see whether the address is on it. |
 
-- `PuzzelEmmaReaderService` sends only `GET` requests and has one method per thing it reads. No draft is opened, so nothing is locked for colleagues.
+- Also finds stays to come and long past, with today's data.
+- **EMMA never says when it ignores a filter.** So everything it lists is compared again in code, and nothing is taken because EMMA listed it.
+- `PuzzelEmmaReaderService` has one method per thing it reads and no way to ask for another address. No draft is opened, so nothing is locked for colleagues.
 - It uses the EMMA sign-in the app already has (Admin → EMMA) and is off when the EMMA integration is off, without a stored sign-in, and in the night audit (02:00 to 07:00).
-- When the sign-in ran out, it is renewed once for all who wait, and at the earliest again after 10 minutes, so a wrong password does not lock the account.
-- At most 30 reads per ticket (`MAX_EMMA_READS`).
-- When EMMA does not answer, the stored reservations are searched and EMMA is not asked again for this ticket. The search never fails because of EMMA. Errors are logged without EMMA's own text, which may name a guest.
-- Without a sign-in the real EMMA answers `302` to `/my.policy` (checked on 2026-12-25); that is how the reader notices a sign-in that ran out.
-- Otherwise checked with made-up answers only. **Not yet tried signed in on the real EMMA**, above all what it answers for a number that does not exist (assumed: 404; anything else counts as "does not answer").
+- When the sign-in ran out, it is renewed once for all who wait, and at the earliest again after 10 minutes, so a wrong password does not lock the account. Without a sign-in EMMA answers `302` to `/my.policy`.
+- At most 40 reads per ticket (`MAX_EMMA_READS`), one after the other, about half a second to a second each. Most test mails need about 4, the longest 9. A day or a name is asked for once per ticket.
+- When EMMA does not answer, the stored reservations are searched and EMMA is not asked again for this ticket. The search never fails because of EMMA. A step only EMMA can do is then marked `error`, not "nothing found". Errors are logged without EMMA's own text, which may name a guest.
 
 ### 5b. The stored reservations
 
@@ -250,65 +278,64 @@ stored source behind it:
 
 Limits:
 
-- **Reservations that have not arrived yet** are not in it. The sync keeps arrivals of the day and in-house guests, and keeps them two years. By number they are found in EMMA (5a); by name and date not yet.
-- **Invoice numbers** and **platform booking numbers** cannot be looked up directly (`unsupported`). A booking number is still found through step 4 when it is in `bookingFileId` or `groupId`. Whether EMMA keeps the OTA number there is **not checked yet**.
-- Email addresses cannot be searched (`unsupported`).
+- **Reservations that have not arrived yet** are not in it. The sync keeps arrivals of the day and in-house guests, and keeps them two years. EMMA has them (5a).
+- **Invoice numbers** and **platform booking numbers** are not in it (`unsupported` while EMMA cannot be asked). A company's or group's booking number is found through step 4 when it is in `bookingFileId` or `groupId`.
+- Email addresses cannot be searched (`unsupported`), only the name in them (`addressName`).
 - Other guests and email addresses of a reservation are known here only when someone opened its details in PrizeBern (`detailEnc`). While EMMA answers, they come from there (5a).
 
-## 6. Connecting the rest of EMMA: dates, names, invoices
+## 6. How the real EMMA answers
 
-**The look comes first.** Three things cannot be known from the code: how EMMA
-filters its list by date and name, how it opens an existing invoice as PDF, and
-what the invoice status values mean. `scripts/puzzel-emma-look.js` finds out
-without guessing: a person who is signed in to EMMA pastes it into the browser
-console, searches and opens an invoice as usual, and copies the result. The
-script only listens: it notes the form of EMMA's own requests, and the names of
-the fields that came back. Its single request is EMMA's description of its
-fields (`$metadata`, a `GET`). Names, numbers, dates, addresses and amounts are
-covered up before anything is noted.
+Looked up on 2026-12-26 in the user's own EMMA window (`scripts/puzzel-emma-check.js`
+and a few more requests, only `GET`, no guest data kept). The made-up EMMA in
+`test/puzzel-eval/emma.ts` answers the same way.
 
-**In a session on the user's computer** (Claude desktop app, built-in browser)
-it goes faster. The user prefers this way (2026-12-25). A cloud session cannot
-do it: it has no browser window the user can see.
+| Asked | Answer |
+| --- | --- |
+| Unknown reservation number | `200` with an empty `ReservationId`, not `404` |
+| `ArrivalDate eq` or `DepartureDate eq` one day | All of that day, also a year ago or three months ahead. 10 to 222 rows, 0.5 to 1.5 s. `$top`/`$skip` work. |
+| A **range** of days (`ge`, `le`, `or`, with or without brackets) | **Wrong without an error**: only the first day, or nothing |
+| `MainGuestName eq 'Last, First*'`, `eq 'First Last'` | Each found 12 of 12 guests without a date, the first form with 1 or 2 rows |
+| `MainGuestName eq 'Last*'` with a common last name | About 50 guests at most, the oldest stays first. The one looked for was missing. `$skip` and `$orderby` do not bring more. |
+| A name EMMA does not know | **Any reservations**, as many as `$top` allows |
+| `Müller*`, `Mueller*`, `Muller*` | Different rows each, so all spellings are asked |
+| `'Müller, First*'` for a guest EMMA has with an umlaut | Found as `Müller` and as `Mueller` (2 of 2 guests, 1 row each), not as `Muller`: that brought 100 other reservations |
+| A last name of several words (tried with one guest) | `'LastWord, First*'` and `'First LastWord'` with only its last word both found it, with 2 rows |
+| `search=` with a Booking.com number (`Voucher`) | Exactly the one reservation (tried with one number) |
+| `search=` with an Expedia number (`Voucher`, ten digits) | Exactly the one reservation (tried with two numbers) |
+| `search=` with a number EMMA does not have | Nothing (`200`, no rows) |
+| `search=` with a mail address that is on a reservation | **Nothing**, neither with the guest's own address nor with a platform's (one each) |
+| `search=` with the second number in `ExternalReference` | Nothing |
+| Filter on `Status`, `Voucher`, `ExternalReference`, `BookingFileId`, `GroupId`, `MainClientName`, `Email` | **Ignored** |
+| `RoomId eq` | Works with a day, incomplete without |
+| `Voucher`, `ExternalReference`, `Email` | Empty in lists, filled in the single reservation |
+| `$inlinecount` | Always 0 |
+| `Reservations(…)/Guests` | Works; 4 of 5 had a mail address |
+| `Invoice(InvoiceNumber=…,HotelId=…)` | Names the reservation; unknown number: `404`. A filter on `InvoiceNumber` finds nothing. |
+| `Invoice(…)/$value` | The PDF (`application/pdf`, 2 s); no field of the invoice changed |
+| Status of invoices | `Billed` and `Paid` seen |
 
-1. Open `https://emma.rhg.radissonhotels.com/sap/bc/ui2/flp` in the built-in browser. The user signs in; Claude never types or reads the password.
-2. Run `scripts/puzzel-emma-check.js` in that tab. It is a promise with the result as text: at most about 45 `GET` requests, one after the other, no detail page, no PDF. It tells which way of searching by date, name, room, booking number, mail address and invoice number finds a known reservation again, what EMMA answers for an unknown number, and which invoice states exist.
-3. Run `scripts/puzzel-emma-look.js`, then the **user** opens an existing invoice as PDF ("Display"). The notes show the address EMMA itself uses.
-4. Write what was found into this section (only counts, yes/no, field names and codes), then build what is listed below.
+Of the 222 reservations arriving on one day, 91 were lost or declined web bookings
+(`Status 04`); they are left out.
 
-Goal: `EmmaReservationSource` also asks EMMA's Search Reservation app by date and
-name, so reservations PrizeBern does not keep (future stays, older stays) are
-found without a number too. The plan and the rules above stay as they are. Only the source
-changes.
+**Still open** (each needs the user's OK, as every look into live EMMA):
+
+- The app's own code against the real EMMA. So far only the same requests were made from the browser.
+- Names with other accents ("Lévy", "Søren", "Paweł") and several first names, and `'Last First'` without a comma, all without dates. With dates it does not matter: the whole day is read and compared here.
+- A guest EMMA has with an umlaut, who writes without one ("Muller"), is found without dates only in the stored reservations.
+- A run on a few closed tickets the user chooses, compared with what staff found by hand.
 
 **Rules for any work against live EMMA** (see also `docs/PUZZEL-API.md` and the EMMA notes):
 
+- The user signs in, in the built-in browser of the Claude desktop app; Claude never types or reads the password. Say before how many requests it will be, and keep to it.
 - Read-only OData `GET` requests only. No `POST`, `MERGE` or `PUT`. Never open a reservation's check-in or detail page: EMMA locks it for colleagues while it is open.
-- The first live test only after the user says yes, with the user signed in. Mask guest names in any output.
-- Never put guest data into the repository. Fixtures are made up.
-
-**What to build:**
-
-1. Complete `EmmaReservationSource` (`puzzel-emma-reservations.ts`), with one new method per search in `PuzzelEmmaReaderService`:
-   - `findByNumber('reservationNumber', value)` and `contactsOf(reservationId)`: **done** (section 5a).
-   - `findByNumber('bookingReference' | 'invoiceNumber', …)`: only once a live check shows which EMMA field or service holds these numbers. Until then, `canFindByNumber` returns `false` for them, and the plan falls back to step 4.
-   - `findByAddress(address, from, to)`: the reservations with this email address on a guest whose stay touches `from`..`to`. **To check live first**: whether a list can be filtered by the address (on the reservation or on the guest profile). If not, leave the method out; the address steps are then marked `unsupported`, and the address still helps through `contactsOf`.
-   - `findByStay(from, to)`: the `Reservations` list with the Search Reservation app's filter, `HotelId eq 'CHBRNPR'` plus a date filter.
-     - The app's filter uses `MainGuestName eq ''` and `RoomId eq ''` as "no filter" (`inHouseHarUiFilter`).
-     - With `query.lastName`, try `MainGuestName` as a narrowing filter, and with `query.roomNumber`, `RoomId`.
-     - **To check live first**: how the app filters by date (arrival, departure or stay), whether `ArrivalDate le … and DepartureDate ge …` works, and whether `MainGuestName` matches a part of the name or the whole of it.
-     - Without a name filter, page through the window (`$top`/`$skip`).
-   - Select only the columns a `ReservationCandidate` needs: `ReservationId`, `ArrivalDate`, `DepartureDate`, `RoomId`, `MainGuestName`, `MainClientName`, `CompanyName`, `GroupName`, `GroupId`, `BookingFileId`, `Status`. Leave out status `04`, as `candidateFromSnapshot` does.
-2. Keep the stored source behind EMMA, as in section 5a.
-3. Tests with a made-up EMMA answer, like `puzzel-emma-reservations.test.ts`. `test/puzzel-eval/emma.ts` is a stand-in for the finished source: with it, all test mails reach their goal.
-4. Live test (after the user's OK): a few closed tickets the user chooses. Compare with what staff found by hand.
+- Mask guest names in any output. Never put guest data into the repository. Fixtures are made up.
 
 **The invoices** (`PuzzelInvoiceBridge.invoicesOf`, section 11), after the source:
 
-- Built (`emma-invoice-fetch.ts`, `puzzel-emma-invoices.ts`), tried only against a made-up EMMA so far.
+- Built (`emma-invoice-fetch.ts`, `puzzel-emma-invoices.ts`). The addresses were checked in the real EMMA from the browser; the code itself has run only against a made-up one so far.
 - The list is `GET Invoice?$filter=HotelId eq … and ReservationId eq …`, as EMMA's own page asks for it (seen in a recording of the page): number, folio, date, holder, status, amount.
-- The PDF is `GET Invoice(InvoiceNumber='…',HotelId='…')/$value`. The address stands in the list's answer (`media_src`), but **has not been called live yet**.
-- **To check live first**: that this address gives the PDF without changing anything, and which status values exist. Only `Billed`, `Paid` and `Closed` are fetched by themselves. Cancelled ones are left out; with any other word a person decides in the editor.
+- The PDF is `GET Invoice(InvoiceNumber='…',HotelId='…')/$value`, the address in the list's answer (`media_src`). Called live once on 2026-12-26: it gives the PDF and changes nothing.
+- Only `Billed`, `Paid` and `Closed` are fetched by themselves. Cancelled ones are left out; with any other word a person decides in the editor.
 - Only read what exists. `CreateInvoice`, `RoundInvoice`, `showInvoicePopup` and the like **write** in EMMA: never without the user's explicit OK. A stay without an invoice is an error with a clear text ("noch keine Rechnung").
 
 **What a person does today** (the same steps by hand), for each request:
@@ -325,7 +352,7 @@ The ticket page shows this list per reservation, with what each step found ("Suc
 
 ## 7. Test mails
 
-`apps/api/test/puzzel-eval/` holds 59 **made-up** mails about 61 reservations (`mails.ts`) and a made-up hotel with about 1,570 stays (`hotel.ts`). Each mail says what a careful person would read in it, which reservation it means, and whether its sender belongs to that reservation. Use them to see whether a change helps or hurts.
+`apps/api/test/puzzel-eval/` holds 63 **made-up** mails with 65 requests (`mails.ts`) and a made-up hotel with about 1,570 stays (`hotel.ts`). Each mail says what a careful person would read in it, which reservation it means, and whether its sender belongs to that reservation. Use them to see whether a change helps or hurts.
 
 Every result is one of: `reached` (exactly the goal), `by_hand` (a person still has to pick), `missed`, or `wrong` (another reservation was taken). **`wrong` must never happen.**
 
@@ -335,8 +362,11 @@ Every result is one of: `reached` (exactly the goal), `by_hand` (a person still 
   node --require ts-node/register/transpile-only --test src/puzzle/*.test.ts test/puzzel-eval/*.test.ts
   ```
 
-  It runs twice: against the stored reservations, and against a stand-in for EMMA (`emma.ts`) that can search everything section 6 describes. With the stand-in, all 61 reach their goal. With the stored reservations 53 do; the other 8 are marked `later: 'EMMA'` and are not found today. The stand-in knows nothing about the real EMMA: it checks the plan, not the connection.
-- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it, and how many tokens it used. With `--replies` it also writes and prints the replies, which doubles the number of calls. Without mail names it takes all 59.
+  It runs three times (`emma.ts`):
+  - With the real `EmmaReservationSource` and a made-up EMMA that answers as section 6 describes, limits included: 64 of 65 reach their goal. This is what runs in the app. The last one has the address of a reservation but names another guest.
+  - With the stored reservations alone, as when EMMA does not answer: 60. The other 5 are marked `later: 'EMMA'`.
+  - With a hotel system that can be asked for everything: all 65. This checks the plan.
+- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it, and how many tokens it used. With `--replies` it also writes and prints the replies, which doubles the number of calls. Without mail names it takes all 63.
 
   It says how many calls it will make and then asks for the key of the module "Puzzel-Ticket-Analyse"; the key does not show while it is typed or pasted and is stored nowhere. Do not run it in a cloud session, because no key belongs there. On the server, a separate folder leaves the running app alone (no installation, no migration, no restart):
 
@@ -373,6 +403,7 @@ The analysis writes no reply any more. For each request, `reservationState` says
 - `details.replyBasis` stores the states the reply was written for. `null` means that it is not written yet. Analyses from before this order have no `replyBasis`; they keep the reply they came with.
 - The AI is asked only when a draft would be used: the ticket is open, the guest wrote last, and nobody has edited, sent or discarded the draft. Advertising gets no reply and no call.
 - When a later search finds the reservation, a draft that still asks for details is **written once more**. A draft somebody has edited stays as it is; the ticket page then says that nothing is missing any more.
+- When a platform like Expedia sends an invoice of the stay (section 11), the reply has to say so. So before a reply is written, the invoices of the **confirmed** reservations are read in EMMA, and what a platform sends is kept in `details.platformInvoices`. The AI is then told the name of the platform, nothing else from EMMA. If the draft was written before the confirmation, it is **written once more**; a changed text stays, and the page asks the person to check it. If EMMA does not answer, the reply stays as it is and "Erneut versuchen" looks again.
 - If the reply fails, the analysis and the search stay. The sync writes missing replies later (at most 5 per run) and waits one hour before it tries a failed ticket again.
 
 ## 9. Does the sender belong to the reservation?
@@ -392,7 +423,7 @@ For every reservation that was found, `checkSender` compares the person who gets
 | `stranger` | **no** | neither name nor company fits |
 
 - It **only warns**. Assistants, accounting departments and family members write for guests every day, and an address can be forged. A person decides.
-- The ticket page shows the reason. Before a reply **with attachments** goes to a sender who does not fit, the send dialog asks for a tick that the address was checked.
+- The ticket page shows the reason. Before a reply **with attachments** goes to a sender who does not fit, the check page asks for a tick that the address was checked.
 - Addresses and other guests are compared only when they are stored (`detailEnc`, filled when someone opened the reservation's details in PrizeBern). This reads the one reservation that was found, never many.
 - Searches from before this check have no result (`sender` is missing). "Erneut suchen" adds it.
 
@@ -428,7 +459,7 @@ the mail and decides:
 
 | On the page | Route | What it does |
 | --- | --- | --- |
-| "Das ist die richtige" / "Richtig, Rechnung holen", "Auswählen" for one of several, or a number typed in | `POST /puzzle/tickets/:id/reservation/confirm` `{ reservations: [{ requestIndex, reservationId }] }` | confirms it; with several reservations "Alle … bestätigen" confirms all that were found |
+| "Das ist die richtige" / "Richtig, Rechnung holen", "Auswählen" for one of several, or a number typed in | `POST /puzzle/tickets/:id/reservation/confirm` `{ reservations: [{ requestIndex, reservationId }] }` | confirms it; with several reservations "Alle … bestätigen" confirms all that were found. One request may have several reservations: the same `requestIndex` then comes several times, at most 15 in one call |
 | "Falsche Reservierung" | `POST …/reservation/reject` `{ requestIndex, reservationId }` | never offered again for this ticket; the search goes on without it |
 | "Zurücknehmen" | `DELETE …/reservation/:reservationId` | takes back either one |
 
@@ -443,17 +474,43 @@ After the click, in this order:
 3. If the reply still asks for details that are known now, it is written once more (section 8). A reply somebody has edited stays.
 4. The invoices are fetched and attached (below).
 
-The page never confirms by itself. If the sender is in doubt (section 9) or
-several reservations fit, there is no one-click button for all; the person
-decides each one in the card.
+**The check page confirms by itself** when the search is sure of a reservation
+(`found`) and nothing speaks against the sender (`nextAutoStep` in
+`puzzel-review.ts`). This happens when a person opens the page, and it is stored
+in their name. If the sender is in doubt (section 9) or several reservations fit,
+the person decides. Sending always takes a person. The hit rate below cannot tell
+these confirmations from those a person clicked.
 
-**Invoices** (`runInvoiceStep`). The bridge only reads: `invoicesOf(reservation, request)` gives the PDFs as they are in EMMA now.
+**Several reservations for one request**: several rooms under one booking number, or all stays of a guest in a period (section 2).
+
+- What is sent for a request **replaces** what was confirmed for it before. `DELETE` takes back a single one.
+- In the stored result the first stay (by arrival) is `match`, the others are in `more`. While nothing is confirmed they are all in `candidates`, at most 15.
+- If a stay is added later, the invoices are fetched again for all of them. If somebody has already changed a file in the invoice editor, nothing is replaced; a note names the missing reservation instead.
+- The AI writes down at most 12 requests per mail. If the mail names more, `requestsLeftOut` says how many are missing, and so does the note on the reply.
+
+**Invoices** (`runInvoiceStep`). The bridge only reads: `invoicesOf(reservation)` gives the PDFs as they are in EMMA now.
 
 - Only for **confirmed** reservations, so nobody gets an invoice because of a guess. If several requests need one, all must be confirmed.
-- All invoices or none. If one cannot be fetched, the step shows why and can be tried again.
+- **All** invoices of the stay that the hotel sends, also when the mail names only one number (the user's rules, 2026-12-26). A stay has one, sometimes two for different items: what was paid in advance through a platform, and what was paid on arrival, like the city tax.
+- Except what was paid in advance through a booking platform (`puzzel-platform-invoices.ts`). **Only the address top left on the invoice counts**, not how the stay was booked:
+
+  | Top left on the invoice | What happens |
+  | --- | --- |
+  | Expedia, Hotels.com, Agoda, HRS, Airbnb, Trip.com and the like | **never sent**. The guest gets one from the platform by itself, and ours shows another amount, because the platform keeps its commission. The other invoice of the stay is attached as usual. If there is no other one, nothing is attached and the reply says that the platform sends it. The invoice editor shows it, but does not offer to attach it. |
+  | anything else: Booking.com, Radisson itself, a guest, a company | sent, also when the stay was booked through Expedia |
+
+  The address is read from the PDF. Where it is not found, EMMA's holder name counts, but only when the invoice names that platform too or has no text. A platform that is missing in the list is one line there.
+
+  **Seen in the real EMMA** on 2026-12-26 (8 stays, 14 invoices, only `GET`, no guest data kept):
+
+  - What was paid in advance is `Billed` and has the platform top left: Expedia (4 of 4), Agoda, Trip.com. EMMA's own form (section 12) was recognised on all of them.
+  - What was paid at the hotel is `Paid` and has no platform name anywhere on it (8 of 8). EMMA's list named the guest on seven and **Expedia on one**, so the list alone is not enough.
+  - Dayuse and Booking.com: one invoice, `Paid`, for the guest.
+  - "APPSMEDIA - IOS" as the booking channel is Radisson's own app (the user, 2026-12-26), so not a platform.
+- All invoices or none. If one cannot be fetched, the step shows why and can be tried again. Trying again after a failure still stops at an unclear wish; only who has seen that question can fetch the invoice as it is.
 - If the guest wants something **changed**, section 12 decides: another recipient is written into the PDF, anything else has to be changed in EMMA first.
 - If the decision is taken back or corrected, the fetched files are removed, also those changed in the invoice editor. Files a person attached from their computer stay.
-- At most 5 files per reply, PDF only, 10 MB each.
+- At most 15 files per reply (`MAX_ATTACHMENTS_PER_REPLY`), PDF only, 10 MB each. If there are more, none is attached and the note says so. **Open:** whether Puzzel accepts that many in one mail was never tried.
 - `EmmaInvoiceBridge` is the provider of `PUZZEL_INVOICE_BRIDGE` in `puzzle.module.ts`. It uses the EMMA login stored in PrizeBern. While EMMA is switched off or has no login, the click only confirms, and the PDF is attached by hand.
 
 **Hit rate** (Admin → Puzzel, `GET /puzzle/search-quality`, last 90 days). Each decision also stores what the search had said at that moment. Counted once per request: found by itself and right, only suggested, not found (a number was typed in), wrong. No names, and nothing about who clicked how often.
@@ -475,8 +532,14 @@ the mail gives a complete new one. Otherwise nothing is attached and the note sa
 what is missing, e.g. "Die Adresse des neuen Empfängers fehlt". If any one invoice
 is unclear, none is attached.
 
+**Two invoices of one stay** (section 11): what the guest wants goes onto every
+invoice the hotel sends, so not onto the one from Expedia. When the mail names both and becomes two requests, their wishes are put
+together; only when they contradict each other a person decides. When an
+invoice is made out to a booking platform and the mail names an address or a
+VAT number but no name, a person decides too, because those are not the platform's.
+
 **By hand** in the invoice editor (`/r/puzzle/[ticketId]/rechnung`, link
-"Rechnungs-Editor" in the prepared reply): choose an invoice of the confirmed
+"Rechnungs-Editor" on the check page): choose an invoice of the confirmed
 reservations or a PDF from the computer, check or type the recipient, look at the
 result next to the original, attach it to the reply. For a second invoice of the
 same stay the editor offers the recipient typed for the first one.
@@ -502,4 +565,13 @@ Rules of the PDF part (`changeRecipient`), for every PDF:
 
 Routes, all under `/puzzle`: `GET tickets/:id/invoices`, `GET tickets/:id/invoices/:reservationId/:invoiceNumber/file`, `POST tickets/:id/invoice-editor/read`, `…/change`, `…/attach`, `GET attachments/:id/file`. They need `PUZZEL_TICKETS_READ` and `PUZZEL_TICKETS_WRITE` (looking at an attachment only the first), and `RESERVATIONS_READ` for anything from EMMA. An invoice is only given out when its reservation is confirmed for that ticket. Nothing is stored before "An die Antwort anhängen".
 
-Tests: `test/invoice-pdf/`, `src/puzzle/puzzel-invoice-changes.test.ts`. All invoices in them are made up; `sample-emma-invoice.ts` is built like EMMA's form. Tried by hand on one real invoice, which is not in the repository. Fetching an invoice from the real EMMA has not been tried yet.
+Tests: `test/invoice-pdf/`, `src/puzzle/puzzel-invoice-changes.test.ts`. All invoices in them are made up; `sample-emma-invoice.ts` is built like EMMA's form. Tried by hand on one real invoice, which is not in the repository. The app's own code has not fetched one from the real EMMA yet.
+
+**What was paid at the hotel** (`Paid`, two looked at in the real EMMA on 2026-12-26, only their build, texts masked) is the same form with more on it:
+
+- Beside "Fiscal information:" stands a second address, "Postal address:", with the guest. By the user's rule only the one on the left changes; the right one keeps the guest, and the note to staff says that the old name is still there.
+- Above the guest's name stands the number of their document. It goes when somebody else becomes the recipient.
+- The street, the postcode and even the city can be missing (" - Switzerland").
+- The address is on every page. Numbers are written as `[<hex>]TJ`, umlauts come from `C005`, and it says "Copy".
+
+Until then the code did not see the left address because of the right one, and took "Postal address:" for the recipient. `sampleEmmaInvoice({ paid: true })` is built the same way. **Open:** the app's code has not run on a real one of these yet.

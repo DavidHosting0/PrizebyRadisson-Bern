@@ -14,7 +14,7 @@ const bundle = await build({
   format: 'esm',
   write: false,
 });
-const { filterOptions, filterRows, filterTotal, filtersFrom } = await import(
+const { filterOptions, filterRows, filterTotal, filtersFrom, sortFrom, sortRows, workStateOf } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -62,4 +62,33 @@ test('entries that no ticket has are left out, but not the chosen one', () => {
 test('filtersFrom: only known values from the address', () => {
   const params = new URLSearchParams('topic=refund&urgency=huge&category=none&view=closed');
   assert.deepEqual(filtersFrom(params), { category: 'none', topic: 'refund' });
+});
+
+test('whose turn it is', () => {
+  const work = (draftState, reservationStatus) => workStateOf({ draftState, analysis: { reservationStatus } });
+  assert.equal(work('ready', 'not_found'), 'answer');
+  // The invoice comes by itself once someone answers.
+  assert.equal(work('needs_invoice', 'found'), 'answer');
+  assert.equal(work('needs_invoice', 'choose'), 'decide');
+  assert.equal(work('needs_invoice', null), 'decide');
+  assert.equal(work('invoice_failed', 'found'), 'decide');
+  assert.equal(work('send_failed', 'found'), 'decide');
+  assert.equal(work('sent', 'found'), 'sent');
+  assert.equal(work('discarded', 'found'), 'open');
+  assert.equal(workStateOf({ analysis: null }), 'open');
+});
+
+test('order: oldest first, or by the time the reply is due', () => {
+  const rows = [
+    { id: 'a', lastActivityAt: '2026-12-26T10:00:00Z', respondBy: null },
+    { id: 'b', lastActivityAt: '2026-12-25T10:00:00Z', respondBy: '2026-12-27T10:00:00Z' },
+    { id: 'c', lastActivityAt: '2026-12-24T10:00:00Z', respondBy: '2026-12-26T12:00:00Z' },
+    { id: 'd', lastActivityAt: null, respondBy: null },
+  ];
+  assert.equal(ids(sortRows(rows, 'newest')), 'abcd');
+  assert.equal(ids(sortRows(rows, 'oldest')), 'cbad');
+  assert.equal(ids(sortRows(rows, 'deadline')), 'cbad');
+  assert.equal(ids(rows), 'abcd');
+  assert.equal(sortFrom('deadline'), 'deadline');
+  assert.equal(sortFrom('nonsense'), 'newest');
 });

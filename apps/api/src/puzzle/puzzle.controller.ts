@@ -180,7 +180,7 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   async retryDraftInvoice(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    return this.drafts.retryInvoice(id);
+    return this.puzzle.retryInvoice(id);
   }
 
   @Delete('attachments/:id')

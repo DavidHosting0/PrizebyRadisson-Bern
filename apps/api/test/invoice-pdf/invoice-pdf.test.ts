@@ -169,6 +169,7 @@ test('typed lines are cleaned', () => {
 });
 
 test('names and locks', () => {
+  assert.equal(lockOf('Postal address:'), 'label');
   assert.ok(sameName('Muster, Erika', 'Frau Erika Muster'));
   assert.ok(sameName('Beispiel Reisen International Gmb', 'BEISPIEL REISEN INTERNATIONAL GMBH'));
   assert.ok(sameName('Beispiel B.V.', 'BEISPIEL BV'));

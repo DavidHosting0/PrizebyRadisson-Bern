@@ -105,6 +105,17 @@ export const STAYS = {
   accountantsOwn: stay('BIERI, CLAUDIA', '2026-11-05', '2026-11-06', '569', { client: 'Rosenberg Optik AG', mails: ['c.bieri@rosenberg-optik.example.com'] }),
   accountantsFirm: stay('AESCHLIMANN, ROLAND', '2026-11-26', '2026-11-27', '570', { client: 'Rosenberg Optik AG' }),
   sharedAddress: stay('LEUENBERGER, KARL', '2026-11-10', '2026-11-12', '571', { mails: ['buero.leuenberger@example.com'] }),
+  // All stays of one guest, and somebody else with the same name
+  oftenAugust: stay('AEBISCHER, LENA', '2026-08-10', '2026-08-12', '572', { mails: ['lena.aebischer@example.com'] }),
+  oftenOctober1: stay('AEBISCHER, LENA', '2026-10-12', '2026-10-14', '573', { mails: ['lena.aebischer@example.com'] }),
+  oftenOctober2: stay('AEBISCHER, LENA', '2026-10-28', '2026-10-30', '574', { mails: ['lena.aebischer@example.com'] }),
+  oftenNamesake: stay('AEBISCHER, LENA', '2026-11-05', '2026-11-06', '575', { mails: ['aebischer.l@nussbaum.example.com'] }),
+  oftenNovember: stay('AEBISCHER, LENA', '2026-11-17', '2026-11-19', '576', { client: 'Booking.com' }),
+  oftenDecember: stay('AEBISCHER, LENA', '2026-12-02', '2026-12-04', '577', { mails: ['lena.aebischer@example.com'] }),
+  // Three rooms under one booking number
+  rooms1: stay('NIEDERBERGER, TIMO', '2026-11-20', '2026-11-22', '578', { client: 'Booking.com', platformNumber: '5120099812' }),
+  rooms2: stay('NIEDERBERGER, TIMO', '2026-11-20', '2026-11-22', '579', { client: 'Booking.com', platformNumber: '5120099812' }),
+  rooms3: stay('STUCKI, EVELYNE', '2026-11-20', '2026-11-22', '590', { client: 'Booking.com', platformNumber: '5120099812' }),
 } satisfies Record<string, MadeUpStay>;
 
 /** An agency books with its own address: that address says nothing about one stay. */

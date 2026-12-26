@@ -40,7 +40,8 @@ export class PuzzelTicketFinderService {
       const inDetails = number ? Prisma.sql`OR regexp_replace(v #>> '{}', '[^0-9A-Za-z]', '', 'g') ~ ${`^0*${number}$`}` : Prisma.empty;
       const inReservation = scope.withReservation
         ? Prisma.sql`OR EXISTS (
-            SELECT 1 FROM jsonb_path_query(a."details", '$.reservationSearch.results[*].match') f
+            SELECT 1 FROM (VALUES ('$.reservationSearch.results[*].match'::jsonpath), ('$.reservationSearch.results[*].more[*]'::jsonpath)) p(path),
+              jsonb_path_query(a."details", p.path) f
             WHERE ${has(Prisma.sql`f->>'reservationId'`)} OR ${has(Prisma.sql`split_part(f->>'label', ' · ', 1)`)}
           )`
         : Prisma.empty;
@@ -84,7 +85,10 @@ export class PuzzelTicketFinderService {
       SELECT a."ticketId" FROM "PuzzelTicketAnalysis" a
       WHERE EXISTS (
         SELECT 1 FROM jsonb_path_query(a."details", '$.reservationSearch.results[*]') r
-        WHERE r->>'status' = 'found' AND r->'match'->>'reservationId' = ANY (${reservationIds})
+        WHERE r->>'status' = 'found' AND (
+          r->'match'->>'reservationId' = ANY (${reservationIds})
+          OR EXISTS (SELECT 1 FROM jsonb_path_query(r, '$.more[*]') m WHERE m->>'reservationId' = ANY (${reservationIds}))
+        )
       )
       ORDER BY a."updatedAt" DESC LIMIT ${MAX_IDS}`;
     return rows.map((r) => r.ticketId);

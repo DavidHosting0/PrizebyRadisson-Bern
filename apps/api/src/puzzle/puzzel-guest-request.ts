@@ -93,6 +93,11 @@ export type GuestRequest = {
   /** Short German line, e.g. "Rechnung 4711 mit Firmenadresse neu ausstellen". */
   label: string;
   reservation: ReservationKeys;
+  /**
+   * Not one reservation, but all that fit: every stay of a guest in a period
+   * (periodFrom, periodTo), or all rooms of one booking. False in older analyses.
+   */
+  allStays: boolean;
   changes: InvoiceChange[];
   /** Address the invoice should go to, when the sender names another one. */
   sendTo: string | null;
@@ -111,6 +116,8 @@ export type AnalysisDetails = {
   urgency: (typeof URGENCIES)[number];
   issueLabel: string;
   requests: GuestRequest[];
+  /** Reservations the mail names beyond MAX_REQUESTS: they are not in requests, a person has to look after them. */
+  requestsLeftOut: number;
   /** What is missing to finish the request (German). */
   missingInfo: string[];
   otherDetails: string[];
@@ -129,7 +136,12 @@ export type AnalysisDetails = {
   confidence: (typeof CONFIDENCES)[number];
   /** Result of the automatic search in the stored hotel reservations (see puzzel-reservation-search). */
   reservationSearch: StoredReservationSearch | null;
+  /** Confirmed stays with an invoice that a booking platform sends, as last seen in the hotel system (see puzzel-reply). */
+  platformInvoices: PlatformInvoice[];
 };
+
+/** ours: the hotel has an invoice for the guest too, e.g. for the city tax paid on arrival. */
+export type PlatformInvoice = { reservationId: string; platform: string; ours: boolean };
 
 /** One reservation the search found or offers, as stored with the analysis. */
 export type SearchHit = {
@@ -137,6 +149,8 @@ export type SearchHit = {
   label: string;
   /** What the page shows of it; null for searches from before December 2026, and for a number typed in that the search does not know. */
   stay: ReservationFacts | null;
+  /** Does the sender fit this one? Only where several belong to one request, so it can differ. */
+  sender?: SenderCheck | null;
 };
 
 /** The reservation as staff need it to compare with the mail. */
@@ -174,6 +188,7 @@ export const SEARCH_STEP_KINDS = [
   'guestMailWindow',
   'guestAfterMail',
   'addressPeriod',
+  'addressName',
   'otherGuestMailWindow',
   'companyMailWindow',
   'similarStay',
@@ -258,10 +273,12 @@ export type StoredSearchResult = {
   /** The step that found the reservation. */
   via: SearchStepKind | null;
   match: SearchHit | null;
+  /** Further reservations a person confirmed for the same request, after match by arrival; mostly none. */
+  more: SearchHit[];
   /** A person said that this is the one; it was not searched for. */
   confirmed: boolean;
   candidates: SearchHit[];
-  /** Only for a found reservation; null when it was not compared (searches from before the check). */
+  /** Only for a found reservation; null when it was not compared (searches from before the check). With several: one that does not fit, if there is one. */
   sender: SenderCheck | null;
   /** German, for staff. */
   note: string | null;
@@ -279,6 +296,8 @@ export type StoredReservationSearch = {
 };
 
 export const MAX_REQUESTS = 12;
+/** Reservations of one request that are offered to a person, and that a person can confirm in one go. */
+export const MAX_STAYS = 15;
 const MAX_CHANGES = 12;
 
 /**
@@ -290,7 +309,7 @@ const MAX_CHANGES = 12;
 export function hideReservationDetails(search: StoredReservationSearch): StoredReservationSearch {
   return {
     ...search,
-    results: search.results.map((r) => ({ ...r, match: null, candidates: [], sender: r.sender && { fits: r.sender.fits, reason: null } })),
+    results: search.results.map((r) => ({ ...r, match: null, more: [], candidates: [], sender: r.sender && { fits: r.sender.fits, reason: null } })),
   };
 }
 
@@ -358,8 +377,12 @@ const MAX_STEPS = 24;
 function coerceHit(raw: unknown): SearchHit | null {
   const h = record(raw);
   const reservationId = str(h.reservationId, 40);
-  return reservationId ? { reservationId, label: str(h.label, 200), stay: coerceFacts(h.stay) } : null;
+  if (!reservationId) return null;
+  const sender = coerceSenderCheck(h.sender);
+  return { reservationId, label: str(h.label, 200), stay: coerceFacts(h.stay), ...(sender ? { sender } : {}) };
 }
+
+const coerceHits = (raw: unknown): SearchHit[] => (Array.isArray(raw) ? raw : []).map(coerceHit).filter((h): h is SearchHit => !!h).slice(0, MAX_STAYS);
 
 function coerceFacts(raw: unknown): ReservationFacts | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -437,8 +460,9 @@ export function coerceReservationSearch(raw: unknown): StoredReservationSearch |
         status: oneOf(r.status, SEARCH_STATUSES, 'not_found'),
         via: typeof r.via === 'string' && (SEARCH_STEP_KINDS as readonly string[]).includes(r.via) ? (r.via as SearchStepKind) : null,
         match: coerceHit(r.match),
+        more: coerceHits(r.more),
         confirmed: r.confirmed === true,
-        candidates: (Array.isArray(r.candidates) ? r.candidates : []).map(coerceHit).filter((h): h is SearchHit => !!h).slice(0, 8),
+        candidates: coerceHits(r.candidates),
         sender: coerceSenderCheck(r.sender),
         note: strOrNull(r.note, 600),
         steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, MAX_STEPS).map(coerceStep).filter((t): t is SearchStepRun => !!t),
@@ -447,8 +471,27 @@ export function coerceReservationSearch(raw: unknown): StoredReservationSearch |
   };
 }
 
+function coercePlatformInvoices(raw: unknown): PlatformInvoice[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_REQUESTS * MAX_STAYS).flatMap((x) => {
+    const o = record(x);
+    const [reservationId, platform] = [str(o.reservationId, 40), str(o.platform, 60)];
+    return reservationId && platform ? [{ reservationId, platform, ours: o.ours === true }] : [];
+  });
+}
+
+/** "All invoices from … to …": the dates are the ends of the period, not of one stay. */
+const datesAsPeriod = (r: ReservationKeys): ReservationKeys => ({
+  ...r,
+  arrivalDate: null,
+  departureDate: null,
+  nights: null,
+  periodFrom: r.periodFrom ?? r.arrivalDate,
+  periodTo: r.periodTo ?? r.departureDate,
+});
+
 export function coerceRequest(raw: unknown): GuestRequest {
   const r = record(raw);
+  const reservation = coerceReservation(r.reservation);
   const changes = Array.isArray(r.changes)
     ? r.changes.slice(0, MAX_CHANGES).map((c) => {
         const o = record(c);
@@ -462,7 +505,8 @@ export function coerceRequest(raw: unknown): GuestRequest {
   return {
     action: oneOf(r.action, INVOICE_ACTIONS, 'unclear'),
     label: str(r.label, 120),
-    reservation: coerceReservation(r.reservation),
+    reservation: r.allStays === true ? datesAsPeriod(reservation) : reservation,
+    allStays: r.allStays === true,
     changes: changes.filter((c) => c.value || c.note || c.field !== 'other'),
     sendTo: emailOrNull(r.sendTo),
   };
@@ -485,8 +529,10 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
     schemaVersion: 3 as const,
     topics: coerceTopics(d.topics),
     reservationSearch: coerceReservationSearch(d.reservationSearch),
+    platformInvoices: coercePlatformInvoices(d.platformInvoices),
     urgency: oneOf(d.urgency, URGENCIES, 'normal'),
     issueLabel: str(d.issueLabel, 120),
+    requestsLeftOut: typeof d.requestsLeftOut === 'number' && d.requestsLeftOut > 0 ? Math.floor(d.requestsLeftOut) : 0,
     otherDetails: stringList(d.otherDetails, 12),
     guestLanguage: str(d.guestLanguage, 12) || 'de',
     sender: { name: strOrNull(record(d.sender).name, 120), company: strOrNull(record(d.sender).company, 200) },
@@ -534,7 +580,7 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
       changes.push({ field: 'vat_number', value: strOrNull(extracted.vatNumber), note: null });
     }
   }
-  const requests = action !== 'unclear' || hasAnyKey(reservation) ? [{ action, label: base.issueLabel, reservation, changes, sendTo: null }] : [];
+  const requests = action !== 'unclear' || hasAnyKey(reservation) ? [{ action, label: base.issueLabel, reservation, allStays: false, changes, sendTo: null }] : [];
   return { ...base, invoiceAction: action, requests, missingInfo: [], replyKind: null };
 }
 

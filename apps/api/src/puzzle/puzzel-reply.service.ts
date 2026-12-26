@@ -13,9 +13,9 @@ import { ACTIVE_TICKET_STATUSES, messagesHash, readPuzzelConfig, safeErrorText }
 
 /**
  * Has the AI write a ticket's reply after its reservations were searched, and
- * hands it to the draft. Also catches up: a reply that failed, and a draft
- * that asks the guest for details although a later search found the
- * reservation. Never sends anything.
+ * hands it to the draft. Also catches up: a reply that failed, a draft that
+ * asks the guest for details although a later search found the reservation,
+ * and one that promises an invoice Expedia sends. Never sends anything.
  */
 
 /** Replies caught up per sync run. */
@@ -50,7 +50,8 @@ const STATE_SELECT = {
 
 type TicketState = Prisma.PuzzelTicketGetPayload<{ select: typeof STATE_SELECT }>;
 
-function isReplyDue(t: TicketState, details: AnalysisDetails, force = false): boolean {
+/** Would a reply written now be used? */
+function isDraftWanted(t: TicketState, force = false): boolean {
   const { draft, analysis } = t;
   if (!analysis) return false;
   const plan = planDraft({
@@ -65,8 +66,14 @@ function isReplyDue(t: TicketState, details: AnalysisDetails, force = false): bo
     force,
     renewed: true,
   });
+  return plan === 'create' || plan === 'replace';
+}
+
+function isReplyDue(t: TicketState, details: AnalysisDetails, force = false): boolean {
+  const { draft, analysis } = t;
+  if (!analysis) return false;
   return replyDue({
-    draftWanted: plan === 'create' || plan === 'replace',
+    draftWanted: isDraftWanted(t, force),
     force,
     writtenFor: details.replyBasis,
     basis: replyBasis(details),
@@ -75,13 +82,14 @@ function isReplyDue(t: TicketState, details: AnalysisDetails, force = false): bo
 }
 
 const NO_REPLY: WrittenReply = { kind: 'decline', text: null };
+type AnalysisVersion = { messagesHash: string; updatedAt: Date };
 
 @Injectable()
 export class PuzzelReplyService {
   private readonly log = new Logger(PuzzelReplyService.name);
   private readonly config = readPuzzelConfig();
   /** Replies being written, so two triggers cost one AI call. */
-  private readonly writing = new Map<string, Promise<void>>();
+  private readonly writing = new Map<string, Promise<boolean>>();
   /** Ticket → until when only a person's click tries again after a failure. */
   private readonly pausedUntil = new Map<string, number>();
 
@@ -92,8 +100,11 @@ export class PuzzelReplyService {
     private readonly drafts: PuzzelDraftService,
   ) {}
 
-  /** Write the ticket's reply if one is due, and bring its draft in line. force: a person asked for a new one. */
-  async update(ticketId: string, opts: { force?: boolean } = {}): Promise<void> {
+  /**
+   * Write the ticket's reply if one is due, and bring its draft in line.
+   * force: a person asked for a new one. True when it was written.
+   */
+  async update(ticketId: string, opts: { force?: boolean } = {}): Promise<boolean> {
     const running = this.writing.get(ticketId);
     if (running) {
       if (!opts.force) return running;
@@ -106,7 +117,7 @@ export class PuzzelReplyService {
     return job;
   }
 
-  private async run(ticketId: string, force: boolean): Promise<void> {
+  private async run(ticketId: string, force: boolean): Promise<boolean> {
     const ticket = await this.prisma.puzzelTicket.findUnique({
       where: { id: ticketId },
       select: {
@@ -128,20 +139,35 @@ export class PuzzelReplyService {
         },
       },
     });
-    if (!ticket?.analysis) return;
+    if (!ticket?.analysis) return false;
     const { analysis } = ticket;
-    const details = normalizeAnalysisDetails(analysis.details);
     const messages = [...ticket.messages].reverse();
     // Newer mails came in: their analysis brings its own reply.
-    const due = isReplyDue(ticket, details, force) && (force || messagesHash(messages) === analysis.messagesHash);
+    const usable = isDraftWanted(ticket, force) && (force || messagesHash(messages) === analysis.messagesHash);
+    const stored = normalizeAnalysisDetails(analysis.details);
+    const details = usable ? await this.withPlatformInvoices(ticketId, analysis, stored) : stored;
+    const due = usable && isReplyDue(ticket, details, force);
     if (due) {
       const reply = expectsNoReply(analysis.category, details) ? NO_REPLY : await this.ask(ticketId, { ...ticket, messages }, details);
-      if (!(await this.store(ticketId, analysis, reply, replyBasis(details)))) {
+      const kept = await this.store(ticketId, analysis, { suggestedReply: reply.text }, { replyKind: reply.kind, replyBasis: replyBasis(details) });
+      if (!kept) {
         this.log.log(`[Puzzel] Ticket ${ticket.reference}: Antwort verworfen (Analyse inzwischen neu)`);
-        return;
+        return false;
       }
     }
     await this.drafts.syncFromAnalysis(ticketId, { force, renewed: due });
+    return due;
+  }
+
+  /**
+   * Before the reply is written: does Expedia send the invoice of a confirmed
+   * stay? Kept before the AI is asked, so a reply that fails now is still due.
+   */
+  private async withPlatformInvoices(ticketId: string, analysis: AnalysisVersion, details: AnalysisDetails): Promise<AnalysisDetails> {
+    const platformInvoices = await this.drafts.platformInvoices(details);
+    if (!platformInvoices || JSON.stringify(platformInvoices) === JSON.stringify(details.platformInvoices)) return details;
+    await this.store(ticketId, analysis, {}, { platformInvoices });
+    return { ...details, platformInvoices };
   }
 
   private async ask(ticketId: string, ticket: Parameters<typeof aiInputOf>[0], details: AnalysisDetails): Promise<WrittenReply> {
@@ -156,8 +182,8 @@ export class PuzzelReplyService {
     }
   }
 
-  /** Keep the reply with the analysis it was written for. False when a newer analysis has replaced that one. */
-  private async store(ticketId: string, analysis: { messagesHash: string; updatedAt: Date }, reply: WrittenReply, basis: string): Promise<boolean> {
+  /** Keep something with the analysis it was made for. False when a newer analysis has replaced that one. */
+  private async store(ticketId: string, analysis: AnalysisVersion, data: { suggestedReply?: string | null }, details: Prisma.InputJsonObject): Promise<boolean> {
     // Read again: the reservations may have been searched while the AI was writing.
     const now = await this.prisma.puzzelTicketAnalysis.findUnique({ where: { ticketId }, select: { details: true } });
     const raw = now?.details;
@@ -165,8 +191,8 @@ export class PuzzelReplyService {
     const saved = await this.prisma.puzzelTicketAnalysis.updateMany({
       where: { ticketId, messagesHash: analysis.messagesHash, updatedAt: analysis.updatedAt },
       data: {
-        suggestedReply: reply.text,
-        details: { ...(raw as Prisma.JsonObject), replyKind: reply.kind, replyBasis: basis },
+        ...data,
+        details: { ...(raw as Prisma.JsonObject), ...details },
         // The sync compares this time with the last loaded mails: it stays the time of the analysis.
         updatedAt: analysis.updatedAt,
       },

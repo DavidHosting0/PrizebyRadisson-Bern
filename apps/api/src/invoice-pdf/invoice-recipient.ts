@@ -35,7 +35,8 @@ export function lockOf(text: string, known: Pick<Known, 'invoiceNumber'> = {}): 
   if (AMOUNT.test(text) || /\d ?%/.test(text)) return 'amount';
   if (OWN_LABEL.test(text)) return null;
   if (DATE.test(text)) return 'date';
-  return LABEL.test(text) ? 'label' : null;
+  // A heading like "Postal address:" is not part of the address below it.
+  return LABEL.test(text) || text.endsWith(':') ? 'label' : null;
 }
 
 /**

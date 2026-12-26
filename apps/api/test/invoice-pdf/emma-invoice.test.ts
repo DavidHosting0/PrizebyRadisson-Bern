@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 import { bareNumber, countryOf, emmaAddress, vatCountry } from '../../src/invoice-pdf/emma-address';
+import { isCompanyNumber } from '../../src/invoice-pdf/emma-form';
 import { InvoicePdfError, changeRecipient, readInvoice } from '../../src/invoice-pdf/invoice-pdf';
 import { PageReader, linesOf } from '../../src/invoice-pdf/pdf-text';
-import { EMMA_ADDRESS, EMMA_NUMBER, sampleEmmaInvoice } from './sample-emma-invoice';
+import { EMMA_ADDRESS, EMMA_NUMBER, GUEST_ADDRESS, sampleEmmaInvoice } from './sample-emma-invoice';
 
 // All names, numbers and addresses below are made up.
 
@@ -94,6 +95,46 @@ test('without a company number the address moves up, and back down with one', as
   assert.deepEqual(await places(await change(printed, EMMA_ADDRESS)), await places(await sampleEmmaInvoice()));
 });
 
+test('paid at the hotel: only the address on the left changes, on every page', async () => {
+  const known = { holder: 'ERIKA MUSTER', invoiceNumber: EMMA_NUMBER };
+  const pdf = await sampleEmmaInvoice({ paid: true, pages: 2 });
+  const view = await readInvoice(pdf, known);
+  assert.deepEqual({ ...view.recipient, lineIds: 0 }, { lineIds: 0, lines: GUEST_ADDRESS, name: 'ERIKA MUSTER', sure: true, emma: true });
+  assert.deepEqual(view.lines.filter((l) => !l.locked).map((l) => l.text), GUEST_ADDRESS);
+  assert.deepEqual(view.alsoNamed, ['ERIKA MUSTER', 'ERIKA MUSTER'], 'the second address, on both pages');
+
+  const [before, after] = [pdf, await changeRecipient(pdf, { lineIds: view.recipient!.lineIds, lines: NEW }, known)];
+  const all = async (p: Buffer, i: number) => linesOf((await pagesOf(p))[i], i).map((l) => ({ text: l.text, x: l.x, y: l.y }));
+  for (const i of [0, 1]) {
+    const [was, is] = [await all(before, i), await all(after, i)];
+    const left = (l: { x: number; y: number }) => l.x < 322 && l.y < 710 && l.y > 600;
+    assert.deepEqual(is.filter((l) => !left(l)), was.filter((l) => !left(l)), 'the second address and everything else stay where they were');
+    const block = is.filter(left).map((l) => l.text);
+    assert.deepEqual(block.slice(0, NEW.length), NEW);
+    assert.deepEqual(block.slice(NEW.length), was.filter(left).map((l) => l.text).slice(GUEST_ADDRESS.length));
+    // Two lines more: the rows below went down by two.
+    const y = (ls: typeof is) => ls.find((l) => left(l) && /^Party/.test(l.text))!.y;
+    assert.ok(Math.abs(y(was) - y(is) - 19.2) < 0.01);
+  }
+  // The number of the guest's document is gone with the guest.
+  assert.ok(!(await instructions(after)).includes(Buffer.from('X1A23B45').toString('hex').toUpperCase()));
+  // The same again: the page is as EMMA wrote it.
+  const same = await changeRecipient(pdf, { lineIds: view.recipient!.lineIds, lines: GUEST_ADDRESS }, known);
+  assert.deepEqual(await all(same, 0), await all(pdf, 0));
+  // A long line ends before the second address.
+  await assert.rejects(changeRecipient(pdf, { lineIds: view.recipient!.lineIds, lines: ['Beispiel '.repeat(13).trim(), 'Beispielweg 7'] }, known), refused(/zu lang/));
+});
+
+test('the second address is never taken for the first', async () => {
+  // Nothing but the name on the left: that is not the form any more, so a person has to look.
+  for (const address of [['ERIKA MUSTER'], ['X1A23B45', 'ERIKA MUSTER', '- Switzerland']]) {
+    const view = await readInvoice(await sampleEmmaInvoice({ paid: true, address }), { holder: 'ERIKA MUSTER', invoiceNumber: EMMA_NUMBER });
+    assert.equal(view.recipient?.sure, address.length > 1);
+    assert.ok(!view.recipient?.lines.some((l) => l.endsWith(':')));
+    if (address.length > 1) assert.deepEqual(view.recipient?.lines, address);
+  }
+});
+
 test('letters EMMA has not are drawn in between', async () => {
   const polish = ['PL0000000000', 'Przykład “Test” Sp. z o.o.', 'ul. Świętokrzyska 5', '00-950', 'Łódź - Poland'];
   const view = await readInvoice(await change(await sampleEmmaInvoice(), polish), KNOWN);
@@ -138,6 +179,8 @@ test('company numbers without their label', () => {
   assert.equal(bareNumber('UID: CHE-000.000.000 MWST'), 'CHE-000.000.000 MWST');
   assert.equal(bareNumber('UST-ID DE000000000'), 'DE000000000');
   assert.equal(bareNumber('00000000'), '00000000');
+  // Above the name; the last two are names.
+  assert.deepEqual(['NL000000000B00', 'X1A23B45', 'C01X00T47', '00AB00000', 'BEISPIEL24', 'ERIKA MUSTER'].map(isCompanyNumber), [true, true, true, true, false, false]);
   assert.deepEqual(['CHE-000.000.000 MWST', 'NL000000000B00', '00000000'].map(vatCountry), ['CH', 'NL', null]);
   assert.deepEqual(['Suisse', 'DEUTSCHLAND', 'The Netherlands', 'Bern'].map(countryOf), ['CH', 'DE', 'NL', null]);
 });

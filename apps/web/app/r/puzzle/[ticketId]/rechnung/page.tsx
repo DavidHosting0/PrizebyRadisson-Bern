@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -9,6 +8,7 @@ import { api } from '@/lib/api';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { InvoiceEditor } from '@/components/puzzle/InvoiceEditor';
+import { BackLink } from '@/components/puzzle/ui';
 import type { PuzzelTicketDetail } from '@/lib/puzzel';
 
 /** The invoice editor of a ticket. ?datei=<file name> opens that invoice right away. */
@@ -36,15 +36,7 @@ function InvoicePage() {
         description={ticket ? `#${ticket.reference} · ${ticket.subject}` : undefined}
         actions={
           <>
-            <Link
-              href={`/r/puzzle/${encodeURIComponent(ticketId)}`}
-              className="inline-flex items-center gap-1.5 rounded-btn border border-sidebar-border bg-transparent px-3 py-1.5 text-sm text-white hover:bg-white/10"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="hidden sm:inline">{t('editor.back')}</span>
-            </Link>
+            <BackLink href={`/r/puzzle/${encodeURIComponent(ticketId)}/antwort`} label={t('editor.back')} />
             <AppChromeTools />
           </>
         }
