@@ -2029,7 +2029,8 @@
         "emma_live": "EMMA içinde ve kayıtlı rezervasyonlarda",
         "other": "EMMA içinde"
       },
-      "unavailable": "Rezervasyonlar yalnızca kendi otelinizin talepleri için aranır.",
+      "unavailable": "Bu otel için EMMA girişi tanımlı değil, bu yüzden rezervasyon aranmıyor.",
+      "notYet": "Henüz aranmadı",
       "foundHidden": "Rezervasyon bulundu (hangisi olduğunu yalnızca rezervasyon erişimi olanlar görür)",
       "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen seçin}}",
       "chooseHidden": "Kesin değil: rezervasyon erişimi olan biri seçmeli",

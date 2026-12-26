@@ -293,12 +293,14 @@ export class PuzzelSyncService implements OnModuleInit {
       ticketsSeen++;
       const existing = await this.prisma.puzzelTicket.findUnique({
         where: { reference: data.reference },
-        select: { id: true, listFingerprint: true },
+        select: { id: true, listFingerprint: true, teamId: true },
       });
       if (!existing) {
         await this.prisma.puzzelTicket.create({ data });
         ticketsUpdated++;
       } else {
+        // Before the ticket is changed: when this fails, the next sync does it again.
+        if (teamId && existing.teamId !== teamId) await this.drafts.forgetReservations([existing.id]);
         await this.prisma.puzzelTicket.update({ where: { id: existing.id }, data });
         if (existing.listFingerprint !== data.listFingerprint) ticketsUpdated++;
       }

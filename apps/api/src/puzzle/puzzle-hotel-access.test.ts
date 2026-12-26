@@ -119,7 +119,7 @@ function service(prisma = fakePrisma(), finder = fakeFinder()) {
   const ai = { isConfigured: async () => true };
   const drafts = { statesFor: async () => new Map() };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any, {} as any, {} as any, finder as any, {} as any);
+  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any, {} as any, {} as any, finder as any, {} as any, {} as any);
 }
 
 const reception = { role: UserRole.RECEPTION, effectivePermissions: [PermissionCode.PUZZEL_ACCESS] };
@@ -206,6 +206,12 @@ test('relatedTickets: only hotels the user sees, strongest reason first, without
     ['b2', null, ['guest']],
   ]);
   assert.deepEqual(both.keys.reservationIds, ['0100000001']);
+});
+
+test('relatedTickets: the same reservation number in another hotel is another reservation', async () => {
+  const finder = fakeFinder({ b2: ['reservation', 'guest'], h1: ['reservation'], h2: ['reservation', 'sender'] });
+  const rows = await service(fakePrisma(), finder).relatedTickets('b1', switcher, { reservationDetails: true });
+  assert.deepEqual(rows.map((r) => [r.id, r.reasons]), [['b2', ['reservation', 'guest']], ['h2', ['sender']]]);
 });
 
 test('listTickets: another hotel or a switched-off team is refused', async () => {

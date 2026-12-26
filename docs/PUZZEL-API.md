@@ -21,7 +21,7 @@ Puzzel is a production system shared by the billing team and holds real guest ma
 | Topic | Detail |
 |---|---|
 | Login | Puzzel ID at `app.puzzel.com/id/Account/Login`, then Microsoft Entra / ADFS, then TOTP, then back to the tenant host. Done with Chromium in `puzzel-login.ts` (`puzzelBrowserLogin`). Credentials and codes are never logged. |
-| Session | Cookies for the tenant host, reused for plain HTTP calls. `PuzzelSessionService` stores them encrypted in `PuzzelSession` and logs in again when they expire. After 3 failed logins in a row, automatic logins pause for 30 minutes, doubling up to 24 hours. |
+| Session | Cookies for the tenant host, reused for plain HTTP calls. `PuzzelSessionService` stores them encrypted in `PuzzelSession` (row `default`; the rows `emma…` belong to PUZZEL-RESERVATION-SEARCH.md, section 5c) and logs in again when they expire. After 3 failed logins in a row, automatic logins pause for 30 minutes, doubling up to 24 hours. |
 | CSRF | `<meta name="csrf-token">` on every page, sent as header `X-CSRF-Token`. Forms also carry `authenticity_token`. A `422` on a write means the token or session is stale. |
 | Headers | `X-Requested-With: XMLHttpRequest`, `Accept: application/json` |
 | Bodies | `application/x-www-form-urlencoded`. HTML forms use Rails' `_method` override (`patch` / `put`). File uploads use `multipart/form-data`. |

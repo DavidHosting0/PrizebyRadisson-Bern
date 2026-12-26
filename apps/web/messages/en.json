@@ -2066,7 +2066,8 @@
         "emma_live": "in EMMA and in the stored reservations",
         "other": "in EMMA"
       },
-      "unavailable": "Reservations are only searched for tickets of your own hotel.",
+      "unavailable": "No EMMA login is set up for this hotel, so no reservations are searched.",
+      "notYet": "Not searched yet",
       "foundHidden": "Reservation found (only people with access to reservations see which one)",
       "choose": "{count, plural, one {One reservation could fit, please check} other {# reservations could fit, please choose}}",
       "chooseHidden": "Not clear: someone with access to reservations has to choose",

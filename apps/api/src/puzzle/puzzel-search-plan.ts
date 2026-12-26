@@ -489,6 +489,10 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
         }
         hits = (await source.findByAddress(q.address, q.from, q.to)).filter((c) => touches(c, q) && stepMatches(step.match, c));
       } else {
+        if (source.canFindStays && !source.canFindStays(q, step.match)) {
+          step.outcome = 'unsupported';
+          continue;
+        }
         const answer = await staysFor(q, step.match);
         hits = answer.list.filter((c) => stepMatches(step.match, c));
         complete = answer.complete;

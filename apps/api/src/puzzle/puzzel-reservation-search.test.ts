@@ -5,6 +5,7 @@ import type { SecretCipherService } from '../common/crypto/secret-cipher.service
 import type { ReservationSensitivePayload } from '../reservations/reservation-sensitive';
 import { emptyReservation, hideReservationDetails, normalizeAnalysisDetails, type GuestRequest, type ReservationKeys } from './puzzel-guest-request';
 import type { EmmaReservationReader } from './puzzel-emma-reader.service';
+import type { HotelEmma } from './puzzel-hotel-emma';
 import {
   PuzzelReservationSearchService,
   RETRIES_PER_RUN,
@@ -21,6 +22,7 @@ import {
   type SnapshotReader,
   type SnapshotRow,
 } from './puzzel-stored-reservations';
+import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 // All names and numbers below are made up.
 
@@ -245,22 +247,26 @@ const NO_EMMA: EmmaReservationReader = {
   reservationOfInvoice: notAsked,
 };
 
-function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO_EMMA) {
+/** hamburg: the EMMA of the other hotel's tickets, when it has a sign-in. */
+function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO_EMMA, hamburg: HotelEmma | null = null) {
   const saved: { id: string; where: Record<string, unknown>; data: { updatedAt: Date; details: { topics: string[]; replyBasis: string; reservationSearch: { source: string; results: { status: string; sender: unknown }[] } } } }[] = [];
   const seen: { where?: Record<string, unknown> } = {};
+  const db = fakeDb(stays);
+  const teamOf = (t: TicketFixture) => ({ id: t.team, name: t.team });
   const prisma = {
-    ...fakeDb(stays),
+    ...db,
     puzzelTicket: {
       findMany: async ({ where }: { where: Record<string, unknown> }) => {
         seen.where = where;
-        return tickets.map((t) => ({ id: t.id, team: { name: t.team }, analysis: { details: t.details } }));
+        return tickets.map((t) => ({ id: t.id, team: teamOf(t), analysis: { details: t.details } }));
       },
+      findUnique: async ({ where }: { where: { id: string } }) => ({ team: teamOf(tickets.find((t) => t.id === where.id)!) }),
       findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
         const t = tickets.find((x) => x.id === where.id)!;
         return {
           reference: t.id,
           openedAt: null,
-          team: { name: t.team },
+          team: teamOf(t),
           analysis: { messagesHash: `hash-${t.id}`, category: 'RECHNUNG_ANGEFRAGT', details: t.details, updatedAt: ANALYSED_AT },
           messages: [
             { puzzelEmailId: 1, direction: PuzzelMessageDirection.INBOUND, sentAt: new Date('2027-01-05T09:00:00Z'), fromName: 'Mia Beispiel', fromAddress: 'mia@example.com' },
@@ -277,7 +283,8 @@ function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO
       },
     },
   };
-  return { service: new PuzzelReservationSearchService(prisma as never, cipher, emma), saved, seen };
+  const hotels = new PuzzelTicketHotelService(prisma as never, emma, {} as never, { of: async () => hamburg } as never);
+  return { service: new PuzzelReservationSearchService(prisma as never, cipher, hotels), saved, seen, storedReads: () => db.calls };
 }
 
 test('retryOpenTickets: finds a reservation that EMMA brought later, without touching the time of the analysis', async () => {
@@ -313,7 +320,7 @@ test('retryOpenTickets: a few per run, longest waiting first, and it never throw
   assert.equal(await service.retryOpenTickets(NOW), RETRIES_PER_RUN);
   assert.deepEqual(saved.map((x) => x.id), ['t7', 't6', 't5', 't4', 't3']);
 
-  const broken = new PuzzelReservationSearchService({ puzzelTicket: { findMany: async () => Promise.reject(new Error('offline')) } } as never, cipher, NO_EMMA);
+  const broken = new PuzzelReservationSearchService({ puzzelTicket: { findMany: async () => Promise.reject(new Error('offline')) } } as never, cipher, {} as never);
   assert.equal(await broken.retryOpenTickets(NOW), 0);
 });
 
@@ -335,4 +342,81 @@ test('searchTicket: with EMMA, a number is found that PrizeBern does not have st
   const off = searchService([ticket], []);
   await off.service.searchTicket('future');
   assert.deepEqual([off.saved[0].data.details.reservationSearch.source, off.saved[0].data.details.reservationSearch.results[0].status], ['emma_stored', 'not_found']);
+});
+
+// ---------------------------------------------------------------------------
+// Another hotel: its own EMMA, and never Bern's
+// ---------------------------------------------------------------------------
+
+const HAMBURG = 'PZ | Billing Hamburg-City';
+const emmaDay = (iso: string) => `/Date(${Date.parse(`${iso}T00:00:00Z`)})/`;
+
+/** The EMMA of Hamburg with one stay; asked: the hotel of every question. */
+function hamburgEmma(over: Partial<EmmaReservationReader> = {}): HotelEmma & { asked: string[] } {
+  const asked: string[] = [];
+  const stay = (id: string) => ({ ReservationId: id, ArrivalDate: emmaDay('2027-01-03'), DepartureDate: emmaDay('2027-01-04'), MainGuestName: 'BEISPIEL, MIA', Status: '03' });
+  const reader: EmmaReservationReader = {
+    isAvailable: async () => true,
+    reservation: async (hotel, id) => (asked.push(hotel), stay(id)),
+    guests: async (hotel) => (asked.push(hotel), [{ Surname: 'BEISPIEL', FirstName: 'MIA', Mail: 'mia@example.com' }]),
+    staysOn: async (hotel) => (asked.push(hotel), []),
+    staysOfName: async (hotel) => (asked.push(hotel), [stay('0100000001')]),
+    staysOfNumber: async (hotel) => (asked.push(hotel), []),
+    reservationOfInvoice: async (hotel) => (asked.push(hotel), null),
+    ...over,
+  };
+  return { hotelId: 'DEXXXPR', label: 'Hamburg-City', home: false, reader, invoices: {} as never, asked };
+}
+const mia = (id: string, team: string, hoursAgo: number | null = null) => ({ id, team, details: analysisDetails(hoursAgo === null ? null : { hoursAgo, statuses: ['not_found'] }) });
+
+test("Hamburg's tickets are searched in Hamburg's EMMA only: neither Bern's nor the stored reservations are asked", async () => {
+  // Bern has a guest with the same name and the same reservation number.
+  const hamburg = hamburgEmma();
+  const { service, saved, storedReads } = searchService([mia('h1', HAMBURG)], [row('0100000001', '2027-01-03', '2027-01-04', { mainGuestName: 'BEISPIEL, MIA' })], NO_EMMA, hamburg);
+  await service.searchTicket('h1');
+  assert.deepEqual([...new Set(hamburg.asked)], ['DEXXXPR']);
+  assert.equal(storedReads(), 0);
+  const { source, results } = saved[0].data.details.reservationSearch;
+  assert.deepEqual([source, results[0].status], ['emma_hotel', 'found']);
+});
+
+test("Bern's tickets never reach Hamburg's EMMA, also when Bern's does not answer", async () => {
+  const hamburg = hamburgEmma();
+  const { service, saved } = searchService([mia('b1', 'PZ | Billing Bern')], [], NO_EMMA, hamburg);
+  await service.searchTicket('b1');
+  assert.deepEqual([hamburg.asked, saved[0].data.details.reservationSearch.results[0].status], [[], 'not_found']);
+});
+
+test('without its own sign-in Hamburg is not searched at all', async () => {
+  const { service, saved, storedReads } = searchService([mia('h1', HAMBURG)], [row('0100000001', '2027-01-03', '2027-01-04', { mainGuestName: 'BEISPIEL, MIA' })]);
+  await assert.rejects(service.searchTicket('h1'), /kein EMMA-Zugang/);
+  assert.deepEqual([saved.length, storedReads()], [0, 0]);
+});
+
+test("Hamburg's EMMA gives no answer: nothing is stored as not found, unless a person has decided", async () => {
+  const silent = async () => Promise.reject(new Error('offline'));
+  const down = hamburgEmma({ reservation: silent, staysOfName: silent, staysOn: silent, guests: silent });
+  const { service, saved } = searchService([mia('h1', HAMBURG)], [], NO_EMMA, down);
+  await assert.rejects(service.searchTicket('h1'), /EMMA von Hamburg-City antwortet gerade nicht/);
+  assert.equal(saved.length, 0);
+  await service.searchTicket('h1', { decided: true });
+  assert.equal(saved.length, 1);
+});
+
+test('retryOpenTickets: each hotel has its own places, and a silent one does not keep Bern waiting', async () => {
+  const older = Array.from({ length: RETRIES_PER_RUN + 2 }, (_, i) => mia(`h${i}`, HAMBURG, 100 + i));
+  const tickets = [...older, mia('b0', 'PZ | Billing Bern', 10)];
+  const both = searchService(tickets, [], NO_EMMA, hamburgEmma());
+  assert.equal(await both.service.retryOpenTickets(NOW), RETRIES_PER_RUN + 1);
+  assert.deepEqual(both.saved.map((s) => s.id), ['b0', 'h6', 'h5', 'h4', 'h3', 'h2']);
+
+  let asked = 0;
+  const silent = async () => (asked++, Promise.reject(new Error('offline')));
+  const off = searchService(tickets, [], NO_EMMA, hamburgEmma({ staysOfName: silent, staysOn: silent, reservation: silent }));
+  assert.equal(await off.service.retryOpenTickets(NOW), 2, 'the next ones would get no answer either');
+  assert.deepEqual([off.saved.map((s) => s.id), asked], [['b0'], 1]);
+
+  const paused = hamburgEmma({ isAvailable: async () => false });
+  assert.equal(await searchService(older, [], NO_EMMA, paused).service.retryOpenTickets(NOW), 0);
+  assert.deepEqual(paused.asked, []);
 });

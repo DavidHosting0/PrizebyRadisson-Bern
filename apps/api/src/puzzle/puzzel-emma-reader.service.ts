@@ -2,7 +2,7 @@ import { isNightAuditWindow } from '@housekeeping/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { EmmaCookieJar } from '../emma/emma-cookie-jar';
 import { emmaServerRoot } from '../emma/emma-login-types';
-import { EMMA_DEFAULT_SAP_CLIENT, EMMA_ODATA_RSRVS_SRV, emmaODataStringLiteral, parseODataEntityJson, parseODataResultsJson } from '../emma/emma-odata-client';
+import { EMMA_DEFAULT_HOTEL_ID, EMMA_DEFAULT_SAP_CLIENT, EMMA_ODATA_RSRVS_SRV, emmaODataStringLiteral, parseODataEntityJson, parseODataResultsJson } from '../emma/emma-odata-client';
 import { EmmaService } from '../emma/emma.service';
 import { SettingsService } from '../settings/settings.service';
 import { safeErrorText } from './puzzel-sync-logic';
@@ -12,9 +12,12 @@ import { safeErrorText } from './puzzel-sync-logic';
  *
  * It can only read: every call is a GET, and there is one method per thing
  * that is read, no way to ask for any other address. No draft is opened, so
- * nothing is locked for colleagues. It uses the EMMA sign-in the app already
- * has (Admin → EMMA) and is switched off with it. During the night audit EMMA
- * is left alone.
+ * nothing is locked for colleagues. During the night audit EMMA is left alone.
+ *
+ * Each hotel has its own sign-in (EmmaAccess) and its own reader, which
+ * refuses to read any other hotel. PuzzelEmmaReaderService is the one of the
+ * home hotel (Bern): it uses the EMMA sign-in the app already has (Admin →
+ * EMMA) and is switched off with it. The others: puzzel-hotel-emma.service.
  */
 
 export type EmmaRow = Record<string, unknown>;
@@ -57,33 +60,49 @@ const MAX_DAY_PAGES = 4;
 /** Rows asked for by name or number. EMMA gives fewer, unless it knows nothing and lists just anything. */
 export const LOOKUP_ROWS = 100;
 
-type Session = { jar: EmmaCookieJar; root: string; sapClient: string };
+export type EmmaSession = { jar: EmmaCookieJar; root: string; sapClient: string; savedAt: string };
+
+/** The sign-in to the EMMA of one hotel. */
+export interface EmmaAccess {
+  /** The only hotel that is read with it. */
+  readonly hotelId: string;
+  /** Switched on and usable now? */
+  isOn(): Promise<boolean>;
+  session(): Promise<EmmaSession>;
+  /** This session has run out: get a new one. */
+  signInAgain(expired: EmmaSession): Promise<void>;
+}
+
+/** The home hotel in EMMA (Bern). */
+export const homeHotelId = (): string => process.env.EMMA_HOTEL_ID?.trim() || EMMA_DEFAULT_HOTEL_ID;
+
+const sameHotel = (a: string, b: string): boolean => a.trim().toUpperCase() === b.trim().toUpperCase();
+
+/** The hotel a row belongs to: its own field, else the key in its address. Null when neither is there. */
+export function hotelOfRow(row: EmmaRow): string | null {
+  if (typeof row.HotelId === 'string' && row.HotelId.trim()) return row.HotelId.trim();
+  const uri = (row.__metadata as { uri?: unknown } | undefined)?.uri;
+  return (typeof uri === 'string' && /HotelId=(?:'|%27)([^'%]+)/.exec(uri)?.[1]) || null;
+}
 
 /** EMMA answers without a sign-in: 401, a redirect to the sign-in page, or that page itself. */
 export function needsSignIn(status: number, contentType: string | null): boolean {
   return status === 401 || (status >= 300 && status < 400) || (status === 200 && !/json/i.test(contentType ?? ''));
 }
 
-@Injectable()
-export class PuzzelEmmaReaderService implements EmmaReservationReader {
-  private readonly log = new Logger(PuzzelEmmaReaderService.name);
-  private renewing: Promise<void> | null = null;
-  private renewedAt = 0;
-
-  constructor(
-    private readonly settings: SettingsService,
-    private readonly emma: EmmaService,
-  ) {}
+/** Reads the EMMA of one hotel, with the sign-in of that hotel. */
+export class EmmaReader implements EmmaReservationReader {
+  constructor(private readonly access: EmmaAccess) {}
 
   async isAvailable(now = new Date()): Promise<boolean> {
     if (process.env.EMMA_AUTO_SYNC === 'false' || isNightAuditWindow(now)) return false;
-    if (!(await this.settings.isEmmaIntegrationEnabled())) return false;
-    return !!(await this.settings.getEmmaHttpSession())?.cookies?.length;
+    return this.access.isOn();
   }
 
   async reservation(hotelId: string, reservationId: string): Promise<EmmaRow | null> {
     const body = await this.get(this.key(hotelId, reservationId), {});
-    return body === null ? null : parseODataEntityJson(body);
+    const row = body === null ? null : parseODataEntityJson(body);
+    return row && this.ofThisHotel(row) ? row : null;
   }
 
   async guests(hotelId: string, reservationId: string): Promise<EmmaRow[]> {
@@ -114,33 +133,47 @@ export class PuzzelEmmaReaderService implements EmmaReservationReader {
 
   async reservationOfInvoice(hotelId: string, invoiceNumber: string): Promise<string | null> {
     if (!/^[A-Z0-9]{10}$/.test(invoiceNumber)) throw new Error('EMMA: ungültige Rechnungsnummer.');
-    const body = await this.get(`Invoice(InvoiceNumber=${emmaODataStringLiteral(invoiceNumber)},HotelId=${emmaODataStringLiteral(hotelId)})`, {});
-    const id = body === null ? null : parseODataEntityJson(body)?.ReservationId;
+    const body = await this.get(`Invoice(InvoiceNumber=${emmaODataStringLiteral(invoiceNumber)},HotelId=${this.hotel(hotelId)})`, {});
+    const row = body === null ? null : parseODataEntityJson(body);
+    const id = row && this.ofThisHotel(row) ? row.ReservationId : null;
     return typeof id === 'string' && /[1-9]/.test(id) ? id.trim() : null;
   }
 
   private async list(hotelId: string, ask: { filter?: string; search?: string; top: number; skip?: number }): Promise<EmmaRow[]> {
     const body = await this.get('Reservations', {
       ...(ask.search ? { search: ask.search } : {}),
-      $filter: [`HotelId eq ${emmaODataStringLiteral(hotelId)}`, ask.filter].filter(Boolean).join(' and '),
+      $filter: [`HotelId eq ${this.hotel(hotelId)}`, ask.filter].filter(Boolean).join(' and '),
       $select: LIST_FIELDS,
       $top: String(ask.top),
       ...(ask.skip ? { $skip: String(ask.skip) } : {}),
     });
-    return body === null ? [] : parseODataResultsJson(body);
+    // EMMA ignores some filters without an error. The number of rows stays: staysOn counts them to turn the pages.
+    return body === null ? [] : parseODataResultsJson(body).map((row) => (this.ofThisHotel(row) ? row : {}));
   }
 
   private key(hotelId: string, reservationId: string): string {
     if (!/^\d{10}$/.test(reservationId)) throw new Error('EMMA: ungültige Reservierungsnummer.');
-    return `Reservations(HotelId=${emmaODataStringLiteral(hotelId)},ReservationId=${emmaODataStringLiteral(reservationId)})`;
+    return `Reservations(HotelId=${this.hotel(hotelId)},ReservationId=${emmaODataStringLiteral(reservationId)})`;
+  }
+
+  /** The hotel for the address. With this sign-in only its own hotel is asked for. */
+  private hotel(hotelId: string): string {
+    if (!sameHotel(hotelId, this.access.hotelId)) throw new Error('EMMA: Diese Anmeldung gehört zu einem anderen Hotel.');
+    return emmaODataStringLiteral(hotelId);
+  }
+
+  private ofThisHotel(row: EmmaRow): boolean {
+    const hotel = hotelOfRow(row);
+    return !hotel || sameHotel(hotel, this.access.hotelId);
   }
 
   /** Null when EMMA does not know it (404). */
   private async get(path: string, query: Record<string, string>): Promise<string | null> {
-    let answer = await this.send(await this.session(), path, query);
+    const session = await this.access.session();
+    let answer = await this.send(session, path, query);
     if (needsSignIn(answer.status, answer.type)) {
-      await this.renew();
-      answer = await this.send(await this.session(), path, query);
+      await this.access.signInAgain(session);
+      answer = await this.send(await this.access.session(), path, query);
       if (needsSignIn(answer.status, answer.type)) throw new Error('EMMA: Anmeldung abgelaufen.');
     }
     if (answer.status === 404) return null;
@@ -149,7 +182,7 @@ export class PuzzelEmmaReaderService implements EmmaReservationReader {
     return answer.body;
   }
 
-  private async send(s: Session, path: string, query: Record<string, string>): Promise<{ status: number; type: string | null; body: string }> {
+  private async send(s: EmmaSession, path: string, query: Record<string, string>): Promise<{ status: number; type: string | null; body: string }> {
     const url = new URL(`${s.root}/sap/opu/odata/sap/${EMMA_ODATA_RSRVS_SRV}/${path}`);
     url.search = [['sap-client', s.sapClient], ...Object.entries(query)].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
     const res = await fetch(url, {
@@ -167,19 +200,38 @@ export class PuzzelEmmaReaderService implements EmmaReservationReader {
     });
     return { status: res.status, type: res.headers.get('content-type'), body: await res.text() };
   }
+}
 
-  private async session(): Promise<Session> {
+/** The sign-in of the home hotel: the one the whole app uses. */
+class HomeEmmaAccess implements EmmaAccess {
+  readonly hotelId = homeHotelId();
+  private readonly log = new Logger(PuzzelEmmaReaderService.name);
+  private renewing: Promise<void> | null = null;
+  private renewedAt = 0;
+
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly emma: EmmaService,
+  ) {}
+
+  async isOn(): Promise<boolean> {
+    if (!(await this.settings.isEmmaIntegrationEnabled())) return false;
+    return !!(await this.settings.getEmmaHttpSession())?.cookies?.length;
+  }
+
+  async session(): Promise<EmmaSession> {
     const [stored, login] = await Promise.all([this.settings.getEmmaHttpSession(), this.settings.getEmmaLoginSecrets()]);
     if (!stored?.cookies?.length) throw new Error('EMMA: keine Anmeldung gespeichert.');
     return {
       jar: EmmaCookieJar.fromJSON(stored.cookies),
       root: emmaServerRoot({ baseUrl: login?.baseUrl }),
       sapClient: login?.sapClient?.trim() || process.env.EMMA_SAP_CLIENT?.trim() || EMMA_DEFAULT_SAP_CLIENT,
+      savedAt: stored.savedAt,
     };
   }
 
-  /** Sign in again with the app's own EMMA sign-in: once for all who wait, and not again and again. */
-  private renew(): Promise<void> {
+  /** Once for all who wait, and not again and again. */
+  signInAgain(): Promise<void> {
     if (this.renewing) return this.renewing;
     if (Date.now() - this.renewedAt < RENEW_PAUSE_MS) return Promise.reject(new Error('EMMA: Anmeldung abgelaufen.'));
     this.renewedAt = Date.now();
@@ -194,5 +246,13 @@ export class PuzzelEmmaReaderService implements EmmaReservationReader {
         this.renewing = null;
       });
     return this.renewing;
+  }
+}
+
+/** The reader of the home hotel. */
+@Injectable()
+export class PuzzelEmmaReaderService extends EmmaReader {
+  constructor(settings: SettingsService, emma: EmmaService) {
+    super(new HomeEmmaAccess(settings, emma));
   }
 }

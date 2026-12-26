@@ -2029,7 +2029,8 @@
         "emma_live": "en EMMA y en las reservas guardadas",
         "other": "en EMMA"
       },
-      "unavailable": "Las reservas solo se buscan para tickets del propio hotel.",
+      "unavailable": "No hay acceso a EMMA para este hotel, por eso no se buscan reservas.",
+      "notYet": "Aún no se ha buscado",
       "foundHidden": "Reserva encontrada (solo quien tiene acceso a las reservas ve cuál)",
       "choose": "{count, plural, one {Una reserva podría ser, compruébala} other {# reservas podrían ser, por favor, elige}}",
       "chooseHidden": "No está claro: alguien con acceso a las reservas debe elegir",

@@ -29,6 +29,8 @@ Code:
 | Name, date, room and number comparisons | `apps/api/src/puzzle/puzzel-reservation-match.ts` |
 | EMMA as the source, with the stored reservations behind it (section 5a) | `apps/api/src/puzzle/puzzel-emma-reservations.ts`, `puzzel-emma-reader.service.ts` (the calls, only GET) |
 | The look into EMMA (section 6) | `scripts/puzzel-emma-check.js` (tests, only GET), `scripts/puzzel-emma-look.js` (listens) |
+| Which hotel's EMMA a ticket gets (section 5c) | `apps/api/src/puzzle/puzzel-ticket-hotel.service.ts` |
+| The sign-in of the other hotels (section 5c) | `apps/api/src/puzzle/puzzel-hotel-emma.ts` (rules), `puzzel-hotel-emma.service.ts`, `puzzel-hotel-emma.controller.ts` |
 | Source over the stored EMMA reservations | `apps/api/src/puzzle/puzzel-stored-reservations.ts` |
 | Running it after each analysis; storing the result | `apps/api/src/puzzle/puzzel-reservation-search.service.ts` |
 | Does the sender belong to the reservation (section 9) | `apps/api/src/puzzle/puzzel-sender-check.ts` |
@@ -205,7 +207,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 ```jsonc
 {
   "searchedAt": "2026-12-21T12:15:00.000Z",
-  "source": "emma_live",                 // EMMA answered; "emma_stored": only the stored reservations were searched
+  "source": "emma_live",                 // EMMA answered; "emma_stored": only the stored reservations were searched; "emma_hotel": the EMMA of another hotel (5c)
   "mailDay": "2026-12-15",
   "results": [
     {
@@ -229,10 +231,10 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 }
 ```
 
-- It runs **after every analysis**, for tickets of the own hotel (the home team, Bern) only. Advertising (`SPAM`) is never searched. It is stored only if the analysis was not replaced in the meantime.
-- The sync runs it **again for open tickets** with a reservation that was not found, because the EMMA sync adds reservations all day: every 6 hours per ticket, at most 5 tickets per run, longest waiting first (`retryOpenTickets`). This costs no AI call.
+- It runs **after every analysis**, for tickets of the home team (Bern) and of hotels with their own EMMA sign-in (section 5c). Advertising (`SPAM`) is never searched. It is stored only if the analysis was not replaced in the meantime.
+- The sync runs it **again for open tickets** with a reservation that was not found, because the EMMA sync adds reservations all day: every 6 hours per ticket, at most 5 tickets per run and hotel, longest waiting first (`retryOpenTickets`). This costs no AI call.
 - A search never changes `PuzzelTicketAnalysis.updatedAt`. The sync compares that time with the last loaded mails to see whether a new analysis is due.
-- `POST /puzzle/tickets/:id/reservation-search` runs it again (permission `PUZZEL_TICKETS_READ`; refused for other hotels). The ticket page calls it once by itself for analyses made before the search existed.
+- `POST /puzzle/tickets/:id/reservation-search` runs it again (permission `PUZZEL_TICKETS_READ`; refused for hotels without an EMMA sign-in). The ticket page calls it once by itself for analyses made before the search existed.
 - **Which** reservation was found (number, label, candidates) is shown only to people with `RESERVATIONS_READ`. Others see the status and the steps, and whether the sender fits, but not why. The ticket list (`GET /puzzle/tickets`) only gets the topics, for everyone: no guest details and no search result.
 - The prepared reply's invoice step uses the same plan with the same `mailDay`.
 - It never writes to EMMA or Puzzel. The reply is still sent only by a person.
@@ -282,6 +284,29 @@ Limits:
 - **Invoice numbers** and **platform booking numbers** are not in it (`unsupported` while EMMA cannot be asked). A company's or group's booking number is found through step 4 when it is in `bookingFileId` or `groupId`.
 - Email addresses cannot be searched (`unsupported`), only the name in them (`addressName`).
 - Other guests and email addresses of a reservation are known here only when someone opened its details in PrizeBern (`detailEnc`). While EMMA answers, they come from there (5a).
+
+### 5c. The EMMA of another hotel (Hamburg)
+
+Each hotel's tickets are searched in **its own EMMA**, and its invoices come from
+there. `PuzzelTicketHotelService` is the only place that decides which one:
+
+| The ticket's Puzzel team | EMMA |
+| --- | --- |
+| The home team (Bern) | The sign-in of the whole app (Admin → EMMA), with the stored reservations behind it |
+| Another team with a sign-in (Admin → Puzzel → "EMMA anderer Hotels") | Its own, and nothing behind it |
+| Another team without one, or no team | None: not searched, the page says so |
+
+- **The sign-in.** E-mail, password and 2FA are the same person's as for Bern and are only read from Admin → EMMA. Hotel ID, SAP user, operator code and their passwords are entered per hotel. Bern's hotel ID and SAP user are refused there.
+- **Only for Puzzel.** It is stored in Puzzel's own table `PuzzelSession` (rows `emma-login:<team>` and `emma:<team>`, both encrypted), never in `HotelSettings`. `PuzzleModule` exports nothing, and `puzzel-hotel-emma.test.ts` fails when code outside `src/puzzle` uses it. It is part of `npm test` for that reason.
+- **Only its own hotel.** An `EmmaReader` refuses questions about another hotel ID and leaves out rows of one.
+- **2FA.** Two SAP users never use the same code: the second waits for the next one, at most 30 seconds (`nextOtp` in `emma-http-auth.ts`). Bern alone never waits.
+- **Refused sign-ins.** After a failure there is a pause of 10 minutes, then of an hour. After 3 refusals the server stops until an admin saves the data or runs the test. Network errors do not count as refused.
+- **No answer.** The stored reservations are Bern's, so they are never used for another hotel. While its EMMA does not answer, nothing is stored as "not found"; the sync tries again after an hour.
+- **Not possible for another hotel**, because only the stored reservations can do it: names spelled differently and companies without dates, and a longer period without a name (`unsupported`).
+- **A ticket that moves to another team**, or a new hotel ID: what was found, confirmed and prepared from the first hotel is removed (`forgetReservations`).
+- **Test** (`POST /puzzle/hotel-emma/:teamId/test`, admins only): signs in, counts today's arrivals and looks whether Bern is still signed in.
+- Switching EMMA off under Admin → EMMA switches off all hotels.
+- **Open:** the sign-in and the invoice form of the real Hamburg EMMA were not seen yet.
 
 ## 6. How the real EMMA answers
 
@@ -516,7 +541,7 @@ these confirmations from those a person clicked.
 - If the guest wants something **changed**, section 12 decides: another recipient is written into the PDF, anything else has to be changed in EMMA first.
 - If the decision is taken back or corrected, the fetched files are removed, also those changed in the invoice editor. Files a person attached from their computer stay.
 - At most 15 files per reply (`MAX_ATTACHMENTS_PER_REPLY`), PDF only, 10 MB each. If there are more, none is attached and the note says so. **Open:** whether Puzzel accepts that many in one mail was never tried.
-- `EmmaInvoiceBridge` is the provider of `PUZZEL_INVOICE_BRIDGE` in `puzzle.module.ts`. It uses the EMMA login stored in PrizeBern. While EMMA is switched off or has no login, the click only confirms, and the PDF is attached by hand.
+- `EmmaInvoiceBridge` gets the EMMA of the ticket's hotel from `PuzzelTicketHotelService` (section 5c). While EMMA is switched off or has no login, the click only confirms, and the PDF is attached by hand.
 
 **Hit rate** (Admin → Puzzel, `GET /puzzle/search-quality`, last 90 days). Each decision also stores what the search had said at that moment. Counted once per request: found by itself and right, only suggested, not found (a number was typed in), wrong. No names, and nothing about who clicked how often.
 

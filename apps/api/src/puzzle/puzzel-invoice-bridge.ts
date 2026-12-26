@@ -14,11 +14,10 @@ import { readEach, safeErrorText } from './puzzel-sync-logic';
  *
  * The hotel system (EMMA) is asked through a PuzzelInvoiceBridge. A bridge
  * only reads: it never changes an invoice in the hotel system, and never sends
- * anything to the guest. While EMMA is switched off, staff attach the PDF by
- * hand.
+ * anything to the guest. Which hotel's EMMA it is depends on the ticket
+ * (puzzel-ticket-hotel.service). While EMMA is switched off, staff attach the
+ * PDF by hand.
  */
-
-export const PUZZEL_INVOICE_BRIDGE = Symbol('PUZZEL_INVOICE_BRIDGE');
 
 export type InvoicePdf = {
   fileName: string;
@@ -51,7 +50,7 @@ export interface PuzzelInvoiceBridge {
   invoicesOf(stay: StayToInvoice): Promise<StayInvoices>;
 }
 
-/** Without a hotel system: the invoice is attached by hand. */
+/** For a hotel without an EMMA sign-in: the invoice is attached by hand. */
 export class NotConnectedInvoiceBridge implements PuzzelInvoiceBridge {
   readonly name = 'EMMA';
   async isConnected() {

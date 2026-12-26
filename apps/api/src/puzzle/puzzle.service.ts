@@ -21,6 +21,7 @@ import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { PuzzelTicketFinderService } from './puzzel-ticket-finder.service';
 import { RELATED_REASONS, listReservationStatus, relatedKeys, searchWords } from './puzzel-ticket-search';
+import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
 import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 
@@ -85,6 +86,7 @@ export class PuzzleService {
     private readonly replies: PuzzelReplyService,
     private readonly finder: PuzzelTicketFinderService,
     private readonly decisions: PuzzelReservationDecisionService,
+    private readonly hotels: PuzzelTicketHotelService,
   ) {}
 
   async overview(user: HotelUser) {
@@ -226,7 +228,7 @@ export class PuzzleService {
   /**
    * Other tickets of the same guest, sender or reservation, in the hotels this
    * user sees. "Same reservation found" is told only to people who may see
-   * reservations.
+   * reservations, and only within a hotel: two hotels can have the same number.
    */
   async relatedTickets(id: string, user: HotelUser, view: TicketViewOptions) {
     const ticket = await this.prisma.puzzelTicket.findUnique({
@@ -251,8 +253,10 @@ export class PuzzleService {
       orderBy: [{ lastActivityAt: { sort: 'desc', nulls: 'last' } }, { reference: 'desc' }],
       select: { id: true, reference: true, subject: true, status: true, openedAt: true, lastActivityAt: true, team: { select: { id: true, name: true } } },
     });
+    for (const r of rows) if (r.team?.id !== ticket.teamId) reasons.set(r.id, reasons.get(r.id)!.filter((x) => x !== 'reservation'));
     const strongest = (r: { id: string }) => RELATED_REASONS.indexOf(reasons.get(r.id)![0]);
     return rows
+      .filter((r) => reasons.get(r.id)!.length > 0)
       .sort((a, b) => strongest(a) - strongest(b))
       .slice(0, RELATED_LIMIT)
       .map(({ team, ...r }) => ({
@@ -332,13 +336,13 @@ export class PuzzleService {
         : null,
       // Which reservations the invoices came from: only for people who may see reservations.
       draft: draft && !view.reservationDetails ? { ...draft, reservations: null } : draft,
-      /** The reservation search runs for the own hotel only (its reservations are the stored ones). */
+      /** The reservations are searched in the EMMA of the ticket's hotel; without a sign-in for it there is no search. */
       reservationSearch: {
-        available: isHomeTeam(ticket.team?.name, this.config.defaultTeamName),
+        available: !!(await this.hotels.ofTeam(ticket.team)),
         detailsHidden: !view.reservationDetails,
         canDecide: view.decideReservations ?? false,
         /** After the reservation is confirmed, its invoices are fetched and attached. */
-        fetchesInvoices: await this.drafts.invoicesComeAlone(),
+        fetchesInvoices: await this.drafts.invoicesComeAlone(id),
         /** What people decided about the ticket's reservations. */
         ...(view.reservationDetails ? await this.decisions.view(id) : { confirmed: [], rejected: [] }),
       },
@@ -399,8 +403,8 @@ export class PuzzleService {
     if ('confirm' in change) await this.decisions.confirm(id, userId, change.confirm);
     else if ('reject' in change) await this.decisions.reject(id, userId, change.reject);
     else await this.decisions.undo(id, change.undo);
-    await this.reservations.searchTicket(id);
-    const invoices = this.drafts.invoiceReader();
+    await this.reservations.searchTicket(id, { decided: true });
+    const invoices = this.drafts.invoiceReader(id);
     await this.replies.update(id, { invoices }).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Bestätigung nicht vorbereitet: ${safeErrorText(e)}`));
     await this.drafts.reservationsDecided(id, invoices);
     return this.getTicket(id, view);
@@ -408,7 +412,7 @@ export class PuzzleService {
 
   /** Run the invoice step of the prepared reply again. */
   async retryInvoice(id: string) {
-    const invoices = this.drafts.invoiceReader();
+    const invoices = this.drafts.invoiceReader(id);
     // The hotel system may answer only now: the reply has to fit to who sends the invoice.
     const rewritten = await this.replies.update(id, { invoices }).catch((e) => {
       this.log.warn(`[Puzzel] Antwort vor dem Holen der Rechnung nicht geprüft: ${safeErrorText(e)}`);

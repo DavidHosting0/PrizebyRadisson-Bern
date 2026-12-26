@@ -511,6 +511,30 @@ export function mentionsAttachment(text: string): boolean {
 /** How often the reservation search was right, judged by what people confirmed (API: puzzel-reservation-decision.ts). */
 export type PuzzelSearchQuality = { right: number; suggested: number; wrong: number; notFound: number; days: number };
 
+/** The EMMA sign-in of a hotel other than Bern, for its Puzzel tickets only. Never a password. */
+export type PuzzelHotelEmma = {
+  teamId: string;
+  hotel: string;
+  hotelId: string | null;
+  sapUser: string | null;
+  hasSapPassword: boolean;
+  operatorCode: string | null;
+  hasOperatorPassword: boolean;
+  stored: boolean;
+  /** Why it cannot be used; null when it is complete. */
+  problem: string | null;
+  signedInAt: string | null;
+  lastError: string | null;
+  /** The server waits for a person after several refusals. */
+  stopped: boolean;
+  pausedUntil: string | null;
+};
+
+export type PuzzelHotelEmmaTest = { hotels: PuzzelHotelEmma[] } & (
+  | { ok: true; hotelId: string; arrivals: number; /** Null: Bern was not signed in before either. */ bernSignedIn: boolean | null }
+  | { ok: false; error: string }
+);
+
 export type PuzzelActionSettings = { actionsEnabled: boolean };
 
 export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | 'draftState'> & {

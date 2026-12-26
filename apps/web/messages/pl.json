@@ -2029,7 +2029,8 @@
         "emma_live": "w EMMA i w zapisanych rezerwacjach",
         "other": "w EMMA"
       },
-      "unavailable": "Rezerwacje są wyszukiwane tylko dla zgłoszeń własnego hotelu.",
+      "unavailable": "Dla tego hotelu nie ustawiono dostępu do EMMA, dlatego rezerwacje nie są wyszukiwane.",
+      "notYet": "Jeszcze nie wyszukano",
       "foundHidden": "Znaleziono rezerwację (którą, widzą tylko osoby z dostępem do rezerwacji)",
       "choose": "{count, plural, one {Pasuje jedna rezerwacja, sprawdź ją} few {Pasują # rezerwacje, proszę wybrać} many {Pasuje # rezerwacji, proszę wybrać} other {Pasuje # rezerwacji, proszę wybrać}}",
       "chooseHidden": "Niejednoznacznie: wybrać musi osoba z dostępem do rezerwacji",
