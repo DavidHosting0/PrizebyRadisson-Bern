@@ -286,13 +286,19 @@ export function bookingListFrom(data: unknown): Array<Record<string, unknown>> {
   return [];
 }
 
-/** The booking with exactly this number that still counts (a cancelled one is no ticket). */
+/**
+ * The booking with exactly this number that still counts (a cancelled one is no
+ * ticket). `anyZeros`: "0175792544" is the same reservation as "175792544".
+ */
 export function workingBookingByNumber(
   list: Array<Record<string, unknown>>,
   bookingNumber: string,
+  anyZeros = false,
 ): Record<string, unknown> | null {
+  const form = (v: string) => (anyZeros ? normalizeBernTicketBookingNumber(v) : v);
   const matching = list.filter(
-    (b) => b.id != null && String(b.bookingNumber ?? '').trim() === bookingNumber && b.state !== 'CANCELLED',
+    (b) =>
+      b.id != null && form(String(b.bookingNumber ?? '').trim()) === form(bookingNumber) && b.state !== 'CANCELLED',
   );
   return matching.find((b) => b.state !== 'EXPIRED') ?? matching[0] ?? null;
 }

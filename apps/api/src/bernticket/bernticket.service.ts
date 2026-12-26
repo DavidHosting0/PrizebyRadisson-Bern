@@ -25,6 +25,7 @@ import {
   isWorkingTicket,
   pumaBookingFacts,
   toIsoDateOrNull,
+  workingBookingByNumber,
 } from './puma-logic';
 
 /** Who did it: the signed-in user, or for the arrival check the user who started the run. */
@@ -32,12 +33,15 @@ export type BernTicketActor = { id: string | null; name: string | null; email: s
 
 type TicketWithCreator = BernTicket & { createdBy: { id: string; name: string; email: string } | null };
 
-/** Pause between two questions to Puma while repairing our list. */
-const RECOVER_DELAY_MS = 800;
 /** A reservation Puma has no ticket for is asked again after this long. */
 const RECOVER_ASK_AGAIN_MS = 6 * 60 * 60 * 1000;
 /** Tickets are valid for 30 nights at most: older arrival checks do not matter. */
 const RECOVER_DAYS = 31;
+const DAY_MS = 86_400_000;
+
+/** A guest without a ticket in our list; `items`: arrival check entries that failed at the ticket. */
+type MissingTicket = { number: string; arrival: string; items: string[]; actor: BernTicketActor };
+const NOBODY: BernTicketActor = { id: null, name: null, email: null };
 
 const CREATOR = { select: { id: true, name: true, email: true } } as const;
 
@@ -65,6 +69,8 @@ export class BernTicketService {
   private readonly log = new Logger('BernTicket');
   /** Reservation numbers Puma has no ticket for, and when we asked. */
   private readonly notOnPuma = new Map<string, number>();
+  /** Pause between two questions to Puma while repairing our list. */
+  pauseMs = 800;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -255,10 +261,6 @@ export class BernTicketService {
       },
       { onExisting },
     );
-    if (created.existed) {
-      const known = await this.ticketByExternalId(created.bookingId);
-      if (known) return { ticket: known, existed: true };
-    }
     if (created.replacedBookingId) {
       // Puma cancelled the older booking: our list must not show two working tickets.
       await this.prisma.bernTicket.updateMany({
@@ -266,6 +268,9 @@ export class BernTicketService {
         data: { status: 'INVALIDATED' },
       });
     }
+    // Existed before, or the repair of our list was faster.
+    const known = await this.ticketByExternalId(created.bookingId);
+    if (known) return { ticket: known, existed: !!created.existed };
 
     const now = new Date();
     // A ticket that was there already is listed as it is on Puma, not as we wanted it.
@@ -319,70 +324,137 @@ export class BernTicketService {
   }
 
   /**
-   * Repair of our list: the arrival check asked Puma for a ticket, but the answer
-   * got lost or Puma said "exists already" and we could not find it. Then the
-   * guest has a ticket that neither the list nor the panel shows. Looks each such
-   * reservation up on Puma and adds the ticket; never creates one there. Guests
-   * who have left are skipped. Returns the number of tickets added.
+   * Repair of our list: a ticket can be on Puma without being in our list, when
+   * the answer got lost, the API stopped in the middle of a check or an import,
+   * or Puma said "exists already" and we could not find it. The guest then has a
+   * ticket that neither the list nor the panel shows. Looks up every guest who is
+   * here or arrives by tomorrow and has no ticket in our list, and adds what Puma
+   * has. Never creates, changes or cancels anything on Puma.
    */
-  async recoverArrivalTickets(): Promise<number> {
+  async recoverMissingTickets(): Promise<{ added: number; problem: string | null }> {
+    const missing = (await this.reservationsWithoutTicket()).filter(
+      (m) => m.items.length > 0 || Date.now() - (this.notOnPuma.get(m.number) ?? 0) >= RECOVER_ASK_AGAIN_MS,
+    );
+    if (missing.length === 0) return { added: 0, problem: null };
+
+    let added = 0;
+    const take = async (m: MissingTicket, booking: Record<string, unknown> | null, sure = true) => {
+      if (!booking) {
+        if (sure) this.notOnPuma.set(m.number, Date.now());
+        return;
+      }
+      let ticket = await this.ticketByExternalId(String(booking.id));
+      if (!ticket) {
+        ticket = await this.listPumaBooking(booking, m.number, m.actor);
+        added++;
+      }
+      await this.markArrivalItems(m.items, ticket.id);
+    };
+
+    let problem: string | null = null;
+    try {
+      const probe = await this.probeTicket();
+      const findsByNumber = !probe || !!(await this.puma.lookupBooking(probe.number));
+      if (findsByNumber) {
+        for (const m of missing) {
+          await new Promise((r) => setTimeout(r, this.pauseMs));
+          await take(m, await this.puma.lookupBooking(m.number));
+        }
+      } else {
+        // Puma does not even find a ticket we know: go through its list instead.
+        const oldest = ymd(new Date(Date.now() - RECOVER_DAYS * DAY_MS))!;
+        const from = [probe.validFrom, ...missing.map((m) => m.arrival)].sort()[0]!;
+        const all = await this.puma.listBookings(from < oldest ? oldest : from);
+        // "Not in the list" only counts when the list shows the ticket we know.
+        const complete = all.some((b) => String(b.id) === probe.externalId);
+        for (const m of missing) {
+          const booking = workingBookingByNumber(all, m.number, true);
+          await take(m, booking && (await this.puma.withActivationCode(booking)), complete);
+        }
+        if (!complete) {
+          problem = `Puma zeigt bekannte Tickets weder über die Nummer noch in der Liste (${all.length} Buchungen erhalten)`;
+        }
+      }
+    } catch (e) {
+      problem = (e as Error).message;
+    }
+    this.log.log(
+      `Fehlende Tickets: ${missing.length} Reservierung(en) ohne Ticket geprüft, ${added} von Puma nachgetragen` +
+        `${problem ? `. Problem: ${problem}` : ''}.`,
+    );
+    return { added, problem };
+  }
+
+  /**
+   * Guests who are here or arrive by tomorrow and have no working ticket in our
+   * list; those whose arrival check failed at the ticket come first. An arrival
+   * check whose guest got a ticket in the meantime is set right on the way.
+   */
+  private async reservationsWithoutTicket(): Promise<MissingTicket[]> {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     const items = await this.prisma.arrivalCheckRunItem.findMany({
       where: {
         bernTicketStatus: { in: ['FAILED', 'PENDING'] },
         status: { not: 'IN_PROGRESS' },
-        run: { startedAt: { gte: new Date(today.getTime() - RECOVER_DAYS * 86_400_000) } },
+        run: { startedAt: { gte: new Date(today.getTime() - RECOVER_DAYS * DAY_MS) } },
       },
-      select: {
-        id: true,
-        reservationId: true,
-        bernTicketError: true,
-        run: { select: { createdBy: CREATOR } },
-      },
+      select: { id: true, reservationId: true, bernTicketError: true, run: { select: { createdBy: CREATOR } } },
       orderBy: { run: { startedAt: 'desc' } },
     });
-    // "… — BernTicket nicht erstellt.": our own rules said no, Puma was never asked.
-    const asked = items.filter((i) => !i.bernTicketError?.endsWith('BernTicket nicht erstellt.'));
-    if (asked.length === 0) return 0;
-
-    const staying = await this.prisma.reservationSnapshot.findMany({
-      where: { reservationId: { in: [...new Set(asked.map((i) => i.reservationId))] }, departureDate: { gte: today } },
-      select: { reservationId: true },
+    const stays = await this.prisma.reservationSnapshot.findMany({
+      where: { departureDate: { gte: today }, arrivalDate: { lte: new Date(today.getTime() + DAY_MS) } },
+      select: { reservationId: true, arrivalDate: true },
     });
-    const stayingIds = new Set(staying.map((s) => s.reservationId));
-    const byReservation = new Map<string, typeof asked>();
-    for (const item of asked) {
-      if (!stayingIds.has(item.reservationId)) continue;
-      byReservation.set(item.reservationId, [...(byReservation.get(item.reservationId) ?? []), item]);
+
+    const byNumber = new Map<string, MissingTicket>();
+    for (const stay of stays) {
+      const number = normalizeBernTicketBookingNumber(stay.reservationId);
+      if (number) byNumber.set(number, { number, arrival: ymd(stay.arrivalDate)!, items: [], actor: NOBODY });
+    }
+    for (const item of items) {
+      // "… — BernTicket nicht erstellt.": our own rules said no, Puma was never asked.
+      if (item.bernTicketError?.endsWith('BernTicket nicht erstellt.')) continue;
+      const entry = byNumber.get(normalizeBernTicketBookingNumber(item.reservationId));
+      if (!entry) continue;
+      if (entry.items.length === 0) entry.actor = item.run.createdBy;
+      entry.items.push(item.id);
     }
 
-    const known = await this.workingTickets([...byReservation.keys()]);
-    let added = 0;
-    for (const [reservationId, group] of byReservation) {
-      const number = normalizeBernTicketBookingNumber(reservationId);
-      let ticket = known.get(number) ?? null;
-      if (!ticket) {
-        if (Date.now() - (this.notOnPuma.get(number) ?? 0) < RECOVER_ASK_AGAIN_MS) continue;
-        const booking = await this.puma.lookupBooking(number);
-        await new Promise((r) => setTimeout(r, RECOVER_DELAY_MS));
-        if (!booking) {
-          this.notOnPuma.set(number, Date.now());
-          continue;
-        }
-        ticket = await this.ticketByExternalId(String(booking.id));
-        if (!ticket) {
-          ticket = await this.listPumaBooking(booking, number, group[0]!.run.createdBy);
-          added++;
-        }
-      }
-      await this.prisma.arrivalCheckRunItem.updateMany({
-        where: { id: { in: group.map((i) => i.id) }, status: { not: 'IN_PROGRESS' } },
-        data: { bernTicketStatus: 'CREATED', bernTicketId: ticket.id, bernTicketError: null },
-      });
+    const known = await this.workingTickets([...byNumber.keys()]);
+    for (const [number, ticket] of known) {
+      const entry = byNumber.get(number);
+      if (entry) await this.markArrivalItems(entry.items, ticket.id);
+      byNumber.delete(number);
     }
-    if (added > 0) this.log.log(`${added} Ticket(s) des Anreise-Checks von Puma in die Liste nachgetragen.`);
-    return added;
+    return [...byNumber.values()].sort((a, b) => Math.sign(b.items.length) - Math.sign(a.items.length));
+  }
+
+  /** The arrival check shows a tick instead of the cross. */
+  private async markArrivalItems(itemIds: string[], ticketId: string): Promise<void> {
+    if (itemIds.length === 0) return;
+    await this.prisma.arrivalCheckRunItem.updateMany({
+      where: { id: { in: itemIds }, status: { not: 'IN_PROGRESS' } },
+      data: { bernTicketStatus: 'CREATED', bernTicketId: ticketId, bernTicketError: null },
+    });
+  }
+
+  /** A ticket that is surely on Puma, to see whether its search by number works. */
+  private async probeTicket(): Promise<{ number: string; validFrom: string; externalId: string } | null> {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const t = await this.prisma.bernTicket.findFirst({
+      where: {
+        externalId: { not: null },
+        bookingNumber: { not: null },
+        validFrom: { not: null },
+        validTo: { gte: today },
+        status: { not: 'INVALIDATED' },
+        platformState: { in: ['CREATED', 'REDEEMED'] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return t ? { number: t.bookingNumber!, validFrom: ymd(t.validFrom)!, externalId: t.externalId! } : null;
   }
 
   /** Adds a booking that is only on Puma to our list, as Puma has it. */
@@ -653,8 +725,12 @@ export class BernTicketService {
     const ids: string[] = [];
     for (const item of result.created) {
       const row = missing.find((r) => numberOf(r) === item.bookingNumber);
-      // Puma already had it: meanwhile in our list too (arrival check, or the same row twice)?
-      const listed = item.existed ? await this.ticketByExternalId(item.externalId) : null;
+      // Meanwhile in our list too (arrival check, the same row twice, or the repair of our list)?
+      const listed = await this.ticketByExternalId(item.externalId);
+      if (listed && !item.existed) {
+        ids.push(listed.id);
+        continue;
+      }
       if (listed) {
         if (row) keep(listed, row);
         else existing++;

@@ -38,7 +38,7 @@ function setup() {
   const bookings: Booking[] = [];
   const calls: string[] = [];
   /** `answer`: Puma creates the booking, but its answer never arrives. */
-  const lost = { answer: 0, search: false };
+  const lost = { answer: 0, search: false, byNumber: false, list: false };
   const answer = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -70,7 +70,13 @@ function setup() {
     if (path !== '') return answer(bookings.find((b) => `/${b.id}` === path) ?? {}, 200);
     // The list knows `from`, `state` and `bookingNumber`; anything else is ignored: first page of all bookings.
     if (lost.search) return answer({ message: 'Forbidden' }, 403);
-    const number = url.searchParams.get('bookingNumber');
+    if (url.searchParams.has('from')) {
+      const page = Number(url.searchParams.get('page') ?? 1);
+      calls.push(`list ${page}`);
+      const all = lost.list ? OTHER_GUESTS : [...OTHER_GUESTS, ...bookings];
+      return answer({ data: all.slice((page - 1) * 2, page * 2).map(({ activationCode: _, ...b }) => b) });
+    }
+    const number = lost.byNumber ? null : url.searchParams.get('bookingNumber');
     calls.push(`find ${number ?? '-'}`);
     const found = number === null ? OTHER_GUESTS : bookings.filter((b) => b.bookingNumber.includes(number));
     return answer({ data: found.map(({ activationCode: _, ...b }) => b) });
@@ -116,7 +122,8 @@ function setup() {
         runItems.filter((i) => matches(i, where)).forEach((i) => Object.assign(i, data)),
     },
     reservationSnapshot: {
-      findMany: async ({ where }: { where: Row }) => staying.filter((s) => where.reservationId.in.includes(s.reservationId)),
+      findMany: async ({ where }: { where: Row }) =>
+        staying.filter((s) => s.departureDate >= where.departureDate.gte && s.arrivalDate <= where.arrivalDate.lte),
     },
     bernTicketImport: {
       create: async ({ data }: { data: Row }) => ({ id: 'imp-1', ...data }),
@@ -135,9 +142,12 @@ function setup() {
     getBernTicketPumaSession: async () => null,
     saveBernTicketPumaSession: async () => undefined,
   };
-  const service = new BernTicketService(prisma as never, new PumaClientService(settings as never));
+  const puma = new PumaClientService(settings as never);
+  puma.listPauseMs = 0;
+  const service = new BernTicketService(prisma as never, puma);
+  service.pauseMs = 0;
   const working = () => bookings.filter((b) => b.state !== 'CANCELLED');
-  return { service, tickets, bookings, calls, working, runItems, staying, lost };
+  return { service, puma, tickets, bookings, calls, working, runItems, staying, lost };
 }
 
 const STAY = { guestName: 'Muster Anna', validFrom: '2026-12-12', validTo: '2026-12-14', ticketsAmount: 3 };
@@ -313,49 +323,123 @@ describe('a ticket that is on Puma but not in our list', () => {
     await assert.rejects(service.create({ ...STAY, bookingNumber: NUMBER }, ACTOR), /175792544 .*HTTP 403/);
   });
 
-  it('is added later for the arrival check, for guests who are still here', async () => {
-    const { service, tickets, bookings, calls, runItems, staying } = setup();
-    bookings.push(
-      {
-        id: 'p1', bookingNumber: '175792544', state: 'CREATED', nrOfTickets: 3, activationCode: 'KEEP',
-        guestName: 'Anna Muster', validFrom: '2026-12-12', validTo: '2026-12-14',
-      },
-      { id: 'p2', bookingNumber: '175792546', state: 'CANCELLED', nrOfTickets: 1, activationCode: 'GONE' },
+  const inDays = (n: number) => new Date(`${new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`);
+  const stay = (reservationId: string, from = 0, to = 2): Row => ({
+    reservationId,
+    arrivalDate: inDays(from),
+    departureDate: inDays(to),
+  });
+  const onPuma = (id: string, bookingNumber: string, more: Partial<Booking> = {}): Booking => ({
+    id, bookingNumber, state: 'CREATED', nrOfTickets: 2, activationCode: `CODE-${id}`, guestName: 'Anna Muster',
+    validFrom: '2026-12-12', validTo: '2026-12-14', ...more,
+  });
+  /** A ticket in our list and on Puma: shows whether the search by number works. */
+  const listed = (t: ReturnType<typeof setup>, id: string, bookingNumber: string) => {
+    t.bookings.push(onPuma(id, bookingNumber));
+    t.tickets.push({
+      id: `t-${id}`, externalId: id, bookingNumber, status: 'CREATED', platformState: 'CREATED',
+      ticketsAmount: 2, validFrom: inDays(0), validTo: inDays(2),
+    });
+  };
+
+  it('is added to the list for guests who are here or arrive, and only for them', async () => {
+    const t = setup();
+    listed(t, 'p0', '175792540');
+    t.bookings.push(
+      onPuma('p1', '175792544'),
+      onPuma('p2', '175792546', { state: 'CANCELLED' }),
+      onPuma('p3', '175792547'),
+      onPuma('p4', '175792548'),
     );
-    runItems.push(
+    t.runItems.push(
       failed(NUMBER),
       failed('0175792545', { bernTicketError: 'Gastname fehlt — BernTicket nicht erstellt.' }),
       failed('0175792546'),
-      failed('0175792547'),
     );
-    staying.push({ reservationId: NUMBER }, { reservationId: '0175792545' }, { reservationId: '0175792546' });
+    // …540 has a ticket, …547 has left, …548 is from an import that broke off: no arrival check at all.
+    t.staying.push(
+      stay('0175792540'), stay('0175792548'), stay(NUMBER), stay('0175792546'), stay('0175792547', -3, -1),
+    );
 
-    assert.equal(await service.recoverArrivalTickets(), 1);
-    assert.equal(tickets.length, 1);
-    assert.equal(tickets[0]!.guestName, 'Anna Muster');
-    assert.equal(tickets[0]!.bookingNumber, '175792544');
-    assert.equal(tickets[0]!.activationCode, 'KEEP');
-    assert.equal(tickets[0]!.ticketsAmount, 3);
-    assert.equal(tickets[0]!.createdByName, 'Anna Rezeption');
-    assert.deepEqual(runItems.map((i) => [i.bernTicketStatus, i.bernTicketId]), [
-      ['CREATED', 't1'], ['FAILED', null], ['FAILED', null], ['FAILED', null],
+    assert.deepEqual(await t.service.recoverMissingTickets(), { added: 2, problem: null });
+    const added = t.tickets.slice(1);
+    assert.deepEqual(added.map((x) => [x.guestName, x.bookingNumber, x.activationCode, x.createdByName]), [
+      ['Anna Muster', '175792544', 'CODE-p1', 'Anna Rezeption'],
+      ['Anna Muster', '175792548', 'CODE-p4', null],
     ]);
-
-    // Only questions, nothing created on Puma; the next round asks nothing again.
-    assert.deepEqual(calls, ['find 175792544', 'find 175792546', 'find -']);
-    assert.equal(await service.recoverArrivalTickets(), 0);
-    assert.equal(calls.length, 3);
+    assert.deepEqual(t.runItems.map((i) => [i.bernTicketStatus, i.bernTicketId]), [
+      ['CREATED', added[0]!.id], ['FAILED', null], ['FAILED', null],
+    ]);
+    // Only questions: nothing is created or cancelled on Puma.
+    assert.ok(t.calls.every((c) => c.startsWith('find')), t.calls.join());
+    assert.deepEqual(await t.service.recoverMissingTickets(), { added: 0, problem: null });
+    assert.equal(t.tickets.length, 3);
   });
 
-  it('links a ticket made by hand in the meantime', async () => {
-    const { service, tickets, calls, runItems, staying } = setup();
-    await service.create({ ...STAY, bookingNumber: NUMBER }, ACTOR);
-    runItems.push(failed(NUMBER));
-    staying.push({ reservationId: NUMBER });
-    assert.equal(await service.recoverArrivalTickets(), 0);
-    assert.equal(tickets.length, 1);
-    assert.equal(runItems[0]!.bernTicketStatus, 'CREATED');
-    assert.deepEqual(calls, ['create 175792544 x3']);
+  it('is found through the booking list when Puma cannot search by number', async () => {
+    const t = setup();
+    listed(t, 'p0', '175792540');
+    // Stored with EMMA's zero: the same reservation.
+    t.bookings.push(onPuma('p1', '170000009'), onPuma('p2', '170000010'), onPuma('p3', NUMBER));
+    t.staying.push(stay('0175792540'), stay(NUMBER));
+    t.lost.byNumber = true;
+    assert.deepEqual(await t.service.recoverMissingTickets(), { added: 1, problem: null });
+    assert.equal(t.tickets[1]!.activationCode, 'CODE-p3');
+    assert.equal(t.tickets[1]!.bookingNumber, '175792544');
+    assert.deepEqual(t.calls.filter((c) => c.startsWith('list')), ['list 1', 'list 1', 'list 2', 'list 3', 'list 4', 'list 5']);
+  });
+
+  it('says so when Puma shows known tickets nowhere', async () => {
+    const t = setup();
+    listed(t, 'p0', '175792540');
+    t.staying.push(stay('0175792540'), stay(NUMBER));
+    t.lost.byNumber = true;
+    t.lost.list = true;
+    const { added, problem } = await t.service.recoverMissingTickets();
+    assert.equal(added, 0);
+    // Not taken for "has no ticket": asked again in the next round.
+    assert.match(String((await t.service.recoverMissingTickets()).problem), /1 Buchungen/);
+    assert.match(String(problem), /weder über die Nummer noch in der Liste \(1 Buchungen/);
+    t.lost.search = true;
+    assert.match(String((await t.service.recoverMissingTickets()).problem), /HTTP 403/);
+  });
+
+  it('also helps a ticket made by hand when Puma cannot search by number', async () => {
+    const t = setup();
+    t.bookings.push(onPuma('p1', '175792544'));
+    t.lost.byNumber = true;
+    const created = await t.service.create({ ...STAY, bookingNumber: NUMBER }, ACTOR);
+    assert.equal(created.activationCode, 'CODE2');
+    assert.deepEqual(t.working().map((b) => b.id), ['p2']);
+  });
+
+  it('links a ticket made by hand in the meantime, without asking Puma', async () => {
+    const t = setup();
+    await t.service.create({ ...STAY, bookingNumber: NUMBER }, ACTOR);
+    t.runItems.push(failed(NUMBER));
+    t.staying.push(stay(NUMBER));
+    assert.deepEqual(await t.service.recoverMissingTickets(), { added: 0, problem: null });
+    assert.equal(t.tickets.length, 1);
+    assert.equal(t.runItems[0]!.bernTicketStatus, 'CREATED');
+    assert.deepEqual(t.calls, ['create 175792544 x3']);
+  });
+
+  it('is not listed twice when the repair runs during an import', async () => {
+    const t = setup();
+    t.staying.push(stay('0175792544'), stay('0175792545'));
+    const importBookings = t.puma.importBookings.bind(t.puma);
+    t.puma.importBookings = async (rows) => {
+      const result = await importBookings(rows);
+      await t.service.recoverMissingTickets();
+      return result;
+    };
+    const result = await t.service.importExcel(
+      arrivalList([['0175792544', 'Muster, Anna', 2, 1], ['0175792545', 'Neu, Nico', 1, 0]]),
+      '',
+      ACTOR,
+    );
+    assert.equal(result.imported, 2);
+    assert.equal(t.tickets.length, 2);
   });
 });
 

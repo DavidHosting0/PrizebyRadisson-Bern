@@ -154,8 +154,10 @@ export type BernTicketConnectionStatus = {
     updated: number;
     errors: number;
     skipped?: string;
-    /** Tickets of the arrival check that were on Puma but missing in our list. */
+    /** Tickets that were on Puma but missing in our list, added since the API started. */
     recovered?: number;
+    /** Why missing tickets could not be looked up on Puma. */
+    recoverProblem?: string;
   } | null;
 };
 

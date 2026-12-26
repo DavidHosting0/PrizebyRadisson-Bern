@@ -80,6 +80,8 @@ export type PumaImportResult = {
 };
 
 const CONFIG_TTL_MS = 30_000;
+/** At most this many pages of Puma's booking list. */
+const LIST_MAX_PAGES = 25;
 const NOT_CONFIGURED = 'BernTicket ist nicht eingerichtet (Admin → BernTicket: Puma-Zugang fehlt).';
 const CONNECTION_FAILED = 'Verbindung zur Bern-Ticket-Plattform fehlgeschlagen.';
 
@@ -135,6 +137,8 @@ export class PumaClientService {
   private pending2FA: Pending2FA | null = null;
   private sessionLoaded = false;
   private loginInFlight: Promise<string> | null = null;
+  /** Pause between two pages of the booking list. */
+  listPauseMs = 500;
 
   constructor(private readonly settings: SettingsService) {}
 
@@ -502,12 +506,14 @@ export class PumaClientService {
    * The working booking Puma has under exactly this number.
    * GET /api/v1/bernticket/booking filters by `bookingNumber`. The former
    * gateway sent `search`, which Puma does not document: it stays as a second try.
+   * With `from` (first day of the stay) the list from that day on is the last try.
    * `problem` says why nothing was found, `asked` whether Puma answered at all.
    */
   private async findBookingByNumber(
     token: string,
     useApiToken: boolean,
     bookingNumber: string,
+    from?: string,
   ): Promise<{ booking: Record<string, unknown> | null; asked: boolean; problem: string }> {
     const headers = useApiToken ? this.apiTokenHeaders(token) : this.authHeaders(token);
     const problems: string[] = [];
@@ -527,13 +533,51 @@ export class PumaClientService {
       if (booking) return { booking: await this.withActivationCode(booking), asked, problem: '' };
       problems.push(`${param}: ${list.length} Buchungen, keine passt`);
     }
-    const problem = problems.join(', ');
-    this.log.warn(`Buchung ${bookingNumber} auf Puma nicht gefunden (${problem}).`);
-    return { booking: null, asked, problem };
+    if (from) {
+      const list = await this.listBookings(from, (all) => !!workingBookingByNumber(all, bookingNumber));
+      const booking = workingBookingByNumber(list, bookingNumber);
+      if (booking) return { booking: await this.withActivationCode(booking), asked: true, problem: '' };
+      problems.push(`Liste ab ${from}: ${list.length} Buchungen, keine passt`);
+    }
+    return { booking: null, asked, problem: problems.join(', ') };
+  }
+
+  /**
+   * Puma's bookings from this day on, as far as it lists them; only reads. Its
+   * paging is not documented: `page` is followed as long as new bookings come.
+   * `enough` ends it early.
+   */
+  async listBookings(
+    from: string,
+    enough: (all: Array<Record<string, unknown>>) => boolean = () => false,
+  ): Promise<Array<Record<string, unknown>>> {
+    const c = await this.cfg();
+    if (!c.baseUrl) throw new BtApiError(NOT_CONFIGURED, 503, 'NOT_CONFIGURED');
+    const token = c.apiToken || (await this.getAccessToken({ allowLogin: false }));
+    const headers = c.apiToken ? this.apiTokenHeaders(token) : this.authHeaders(token);
+    const byId = new Map<string, Record<string, unknown>>();
+    let nothingNew = 0;
+    for (let page = 0; page < LIST_MAX_PAGES && nothingNew < 2; page++) {
+      if (page > 0) await new Promise((r) => setTimeout(r, this.listPauseMs));
+      const query = `from=${encodeURIComponent(from)}${page > 0 ? `&page=${page}` : ''}`;
+      const res = await this.fetch(`/bernticket/booking?${query}`, { method: 'GET', headers });
+      if (!res?.ok) {
+        this.log.warn(`Buchungsliste ab ${from}, Seite ${page}: ${res ? `HTTP ${res.status}` : 'keine Antwort'}.`);
+        break;
+      }
+      const before = byId.size;
+      for (const b of bookingListFrom(await res.json().catch(() => null))) {
+        if (b.id != null) byId.set(String(b.id), b);
+      }
+      // The first page may be number 0 or 1: one repeated page does not end it.
+      nothingNew = byId.size === before ? nothingNew + 1 : 0;
+      if (enough([...byId.values()])) break;
+    }
+    return [...byId.values()];
   }
 
   /** The booking list may leave out the activation code: then take it from the details. */
-  private async withActivationCode(booking: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async withActivationCode(booking: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (activationCodeFrom(booking)) return booking;
     const details = await this.getBooking(String(booking.id), { background: true }).catch(() => null);
     return details ? { ...booking, ...details } : booking;
@@ -611,7 +655,12 @@ export class PumaClientService {
 
     const message = messageOf(data, `Bern-Ticket-Fehler (HTTP ${res.status}).`);
     if (message.includes('BOOKING_ALREADY_EXISTS')) {
-      const { booking: existing, problem } = await this.findBookingByNumber(token, useApiToken, body.bookingNumber);
+      const { booking: existing, problem } = await this.findBookingByNumber(
+        token,
+        useApiToken,
+        body.bookingNumber,
+        body.validFrom,
+      );
       if (!existing) throw proxyError(alreadyThereMessage(body.bookingNumber, problem));
       const existingId = String(existing.id);
       if (opts.onExisting === 'keep') {
@@ -638,7 +687,7 @@ export class PumaClientService {
         const retryMessage = messageOf(retry.data, `Erneutes Erstellen fehlgeschlagen (HTTP ${retry.status}).`);
         // The new booking was made, only its answer got lost.
         const made = retryMessage.includes('BOOKING_ALREADY_EXISTS')
-          ? (await this.findBookingByNumber(token, useApiToken, body.bookingNumber)).booking
+          ? (await this.findBookingByNumber(token, useApiToken, body.bookingNumber, body.validFrom)).booking
           : null;
         if (!made || String(made.id) === existingId) throw proxyError(retryMessage);
         return { ...this.created(made), replacedBookingId: existingId };
@@ -836,7 +885,12 @@ export class PumaClientService {
         if (!res.ok) {
           let msg = pumaErrorMessage(text, res.status);
           if (msg.includes('BOOKING_ALREADY_EXISTS')) {
-            const { booking: existing, problem } = await this.findBookingByNumber(token, useApiToken, row.bookingNumber);
+            const { booking: existing, problem } = await this.findBookingByNumber(
+              token,
+              useApiToken,
+              row.bookingNumber,
+              validFrom,
+            );
             if (!existing) {
               msg = alreadyThereMessage(row.bookingNumber, problem);
             } else {
