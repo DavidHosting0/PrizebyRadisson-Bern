@@ -2,6 +2,7 @@
  * Run: node --require ts-node/register/transpile-only --test src/puzzle/puzzel-sync-logic.test.ts
  * (from apps/api). All data is made up.
  */
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -16,6 +17,7 @@ import type { PuzzelTicketEmail } from './puzzel-http-client';
 import type { PuzzelListRow } from './puzzel-http-parse';
 import {
   analysisDue,
+  fitsMails,
   isAutoAnalyzed,
   loginPausedUntil,
   mapPuzzelStatus,
@@ -148,11 +150,29 @@ test('messageDataFromEmail maps a timeline email to a message row', () => {
   assert.equal(messageDataFromEmail({ ...EMAIL, emailId: 'x' }, { ticketId: 't1', timeZone: 'UTC' }), null);
 });
 
-test('messagesHash ignores order and changes with content', () => {
-  const a = { puzzelEmailId: 1, direction: 'INBOUND', bodyText: 'a' };
-  const b = { puzzelEmailId: 2, direction: 'OUTBOUND', bodyText: 'b' };
-  assert.equal(messagesHash([a, b]), messagesHash([b, a]));
-  assert.notEqual(messagesHash([a, b]), messagesHash([a, { ...b, bodyText: 'b2' }]));
+test('messagesHash changes when the guest writes, not when the hotel does', () => {
+  const guest = { puzzelEmailId: 1, direction: 'INBOUND', bodyText: 'a' };
+  const hotel = { puzzelEmailId: 2, direction: 'OUTBOUND', bodyText: 'b' };
+  const again = { puzzelEmailId: 3, direction: 'INBOUND', bodyText: 'c' };
+  assert.equal(messagesHash([guest, hotel, again]), messagesHash([again, hotel, guest]), 'any order');
+  assert.equal(messagesHash([guest, hotel]), messagesHash([guest]));
+  assert.notEqual(messagesHash([guest]), messagesHash([{ ...guest, bodyText: 'a2' }]));
+  assert.notEqual(messagesHash([guest, hotel, again]), messagesHash([guest, hotel]));
+  assert.notEqual(messagesHash([guest, hotel, again]), messagesHash([guest, again]), 'an answer with a mail of the guest after it is read');
+  // Only the hotel wrote: one analysis, for its first mail.
+  assert.equal(messagesHash([hotel, { ...hotel, puzzelEmailId: 4 }]), messagesHash([hotel]));
+});
+
+test('fitsMails: an analysis from before 2026-12-26 is not made again for the mails it has read', () => {
+  const guest = { puzzelEmailId: 1, direction: 'INBOUND', bodyText: 'a' };
+  const hotel = { puzzelEmailId: 2, direction: 'OUTBOUND', bodyText: 'b' };
+  // As the hash was then: over all mails.
+  const old = createHash('sha256').update('v2\n1|INBOUND|a\n--\n2|OUTBOUND|b\n--\n').digest('hex');
+  assert.equal(fitsMails(old, [guest, hotel]), true);
+  assert.equal(fitsMails(old, [guest, hotel, { ...hotel, puzzelEmailId: 3 }]), true);
+  assert.equal(fitsMails(old, [guest, hotel, { ...guest, puzzelEmailId: 3 }]), false);
+  assert.equal(fitsMails(old, [guest]), false);
+  assert.equal(fitsMails('', []), false);
 });
 
 test('AI prompt marks directions, keeps newest emails and treats emails as data', () => {
@@ -281,6 +301,7 @@ test('analysisDue: missing, old format or other emails need an analysis', () => 
   assert.equal(analysisDue(current, mails), false);
   assert.equal(analysisDue({ ...current, details: { booking: {} } }, mails), true);
   assert.equal(analysisDue(current, [...mails, { puzzelEmailId: 3, direction: 'INBOUND', bodyText: 'Und?' }]), true);
+  assert.equal(analysisDue(current, [...mails, { puzzelEmailId: 3, direction: 'OUTBOUND', bodyText: 'Anbei' }]), false, 'our own mail costs nothing');
 });
 
 test('isAutoAnalyzed: only tickets opened from the cut-off on', () => {

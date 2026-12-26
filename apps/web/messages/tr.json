@@ -2066,7 +2066,7 @@
         "colleague": "Gönderen: misafirle aynı şirket (e-posta adresi)",
         "company": "Gönderen: rezervasyondaki şirket adına yazıyor",
         "name": "Gönderen: rezervasyondaki ad, konaklama bilgileri uyuyor",
-        "name_only": "Göndereni kontrol edin: yalnızca ad uyuyor. E-postada tarih veya numara yok.",
+        "name_only": "Göndereni kontrol edin: yalnızca ad uyuyor. E-postada kesin bir gün veya numara yok.",
         "other_email": "Göndereni kontrol edin: ad aynı, ama rezervasyonda başka bir e-posta adresi var.",
         "last_name": "Göndereni kontrol edin: yalnızca soyadı uyuyor.",
         "stranger": "Göndereni kontrol edin: bu kişi rezervasyonda yok, bir şirket üzerinden de bağlantısı yok.",

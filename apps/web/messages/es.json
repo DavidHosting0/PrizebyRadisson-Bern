@@ -2066,7 +2066,7 @@
         "colleague": "Remitente: misma empresa que el huésped (dirección de correo)",
         "company": "Remitente: escribe en nombre de la empresa de la reserva",
         "name": "Remitente: nombre de la reserva, los datos de la estancia coinciden",
-        "name_only": "Comprobar el remitente: solo coincide el nombre. El correo no indica fecha ni número.",
+        "name_only": "Comprobar el remitente: solo coincide el nombre. El correo no indica ningún día exacto ni número.",
         "other_email": "Comprobar el remitente: mismo nombre, pero en la reserva figura otra dirección de correo.",
         "last_name": "Comprobar el remitente: solo coincide el apellido.",
         "stranger": "Comprobar el remitente: esta persona no figura en la reserva, tampoco a través de una empresa.",

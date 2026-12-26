@@ -329,8 +329,14 @@ export class PuzzelSyncService implements OnModuleInit {
   async loadTicketMessages(ticketId: string): Promise<number> {
     const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
       where: { id: ticketId },
-      select: { id: true, reference: true, listFingerprint: true },
+      select: {
+        id: true,
+        reference: true,
+        listFingerprint: true,
+        messages: { orderBy: { puzzelEmailId: 'desc' }, take: 1, select: { puzzelEmailId: true } },
+      },
     });
+    const newestKnown = ticket.messages[0]?.puzzelEmailId;
     const timeline = await this.session.run((reader) => reader.readTicketTimeline(ticket.reference));
     let saved = 0;
     for (const email of timeline.emails) {
@@ -342,6 +348,11 @@ export class PuzzelSyncService implements OnModuleInit {
         update: data,
       });
       saved++;
+    }
+    // The hotel has answered since: no AI is asked for that, but the prepared reply is no longer needed.
+    const newest = timeline.emails.at(-1);
+    if (newestKnown !== undefined && newest?.direction === 'outbound' && Number(newest.emailId) > newestKnown) {
+      await this.drafts.closeAnswered(ticket.id);
     }
     await this.prisma.puzzelTicket.update({
       where: { id: ticket.id },
@@ -507,7 +518,7 @@ export class PuzzelSyncService implements OnModuleInit {
         select: { puzzelEmailId: true, direction: true, bodyText: true },
       });
       if (!messages.length) continue;
-      if (t.analysis?.messagesHash === messagesHash(messages)) {
+      if (!analysisDue(t.analysis, messages)) {
         await this.prisma.puzzelTicketAnalysis.update({ where: { ticketId: t.id }, data: { updatedAt: new Date() } });
         continue;
       }

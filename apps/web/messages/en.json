@@ -2103,7 +2103,7 @@
         "colleague": "Sender: same company as the guest (email address)",
         "company": "Sender: writes for the company on the reservation",
         "name": "Sender: name on the reservation, details of the stay match",
-        "name_only": "Check the sender: only the name matches. The email gives no date and no number.",
+        "name_only": "Check the sender: only the name matches. The email gives no exact day and no number.",
         "other_email": "Check the sender: same name, but the reservation has a different email address.",
         "last_name": "Check the sender: only the last name matches.",
         "stranger": "Check the sender: this person is not on the reservation, nor linked to it through a company.",

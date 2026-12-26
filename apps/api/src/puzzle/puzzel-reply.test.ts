@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AiError } from '../ai/claude.service';
+import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService, type PuzzelAiInput } from './puzzel-ai.service';
 import {
   emptyReservation,
@@ -27,6 +28,7 @@ import {
 } from './puzzel-reply';
 import { PuzzelReplyService, REPLIES_PER_RUN } from './puzzel-reply.service';
 import { messagesHash } from './puzzel-sync-logic';
+import { PuzzelSyncService } from './puzzel-sync.service';
 
 // All names and numbers below are made up.
 
@@ -298,7 +300,7 @@ function setup(
     },
   };
   const ai = { isConfigured: async () => true, writeReply: async () => write(asked++) };
-  const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]), platformInvoices: async () => look() };
+  const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]), platformInvoices: async () => look(), invoiceReader: () => null };
   const service = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, drafts as never);
   return { service, saved, synced, asked: () => asked };
 }
@@ -329,6 +331,39 @@ test('update: asks the AI only for a reply somebody can use', async () => {
   assert.equal(await asks({ draft: { kind: 'ask_for_details' } }), 1, 'the draft asks for what is known now');
   assert.equal(await asks({ draft: { kind: 'answer_only', status: 'DISCARDED' } }), 0);
   assert.equal(await asks({ details: { schemaVersion: 3, requests: [request(NAME_ONLY)], replyKind: 'answer_only' } }), 0, 'older analysis with its own reply');
+});
+
+/** The mails of a ticket as Puzzel lists them, read by the real sync and draft services. */
+async function draftAfter(known: number | null, mails: ['inbound' | 'outbound', number][], over: { status?: string; send?: string } = {}) {
+  let status = over.status ?? 'OPEN';
+  const sentAction = over.send ? { status: over.send } : null;
+  const prisma = {
+    puzzelTicket: {
+      findUniqueOrThrow: async () => ({ id: 't0', reference: 'R0', listFingerprint: 'f', messages: known === null ? [] : [{ puzzelEmailId: known }] }),
+      update: async () => ({}),
+    },
+    puzzelTicketMessage: { upsert: async () => ({}) },
+    puzzelReplyDraft: {
+      findUnique: async () => ({ id: 'd0', status, sentActionId: sentAction && 'a0', sentAction }),
+      updateMany: async ({ data }: { data: { status: string } }) => void (status = data.status),
+    },
+  };
+  const emails = mails.map(([direction, id]) => ({ emailId: String(id), direction, sentAtText: null, subject: null, fromName: null, fromAddress: null, to: [], cc: [], bcc: [], attachmentCount: 0, bodyText: 'x', bodyHtml: '' }));
+  const session = { run: async () => ({ emails, complete: true }) };
+  const drafts = new PuzzelDraftService(prisma as never, {} as never);
+  await new PuzzelSyncService(prisma as never, session as never, {} as never, {} as never, drafts, {} as never, {} as never).loadTicketMessages('t0');
+  return status;
+}
+
+test('an open draft is closed without the AI when the hotel has answered since', async () => {
+  assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2]]), 'SUPERSEDED');
+  assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2]], { send: 'FAILED' }), 'SUPERSEDED', 'the send failed, then somebody answered in Puzzel');
+  assert.equal(await draftAfter(1, [['inbound', 1]]), 'OPEN');
+  assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2], ['inbound', 3]]), 'OPEN', 'the guest wrote again: the new analysis decides');
+  assert.equal(await draftAfter(2, [['inbound', 1], ['outbound', 2]]), 'OPEN', 'a person asked for this draft after our last mail');
+  assert.equal(await draftAfter(null, [['inbound', 1], ['outbound', 2]]), 'OPEN');
+  for (const send of ['QUEUED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN']) assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2]], { send }), 'OPEN', `our own reply, ${send}`);
+  assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2]], { status: 'DISCARDED' }), 'DISCARDED');
 });
 
 test('update: Expedia sends the invoice: seen before the reply is written, which is written once more', async () => {

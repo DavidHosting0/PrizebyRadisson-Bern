@@ -19,7 +19,7 @@ import { PuzzelEmmaReaderService, type EmmaReservationReader } from './puzzel-em
 import { EmmaReservationSource, LIVE_SOURCE } from './puzzel-emma-reservations';
 import { isHomeTeam } from './puzzel-hotels';
 import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } from './puzzel-reservation-decision';
-import { isPlaceholderName, sameGuest, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
+import { isPlaceholderName, sameGuest, sameReference, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
 import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
 import { ACTIVE_TICKET_STATUSES, readEach, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
@@ -127,14 +127,18 @@ async function senderOf(source: ReservationSource, sender: MailSender | null, re
 const valueOf = <T>(r: PromiseSettledResult<T>): T | null => (r.status === 'fulfilled' ? r.value : null);
 
 /** Several reservations for one request, each with whether the sender fits it: another guest can have the same name. */
-async function comparedHits(source: ReservationSource, sender: MailSender | null, request: GuestRequest, list: ReservationCandidate[], via: SearchStepKind): Promise<SearchHit[]> {
-  const checks = await readEach(list, (match) => senderOf(source, sender, request, { match, via }));
+async function comparedHits(source: ReservationSource, sender: MailSender | null, request: GuestRequest, list: ReservationCandidate[], via: (c: ReservationCandidate) => SearchStepKind): Promise<SearchHit[]> {
+  const checks = await readEach(list, (match) => senderOf(source, sender, request, { match, via: via(match) }));
   return list.map((c, i) => ({ ...hit(c), sender: checks[i] ? valueOf(checks[i]) : null }));
 }
 
+/** The mail names this very stay by its number. Days are only a period here (datesAsPeriod). */
+const isNamed = ({ bookingReference, reservationNumber }: GuestRequest['reservation'], c: ReservationCandidate): boolean =>
+  [bookingReference, reservationNumber].some((n) => !!n && sameReference(n, [c.reservationId, ...(c.references ?? [])]));
+
 /** Which of the offered ones are the sender's? A colleague who forwards the mail says nothing about that. */
 const offeredHits = async (...[source, sender, request, list]: [ReservationSource, MailSender | null, GuestRequest, ReservationCandidate[]]): Promise<SearchHit[]> =>
-  (await comparedHits(source, sender, request, list, 'guestMailWindow')).map((h) => (h.sender?.reason === 'hotel' ? { ...h, sender: null } : h));
+  (await comparedHits(source, sender, request, list, (c) => (isNamed(request.reservation, c) ? 'bookingReference' : 'guestMailWindow'))).map((h) => (h.sender?.reason === 'hotel' ? { ...h, sender: null } : h));
 
 /** The reservations a person confirmed for a request, by arrival. Their numbers may be ones that PrizeBern does not have. */
 async function confirmedResult(
@@ -147,7 +151,7 @@ async function confirmedResult(
   const arrival = (c: ConfirmedReservation) => c.candidate?.arrivalDate ?? '9999';
   const stays = [...confirmed].sort((a, b) => arrival(a).localeCompare(arrival(b)));
   // Like a number in the mail: the person knows the stay.
-  const known = await comparedHits(source, sender, request, stays.flatMap((s) => s.candidate ?? []), 'reservationNumber');
+  const known = await comparedHits(source, sender, request, stays.flatMap((s) => s.candidate ?? []), () => 'reservationNumber');
   const hits = stays.map(({ reservationId }): SearchHit => known.find((h) => h.reservationId === reservationId) ?? { reservationId, label: `Reservierung ${reservationId}`, stay: null, sender: null });
   const checks = hits.flatMap((h) => h.sender ?? []);
   const [match, ...more] = hits.length > 1 ? hits : hits.map(({ sender: _, ...h }) => h);

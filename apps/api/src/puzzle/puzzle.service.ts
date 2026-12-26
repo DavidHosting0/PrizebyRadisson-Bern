@@ -400,20 +400,22 @@ export class PuzzleService {
     else if ('reject' in change) await this.decisions.reject(id, userId, change.reject);
     else await this.decisions.undo(id, change.undo);
     await this.reservations.searchTicket(id);
-    await this.replies.update(id).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Bestätigung nicht vorbereitet: ${safeErrorText(e)}`));
-    await this.drafts.reservationsDecided(id);
+    const invoices = this.drafts.invoiceReader();
+    await this.replies.update(id, { invoices }).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Bestätigung nicht vorbereitet: ${safeErrorText(e)}`));
+    await this.drafts.reservationsDecided(id, invoices);
     return this.getTicket(id, view);
   }
 
   /** Run the invoice step of the prepared reply again. */
   async retryInvoice(id: string) {
+    const invoices = this.drafts.invoiceReader();
     // The hotel system may answer only now: the reply has to fit to who sends the invoice.
-    const rewritten = await this.replies.update(id).catch((e) => {
+    const rewritten = await this.replies.update(id, { invoices }).catch((e) => {
       this.log.warn(`[Puzzel] Antwort vor dem Holen der Rechnung nicht geprüft: ${safeErrorText(e)}`);
       return false;
     });
     // A new draft has already run the step; what it found must be seen before a second try.
-    return rewritten ? this.drafts.view(id, null) : this.drafts.retryInvoice(id);
+    return rewritten ? this.drafts.view(id, null) : this.drafts.retryInvoice(id, invoices);
   }
 
   searchQuality() {

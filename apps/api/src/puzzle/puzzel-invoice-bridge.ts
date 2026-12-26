@@ -62,6 +62,28 @@ export class NotConnectedInvoiceBridge implements PuzzelInvoiceBridge {
   }
 }
 
+/**
+ * The same bridge for one click: several steps look at the invoices of a stay,
+ * they are fetched once. A fetch that failed is tried again.
+ */
+export function readOnce(bridge: PuzzelInvoiceBridge): PuzzelInvoiceBridge {
+  const read = new Map<string, Promise<StayInvoices>>();
+  return {
+    name: bridge.name,
+    isConnected: () => bridge.isConnected(),
+    invoicesOf: (stay) => {
+      const known = read.get(stay.reservationId);
+      if (known) return known;
+      const fetched = bridge.invoicesOf(stay).catch((e) => {
+        read.delete(stay.reservationId);
+        throw e;
+      });
+      read.set(stay.reservationId, fetched);
+      return fetched;
+    },
+  };
+}
+
 export const NOT_CONNECTED_NOTE = 'Die Rechnung kommt nicht automatisch (EMMA ist nicht verbunden). Bitte das PDF von Hand anhängen.';
 export const CONFIRM_NOTE = 'Bitte zuerst die Reservierung bestätigen, dann wird die Rechnung aus EMMA geholt.';
 const CHANGES_FIRST = 'Bitte zuerst in EMMA ändern';

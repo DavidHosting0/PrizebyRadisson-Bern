@@ -16,11 +16,13 @@ import {
 } from './puzzel-reservation-decision';
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import type { PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { readOnce, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { PuzzleService } from './puzzle.service';
+import { PuzzelReplyService } from './puzzel-reply.service';
 import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
 import { searchRequests } from './puzzel-reservation-search.service';
 import { MAX_LOOK_INTO, buildSearchPlan, runSearchPlan } from './puzzel-search-plan';
+import { messagesHash } from './puzzel-sync-logic';
 
 // All names and numbers below are made up.
 
@@ -439,8 +441,105 @@ function draftService(connected = true, wanted: GuestRequest = request({})) {
     results.splice(0, results.length, { ...searched({}).results[0], status: 'found', match: hit(reservationId), confirmed: isConfirmed });
     return results;
   };
-  return { service, draft, files, asked, found, emma };
+  return { service, draft, files, asked, found, emma, prisma, read };
 }
+
+/** The whole click: the page's service with the real reply and draft services. Only EMMA, the AI and the database are made up. */
+function clickService() {
+  const s = draftService();
+  const mail = { puzzelEmailId: 1, direction: 'INBOUND', sentAtText: null, fromName: 'Mia Beispiel', fromAddress: 'mia@example.com', subject: 'Rechnung', bodyText: 'Bitte die Rechnungen', attachmentCount: 0 };
+  const hash = messagesHash([mail]);
+  Object.assign(s.draft, { messagesHash: hash, kind: 'invoice_attached', text: 'alt', aiText: 'alt' });
+  let written = 0;
+  let suggestedReply = 'alt';
+  let kept: object = { replyKind: 'invoice_attached', replyBasis: 'found' };
+  const details = () => ({ ...s.read().ticket.analysis.details, ...kept });
+  const prisma = Object.assign(s.prisma, {
+    puzzelTicket: {
+      findUnique: async () => ({
+        id: 't1', reference: 't1', subject: 's', status: 'OPEN', team: { name: 'PZ | Billing Bern' }, messages: [mail], draft: { ...s.draft },
+        analysis: { messagesHash: hash, updatedAt: new Date(0), category: 'RECHNUNG_ANGEFRAGT', details: details(), suggestedReply },
+      }),
+    },
+    puzzelTicketAnalysis: {
+      findUnique: async () => ({ details: details() }),
+      updateMany: async ({ data }: { data: { suggestedReply?: string; details: Record<string, unknown> } }) => {
+        const { replyKind, replyBasis, platformInvoices } = data.details;
+        kept = { replyKind, replyBasis, platformInvoices };
+        suggestedReply = data.suggestedReply ?? suggestedReply;
+        return { count: 1 };
+      },
+    },
+  });
+  Object.assign(prisma.puzzelAttachment, { updateMany: async () => ({ count: 0 }) });
+  const ai = { writeReply: async () => ({ kind: 'invoice_attached', text: `Antwort ${++written}`, model: 'm' }) };
+  const replies = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, s.service);
+  const page = Object.create(PuzzleService.prototype) as PuzzleService;
+  Object.assign(page, {
+    drafts: s.service,
+    replies,
+    decisions: { confirm: async () => undefined },
+    reservations: { searchTicket: async () => undefined },
+    getTicket: async () => null,
+    log: { warn: (text: string) => assert.fail(text) },
+  });
+  const confirm = () => page.decideReservation('t1', 'u1', { confirm: [] }, {} as never);
+  return { ...s, page, confirm, written: () => written };
+}
+
+test('one click asks EMMA once for each stay, although the reply and the draft both look at the invoices', async () => {
+  const { found, confirm, asked, draft, files, written } = clickService();
+  found('0100000001', true)[0].more = [hit('0100000002'), hit('0100000003')];
+  await confirm();
+  assert.deepEqual(asked, ['0100000001', '0100000002', '0100000003']);
+  assert.deepEqual([draft.invoiceStep, files.map((f) => f.fileName), written()], ['DONE', ['0100000001.pdf', '0100000002.pdf', '0100000003.pdf'], 0]);
+});
+
+test('Expedia sends one: the reply is written again and EMMA is still asked once', async () => {
+  const { found, confirm, asked, emma, draft, files, written } = clickService();
+  emma.platform = 'Expedia';
+  found('0100000001', true);
+  await confirm();
+  assert.deepEqual([asked, written(), draft.invoiceStep, files.length], [['0100000001'], 1, 'DONE', 1]);
+  assert.match(draft.invoiceNote ?? '', /direkt von Expedia/);
+});
+
+test('a new click sees the invoices as they are then, and a failed fetch is not remembered', async () => {
+  const { found, confirm, page, asked, emma, draft, files } = clickService();
+  found('0100000001', true);
+  emma.down = true;
+  await confirm();
+  assert.deepEqual([draft.invoiceStep, files.length], ['FAILED', 0]);
+  emma.down = false;
+  await page.retryInvoice('t1').catch(() => undefined);
+  assert.deepEqual([draft.invoiceStep, files.length, asked], ['DONE', 1, ['0100000001']]);
+
+  // The invoice was changed in EMMA; another stay is added, so all are fetched again.
+  found('0100000001', true)[0].more = [hit('0100000002')];
+  await confirm();
+  assert.deepEqual(asked, ['0100000001', '0100000001', '0100000002']);
+});
+
+test('readOnce: a stay that is asked for again at the same time is fetched once, a failure is passed on and tried again', async () => {
+  let fetched = 0;
+  let down = true;
+  const reader = readOnce({
+    name: 'EMMA',
+    isConnected: async () => true,
+    invoicesOf: async () => {
+      fetched++;
+      if (down) throw new Error('EMMA antwortet nicht.');
+      return { invoices: [], platform: 'Expedia' };
+    },
+  });
+  const one = { reservationId: '0100000001', label: '' };
+  await assert.rejects(reader.invoicesOf(one), /antwortet nicht/);
+  down = false;
+  const both = await Promise.all([reader.invoicesOf(one), reader.invoicesOf(one)]);
+  assert.deepEqual([both[0], fetched], [both[1], 2]);
+  await reader.invoicesOf({ ...one, reservationId: '0100000002' });
+  assert.equal(fetched, 3);
+});
 
 test('one click: the invoice is fetched and attached; without the click nothing happens', async () => {
   const { service, draft, files, asked, found } = draftService();
@@ -567,7 +666,7 @@ test('the reply that says "Expedia sends it" becomes a draft without an invoice,
 test('"Erneut versuchen": the reply is checked first; what a new draft found is shown before a second try', async () => {
   const run = async (update: () => Promise<boolean>) => {
     const calls: string[] = [];
-    const drafts = { view: async () => void calls.push('view'), retryInvoice: async () => void calls.push('retry') };
+    const drafts = { view: async () => void calls.push('view'), retryInvoice: async () => void calls.push('retry'), invoiceReader: () => null };
     const service = Object.create(PuzzleService.prototype) as PuzzleService;
     Object.assign(service, { drafts, replies: { update: () => (calls.push('reply'), update()) }, log: { warn: () => void calls.push('warn') } });
     await service.retryInvoice('t1');

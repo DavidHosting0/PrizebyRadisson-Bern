@@ -8,8 +8,9 @@ import { planDraft, sendStateOf } from './puzzel-draft-logic';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails, type AnalysisDetails } from './puzzel-guest-request';
 import { isHomeTeam } from './puzzel-hotels';
+import type { PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { expectsNoReply, replyBasis, replyDue, type WrittenReply } from './puzzel-reply';
-import { ACTIVE_TICKET_STATUSES, messagesHash, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, fitsMails, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 
 /**
  * Has the AI write a ticket's reply after its reservations were searched, and
@@ -102,22 +103,23 @@ export class PuzzelReplyService {
 
   /**
    * Write the ticket's reply if one is due, and bring its draft in line.
-   * force: a person asked for a new one. True when it was written.
+   * force: a person asked for a new one. invoices: of the click this belongs
+   * to (invoiceReader). True when it was written.
    */
-  async update(ticketId: string, opts: { force?: boolean } = {}): Promise<boolean> {
+  async update(ticketId: string, opts: { force?: boolean; invoices?: PuzzelInvoiceBridge } = {}): Promise<boolean> {
     const running = this.writing.get(ticketId);
     if (running) {
       if (!opts.force) return running;
       await running.catch(() => undefined);
     }
-    const job = this.run(ticketId, opts.force ?? false).finally(() => {
+    const job = this.run(ticketId, opts.force ?? false, opts.invoices ?? this.drafts.invoiceReader()).finally(() => {
       if (this.writing.get(ticketId) === job) this.writing.delete(ticketId);
     });
     this.writing.set(ticketId, job);
     return job;
   }
 
-  private async run(ticketId: string, force: boolean): Promise<boolean> {
+  private async run(ticketId: string, force: boolean, invoices: PuzzelInvoiceBridge): Promise<boolean> {
     const ticket = await this.prisma.puzzelTicket.findUnique({
       where: { id: ticketId },
       select: {
@@ -143,9 +145,9 @@ export class PuzzelReplyService {
     const { analysis } = ticket;
     const messages = [...ticket.messages].reverse();
     // Newer mails came in: their analysis brings its own reply.
-    const usable = isDraftWanted(ticket, force) && (force || messagesHash(messages) === analysis.messagesHash);
+    const usable = isDraftWanted(ticket, force) && (force || fitsMails(analysis.messagesHash, messages));
     const stored = normalizeAnalysisDetails(analysis.details);
-    const details = usable ? await this.withPlatformInvoices(ticketId, analysis, stored) : stored;
+    const details = usable ? await this.withPlatformInvoices(ticketId, analysis, stored, invoices) : stored;
     const due = usable && isReplyDue(ticket, details, force);
     if (due) {
       const reply = expectsNoReply(analysis.category, details) ? NO_REPLY : await this.ask(ticketId, { ...ticket, messages }, details);
@@ -155,7 +157,7 @@ export class PuzzelReplyService {
         return false;
       }
     }
-    await this.drafts.syncFromAnalysis(ticketId, { force, renewed: due });
+    await this.drafts.syncFromAnalysis(ticketId, { force, renewed: due }, invoices);
     return due;
   }
 
@@ -163,8 +165,8 @@ export class PuzzelReplyService {
    * Before the reply is written: does Expedia send the invoice of a confirmed
    * stay? Kept before the AI is asked, so a reply that fails now is still due.
    */
-  private async withPlatformInvoices(ticketId: string, analysis: AnalysisVersion, details: AnalysisDetails): Promise<AnalysisDetails> {
-    const platformInvoices = await this.drafts.platformInvoices(details);
+  private async withPlatformInvoices(ticketId: string, analysis: AnalysisVersion, details: AnalysisDetails, invoices: PuzzelInvoiceBridge): Promise<AnalysisDetails> {
+    const platformInvoices = await this.drafts.platformInvoices(details, invoices);
     if (!platformInvoices || JSON.stringify(platformInvoices) === JSON.stringify(details.platformInvoices)) return details;
     await this.store(ticketId, analysis, {}, { platformInvoices });
     return { ...details, platformInvoices };

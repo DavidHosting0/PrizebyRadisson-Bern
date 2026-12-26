@@ -2066,7 +2066,7 @@
         "colleague": "Nadawca: ta sama firma co gość (adres e-mail)",
         "company": "Nadawca: pisze w imieniu firmy z rezerwacji",
         "name": "Nadawca: imię i nazwisko z rezerwacji, dane pobytu się zgadzają",
-        "name_only": "Sprawdź nadawcę: zgadza się tylko imię i nazwisko. E-mail nie podaje daty ani numeru.",
+        "name_only": "Sprawdź nadawcę: zgadza się tylko imię i nazwisko. E-mail nie podaje dokładnego dnia ani numeru.",
         "other_email": "Sprawdź nadawcę: to samo imię i nazwisko, ale w rezerwacji jest inny adres e-mail.",
         "last_name": "Sprawdź nadawcę: zgadza się tylko nazwisko, imię jest inne.",
         "stranger": "Sprawdź nadawcę: tej osoby nie ma w rezerwacji, także poprzez firmę.",

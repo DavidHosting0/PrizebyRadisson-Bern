@@ -390,6 +390,8 @@ When a real mail was not understood, add a **made-up** one with the same difficu
 
 Order for every new analysis: **analysis** (AI) → **search** (no AI) → **reply** (a second, smaller AI call).
 
+A new analysis is made **when the guest writes**, not for what the hotel sends (`messagesHash`): an answer of the hotel does not change what the guest wants. The next analysis reads it along with the guest's next mail. When the hotel has answered in Puzzel, the open draft is closed without the AI (`closeAnswered`).
+
 The analysis writes no reply any more. For each request, `reservationState` says what the search means for the reply:
 
 | State | When | Effect |
@@ -417,7 +419,7 @@ For every reservation that was found, `checkSender` compares the person who gets
 | `colleague` | yes | same mail domain as the guest's address on the reservation (not for public providers such as Gmail) |
 | `company` | yes | writes for the company on the reservation (signature or mail domain); booking channels do not count |
 | `name` | yes | the guest's name, and the mail knows the dates, the room or a number |
-| `name_only` | **no** | only the name is the same; the mail knows nothing about the stay |
+| `name_only` | **no** | only the name is the same; the mail names no number and no exact day of the stay |
 | `other_email` | **no** | as `name_only`, and the reservation has another address |
 | `last_name` | **no** | only the last name is the same |
 | `stranger` | **no** | neither name nor company fits |
@@ -507,6 +509,7 @@ these confirmations from those a person clicked.
   - What was paid at the hotel is `Paid` and has no platform name anywhere on it (8 of 8). EMMA's list named the guest on seven and **Expedia on one**, so the list alone is not enough.
   - Dayuse and Booking.com: one invoice, `Paid`, for the guest.
   - "APPSMEDIA - IOS" as the booking channel is Radisson's own app (the user, 2026-12-26), so not a platform.
+- For one click EMMA is asked **once for each stay**: the reply (does Expedia send the invoice?) and the draft share what was read (`readOnce`). It is not kept longer, so the next click sees the invoices as they are then.
 - All invoices or none. If one cannot be fetched, the step shows why and can be tried again. Trying again after a failure still stops at an unclear wish; only who has seen that question can fetch the invoice as it is.
 - If the guest wants something **changed**, section 12 decides: another recipient is written into the PDF, anything else has to be changed in EMMA first.
 - If the decision is taken back or corrected, the fetched files are removed, also those changed in the invoice editor. Files a person attached from their computer stay.

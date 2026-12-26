@@ -323,16 +323,32 @@ export function messageDataFromEmail(
 /** Version of the AI input; bump it to have every ticket analysed again. */
 export const PUZZEL_ANALYSIS_VERSION = 'v2';
 
-/** Changes when the emails an analysis is based on change. */
-export function messagesHash(
-  messages: { puzzelEmailId: number; direction: string; bodyText: string }[],
-): string {
-  const h = createHash('sha256');
-  h.update(`${PUZZEL_ANALYSIS_VERSION}\n`);
+type HashedMail = { puzzelEmailId: number; direction: string; bodyText: string };
+
+/** One hash per mail an analysis may end with, the guest's newest first: that one, then each mail the hotel sent after it. */
+function mailHashes(messages: HashedMail[]): string[] {
+  const h = createHash('sha256').update(`${PUZZEL_ANALYSIS_VERSION}\n`);
+  let hashes: string[] = [];
   for (const m of [...messages].sort((a, b) => a.puzzelEmailId - b.puzzelEmailId)) {
     h.update(`${m.puzzelEmailId}|${m.direction}|${m.bodyText}\n--\n`);
+    if (m.direction === 'INBOUND') hashes = [];
+    hashes.push(h.copy().digest('hex'));
   }
-  return h.digest('hex');
+  return hashes;
+}
+
+/**
+ * Changes when the guest writes. What the hotel sends afterwards does not
+ * change what the guest wants, so it costs no new analysis; the next one reads
+ * it along with the guest's answer.
+ */
+export function messagesHash(messages: HashedMail[]): string {
+  return mailHashes(messages)[0] ?? '';
+}
+
+/** Does this hash of an analysis fit the mails? Until 2026-12-26 it covered the hotel's last mails as well. */
+export function fitsMails(hash: string, messages: HashedMail[]): boolean {
+  return mailHashes(messages).includes(hash);
 }
 
 /**
@@ -347,14 +363,14 @@ export function hasRequestsShape(details: unknown): boolean {
 
 export function analysisDue(
   analysis: { messagesHash: string; details: unknown } | null | undefined,
-  messages: { puzzelEmailId: number; direction: string; bodyText: string }[],
+  messages: HashedMail[],
 ): boolean {
   if (!messages.length) return false;
   if (!analysis) return true;
   // Made before prepared replies (no schemaVersion 2 or later): analyse again. Version 2 lacks only
   // the topics, which "assess again" adds; opening such a ticket does not pay for a new analysis.
   if (!hasRequestsShape(analysis.details)) return true;
-  return analysis.messagesHash !== messagesHash(messages);
+  return !fitsMails(analysis.messagesHash, messages);
 }
 
 /**

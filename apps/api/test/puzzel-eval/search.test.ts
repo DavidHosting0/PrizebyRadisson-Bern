@@ -67,6 +67,16 @@ test('all invoices of a guest: exactly the stays of the period, and those of the
   ]);
 });
 
+test('all rooms of a booking number: the number in the mail counts for the sender, but not for a guest with another name', async () => {
+  const [r] = await evaluateSearch(TEST_MAILS.filter((m) => m.id === 'three-rooms-one-booking'), () => liveSource());
+  const { rooms1, rooms2, rooms3 } = STAYS;
+  assert.deepEqual(r.result?.candidates.map((c) => [c.reservationId, c.sender?.fits, c.sender?.reason]), [
+    [rooms1.id, true, 'name'],
+    [rooms2.id, true, 'name'],
+    [rooms3.id, false, 'stranger'],
+  ]);
+});
+
 test('the sender is compared with every reservation that is found', async () => {
   const reports = [...(await evaluateSearch(TEST_MAILS)), ...(await evaluateSearch(TEST_MAILS, emmaSource))];
   const found = reports.filter((r) => r.result?.status === 'found');

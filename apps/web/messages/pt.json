@@ -2066,7 +2066,7 @@
         "colleague": "Remetente: mesma empresa que o hóspede (endereço de e-mail)",
         "company": "Remetente: escreve em nome da empresa da reserva",
         "name": "Remetente: nome da reserva, os dados da estadia coincidem",
-        "name_only": "Verificar o remetente: só o nome coincide. O e-mail não indica data nem número.",
+        "name_only": "Verificar o remetente: só o nome coincide. O e-mail não indica um dia exato nem um número.",
         "other_email": "Verificar o remetente: mesmo nome, mas a reserva tem outro endereço de e-mail.",
         "last_name": "Verificar o remetente: só o apelido coincide.",
         "stranger": "Verificar o remetente: esta pessoa não consta da reserva, nem através de uma empresa.",
