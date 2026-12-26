@@ -19,6 +19,7 @@ import {
   analysisDue,
   fitsMails,
   isAutoAnalyzed,
+  latestMail,
   loginPausedUntil,
   mapPuzzelStatus,
   messageDataFromEmail,
@@ -173,6 +174,29 @@ test('fitsMails: an analysis from before 2026-12-26 is not made again for the ma
   assert.equal(fitsMails(old, [guest, hotel, { ...guest, puzzelEmailId: 3 }]), false);
   assert.equal(fitsMails(old, [guest]), false);
   assert.equal(fitsMails('', []), false);
+});
+
+test('latestMail passes over what the mailbox sends by itself', () => {
+  const mail = (puzzelEmailId: number, by: 'guest' | 'hotel', time: string | null) => ({
+    puzzelEmailId,
+    direction: by === 'guest' ? 'INBOUND' : 'OUTBOUND',
+    // As Puzzel shows it: whole minutes.
+    sentAt: parsePuzzelTime(time && `December 10, 2026 ${time}`, 'Europe/Zurich'),
+  });
+  const latest = (...mails: ReturnType<typeof mail>[]) => latestMail(mails)?.puzzelEmailId;
+  const guest = mail(1, 'guest', '16:44');
+  assert.equal(latest(guest, mail(2, 'hotel', '16:44')), 1);
+  assert.equal(latest(mail(2, 'hotel', '16:45'), guest), 1, 'the next minute, in any order');
+  assert.equal(latest(guest, mail(2, 'hotel', '16:46')), 2, 'a person answered');
+  assert.equal(latest(guest, mail(2, 'hotel', '16:44'), mail(3, 'hotel', '17:10')), 3, 'a person answered after it');
+  assert.equal(latest(guest, mail(2, 'guest', '16:45'), mail(3, 'hotel', '16:45'), mail(4, 'hotel', '16:46')), 2, 'two mails, two confirmations');
+  assert.equal(latest(guest, mail(2, 'hotel', '17:10'), mail(3, 'guest', '18:00'), mail(4, 'hotel', '18:01')), 3, 'later in the conversation');
+  // Nothing to compare with: the hotel's mail counts, as it always did.
+  assert.equal(latest(guest, mail(2, 'hotel', null)), 2);
+  assert.equal(latest(mail(1, 'guest', null), mail(2, 'hotel', '16:44')), 2);
+  assert.equal(latest(guest, mail(2, 'hotel', '16:43')), 2);
+  assert.equal(latest(mail(1, 'hotel', '16:44')), 1, 'the hotel wrote first');
+  assert.equal(latest(), undefined);
 });
 
 test('AI prompt marks directions, keeps newest emails and treats emails as data', () => {

@@ -32,6 +32,7 @@ import {
   analysisDue,
   hasRequestsShape,
   isAutoAnalyzed,
+  latestMail,
   messageDataFromEmail,
   messagesHash,
   parsePuzzelTime,
@@ -338,7 +339,7 @@ export class PuzzelSyncService implements OnModuleInit {
     });
     const newestKnown = ticket.messages[0]?.puzzelEmailId;
     const timeline = await this.session.run((reader) => reader.readTicketTimeline(ticket.reference));
-    let saved = 0;
+    const mails: NonNullable<ReturnType<typeof messageDataFromEmail>>[] = [];
     for (const email of timeline.emails) {
       const data = messageDataFromEmail(email, { ticketId: ticket.id, timeZone: this.config.timeZone });
       if (!data) continue;
@@ -347,11 +348,11 @@ export class PuzzelSyncService implements OnModuleInit {
         create: data,
         update: data,
       });
-      saved++;
+      mails.push(data);
     }
     // The hotel has answered since: no AI is asked for that, but the prepared reply is no longer needed.
-    const newest = timeline.emails.at(-1);
-    if (newestKnown !== undefined && newest?.direction === 'outbound' && Number(newest.emailId) > newestKnown) {
+    const latest = latestMail(mails);
+    if (newestKnown !== undefined && latest?.direction === 'OUTBOUND' && latest.puzzelEmailId > newestKnown) {
       await this.drafts.closeAnswered(ticket.id);
     }
     await this.prisma.puzzelTicket.update({
@@ -362,7 +363,7 @@ export class PuzzelSyncService implements OnModuleInit {
         messagesComplete: timeline.complete,
       },
     });
-    return saved;
+    return mails.length;
   }
 
   private async loadChangedMessages(warnings: string[]): Promise<number> {
