@@ -300,7 +300,7 @@ export function ticketDataFromRow(
 export function messageDataFromEmail(
   email: PuzzelTicketEmail,
   ctx: { ticketId: string; timeZone: string },
-): Omit<Prisma.PuzzelTicketMessageUncheckedCreateInput, 'id'> | null {
+): (Omit<Prisma.PuzzelTicketMessageUncheckedCreateInput, 'id' | 'sentAt'> & { sentAt: Date | null }) | null {
   const puzzelEmailId = toInt(email.emailId);
   if (puzzelEmailId === null) return null;
   return {
@@ -318,6 +318,30 @@ export function messageDataFromEmail(
     bodyHtml: email.bodyHtml || null,
     attachmentCount: email.attachmentCount ?? 0,
   };
+}
+
+/**
+ * A mail of the hotel this soon after the guest's was sent by the mailbox
+ * itself, to say that the guest's has arrived: nobody reads and answers that
+ * fast. Puzzel shows whole minutes: the same minute or the next one.
+ */
+export const AUTOMATIC_REPLY_MS = 60_000;
+
+type TimedMail = { puzzelEmailId: number; direction: string; sentAt?: Date | null };
+
+/** The newest mail a person wrote. What the mailbox sent by itself answers nothing and is passed over. */
+export function latestMail<T extends TimedMail>(messages: T[]): T | undefined {
+  let guest: T | undefined;
+  let latest: T | undefined;
+  for (const m of [...messages].sort((a, b) => a.puzzelEmailId - b.puzzelEmailId)) {
+    if (m.direction === 'INBOUND') guest = m;
+    else if (m.sentAt && guest?.sentAt) {
+      const after = m.sentAt.getTime() - guest.sentAt.getTime();
+      if (after >= 0 && after <= AUTOMATIC_REPLY_MS) continue;
+    }
+    latest = m;
+  }
+  return latest;
 }
 
 /** Version of the AI input; bump it to have every ticket analysed again. */

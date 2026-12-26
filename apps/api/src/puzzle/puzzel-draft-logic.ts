@@ -40,7 +40,7 @@ export type DraftPlanInput = {
   /** The AI's reply text; null when it wrote none. */
   replyText: string | null;
   ticketActive: boolean;
-  /** The newest email is from the guest (nothing answered yet). */
+  /** The newest email a person wrote is from the guest (nothing answered yet, see latestMail). */
   latestInbound: boolean;
   /** A person asked for a new draft. */
   force?: boolean;

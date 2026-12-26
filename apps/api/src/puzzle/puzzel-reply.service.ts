@@ -9,7 +9,7 @@ import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails, type AnalysisDetails } from './puzzel-guest-request';
 import type { PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { expectsNoReply, replyBasis, replyDue, type WrittenReply } from './puzzel-reply';
-import { ACTIVE_TICKET_STATUSES, fitsMails, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, fitsMails, latestMail, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /**
@@ -46,7 +46,7 @@ const STATE_SELECT = {
   team: { select: { id: true, name: true } },
   analysis: { select: { messagesHash: true, updatedAt: true, category: true, details: true } },
   draft: { select: DRAFT_SELECT },
-  messages: { orderBy: { puzzelEmailId: 'desc' }, take: 1, select: { direction: true } },
+  messages: { select: { puzzelEmailId: true, direction: true, sentAt: true } },
 } satisfies Prisma.PuzzelTicketSelect;
 
 type TicketState = Prisma.PuzzelTicketGetPayload<{ select: typeof STATE_SELECT }>;
@@ -63,7 +63,7 @@ function isDraftWanted(t: TicketState, force = false): boolean {
     // Would a text be used?
     replyText: '…',
     ticketActive: ACTIVE_TICKET_STATUSES.includes(t.status),
-    latestInbound: t.messages[0]?.direction === 'INBOUND',
+    latestInbound: latestMail(t.messages)?.direction === 'INBOUND',
     force,
     renewed: true,
   });
@@ -126,12 +126,10 @@ export class PuzzelReplyService {
       select: {
         ...STATE_SELECT,
         subject: true,
-        // Newest first, like in STATE_SELECT.
         messages: {
-          orderBy: { puzzelEmailId: 'desc' },
+          orderBy: { puzzelEmailId: 'asc' },
           select: {
-            puzzelEmailId: true,
-            direction: true,
+            ...STATE_SELECT.messages.select,
             sentAtText: true,
             fromName: true,
             fromAddress: true,
@@ -144,14 +142,13 @@ export class PuzzelReplyService {
     });
     if (!ticket?.analysis) return false;
     const { analysis } = ticket;
-    const messages = [...ticket.messages].reverse();
     // Newer mails came in: their analysis brings its own reply.
-    const usable = isDraftWanted(ticket, force) && (force || fitsMails(analysis.messagesHash, messages));
+    const usable = isDraftWanted(ticket, force) && (force || fitsMails(analysis.messagesHash, ticket.messages));
     const stored = normalizeAnalysisDetails(analysis.details);
     const details = usable ? await this.withPlatformInvoices(ticketId, analysis, stored, invoices) : stored;
     const due = usable && isReplyDue(ticket, details, force);
     if (due) {
-      const reply = expectsNoReply(analysis.category, details) ? NO_REPLY : await this.ask(ticketId, { ...ticket, messages }, details);
+      const reply = expectsNoReply(analysis.category, details) ? NO_REPLY : await this.ask(ticketId, ticket, details);
       const kept = await this.store(ticketId, analysis, { suggestedReply: reply.text }, { replyKind: reply.kind, replyBasis: replyBasis(details) });
       if (!kept) {
         this.log.log(`[Puzzel] Ticket ${ticket.reference}: Antwort verworfen (Analyse inzwischen neu)`);

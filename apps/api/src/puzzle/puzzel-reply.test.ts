@@ -246,6 +246,7 @@ const ANALYSED_AT = new Date('2027-01-05T08:00:00.000Z');
 const MAIL = {
   puzzelEmailId: 1,
   direction: 'INBOUND',
+  sentAt: new Date('2027-01-05T07:30:00.000Z'),
   sentAtText: null,
   fromName: 'Mia Beispiel',
   fromAddress: 'mia@example.com',
@@ -280,7 +281,7 @@ function setup(
     team: { name: f.team ?? 'PZ | Billing Bern' },
     analysis: { messagesHash: f.hash ?? HASH, updatedAt: ANALYSED_AT, category: f.category ?? 'RECHNUNG_ANGEFRAGT', details: f.details ?? details([request(NAME_ONLY)], [result(0, 'found')]) },
     draft: f.draft ? { status: 'OPEN', messagesHash: HASH, text: 'alt', aiText: 'alt', sentAction: null, ...f.draft } : null,
-    messages: [...(f.messages ?? [MAIL])].reverse(),
+    messages: f.messages ?? [MAIL],
   }));
   const saved: { where: unknown; data: { suggestedReply: string | null; updatedAt: Date; details: Record<string, unknown> } }[] = [];
   const synced: unknown[] = [];
@@ -326,7 +327,9 @@ test('update: asks the AI only for a reply somebody can use', async () => {
     return s.asked();
   };
   assert.equal(await asks({ status: 'RESOLVED' }), 0, 'closed');
-  assert.equal(await asks({ messages: [MAIL, { ...MAIL, puzzelEmailId: 2, direction: 'OUTBOUND' }] }), 0, 'answered already');
+  const hotel = (time: string) => ({ ...MAIL, puzzelEmailId: 2, direction: 'OUTBOUND', sentAt: new Date(`2027-01-05T${time}:00.000Z`) });
+  assert.equal(await asks({ messages: [MAIL, hotel('09:00')] }), 0, 'answered already');
+  assert.equal(await asks({ messages: [MAIL, hotel('07:31')] }), 1, 'only the automatic confirmation went out');
   assert.equal(await asks({ hash: 'older mails' }), 0, 'the next analysis brings its own');
   assert.equal(await asks({ draft: { kind: 'ask_for_details', messagesHash: 'older', text: 'von Hand' } }), 0, 'someone changed the text');
   assert.equal(await asks({ draft: { kind: 'ask_for_details', text: 'von Hand' } }), 0);
@@ -337,7 +340,7 @@ test('update: asks the AI only for a reply somebody can use', async () => {
 });
 
 /** The mails of a ticket as Puzzel lists them, read by the real sync and draft services. */
-async function draftAfter(known: number | null, mails: ['inbound' | 'outbound', number][], over: { status?: string; send?: string } = {}) {
+async function draftAfter(known: number | null, mails: ['inbound' | 'outbound', number, string?][], over: { status?: string; send?: string } = {}) {
   let status = over.status ?? 'OPEN';
   const sentAction = over.send ? { status: over.send } : null;
   const prisma = {
@@ -351,7 +354,7 @@ async function draftAfter(known: number | null, mails: ['inbound' | 'outbound', 
       updateMany: async ({ data }: { data: { status: string } }) => void (status = data.status),
     },
   };
-  const emails = mails.map(([direction, id]) => ({ emailId: String(id), direction, sentAtText: null, subject: null, fromName: null, fromAddress: null, to: [], cc: [], bcc: [], attachmentCount: 0, bodyText: 'x', bodyHtml: '' }));
+  const emails = mails.map(([direction, id, time]) => ({ emailId: String(id), direction, sentAtText: time ? `January 05, 2027 ${time}` : null, subject: null, fromName: null, fromAddress: null, to: [], cc: [], bcc: [], attachmentCount: 0, bodyText: 'x', bodyHtml: '' }));
   const session = { run: async () => ({ emails, complete: true }) };
   const drafts = new PuzzelDraftService(prisma as never, {} as never);
   await new PuzzelSyncService(prisma as never, session as never, {} as never, {} as never, drafts, {} as never, {} as never).loadTicketMessages('t0');
@@ -367,6 +370,34 @@ test('an open draft is closed without the AI when the hotel has answered since',
   assert.equal(await draftAfter(null, [['inbound', 1], ['outbound', 2]]), 'OPEN');
   for (const send of ['QUEUED', 'RUNNING', 'SUCCEEDED', 'UNKNOWN']) assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2]], { send }), 'OPEN', `our own reply, ${send}`);
   assert.equal(await draftAfter(1, [['inbound', 1], ['outbound', 2]], { status: 'DISCARDED' }), 'DISCARDED');
+});
+
+test('an open draft stays when only the automatic confirmation went out', async () => {
+  assert.equal(await draftAfter(1, [['inbound', 1, '08:30'], ['outbound', 2, '08:30']]), 'OPEN');
+  assert.equal(await draftAfter(1, [['inbound', 1, '08:30'], ['outbound', 2, '09:15']]), 'SUPERSEDED');
+  assert.equal(await draftAfter(2, [['inbound', 1, '08:30'], ['outbound', 2, '08:30'], ['outbound', 3, '09:15']]), 'SUPERSEDED', 'a person answered after it');
+  assert.equal(await draftAfter(1, [['inbound', 1, '08:30'], ['outbound', 2, '08:30'], ['outbound', 3, '09:15']]), 'SUPERSEDED', 'both came with the same sync');
+});
+
+test('a new reply becomes a draft when only the automatic confirmation went out', async () => {
+  const created = async (answeredAt: string) => {
+    let drafts = 0;
+    const prisma = {
+      puzzelTicket: {
+        findUnique: async () => ({
+          status: 'OPEN',
+          analysis: { messagesHash: HASH, details: details([request(NAME_ONLY)], [], { replyKind: 'answer_only' }), suggestedReply: 'Guten Tag' },
+          messages: [MAIL, { ...MAIL, puzzelEmailId: 2, direction: 'OUTBOUND', sentAt: new Date(answeredAt) }],
+          draft: null,
+        }),
+      },
+      puzzelReplyDraft: { create: async () => ({ id: `d${++drafts}` }), findUnique: async () => null },
+    };
+    await new PuzzelDraftService(prisma as never, {} as never).syncFromAnalysis('t0');
+    return drafts;
+  };
+  assert.equal(await created('2027-01-05T07:30:00.000Z'), 1);
+  assert.equal(await created('2027-01-05T09:00:00.000Z'), 0, 'a person answered');
 });
 
 test('update: Expedia sends the invoice: seen before the reply is written, which is written once more', async () => {

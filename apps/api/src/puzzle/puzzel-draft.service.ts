@@ -19,7 +19,7 @@ import { normalizeAnalysisDetails, replyNeedsInvoice, requestsNeedingInvoice, ty
 import { onlyPlatformNote } from './puzzel-reply';
 import { confirmedStays } from './puzzel-reservation-decision';
 import { asksAboutWishes, invoiceTargets, leftOutRequestsNote, readInvoicesOf, readOnce, runInvoiceStep, staysToInvoice, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
-import { ACTIVE_TICKET_STATUSES, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, latestMail, safeErrorText } from './puzzel-sync-logic';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 const PDF = 'application/pdf';
@@ -74,7 +74,7 @@ export class PuzzelDraftService implements OnModuleInit {
       select: {
         status: true,
         analysis: { select: { messagesHash: true, details: true, suggestedReply: true } },
-        messages: { orderBy: { puzzelEmailId: 'desc' }, take: 1, select: { direction: true } },
+        messages: { select: { puzzelEmailId: true, direction: true, sentAt: true } },
         draft: { include: { sentAction: { select: { status: true } } } },
       },
     });
@@ -93,7 +93,7 @@ export class PuzzelDraftService implements OnModuleInit {
       analysisHash: ticket.analysis.messagesHash,
       replyText,
       ticketActive: ACTIVE_TICKET_STATUSES.includes(ticket.status),
-      latestInbound: ticket.messages[0]?.direction === 'INBOUND',
+      latestInbound: latestMail(ticket.messages)?.direction === 'INBOUND',
       force: opts.force,
       renewed: opts.renewed,
     });

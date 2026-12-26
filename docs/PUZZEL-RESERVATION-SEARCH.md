@@ -417,6 +417,8 @@ Order for every new analysis: **analysis** (AI) → **search** (no AI) → **rep
 
 A new analysis is made **when the guest writes**, not for what the hotel sends (`messagesHash`): an answer of the hotel does not change what the guest wants. The next analysis reads it along with the guest's next mail. When the hotel has answered in Puzzel, the open draft is closed without the AI (`closeAnswered`).
 
+A mail the mailbox sends by itself, to say that the guest's has arrived, is not an answer: the reply is still prepared and an open draft stays. It is known by its time only: at most one minute after the guest's mail (`latestMail`), and as Puzzel shows whole minutes, that is the same minute or the next one. An answer somebody really sends that fast is taken for automatic as well; the draft then stays open until someone discards it, the guest writes again or the ticket is closed.
+
 The analysis writes no reply any more. For each request, `reservationState` says what the search means for the reply:
 
 | State | When | Effect |
