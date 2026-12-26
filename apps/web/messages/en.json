@@ -2096,6 +2096,7 @@
       },
       "steps": "{count, plural, one {Search path (# step)} other {Search path (# steps)}}",
       "similarName": "The name is only spelled similarly, please compare.",
+      "leftOut": "{count, plural, one {The email names # more reservation that is missing here.} other {The email names # more reservations that are missing here.}} Please handle this by hand.",
       "sender": {
         "hotel": "Sender: an address of the hotel",
         "email": "Sender: address is on the reservation",
@@ -2158,7 +2159,16 @@
       "rejected": "Marked as wrong",
       "noData": "PrizeBern has no data for this number. Please compare it in EMMA.",
       "fromMail": "From the email",
-      "fetchInvoice": "Get the invoice"
+      "fetchInvoice": "Get the invoice",
+      "pick": "Please tick all that are right.",
+      "pickFitting": "Please tick all that are right. Those that fit the sender are already ticked.",
+      "pickLimit": "At most {max} are shown.",
+      "confirmCount": "{count, plural, one {Confirm # reservation} other {Confirm # reservations}}",
+      "confirmNone": "Nothing ticked",
+      "tickAll": "Tick all",
+      "tickNone": "Untick all",
+      "addMore": "Add another one",
+      "stays": "{count, plural, one {# reservation} other {# reservations}}"
     },
     "review": {
       "title": "Check the reply",
@@ -2171,6 +2181,8 @@
       "email": "Email to the guest",
       "manual": "Written by hand",
       "preview": "Preview",
+      "prevFile": "Previous file",
+      "nextFile": "Next file",
       "guestEmail": "Guest's email",
       "openTab": "Open in a new tab",
       "previewWaiting": "The invoice appears here as soon as it is ready.",

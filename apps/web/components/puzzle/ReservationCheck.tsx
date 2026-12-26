@@ -2,15 +2,17 @@
 
 /**
  * The reservation of a ticket on the check page. One the search was sure of is
- * already taken and shown in short; otherwise a person picks one here. The
- * server then prepares the reply and the invoices anew.
+ * already taken and shown in short; otherwise a person picks one here, or
+ * several when the mail means more than one. The server then prepares the
+ * reply and the invoices anew.
  */
 
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { DECIDE_BTN, DECIDE_LINK, DecisionError, NumberEntry, type useReservationDecision } from '@/components/puzzle/ReservationDecision';
-import { SearchResultView, SideCard, lookupVerdict } from '@/components/puzzle/TicketSidebar';
-import { apiErrorText, parseLooseDate, type PuzzelTicketDetail, type ReservationHit } from '@/lib/puzzel';
+import { ConfirmedStays, StayChoice, StayLine } from '@/components/puzzle/ReservationStays';
+import { LeftOutHint, SearchResultView, SideCard, lookupVerdict, searchVerdict, similarNameOnly } from '@/components/puzzle/TicketSidebar';
+import { MAX_STAYS, apiErrorText, severalCanFit, staysOf, type PuzzelTicketDetail } from '@/lib/puzzel';
 
 export function ReservationCheck({
   ticket,
@@ -53,6 +55,12 @@ export function ReservationCheck({
           const seen = result && result.status !== 'skipped' ? result : null;
           const match = seen?.status === 'found' ? seen.match : null;
           const doubt = seen?.sender?.fits === false;
+          const stays = seen?.status === 'found' ? staysOf(seen) : [];
+          const confirm = (ids: string[]) => decideMut.mutate({ confirm: ids.map((reservationId) => ({ requestIndex: i, reservationId })) });
+          // The server replaces what was confirmed for a request, so the new one goes along with the others.
+          const addMore = canDecide && seen?.confirmed && stays.length > 0 && stays.length < MAX_STAYS && (r.allStays || stays.length > 1) && (
+            <NumberEntry key={stays.length} label={t('decide.addMore')} disabled={busy} onTake={(id) => confirm([...stays.map((s) => s.reservationId), id])} />
+          );
           const reject = match && (
             <button type="button" className={DECIDE_LINK} disabled={busy} onClick={() => decideMut.mutate({ reject: { requestIndex: i, reservationId: match.reservationId } })}>
               {t('decide.wrong')}
@@ -66,15 +74,29 @@ export function ReservationCheck({
                   {r.label && ` · ${r.label}`}
                 </p>
               )}
-              {match && seen?.confirmed && !doubt ? (
+              {seen?.confirmed && stays.length > 1 ? (
+                <>
+                  <ConfirmedStays stays={stays} busy={busy} onTakeBack={canDecide ? (reservationId) => decideMut.mutate({ undo: reservationId }) : undefined} loc={loc} />
+                  {addMore && <div className="mt-2">{addMore}</div>}
+                </>
+              ) : match && seen?.confirmed && !doubt ? (
                 // Clear: one line is enough, the invoice next to it says the rest.
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span className="min-w-0 text-slate-100">
-                    <ShortHit hit={match} loc={loc} />
-                    {!match.stay && <span className="mt-0.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
-                  </span>
-                  {canDecide && reject}
-                </div>
+                <>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <span className="min-w-0 text-slate-100">
+                      <StayLine hit={match} loc={loc} />
+                      {!match.stay && <span className="mt-0.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
+                    </span>
+                    {canDecide && reject}
+                  </div>
+                  {addMore && <div className="mt-2">{addMore}</div>}
+                </>
+              ) : canDecide && seen?.status === 'choose' && severalCanFit(r, seen.candidates) ? (
+                <>
+                  <p className="text-slate-100">{searchVerdict(seen, rights.detailsHidden, t)}</p>
+                  {similarNameOnly(seen) && <p className="text-xs text-[#F3D19B]">{t('search.similarName')}</p>}
+                  <StayChoice key={seen.candidates.map((c) => c.reservationId).join()} candidates={seen.candidates} busy={busy} onConfirm={confirm} loc={loc} />
+                </>
               ) : (
                 <>
                   <div className="text-slate-100">
@@ -84,7 +106,7 @@ export function ReservationCheck({
                         hidden={rights.detailsHidden}
                         loc={loc}
                         decision={rights.confirmed?.find((c) => c.reservationId === match?.reservationId)}
-                        onChoose={canDecide ? (reservationId) => decideMut.mutate({ confirm: [{ requestIndex: i, reservationId }] }) : undefined}
+                        onChoose={canDecide ? (reservationId) => confirm([reservationId]) : undefined}
                         busy={busy}
                       />
                     ) : (
@@ -98,13 +120,13 @@ export function ReservationCheck({
                           type="button"
                           className={DECIDE_BTN}
                           disabled={busy}
-                          onClick={() => decideMut.mutate({ confirm: [{ requestIndex: i, reservationId: match.reservationId }] })}
+                          onClick={() => confirm([match.reservationId])}
                         >
                           {t('decide.confirm')}
                         </button>
                       )}
                       {reject}
-                      {!seen?.confirmed && <NumberEntry disabled={busy} onTake={(reservationId) => decideMut.mutate({ confirm: [{ requestIndex: i, reservationId }] })} />}
+                      {seen?.confirmed ? addMore : <NumberEntry disabled={busy} onTake={(reservationId) => confirm([reservationId])} />}
                     </div>
                   )}
                 </>
@@ -113,6 +135,7 @@ export function ReservationCheck({
           );
         })}
       </div>
+      <LeftOutHint count={ticket.draft?.invoiceNote ? 0 : ticket.analysis?.details?.requestsLeftOut} />
       <DecisionError error={decideMut.error} />
       {searchError != null && <p className="mt-1.5 text-xs text-[#E08A8A]">{apiErrorText(searchError, t('actionFailed'))}</p>}
       {rejected.length > 0 && (
@@ -132,26 +155,5 @@ export function ReservationCheck({
         </p>
       )}
     </SideCard>
-  );
-}
-
-/** "Berger, Lukas · 12.11. – 14.11.2026 · Zimmer 412 · 70412233" */
-function ShortHit({ hit, loc }: { hit: ReservationHit; loc: string }) {
-  const t = useTranslations('puzzle');
-  const s = hit.stay;
-  const from = parseLooseDate(s?.arrivalDate);
-  const to = parseLooseDate(s?.departureDate);
-  const day = (d: Date, year: boolean) => d.toLocaleDateString(loc, { day: '2-digit', month: '2-digit', year: year ? 'numeric' : undefined });
-  const rest = [
-    from && to ? `${day(from, from.getFullYear() !== to.getFullYear())} – ${day(to, true)}` : null,
-    s?.roomNumber ? `${t('detail.room')} ${s.roomNumber}` : null,
-    s?.companies.join(', ') || null,
-    s ? hit.reservationId : null,
-  ].filter(Boolean);
-  return (
-    <>
-      <span className="font-medium">{s?.guestName ?? `${t('detail.reservation')} ${hit.reservationId}`}</span>
-      {rest.length > 0 && <span className="tabular-nums text-slate-300"> · {rest.join(' · ')}</span>}
-    </>
   );
 }

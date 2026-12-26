@@ -476,7 +476,7 @@ After the click, in this order:
 
 **The check page confirms by itself** when the search is sure of a reservation
 (`found`) and nothing speaks against the sender (`nextAutoStep` in
-`puzzel-review.ts`). This happens when a person opens the page, and it is stored
+`puzzel-review.ts`; the user's decision, 2026-12-26). This happens when a person opens the page, and it is stored
 in their name. If the sender is in doubt (section 9) or several reservations fit,
 the person decides. Sending always takes a person. The hit rate below cannot tell
 these confirmations from those a person clicked.

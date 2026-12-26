@@ -13,6 +13,8 @@ import { apiErrorText, bodyOf, formatDateTimeShort, type PuzzelAttachmentMeta, t
 import { attachmentBlob } from '@/lib/puzzel-invoice';
 
 const MAIL = 'mail';
+/** More files than this do not fit as tabs: one name with back and forward instead. */
+const MAX_TABS = 2;
 
 const fileQuery = (id: string) => ({
   queryKey: ['puzzle', 'attachment', id],
@@ -45,34 +47,53 @@ export function ReviewPreview({
   useQueries({ queries: files.map((f) => fileQuery(f.id)) });
   const file = chosen === MAIL ? null : (files.find((f) => f.id === chosen) ?? files[0] ?? null);
   const showsWaiting = !file && fetching && chosen !== MAIL;
-  const tabs = [...files.map((f) => ({ id: f.id, label: f.fileName })), ...(showsWaiting ? [{ id: 'waiting', label: t('draft.step.invoice') }] : []), { id: MAIL, label: t('review.guestEmail') }];
+  const tabs = [...files.map((f) => ({ id: f.id, label: f.fileName })), ...(showsWaiting ? [{ id: 'waiting', label: t('draft.step.invoice') }] : [])];
   const active = file?.id ?? (showsWaiting ? 'waiting' : MAIL);
+  // Where the pages stand; kept while the email is shown.
+  const lastAt = useRef(0);
+  if (file) lastAt.current = files.indexOf(file);
+  const at = Math.min(lastAt.current, Math.max(0, files.length - 1));
+  const tabButton = ({ id, label }: { id: string; label: string }) => (
+    <button
+      key={id}
+      type="button"
+      aria-pressed={active === id}
+      onClick={(e) => {
+        setChosen(id === 'waiting' ? null : id);
+        // Clicked with the mouse: Enter should mean "send" again, not this tab.
+        if (e.detail > 0) e.currentTarget.blur();
+      }}
+      className={clsx(
+        'shrink-0 whitespace-nowrap border-b-2 py-2.5 text-[13px] transition-colors',
+        active === id ? 'border-[#85B7EB] text-white' : 'border-transparent text-sidebar-muted hover:text-slate-200',
+      )}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <section aria-label={t('review.preview')} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-3 border-b border-sidebar-border px-4">
-        <div role="group" className="sidebar-scroll flex min-w-0 flex-1 gap-5 overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={active === tab.id}
-              onClick={(e) => {
-                setChosen(tab.id === 'waiting' ? null : tab.id);
-                // Clicked with the mouse: Enter should mean "send" again, not this tab.
-                if (e.detail > 0) e.currentTarget.blur();
-              }}
-              className={clsx(
-                'whitespace-nowrap border-b-2 py-2.5 text-[13px] transition-colors',
-                active === tab.id ? 'border-[#85B7EB] text-white' : 'border-transparent text-sidebar-muted hover:text-slate-200',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex shrink-0 items-center gap-5 border-b border-sidebar-border px-4">
+        {files.length > MAX_TABS ? (
+          <div role="group" className="flex min-w-0 items-center gap-2">
+            <span className="flex min-w-0 overflow-hidden">{tabButton({ id: files[at].id, label: files[at].fileName })}</span>
+            <PageButton label={t('review.prevFile')} to={files[at - 1]?.id} onGo={setChosen} />
+            <span className="whitespace-nowrap text-xs tabular-nums text-sidebar-muted">
+              {at + 1} / {files.length}
+            </span>
+            <PageButton label={t('review.nextFile')} to={files[at + 1]?.id} onGo={setChosen} next />
+          </div>
+        ) : (
+          tabs.length > 0 && (
+            <div role="group" className="sidebar-scroll flex min-w-0 gap-5 overflow-x-auto">
+              {tabs.map(tabButton)}
+            </div>
+          )
+        )}
+        {tabButton({ id: MAIL, label: t('review.guestEmail') })}
         {file && file.mimeType === 'application/pdf' && editorHref && (
-          <Link href={editorHref(file)} className="shrink-0 text-[13px] text-[#85B7EB] hover:underline">
+          <Link href={editorHref(file)} className="ml-auto shrink-0 text-[13px] text-[#85B7EB] hover:underline">
             {t('actions.attachments.adjust')}
           </Link>
         )}
@@ -101,6 +122,26 @@ export function ReviewPreview({
         </div>
       )}
     </section>
+  );
+}
+
+function PageButton({ label, to, onGo, next = false }: { label: string; to: string | undefined; onGo: (id: string) => void; next?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={!to}
+      onClick={(e) => {
+        if (to) onGo(to);
+        if (e.detail > 0) e.currentTarget.blur();
+      }}
+      className="rounded p-1 text-slate-300 hover:bg-white/10 hover:text-white disabled:opacity-30 disabled:hover:bg-transparent"
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+        <path d={next ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 

@@ -10,12 +10,15 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const bundle = await build({
-  entryPoints: [fileURLToPath(new URL('../lib/puzzel-review.ts', import.meta.url))],
+  stdin: {
+    contents: "export * from './puzzel-review'; export { severalCanFit } from './puzzel';",
+    resolveDir: fileURLToPath(new URL('../lib', import.meta.url)),
+  },
   bundle: true,
   format: 'esm',
   write: false,
 });
-const { meansNextStep, nextAutoStep, nextTicketId, sendCheck, tickKey } = await import(
+const { meansNextStep, nextAutoStep, nextTicketId, sendCheck, severalCanFit, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -128,4 +131,24 @@ test('the next ticket is the one below in the list', () => {
   assert.equal(nextTicketId(raw, 'x'), null);
   assert.equal(nextTicketId(null, 'a'), null);
   assert.equal(nextTicketId('{broken', 'a'), null);
+});
+
+test('several stays of one request: a stay added later fetches the invoices again', () => {
+  const stay = (id) => ({ reservationId: id, label: id });
+  const key = (more) => nextAutoStep(ticket({ results: [found(0, '70000001', { confirmed: true, more })] })).key;
+  assert.equal(key(undefined), key([]));
+  assert.notEqual(key([stay('70000002')]), key([]));
+  assert.notEqual(key([stay('70000002')]), key([stay('70000002'), stay('70000003')]));
+});
+
+test('ticking several is offered for all stays of a guest and for the rooms of one booking', () => {
+  const stay = (id, ...references) => ({ reservationId: id, label: id, stay: { guestName: 'Keller', arrivalDate: null, departureDate: null, roomNumber: null, companies: [], references } });
+  assert.equal(severalCanFit({ allStays: true }, [stay('1')]), true);
+  assert.equal(severalCanFit({ allStays: true }, []), false);
+  assert.equal(severalCanFit({}, [stay('1', 'B-1'), stay('2', 'B-1', 'X')]), true);
+  // Two guests with the same name: only one is right.
+  assert.equal(severalCanFit({}, [stay('1', 'B-1'), stay('2', 'B-2')]), false);
+  assert.equal(severalCanFit({}, [stay('1'), stay('2')]), false);
+  assert.equal(severalCanFit({}, [stay('1', 'B-1')]), false);
+  assert.equal(severalCanFit(undefined, [{ reservationId: '1', label: '1' }, { reservationId: '2', label: '2' }]), false);
 });

@@ -386,7 +386,7 @@ const listOf = (s: Sources): EditorSource[] => [...s.reservations.flatMap((r) =>
 
 /** The wishes for this invoice: those of its reservation, else all of the mail. */
 function proposalsFor({ source, view }: Open): EditorProposal[] {
-  const own = source.kind === 'emma' ? view.proposals.filter((p) => p.reservationId === source.reservationId) : [];
+  const own = source.kind === 'emma' ? view.proposals.filter((p) => (p.reservationIds ?? [p.reservationId]).includes(source.reservationId)) : [];
   return own.length ? own : view.proposals;
 }
 

@@ -2031,7 +2031,7 @@
       },
       "unavailable": "Rezervasyonlar yalnızca kendi otelinizin talepleri için aranır.",
       "foundHidden": "Rezervasyon bulundu (hangisi olduğunu yalnızca rezervasyon erişimi olanlar görür)",
-      "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen birini seçin}}",
+      "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen seçin}}",
       "chooseHidden": "Kesin değil: rezervasyon erişimi olan biri seçmeli",
       "notFound": "Bulunamadı",
       "via": "Bulunduğu yol: {via}",
@@ -2059,6 +2059,7 @@
       },
       "steps": "{count, plural, other {Arama yolu (# adım)}}",
       "similarName": "Ad yalnızca benzer yazılıyor, lütfen karşılaştırın.",
+      "leftOut": "{count, plural, one {E-postada burada eksik olan # rezervasyon daha var.} other {E-postada burada eksik olan # rezervasyon daha var.}} Lütfen elle halledin.",
       "sender": {
         "hotel": "Gönderen: otele ait bir adres",
         "email": "Gönderen: adres rezervasyonda kayıtlı",
@@ -2121,7 +2122,16 @@
       "rejected": "Yanlış olarak işaretlendi",
       "noData": "PrizeBern’de bu numara için veri yok. Lütfen EMMA’da karşılaştırın.",
       "fromMail": "E-postadan",
-      "fetchInvoice": "Faturayı getir"
+      "fetchInvoice": "Faturayı getir",
+      "pick": "Lütfen uyanların hepsini işaretleyin.",
+      "pickFitting": "Lütfen uyanların hepsini işaretleyin. Gönderene uyanlar zaten işaretli.",
+      "pickLimit": "En fazla {max} tanesi gösterilir.",
+      "confirmCount": "{count, plural, one {# rezervasyonu onayla} other {# rezervasyonu onayla}}",
+      "confirmNone": "Hiçbiri işaretli değil",
+      "tickAll": "Hepsini işaretle",
+      "tickNone": "İşaretleri kaldır",
+      "addMore": "Başka ekle",
+      "stays": "{count, plural, one {# rezervasyon} other {# rezervasyon}}"
     },
     "review": {
       "title": "Yanıtı kontrol et",
@@ -2134,6 +2144,8 @@
       "email": "Misafire e-posta",
       "manual": "Elle yazıldı",
       "preview": "Önizleme",
+      "prevFile": "Önceki dosya",
+      "nextFile": "Sonraki dosya",
       "guestEmail": "Misafirin e-postası",
       "openTab": "Yeni sekmede aç",
       "previewWaiting": "Fatura hazır olunca burada görünür.",

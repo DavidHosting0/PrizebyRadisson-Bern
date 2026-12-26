@@ -1,4 +1,4 @@
-import { readyToConfirm, senderInDoubt, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelTicketDetail } from './puzzel';
+import { readyToConfirm, senderInDoubt, staysOf, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelTicketDetail } from './puzzel';
 
 /**
  * The rules of the three steps list → read → check and send: what is prepared
@@ -50,7 +50,9 @@ export function nextAutoStep(ticket: StepTicket): AutoStep | null {
   const decided = results.length > 0 && results.every((r) => r.confirmed);
   // With a note, the step already ran and asks the person something.
   if (draft?.invoiceStep === 'TODO' && !draft.invoiceNote && rights.fetchesInvoices && decided && !pdfsOf(draft.attachments).length) {
-    return { kind: 'invoice', key: `invoice:${draft.id}:${results.map((r) => r.match?.reservationId).join()}` };
+    // A stay added or taken back is a new state: its invoices are fetched again.
+    const stays = results.map((r) => staysOf(r).map((s) => s.reservationId).join('+'));
+    return { kind: 'invoice', key: `invoice:${draft.id}:${stays.join()}` };
   }
   return null;
 }

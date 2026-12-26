@@ -2031,7 +2031,7 @@
       },
       "unavailable": "Rezerwacje są wyszukiwane tylko dla zgłoszeń własnego hotelu.",
       "foundHidden": "Znaleziono rezerwację (którą, widzą tylko osoby z dostępem do rezerwacji)",
-      "choose": "{count, plural, one {Pasuje jedna rezerwacja, sprawdź ją} few {Pasują # rezerwacje, wybierz jedną} many {Pasuje # rezerwacji, wybierz jedną} other {Pasuje # rezerwacji, wybierz jedną}}",
+      "choose": "{count, plural, one {Pasuje jedna rezerwacja, sprawdź ją} few {Pasują # rezerwacje, proszę wybrać} many {Pasuje # rezerwacji, proszę wybrać} other {Pasuje # rezerwacji, proszę wybrać}}",
       "chooseHidden": "Niejednoznacznie: wybrać musi osoba z dostępem do rezerwacji",
       "notFound": "Nie znaleziono",
       "via": "Znaleziono po: {via}",
@@ -2059,6 +2059,7 @@
       },
       "steps": "{count, plural, one {Wyszukiwanie (# krok)} few {Wyszukiwanie (# kroki)} many {Wyszukiwanie (# kroków)} other {Wyszukiwanie (# kroku)}}",
       "similarName": "Nazwisko jest tylko podobnie zapisane, proszę porównać.",
+      "leftOut": "{count, plural, one {E-mail wymienia jeszcze # rezerwację, której tu brakuje.} few {E-mail wymienia jeszcze # rezerwacje, których tu brakuje.} many {E-mail wymienia jeszcze # rezerwacji, których tu brakuje.} other {E-mail wymienia jeszcze # rezerwacji, których tu brakuje.}} Trzeba to załatwić ręcznie.",
       "sender": {
         "hotel": "Nadawca: adres hotelu",
         "email": "Nadawca: adres jest w rezerwacji",
@@ -2121,7 +2122,16 @@
       "rejected": "Oznaczona jako niewłaściwa",
       "noData": "PrizeBern nie ma danych do tego numeru. Porównaj go w EMMA.",
       "fromMail": "Z e-maila",
-      "fetchInvoice": "Pobierz fakturę"
+      "fetchInvoice": "Pobierz fakturę",
+      "pick": "Zaznacz wszystkie pasujące.",
+      "pickFitting": "Zaznacz wszystkie pasujące. Te, które pasują do nadawcy, są już zaznaczone.",
+      "pickLimit": "Pokazujemy najwyżej {max}.",
+      "confirmCount": "{count, plural, one {Potwierdź # rezerwację} few {Potwierdź # rezerwacje} many {Potwierdź # rezerwacji} other {Potwierdź # rezerwacji}}",
+      "confirmNone": "Nic nie zaznaczono",
+      "tickAll": "Zaznacz wszystkie",
+      "tickNone": "Odznacz wszystkie",
+      "addMore": "Dodaj kolejną",
+      "stays": "{count, plural, one {# rezerwacja} few {# rezerwacje} many {# rezerwacji} other {# rezerwacji}}"
     },
     "review": {
       "title": "Sprawdź odpowiedź",
@@ -2134,6 +2144,8 @@
       "email": "E-mail do gościa",
       "manual": "Napisana ręcznie",
       "preview": "Podgląd",
+      "prevFile": "Poprzedni plik",
+      "nextFile": "Następny plik",
       "guestEmail": "E-mail gościa",
       "openTab": "Otwórz w nowej karcie",
       "previewWaiting": "Faktura pojawi się tutaj, gdy będzie gotowa.",

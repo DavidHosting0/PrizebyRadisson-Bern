@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
-import { DECIDE_BTN } from '@/components/puzzle/ReservationDecision';
+import { DECIDE_BTN, DECIDE_LINK } from '@/components/puzzle/ReservationDecision';
+import { ConfirmedStays, StayDoubt, StayLine } from '@/components/puzzle/ReservationStays';
 import {
   STATUS_DOT,
   apiErrorText,
@@ -15,6 +16,7 @@ import {
   formatDateTimeCompact,
   parseLooseDate,
   relativeTime,
+  staysOf,
   type GuestRequest,
   type LookupKey,
   type PuzzelAnalysisDetails,
@@ -175,6 +177,10 @@ const SEARCH_DOT: Record<ReservationSearchResult['status'], string> = {
 const hitLabel = (hit: ReservationHit, confirmed: boolean, t: ReturnType<typeof useTranslations>) =>
   confirmed && !hit.stay ? `${t('detail.reservation')} ${hit.reservationId}` : hit.label;
 
+/** Only reservations under a similar name ("Meyer", "MEIER") came up. */
+export const similarNameOnly = (r: ReservationSearchResult): boolean =>
+  r.status === 'choose' && r.steps.some((s) => s.match.similar && (s.outcome === 'found' || s.outcome === 'several'));
+
 /** What the search brought for one reservation, or what a person confirmed, in words. */
 export function searchVerdict(result: ReservationSearchResult, hidden: boolean, t: ReturnType<typeof useTranslations>): string {
   if (result.status === 'found') {
@@ -290,6 +296,7 @@ export function ReservationCard({
           );
         })}
       </div>
+      <LeftOutHint count={details.requestsLeftOut} />
       {(search || searchMut.error != null || (requests.length > 0 && !available)) && (
         <div className="mt-3 border-t border-sidebar-border pt-2 text-xs text-sidebar-muted">
           {search && (
@@ -313,6 +320,12 @@ export function ReservationCard({
       )}
     </SideCard>
   );
+}
+
+/** The mail names more reservations than the system takes. */
+export function LeftOutHint({ count }: { count: number | undefined }) {
+  const t = useTranslations('puzzle');
+  return count ? <p className="mt-3 text-xs text-[#F3D19B]">{t('search.leftOut', { count })}</p> : null;
 }
 
 /** What the email says, under its own heading when the data of a reservation stands above it. */
@@ -378,7 +391,9 @@ export function SearchResultView({
 }) {
   const t = useTranslations('puzzle');
   const { match } = result;
-  const similarOnly = result.status === 'choose' && result.steps.some((s) => s.match.similar && (s.outcome === 'found' || s.outcome === 'several'));
+  const stays = result.status === 'found' ? staysOf(result) : [];
+  // Many full cards one below the other are hard to compare.
+  const short = result.candidates.length > 3;
   return (
     <>
       <span className="block">
@@ -390,16 +405,38 @@ export function SearchResultView({
               ? t('filter.reservationLong.found')
               : searchVerdict(result, hidden, t)}
       </span>
-      {similarOnly && <span className="block text-xs text-[#F3D19B]">{t('search.similarName')}</span>}
+      {similarNameOnly(result) && <span className="block text-xs text-[#F3D19B]">{t('search.similarName')}</span>}
       {result.status === 'found' && result.via && <span className="block text-xs text-sidebar-muted">{t('search.via', { via: t(`search.kind.${result.via}`) })}</span>}
-      {match && <ReservationFacts hit={{ ...match, label: hitLabel(match, !!result.confirmed, t) }} loc={loc} />}
-      {match && result.confirmed && !match.stay && <span className="mt-1.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
-      {result.status === 'found' && result.sender && (result.sender.reason || !result.sender.fits) && (
+      {stays.length > 1 && (
+        <div className="mt-2">
+          <ConfirmedStays stays={stays} busy={busy} loc={loc} />
+        </div>
+      )}
+      {match && stays.length === 1 && <ReservationFacts hit={{ ...match, label: hitLabel(match, !!result.confirmed, t) }} loc={loc} />}
+      {match && stays.length === 1 && result.confirmed && !match.stay && <span className="mt-1.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
+      {result.status === 'found' && stays.length < 2 && result.sender && (result.sender.reason || !result.sender.fits) && (
         <span className={clsx('mt-1.5 block text-xs', result.sender.fits ? 'text-sidebar-muted' : 'text-[#F3D19B]')}>
           {t(`search.sender.${result.sender.reason ?? 'hidden'}`)}
         </span>
       )}
-      {result.status === 'choose' && result.candidates.length > 0 && (
+      {result.status === 'choose' && short && (
+        <ul className="mt-2 divide-y divide-sidebar-border/60 rounded-md border border-sidebar-border bg-[#141C28]">
+          {result.candidates.map((c) => (
+            <li key={c.reservationId} className="flex items-baseline justify-between gap-4 px-3 py-2">
+              <span className="min-w-0">
+                <StayLine hit={c} loc={loc} />
+                <StayDoubt hit={c} />
+              </span>
+              {onChoose && (
+                <button type="button" className={clsx(DECIDE_LINK, 'shrink-0')} disabled={busy} onClick={() => onChoose(c.reservationId)}>
+                  {t('decide.choose')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result.status === 'choose' && !short && result.candidates.length > 0 && (
         <ul>
           {result.candidates.map((c) => (
             <li key={c.reservationId}>

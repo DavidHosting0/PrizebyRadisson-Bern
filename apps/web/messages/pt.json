@@ -2031,7 +2031,7 @@
       },
       "unavailable": "As reservas só são procuradas para tickets do próprio hotel.",
       "foundHidden": "Reserva encontrada (só quem tem acesso às reservas vê qual)",
-      "choose": "{count, plural, one {Uma reserva pode ser, verifique} other {# reservas podem ser, escolha uma}}",
+      "choose": "{count, plural, one {Uma reserva pode ser, verifique} other {# reservas podem ser, escolha, por favor}}",
       "chooseHidden": "Não está claro: alguém com acesso às reservas tem de escolher",
       "notFound": "Não encontrada",
       "via": "Encontrada por {via}",
@@ -2059,6 +2059,7 @@
       },
       "steps": "{count, plural, one {Pesquisa (# passo)} other {Pesquisa (# passos)}}",
       "similarName": "O nome só é escrito de forma parecida, compare.",
+      "leftOut": "{count, plural, one {O e-mail menciona mais # reserva que falta aqui.} other {O e-mail menciona mais # reservas que faltam aqui.}} É preciso tratar disso à mão.",
       "sender": {
         "hotel": "Remetente: um endereço do hotel",
         "email": "Remetente: o endereço consta da reserva",
@@ -2121,7 +2122,16 @@
       "rejected": "Marcada como errada",
       "noData": "O PrizeBern não tem dados deste número. Compare na EMMA.",
       "fromMail": "Do e-mail",
-      "fetchInvoice": "Obter a fatura"
+      "fetchInvoice": "Obter a fatura",
+      "pick": "Assinale todas as que correspondem.",
+      "pickFitting": "Assinale todas as que correspondem. As que condizem com o remetente já estão assinaladas.",
+      "pickLimit": "São mostradas no máximo {max}.",
+      "confirmCount": "{count, plural, one {Confirmar # reserva} other {Confirmar # reservas}}",
+      "confirmNone": "Nada assinalado",
+      "tickAll": "Assinalar todas",
+      "tickNone": "Desmarcar todas",
+      "addMore": "Adicionar outra",
+      "stays": "{count, plural, one {# reserva} other {# reservas}}"
     },
     "review": {
       "title": "Verificar a resposta",
@@ -2134,6 +2144,8 @@
       "email": "E-mail para o hóspede",
       "manual": "Escrita à mão",
       "preview": "Pré-visualização",
+      "prevFile": "Ficheiro anterior",
+      "nextFile": "Ficheiro seguinte",
       "guestEmail": "E-mail do hóspede",
       "openTab": "Abrir num novo separador",
       "previewWaiting": "A fatura aparece aqui assim que estiver pronta.",

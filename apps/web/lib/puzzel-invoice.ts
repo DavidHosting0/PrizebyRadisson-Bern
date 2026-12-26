@@ -32,7 +32,10 @@ export type LineLock = 'amount' | 'date' | 'number' | 'issuer' | 'label';
 export type EditorProposal = {
   requestIndex: number;
   label: string;
+  /** The first of reservationIds. */
   reservationId: string | null;
+  /** All confirmed stays of the request (missing from an API older than the page). */
+  reservationIds?: string[];
   lines: string[];
   changed: boolean;
   doubts: string[];

@@ -116,6 +116,7 @@ export function useAutoPrepare(ticket: PuzzelTicketDetail, { off, waiting, keepF
       void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
       await queryClient.invalidateQueries({ queryKey: ticketKey(ticketId) });
     },
+    onError: () => queryClient.invalidateQueries({ queryKey: ticketKey(ticketId) }),
   });
   // Also those another page or card of this ticket started and that still run.
   const searching = useIsMutating({ mutationKey: ['puzzle', 'search', ticketId] }) > 0;

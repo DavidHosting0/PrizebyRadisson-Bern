@@ -128,6 +128,8 @@ export type GuestRequest = {
   reservation: ReservationKeys;
   changes: InvoiceChange[];
   sendTo: string | null;
+  /** The mail means all stays of the guest, or all rooms of a booking, not one of them. */
+  allStays?: boolean;
   /** How to find the reservation, best first (from the API). */
   lookup?: { keys: LookupKey[]; enough: boolean };
 };
@@ -208,9 +210,17 @@ export type SearchStepRun = {
   hits: number;
 };
 
+/** Why the sender of the mail fits the reservation that was found, or why not (API: puzzel-sender-check.ts). */
+export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
+
+/** reason: null when the person may not see reservations. */
+export type SenderCheck = { fits: boolean; reason: SenderReason | null };
+
 export type ReservationHit = {
   reservationId: string;
   label: string;
+  /** Only where several stays belong to one request: another guest can have the same name. */
+  sender?: SenderCheck | null;
   /** Null (or missing in older searches) when PrizeBern has no data for it. */
   stay?: {
     guestName: string | null;
@@ -222,20 +232,19 @@ export type ReservationHit = {
   } | null;
 };
 
-/** Why the sender of the mail fits the reservation that was found, or why not (API: puzzel-sender-check.ts). */
-export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
-
 export type ReservationSearchResult = {
   requestIndex: number;
   status: 'found' | 'choose' | 'not_found' | 'skipped';
   via: SearchStepKind | null;
   /** Null when the person may not see reservations. */
   match: ReservationHit | null;
+  /** Further stays a person confirmed for the same request, by arrival (missing in older searches). */
+  more?: ReservationHit[];
   /** A person said that this is the one. */
   confirmed?: boolean;
   candidates: ReservationHit[];
-  /** Missing when it was not compared (older searches). reason: null when the person may not see reservations. */
-  sender?: { fits: boolean; reason: SenderReason | null } | null;
+  /** Missing when it was not compared (older searches). With several stays: one that does not fit, if there is one. */
+  sender?: SenderCheck | null;
   note: string | null;
   steps: SearchStepRun[];
 };
@@ -257,6 +266,8 @@ export type PuzzelAnalysisDetails = {
   urgency?: 'critical' | 'high' | 'normal' | 'low';
   issueLabel?: string;
   requests?: GuestRequest[];
+  /** So many more reservations the mail names than fit into requests. */
+  requestsLeftOut?: number;
   missingInfo?: string[];
   otherDetails?: string[];
   guestLanguage?: string;
@@ -273,6 +284,20 @@ export type PuzzelAnalysisDetails = {
 /** A reservation was found, but the person who gets the reply may not belong to it. */
 export function senderInDoubt(details: PuzzelAnalysisDetails | null | undefined): boolean {
   return (details?.reservationSearch?.results ?? []).some((r) => r.status === 'found' && r.sender?.fits === false);
+}
+
+/** Reservations of one request that are offered, and that can be confirmed in one go (API: MAX_STAYS). */
+export const MAX_STAYS = 15;
+
+/** The stays of one request: the one that was found, and further ones confirmed with it. */
+export const staysOf = (r: Pick<ReservationSearchResult, 'match' | 'more'>): ReservationHit[] => (r.match ? [r.match, ...(r.more ?? [])] : []);
+
+/** More than one of the offered reservations can be right: all stays are meant, or they are the rooms of one booking. */
+export function severalCanFit(request: Pick<GuestRequest, 'allStays'> | undefined, candidates: ReservationHit[]): boolean {
+  if (!candidates.length) return false;
+  if (request?.allStays) return true;
+  const [first, ...rest] = candidates;
+  return rest.length > 0 && (first.stay?.references ?? []).some((ref) => rest.every((c) => c.stay?.references.includes(ref)));
 }
 
 /** Found by itself, not confirmed yet, and nothing speaks against it: can be confirmed with one click. */
@@ -469,7 +494,7 @@ export type PuzzelAttachmentMeta = {
 
 export const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_ATTACHMENTS = 5;
+export const MAX_ATTACHMENTS = 15;
 
 export function formatBytes(n: number, locale: string): string {
   if (n < 1024) return `${n} B`;

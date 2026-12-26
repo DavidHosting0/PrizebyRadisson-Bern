@@ -251,10 +251,13 @@ export function AttachmentPicker({
                   <span className="block truncate text-slate-100" title={a.fileName}>
                     {a.fileName}
                   </span>
-                  <span className="block text-xs text-sidebar-muted">
-                    {formatBytes(a.size, loc)}
-                    {a.source === 'INVOICE' && ` · ${t('fromInvoiceStep')}`}
-                  </span>
+                  {/* A long list keeps to one line each, so the text below stays near. */}
+                  {items.length < 5 && (
+                    <span className="block text-xs text-sidebar-muted">
+                      {formatBytes(a.size, loc)}
+                      {a.source === 'INVOICE' && ` · ${t('fromInvoiceStep')}`}
+                    </span>
+                  )}
                 </span>
                 {toDraft && !disabled && a.mimeType === 'application/pdf' && (
                   <Link href={`/r/puzzle/${encodeURIComponent(ticketId)}/rechnung?datei=${encodeURIComponent(a.fileName)}`} className="shrink-0 text-xs text-[#85B7EB] hover:underline">

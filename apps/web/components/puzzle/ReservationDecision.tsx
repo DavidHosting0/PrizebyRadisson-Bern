@@ -36,6 +36,8 @@ export function useReservationDecision(ticketId: string) {
       queryClient.setQueryData<PuzzelTicketDetail>(['puzzle', 'ticket', ticketId], (prev) => (prev ? { ...prev, ...next } : next));
       void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
     },
+    // With many stays the answer may get lost while the server goes on: show how the ticket really stands.
+    onError: () => queryClient.invalidateQueries({ queryKey: ['puzzle', 'ticket', ticketId] }),
   });
 }
 
@@ -45,7 +47,7 @@ export function DecisionError({ error }: { error: unknown }) {
 }
 
 /** For a reservation the search did not find: its number, typed in by a person. */
-export function NumberEntry({ disabled, onTake }: { disabled: boolean; onTake: (reservationId: string) => void }) {
+export function NumberEntry({ disabled, label, onTake }: { disabled: boolean; label?: string; onTake: (reservationId: string) => void }) {
   const t = useTranslations('puzzle');
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState('');
@@ -53,7 +55,7 @@ export function NumberEntry({ disabled, onTake }: { disabled: boolean; onTake: (
   if (!open) {
     return (
       <button type="button" className={DECIDE_LINK} disabled={disabled} onClick={() => setOpen(true)}>
-        {t('decide.enterNumber')}
+        {label ?? t('decide.enterNumber')}
       </button>
     );
   }

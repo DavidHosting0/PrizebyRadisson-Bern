@@ -31,6 +31,7 @@ import {
   languageName,
   mentionsAttachment,
   newDedupeKey,
+  staysOf,
   type PuzzelAction,
   type PuzzelAttachmentMeta,
   type PuzzelDraft,
@@ -526,8 +527,11 @@ function stepsOf({
     if (results.some((r) => r.status === 'not_found')) return { tone: 'warn', text: t('filter.reservationLong.not_found') };
     if (results.some((r) => r.sender?.fits === false)) return { tone: 'warn', text: t('draft.checkSender') };
     if (rights.canDecide && !auto.deciding && results.some((r) => !r.confirmed)) return { tone: 'warn', text: t('review.confirmIt') };
-    const names = results.map((r) => r.match?.stay?.guestName ?? r.match?.reservationId).filter(Boolean);
-    return { tone: 'ok', text: names.length ? [...new Set(names)].join(' · ') : t('filter.reservation.found') };
+    const stays = results.flatMap(staysOf);
+    const names = [...new Set(stays.map((s) => s.stay?.guestName ?? s.reservationId))];
+    const count = t('decide.stays', { count: stays.length });
+    if (names.length === 1 && stays.length > 1) return { tone: 'ok', text: `${names[0]} · ${count}` };
+    return { tone: 'ok', text: !names.length ? t('filter.reservation.found') : names.length > 2 || stays.length > names.length ? count : names.join(' · ') };
   };
 
   const invoice = (): Omit<StepInfo, 'key' | 'title'> => {
