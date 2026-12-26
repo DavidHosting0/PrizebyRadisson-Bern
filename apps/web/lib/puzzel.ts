@@ -19,6 +19,12 @@ export const PUZZEL_CATEGORIES: PuzzelCategory[] = [
 
 export type PuzzelBucket = 'active' | 'closed' | 'other';
 
+/** The view a ticket belongs to (API: ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES). */
+export function bucketOf(status: PuzzelTicketStatus): PuzzelBucket {
+  if (status === 'OPEN' || status === 'PENDING' || status === 'ON_HOLD') return 'active';
+  return status === 'RESOLVED' || status === 'CLOSED' ? 'closed' : 'other';
+}
+
 /** sessionStorage key: the ticket list URL with its filters, for the "back" link. */
 export const PUZZEL_LIST_URL_KEY = 'puzzel:listUrl';
 
@@ -83,16 +89,23 @@ export type PuzzelOverview = {
 
 export type ReservationField =
   | 'guestName'
+  | 'otherGuestNames'
+  | 'guestEmail'
   | 'reservationNumber'
   | 'bookingReference'
   | 'bookingPlatform'
   | 'arrivalDate'
   | 'departureDate'
+  | 'periodFrom'
+  | 'periodTo'
   | 'datesText'
+  | 'nights'
   | 'roomNumber'
   | 'invoiceNumber'
+  | 'amount'
   | 'companyName';
-export type ReservationKeys = Record<ReservationField, string | null>;
+/** Fields missing from older analyses are undefined. */
+export type ReservationKeys = Record<ReservationField, string | null | undefined>;
 
 export type LookupKind =
   | 'reservationNumber'
@@ -115,26 +128,182 @@ export type GuestRequest = {
   reservation: ReservationKeys;
   changes: InvoiceChange[];
   sendTo: string | null;
+  /** The mail means all stays of the guest, or all rooms of a booking, not one of them. */
+  allStays?: boolean;
   /** How to find the reservation, best first (from the API). */
   lookup?: { keys: LookupKey[]; enough: boolean };
 };
 
 export type ReplyKind = 'invoice_attached' | 'ask_for_details' | 'answer_only' | 'decline';
 
+/** What a ticket is about, most important first (analyses from before topics have none). */
+export const TICKET_TOPICS = [
+  'invoice',
+  'payment',
+  'refund',
+  'complaint',
+  'cancellation',
+  'booking',
+  'lost_and_found',
+  'tax',
+  'information',
+  'advertising',
+  'other',
+] as const;
+export type TicketTopic = (typeof TICKET_TOPICS)[number];
+
+const INVOICE_CATEGORIES: PuzzelCategory[] = ['RECHNUNG_ANGEFRAGT', 'RECHNUNGSKORREKTUR', 'MEHRERE_RECHNUNGSANFRAGEN'];
+
+/** The topics the category does not already say ("invoice" on an invoice ticket, "advertising" on spam, "other"). */
+export function extraTopics(category: PuzzelCategory, topics: TicketTopic[] | undefined): TicketTopic[] {
+  return (topics ?? []).filter(
+    (topic) =>
+      !(topic === 'invoice' && INVOICE_CATEGORIES.includes(category)) && !(topic === 'advertising' && category === 'SPAM') && topic !== 'other',
+  );
+}
+
+/** The steps of a reservation search plan (API: puzzel-search-plan.ts). */
+export type SearchStepKind =
+  | 'reservationNumber'
+  | 'invoiceNumber'
+  | 'bookingReference'
+  | 'bookingReferenceStay'
+  | 'guestArrival'
+  | 'guestDeparture'
+  | 'otherGuestStay'
+  | 'roomArrival'
+  | 'addressStay'
+  | 'companyArrival'
+  | 'guestPeriod'
+  | 'guestMailWindow'
+  | 'guestAfterMail'
+  | 'addressPeriod'
+  | 'addressName'
+  | 'otherGuestMailWindow'
+  | 'companyMailWindow'
+  | 'similarStay'
+  | 'guestEarlier'
+  | 'similarPeriod';
+
+export type SearchStepOutcome = 'found' | 'several' | 'conflict' | 'none' | 'unsupported' | 'error' | 'skipped';
+
+export type SearchStepRun = {
+  kind: SearchStepKind;
+  strength: 'exact' | 'strong' | 'weak';
+  query:
+    | { by: 'number'; numberKind: 'reservationNumber' | 'invoiceNumber' | 'bookingReference'; value: string }
+    | { by: 'stay'; from: string; to: string; lastName: string | null; roomNumber: string | null }
+    | { by: 'address'; address: string; from: string; to: string };
+  match: {
+    names: string[];
+    /** The names may be spelled differently ("Meyer" and "MEIER"). */
+    similar?: boolean;
+    companyName: string | null;
+    roomNumber: string | null;
+    reference: string | null;
+    arrivalDate: string | null;
+    departureDate: string | null;
+  };
+  /** German, for the script and the log. */
+  text: string;
+  outcome: SearchStepOutcome;
+  hits: number;
+};
+
+/** Why the sender of the mail fits the reservation that was found, or why not (API: puzzel-sender-check.ts). */
+export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
+
+/** reason: null when the person may not see reservations. */
+export type SenderCheck = { fits: boolean; reason: SenderReason | null };
+
+export type ReservationHit = {
+  reservationId: string;
+  label: string;
+  /** Only where several stays belong to one request: another guest can have the same name. */
+  sender?: SenderCheck | null;
+  /** Null (or missing in older searches) when PrizeBern has no data for it. */
+  stay?: {
+    guestName: string | null;
+    arrivalDate: string | null;
+    departureDate: string | null;
+    roomNumber: string | null;
+    companies: string[];
+    references: string[];
+  } | null;
+};
+
+export type ReservationSearchResult = {
+  requestIndex: number;
+  status: 'found' | 'choose' | 'not_found' | 'skipped';
+  via: SearchStepKind | null;
+  /** Null when the person may not see reservations. */
+  match: ReservationHit | null;
+  /** Further stays a person confirmed for the same request, by arrival (missing in older searches). */
+  more?: ReservationHit[];
+  /** A person said that this is the one. */
+  confirmed?: boolean;
+  candidates: ReservationHit[];
+  /** Missing when it was not compared (older searches). With several stays: one that does not fit, if there is one. */
+  sender?: SenderCheck | null;
+  note: string | null;
+  steps: SearchStepRun[];
+};
+
+/** Which reservation a person confirmed or marked as wrong, and who. */
+export type ReservationDecisionInfo = { reservationId: string; requestIndex: number; byName: string | null; at: string };
+
+export type ReservationSearch = {
+  searchedAt: string;
+  source: string;
+  mailDay: string | null;
+  results: ReservationSearchResult[];
+};
+
 export type PuzzelAnalysisDetails = {
-  schemaVersion?: 2;
+  schemaVersion?: 2 | 3;
+  topics?: TicketTopic[];
   invoiceAction?: string;
   urgency?: 'critical' | 'high' | 'normal' | 'low';
   issueLabel?: string;
   requests?: GuestRequest[];
+  /** So many more reservations the mail names than fit into requests. */
+  requestsLeftOut?: number;
   missingInfo?: string[];
   otherDetails?: string[];
   guestLanguage?: string;
-  /** Null for analyses made before prepared replies. */
+  /** Null as long as no reply is written, and for analyses made before prepared replies. */
   replyKind?: ReplyKind | null;
+  /** Set (or null, not written yet) when the reply is written after the reservation search; missing in older analyses. */
+  replyBasis?: string | null;
   rationale?: string;
   confidence?: 'high' | 'medium' | 'low';
+  /** The search in the stored EMMA reservations; null until it ran. */
+  reservationSearch?: ReservationSearch | null;
 };
+
+/** A reservation was found, but the person who gets the reply may not belong to it. */
+export function senderInDoubt(details: PuzzelAnalysisDetails | null | undefined): boolean {
+  return (details?.reservationSearch?.results ?? []).some((r) => r.status === 'found' && r.sender?.fits === false);
+}
+
+/** Reservations of one request that are offered, and that can be confirmed in one go (API: MAX_STAYS). */
+export const MAX_STAYS = 15;
+
+/** The stays of one request: the one that was found, and further ones confirmed with it. */
+export const staysOf = (r: Pick<ReservationSearchResult, 'match' | 'more'>): ReservationHit[] => (r.match ? [r.match, ...(r.more ?? [])] : []);
+
+/** More than one of the offered reservations can be right: all stays are meant, or they are the rooms of one booking. */
+export function severalCanFit(request: Pick<GuestRequest, 'allStays'> | undefined, candidates: ReservationHit[]): boolean {
+  if (!candidates.length) return false;
+  if (request?.allStays) return true;
+  const [first, ...rest] = candidates;
+  return rest.length > 0 && (first.stay?.references ?? []).some((ref) => rest.every((c) => c.stay?.references.includes(ref)));
+}
+
+/** Found by itself, not confirmed yet, and nothing speaks against it: can be confirmed with one click. */
+export function readyToConfirm(details: PuzzelAnalysisDetails | null | undefined): ReservationSearchResult[] {
+  return (details?.reservationSearch?.results ?? []).filter((r) => r.status === 'found' && r.match && !r.confirmed && r.sender?.fits !== false);
+}
 
 /** Where a prepared reply stands; also shown in the ticket list. */
 export type DraftState =
@@ -174,6 +343,8 @@ export type PuzzelDraft = {
   updatedAt: string;
 };
 
+export type ListReservationStatus = 'found' | 'choose' | 'not_found';
+
 export type PuzzelTicketRow = {
   id: string;
   reference: string;
@@ -195,13 +366,32 @@ export type PuzzelTicketRow = {
   team: { id: string; name: string } | null;
   analysis: {
     category: PuzzelCategory;
-    summary: string;
-    details: PuzzelAnalysisDetails | null;
+    /** Null for people who may not open tickets. */
+    summary: string | null;
+    /** Only what the list shows; the rest comes with the ticket itself. */
+    details: Pick<PuzzelAnalysisDetails, 'topics' | 'urgency'> | null;
+    /** What is left to do about the reservations; null when none was searched (missing from an older API). */
+    reservationStatus?: ListReservationStatus | null;
     updatedAt: string;
   } | null;
   _count: { messages: number };
   /** State of the prepared reply, if there is one. */
   draftState?: DraftState | null;
+};
+
+/** Why another ticket belongs to this one, strongest first (API: puzzel-ticket-search.ts). */
+export type RelatedReason = 'reservation' | 'number' | 'sender' | 'guest';
+
+export type RelatedTicket = {
+  id: string;
+  reference: string;
+  subject: string;
+  status: PuzzelTicketStatus;
+  openedAt: string | null;
+  lastActivityAt: string | null;
+  /** Set only when it is another hotel's ticket. */
+  hotel: string | null;
+  reasons: RelatedReason[];
 };
 
 /** An email split into simple parts by the API (no HTML reaches the page). */
@@ -304,7 +494,7 @@ export type PuzzelAttachmentMeta = {
 
 export const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_ATTACHMENTS = 5;
+export const MAX_ATTACHMENTS = 15;
 
 export function formatBytes(n: number, locale: string): string {
   if (n < 1024) return `${n} B`;
@@ -317,6 +507,9 @@ export function formatBytes(n: number, locale: string): string {
 export function mentionsAttachment(text: string): boolean {
   return /\b(anhang|angehängt|beigefügt|beiliegend|attach\w*|enclosed|pièce jointe|ci-joint|allegat\w*|adjunt\w*|anexo|em anexo)\b/i.test(text);
 }
+
+/** How often the reservation search was right, judged by what people confirmed (API: puzzel-reservation-decision.ts). */
+export type PuzzelSearchQuality = { right: number; suggested: number; wrong: number; notFound: number; days: number };
 
 export type PuzzelActionSettings = { actionsEnabled: boolean };
 
@@ -331,6 +524,17 @@ export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | '
   messagesStale: boolean;
   /** No analysis yet, or not for these emails: opening the ticket asks for one. */
   analysisDue?: boolean;
+  /** available: the reservation search runs for this ticket's hotel; detailsHidden: no right to see reservations. */
+  reservationSearch?: {
+    available: boolean;
+    detailsHidden: boolean;
+    /** May say which reservation is the right one. */
+    canDecide?: boolean;
+    /** Confirming also fetches the invoices from the hotel system. */
+    fetchesInvoices?: boolean;
+    confirmed?: ReservationDecisionInfo[];
+    rejected?: ReservationDecisionInfo[];
+  };
   ticketUrl: string;
   messages: PuzzelMessage[];
   analysis: {

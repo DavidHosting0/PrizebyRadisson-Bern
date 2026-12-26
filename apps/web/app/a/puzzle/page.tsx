@@ -13,6 +13,7 @@ import {
   type PuzzelActionSettings,
   type PuzzelLoginMeta,
   type PuzzelOverview,
+  type PuzzelSearchQuality,
   type PuzzelSessionState,
   type PuzzelSyncRun,
   type PuzzelTeam,
@@ -73,6 +74,7 @@ export default function AdminPuzzelPage() {
               <ConnectionSection overview={overview} />
               <TeamsSection teams={overview.teams} />
               <ActionsSection />
+              <SearchQualitySection />
               <SyncSection overview={overview} runs={runsQuery.data ?? []} loading={runsQuery.isLoading} />
             </>
           )}
@@ -365,6 +367,63 @@ function ActionsSection() {
             </li>
           </ul>
           <p className="mt-2 text-xs text-sidebar-muted">Admins dürfen immer alles. Alle anderen sehen Puzzel erst, wenn du ihnen die Rechte gibst – auch „Reception — Full“ hat sie standardmässig nicht.</p>
+        </>
+      )}
+    </SettingsRow>
+  );
+}
+
+const QUALITY: { key: 'right' | 'suggested' | 'wrong' | 'notFound'; label: string; hint: string; color: string }[] = [
+  { key: 'right', label: 'Selbst gefunden', hint: 'richtig, nur noch bestätigt', color: 'bg-success' },
+  { key: 'suggested', label: 'Vorgeschlagen', hint: 'eine Person hat aus den Vorschlägen gewählt', color: 'bg-action' },
+  { key: 'notFound', label: 'Nicht gefunden', hint: 'eine Person hat die Nummer eingetragen', color: 'bg-sidebar-muted' },
+  { key: 'wrong', label: 'Falsch', hint: 'eine andere Reservierung war gemeint', color: 'bg-danger' },
+];
+
+/** How well the reservation search does, from what people confirmed or marked as wrong. */
+function SearchQualitySection() {
+  const qualityQuery = useQuery({
+    queryKey: ['puzzle', 'search-quality'],
+    queryFn: () => api<PuzzelSearchQuality>('/puzzle/search-quality'),
+  });
+  const q = qualityQuery.data;
+  const total = q ? q.right + q.suggested + q.wrong + q.notFound : 0;
+  return (
+    <SettingsRow
+      title="Trefferquote"
+      hint="Wie oft die Suche die richtige Reservierung findet. Gezählt wird, was Personen im Ticket bestätigen oder als falsch markieren."
+    >
+      {qualityQuery.isError ? (
+        <p className="text-[#E08A8A]">{apiErrorText(qualityQuery.error, 'Laden fehlgeschlagen.')}</p>
+      ) : !q ? (
+        <p className="text-sidebar-muted">Lädt …</p>
+      ) : total === 0 ? (
+        <p className="text-sidebar-muted">In den letzten {q.days} Tagen wurde noch keine Reservierung bestätigt.</p>
+      ) : (
+        <>
+          <p className="mb-3 text-slate-200">
+            {total === 1 ? '1 Reservierung' : `${total} Reservierungen`} in den letzten {q.days} Tagen
+          </p>
+          <ul className="max-w-xl space-y-2.5">
+            {QUALITY.map(({ key, label, hint, color }) => {
+              const percent = Math.round((q[key] / total) * 100);
+              return (
+                <li key={key}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-slate-200">
+                      {label} <span className="text-xs text-sidebar-muted">{hint}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-slate-200">
+                      {q[key]} <span className="text-xs text-sidebar-muted">({percent} %)</span>
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className={clsx('h-full rounded-full', color)} style={{ width: `${percent}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </>
       )}
     </SettingsRow>

@@ -1,21 +1,32 @@
 'use client';
 
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { DECIDE_BTN, DECIDE_LINK } from '@/components/puzzle/ReservationDecision';
+import { ConfirmedStays, StayDoubt, StayLine } from '@/components/puzzle/ReservationStays';
 import {
   STATUS_DOT,
   apiErrorText,
+  extraTopics,
+  formatActivity,
   formatDateTimeCompact,
   parseLooseDate,
   relativeTime,
+  staysOf,
   type GuestRequest,
   type LookupKey,
   type PuzzelAnalysisDetails,
   type PuzzelDraft,
   type PuzzelTicketDetail,
+  type RelatedTicket,
+  type ReservationDecisionInfo,
+  type ReservationHit,
+  type ReservationSearchResult,
+  type SearchStepRun,
 } from '@/lib/puzzel';
 
 const ACTIVE = ['OPEN', 'PENDING', 'ON_HOLD'];
@@ -25,7 +36,7 @@ export function SideCard({ title, aside, children }: { title: string; aside?: Re
   return (
     <section className="rounded-lg border border-sidebar-border bg-[#1A2332]">
       <header className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{title}</h3>
+        <h3 className="text-[13px] font-medium text-slate-300">{title}</h3>
         {aside}
       </header>
       <div className="px-4 pb-4 pt-1">{children}</div>
@@ -65,12 +76,17 @@ export function TaskCard({
   const missing = a?.details?.missingInfo ?? [];
 
   return (
-    <SideCard title={t('detail.task')}>
+    <SideCard title={t('detail.aiAnalysis')}>
       {a ? (
         <>
           <p className="text-[15px] font-medium leading-snug text-slate-100">{a.details?.issueLabel || t(`category.${a.category}`)}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Chip>{t(`category.${a.category}`)}</Chip>
+            {extraTopics(a.category, a.details?.topics).map((topic) => (
+              <Chip key={topic} tone="topic">
+                {t(`topic.${topic}`)}
+              </Chip>
+            ))}
             {urgency && (
               <Chip tone={urgency === 'critical' ? 'danger' : urgency === 'high' ? 'warn' : urgency === 'low' ? 'muted' : 'neutral'}>
                 {t('detail.urgency')}: {t(`urgency.${urgency}`)}
@@ -150,46 +166,148 @@ export function lookupVerdict(r: GuestRequest, t: ReturnType<typeof useTranslati
   return { strength: best.strength, text: t(`lookup.${best.strength}`, { by: t(`lookup.kind.${best.kind}`) }) };
 }
 
-/** Everything the emails say that helps to find the reservation, per request. */
+const SEARCH_DOT: Record<ReservationSearchResult['status'], string> = {
+  found: 'bg-[#5DCAA5]',
+  choose: 'bg-[#F3D19B]',
+  not_found: 'bg-[#E08A8A]',
+  skipped: 'bg-white/20',
+};
+
+/** Guest, dates and room, or only the number when PrizeBern has no data for it. */
+const hitLabel = (hit: ReservationHit, confirmed: boolean, t: ReturnType<typeof useTranslations>) =>
+  confirmed && !hit.stay ? `${t('detail.reservation')} ${hit.reservationId}` : hit.label;
+
+/** Only reservations under a similar name ("Meyer", "MEIER") came up. */
+export const similarNameOnly = (r: ReservationSearchResult): boolean =>
+  r.status === 'choose' && r.steps.some((s) => s.match.similar && (s.outcome === 'found' || s.outcome === 'several'));
+
+/** What the search brought for one reservation, or what a person confirmed, in words. */
+export function searchVerdict(result: ReservationSearchResult, hidden: boolean, t: ReturnType<typeof useTranslations>): string {
+  if (result.status === 'found') {
+    if (!result.match) return result.confirmed ? t('decide.confirmed') : t('search.foundHidden');
+    const label = hitLabel(result.match, !!result.confirmed, t);
+    return result.confirmed ? `${t('decide.confirmed')}: ${label}` : t('lookup.found', { label });
+  }
+  if (result.status === 'choose') return hidden ? t('search.chooseHidden') : t('search.choose', { count: result.candidates.length });
+  if (result.status === 'not_found') return t('search.notFound');
+  return t('lookup.none');
+}
+
+/**
+ * The reservation of each request with its data, and everything the emails say
+ * that helps to find it. Only to read: which one it is, is decided on the
+ * check page (ReservationCheck).
+ */
 export function ReservationCard({
-  details,
+  ticket,
   found,
+  analyzing = false,
   loc,
 }: {
-  details: PuzzelAnalysisDetails | null;
+  ticket: PuzzelTicketDetail;
+  /** Reservations the invoice step of the prepared reply used. */
   found: PuzzelDraft['reservations'];
+  /** The ticket is being analysed: its search follows on the server. */
+  analyzing?: boolean;
   loc: string;
 }) {
   const t = useTranslations('puzzle');
-  if (!details) return null;
-  const requests = details.requests ?? [];
-  const other = details.otherDetails ?? [];
-  if (!requests.length && !other.length) return null;
+  const queryClient = useQueryClient();
+  const details: PuzzelAnalysisDetails | null = ticket.analysis?.details ?? null;
+  const requests = details?.requests ?? [];
+  const other = details?.otherDetails ?? [];
+  const search = details?.reservationSearch ?? null;
+  const available = ticket.reservationSearch?.available ?? false;
+  const hidden = ticket.reservationSearch?.detailsHidden ?? true;
+
+  const searchMut = useMutation({
+    // The check page waits for it (useAutoPrepare).
+    mutationKey: ['puzzle', 'search', ticket.id],
+    mutationFn: () => api<PuzzelTicketDetail>(`/puzzle/tickets/${encodeURIComponent(ticket.id)}/reservation-search`, { method: 'POST' }),
+    onSuccess: (next) => {
+      queryClient.setQueryData<PuzzelTicketDetail>(['puzzle', 'ticket', ticket.id], (prev) => (prev ? { ...prev, ...next } : next));
+    },
+  });
+  // Analyses from before the search have none yet: search once when the ticket is opened (reads only).
+  const searchedFor = useRef<string | null>(null);
+  const due = available && !!details && !search && requests.length > 0 && !analyzing && !ticket.analysisDue;
+  useEffect(() => {
+    const key = ticket.analysis?.updatedAt ?? '';
+    if (!due || searchMut.isPending || searchedFor.current === key) return;
+    searchedFor.current = key;
+    searchMut.mutate();
+  }, [due, ticket.analysis?.updatedAt, searchMut]);
+
+  if (!details || (!requests.length && !other.length)) return null;
+
+  const aside =
+    available && requests.length > 0 ? (
+      <button type="button" className="text-xs text-[#85B7EB] hover:underline disabled:opacity-50" disabled={searchMut.isPending || analyzing} onClick={() => searchMut.mutate()}>
+        {searchMut.isPending ? t('search.searching') : search ? t('search.again') : t('search.searchNow')}
+      </button>
+    ) : undefined;
 
   return (
-    <SideCard title={t('detail.sectionReservation')}>
+    <SideCard title={t('detail.reservation')} aside={aside}>
       <div className="space-y-4">
         {requests.map((r, i) => {
-          const v = lookupVerdict(r, t);
           const hit = found?.find((f) => f.requestIndex === i);
+          const result = search?.results.find((x) => x.requestIndex === i) ?? null;
+          const v = lookupVerdict(r, t);
+          const searched = result?.status === 'found' && result.sender?.fits === false ? 'choose' : result?.status;
+          const seen = !!result && result.status !== 'skipped';
+          const dot = hit && !seen ? SEARCH_DOT.found : searched && searched !== 'skipped' ? SEARCH_DOT[searched] : v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20';
           return (
             <div key={i} className={clsx(i > 0 && 'border-t border-sidebar-border pt-3')}>
-              {requests.length > 1 && <p className="mb-2 text-xs font-medium text-sidebar-muted">{t('detail.request', { n: i + 1 })}</p>}
-              <p className="mb-2.5 flex items-start gap-2 text-sm text-slate-100">
-                <span className={clsx('mt-1.5 h-2 w-2 shrink-0 rounded-full', v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20')} />
-                <span>
-                  {hit ? t('lookup.found', { label: hit.label }) : v.text}
-                  {hit?.note && <span className="block text-xs text-sidebar-muted">{hit.note}</span>}
-                  {!hit && r.lookup && !r.lookup.enough && r.lookup.keys.length > 0 && (
-                    <span className="block text-xs text-[#F3D19B]">{t('lookup.notEnough')}</span>
+              {requests.length > 1 && (
+                <p className="mb-2 text-xs font-medium text-sidebar-muted">
+                  {t('detail.request', { n: i + 1 })}
+                  {r.label && <span className="font-normal"> · {r.label}</span>}
+                </p>
+              )}
+              <div className="mb-3 flex items-start gap-2 text-sm text-slate-100">
+                <span className={clsx('mt-1.5 h-2 w-2 shrink-0 rounded-full', dot)} />
+                <div className="min-w-0 flex-1">
+                  {seen ? (
+                    <SearchResultView
+                      result={result}
+                      hidden={hidden}
+                      loc={loc}
+                      decision={ticket.reservationSearch?.confirmed?.find((c) => c.reservationId === result.match?.reservationId)}
+                    />
+                  ) : hit ? (
+                    <>
+                      {t('lookup.found', { label: hit.label })}
+                      {hit.note && <span className="block text-xs text-sidebar-muted">{hit.note}</span>}
+                    </>
+                  ) : (
+                    <>
+                      {v.text}
+                      {r.lookup && !r.lookup.enough && r.lookup.keys.length > 0 && (
+                        <span className="block text-xs text-[#F3D19B]">{t('lookup.notEnough')}</span>
+                      )}
+                    </>
                   )}
-                </span>
-              </p>
-              <Rows rows={reservationRows(r, t, loc)} />
+                </div>
+              </div>
+              <MailDetails rows={reservationRows(r, t, loc)} titled={seen && result.status !== 'not_found' && !hidden} />
+              {result && result.steps.length > 0 && <SearchSteps steps={result.steps} loc={loc} />}
             </div>
           );
         })}
       </div>
+      <LeftOutHint count={details.requestsLeftOut} />
+      {(search || searchMut.error != null || (requests.length > 0 && !available)) && (
+        <div className="mt-3 border-t border-sidebar-border pt-2 text-xs text-sidebar-muted">
+          {search && (
+            <p>
+              {t('search.searchedAt', { time: formatDateTimeCompact(search.searchedAt, loc) })} · {t(`search.source.${search.source === 'emma_stored' || search.source === 'emma_live' ? search.source : 'other'}`)}
+            </p>
+          )}
+          {requests.length > 0 && !available && <p>{t('search.unavailable')}</p>}
+          {searchMut.error != null && <p className="mt-1 text-[#E08A8A]">{apiErrorText(searchMut.error, t('actionFailed'))}</p>}
+        </div>
+      )}
       {other.length > 0 && (
         <div className={clsx(requests.length > 0 && 'mt-3 border-t border-sidebar-border pt-3')}>
           <p className="mb-1 text-xs text-sidebar-muted">{t('detail.otherDetails')}</p>
@@ -204,10 +322,206 @@ export function ReservationCard({
   );
 }
 
+/** The mail names more reservations than the system takes. */
+export function LeftOutHint({ count }: { count: number | undefined }) {
+  const t = useTranslations('puzzle');
+  return count ? <p className="mt-3 text-xs text-[#F3D19B]">{t('search.leftOut', { count })}</p> : null;
+}
+
+/** What the email says, under its own heading when the data of a reservation stands above it. */
+function MailDetails({ rows, titled }: { rows: { label: string; value: React.ReactNode }[]; titled: boolean }) {
+  const t = useTranslations('puzzle');
+  if (!rows.length) return null;
+  return (
+    <>
+      {titled && <p className="mb-1.5 text-xs text-sidebar-muted">{t('decide.fromMail')}</p>}
+      <Rows rows={rows} />
+    </>
+  );
+}
+
+/** One reservation from the hotel system with its data. */
+export function ReservationFacts({ hit, loc, children }: { hit: ReservationHit; loc: string; children?: React.ReactNode }) {
+  const t = useTranslations('puzzle');
+  const s = hit.stay;
+  const stay = s && stayText(s.arrivalDate, s.departureDate, loc);
+  const rows: { label: string; value: React.ReactNode }[] = [];
+  if (stay) {
+    rows.push({
+      label: t('detail.stay'),
+      value: (
+        <>
+          <span className="whitespace-nowrap">{stay.text}</span>{' '}
+          {stay.nights !== null && <span className="whitespace-nowrap text-sidebar-muted">· {t('detail.nights', { count: stay.nights })}</span>}
+        </>
+      ),
+    });
+  }
+  if (s?.roomNumber) rows.push({ label: t('detail.room'), value: s.roomNumber });
+  if (s?.companies.length) rows.push({ label: t('detail.company'), value: s.companies.join(', ') });
+  if (s?.references.length) rows.push({ label: t('detail.bookingReference'), value: s.references.map((r) => <CopyValue key={r} value={r} />) });
+  rows.push({ label: t('detail.reservation'), value: <CopyValue value={hit.reservationId} /> });
+  return (
+    <div className="mt-2 rounded-md border border-sidebar-border bg-[#141C28] px-3 py-2.5">
+      {/* Searches from before the data was kept only have the label. */}
+      {(s?.guestName || !s) && <p className="mb-1.5 text-[15px] font-medium leading-snug text-slate-100">{s?.guestName ?? hit.label}</p>}
+      <Rows rows={rows} tight />
+      {children}
+    </div>
+  );
+}
+
+/** What the search brought for one request: the reservation with its data, or those to choose from. */
+export function SearchResultView({
+  result,
+  hidden,
+  loc,
+  decision,
+  onChoose,
+  busy = false,
+}: {
+  result: ReservationSearchResult;
+  hidden: boolean;
+  loc: string;
+  /** Who confirmed the reservation. */
+  decision?: ReservationDecisionInfo;
+  /** Set for people who may decide which one it is. */
+  onChoose?: (reservationId: string) => void;
+  busy?: boolean;
+}) {
+  const t = useTranslations('puzzle');
+  const { match } = result;
+  const stays = result.status === 'found' ? staysOf(result) : [];
+  // Many full cards one below the other are hard to compare.
+  const short = result.candidates.length > 3;
+  return (
+    <>
+      <span className="block">
+        {result.confirmed && decision?.byName
+          ? t('decide.confirmedBy', { name: decision.byName, time: formatDateTimeCompact(decision.at, loc) })
+          : result.confirmed
+            ? t('decide.confirmed')
+            : match
+              ? t('filter.reservationLong.found')
+              : searchVerdict(result, hidden, t)}
+      </span>
+      {similarNameOnly(result) && <span className="block text-xs text-[#F3D19B]">{t('search.similarName')}</span>}
+      {result.status === 'found' && result.via && <span className="block text-xs text-sidebar-muted">{t('search.via', { via: t(`search.kind.${result.via}`) })}</span>}
+      {stays.length > 1 && (
+        <div className="mt-2">
+          <ConfirmedStays stays={stays} busy={busy} loc={loc} />
+        </div>
+      )}
+      {match && stays.length === 1 && <ReservationFacts hit={{ ...match, label: hitLabel(match, !!result.confirmed, t) }} loc={loc} />}
+      {match && stays.length === 1 && result.confirmed && !match.stay && <span className="mt-1.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
+      {result.status === 'found' && stays.length < 2 && result.sender && (result.sender.reason || !result.sender.fits) && (
+        <span className={clsx('mt-1.5 block text-xs', result.sender.fits ? 'text-sidebar-muted' : 'text-[#F3D19B]')}>
+          {t(`search.sender.${result.sender.reason ?? 'hidden'}`)}
+        </span>
+      )}
+      {result.status === 'choose' && short && (
+        <ul className="mt-2 divide-y divide-sidebar-border/60 rounded-md border border-sidebar-border bg-[#141C28]">
+          {result.candidates.map((c) => (
+            <li key={c.reservationId} className="flex items-baseline justify-between gap-4 px-3 py-2">
+              <span className="min-w-0">
+                <StayLine hit={c} loc={loc} />
+                <StayDoubt hit={c} />
+              </span>
+              {onChoose && (
+                <button type="button" className={clsx(DECIDE_LINK, 'shrink-0')} disabled={busy} onClick={() => onChoose(c.reservationId)}>
+                  {t('decide.choose')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result.status === 'choose' && !short && result.candidates.length > 0 && (
+        <ul>
+          {result.candidates.map((c) => (
+            <li key={c.reservationId}>
+              <ReservationFacts hit={c} loc={loc}>
+                {onChoose && (
+                  <button type="button" className={clsx(DECIDE_BTN, 'mt-2.5')} disabled={busy} onClick={() => onChoose(c.reservationId)}>
+                    {t('decide.choose')}
+                  </button>
+                )}
+              </ReservationFacts>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+const OUTCOME_TONE: Record<SearchStepRun['outcome'], string> = {
+  found: 'text-[#5DCAA5]',
+  several: 'text-[#F3D19B]',
+  conflict: 'text-[#F3D19B]',
+  none: 'text-sidebar-muted',
+  unsupported: 'text-sidebar-muted',
+  error: 'text-[#E08A8A]',
+  skipped: 'text-sidebar-muted/70',
+};
+
+/** The search plan of one reservation and what each step brought; folded by default. */
+function SearchSteps({ steps, loc }: { steps: SearchStepRun[]; loc: string }) {
+  const t = useTranslations('puzzle');
+  return (
+    <details className="group mt-2.5">
+      <summary className="cursor-pointer select-none text-xs text-[#85B7EB] hover:underline">{t('search.steps', { count: steps.length })}</summary>
+      <ol className="mt-2 space-y-1.5">
+        {steps.map((st, i) => (
+          <li key={i} className={clsx('flex gap-2 text-xs leading-snug', st.outcome === 'skipped' ? 'text-sidebar-muted/80' : 'text-slate-300')}>
+            <span className="w-4 shrink-0 text-right tabular-nums text-sidebar-muted">{i + 1}.</span>
+            <span className="min-w-0 flex-1">
+              {stepText(st, t, loc)}
+              {st.strength === 'weak' && <span className="text-sidebar-muted"> · {t('search.onlySuggestion')}</span>}
+            </span>
+            <span className={clsx('shrink-0', OUTCOME_TONE[st.outcome])}>{t(`search.outcome.${st.outcome}`, { count: st.hits })}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function day(iso: string | null | undefined, loc: string): string {
+  const d = parseLooseDate(iso);
+  return d ? d.toLocaleDateString(loc, { day: '2-digit', month: '2-digit', year: 'numeric' }) : (iso ?? '');
+}
+
+/** One step of the search plan in the page's language. */
+export function stepText(st: SearchStepRun, t: ReturnType<typeof useTranslations>, loc: string): string {
+  const m = st.match;
+  const q = st.query;
+  const dates =
+    m.arrivalDate && m.departureDate
+      ? `${day(m.arrivalDate, loc)} – ${day(m.departureDate, loc)}`
+      : m.arrivalDate
+        ? t('search.arrivalOn', { date: day(m.arrivalDate, loc) })
+        : m.departureDate
+          ? t('search.departureOn', { date: day(m.departureDate, loc) })
+          : '';
+  return t(`search.step.${st.kind}`, {
+    value: q.by === 'number' ? q.value : (m.reference ?? ''),
+    name: m.names[0] ?? '',
+    company: m.companyName ?? '',
+    room: m.roomNumber ?? '',
+    address: q.by === 'address' ? q.address : '',
+    from: q.by === 'number' ? '' : day(q.from, loc),
+    to: q.by === 'number' ? '' : day(q.to, loc),
+    dates,
+  });
+}
+
 function reservationRows(r: GuestRequest, t: ReturnType<typeof useTranslations>, loc: string) {
   const b = r.reservation;
   const rows: { label: string; value: React.ReactNode }[] = [];
   if (b.guestName) rows.push({ label: t('detail.guestName'), value: <span className="font-medium text-slate-100">{b.guestName}</span> });
+  if (b.otherGuestNames) rows.push({ label: t('detail.otherGuests'), value: b.otherGuestNames });
+  if (b.guestEmail) rows.push({ label: t('detail.guestEmail'), value: <span className="break-all">{b.guestEmail}</span> });
   if (b.reservationNumber) rows.push({ label: t('detail.reservation'), value: <CopyValue value={b.reservationNumber} /> });
   if (b.bookingReference) {
     rows.push({
@@ -229,18 +543,77 @@ function reservationRows(r: GuestRequest, t: ReturnType<typeof useTranslations>,
       value: (
         <>
           {stay.text}
-          {stay.nights !== null && <span className="text-sidebar-muted"> · {t('detail.nights', { count: stay.nights })}</span>}
+          {stay.nights !== null ? (
+            <span className="text-sidebar-muted"> · {t('detail.nights', { count: stay.nights })}</span>
+          ) : (
+            b.nights && <span className="text-sidebar-muted"> · {t('detail.nights', { count: Number(b.nights) })}</span>
+          )}
           {b.datesText && (!b.arrivalDate || !b.departureDate) && <span className="block text-xs text-sidebar-muted">„{b.datesText}“</span>}
         </>
       ),
     });
   } else if (b.datesText) {
-    rows.push({ label: t('detail.stay'), value: <span>„{b.datesText}“</span> });
+    rows.push({
+      label: t('detail.stay'),
+      value: (
+        <>
+          „{b.datesText}“
+          {b.nights && <span className="text-sidebar-muted"> · {t('detail.nights', { count: Number(b.nights) })}</span>}
+        </>
+      ),
+    });
+  } else if (b.nights) {
+    rows.push({ label: t('detail.stay'), value: t('detail.nights', { count: Number(b.nights) }) });
   }
+  const period = stayText(b.periodFrom, b.periodTo, loc);
+  if (period && !stay) rows.push({ label: t('detail.period'), value: <span>{t('detail.periodAbout', { period: period.text })}</span> });
   if (b.roomNumber) rows.push({ label: t('detail.room'), value: b.roomNumber });
   if (b.invoiceNumber) rows.push({ label: t('detail.invoiceNumber'), value: <CopyValue value={b.invoiceNumber} /> });
+  if (b.amount) rows.push({ label: t('detail.amount'), value: b.amount });
   if (b.companyName) rows.push({ label: t('detail.company'), value: b.companyName });
   return rows;
+}
+
+const RELATED_SHORT = 4;
+
+/** Other tickets of the same guest, sender or reservation; nothing when there are none. */
+export function RelatedCard({ ticket, loc }: { ticket: PuzzelTicketDetail; loc: string }) {
+  const t = useTranslations('puzzle');
+  const [all, setAll] = useState(false);
+  const relatedQuery = useQuery({
+    // A new analysis or new emails may point to other tickets.
+    queryKey: ['puzzle', 'related', ticket.id, ticket.messagesLoadedAt, ticket.analysis?.updatedAt, ticket.analysis?.details?.reservationSearch?.searchedAt],
+    queryFn: () => api<RelatedTicket[]>(`/puzzle/tickets/${encodeURIComponent(ticket.id)}/related`),
+    staleTime: 60_000,
+  });
+  const tickets = relatedQuery.data ?? [];
+  if (!tickets.length) return null;
+  const shown = all ? tickets : tickets.slice(0, RELATED_SHORT);
+  return (
+    <SideCard title={t('related.title')} aside={<span className="text-xs tabular-nums text-sidebar-muted">{tickets.length}</span>}>
+      <ul className="space-y-1">
+        {shown.map((r) => (
+          <li key={r.id}>
+            <Link href={`/r/puzzle/${r.id}`} className="-mx-2 block rounded-md px-2 py-1.5 hover:bg-white/5">
+              <span className="line-clamp-2 leading-snug text-slate-100">{r.subject}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 text-xs text-sidebar-muted">
+                <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT[r.status])} />
+                <span className="truncate">
+                  {[t(`status.${r.status}`), formatActivity(r.lastActivityAt, loc), `#${r.reference}`, r.hotel].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              <span className="mt-0.5 block text-xs text-slate-300">{r.reasons.map((reason) => t(`related.reason.${reason}`)).join(' · ')}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {tickets.length > RELATED_SHORT && (
+        <button type="button" className="mt-2 text-xs text-[#85B7EB] hover:underline" onClick={() => setAll((v) => !v)}>
+          {all ? t('detail.showLess') : t('related.showAll', { count: tickets.length })}
+        </button>
+      )}
+    </SideCard>
+  );
 }
 
 /** Status, deadlines and where the ticket sits in Puzzel. */
@@ -287,9 +660,9 @@ export function TicketInfoCard({ ticket, takenOverBy, loc }: { ticket: PuzzelTic
   );
 }
 
-function Rows({ rows }: { rows: { label: string; value: React.ReactNode }[] }) {
+function Rows({ rows, tight }: { rows: { label: string; value: React.ReactNode }[]; tight?: boolean }) {
   return (
-    <dl className="grid grid-cols-[6.75rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+    <dl className={clsx('grid text-sm', tight ? 'grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5' : 'grid-cols-[6.75rem_minmax(0,1fr)] gap-x-3 gap-y-2')}>
       {rows.map((r) => (
         <div key={r.label} className="contents">
           <dt className="text-sidebar-muted">{r.label}</dt>
@@ -352,7 +725,7 @@ function CopyValue({ value }: { value: string }) {
   );
 }
 
-function Chip({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'danger' | 'muted'; children: React.ReactNode }) {
+function Chip({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'danger' | 'muted' | 'topic'; children: React.ReactNode }) {
   return (
     <span
       className={clsx(
@@ -361,6 +734,7 @@ function Chip({ tone = 'neutral', children }: { tone?: 'neutral' | 'warn' | 'dan
         tone === 'warn' && 'bg-warning/15 text-[#F3D19B]',
         tone === 'muted' && 'bg-white/[0.05] text-sidebar-muted',
         tone === 'neutral' && 'bg-white/[0.08] text-slate-200',
+        tone === 'topic' && 'bg-[#85B7EB]/15 text-[#B9D5F3]',
       )}
     >
       {children}

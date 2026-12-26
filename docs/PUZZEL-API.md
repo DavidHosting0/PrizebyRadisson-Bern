@@ -230,7 +230,11 @@ AI reply drafts end with a greeting but no name or signature. Exactly where the 
 | `puzzel-session.service.ts` | stored session, re-login, login pause, one Puzzel call chain at a time |
 | `puzzel-http-client.ts`, `puzzel-http-parse.ts`, `puzzel-html.ts` | reads (list, timeline, email text) and their parsing |
 | `puzzel-sync.service.ts`, `puzzel-sync-logic.ts`, `puzzle.scheduler.ts` | sync every 15 minutes |
-| `puzzel-ai.service.ts` | AI analysis and reply draft |
+| `puzzel-ai.service.ts` | the two AI calls: analysis, and the reply after the reservation search |
+| `puzzel-reply.service.ts`, `puzzel-reply.ts` | when a reply is written and what it may say ([PUZZEL-RESERVATION-SEARCH.md](PUZZEL-RESERVATION-SEARCH.md), section 8) |
+| `puzzel-reservation-decision.service.ts`, `puzzel-reservation-decision.ts` | which reservation a person confirmed or turned down, and the hit rate of the search (same document, section 11) |
+| `puzzel-draft.service.ts`, `puzzel-draft-logic.ts`, `puzzel-invoice-bridge.ts` | the prepared reply; fetching the invoices after the confirmation (same document, section 11) |
+| `puzzel-ticket-finder.service.ts`, `puzzel-ticket-search.ts` | search in the stored tickets, list filters, related tickets (same document, section 10); reads nothing from Puzzel |
 | `puzzel-http-writer.ts`, `puzzel-write-parse.ts` | writes and their forms, including the signature |
 | `puzzel-actions.service.ts`, `puzzel-actions-logic.ts` | action queue, permissions, checks |
 | `puzzel-attachments.ts` | file checks for reply attachments |

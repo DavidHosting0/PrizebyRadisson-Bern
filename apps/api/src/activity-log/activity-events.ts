@@ -724,12 +724,61 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat die Rechnungsangaben im Entwurf für {ticket} neu geladen',
     { targets: { ticket } },
   ),
+  'GET /puzzle/tickets/:id/invoices/:reservationId/:invoiceNumber/file': view('puzzle.invoice.view', INTEGRATIONS, NORMAL, 'hat eine Rechnung zu {ticket} aus EMMA geöffnet', {
+    targets: { ticket },
+  }),
+  'GET /puzzle/attachments/:id/file': view('puzzle.attachment.view', INTEGRATIONS, NORMAL, 'hat {file} geöffnet', {
+    targets: { file: param('puzzleAttachment') },
+  }),
+  'POST /puzzle/tickets/:id/invoice-editor/read': skip('puzzle.invoice.read', INTEGRATIONS),
+  'POST /puzzle/tickets/:id/invoice-editor/change': ev(
+    'puzzle.invoice.change',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat den Empfänger auf einer Rechnung zu {ticket} geändert (Vorschau)',
+    { targets: { ticket }, keep: ['lines'] },
+  ),
+  'POST /puzzle/tickets/:id/invoice-editor/attach': ev(
+    'puzzle.invoice.attach',
+    INTEGRATIONS,
+    NORMAL,
+    'hat eine Rechnung an die Antwort zu {ticket} gehängt',
+    { targets: { ticket } },
+  ),
   'POST /puzzle/tickets/:id/refresh': ev('puzzle.ticket.messages.refresh', INTEGRATIONS, TECHNICAL, 'hat {ticket} neu geladen', {
     targets: { ticket },
   }),
   'POST /puzzle/tickets/:id/analysis': ev('puzzle.ticket.analysis', INTEGRATIONS, TECHNICAL, 'hat die KI-Analyse für {ticket} neu erstellt', {
     targets: { ticket },
   }),
+  'POST /puzzle/tickets/:id/reservation-search': ev(
+    'puzzle.ticket.reservation_search',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat die Reservierungen zu {ticket} neu gesucht',
+    { targets: { ticket } },
+  ),
+  'POST /puzzle/tickets/:id/reservation/confirm': ev(
+    'puzzle.ticket.reservation.confirm',
+    INTEGRATIONS,
+    NORMAL,
+    'hat die Reservierung zu {ticket} bestätigt',
+    { targets: { ticket }, keep: 'all' },
+  ),
+  'POST /puzzle/tickets/:id/reservation/reject': ev(
+    'puzzle.ticket.reservation.reject',
+    INTEGRATIONS,
+    NORMAL,
+    'hat eine Reservierung zu {ticket} als falsch markiert',
+    { targets: { ticket }, keep: 'all' },
+  ),
+  'DELETE /puzzle/tickets/:id/reservation/:reservationId': ev(
+    'puzzle.ticket.reservation.undo',
+    INTEGRATIONS,
+    NORMAL,
+    'hat die Angabe zur Reservierung von {ticket} zurückgenommen',
+    { targets: { ticket } },
+  ),
   'POST /puzzle/sync': ev('puzzle.sync', INTEGRATIONS, NORMAL, 'hat den Puzzel-Abgleich gestartet'),
   'POST /puzzle/connection/test': ev('puzzle.connection.test', INTEGRATIONS, TECHNICAL, 'hat die Puzzel-Verbindung getestet'),
 

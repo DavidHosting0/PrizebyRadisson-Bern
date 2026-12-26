@@ -30,11 +30,19 @@ import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
-import { PuzzleService, type PuzzelTicketBucket } from './puzzle.service';
+import { PuzzleService, type PuzzelTicketBucket, type ReservationChange, type TicketViewOptions } from './puzzle.service';
 
 const BUCKETS: PuzzelTicketBucket[] = ['active', 'closed', 'other', 'all'];
 
 type ActionBody = Record<string, unknown> | undefined;
+
+/** Deciding about a reservation: handle tickets, and see reservations. */
+const DECIDE_RESERVATION = [PermissionCode.PUZZEL_TICKETS_READ, PermissionCode.PUZZEL_TICKETS_WRITE, PermissionCode.RESERVATIONS_READ];
+
+const viewFor = (user: AuthenticatedUser): TicketViewOptions => ({
+  reservationDetails: user.effectivePermissions.includes(PermissionCode.RESERVATIONS_READ),
+  decideReservations: DECIDE_RESERVATION.every((p) => user.effectivePermissions.includes(p)),
+});
 
 /** Turn an invalid action request into a 400 with its German message. */
 function checked<T>(fn: () => T): T {
@@ -79,8 +87,16 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
   async ticket(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id), this.actions.permissionsFor(user)]);
+    const [ticket, permissions] = await Promise.all([this.puzzle.getTicket(id, viewFor(user)), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
+  }
+
+  /** Other tickets of the same guest, sender or reservation (stored tickets only, nothing is read from Puzzel). */
+  @Get('tickets/:id/related')
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
+  async relatedTickets(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
+    return this.puzzle.relatedTickets(id, user, viewFor(user));
   }
 
   // --- Actions in Puzzel (queued; the result shows in the ticket's action list) ---
@@ -164,7 +180,7 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   async retryDraftInvoice(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    return this.drafts.retryInvoice(id);
+    return this.puzzle.retryInvoice(id);
   }
 
   @Delete('attachments/:id')
@@ -203,7 +219,48 @@ export class PuzzleController {
   async refresh(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
     // Same shape as GET tickets/:id: the page replaces its ticket with this answer.
-    const [ticket, permissions] = await Promise.all([this.puzzle.refreshTicket(id), this.actions.permissionsFor(user)]);
+    const [ticket, permissions] = await Promise.all([this.puzzle.refreshTicket(id, viewFor(user)), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
+  }
+
+  /** Look for the ticket's reservations again in the stored EMMA reservations (read-only). Same answer as GET tickets/:id. */
+  @Post('tickets/:id/reservation-search')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
+  async searchReservations(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+    await this.puzzle.assertTicketAccess(id, user);
+    const [ticket, permissions] = await Promise.all([this.puzzle.searchReservations(id, viewFor(user)), this.actions.permissionsFor(user)]);
+    return { ...ticket, permissions };
+  }
+
+  // --- Which reservation it is, said by a person (stays in PrizeBern). Same answer as GET tickets/:id. ---
+
+  /** "This is the right one", for one or more requests of the mail: { reservations: [{ requestIndex, reservationId }] }. Prepares the reply and its invoices. */
+  @Post('tickets/:id/reservation/confirm')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(...DECIDE_RESERVATION)
+  confirmReservation(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    return this.decideReservation(id, user, { confirm: body?.reservations });
+  }
+
+  /** "Not this one": { requestIndex, reservationId }. The search looks for another one. */
+  @Post('tickets/:id/reservation/reject')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(...DECIDE_RESERVATION)
+  rejectReservation(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    return this.decideReservation(id, user, { reject: body });
+  }
+
+  /** Take back what was said about a reservation. */
+  @Delete('tickets/:id/reservation/:reservationId')
+  @RequirePermissions(...DECIDE_RESERVATION)
+  undoReservation(@Param('id') id: string, @Param('reservationId') reservationId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.decideReservation(id, user, { undo: reservationId });
+  }
+
+  private async decideReservation(id: string, user: AuthenticatedUser, change: ReservationChange) {
+    await this.puzzle.assertTicketAccess(id, user);
+    const [ticket, permissions] = await Promise.all([this.puzzle.decideReservation(id, user.id, change, viewFor(user)), this.actions.permissionsFor(user)]);
     return { ...ticket, permissions };
   }
 
@@ -237,6 +294,13 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.SETTINGS_READ)
   syncRuns() {
     return this.puzzle.listRuns();
+  }
+
+  /** How often the reservation search was right, judged by what people confirmed. Numbers only. */
+  @Get('search-quality')
+  @RequirePermissions(PermissionCode.SETTINGS_READ)
+  searchQuality() {
+    return this.puzzle.searchQuality();
   }
 
   @Patch('teams/:id')

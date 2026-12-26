@@ -12,31 +12,33 @@ import { usePermission } from '@/lib/auth-context';
 import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
-import { DraftStateChip } from '@/components/puzzle/PreparedReply';
+import { FilterMenu } from '@/components/puzzle/FilterMenu';
+import { CHROME_BTN, WorkChip } from '@/components/puzzle/ui';
 import {
-  PUZZEL_CATEGORIES,
   PUZZEL_HOTEL_KEY,
   PUZZEL_LIST_URL_KEY,
   STATUS_DOT,
   apiErrorText,
+  bucketOf,
   formatActivity,
-  type DraftState,
   type PuzzelBucket,
-  type PuzzelCategory,
   type PuzzelHotel,
   type PuzzelOverview,
   type PuzzelTicketRow,
+  extraTopics,
 } from '@/lib/puzzel';
-
-/** Prepared-reply states worth a chip in the list (what someone has to do). */
-const LIST_DRAFT_STATES: DraftState[] = ['ready', 'needs_invoice', 'invoice_failed', 'outdated', 'sending', 'send_failed', 'send_unclear'];
+import { FILTER_KEYS, SORTS, filterOptions, filterRows, filterTotal, filtersFrom, sortFrom, sortRows, type FilterKey } from '@/lib/puzzel-filters';
+import { ACTIVE_STATUSES, PUZZEL_LIST_IDS_KEY } from '@/lib/puzzel-review';
 
 const BUCKETS: PuzzelBucket[] = ['active', 'closed', 'other'];
 const LIST_LIMIT = 500;
-type CategoryFilter = 'all' | 'none' | PuzzelCategory;
+const NO_FILTERS: Record<string, null> = Object.fromEntries(FILTER_KEYS.map((key) => [key, null]));
+/** "work" has its own buttons; these are menus. */
+const MENU_KEYS = FILTER_KEYS.filter((key) => key !== 'work');
 
-const CHROME_BTN =
-  'inline-flex items-center gap-1.5 rounded-btn border border-sidebar-border bg-transparent px-3 py-1.5 text-sm text-white hover:bg-white/10 disabled:opacity-50';
+/** One grid for the head and every row, so the columns line up. */
+const ROW_GRID =
+  'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-4 md:grid-cols-[10rem_minmax(0,1fr)_11.5rem_6rem] md:px-5 xl:grid-cols-[10.5rem_minmax(0,1fr)_10rem_11.5rem_6rem] 2xl:grid-cols-[13rem_minmax(0,1fr)_13rem_13rem_7rem] 2xl:gap-x-6';
 
 export default function PuzzelTicketsPage() {
   return (
@@ -61,13 +63,14 @@ function PuzzelTicketsView() {
 
   const view = params.get('view');
   const bucket: PuzzelBucket = BUCKETS.includes(view as PuzzelBucket) ? (view as PuzzelBucket) : 'active';
-  const categoryParam = params.get('category') ?? 'all';
-  const category: CategoryFilter =
-    categoryParam === 'none' || PUZZEL_CATEGORIES.includes(categoryParam as PuzzelCategory)
-      ? (categoryParam as CategoryFilter)
-      : 'all';
+  const filters = useMemo(() => filtersFrom(params), [params]);
+  const filterCount = Object.keys(filters).length;
+  const sort = sortFrom(params.get('sort'));
   const teamParam = params.get('team') ?? '';
   const q = params.get('q') ?? '';
+  // A search looks at all tickets, whatever view was open; "in" narrows its hits down to one view.
+  const searching = q !== '';
+  const hitsIn = BUCKETS.find((b) => b === params.get('in')) ?? 'all';
   // The hotel chosen last time; this view renders only in the browser (useSearchParams).
   const [storedTeam, setStoredTeam] = useState(() => {
     try {
@@ -98,7 +101,7 @@ function PuzzelTicketsView() {
   useEffect(() => {
     const value = search.trim();
     if (value === q) return;
-    const id = setTimeout(() => paramsRef.current({ q: value || null }), 300);
+    const id = setTimeout(() => paramsRef.current(value ? { q: value } : { q: null, in: null }), 300);
     return () => clearTimeout(id);
   }, [search, q]);
 
@@ -119,9 +122,9 @@ function PuzzelTicketsView() {
   const listTeam = hotel?.home ? '' : teamId;
 
   const ticketsQuery = useQuery({
-    queryKey: ['puzzle', 'tickets', bucket, listTeam, q],
+    queryKey: ['puzzle', 'tickets', searching ? 'all' : bucket, listTeam, q],
     queryFn: () => {
-      const qs = new URLSearchParams({ bucket });
+      const qs = new URLSearchParams({ bucket: searching ? 'all' : bucket });
       if (listTeam) qs.set('teamId', listTeam);
       if (q) qs.set('q', q);
       return api<PuzzelTicketRow[]>(`/puzzle/tickets?${qs.toString()}`);
@@ -142,18 +145,22 @@ function PuzzelTicketsView() {
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['puzzle', 'overview'] }),
   });
 
-  const rows = useMemo(() => ticketsQuery.data ?? [], [ticketsQuery.data]);
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: rows.length, none: 0 };
-    for (const c of PUZZEL_CATEGORIES) counts[c] = 0;
-    for (const r of rows) counts[r.analysis?.category ?? 'none'] += 1;
-    return counts;
-  }, [rows]);
-  const visible = category === 'all' ? rows : rows.filter((r) => (r.analysis?.category ?? 'none') === category);
+  const loaded = useMemo(() => ticketsQuery.data ?? [], [ticketsQuery.data]);
+  const rows = useMemo(
+    () => (searching && hitsIn !== 'all' ? loaded.filter((r) => bucketOf(r.status) === hitsIn) : loaded),
+    [loaded, searching, hitsIn],
+  );
+  const visible = useMemo(() => sortRows(filterRows(rows, filters), sort), [rows, filters, sort]);
+
+  // "Next ticket" after sending goes down this list. Not while it loads: that would empty it.
+  const listLoaded = ticketsQuery.isSuccess && !ticketsQuery.isPlaceholderData;
+  useEffect(() => {
+    if (listLoaded) sessionStorage.setItem(PUZZEL_LIST_IDS_KEY, JSON.stringify(visible.map((r) => r.id)));
+  }, [visible, listLoaded]);
 
   const enabledTeams = overview?.teams.filter((tm) => tm.syncEnabled) ?? [];
   const teamLabel = hotel?.label ?? (teamId ? (overview?.teams.find((tm) => tm.id === teamId)?.name ?? '') : '');
-  // Rail and tab counts are the chosen hotel's.
+  // The counts on the tabs are the chosen hotel's.
   const bucketCounts = hotel?.counts ?? overview?.counts;
   const notConnected = Boolean(overview && (!overview.login.email || !overview.login.hasPassword));
   const noTeam = Boolean(overview && !notConnected && (hotels ? hotels.length === 0 : enabledTeams.length === 0));
@@ -168,21 +175,43 @@ function PuzzelTicketsView() {
       /* private mode: the link still carries it */
     }
     setStoredTeam(remembered);
-    setParams({ team: remembered || null, category: null });
+    setParams({ team: remembered || null, ...NO_FILTERS });
   };
   const lastRun = overview?.lastRun;
   const syncing = Boolean(overview?.syncRunning) || syncMut.isPending;
   const stand = overview?.lastSuccessAt ? t('updatedAt', { time: formatActivity(overview.lastSuccessAt, loc) }) : null;
 
-  const categoryOptions: CategoryFilter[] = [
-    'all',
-    ...PUZZEL_CATEGORIES,
-    ...(categoryCounts.none ? (['none'] as const) : []),
-  ];
-  const categoryLabel = (c: CategoryFilter) =>
-    c === 'all' ? t('categoryAll') : c === 'none' ? t('categoryNone') : t(`category.${c}`);
-  const bucketLabel = (b: PuzzelBucket) => t(`view.${b}`);
-  const selectBucket = (b: PuzzelBucket) => setParams({ view: b === 'active' ? null : b, category: null });
+  const filterTitle: Record<FilterKey, string> = {
+    work: t('work.title'),
+    category: t('categoryTitle'),
+    urgency: t('detail.urgency'),
+    reservation: t('detail.reservation'),
+    topic: t('filter.topic'),
+  };
+  const filterLabel = (key: FilterKey, value: string) =>
+    key === 'category' && value === 'none' ? t('categoryNone') : t(key === 'reservation' ? `filter.reservation.${value}` : `${key}.${value}`);
+  const menus = MENU_KEYS.map((key) => ({ key, options: filterOptions(rows, filters, key), total: filterTotal(rows, filters, key) })).filter((f) => f.options.length > 0);
+  // Whose turn it is says nothing about tickets that are done.
+  const workOptions = bucket === 'active' || searching ? filterOptions(rows, filters, 'work') : [];
+
+  // The views, or during a search where its hits are.
+  const views = (searching ? (['all', ...BUCKETS] as const) : BUCKETS)
+    .map((value) => ({
+      value,
+      label: value === 'all' ? t('categoryAll') : t(`view.${value}`),
+      hint: value === 'closed' && !searching && overview ? t('closedHint', { days: overview.settings.closedDays }) : undefined,
+      count: !searching ? bucketCounts?.[value as PuzzelBucket] : value === 'all' ? loaded.length : loaded.filter((r) => bucketOf(r.status) === value).length,
+      active: value === (searching ? hitsIn : bucket),
+      select: () => setParams(searching ? { in: value === 'all' ? null : value } : { view: value === 'active' ? null : value, ...NO_FILTERS }),
+    }))
+    // "Unclear" is an exception; it takes no room while there is none.
+    .filter((v) => v.value !== 'other' || v.active || !!v.count);
+
+  const resetFilters = (
+    <button type="button" className="px-1 text-[13px] text-[#85B7EB] hover:underline" onClick={() => setParams(NO_FILTERS)}>
+      {t('filter.reset')}
+    </button>
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -193,19 +222,8 @@ function PuzzelTicketsView() {
           <>
             {canSync && (
               <button type="button" className={CHROME_BTN} disabled={syncing} onClick={() => syncMut.mutate()}>
-                <svg
-                  viewBox="0 0 24 24"
-                  className={clsx('h-4 w-4', syncing && 'animate-spin')}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  aria-hidden
-                >
-                  <path
-                    d="M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
+                <svg viewBox="0 0 24 24" className={clsx('h-4 w-4', syncing && 'animate-spin')} fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path d="M20 11a8.1 8.1 0 0 0-15.5-2M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2M20 19v-4h-4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 <span className="hidden sm:inline">{t('syncNow')}</span>
               </button>
@@ -215,170 +233,199 @@ function PuzzelTicketsView() {
         }
       />
       <AppPageBody>
-        <div className="flex min-h-full flex-col lg:flex-row">
-          <aside className="hidden w-52 shrink-0 border-r border-sidebar-border bg-[#161f2c] px-3 py-4 text-sm lg:block">
-            <RailTitle>{t('viewsTitle')}</RailTitle>
-            {BUCKETS.map((b) => (
-              <RailItem
-                key={b}
-                active={bucket === b}
-                label={bucketLabel(b)}
-                hint={b === 'closed' && overview ? t('closedHint', { days: overview.settings.closedDays }) : undefined}
-                count={bucketCounts?.[b]}
-                onClick={() => selectBucket(b)}
-              />
-            ))}
-            <RailTitle className="mt-5">{t('categoryTitle')}</RailTitle>
-            {categoryOptions.map((c) => (
-              <RailItem
-                key={c}
-                active={category === c}
-                label={categoryLabel(c)}
-                count={categoryCounts[c]}
-                onClick={() => setParams({ category: c === 'all' ? null : c })}
-              />
-            ))}
-          </aside>
-
-          <section className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 border-b border-sidebar-border px-4 py-3">
-              {hotels && hotels.length > 1 && (
-                <HotelSwitch hotels={hotels} selected={teamId} label={t('hotelTitle')} onSelect={selectHotel} />
-              )}
-              <div className="flex overflow-hidden rounded-btn border border-sidebar-border text-sm lg:hidden">
-                {BUCKETS.map((b) => (
-                  <button
-                    key={b}
-                    type="button"
-                    onClick={() => selectBucket(b)}
-                    className={clsx('px-3 py-1.5', bucket === b ? 'bg-sidebar-hover text-white' : 'text-sidebar-muted')}
-                  >
-                    {bucketLabel(b)}
-                    {bucketCounts ? ` ${bucketCounts[b]}` : ''}
-                  </button>
-                ))}
+        {/* Stays in sight while the list scrolls. */}
+        <div className="z-20 border-b border-sidebar-border bg-[#161f2c] md:sticky md:top-0">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-3 md:px-5">
+            <div role="group" aria-label={searching ? t('hitsTitle') : t('viewsTitle')} className="flex items-center gap-5 self-stretch">
+              {views.map((v) => (
+                <button
+                  key={v.value}
+                  type="button"
+                  aria-pressed={v.active}
+                  title={v.hint}
+                  onClick={v.select}
+                  className={clsx(
+                    '-mb-px inline-flex items-baseline gap-1.5 border-b-2 pb-2.5 pt-1.5 text-sm transition-colors',
+                    v.active ? 'border-[#85B7EB] font-medium text-white' : 'border-transparent text-sidebar-muted hover:text-slate-200',
+                  )}
+                >
+                  {v.label}
+                  {v.count !== undefined && <span className="text-xs font-normal tabular-nums text-sidebar-muted">{v.count}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="mb-3 flex min-w-0 flex-1 basis-72 items-center justify-end gap-3">
+              {hotels && hotels.length > 1 && <HotelSwitch hotels={hotels} selected={teamId} label={t('hotelTitle')} onSelect={selectHotel} />}
+              <div className="relative min-w-0 flex-1 lg:max-w-md">
+                <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sidebar-muted" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="M16 16l4.5 4.5" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={t('searchPlaceholder')}
+                  aria-label={t('searchPlaceholder')}
+                  className={clsx(APP_DARK_INPUT, 'w-full py-2 pl-9')}
+                />
               </div>
-              <select
-                value={category}
-                onChange={(e) => setParams({ category: e.target.value === 'all' ? null : e.target.value })}
-                className={clsx(APP_DARK_INPUT, 'py-1.5 lg:hidden')}
-                aria-label={t('categoryTitle')}
-              >
-                {categoryOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {categoryLabel(c)} ({categoryCounts[c]})
-                  </option>
-                ))}
-              </select>
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t('searchPlaceholder')}
-                aria-label={t('searchPlaceholder')}
-                className={clsx(APP_DARK_INPUT, 'min-w-[12rem] flex-1 py-1.5')}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-sidebar-border/60 px-4 py-2.5 md:px-5">
+            {workOptions.length > 0 && (
+              <div role="group" aria-label={filterTitle.work} className="mr-1 flex flex-wrap items-center gap-2 border-sidebar-border md:border-r md:pr-3">
+                {workOptions.map((o) => {
+                  const active = filters.work === o.value;
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      aria-pressed={active}
+                      // A second click takes the filter away again.
+                      onClick={() => setParams({ work: active ? null : o.value })}
+                      className={clsx(
+                        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-btn border px-2.5 py-1.5 text-[13px] transition-colors',
+                        active ? 'border-[#3B6FA0]/70 bg-[#3B6FA0]/20 text-white' : 'border-sidebar-border text-slate-300 hover:bg-white/5',
+                      )}
+                    >
+                      {t(`work.${o.value}`)}
+                      <span className="tabular-nums text-sidebar-muted">{o.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {menus.map(({ key, options, total }) => (
+              <FilterMenu
+                key={key}
+                label={filterTitle[key]}
+                value={filters[key] ?? ''}
+                options={options.map((o) => ({ ...o, label: filterLabel(key, o.value) }))}
+                all={{ label: t('categoryAll'), count: total }}
+                onSelect={(value) => setParams({ [key]: value })}
+              />
+            ))}
+            {filterCount > 0 && resetFilters}
+            <div className="ml-auto">
+              <FilterMenu
+                label={t('sort.title')}
+                value={sort}
+                options={SORTS.map((s) => ({ value: s, label: t(`sort.${s}`) }))}
+                onSelect={(value) => setParams({ sort: value === 'newest' ? null : value })}
+                align="right"
               />
             </div>
-
-            {notConnected && <Notice tone="info">{t('notConnected')}</Notice>}
-            {noTeam && <Notice tone="info">{t('noTeam')}</Notice>}
-            {lastRun?.status === 'FAILED' && !syncing && (
-              <Notice tone="warn">
-                {t('lastSyncFailed', { time: formatActivity(lastRun.finishedAt ?? lastRun.startedAt, loc) })}
-              </Notice>
-            )}
-            {syncMut.isError && <Notice tone="warn">{apiErrorText(syncMut.error, t('actionFailed'))}</Notice>}
-
-            {ticketsQuery.isError ? (
-              <p className="px-4 py-8 text-sm text-[#E08A8A]">{t('loadError')}</p>
-            ) : ticketsQuery.isPending ? (
-              <p className="px-4 py-8 text-sm text-sidebar-muted">{t('loading')}</p>
-            ) : visible.length === 0 ? (
-              <p className="px-4 py-10 text-center text-sm text-sidebar-muted">{q ? t('emptySearch') : t('empty')}</p>
-            ) : (
-              <table className="w-full table-fixed border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-sidebar-border bg-[#1A2332] text-left text-xs text-sidebar-muted">
-                    <th className="w-24 px-4 py-2 font-normal">{t('col.number')}</th>
-                    <th className="px-2 py-2 font-normal">{t('col.subject')}</th>
-                    <th className="hidden w-40 px-2 py-2 font-normal xl:table-cell">{t('col.category')}</th>
-                    <th className="hidden w-32 px-2 py-2 font-normal md:table-cell">{t('col.status')}</th>
-                    <th className="w-28 px-4 py-2 text-right font-normal">{t('col.activity')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((r) => {
-                    const href = `/r/puzzle/${r.id}`;
-                    const overdue = r.slaOverdue && ['OPEN', 'PENDING', 'ON_HOLD'].includes(r.status);
-                    const secondary = [r.fromText, r.assignedName].filter(Boolean).join(' · ');
-                    return (
-                      <tr
-                        key={r.id}
-                        onClick={canOpen ? () => router.push(href) : undefined}
-                        className={clsx('border-b border-[#222d3d]', canOpen && 'cursor-pointer hover:bg-sidebar-hover/50')}
-                      >
-                        <td className="px-4 py-2.5 align-top tabular-nums text-slate-300">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span
-                              className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', r.unread ? 'bg-action' : 'bg-transparent')}
-                              title={r.unread ? t('unread') : undefined}
-                            />
-                            {r.reference}
-                          </span>
-                        </td>
-                        <td className="min-w-0 px-2 py-2.5 align-top">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <Link
-                              href={href}
-                              onClick={(e) => e.stopPropagation()}
-                              className={clsx('min-w-0 truncate text-slate-100 hover:underline', r.unread && 'font-semibold')}
-                            >
-                              {r.subject}
-                            </Link>
-                            {r.draftState && LIST_DRAFT_STATES.includes(r.draftState) && (
-                              <DraftStateChip state={r.draftState} className="shrink-0" />
-                            )}
-                          </div>
-                          <div className="truncate text-xs text-sidebar-muted">
-                            {overdue && (
-                              <span className="text-[#E08A8A]">
-                                {t('overdue')}
-                                {secondary ? ' · ' : r.analysis ? <span className="xl:hidden"> · </span> : null}
-                              </span>
-                            )}
-                            {r.analysis && (
-                              <span className="xl:hidden">
-                                {t(`category.${r.analysis.category}`)}
-                                {secondary ? ' · ' : ''}
-                              </span>
-                            )}
-                            {secondary}
-                          </div>
-                        </td>
-                        <td className="hidden truncate px-2 py-2.5 align-top text-slate-300 xl:table-cell">
-                          {r.analysis ? t(`category.${r.analysis.category}`) : <span className="text-sidebar-muted">–</span>}
-                        </td>
-                        <td className="hidden px-2 py-2.5 align-top text-slate-300 md:table-cell">
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className={clsx('h-2 w-2 shrink-0 rounded-full', STATUS_DOT[r.status])} />
-                            {t(`status.${r.status}`)}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2.5 text-right align-top tabular-nums text-slate-300">
-                          {formatActivity(r.lastActivityAt, loc)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            {rows.length >= LIST_LIMIT && (
-              <p className="px-4 py-3 text-xs text-sidebar-muted">{t('limitNote', { count: LIST_LIMIT })}</p>
-            )}
-          </section>
+          </div>
         </div>
+
+        {notConnected && <Notice tone="info">{t('notConnected')}</Notice>}
+        {noTeam && <Notice tone="info">{t('noTeam')}</Notice>}
+        {lastRun?.status === 'FAILED' && !syncing && (
+          <Notice tone="warn">{t('lastSyncFailed', { time: formatActivity(lastRun.finishedAt ?? lastRun.startedAt, loc) })}</Notice>
+        )}
+        {syncMut.isError && <Notice tone="warn">{apiErrorText(syncMut.error, t('actionFailed'))}</Notice>}
+
+        {ticketsQuery.isError ? (
+          <p className="px-5 py-8 text-sm text-[#E08A8A]">{t('loadError')}</p>
+        ) : ticketsQuery.isPending ? (
+          <p className="px-5 py-8 text-sm text-sidebar-muted">{t('loading')}</p>
+        ) : visible.length === 0 ? (
+          <div className="px-5 py-14 text-center text-sm text-sidebar-muted">
+            <p>{rows.length > 0 ? t('filter.empty') : searching ? t('emptySearch') : t('empty')}</p>
+            {rows.length > 0 && <div className="mt-2">{resetFilters}</div>}
+          </div>
+        ) : (
+          <div role="table" aria-label={tNav('puzzleTickets')}>
+            <div role="row" className={clsx(ROW_GRID, 'hidden border-b border-sidebar-border/60 py-2 text-xs text-sidebar-muted md:grid')}>
+              <span role="columnheader" className="pl-4">
+                {t('col.from')}
+              </span>
+              <span role="columnheader">{t('col.subject')}</span>
+              <span role="columnheader" className="hidden xl:block">
+                {t('col.category')}
+              </span>
+              <span role="columnheader">{t('work.title')}</span>
+              <span role="columnheader" className="text-right">
+                {t('col.activity')}
+              </span>
+            </div>
+            {visible.map((r) => (
+              <TicketRow key={r.id} row={r} loc={loc} canOpen={canOpen} />
+            ))}
+          </div>
+        )}
+        {loaded.length >= LIST_LIMIT && (
+          <p className="px-5 py-3 text-xs text-sidebar-muted">{t(searching ? 'limitNoteSearch' : 'limitNote', { count: LIST_LIMIT })}</p>
+        )}
       </AppPageBody>
+    </div>
+  );
+}
+
+/** One ticket. The whole row is the link, so a click anywhere, or Tab and Enter, opens it. */
+function TicketRow({ row: r, loc, canOpen }: { row: PuzzelTicketRow; loc: string; canOpen: boolean }) {
+  const t = useTranslations('puzzle');
+  const active = ACTIVE_STATUSES.includes(r.status);
+  const overdue = r.slaOverdue && active;
+  const urgency = r.analysis?.details?.urgency;
+  const urgent = urgency === 'critical' || urgency === 'high';
+  const topic = r.analysis && extraTopics(r.analysis.category, r.analysis.details?.topics)[0];
+  const name = r.fromText || '–';
+
+  const cells = (
+    <>
+      <span role="cell" className="flex min-w-0 items-start gap-2 md:block">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={clsx('h-2 w-2 shrink-0 rounded-full', r.unread ? 'bg-[#85B7EB]' : 'bg-transparent')} title={r.unread ? t('unread') : undefined} />
+          <span className={clsx('truncate text-sm', r.unread ? 'font-semibold text-white' : 'text-slate-200')}>{name}</span>
+        </span>
+        <span className="shrink-0 pt-0.5 text-xs tabular-nums text-sidebar-muted md:mt-0.5 md:block md:pl-4 md:pt-0">#{r.reference}</span>
+      </span>
+      <span role="cell" className="order-3 col-span-2 min-w-0 pl-4 pt-1 md:order-none md:col-span-1 md:p-0">
+        <span className={clsx('block truncate text-sm', r.unread ? 'font-semibold text-white' : 'text-slate-100')}>{r.subject}</span>
+        {r.analysis?.summary && (
+          <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-slate-400" title={r.analysis.summary}>
+            {r.analysis.summary}
+          </span>
+        )}
+      </span>
+      <span role="cell" className="hidden min-w-0 text-[13px] text-slate-300 xl:block">
+        {r.analysis ? (
+          <>
+            <span className="block truncate">{t(`category.${r.analysis.category}`)}</span>
+            {topic && <span className="mt-0.5 block truncate text-xs text-sidebar-muted">{t(`topic.${topic}`)}</span>}
+          </>
+        ) : (
+          <span className="text-sidebar-muted">–</span>
+        )}
+      </span>
+      <span role="cell" className="order-4 col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-4 pt-2 md:order-none md:col-span-1 md:block md:p-0">
+        <WorkChip row={r} />
+        <span className="flex items-center gap-1.5 text-xs text-sidebar-muted md:mt-1">
+          <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT[r.status])} />
+          <span className="truncate">{[t(`status.${r.status}`), r.assignedName].filter(Boolean).join(' · ')}</span>
+        </span>
+      </span>
+      <span role="cell" className="text-right text-xs tabular-nums text-sidebar-muted md:text-[13px]">
+        <span className="block whitespace-nowrap">{formatActivity(r.lastActivityAt, loc)}</span>
+        {overdue ? (
+          <span className="mt-0.5 block text-xs text-[#E08A8A]">{t('detail.overdue')}</span>
+        ) : (
+          active && r.respondBy && <span className="mt-0.5 block text-xs">{t('dueAt', { time: formatActivity(r.respondBy, loc) })}</span>
+        )}
+        {urgent && <span className={clsx('mt-0.5 block text-xs', urgency === 'critical' ? 'text-[#E08A8A]' : 'text-[#F3D19B]')}>{t(`urgency.${urgency}`)}</span>}
+      </span>
+    </>
+  );
+  const className = clsx(ROW_GRID, 'items-start border-b border-[#222d3d] py-3');
+  return canOpen ? (
+    <Link role="row" href={`/r/puzzle/${r.id}`} className={clsx(className, 'transition-colors hover:bg-sidebar-hover/50 focus-visible:bg-sidebar-hover/60 focus-visible:outline-none')}>
+      {cells}
+    </Link>
+  ) : (
+    <div role="row" className={className}>
+      {cells}
     </div>
   );
 }
@@ -396,7 +443,7 @@ function HotelSwitch({
   onSelect: (hotel: PuzzelHotel) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex overflow-hidden rounded-btn border border-sidebar-border text-sm">
+    <div role="radiogroup" aria-label={label} className="flex shrink-0 overflow-hidden rounded-btn border border-sidebar-border text-sm">
       {hotels.map((h) => {
         const active = h.teamId === selected;
         return (
@@ -406,13 +453,10 @@ function HotelSwitch({
             role="radio"
             aria-checked={active}
             onClick={() => !active && onSelect(h)}
-            className={clsx(
-              'inline-flex items-baseline gap-1.5 px-3 py-1.5',
-              active ? 'bg-sidebar-hover text-white' : 'text-slate-300 hover:bg-white/5',
-            )}
+            className={clsx('inline-flex items-baseline gap-1.5 whitespace-nowrap px-3 py-2', active ? 'bg-sidebar-hover text-white' : 'text-slate-300 hover:bg-white/5')}
           >
             {h.label}
-            <span className="tabular-nums text-xs text-sidebar-muted">{h.counts.active}</span>
+            <span className="text-xs tabular-nums text-sidebar-muted">{h.counts.active}</span>
           </button>
         );
       })}
@@ -420,49 +464,12 @@ function HotelSwitch({
   );
 }
 
-function RailTitle({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={clsx('mb-1.5 px-2 text-xs text-sidebar-muted', className)}>{children}</p>;
-}
-
-function RailItem({
-  active,
-  label,
-  hint,
-  count,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  hint?: string;
-  count?: number;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={clsx(
-        'flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left',
-        active ? 'bg-sidebar-hover text-white' : 'text-slate-300 hover:bg-white/5',
-      )}
-    >
-      <span className="min-w-0">
-        <span className="block truncate">{label}</span>
-        {hint && <span className="block text-xs text-sidebar-muted">{hint}</span>}
-      </span>
-      {count !== undefined && <span className="tabular-nums text-sidebar-muted">{count}</span>}
-    </button>
-  );
-}
-
 function Notice({ tone, children }: { tone: 'info' | 'warn'; children: React.ReactNode }) {
   return (
     <p
       className={clsx(
-        'border-b px-4 py-2.5 text-sm',
-        tone === 'warn'
-          ? 'border-warning/30 bg-warning/10 text-[#F3D19B]'
-          : 'border-sidebar-border bg-sidebar-hover/40 text-slate-300',
+        'border-b px-5 py-2.5 text-sm',
+        tone === 'warn' ? 'border-warning/30 bg-warning/10 text-[#F3D19B]' : 'border-sidebar-border bg-sidebar-hover/40 text-slate-300',
       )}
     >
       {children}

@@ -15,8 +15,10 @@ import {
   sendStateOf,
   type DraftState,
 } from './puzzel-draft-logic';
-import { normalizeAnalysisDetails, replyNeedsInvoice } from './puzzel-guest-request';
-import { PUZZEL_INVOICE_BRIDGE, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { normalizeAnalysisDetails, replyNeedsInvoice, requestsNeedingInvoice, type AnalysisDetails, type PlatformInvoice } from './puzzel-guest-request';
+import { onlyPlatformNote } from './puzzel-reply';
+import { confirmedStays } from './puzzel-reservation-decision';
+import { PUZZEL_INVOICE_BRIDGE, asksAboutWishes, invoiceTargets, leftOutRequestsNote, readInvoicesOf, readOnce, runInvoiceStep, staysToInvoice, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { ACTIVE_TICKET_STATUSES, safeErrorText } from './puzzel-sync-logic';
 
 const PDF = 'application/pdf';
@@ -61,8 +63,11 @@ export class PuzzelDraftService implements OnModuleInit {
   // From the analysis
   // -------------------------------------------------------------------------
 
-  /** Bring the ticket's draft in line with its analysis (after every analysis). */
-  async syncFromAnalysis(ticketId: string, opts: { force?: boolean } = {}): Promise<void> {
+  /**
+   * Bring the ticket's draft in line with its analysis (after every analysis).
+   * renewed: the reply was written again for the same emails.
+   */
+  async syncFromAnalysis(ticketId: string, opts: { force?: boolean; renewed?: boolean } = {}, invoices = this.bridge): Promise<void> {
     const ticket = await this.prisma.puzzelTicket.findUnique({
       where: { id: ticketId },
       select: {
@@ -89,6 +94,7 @@ export class PuzzelDraftService implements OnModuleInit {
       ticketActive: ACTIVE_TICKET_STATUSES.includes(ticket.status),
       latestInbound: ticket.messages[0]?.direction === 'INBOUND',
       force: opts.force,
+      renewed: opts.renewed,
     });
     if (plan === 'keep') return;
     if (plan === 'supersede') {
@@ -108,7 +114,8 @@ export class PuzzelDraftService implements OnModuleInit {
       aiText: replyText!,
       text: replyText!,
       invoiceStep: replyNeedsInvoice(kind) ? PuzzelInvoiceStep.TODO : PuzzelInvoiceStep.NOT_NEEDED,
-      invoiceNote: null,
+      // No invoice because Expedia sends it: say so, a plain "not needed" would look like a mistake.
+      invoiceNote: replyNeedsInvoice(kind) ? null : onlyPlatformNote(details),
       editedByUserId: null,
       editedAt: null,
       closedByUserId: null,
@@ -139,7 +146,21 @@ export class PuzzelDraftService implements OnModuleInit {
       draftId = existing.id;
     }
     this.log.log(`[Puzzel] Entwurf ${draftId} (${kind}) ${plan === 'create' ? 'erstellt' : 'neu erstellt'}`);
-    await this.prepareInvoice(draftId);
+    await this.prepareInvoice(draftId, invoices);
+  }
+
+  /** Somebody answered the guest: an open draft is no longer needed. One that is being sent, or was, stays. */
+  async closeAnswered(ticketId: string): Promise<void> {
+    const draft = await this.prisma.puzzelReplyDraft.findUnique({
+      where: { ticketId },
+      select: { id: true, status: true, sentActionId: true, sentAction: { select: { status: true } } },
+    });
+    const send = sendStateOf(draft?.sentAction?.status);
+    if (draft?.status !== PuzzelDraftStatus.OPEN || (send !== 'none' && send !== 'failed')) return;
+    await this.prisma.puzzelReplyDraft.updateMany({
+      where: { id: draft.id, status: PuzzelDraftStatus.OPEN, sentActionId: draft.sentActionId },
+      data: { status: PuzzelDraftStatus.SUPERSEDED, closedAt: new Date(), closedByUserId: null },
+    });
   }
 
   /** Open drafts of tickets that are no longer active are not needed any more. */
@@ -163,8 +184,98 @@ export class PuzzelDraftService implements OnModuleInit {
   // Invoice
   // -------------------------------------------------------------------------
 
+  /**
+   * For one click: every step that gets it shares the invoices it has read, so
+   * EMMA is asked once for each stay. Not to be kept: the next click has to see
+   * the invoices as they are then.
+   */
+  invoiceReader(): PuzzelInvoiceBridge {
+    return readOnce(this.bridge);
+  }
+
+  /** Would the invoices come by themselves after the reservation is confirmed? */
+  async invoicesComeAlone(): Promise<boolean> {
+    return this.bridge.isConnected().catch(() => false);
+  }
+
+  /**
+   * Which invoices of the confirmed stays a booking platform sends, so the
+   * reply can say it. Reads the invoices in the hotel system, because only
+   * the address on them tells. Null when it is not known now: not connected,
+   * no answer, or a person has to decide.
+   */
+  async platformInvoices(details: Pick<AnalysisDetails, 'requests' | 'reservationSearch'>, invoices = this.bridge): Promise<PlatformInvoice[] | null> {
+    const targets = requestsNeedingInvoice(details.requests).length ? invoiceTargets(details.requests) : [];
+    const stays = staysToInvoice(details.reservationSearch?.results ?? [], targets);
+    if (!stays.length) return [];
+    try {
+      if (!(await invoices.isConnected())) return null;
+      const out: PlatformInvoice[] = [];
+      for (const [n, read] of (await readInvoicesOf(invoices, stays)).entries()) {
+        if (read.status === 'rejected') throw read.reason;
+        const { invoices: ours, platform } = read.value;
+        if (platform) out.push({ reservationId: stays[n].reservationId, platform, ours: ours.length > 0 });
+      }
+      return out;
+    } catch (e) {
+      // The invoice step runs into the same and tells the person.
+      this.log.log(`[Puzzel] Vor der Antwort nicht geklärt, wer die Rechnung schickt: ${safeErrorText(e)}`);
+      return null;
+    }
+  }
+
+  /**
+   * A person confirmed a reservation of the ticket, or took that back: bring
+   * the draft's invoices in line. Fetched invoices of a reservation that is no
+   * longer confirmed are removed; files a person attached stay. When another
+   * reservation was added, all are fetched again, unless a person has changed
+   * one of the files: then a note says what is still missing. Throws when
+   * they cannot be removed, so nobody sends a wrong invoice unnoticed.
+   */
+  async reservationsDecided(ticketId: string, invoices = this.bridge): Promise<void> {
+    const draft = await this.prisma.puzzelReplyDraft.findUnique({
+      where: { ticketId },
+      select: { id: true, status: true, invoiceStep: true, invoiceNote: true, reservations: true, sentAction: { select: { status: true } }, ticket: { select: { analysis: { select: { details: true } } } } },
+    });
+    if (!draft || draft.status !== PuzzelDraftStatus.OPEN) return;
+    const send = sendStateOf(draft.sentAction?.status);
+    if (send !== 'none' && send !== 'failed') return;
+    const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
+    const results = details.reservationSearch?.results ?? [];
+    const confirmed = results.flatMap(confirmedStays).map((s) => s.reservationId);
+    const fetched = Array.isArray(draft.reservations) ? (draft.reservations as { reservationId?: unknown }[]) : [];
+    const ids = fetched.map((f) => String(f?.reservationId));
+    const added = ids.length ? staysToInvoice(results, invoiceTargets(details.requests)).filter((s) => !ids.includes(s.reservationId)) : [];
+    const byHand = added.length
+      ? await this.prisma.puzzelAttachment.count({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: { not: null } } })
+      : 0;
+    if (ids.some((id) => !confirmed.includes(id)) || (added.length && !byHand)) {
+      await this.prisma.$transaction([
+        this.prisma.puzzelAttachment.deleteMany({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE } }),
+        this.prisma.puzzelReplyDraft.updateMany({
+          where: { id: draft.id, invoiceStep: { in: [PuzzelInvoiceStep.DONE, PuzzelInvoiceStep.FAILED] } },
+          data: { invoiceStep: PuzzelInvoiceStep.TODO, invoiceNote: null },
+        }),
+        this.prisma.puzzelReplyDraft.update({ where: { id: draft.id }, data: { reservations: Prisma.DbNull } }),
+      ]);
+    } else if (added.length) {
+      await this.prisma.puzzelReplyDraft.update({
+        where: { id: draft.id },
+        data: { invoiceNote: `Noch nicht angehängt: die Rechnung zu Reservierung ${added.map((s) => s.reservationId).join(', ')}. Bitte im Rechnungs-Editor anhängen.` },
+      });
+    }
+    // "Expedia sends it" was true for another reservation (the text was changed by hand, so it stays).
+    if (draft.invoiceStep === PuzzelInvoiceStep.NOT_NEEDED && draft.invoiceNote && !onlyPlatformNote(details)) {
+      await this.prisma.puzzelReplyDraft.updateMany({
+        where: { id: draft.id, invoiceStep: PuzzelInvoiceStep.NOT_NEEDED },
+        data: { invoiceStep: PuzzelInvoiceStep.TODO, invoiceNote: null },
+      });
+    }
+    await this.prepareInvoice(draft.id, invoices);
+  }
+
   /** Run the invoice step if the draft needs one and has none yet. Never throws. */
-  async prepareInvoice(draftId: string): Promise<void> {
+  async prepareInvoice(draftId: string, invoices = this.bridge, opts: { changesDone?: boolean } = {}): Promise<void> {
     try {
       const draft = await this.prisma.puzzelReplyDraft.findUnique({
         where: { id: draftId },
@@ -190,10 +301,10 @@ export class PuzzelDraftService implements OnModuleInit {
       });
       if (!claimed.count) return;
 
-      const requests = normalizeAnalysisDetails(draft.ticket.analysis?.details).requests;
+      const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
       let outcome: Awaited<ReturnType<typeof runInvoiceStep>>;
       try {
-        outcome = await runInvoiceStep(this.bridge, requests);
+        outcome = await runInvoiceStep(invoices, details.requests, details.reservationSearch?.results ?? [], opts);
       } catch (e) {
         outcome = { step: 'FAILED', note: `Rechnungsschritt fehlgeschlagen: ${safeErrorText(e, 200)}`, reservations: [] };
       }
@@ -201,10 +312,11 @@ export class PuzzelDraftService implements OnModuleInit {
       const same = { id: draftId, messagesHash: draft.messagesHash, invoiceStep: PuzzelInvoiceStep.RUNNING };
       if (outcome.step === 'DONE') {
         const files = outcome.files;
+        const note = [outcome.note, leftOutRequestsNote(details.requestsLeftOut)].filter(Boolean).join(' ') || null;
         await this.prisma.$transaction(async (tx) => {
           const saved = await tx.puzzelReplyDraft.updateMany({
             where: same,
-            data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: outcome.note, reservations: outcome.reservations },
+            data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: note, reservations: outcome.reservations },
           });
           if (!saved.count) return;
           for (const f of files) {
@@ -350,15 +462,21 @@ export class PuzzelDraftService implements OnModuleInit {
     return this.view(ticketId, null);
   }
 
-  /** Try the invoice step again (after a failure, or once EMMA is connected). */
-  async retryInvoice(ticketId: string) {
+  /**
+   * Fetch the invoice now: after a failure, or after the changes the guest
+   * wants were made in EMMA. Unclear wishes are passed over only when the
+   * page has asked the person about them; after a failure nobody has seen
+   * them yet, so the step asks first.
+   */
+  async retryInvoice(ticketId: string, invoices = this.bridge) {
     const draft = await this.editable(ticketId);
     if (draft.invoiceStep === PuzzelInvoiceStep.NOT_NEEDED) throw new BadRequestException('Diese Antwort braucht keine Rechnung');
+    const changesDone = draft.invoiceStep === PuzzelInvoiceStep.TODO && asksAboutWishes(draft.invoiceNote);
     await this.prisma.puzzelReplyDraft.updateMany({
       where: { id: draft.id, invoiceStep: { in: [PuzzelInvoiceStep.FAILED, PuzzelInvoiceStep.DONE] } },
       data: { invoiceStep: PuzzelInvoiceStep.TODO },
     });
-    await this.prepareInvoice(draft.id);
+    await this.prepareInvoice(draft.id, invoices, { changesDone });
     return this.view(ticketId, null);
   }
 

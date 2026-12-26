@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PermissionCode, UserRole } from '@prisma/client';
+import type { HotelUser } from './puzzel-hotels';
+import type { RelatedKeys, RelatedReason } from './puzzel-ticket-search';
 import { PuzzleService } from './puzzle.service';
 
 const TEAMS = [
@@ -22,13 +24,43 @@ const TICKETS = [
   { id: 'w1', teamId: 'wro', status: 'OPEN' },
   { id: 'x1', teamId: null, status: 'OPEN' },
 ];
+/** A stored analysis with a found reservation, as after a search. Names and numbers are made up. */
+const ANALYSES: Record<string, unknown> = {
+  b1: {
+    category: 'SONSTIGES',
+    summary: 'Beschwerde über das Zimmer.',
+    updatedAt: new Date('2026-12-20T10:00:00Z'),
+    details: {
+      schemaVersion: 3,
+      topics: ['complaint', 'refund'],
+      requests: [{ action: 'complaint', label: 'Beschwerde', reservation: { guestName: 'Mia Beispiel', arrivalDate: '2026-11-10' }, changes: [], sendTo: null }],
+      reservationSearch: {
+        searchedAt: '2026-12-20T10:00:01.000Z',
+        source: 'emma_stored',
+        mailDay: '2026-12-15',
+        results: [
+          {
+            requestIndex: 0,
+            status: 'found',
+            via: 'guestArrival',
+            match: { reservationId: '0100000001', label: 'BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410' },
+            candidates: [],
+            note: null,
+            steps: [],
+          },
+        ],
+      },
+    },
+  },
+};
 const teamOf = (id: string | null) => TEAMS.find((t) => t.id === id) ?? null;
 
-type Where = { teamId?: { in: string[] }; status?: { in: string[] }; syncEnabled?: boolean; id?: string };
+type Where = { teamId?: { in: string[] }; status?: { in: string[] }; syncEnabled?: boolean; id?: string | { in: string[] } };
 
 function fakePrisma() {
   const calls: { findMany?: Where } = {};
   const matches = (t: (typeof TICKETS)[number], where: Where) =>
+    (typeof where.id !== 'object' || where.id.in.includes(t.id)) &&
     (!where.teamId || where.teamId.in.includes(t.teamId as string)) && (!where.status || where.status.in.includes(t.status));
   return {
     calls,
@@ -46,11 +78,11 @@ function fakePrisma() {
       },
       findMany: async ({ where }: { where: Where }) => {
         calls.findMany = where;
-        return TICKETS.filter((t) => matches(t, where)).map((t) => ({ ...t, analysis: null }));
+        return TICKETS.filter((t) => matches(t, where)).map((t) => ({ ...t, team: teamOf(t.teamId), analysis: ANALYSES[t.id] ?? null }));
       },
       findUnique: async ({ where }: { where: { id: string } }) => {
         const t = TICKETS.find((x) => x.id === where.id);
-        return t ? { team: teamOf(t.teamId) ? { name: teamOf(t.teamId)!.name } : null } : null;
+        return t ? { teamId: t.teamId, team: teamOf(t.teamId), messages: [{ fromAddress: 'Mia@Example.com' }], analysis: ANALYSES[t.id] ?? null } : null;
       },
     },
     puzzelTicketMessage: {
@@ -64,14 +96,30 @@ function fakePrisma() {
   };
 }
 
-function service(prisma = fakePrisma()) {
+/** Stands for the SQL of PuzzelTicketFinderService; keeps what it was asked. */
+function fakeFinder(related: Record<string, RelatedReason[]> = {}) {
+  const asked: { searches: unknown[]; keys: RelatedKeys[] } = { searches: [], keys: [] };
+  return {
+    asked,
+    search: async (words: string[], scope: unknown) => {
+      asked.searches.push([words, scope]);
+      return ['b2', 'h1'];
+    },
+    relatedReasons: async (keys: RelatedKeys) => {
+      asked.keys.push(structuredClone(keys));
+      return new Map(Object.entries(related));
+    },
+  };
+}
+
+function service(prisma = fakePrisma(), finder = fakeFinder()) {
   const settings = { getPuzzelLoginMeta: async () => ({ email: null, hasPassword: false, hasTotpSecret: false }) };
   const session = { getState: async () => ({}) };
   const sync = { isRunning: false };
   const ai = { isConfigured: async () => true };
   const drafts = { statesFor: async () => new Map() };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any);
+  return new PuzzleService(prisma as any, settings as any, session as any, sync as any, ai as any, drafts as any, {} as any, {} as any, finder as any, {} as any);
 }
 
 const reception = { role: UserRole.RECEPTION, effectivePermissions: [PermissionCode.PUZZEL_ACCESS] };
@@ -105,6 +153,59 @@ test('listTickets: without a team the home hotel, with a team that hotel', async
   assert.deepEqual((await s.listTickets({ bucket: 'all' }, switcher)).map((t) => t.id), ['b1', 'b2']);
   assert.deepEqual((await s.listTickets({ bucket: 'active', teamId: 'ham' }, switcher)).map((t) => t.id), ['h1', 'h2']);
   assert.deepEqual((await s.listTickets({ bucket: 'active' }, admin)).map((t) => t.id), ['b1']);
+});
+
+test('listTickets: topics, urgency and how far the search is, never the guest details or the reservation found', async () => {
+  // Also for people who may see reservations: the list does not show them, so it does not send them.
+  const opener = { ...reception, effectivePermissions: [...reception.effectivePermissions, PermissionCode.PUZZEL_TICKETS_READ] };
+  const withReservations = { ...opener, effectivePermissions: [...opener.effectivePermissions, PermissionCode.RESERVATIONS_READ] };
+  for (const [user, summary] of [
+    // The summary retells the emails: only for people who may open them.
+    [reception, null],
+    [opener, 'Beschwerde über das Zimmer.'],
+    [withReservations, 'Beschwerde über das Zimmer.'],
+  ] as const) {
+    const rows = await service().listTickets({ bucket: 'active' }, user);
+    assert.deepEqual(
+      rows.map((r) => [r.id, r.analysis?.summary, r.analysis?.reservationStatus, r.analysis?.details]),
+      [['b1', summary, 'found', { topics: ['complaint', 'refund'], urgency: 'normal' }]],
+    );
+    assert.doesNotMatch(JSON.stringify(rows), /0100000001|BEISPIEL|Mia Beispiel/);
+  }
+});
+
+test('listTickets: a search stays in the chosen hotel; the found reservation counts only with the right to see it', async () => {
+  const finder = fakeFinder();
+  const s = service(fakePrisma(), finder);
+  const scope = { teamIds: ['bern'], statuses: null, withReservation: false, limit: 500 };
+  assert.deepEqual((await s.listTickets({ bucket: 'all', q: ' Muster,  Anna ' }, reception)).map((t) => t.id), ['b2']);
+  assert.deepEqual(finder.asked.searches, [[['Muster', 'Anna'], scope]]);
+
+  const seer = { ...switcher, effectivePermissions: [...switcher.effectivePermissions, PermissionCode.RESERVATIONS_READ] };
+  assert.deepEqual((await s.listTickets({ bucket: 'active', teamId: 'ham', q: 'Mia' }, seer)).map((t) => t.id), ['h1']);
+  assert.deepEqual(finder.asked.searches[1], [['Mia'], { ...scope, teamIds: ['ham'], statuses: ['OPEN', 'PENDING', 'ON_HOLD'], withReservation: true }]);
+
+  // Nothing but blanks and signs is no search.
+  assert.equal((await s.listTickets({ bucket: 'all', q: ' , ' }, reception)).length, 2);
+  assert.equal(finder.asked.searches.length, 2);
+});
+
+test('relatedTickets: only hotels the user sees, strongest reason first, without the ticket itself', async () => {
+  const related = { b1: ['reservation'], b2: ['guest'], h1: ['sender', 'guest'], w1: ['number'] } as Record<string, RelatedReason[]>;
+  const list = async (user: HotelUser, reservationDetails: boolean) => {
+    const finder = fakeFinder(related);
+    const rows = await service(fakePrisma(), finder).relatedTickets('b1', user, { reservationDetails });
+    return { rows: rows.map((r) => [r.id, r.hotel, r.reasons]), keys: finder.asked.keys[0] };
+  };
+  const bern = await list(reception, false);
+  assert.deepEqual(bern.rows, [['b2', null, ['guest']]]);
+  assert.deepEqual(bern.keys, { reservationIds: [], numbers: [], addresses: ['mia@example.com'], guestNames: ['Mia Beispiel'] });
+  const both = await list(switcher, true);
+  assert.deepEqual(both.rows, [
+    ['h1', 'Hamburg-City', ['sender', 'guest']],
+    ['b2', null, ['guest']],
+  ]);
+  assert.deepEqual(both.keys.reservationIds, ['0100000001']);
 });
 
 test('listTickets: another hotel or a switched-off team is refused', async () => {

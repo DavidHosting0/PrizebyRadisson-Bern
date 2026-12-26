@@ -1,12 +1,21 @@
 import { Module } from '@nestjs/common';
 import { CryptoModule } from '../common/crypto/crypto.module';
+import { EmmaModule } from '../emma/emma.module';
 import { SettingsModule } from '../settings/settings.module';
 import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelAiService } from './puzzel-ai.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { NotConnectedInvoiceBridge, PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
+import { EmmaInvoiceBridge } from './puzzel-emma-invoices';
+import { PuzzelEmmaReaderService } from './puzzel-emma-reader.service';
+import { PUZZEL_INVOICE_BRIDGE } from './puzzel-invoice-bridge';
+import { PuzzelInvoiceEditorController } from './puzzel-invoice-editor.controller';
+import { PuzzelInvoiceEditorService } from './puzzel-invoice-editor.service';
+import { PuzzelReplyService } from './puzzel-reply.service';
+import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
+import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
+import { PuzzelTicketFinderService } from './puzzel-ticket-finder.service';
 import { PuzzleController } from './puzzle.controller';
 import { PuzzleScheduler } from './puzzle.scheduler';
 import { PuzzleService } from './puzzle.service';
@@ -17,19 +26,30 @@ import { PuzzleService } from './puzzle.service';
  * changes and replies go back to Puzzel through PuzzelActionsService. See
  * docs/PUZZEL-API.md.
  *
- * Each analysed ticket gets a prepared reply (PuzzelDraftService) that a
- * person checks and sends. The invoice for it comes from the bridge; until
- * EMMA is connected that is NotConnectedInvoiceBridge (attach by hand).
+ * After each analysis, PuzzelReservationSearchService looks for the
+ * reservations in EMMA (PuzzelEmmaReaderService, only reads) and in the ones
+ * PrizeBern keeps from EMMA, and compares the sender with them. Only then PuzzelReplyService has the reply written,
+ * and PuzzelDraftService keeps it for a person who checks and sends it. When
+ * a person confirms the reservation (PuzzelReservationDecisionService), its
+ * invoices come from EMMA as PDF (EmmaInvoiceBridge, read-only), with the
+ * recipient the guest asks for written into them. PuzzelInvoiceEditorService
+ * is for doing that by hand.
  */
 @Module({
-  imports: [SettingsModule, CryptoModule],
-  controllers: [PuzzleController],
+  imports: [SettingsModule, CryptoModule, EmmaModule],
+  controllers: [PuzzleController, PuzzelInvoiceEditorController],
   providers: [
     PuzzelSessionService,
     PuzzelSyncService,
     PuzzelAiService,
     PuzzelDraftService,
-    { provide: PUZZEL_INVOICE_BRIDGE, useClass: NotConnectedInvoiceBridge },
+    PuzzelEmmaReaderService,
+    PuzzelReservationSearchService,
+    PuzzelReservationDecisionService,
+    PuzzelReplyService,
+    PuzzelTicketFinderService,
+    { provide: PUZZEL_INVOICE_BRIDGE, useClass: EmmaInvoiceBridge },
+    PuzzelInvoiceEditorService,
     PuzzleService,
     PuzzleScheduler,
     PuzzelActionsService,

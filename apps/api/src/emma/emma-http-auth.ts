@@ -1080,6 +1080,29 @@ export async function emmaHttpFetchCsrfToken(
   return token;
 }
 
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
+
+/** GET a file from the OData service, e.g. a PDF. A redirect means the session is gone, so it is not followed. */
+export async function emmaHttpFetchBytes(
+  jar: EmmaCookieJar,
+  baseUrl: string,
+  path: string,
+  service = 'ZEYUI_RSRVS_SRV',
+): Promise<{ status: number; contentType: string; bytes: Buffer }> {
+  const target = new URL(`${emmaOriginOf(baseUrl)}/sap/opu/odata/sap/${service}/${path}`);
+  const headers = new Headers({ Accept: 'application/pdf,application/octet-stream,*/*', 'User-Agent': BROWSER_UA });
+  const cookie = jar.headerFor(target);
+  if (cookie) headers.set('Cookie', cookie);
+  const res = await fetch(target, { method: 'GET', headers, redirect: 'manual', signal: AbortSignal.timeout(60_000) });
+  jar.ingestSetCookie(typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [], target);
+  if (Number(res.headers.get('content-length')) > MAX_FILE_BYTES) {
+    await res.body?.cancel();
+    throw new Error('EMMA: Die Datei ist zu groß.');
+  }
+  const bytes = Buffer.from(await res.arrayBuffer());
+  return { status: res.status, contentType: res.headers.get('content-type') ?? '', bytes };
+}
+
 export type EmmaHttpPostBatchOpts = {
   label: string;
   debug?: EmmaSyncDebug;

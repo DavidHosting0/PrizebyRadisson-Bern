@@ -35,6 +35,7 @@ import {
 import { fetchEmmaReservationDetailFromJar } from './emma-reservation-detail-fetch';
 import { fetchEmmaHouseStatusFromJar } from './emma-house-status-fetch';
 import { fetchEmmaReservationFolioFromJar } from './emma-reservation-folio-fetch';
+import { fetchEmmaInvoicePdf, fetchEmmaInvoices, type EmmaInvoice } from './emma-invoice-fetch';
 import { fetchEmmaOccupancyFromJar, type EmmaOccupancyDay } from './emma-occupancy-fetch';
 import { moveEmmaFolioChargeFromJar, moveEmmaFolioChargesFromJar } from './emma-folio-move-charge';
 import { clearStaleEmmaFolioPostBlock } from './emma-folio-edit-session';
@@ -128,6 +129,17 @@ export class EmmaService {
     if (!(await this.settings.isEmmaIntegrationEnabled())) return false;
     if (process.env.EMMA_AUTO_SYNC === 'false') return false;
     return true;
+  }
+
+  /** Switched on and with a login, so something can be read from EMMA. */
+  async isReady(): Promise<boolean> {
+    if (!(await this.isIntegrationActive())) return false;
+    try {
+      this.assertCredentialsComplete(await this.settings.getEmmaLoginSecrets());
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private async assertIntegrationActive(): Promise<void> {
@@ -741,6 +753,37 @@ export class EmmaService {
       sapClient,
       debug: emmaDebug.verbose ? emmaDebug : undefined,
     });
+  }
+
+  /** A signed-in session for reading; signs in again when the stored one has run out. */
+  private async readSession(what: string) {
+    await this.assertIntegrationActive();
+    const creds = await this.settings.getEmmaLoginSecrets();
+    this.assertCredentialsComplete(creds);
+    const hotelId = creds.hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || EMMA_DEFAULT_HOTEL_ID;
+    const sapClient = creds.sapClient?.trim() || process.env.EMMA_SAP_CLIENT?.trim() || EMMA_DEFAULT_SAP_CLIENT;
+    const baseUrl = emmaServerRoot({ baseUrl: creds.baseUrl ?? undefined });
+    let jar = await this.loadEmmaHttpJar();
+    const probe = await emmaHttpProbeOData(jar, baseUrl, sapClient);
+    if (!probe.ok) {
+      this.log.warn(`[${what}] HTTP session expired (${probe.reason}) — refresh`);
+      await this.refreshHttpSession();
+      jar = await this.loadEmmaHttpJar();
+    }
+    return { jar, baseUrl, hotelId, sapClient };
+  }
+
+  /** Read-only: the invoices of a reservation, as Folio Management lists them. */
+  async fetchReservationInvoices(reservationId: string): Promise<EmmaInvoice[]> {
+    return fetchEmmaInvoices(await this.readSession('Invoices'), reservationId.trim());
+  }
+
+  /** Read-only: the PDFs of these invoices, in the same order. */
+  async fetchInvoicePdfs(invoiceNumbers: string[]): Promise<Buffer[]> {
+    const session = await this.readSession('Invoices');
+    const pdfs: Buffer[] = [];
+    for (const n of invoiceNumbers) pdfs.push(await fetchEmmaInvoicePdf(session, n));
+    return pdfs;
   }
 
   /** Read-only EMMA occupancy forecast (Reports → Occupancy): rooms per night for fromIso..toIso. */

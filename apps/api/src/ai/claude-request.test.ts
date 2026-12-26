@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FALLBACK_BETA, FORCED_THINKING_HEADROOM, answerText, buildClaudeRequest, retryAfterMs } from './claude-request';
 import { PUZZEL_AI_SCHEMA } from '../puzzle/puzzel-ai.service';
+import { PUZZEL_REPLY_SCHEMA } from '../puzzle/puzzel-reply';
 import { REVIEW_REPLY_SCHEMA } from '../review-reply/review-reply-logic';
 import { REVIEW_ANALYSIS_SCHEMA } from '../review-analyzer/review-ai.service';
 
@@ -76,6 +77,7 @@ function schemaProblems(node: unknown, path = '$'): string[] {
 
 test('all answer schemas fit Claude structured outputs', () => {
   assert.deepEqual(schemaProblems(PUZZEL_AI_SCHEMA.schema), []);
+  assert.deepEqual(schemaProblems(PUZZEL_REPLY_SCHEMA.schema), []);
   assert.deepEqual(schemaProblems(REVIEW_REPLY_SCHEMA.schema), []);
   assert.deepEqual(schemaProblems(REVIEW_ANALYSIS_SCHEMA), []);
 });

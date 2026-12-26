@@ -4,7 +4,8 @@
  */
 
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-export const MAX_ATTACHMENTS_PER_REPLY = 5;
+/** Our own limit; how many Puzzel takes in one reply is not known. A guest can ask for all invoices of some months. */
+export const MAX_ATTACHMENTS_PER_REPLY = 15;
 export const MAX_ATTACHMENTS_TOTAL_BYTES = 20 * 1024 * 1024;
 /** Uploads not sent within this time are deleted. */
 export const ATTACHMENT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -71,13 +72,13 @@ export function checkUpload(file: { originalname?: string; size?: number; buffer
 
 const ID_RE = /^[a-z0-9]{20,40}$/;
 
-/** The `attachmentIds` of a reply request: unique ids, at most five. */
+/** The `attachmentIds` of a reply request: unique ids, at most MAX_ATTACHMENTS_PER_REPLY. */
 export function parseAttachmentIds(raw: unknown): string[] {
   if (raw === undefined || raw === null) return [];
   if (!Array.isArray(raw) || raw.some((v) => typeof v !== 'string' || !ID_RE.test(v))) {
     throw new AttachmentError('attachmentIds ist ungültig');
   }
   const ids = [...new Set(raw as string[])];
-  if (ids.length > MAX_ATTACHMENTS_PER_REPLY) throw new AttachmentError('Höchstens 5 Anhänge pro Antwort');
+  if (ids.length > MAX_ATTACHMENTS_PER_REPLY) throw new AttachmentError(`Höchstens ${MAX_ATTACHMENTS_PER_REPLY} Anhänge pro Antwort`);
   return ids;
 }

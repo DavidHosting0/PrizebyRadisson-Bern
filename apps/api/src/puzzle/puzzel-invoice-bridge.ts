@@ -1,62 +1,101 @@
-import { requestsNeedingInvoice, type GuestRequest } from './puzzel-guest-request';
-import { findReservation, type ReservationCandidate, type ReservationSource } from './puzzel-reservation-match';
-import { MAX_ATTACHMENT_BYTES, detectAttachmentType, safeFileName, type checkUpload } from './puzzel-attachments';
-import { safeErrorText } from './puzzel-sync-logic';
+import { MAX_REQUESTS, requestsNeedingInvoice, type GuestRequest, type SearchHit, type StoredSearchResult } from './puzzel-guest-request';
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_REPLY, detectAttachmentType, safeFileName, type checkUpload } from './puzzel-attachments';
+import { applyWishes, inEmma } from './puzzel-invoice-changes';
+import { leftOutNote } from './puzzel-platform-invoices';
+import { confirmedStays, isConfirmed } from './puzzel-reservation-decision';
+import { readEach, safeErrorText } from './puzzel-sync-logic';
 
 /**
- * The invoice step of a prepared reply: find the reservation, make the
- * invoice the guest asked for (a copy, or one with the requested changes) and
- * hand back the PDF, which is attached to the draft.
+ * The invoice step of a prepared reply. It starts when a person has confirmed
+ * the ticket's reservation (one click on the ticket page): the invoices of
+ * that reservation are fetched from the hotel system as PDF, the recipient the
+ * guest asks for is written into them (puzzel-invoice-changes), and they are
+ * attached to the draft, so the person only has to check and send.
  *
- * The hotel system (EMMA) does this later through a PuzzelInvoiceBridge. It
- * only lists reservations by number or by dates; which one the guest means is
- * decided in puzzel-reservation-match (number, or name with arrival or
- * departure). Until it is connected, NotConnectedInvoiceBridge is used and
- * staff attach the PDF by hand. A bridge must never send anything to the
- * guest: the reply and its files are sent only by a person, from the ticket
- * page.
+ * The hotel system (EMMA) is asked through a PuzzelInvoiceBridge. A bridge
+ * only reads: it never changes an invoice in the hotel system, and never sends
+ * anything to the guest. While EMMA is switched off, staff attach the PDF by
+ * hand.
  */
 
 export const PUZZEL_INVOICE_BRIDGE = Symbol('PUZZEL_INVOICE_BRIDGE');
 
-export type ReservationMatch = Pick<ReservationCandidate, 'reservationId' | 'label'>;
-
-export type PreparedInvoice = {
+export type InvoicePdf = {
   fileName: string;
   pdf: Buffer;
-  /** What was changed, for staff (German), e.g. "Firmenadresse eingetragen". */
-  note?: string;
+  /** Who it is made out to and its number, as the hotel system has them; needed to change the PDF. */
+  holder?: string | null;
+  invoiceNumber?: string | null;
 };
 
-export interface PuzzelInvoiceBridge extends ReservationSource {
+/** A confirmed reservation. */
+export type StayToInvoice = Pick<SearchHit, 'reservationId' | 'label'>;
+
+export type StayInvoices = {
+  /** What the guest gets from the hotel. */
+  invoices: InvoicePdf[];
+  /** Left out: this platform sends the guest the invoice for what was paid to it in advance (e.g. "Expedia"). */
+  platform: string | null;
+};
+
+export interface PuzzelInvoiceBridge {
   /** Shown to staff, e.g. "EMMA". */
   readonly name: string;
   isConnected(): Promise<boolean>;
   /**
-   * Apply the requested changes to the invoice of this reservation (none for
-   * a copy) and return it as PDF. Must not send it anywhere.
+   * The invoices of this reservation that the guest gets from the hotel, as
+   * PDF, as they are in the hotel system now. A stay can have two, for
+   * different items (paid in advance through a platform, and paid on arrival).
+   * Only reads. Throws with a German reason when a person has to decide.
    */
-  prepareInvoice(match: ReservationMatch, request: GuestRequest): Promise<PreparedInvoice>;
+  invoicesOf(stay: StayToInvoice): Promise<StayInvoices>;
 }
 
-/** Used until EMMA is connected: the invoice is attached by hand. */
+/** Without a hotel system: the invoice is attached by hand. */
 export class NotConnectedInvoiceBridge implements PuzzelInvoiceBridge {
   readonly name = 'EMMA';
   async isConnected() {
     return false;
   }
-  async findByNumber(): Promise<ReservationCandidate[]> {
-    throw new Error('EMMA ist noch nicht angebunden.');
-  }
-  async findByStay(): Promise<ReservationCandidate[]> {
-    throw new Error('EMMA ist noch nicht angebunden.');
-  }
-  async prepareInvoice(): Promise<PreparedInvoice> {
+  async invoicesOf(): Promise<StayInvoices> {
     throw new Error('EMMA ist noch nicht angebunden.');
   }
 }
 
-export const NOT_CONNECTED_NOTE = 'Die Rechnung kommt noch nicht automatisch (EMMA ist noch nicht angebunden). Bitte das PDF von Hand anhängen.';
+/**
+ * The same bridge for one click: several steps look at the invoices of a stay,
+ * they are fetched once. A fetch that failed is tried again.
+ */
+export function readOnce(bridge: PuzzelInvoiceBridge): PuzzelInvoiceBridge {
+  const read = new Map<string, Promise<StayInvoices>>();
+  return {
+    name: bridge.name,
+    isConnected: () => bridge.isConnected(),
+    invoicesOf: (stay) => {
+      const known = read.get(stay.reservationId);
+      if (known) return known;
+      const fetched = bridge.invoicesOf(stay).catch((e) => {
+        read.delete(stay.reservationId);
+        throw e;
+      });
+      read.set(stay.reservationId, fetched);
+      return fetched;
+    },
+  };
+}
+
+export const NOT_CONNECTED_NOTE = 'Die Rechnung kommt nicht automatisch (EMMA ist nicht verbunden). Bitte das PDF von Hand anhängen.';
+export const CONFIRM_NOTE = 'Bitte zuerst die Reservierung bestätigen, dann wird die Rechnung aus EMMA geholt.';
+const CHANGES_FIRST = 'Bitte zuerst in EMMA ändern';
+export const changesNote = (what: string[]) => `${CHANGES_FIRST} (${what.join(', ')}) und danach die Rechnung holen.`;
+export const EDITOR_NOTE = 'Bitte im Rechnungs-Editor prüfen';
+/** Does this note ask a person to look at the guest's wishes? Only who has seen it can say "fetch the invoice as it is". */
+export const asksAboutWishes = (note: string | null | undefined): boolean => !!note && (note.includes(CHANGES_FIRST) || note.includes(EDITOR_NOTE));
+export const NOT_IN_EMMA_NOTE = 'In EMMA bleibt der bisherige Empfänger stehen.';
+
+/** The mail names more reservations than the system takes: the invoices of the others are missing. */
+export const leftOutRequestsNote = (more: number): string | null =>
+  more > 0 ? `Die E-Mail nennt mehr als ${MAX_REQUESTS} Reservierungen: ${more} ${more === 1 ? 'fehlt hier und muss' : 'fehlen hier und müssen'} von Hand erledigt werden.` : null;
 
 /** Same shape as a checked upload, so it is stored the same way. */
 export type InvoiceFile = ReturnType<typeof checkUpload>;
@@ -70,7 +109,7 @@ export type InvoiceStepOutcome =
   | { step: 'FAILED'; note: string; reservations: FoundReservation[] };
 
 /** Check a PDF from the bridge like an upload: really a PDF, not too big, a safe name. */
-export function invoiceFileFrom(prepared: PreparedInvoice): InvoiceFile {
+export function invoiceFileFrom(prepared: InvoicePdf): InvoiceFile {
   const buf = prepared.pdf;
   if (!buf?.length) throw new Error('Die Rechnung ist leer.');
   if (buf.length > MAX_ATTACHMENT_BYTES) throw new Error('Die Rechnung ist größer als 10 MB.');
@@ -78,45 +117,94 @@ export function invoiceFileFrom(prepared: PreparedInvoice): InvoiceFile {
   return { fileName: safeFileName(prepared.fileName, '.pdf'), mimeType: 'application/pdf', size: buf.length, data: new Uint8Array(buf) };
 }
 
+/** The requests an invoice is needed for: those that ask for one, else the first (the reply announces one). */
+export function invoiceTargets(requests: GuestRequest[]): number[] {
+  const needed = requestsNeedingInvoice(requests).map((r) => requests.indexOf(r));
+  return needed.length ? needed : requests.length ? [0] : [];
+}
+
+/** The confirmed stays of these requests, each once: two requests can be about the same one, and one request about several. */
+export function staysToInvoice(results: StoredSearchResult[], targets: number[]): (StayToInvoice & { requestIndex: number })[] {
+  const stays = targets.flatMap((requestIndex) => {
+    const result = results.find((r) => r.requestIndex === requestIndex);
+    return confirmedStays(result).map(({ reservationId, label }) => ({ requestIndex, reservationId, label }));
+  });
+  return stays.filter((s, i) => stays.findIndex((x) => x.reservationId === s.reservationId) === i);
+}
+
+/** The invoices of these stays, in this order. After one that cannot be read, no more are asked for. */
+export const readInvoicesOf = (bridge: PuzzelInvoiceBridge, stays: StayToInvoice[]): Promise<PromiseSettledResult<StayInvoices>[]> =>
+  readEach(stays, ({ reservationId, label }) => bridge.invoicesOf({ reservationId, label }));
+
 /**
- * Run the invoice step for the requests of one ticket. Each request that
- * needs an invoice must lead to exactly one reservation (by number, or by
- * name with arrival or departure); otherwise a person decides (the step fails
- * with the reason and the candidates, and nothing is attached).
+ * Fetch the invoices for the requests of one ticket. Only for reservations a
+ * person has confirmed, so nobody gets an invoice because of a guess. Either
+ * all of them come or none is attached; the same when a wish of the guest is
+ * not clear enough to write it into the PDF without a person. What the
+ * guest wants goes onto every invoice of the stay that the hotel sends (the
+ * user's rule). What a platform like Expedia invoices itself is left out.
  */
-export async function runInvoiceStep(bridge: PuzzelInvoiceBridge, requests: GuestRequest[]): Promise<InvoiceStepOutcome> {
-  const needed = requestsNeedingInvoice(requests);
-  const targets = needed.length ? needed : requests.slice(0, 1);
+export async function runInvoiceStep(
+  bridge: PuzzelInvoiceBridge,
+  requests: GuestRequest[],
+  results: StoredSearchResult[],
+  /** A person says the hotel system is up to date: unclear wishes no longer hold the invoice back. */
+  opts: { changesDone?: boolean } = {},
+): Promise<InvoiceStepOutcome> {
+  const targets = invoiceTargets(requests);
   if (!targets.length) return { step: 'TODO', note: 'Die Anfrage nennt keine Rechnung. Bitte das PDF von Hand anhängen.' };
   if (!(await bridge.isConnected())) return { step: 'TODO', note: NOT_CONNECTED_NOTE };
+  const resultOf = (i: number) => results.find((r) => r.requestIndex === i);
+  if (!targets.every((i) => isConfirmed(resultOf(i)))) return { step: 'TODO', note: CONFIRM_NOTE };
+  const first = [...new Set(targets.flatMap((i) => inEmma(requests[i])))];
+  if (!opts.changesDone && first.length) return { step: 'TODO', note: changesNote(first) };
 
   const files: InvoiceFile[] = [];
   const found: FoundReservation[] = [];
-  for (const request of targets) {
-    const index = requests.indexOf(request);
-    const nr = targets.length > 1 ? `Anfrage ${index + 1}: ` : '';
-    let search: Awaited<ReturnType<typeof findReservation>>;
+  /** What was done, and to which invoices. */
+  const notes = new Map<string, string[]>();
+  /** What is left out, and of which stays. */
+  const leftOut = new Map<string, string[]>();
+  const remember = (to: Map<string, string[]>, note: string, which: string) => to.set(note, [...(to.get(note) ?? []), ...(which ? [which] : [])]);
+  const texts = (of: Map<string, string[]>) => [...of].map(([note, which]) => (which.length ? `${which.join(', ')}: ${note}` : note));
+  let edited = false;
+  const stays = staysToInvoice(results, targets);
+  const read = await readInvoicesOf(bridge, stays);
+  for (const [n, { requestIndex: index, reservationId, label }] of stays.entries()) {
+    found.push({ requestIndex: index, reservationId, label });
+    const several = confirmedStays(resultOf(index)).length > 1;
+    const nr = several ? `Reservierung ${reservationId}` : targets.length > 1 ? `Anfrage ${index + 1}` : '';
     try {
-      search = await findReservation(bridge, request.reservation);
+      const answer = read[n];
+      if (answer.status === 'rejected') throw answer.reason;
+      const { invoices: pdfs, platform } = answer.value;
+      if (platform) remember(leftOut, leftOutNote(platform), nr);
+      else if (!pdfs.length) throw new Error(`Zu dieser Reservierung gibt es in ${bridge.name} keine Rechnung.`);
+      const sameStay = targets.filter((i) => confirmedStays(resultOf(i)).some((s) => s.reservationId === reservationId));
+      // A mail that names both invoices of a stay can give two requests: their wishes count for both invoices.
+      const wishes = { changes: sameStay.flatMap((i) => requests[i].changes) };
+      for (const invoice of pdfs) {
+        invoiceFileFrom(invoice);
+        const done = await applyWishes(invoice.pdf, wishes, { holder: invoice.holder, invoiceNumber: invoice.invoiceNumber });
+        const which = targets.length > 1 || stays.length > 1 || pdfs.length > 1 ? (invoice.invoiceNumber ?? '') : '';
+        if (!done.ok) {
+          if (!opts.changesDone) return { step: 'TODO', note: `${which && `${which}: `}${EDITOR_NOTE}: ${done.why}.` };
+          remember(notes, `Der Empfänger wurde nicht geändert (${done.why}).`, which);
+        } else if (done.note) {
+          edited = true;
+          remember(notes, done.note, which);
+        }
+        files.push(invoiceFileFrom(done.ok ? { ...invoice, pdf: done.pdf } : invoice));
+      }
     } catch (e) {
-      return { step: 'FAILED', note: `${nr}Reservierung konnte nicht gesucht werden: ${safeErrorText(e, 200)}`, reservations: found };
-    }
-    if (search.status === 'not_found') return { step: 'FAILED', note: `${nr}${search.note}`, reservations: found };
-    if (search.status === 'choose') {
-      const labels = search.candidates.slice(0, 5).map((m) => m.label).join('; ');
-      return { step: 'FAILED', note: `${nr}${search.note} In Frage kommen: ${labels}. Bitte von Hand wählen.`, reservations: found };
-    }
-    const match = search.match;
-    const hit = { requestIndex: index, reservationId: match.reservationId, label: match.label };
-    try {
-      const prepared = await bridge.prepareInvoice({ reservationId: match.reservationId, label: match.label }, request);
-      files.push(invoiceFileFrom(prepared));
-      const note = [search.note, prepared.note].filter(Boolean).join(' ');
-      found.push({ ...hit, ...(note ? { note } : {}) });
-    } catch (e) {
-      found.push({ ...hit, ...(search.note ? { note: search.note } : {}) });
-      return { step: 'FAILED', note: `${nr}Rechnung konnte nicht erstellt werden: ${safeErrorText(e, 200)}`, reservations: found };
+      return { step: 'FAILED', note: `${nr && `${nr}: `}Rechnung konnte nicht geholt werden: ${safeErrorText(e, 200)}`, reservations: found };
     }
   }
-  return { step: 'DONE', files, reservations: found, note: null };
+  if (files.length > MAX_ATTACHMENTS_PER_REPLY) {
+    return { step: 'FAILED', note: `Es sind ${files.length} Rechnungen, eine Antwort kann höchstens ${MAX_ATTACHMENTS_PER_REPLY} Dateien haben. Bitte von Hand anhängen.`, reservations: found };
+  }
+  // Nothing to attach, and the text still says so: the person has to change it (or have it written again).
+  if (!files.length) return { step: 'TODO', note: `${texts(leftOut).join(' ')} Bitte prüfen, ob der Text dazu passt.` };
+  const all = [...texts(notes), ...(edited ? [NOT_IN_EMMA_NOTE] : []), ...texts(leftOut)];
+  return { step: 'DONE', files, reservations: found, note: all.length ? all.join(' ') : null };
 }

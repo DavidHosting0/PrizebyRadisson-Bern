@@ -224,6 +224,23 @@ export function loginPausedUntil(failedLogins: number, now: Date): Date | null {
   return new Date(now.getTime() + ms);
 }
 
+/** Requests to EMMA at the same time, at most. */
+const AT_ONCE = 4;
+
+/**
+ * Read something for each item, a few at a time, in the order of the items.
+ * The first one goes alone: if EMMA needs a new sign-in, that happens once.
+ * Nothing more is asked for after a failure, so the list may be shorter.
+ */
+export async function readEach<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = [];
+  while (out.length < items.length && !out.some((r) => r.status === 'rejected')) {
+    const next = items.slice(out.length, out.length + (out.length ? AT_ONCE : 1));
+    out.push(...(await Promise.allSettled(next.map((x) => read(x)))));
+  }
+  return out;
+}
+
 /** Error text that is safe to store and show: one line, no URLs with query strings. */
 export function safeErrorText(e: unknown, max = 300): string {
   const raw = e instanceof Error ? e.message : String(e);
@@ -306,30 +323,54 @@ export function messageDataFromEmail(
 /** Version of the AI input; bump it to have every ticket analysed again. */
 export const PUZZEL_ANALYSIS_VERSION = 'v2';
 
-/** Changes when the emails an analysis is based on change. */
-export function messagesHash(
-  messages: { puzzelEmailId: number; direction: string; bodyText: string }[],
-): string {
-  const h = createHash('sha256');
-  h.update(`${PUZZEL_ANALYSIS_VERSION}\n`);
+type HashedMail = { puzzelEmailId: number; direction: string; bodyText: string };
+
+/** One hash per mail an analysis may end with, the guest's newest first: that one, then each mail the hotel sent after it. */
+function mailHashes(messages: HashedMail[]): string[] {
+  const h = createHash('sha256').update(`${PUZZEL_ANALYSIS_VERSION}\n`);
+  let hashes: string[] = [];
   for (const m of [...messages].sort((a, b) => a.puzzelEmailId - b.puzzelEmailId)) {
     h.update(`${m.puzzelEmailId}|${m.direction}|${m.bodyText}\n--\n`);
+    if (m.direction === 'INBOUND') hashes = [];
+    hashes.push(h.copy().digest('hex'));
   }
-  return h.digest('hex');
+  return hashes;
+}
+
+/**
+ * Changes when the guest writes. What the hotel sends afterwards does not
+ * change what the guest wants, so it costs no new analysis; the next one reads
+ * it along with the guest's answer.
+ */
+export function messagesHash(messages: HashedMail[]): string {
+  return mailHashes(messages)[0] ?? '';
+}
+
+/** Does this hash of an analysis fit the mails? Until 2026-12-26 it covered the hotel's last mails as well. */
+export function fitsMails(hash: string, messages: HashedMail[]): boolean {
+  return mailHashes(messages).includes(hash);
 }
 
 /**
  * Whether a ticket needs a (new) analysis: there are emails, and the stored
  * analysis is missing, made before prepared replies, or for other emails.
  */
+/** Analyses from schemaVersion 2 on have requests and a reply kind. */
+export function hasRequestsShape(details: unknown): boolean {
+  const v = (details as { schemaVersion?: unknown } | null)?.schemaVersion;
+  return typeof v === 'number' && v >= 2;
+}
+
 export function analysisDue(
   analysis: { messagesHash: string; details: unknown } | null | undefined,
-  messages: { puzzelEmailId: number; direction: string; bodyText: string }[],
+  messages: HashedMail[],
 ): boolean {
   if (!messages.length) return false;
   if (!analysis) return true;
-  if ((analysis.details as { schemaVersion?: unknown } | null)?.schemaVersion !== 2) return true;
-  return analysis.messagesHash !== messagesHash(messages);
+  // Made before prepared replies (no schemaVersion 2 or later): analyse again. Version 2 lacks only
+  // the topics, which "assess again" adds; opening such a ticket does not pay for a new analysis.
+  if (!hasRequestsShape(analysis.details)) return true;
+  return !fitsMails(analysis.messagesHash, messages);
 }
 
 /**

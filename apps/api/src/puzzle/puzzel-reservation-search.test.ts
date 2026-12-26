@@ -1,0 +1,338 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { PuzzelMessageDirection, type Prisma } from '@prisma/client';
+import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
+import type { ReservationSensitivePayload } from '../reservations/reservation-sensitive';
+import { emptyReservation, hideReservationDetails, normalizeAnalysisDetails, type GuestRequest, type ReservationKeys } from './puzzel-guest-request';
+import type { EmmaReservationReader } from './puzzel-emma-reader.service';
+import {
+  PuzzelReservationSearchService,
+  RETRIES_PER_RUN,
+  RETRY_AFTER_MS,
+  mailDayOf,
+  searchDue,
+  searchRequests,
+} from './puzzel-reservation-search.service';
+import {
+  MAX_STAY_ROWS,
+  StoredReservationSource,
+  candidateFromSnapshot,
+  reservationNumberVariants,
+  type SnapshotReader,
+  type SnapshotRow,
+} from './puzzel-stored-reservations';
+
+// All names and numbers below are made up.
+
+/** Stored as plain JSON here; the real cipher encrypts it. */
+const cipher = { decryptSafe: (s: string) => s } as unknown as SecretCipherService;
+
+const sensitive = (over: Partial<ReservationSensitivePayload> = {}): string =>
+  JSON.stringify({ mainGuestName: null, mainClientName: null, companyName: null, groupName: null, groupId: null, bookingFileId: null, emmaStatus: '03', ...over });
+
+let nextId = 0;
+const row = (reservationId: string, arrival: string, departure: string, over: Partial<ReservationSensitivePayload> = {}, roomId: string | null = null): SnapshotRow => ({
+  id: `s${String(nextId++).padStart(5, '0')}`,
+  reservationId,
+  arrivalDate: new Date(`${arrival}T00:00:00.000Z`),
+  departureDate: new Date(`${departure}T00:00:00.000Z`),
+  roomId,
+  sensitiveEnc: sensitive(over),
+});
+
+/** Answers findMany like Postgres would for the queries the source makes, and counts them. */
+function fakeDb(rows: SnapshotRow[], details: Record<string, unknown> = {}): SnapshotReader & { calls: number } {
+  const db = {
+    calls: 0,
+    reservationSnapshot: {
+      findFirst: async (args: Prisma.ReservationSnapshotFindFirstArgs) => {
+        const guests = details[args.where?.reservationId as string];
+        return { detailEnc: guests ? JSON.stringify({ guests }) : null };
+      },
+      findMany: async (args: Prisma.ReservationSnapshotFindManyArgs) => {
+        db.calls++;
+        const where = args.where as {
+          reservationId?: { in: string[] };
+          arrivalDate?: { lte: Date };
+          departureDate?: { gte: Date };
+        };
+        let out = rows.filter(
+          (r) =>
+            (!where.reservationId || where.reservationId.in.includes(r.reservationId)) &&
+            (!where.arrivalDate || r.arrivalDate <= where.arrivalDate.lte) &&
+            (!where.departureDate || r.departureDate >= where.departureDate.gte),
+        );
+        out = [...out].sort((a, b) => a.id.localeCompare(b.id));
+        const cursor = (args.cursor as { id?: string } | undefined)?.id;
+        if (cursor) out = out.filter((r) => r.id > cursor);
+        return args.take ? out.slice(0, args.take) : out;
+      },
+    },
+  };
+  return db;
+}
+
+test('reservationNumberVariants: with and without the leading zeros', () => {
+  assert.deepEqual(reservationNumberVariants(' 0175 000 001 '), ['0175 000 001', '0175000001']);
+  assert.deepEqual(reservationNumberVariants('175000001'), ['175000001', '0175000001']);
+  assert.deepEqual(reservationNumberVariants('R-1001'), ['R-1001']);
+  assert.deepEqual(reservationNumberVariants('  '), []);
+});
+
+test('candidateFromSnapshot: names, label, numbers; lost web bookings do not count', () => {
+  const c = candidateFromSnapshot(
+    row('0100000001', '2026-11-10', '2026-11-12', { mainGuestName: 'BEISPIEL, MIA', mainClientName: 'Booking.com', groupName: 'Muster Seminar', bookingFileId: 'BK-778899' }, '410'),
+    JSON.parse(sensitive({ mainGuestName: 'BEISPIEL, MIA', mainClientName: 'Booking.com', groupName: 'Muster Seminar', bookingFileId: 'BK-778899' })),
+  );
+  assert.ok(c);
+  assert.equal(c.label, 'BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410');
+  assert.deepEqual(c.guestNames, ['BEISPIEL, MIA', 'Booking.com']);
+  assert.deepEqual(c.companyNames, ['Booking.com', 'Muster Seminar']);
+  assert.deepEqual(c.references, ['BK-778899']);
+  assert.equal(candidateFromSnapshot(row('x', '2026-11-10', '2026-11-12'), JSON.parse(sensitive({ emmaStatus: '04' }))), null);
+  assert.equal(candidateFromSnapshot(row('x', '2026-11-10', '2026-11-12'), null)?.label, '— · 10.11.–12.11.2026');
+});
+
+test('StoredReservationSource: number search, date windows page by page, each window read once', async () => {
+  const rows = [
+    row('0100000001', '2026-11-10', '2026-11-12', { mainGuestName: 'BEISPIEL, MIA' }),
+    row('0100000002', '2026-12-01', '2026-12-03', { mainGuestName: 'Tom Beispiel', emmaStatus: '04' }),
+    ...Array.from({ length: 1200 }, (_, i) => row(`02${String(i).padStart(8, '0')}`, '2026-10-20', '2026-10-21', { mainGuestName: `Gast ${i}` })),
+  ];
+  const db = fakeDb(rows);
+  const source = new StoredReservationSource(db, cipher, 'CHBRNPR');
+  assert.equal(source.canFindByNumber('reservationNumber'), true);
+  assert.equal(source.canFindByNumber('invoiceNumber'), false);
+  assert.deepEqual((await source.findByNumber('reservationNumber', '100000001')).map((c) => c.reservationId), ['0100000001']);
+  assert.deepEqual(await source.findByNumber('bookingReference', 'BK-1'), []);
+
+  db.calls = 0;
+  const stays = await source.findByStay('2026-10-05', '2027-01-06');
+  assert.equal(stays.length, 1201, 'the lost web booking is left out');
+  assert.equal(db.calls, 3, 'three pages of 500');
+  await source.findByStay('2026-10-05', '2027-01-06');
+  assert.equal(db.calls, 3, 'read once');
+  assert.deepEqual((await source.findByStay('2026-11-11', '2026-11-11')).map((c) => c.reservationId), ['0100000001']);
+});
+
+test('StoredReservationSource refuses a window with too many stays', async () => {
+  const many = { reservationSnapshot: { findFirst: async () => null, findMany: async (args: Prisma.ReservationSnapshotFindManyArgs) => Array.from({ length: args.take ?? 0 }, (_, i) => row(`${i}`, '2026-10-20', '2026-10-21')) } };
+  const source = new StoredReservationSource(many, cipher, 'CHBRNPR');
+  await assert.rejects(source.findByStay('2026-01-01', '2026-12-31'), new RegExp(`Mehr als ${MAX_STAY_ROWS}`));
+});
+
+test('mailDayOf: the guest\'s first mail, in hotel time', () => {
+  const mail = (direction: PuzzelMessageDirection, iso: string | null) => ({ direction, sentAt: iso ? new Date(iso) : null });
+  assert.equal(
+    mailDayOf(
+      [mail(PuzzelMessageDirection.OUTBOUND, '2027-01-01T10:00:00Z'), mail(PuzzelMessageDirection.INBOUND, '2027-01-04T23:30:00Z'), mail(PuzzelMessageDirection.INBOUND, '2027-01-09T08:00:00Z')],
+      null,
+    ),
+    '2027-01-05',
+    'half past midnight in Bern is already the 5th',
+  );
+  assert.equal(mailDayOf([mail(PuzzelMessageDirection.OUTBOUND, '2027-01-01T10:00:00Z')], null), '2027-01-01');
+  assert.equal(mailDayOf([mail(PuzzelMessageDirection.INBOUND, null)], new Date('2027-02-01T12:00:00Z')), '2027-02-01');
+  assert.equal(mailDayOf([], null), null);
+});
+
+const request = (reservation: Partial<ReservationKeys>, action: GuestRequest['action'] = 'resend_only'): GuestRequest => ({
+  action,
+  label: 'x',
+  reservation: { ...emptyReservation(), ...reservation },
+  changes: [],
+  sendTo: null,
+  allStays: false,
+});
+
+test('searchRequests: one result per reservation, in order, with the steps', async () => {
+  const source = new StoredReservationSource(
+    fakeDb([
+      row('0100000001', '2026-11-10', '2026-11-12', { mainGuestName: 'BEISPIEL, MIA' }, '410'),
+      row('0100000003', '2026-12-20', '2026-12-22', { mainGuestName: 'Leo Muster' }, '211'),
+    ]),
+    cipher,
+    'CHBRNPR',
+  );
+  const results = await searchRequests(
+    source,
+    [request({ guestName: 'Mia Beispiel' }), request({ reservationNumber: '100000003' }), request({}, 'complaint')],
+    '2027-01-05',
+  );
+  assert.deepEqual(results.map((r) => [r.requestIndex, r.status, r.via, r.match?.reservationId ?? null]), [
+    [0, 'found', 'guestMailWindow', '0100000001'],
+    [1, 'found', 'reservationNumber', '0100000003'],
+    [2, 'skipped', null, null],
+  ]);
+  assert.equal(results[0].match?.label, 'BEISPIEL, MIA · 10.11.–12.11.2026 · Zimmer 410');
+  assert.deepEqual(results[0].steps.map((st) => st.outcome), ['found', 'skipped', 'skipped']);
+
+  const hidden = hideReservationDetails({ searchedAt: 'now', source: 'emma_stored', mailDay: '2027-01-05', results });
+  assert.deepEqual(hidden.results.map((r) => [r.status, r.match, r.candidates.length]), [
+    ['found', null, 0],
+    ['found', null, 0],
+    ['skipped', null, 0],
+  ]);
+  assert.equal(hidden.results[0].steps.length, 3, 'what was searched stays visible');
+});
+
+test('searchRequests: compares the sender with the one reservation that was found, also with its other guests', async () => {
+  const db = fakeDb(
+    [
+      row('0100000001', '2026-11-10', '2026-11-12', { mainGuestName: 'BEISPIEL, MIA' }, '410'),
+      row('0100000003', '2026-12-20', '2026-12-22', { mainGuestName: 'Leo Muster' }, '211'),
+    ],
+    { '0100000001': [{ Surname: 'PROBE', FirstName: 'ANNA', Mail: 'anna.probe@example.com' }, { Name: 'BEISPIEL, MIA', Mail: null }] },
+  );
+  const source = new StoredReservationSource(db, cipher, 'CHBRNPR');
+  assert.deepEqual(await source.contactsOf('0100000001'), { names: ['PROBE, ANNA', 'BEISPIEL, MIA'], mails: ['anna.probe@example.com'] });
+  assert.deepEqual(await source.contactsOf('0100000003'), { names: [], mails: [] }, 'no details stored');
+
+  const sender = { address: 'anna.probe@example.com', name: null, signedName: null, signedCompany: null };
+  const requests = [request({ reservationNumber: '0100000001' }), request({ reservationNumber: '0100000003' }), request({ guestName: 'Nina Niemand' })];
+  const results = await searchRequests(source, requests, '2027-01-05', sender);
+  assert.deepEqual(results.map((r) => r.sender), [{ fits: true, reason: 'email' }, { fits: false, reason: 'stranger' }, null]);
+  assert.deepEqual((await searchRequests(source, requests, '2027-01-05')).map((r) => r.sender), [null, null, null], 'nobody to compare');
+
+  // The names still count when the addresses cannot be read.
+  source.contactsOf = async () => Promise.reject(new Error('offline'));
+  const offline = await searchRequests(source, requests, '2027-01-05', { ...sender, address: 'x@example.com', signedName: 'Mia Beispiel' });
+  assert.deepEqual(offline[0].sender, { fits: true, reason: 'name' });
+
+  const search = { searchedAt: 'now', source: 'emma_stored', mailDay: '2027-01-05', results };
+  assert.deepEqual(hideReservationDetails(search).results.map((r) => r.sender), [{ fits: true, reason: null }, { fits: false, reason: null }, null]);
+  // As it comes back from the database; searches from before the check have none.
+  const { sender: _gone, ...before } = results[0];
+  const stored = normalizeAnalysisDetails({ schemaVersion: 3, requests, reservationSearch: { ...search, results: [before, results[1]] } });
+  assert.deepEqual(stored.reservationSearch?.results.map((r) => r.sender), [null, { fits: false, reason: 'stranger' }]);
+});
+
+// ---------------------------------------------------------------------------
+// Searching again
+// ---------------------------------------------------------------------------
+
+const NOW = new Date('2027-01-05T12:00:00.000Z');
+const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
+const searchResult = (status: string) => ({ requestIndex: 0, status, via: null, match: null, candidates: [], note: null, steps: [] });
+const analysisDetails = (search: { hoursAgo: number; statuses: string[] } | null, guestName = 'Mia Beispiel') => ({
+  schemaVersion: 3,
+  topics: ['invoice'],
+  requests: [request({ guestName })],
+  reservationSearch: search && { searchedAt: hoursAgo(search.hoursAgo), source: 'emma_stored', mailDay: '2027-01-05', results: search.statuses.map(searchResult) },
+});
+
+test('searchDue: never searched, or something not found and long enough ago', () => {
+  const due = (search: Parameters<typeof analysisDetails>[0]) => searchDue(analysisDetails(search) as never, NOW);
+  const old = RETRY_AFTER_MS / 3600_000 + 1;
+  assert.equal(due(null), true);
+  assert.equal(due({ hoursAgo: old, statuses: ['found', 'not_found'] }), true);
+  assert.equal(due({ hoursAgo: 1, statuses: ['not_found'] }), false);
+  assert.equal(due({ hoursAgo: old, statuses: ['found', 'choose', 'skipped'] }), false);
+  assert.equal(searchDue({ requests: [], reservationSearch: null }, NOW), false);
+});
+
+type TicketFixture = { id: string; team: string; details: unknown };
+const ANALYSED_AT = new Date('2027-01-05T08:00:00.000Z');
+
+const notAsked = async () => assert.fail('EMMA must not be asked for this');
+const NO_EMMA: EmmaReservationReader = {
+  isAvailable: async () => false,
+  reservation: notAsked,
+  guests: notAsked,
+  staysOn: notAsked,
+  staysOfName: notAsked,
+  staysOfNumber: notAsked,
+  reservationOfInvoice: notAsked,
+};
+
+function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO_EMMA) {
+  const saved: { id: string; where: Record<string, unknown>; data: { updatedAt: Date; details: { topics: string[]; replyBasis: string; reservationSearch: { source: string; results: { status: string; sender: unknown }[] } } } }[] = [];
+  const seen: { where?: Record<string, unknown> } = {};
+  const prisma = {
+    ...fakeDb(stays),
+    puzzelTicket: {
+      findMany: async ({ where }: { where: Record<string, unknown> }) => {
+        seen.where = where;
+        return tickets.map((t) => ({ id: t.id, team: { name: t.team }, analysis: { details: t.details } }));
+      },
+      findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
+        const t = tickets.find((x) => x.id === where.id)!;
+        return {
+          reference: t.id,
+          openedAt: null,
+          team: { name: t.team },
+          analysis: { messagesHash: `hash-${t.id}`, category: 'RECHNUNG_ANGEFRAGT', details: t.details, updatedAt: ANALYSED_AT },
+          messages: [
+            { puzzelEmailId: 1, direction: PuzzelMessageDirection.INBOUND, sentAt: new Date('2027-01-05T09:00:00Z'), fromName: 'Mia Beispiel', fromAddress: 'mia@example.com' },
+          ],
+        };
+      },
+    },
+    puzzelTicketAnalysis: {
+      // Read again right before saving: a reply may have been stored meanwhile.
+      findUnique: async ({ where }: { where: { ticketId: string } }) => ({ details: { ...(tickets.find((t) => t.id === where.ticketId)!.details as object), replyBasis: 'ask' } }),
+      updateMany: async ({ where, data }: { where: { ticketId: string }; data: never }) => {
+        saved.push({ id: where.ticketId, where, data });
+        return { count: 1 };
+      },
+    },
+  };
+  return { service: new PuzzelReservationSearchService(prisma as never, cipher, emma), saved, seen };
+}
+
+test('retryOpenTickets: finds a reservation that EMMA brought later, without touching the time of the analysis', async () => {
+  const bern = 'PZ | Billing Bern';
+  const { service, saved, seen } = searchService(
+    [
+      { id: 'waiting', team: bern, details: analysisDetails({ hoursAgo: 20, statuses: ['not_found'] }) },
+      { id: 'found', team: bern, details: analysisDetails({ hoursAgo: 20, statuses: ['found'] }) },
+      { id: 'just-searched', team: bern, details: analysisDetails({ hoursAgo: 1, statuses: ['not_found'] }) },
+      { id: 'hamburg', team: 'PZ | Billing Hamburg-City', details: analysisDetails({ hoursAgo: 20, statuses: ['not_found'] }) },
+    ],
+    [row('0100000001', '2027-01-03', '2027-01-04', { mainGuestName: 'BEISPIEL, MIA' })],
+  );
+  assert.equal(await service.retryOpenTickets(NOW), 1);
+  assert.deepEqual(saved.map((x) => x.id), ['waiting']);
+  assert.equal(saved[0].data.details.reservationSearch.results[0].status, 'found');
+  assert.deepEqual(saved[0].data.details.reservationSearch.results[0].sender, { fits: false, reason: 'name_only' });
+  assert.deepEqual(saved[0].data.details.topics, ['invoice'], 'the rest of the analysis stays');
+  assert.equal(saved[0].data.details.replyBasis, 'ask', 'also what was stored while the search ran');
+  // The sync compares this time with the last loaded mails: a search must not hide mails that still need an analysis.
+  assert.equal(saved[0].data.updatedAt, ANALYSED_AT);
+  assert.deepEqual(saved[0].where, { ticketId: 'waiting', messagesHash: 'hash-waiting', updatedAt: ANALYSED_AT });
+  assert.deepEqual((seen.where?.analysis as { is: unknown }).is, { category: { not: 'SPAM' } });
+});
+
+test('retryOpenTickets: a few per run, longest waiting first, and it never throws', async () => {
+  const many = Array.from({ length: RETRIES_PER_RUN + 3 }, (_, i) => ({
+    id: `t${i}`,
+    team: 'PZ | Billing Bern',
+    details: analysisDetails({ hoursAgo: 10 + i, statuses: ['not_found'] }),
+  }));
+  const { service, saved } = searchService(many, []);
+  assert.equal(await service.retryOpenTickets(NOW), RETRIES_PER_RUN);
+  assert.deepEqual(saved.map((x) => x.id), ['t7', 't6', 't5', 't4', 't3']);
+
+  const broken = new PuzzelReservationSearchService({ puzzelTicket: { findMany: async () => Promise.reject(new Error('offline')) } } as never, cipher, NO_EMMA);
+  assert.equal(await broken.retryOpenTickets(NOW), 0);
+});
+
+test('searchTicket: with EMMA, a number is found that PrizeBern does not have stored; the search says where it looked', async () => {
+  const details = { ...analysisDetails(null), requests: [request({ guestName: 'Mia Beispiel', reservationNumber: '100000009' })] };
+  const ticket = { id: 'future', team: 'PZ | Billing Bern', details };
+  const emmaDay = (iso: string) => `/Date(${Date.parse(`${iso}T00:00:00Z`)})/`;
+  const emma: EmmaReservationReader = {
+    ...NO_EMMA,
+    isAvailable: async () => true,
+    reservation: async (_, id) => ({ ReservationId: id, ArrivalDate: emmaDay('2027-04-01'), DepartureDate: emmaDay('2027-04-03'), MainGuestName: 'BEISPIEL, MIA', Status: '03' }),
+    guests: async () => [{ Surname: 'BEISPIEL', FirstName: 'MIA', Mail: 'mia@example.com' }],
+  };
+  const live = searchService([ticket], [], emma);
+  await live.service.searchTicket('future');
+  const search = live.saved[0].data.details.reservationSearch;
+  assert.deepEqual([search.source, search.results[0].status, search.results[0].sender], ['emma_live', 'found', { fits: true, reason: 'email' }]);
+
+  const off = searchService([ticket], []);
+  await off.service.searchTicket('future');
+  assert.deepEqual([off.saved[0].data.details.reservationSearch.source, off.saved[0].data.details.reservationSearch.results[0].status], ['emma_stored', 'not_found']);
+});
