@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PuzzelAttachmentSource, PuzzelDraftStatus, PuzzelInvoiceStep } from '@prisma/client';
 import type { EmmaInvoice } from '../emma/emma-invoice-fetch';
-import { EmmaService } from '../emma/emma.service';
 import { InvoicePdfError, changeRecipient, readInvoice, type InvoiceView } from '../invoice-pdf/invoice-pdf';
 import type { Known } from '../invoice-pdf/invoice-recipient';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,6 +13,7 @@ import type { FoundReservation } from './puzzel-invoice-bridge';
 import { platformInList, platformOnInvoice } from './puzzel-platform-invoices';
 import { confirmedStays } from './puzzel-reservation-decision';
 import { readEach, safeErrorText } from './puzzel-sync-logic';
+import { NO_EMMA, PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /**
  * The invoice editor of a ticket: which invoices there are, what is on one,
@@ -51,7 +51,7 @@ const PDF = 'application/pdf';
 export class PuzzelInvoiceEditorService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly emma: EmmaService,
+    private readonly hotels: PuzzelTicketHotelService,
     private readonly actions: PuzzelActionsService,
     private readonly drafts: PuzzelDraftService,
   ) {}
@@ -70,11 +70,12 @@ export class PuzzelInvoiceEditorService {
 
   /** What can be opened: the invoices in EMMA and the PDFs already on the prepared reply. */
   async sources(ticketId: string, mayReadReservations: boolean) {
-    const [connected, confirmed, draftId] = await Promise.all([this.emma.isReady().catch(() => false), this.confirmed(ticketId), this.drafts.openDraftId(ticketId)]);
+    const emma = (await this.hotels.ofTicket(ticketId))?.invoices;
+    const [connected, confirmed, draftId] = await Promise.all([emma?.isReady().catch(() => false) ?? false, this.confirmed(ticketId), this.drafts.openDraftId(ticketId)]);
     // One that fails says so in its own row; the others are still read.
-    const read = await readEach(connected && mayReadReservations ? confirmed : [], async ({ reservationId, label }): Promise<EditorReservation> => {
+    const read = await readEach(emma && connected && mayReadReservations ? confirmed : [], async ({ reservationId, label }): Promise<EditorReservation> => {
       try {
-        const invoices = await this.emma.fetchReservationInvoices(reservationId);
+        const invoices = await emma!.fetchReservationInvoices(reservationId);
         return { reservationId, label, invoices: invoices.map((i) => ({ ...i, fileName: invoiceFileName(i.invoiceNumber), platform: platformInList(i) })), error: null };
       } catch (e) {
         return { reservationId, label, invoices: [], error: safeErrorText(e, 200) };
@@ -94,10 +95,12 @@ export class PuzzelInvoiceEditorService {
   /** One invoice as it is in EMMA. Only invoices of a reservation confirmed for this ticket. */
   async original(ticketId: string, reservationId: string, invoiceNumber: string): Promise<{ fileName: string; pdf: Buffer }> {
     if (!(await this.confirmed(ticketId)).some((r) => r.reservationId === reservationId)) throw new NotFoundException('Diese Reservierung ist für das Ticket nicht bestätigt');
+    const emma = (await this.hotels.ofTicket(ticketId))?.invoices;
+    if (!emma) throw new BadRequestException(NO_EMMA);
     try {
-      const invoice = (await this.emma.fetchReservationInvoices(reservationId)).find((i) => i.invoiceNumber === invoiceNumber);
+      const invoice = (await emma.fetchReservationInvoices(reservationId)).find((i) => i.invoiceNumber === invoiceNumber);
       if (!invoice) throw new NotFoundException('Diese Rechnung gibt es zu der Reservierung nicht');
-      const [pdf] = await this.emma.fetchInvoicePdfs([invoice.invoiceNumber]);
+      const [pdf] = await emma.fetchInvoicePdfs([invoice.invoiceNumber]);
       return { fileName: invoiceFileName(invoice.invoiceNumber), pdf };
     } catch (e) {
       if (e instanceof NotFoundException) throw e;

@@ -2,9 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma, PuzzelReservationDecision } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { normalizeAnalysisDetails } from './puzzel-guest-request';
-import { isHomeTeam } from './puzzel-hotels';
 import { DecisionInputError, confirmedStays, parseChoice, parseChoices, reservationIdFrom, searchQuality, searchedAs, type SearchQuality } from './puzzel-reservation-decision';
-import { readPuzzelConfig } from './puzzel-sync-logic';
+import { NO_EMMA, PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /** The hit rate looks back this far, so it shows how the search is now. */
 export const QUALITY_DAYS = 90;
@@ -24,19 +23,18 @@ function checked<T>(fn: () => T): T {
 /** Keeps what people decide about a ticket's reservations. Writes nothing to Puzzel or EMMA. */
 @Injectable()
 export class PuzzelReservationDecisionService {
-  private readonly config = readPuzzelConfig();
-
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly hotels: PuzzelTicketHotelService,
+  ) {}
 
   private async load(ticketId: string) {
     const ticket = await this.prisma.puzzelTicket.findUnique({
       where: { id: ticketId },
-      select: { team: { select: { name: true } }, analysis: { select: { details: true } } },
+      select: { team: { select: { id: true, name: true } }, analysis: { select: { details: true } } },
     });
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
-    if (!isHomeTeam(ticket.team?.name, this.config.defaultTeamName)) {
-      throw new BadRequestException('Reservierungen gibt es nur zu Tickets des eigenen Hotels.');
-    }
+    if (!(await this.hotels.ofTeam(ticket.team))) throw new BadRequestException(NO_EMMA);
     return normalizeAnalysisDetails(ticket.analysis?.details);
   }
 

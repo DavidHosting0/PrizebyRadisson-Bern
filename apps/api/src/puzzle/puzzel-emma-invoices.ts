@@ -1,11 +1,10 @@
-import { Injectable } from '@nestjs/common';
 import type { EmmaInvoice } from '../emma/emma-invoice-fetch';
-import { EmmaService } from '../emma/emma.service';
 import { InvoicePdfError, readInvoice } from '../invoice-pdf/invoice-pdf';
+import type { EmmaInvoiceReads } from './puzzel-hotel-emma';
 import type { InvoicePdf, PuzzelInvoiceBridge, StayInvoices, StayToInvoice } from './puzzel-invoice-bridge';
 import { platformNamed, platformOnInvoice } from './puzzel-platform-invoices';
 
-/** The invoices of a reservation from EMMA. Only reads. */
+/** The invoices of a reservation from the EMMA of its hotel. Only reads. */
 
 const CANCELLED = /cancel|storn|void|revers|annul/i;
 /** Finished invoices. Any other word of EMMA's: a person decides. */
@@ -41,11 +40,10 @@ async function platformOf(invoice: InvoicePdf): Promise<string | null> {
   }
 }
 
-@Injectable()
 export class EmmaInvoiceBridge implements PuzzelInvoiceBridge {
   readonly name = 'EMMA';
 
-  constructor(private readonly emma: EmmaService) {}
+  constructor(private readonly emma: EmmaInvoiceReads) {}
 
   isConnected(): Promise<boolean> {
     return this.emma.isReady();

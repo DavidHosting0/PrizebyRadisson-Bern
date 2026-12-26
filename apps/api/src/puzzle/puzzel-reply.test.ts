@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService, type PuzzelAiInput } from './puzzel-ai.service';
 import {
   emptyReservation,
@@ -300,8 +301,10 @@ function setup(
     },
   };
   const ai = { isConfigured: async () => true, writeReply: async () => write(asked++) };
+  // No hotel but Bern has an EMMA sign-in here.
+  const hotels = new PuzzelTicketHotelService({} as never, {} as never, {} as never, { of: async () => null } as never);
   const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]), platformInvoices: async () => look(), invoiceReader: () => null };
-  const service = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, drafts as never);
+  const service = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, drafts as never, hotels);
   return { service, saved, synced, asked: () => asked };
 }
 

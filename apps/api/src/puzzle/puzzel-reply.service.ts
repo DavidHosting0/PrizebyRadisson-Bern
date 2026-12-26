@@ -7,10 +7,10 @@ import { PuzzelAiNotConfiguredError, PuzzelAiService, aiInputOf } from './puzzel
 import { planDraft, sendStateOf } from './puzzel-draft-logic';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails, type AnalysisDetails } from './puzzel-guest-request';
-import { isHomeTeam } from './puzzel-hotels';
 import type { PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { expectsNoReply, replyBasis, replyDue, type WrittenReply } from './puzzel-reply';
 import { ACTIVE_TICKET_STATUSES, fitsMails, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /**
  * Has the AI write a ticket's reply after its reservations were searched, and
@@ -43,7 +43,7 @@ const STATE_SELECT = {
   id: true,
   reference: true,
   status: true,
-  team: { select: { name: true } },
+  team: { select: { id: true, name: true } },
   analysis: { select: { messagesHash: true, updatedAt: true, category: true, details: true } },
   draft: { select: DRAFT_SELECT },
   messages: { orderBy: { puzzelEmailId: 'desc' }, take: 1, select: { direction: true } },
@@ -99,6 +99,7 @@ export class PuzzelReplyService {
     private readonly ai: PuzzelAiService,
     private readonly settings: SettingsService,
     private readonly drafts: PuzzelDraftService,
+    private readonly hotels: PuzzelTicketHotelService,
   ) {}
 
   /**
@@ -112,7 +113,7 @@ export class PuzzelReplyService {
       if (!opts.force) return running;
       await running.catch(() => undefined);
     }
-    const job = this.run(ticketId, opts.force ?? false, opts.invoices ?? this.drafts.invoiceReader()).finally(() => {
+    const job = this.run(ticketId, opts.force ?? false, opts.invoices ?? this.drafts.invoiceReader(ticketId)).finally(() => {
       if (this.writing.get(ticketId) === job) this.writing.delete(ticketId);
     });
     this.writing.set(ticketId, job);
@@ -226,7 +227,8 @@ export class PuzzelReplyService {
         select: STATE_SELECT,
         orderBy: { lastActivityAt: { sort: 'desc', nulls: 'last' } },
       });
-      const due = tickets.filter((t) => this.wanted(t) && !this.searchComesFirst(t));
+      const due: TicketState[] = [];
+      for (const t of tickets) if (this.wanted(t) && !(await this.searchComesFirst(t))) due.push(t);
       if (!due.length || !(await this.ai.isConfigured())) return warnings;
       for (const t of due.slice(0, REPLIES_PER_RUN)) {
         try {
@@ -244,9 +246,9 @@ export class PuzzelReplyService {
   }
 
   /** Its reservations were never searched (the analysis is just being made, or was cut off); retryOpenTickets does that. */
-  private searchComesFirst(t: TicketState): boolean {
-    if (!t.analysis || t.analysis.category === 'SPAM' || !isHomeTeam(t.team?.name, this.config.defaultTeamName)) return false;
+  private async searchComesFirst(t: TicketState): Promise<boolean> {
+    if (!t.analysis || t.analysis.category === 'SPAM') return false;
     const details = normalizeAnalysisDetails(t.analysis.details);
-    return !details.reservationSearch && details.requests.length > 0;
+    return !details.reservationSearch && details.requests.length > 0 && this.hotels.canSearch(await this.hotels.ofTeam(t.team));
   }
 }

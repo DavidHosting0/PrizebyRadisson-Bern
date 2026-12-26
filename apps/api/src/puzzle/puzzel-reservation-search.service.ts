@@ -1,5 +1,5 @@
 import { dateTimeFormat } from '@housekeeping/shared';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, PuzzelMessageDirection, PuzzelTicketCategory } from '@prisma/client';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,24 +15,28 @@ import {
   type StoredReservationSearch,
   type StoredSearchResult,
 } from './puzzel-guest-request';
-import { PuzzelEmmaReaderService, type EmmaReservationReader } from './puzzel-emma-reader.service';
 import { EmmaReservationSource, LIVE_SOURCE } from './puzzel-emma-reservations';
-import { isHomeTeam } from './puzzel-hotels';
+import type { HotelEmma } from './puzzel-hotel-emma';
 import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } from './puzzel-reservation-decision';
 import { isPlaceholderName, sameGuest, sameReference, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
 import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
-import { ACTIVE_TICKET_STATUSES, readEach, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, readEach, safeErrorText } from './puzzel-sync-logic';
 import { STORED_SOURCE, StoredReservationSource } from './puzzel-stored-reservations';
+import { NO_EMMA, PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /**
  * After each analysis: look for every reservation the guest mentions, in
  * EMMA itself and in the reservations PrizeBern keeps from EMMA
  * (puzzel-emma-reservations), following each one's search plan, and
  * store the outcome with the analysis (details.reservationSearch). Only
- * reads; never writes to EMMA or Puzzel. Only for the home hotel (Bern). A
- * reservation that was found is compared with the sender of the newest mail
- * (puzzel-sender-check).
+ * reads; never writes to EMMA or Puzzel. A reservation that was found is
+ * compared with the sender of the newest mail (puzzel-sender-check).
+ *
+ * Each ticket is searched in the EMMA of its own hotel
+ * (puzzel-ticket-hotel.service). The reservations PrizeBern keeps are Bern's,
+ * so they stand only behind Bern's; for another hotel nothing is stored while
+ * its EMMA does not answer, and the sync tries again later.
  *
  * Open tickets with a reservation that was not found are searched again by
  * the sync, a few per run (retryOpenTickets). That costs no AI call.
@@ -46,8 +50,12 @@ const HOTEL_TIME_ZONE = 'Europe/Zurich';
 const dayInHotel = dateTimeFormat('en-CA', { timeZone: HOTEL_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 /** Open tickets without a hit are searched again after this time: the EMMA sync adds reservations all day. */
 export const RETRY_AFTER_MS = 6 * 3600_000;
-/** Tickets searched again per sync run. */
+/** Tickets searched again per sync run, for each hotel. */
 export const RETRIES_PER_RUN = 5;
+/** The search looked only into the EMMA of another hotel. The page says "in EMMA". */
+const OTHER_HOTEL_SOURCE = 'emma_hotel';
+/** After a search without an answer from EMMA the sync leaves the ticket alone for this time. */
+const NO_ANSWER_PAUSE_MS = 3600_000;
 
 export class ReservationSearchUnavailableError extends Error {}
 
@@ -99,6 +107,7 @@ function forTicket(source: ReservationSource, rejected: string[]): ReservationSo
         }
       : {}),
     ...(source.canFindByNumber ? { canFindByNumber: (kind) => source.canFindByNumber!(kind) } : {}),
+    ...(source.canFindStays ? { canFindStays: (query, match) => source.canFindStays!(query, match) } : {}),
     ...(source.findByAddress ? { findByAddress: async (address, from, to) => left(await source.findByAddress!(address, from, to)) } : {}),
     ...(source.contactsOf
       ? {
@@ -229,53 +238,68 @@ export function searchDue(details: Pick<AnalysisDetails, 'requests' | 'reservati
 @Injectable()
 export class PuzzelReservationSearchService {
   private readonly log = new Logger(PuzzelReservationSearchService.name);
-  private readonly config = readPuzzelConfig();
-  private readonly hotelId = process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
+  /** Ticket → until when the sync does not search it again: EMMA gave no answer. */
+  private readonly pausedUntil = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: SecretCipherService,
-    @Inject(PuzzelEmmaReaderService) private readonly emma: EmmaReservationReader,
+    private readonly hotels: PuzzelTicketHotelService,
   ) {}
 
-  /** Where this ticket's reservations are searched: EMMA first, or only the stored ones while EMMA cannot be asked. */
-  private async openSource(reference: string): Promise<{ source: ReservationSource; name: () => string }> {
-    const stored = new StoredReservationSource(this.prisma, this.cipher, this.hotelId);
-    if (!(await this.emma.isAvailable().catch(() => false))) return { source: stored, name: () => STORED_SOURCE };
-    const live = new EmmaReservationSource(this.emma, stored, this.hotelId, (e) =>
-      this.log.warn(`[Puzzel] Ticket ${reference}: EMMA nicht erreichbar, suche in den gespeicherten Reservierungen: ${safeErrorText(e)}`),
+  /**
+   * Where this ticket's reservations are searched: the EMMA of its hotel. For
+   * Bern the stored ones stand behind it, or answer alone while EMMA cannot be
+   * asked. noAnswer: another hotel's EMMA is silent, so the outcome says nothing.
+   */
+  private async openSource(hotel: HotelEmma, reference: string): Promise<{ source: ReservationSource; name: () => string; noAnswer: () => boolean }> {
+    const stored = hotel.home ? new StoredReservationSource(this.prisma, this.cipher, hotel.hotelId) : null;
+    const available = await hotel.reader.isAvailable().catch(() => false);
+    if (!available && stored) return { source: stored, name: () => STORED_SOURCE, noAnswer: () => false };
+    const live = new EmmaReservationSource(hotel.reader, stored, hotel.hotelId, (e) =>
+      this.log.warn(`[Puzzel] Ticket ${reference}: EMMA (${hotel.label}) nicht erreichbar${stored ? ', suche in den gespeicherten Reservierungen' : ''}: ${safeErrorText(e)}`),
     );
-    return { source: live, name: () => (live.answered ? LIVE_SOURCE : STORED_SOURCE) };
+    live.down = !available;
+    return { source: live, name: () => (!stored ? OTHER_HOTEL_SOURCE : live.answered ? LIVE_SOURCE : STORED_SOURCE), noAnswer: () => !stored && live.down };
   }
 
   /**
    * Search the ticket's reservations and store the outcome with its analysis.
    * Returns null when there is nothing to search (no analysis, advertising).
-   * Throws ReservationSearchUnavailableError for another hotel's ticket.
+   * Throws ReservationSearchUnavailableError when the ticket's hotel has no
+   * EMMA sign-in, or its EMMA does not answer. decided: a person has just said
+   * which reservation it is; that is stored in any case.
    */
-  async searchTicket(ticketId: string): Promise<StoredReservationSearch | null> {
+  async searchTicket(ticketId: string, opts: { decided?: boolean } = {}): Promise<StoredReservationSearch | null> {
     const ticket = await this.prisma.puzzelTicket.findUniqueOrThrow({
       where: { id: ticketId },
       select: {
         reference: true,
         openedAt: true,
-        team: { select: { name: true } },
+        team: { select: { id: true, name: true } },
         analysis: { select: { messagesHash: true, category: true, details: true, updatedAt: true } },
         messages: { select: { puzzelEmailId: true, direction: true, sentAt: true, fromName: true, fromAddress: true } },
         reservationDecisions: { orderBy: { updatedAt: 'asc' }, select: { reservationId: true, decision: true, requestIndex: true } },
       },
     });
     if (!ticket.analysis || ticket.analysis.category === PuzzelTicketCategory.SPAM) return null;
-    if (!isHomeTeam(ticket.team?.name, this.config.defaultTeamName)) {
-      throw new ReservationSearchUnavailableError('Reservierungen werden nur für Tickets des eigenen Hotels gesucht.');
-    }
+    const hotel = await this.hotels.ofTeam(ticket.team);
+    if (!hotel) throw new ReservationSearchUnavailableError(NO_EMMA);
     const details = normalizeAnalysisDetails(ticket.analysis.details);
     if (!details.requests.length) return null;
 
     const mailDay = mailDayOf(ticket.messages, ticket.openedAt);
     const started = Date.now();
-    const { source, name } = await this.openSource(ticket.reference);
+    const { source, name, noAnswer } = await this.openSource(hotel, ticket.reference);
     const results = await searchRequests(source, details.requests, mailDay, newestSender(ticket.messages, details.sender), ticket.reservationDecisions);
+    if (noAnswer() && !opts.decided) {
+      this.pausedUntil.set(ticketId, started + NO_ANSWER_PAUSE_MS);
+      throw new ReservationSearchUnavailableError(`EMMA von ${hotel.label} antwortet gerade nicht. Bitte später noch einmal suchen.`);
+    }
+    this.pausedUntil.delete(ticketId);
+    if ((await this.hotels.ofTicket(ticketId))?.hotelId !== hotel.hotelId) {
+      throw new ReservationSearchUnavailableError('Das Ticket gehört inzwischen zu einem anderen Hotel. Bitte die Seite neu laden.');
+    }
     const search: StoredReservationSearch = { searchedAt: new Date().toISOString(), source: name(), mailDay, results };
 
     // Store it only with the analysis it was made for (a newer one brings its own search). The time of the
@@ -301,7 +325,8 @@ export class PuzzelReservationSearchService {
 
   /**
    * For the sync: search open tickets again whose reservations were not all
-   * found, longest waiting first. Never throws. Returns how many were searched.
+   * found, longest waiting first, a few for each hotel. Never throws. Returns
+   * how many were searched.
    */
   async retryOpenTickets(now = new Date()): Promise<number> {
     try {
@@ -311,24 +336,36 @@ export class PuzzelReservationSearchService {
           team: { syncEnabled: true },
           analysis: { is: { category: { not: PuzzelTicketCategory.SPAM } } },
         },
-        select: { id: true, team: { select: { name: true } }, analysis: { select: { details: true } } },
+        select: { id: true, team: { select: { id: true, name: true } }, analysis: { select: { details: true } } },
       });
-      const due = tickets
-        .filter((t) => isHomeTeam(t.team?.name, this.config.defaultTeamName))
-        .map((t) => ({ id: t.id, details: normalizeAnalysisDetails(t.analysis?.details) }))
-        .filter((t) => searchDue(t.details, now))
-        .map((t) => ({ id: t.id, searchedAt: t.details.reservationSearch?.searchedAt ?? '' }))
-        .sort((a, b) => a.searchedAt.localeCompare(b.searchedAt))
-        .slice(0, RETRIES_PER_RUN);
-      for (const t of due) await this.searchAfterAnalysis(t.id);
-      return due.length;
+      const teams = new Map(tickets.flatMap(({ team }) => (team ? [[team.id, team]] : [])));
+      const hotels = await Promise.all([...teams.values()].map(async (team) => ({ team, hotel: await this.hotels.ofTeam(team) })));
+      let searched = 0;
+      // Bern first: another hotel's EMMA that does not answer must not keep it waiting.
+      for (const { team, hotel } of hotels.sort((a, b) => Number(b.hotel?.home ?? false) - Number(a.hotel?.home ?? false))) {
+        if (!(await this.hotels.canSearch(hotel))) continue;
+        const due = tickets
+          .filter((t) => t.team?.id === team.id && (this.pausedUntil.get(t.id) ?? 0) <= now.getTime())
+          .map((t) => ({ id: t.id, details: normalizeAnalysisDetails(t.analysis?.details) }))
+          .filter((t) => searchDue(t.details, now))
+          .map((t) => ({ id: t.id, searchedAt: t.details.reservationSearch?.searchedAt ?? '' }))
+          .sort((a, b) => a.searchedAt.localeCompare(b.searchedAt))
+          .slice(0, RETRIES_PER_RUN);
+        for (const t of due) {
+          await this.searchAfterAnalysis(t.id);
+          searched++;
+          // No answer for this one: the next would only wait for nothing too.
+          if (this.pausedUntil.has(t.id)) break;
+        }
+      }
+      return searched;
     } catch (e) {
       this.log.warn(`[Puzzel] Reservierungen nicht erneut gesucht: ${safeErrorText(e)}`);
       return 0;
     }
   }
 
-  /** Like searchTicket, for after an analysis: never throws, skips other hotels quietly. */
+  /** Like searchTicket, for after an analysis: never throws, skips hotels without EMMA quietly. */
   async searchAfterAnalysis(ticketId: string): Promise<void> {
     try {
       await this.searchTicket(ticketId);

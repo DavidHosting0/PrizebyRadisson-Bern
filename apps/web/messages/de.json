@@ -2066,7 +2066,8 @@
         "emma_live": "in EMMA und in den gespeicherten Reservierungen",
         "other": "in EMMA"
       },
-      "unavailable": "Reservierungen werden nur für Tickets des eigenen Hotels gesucht.",
+      "unavailable": "Für dieses Hotel ist kein EMMA-Zugang eingetragen, deshalb werden keine Reservierungen gesucht.",
+      "notYet": "Noch nicht gesucht",
       "foundHidden": "Reservierung gefunden (welche, sehen nur Personen mit Zugriff auf Reservierungen)",
       "choose": "{count, plural, one {Eine Reservierung kommt in Frage, bitte prüfen} other {# Reservierungen kommen in Frage, bitte wählen}}",
       "chooseHidden": "Nicht eindeutig: Eine Person mit Zugriff auf Reservierungen muss wählen",

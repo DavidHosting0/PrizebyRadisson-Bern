@@ -11,6 +11,8 @@ import {
   apiErrorText,
   formatDateTimeShort,
   type PuzzelActionSettings,
+  type PuzzelHotelEmma,
+  type PuzzelHotelEmmaTest,
   type PuzzelLoginMeta,
   type PuzzelOverview,
   type PuzzelSearchQuality,
@@ -73,6 +75,7 @@ export default function AdminPuzzelPage() {
             <>
               <ConnectionSection overview={overview} />
               <TeamsSection teams={overview.teams} />
+              <HotelEmmaSection />
               <ActionsSection />
               <SearchQualitySection />
               <SyncSection overview={overview} runs={runsQuery.data ?? []} loading={runsQuery.isLoading} />
@@ -295,6 +298,189 @@ function TeamsSection({ teams }: { teams: PuzzelTeam[] }) {
         <p className="mt-2 text-xs text-[#E08A8A]">{apiErrorText(teamMut.error, 'Änderung fehlgeschlagen.')}</p>
       )}
     </SettingsRow>
+  );
+}
+
+/** EMMA of the hotels other than Bern. Only admins get it from the server. */
+function HotelEmmaSection() {
+  const queryClient = useQueryClient();
+  const key = ['puzzle', 'hotel-emma'];
+  const hotelsQuery = useQuery({ queryKey: key, queryFn: () => api<PuzzelHotelEmma[]>('/puzzle/hotel-emma') });
+  const hotels = hotelsQuery.data;
+  const setHotels = (next: PuzzelHotelEmma[]) => queryClient.setQueryData(key, next);
+  return (
+    <SettingsRow
+      title="EMMA anderer Hotels"
+      hint="Für Tickets anderer Hotels sucht PrizeBern im EMMA dieses Hotels. Der Zugang gilt nur für die Puzzel-Tickets dieses Hotels. Bern bleibt unter Admin → EMMA."
+    >
+      {hotelsQuery.isError ? (
+        <p className="text-[#E08A8A]">{apiErrorText(hotelsQuery.error, 'Laden fehlgeschlagen.')}</p>
+      ) : !hotels ? (
+        <p className="text-sidebar-muted">Lädt …</p>
+      ) : hotels.length === 0 ? (
+        <p className="text-sidebar-muted">Sobald oben ein weiteres Hotel eingeschaltet ist, kannst du hier seinen EMMA-Zugang eintragen.</p>
+      ) : (
+        <div className="space-y-6">
+          {hotels.map((h) => (
+            <HotelEmmaForm key={h.teamId} hotel={h} onChange={setHotels} />
+          ))}
+        </div>
+      )}
+    </SettingsRow>
+  );
+}
+
+const EMPTY_LOGIN = { hotelId: '', sapUser: '', sapPassword: '', operatorCode: '', operatorPassword: '' };
+
+const EMMA_FIELDS: { key: keyof typeof EMPTY_LOGIN; label: string; hint: string; required?: boolean }[] = [
+  { key: 'hotelId', label: 'Hotel-Kennung', hint: 'Kürzel des Hotels in EMMA. Bei Bern ist es CHBRNPR.', required: true },
+  { key: 'sapUser', label: 'SAP-Benutzer (Shared User)', hint: 'Bei Bern ist es chbrnprf2.', required: true },
+  { key: 'sapPassword', label: 'SAP-Passwort', hint: '' },
+  { key: 'operatorCode', label: 'Operator-Code', hint: 'Dein Code in diesem Hotel.' },
+  { key: 'operatorPassword', label: 'Operator-Passwort', hint: '' },
+];
+
+function HotelEmmaForm({ hotel, onChange }: { hotel: PuzzelHotelEmma; onChange: (next: PuzzelHotelEmma[]) => void }) {
+  const [form, setForm] = useState<typeof EMPTY_LOGIN | null>(null);
+  const path = `/puzzle/hotel-emma/${encodeURIComponent(hotel.teamId)}`;
+  const saveMut = useMutation({
+    mutationFn: (body: typeof EMPTY_LOGIN) => api<PuzzelHotelEmma[]>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+    onSuccess: (next) => {
+      setForm(null);
+      testMut.reset();
+      onChange(next);
+    },
+  });
+  const removeMut = useMutation({
+    mutationFn: () => api<PuzzelHotelEmma[]>(path, { method: 'DELETE' }),
+    onSuccess: (next) => {
+      testMut.reset();
+      onChange(next);
+    },
+  });
+  const testMut = useMutation({
+    mutationFn: () => api<PuzzelHotelEmmaTest>(`${path}/test`, { method: 'POST' }),
+    onSuccess: (r) => onChange(r.hotels),
+  });
+  const saved: Partial<Record<keyof typeof EMPTY_LOGIN, boolean>> = { sapPassword: hotel.hasSapPassword, operatorPassword: hotel.hasOperatorPassword };
+  const missing = <span className="text-sidebar-muted">fehlt</span>;
+  const busy = testMut.isPending || removeMut.isPending;
+
+  return (
+    <div>
+      <h3 className="mb-1 font-medium text-white">{hotel.hotel}</h3>
+      {form ? (
+        <form
+          className="mt-3 grid max-w-md gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveMut.mutate(form);
+          }}
+        >
+          {EMMA_FIELDS.map(({ key, label, hint, required }) => {
+            const secret = key === 'sapPassword' || key === 'operatorPassword';
+            return (
+              <label key={key} className="block">
+                <span className="mb-1 block text-xs text-sidebar-muted">{label}</span>
+                <input
+                  type={secret ? 'password' : 'text'}
+                  required={required}
+                  autoComplete={secret ? 'new-password' : 'off'}
+                  value={form[key]}
+                  onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+                  placeholder={saved[key] ? 'Leer lassen, um das gespeicherte zu behalten' : ''}
+                  className={clsx(APP_DARK_INPUT, 'w-full py-2')}
+                />
+                {hint && <span className="mt-1 block text-xs text-sidebar-muted">{hint}</span>}
+              </label>
+            );
+          })}
+          <p className="text-xs text-sidebar-muted">E-Mail, Passwort und 2FA kommen von Admin → EMMA, sie sind für alle Hotels gleich.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="submit" className={PRIMARY_BTN} disabled={saveMut.isPending}>
+              {saveMut.isPending ? 'Speichert …' : 'Speichern'}
+            </button>
+            <button type="button" className={BTN} onClick={() => setForm(null)}>
+              Abbrechen
+            </button>
+            {saveMut.isError && <span className="text-xs text-[#E08A8A]">{apiErrorText(saveMut.error, 'Speichern fehlgeschlagen.')}</span>}
+          </div>
+        </form>
+      ) : (
+        <>
+          {hotel.stored && (
+            <>
+              <KeyValue label="Hotel-Kennung">{hotel.hotelId ?? missing}</KeyValue>
+              <KeyValue label="SAP-Benutzer">{hotel.sapUser ?? missing}</KeyValue>
+              <KeyValue label="SAP-Passwort">{hotel.hasSapPassword ? 'gespeichert' : missing}</KeyValue>
+              <KeyValue label="Operator-Code">{hotel.operatorCode ?? <span className="text-sidebar-muted">nicht eingetragen</span>}</KeyValue>
+              {hotel.operatorCode && <KeyValue label="Operator-Passwort">{hotel.hasOperatorPassword ? 'gespeichert' : missing}</KeyValue>}
+            </>
+          )}
+          <KeyValue label="Status">
+            <Dot color={hotel.problem || hotel.stopped ? 'bg-sidebar-muted' : hotel.signedInAt ? 'bg-success' : 'bg-warning'} />
+            {hotel.problem ??
+              (hotel.stopped
+                ? 'angehalten: EMMA hat die Anmeldung mehrmals abgelehnt. Bitte die Daten prüfen und dann testen.'
+                : hotel.pausedUntil
+                  ? `Pause nach einem Fehler, nächster Versuch ab ${formatDateTimeShort(hotel.pausedUntil, LOC)}`
+                  : hotel.signedInAt
+                    ? `angemeldet seit ${formatDateTimeShort(hotel.signedInAt, LOC)}`
+                    : 'noch nicht angemeldet, bitte testen')}
+          </KeyValue>
+          {hotel.lastError && (
+            <KeyValue label="Letzter Fehler">
+              <span className="text-[#E08A8A]">{hotel.lastError}</span>
+            </KeyValue>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={BTN}
+              disabled={busy}
+              onClick={() => {
+                saveMut.reset();
+                setForm({ ...EMPTY_LOGIN, hotelId: hotel.hotelId ?? '', sapUser: hotel.sapUser ?? '', operatorCode: hotel.operatorCode ?? '' });
+              }}
+            >
+              {hotel.stored ? 'Zugangsdaten ändern' : 'Zugangsdaten eintragen'}
+            </button>
+            {hotel.stored && (
+              <>
+                <button type="button" className={BTN} disabled={busy || !!hotel.problem} onClick={() => testMut.mutate()}>
+                  {testMut.isPending ? 'Anmeldung läuft …' : 'Anmeldung testen'}
+                </button>
+                <button
+                  type="button"
+                  className={BTN}
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm(`EMMA-Zugang für ${hotel.hotel} wirklich entfernen? Reservierungen dieses Hotels werden dann nicht mehr gesucht.`)) removeMut.mutate();
+                  }}
+                >
+                  Entfernen
+                </button>
+              </>
+            )}
+            {testMut.isPending && <span className="text-xs text-sidebar-muted">Das kann bis zu einer Minute dauern.</span>}
+          </div>
+          {testMut.data?.ok && (
+            <p className="mt-3 text-xs text-[#9FE1CB]">
+              Anmeldung erfolgreich. Hotel {testMut.data.hotelId}, Anreisen heute: {testMut.data.arrivals}.
+              {testMut.data.bernSignedIn === true && ' Bern ist weiterhin angemeldet.'}
+            </p>
+          )}
+          {testMut.data?.ok && testMut.data.bernSignedIn === false && (
+            <p className="mt-1 text-xs text-[#F3D19B]">Achtung: Dabei wurde Bern abgemeldet. Bitte Bescheid geben, bevor das so weiterläuft.</p>
+          )}
+          {/* The server keeps a refused sign-in as the last error, shown above. */}
+          {testMut.data && !testMut.data.ok && testMut.data.error !== hotel.lastError && <p className="mt-3 text-xs text-[#E08A8A]">Anmeldung fehlgeschlagen: {testMut.data.error}</p>}
+          {(testMut.isError || removeMut.isError) && (
+            <p className="mt-3 text-xs text-[#E08A8A]">{apiErrorText(testMut.error ?? removeMut.error, 'Das hat nicht geklappt.')}</p>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

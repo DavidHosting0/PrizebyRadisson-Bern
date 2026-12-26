@@ -17,6 +17,7 @@ import {
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { readOnce, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { PuzzleService } from './puzzle.service';
 import { PuzzelReplyService } from './puzzel-reply.service';
 import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
@@ -25,6 +26,10 @@ import { MAX_LOOK_INTO, buildSearchPlan, runSearchPlan } from './puzzel-search-p
 import { messagesHash } from './puzzel-sync-logic';
 
 // All names and numbers below are made up.
+
+/** No hotel but Bern has an EMMA sign-in here. */
+const onlyBern = new PuzzelTicketHotelService({} as never, {} as never, {} as never, { of: async () => null } as never);
+const invoicesFrom = (bridge: PuzzelInvoiceBridge) => ({ bridgeOf: async () => bridge }) as unknown as PuzzelTicketHotelService;
 
 const request = (reservation: Partial<ReservationKeys>, action: GuestRequest['action'] = 'resend_only'): GuestRequest => ({
   action,
@@ -344,7 +349,7 @@ function decisionService(search: StoredReservationSearch | null, team = 'PZ | Bi
     $transaction: async (fn: (tx: unknown) => Promise<void>) => fn(prisma),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { service: new PuzzelReservationDecisionService(prisma as any), rows };
+  return { service: new PuzzelReservationDecisionService(prisma as any, onlyBern), rows };
 }
 
 test('confirm, correct and undo: one confirmed reservation per request, with what the search had said', async () => {
@@ -436,7 +441,7 @@ function draftService(connected = true, wanted: GuestRequest = request({})) {
     },
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = new PuzzelDraftService(prisma as any, bridge);
+  const service = new PuzzelDraftService(prisma as any, invoicesFrom(bridge));
   const found = (reservationId: string, isConfirmed: boolean) => {
     results.splice(0, results.length, { ...searched({}).results[0], status: 'found', match: hit(reservationId), confirmed: isConfirmed });
     return results;
@@ -473,7 +478,7 @@ function clickService() {
   });
   Object.assign(prisma.puzzelAttachment, { updateMany: async () => ({ count: 0 }) });
   const ai = { writeReply: async () => ({ kind: 'invoice_attached', text: `Antwort ${++written}`, model: 'm' }) };
-  const replies = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, s.service);
+  const replies = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, s.service, onlyBern);
   const page = Object.create(PuzzleService.prototype) as PuzzleService;
   Object.assign(page, {
     drafts: s.service,
@@ -681,7 +686,7 @@ test('platformInvoices: looks only at confirmed stays of invoice requests, and s
   const { service, found, emma } = draftService();
   Object.assign(emma, { platform: 'Expedia', ours: true });
   const look = (confirmed: boolean, action: GuestRequest['action'] = 'resend_only') =>
-    service.platformInvoices({ requests: [request({}, action)], reservationSearch: { searchedAt: 'now', source: 'x', mailDay: null, results: found('0100000001', confirmed) } });
+    service.platformInvoices({ requests: [request({}, action)], reservationSearch: { searchedAt: 'now', source: 'x', mailDay: null, results: found('0100000001', confirmed) } }, service.invoiceReader('t1'));
   assert.deepEqual(await look(true), [{ reservationId: '0100000001', platform: 'Expedia', ours: true }]);
   assert.deepEqual(await look(false), []);
   assert.deepEqual(await look(true, 'complaint'), []);

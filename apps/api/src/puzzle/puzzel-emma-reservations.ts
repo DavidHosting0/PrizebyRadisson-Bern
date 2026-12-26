@@ -34,6 +34,10 @@ import { candidateFromSnapshot, contactsFromGuests } from './puzzel-stored-reser
  *
  * Made for one ticket. When EMMA does not answer, the stored reservations do,
  * and EMMA is not asked again for this ticket.
+ *
+ * PrizeBern keeps only Bern's reservations. For another hotel there are none
+ * behind it (stored: null): those steps are then left out, and without an
+ * answer from EMMA a step has failed.
  */
 
 export const LIVE_SOURCE = 'emma_live';
@@ -41,6 +45,7 @@ export const LIVE_SOURCE = 'emma_live';
 export const MAX_EMMA_READS = 40;
 /** EMMA looks at about 50 guests with a name. From so many rows on, there may be more than it shows. */
 export const MANY_OF_A_NAME = 30;
+const NO_ANSWER = 'EMMA hat nicht geantwortet.';
 /** One booking number is on a few rooms at most. With more rows EMMA has found something else. */
 const MAX_ROOMS_PER_BOOKING = 10;
 
@@ -153,33 +158,43 @@ const candidatesFrom = (rows: EmmaRow[]): ReservationCandidate[] =>
 export class EmmaReservationSource implements ReservationSource {
   /** EMMA has answered at least once. */
   answered = false;
-  private down = false;
+  /** EMMA has stopped answering. */
+  down = false;
   private reads = 0;
   /** Lists already read, for the other steps and reservations of the same ticket. */
   private readonly lists = new Map<string, Promise<EmmaRow[] | null>>();
 
   constructor(
     private readonly emma: EmmaReservationReader,
-    private readonly stored: ReservationSource,
+    private readonly stored: ReservationSource | null,
     private readonly hotelId: string,
     private readonly onError: (e: unknown) => void = () => undefined,
   ) {}
 
   canFindByNumber(kind: NumberKind): boolean {
-    return !this.down || (this.stored.canFindByNumber?.(kind) ?? true);
+    return !this.down || (this.stored?.canFindByNumber?.(kind) ?? true);
+  }
+
+  /** EMMA itself lists single days and the stays of a name, nothing else. */
+  canFindStays(_query: StayQuery, match: SearchMatch): boolean {
+    return !!this.stored || !!(match.arrivalDate ?? match.departureDate) || (match.names.length > 0 && !match.similar);
   }
 
   async findByNumber(kind: NumberKind, value: string): Promise<ReservationCandidate[]> {
     if (kind === 'invoiceNumber') return this.byInvoice(value);
     if (kind === 'bookingReference') return this.byBookingNumber(value);
     const id = emmaReservationNumber(value);
-    const live = id && candidateFromEmma((await this.ask(() => this.emma.reservation(this.hotelId, id)))?.answer ?? null, id);
-    return live ? [live] : this.stored.findByNumber(kind, value);
+    const asked = id ? await this.ask(() => this.emma.reservation(this.hotelId, id)) : null;
+    const live = id && candidateFromEmma(asked?.answer ?? null, id);
+    if (live) return [live];
+    if (this.stored) return this.stored.findByNumber(kind, value);
+    if (id && !asked) throw new Error(NO_ANSWER);
+    return [];
   }
 
   /** The stays of a window, from the stored reservations: EMMA lists single days only (findForStep). */
-  findByStay(from: string, to: string): Promise<ReservationCandidate[]> {
-    return this.stored.findByStay(from, to);
+  async findByStay(from: string, to: string): Promise<ReservationCandidate[]> {
+    return this.stored ? this.stored.findByStay(from, to) : [];
   }
 
   /** With dates: the days around the arrival, else the departure. Without: the guest's stays by name. */
@@ -194,7 +209,8 @@ export class EmmaReservationSource implements ReservationSource {
     const id = emmaReservationNumber(reservationId);
     const guests = id && (await this.ask(() => this.emma.guests(this.hotelId, id)))?.answer;
     if (guests && guests.length) return contactsFromGuests(guests);
-    return (await this.stored.contactsOf?.(reservationId)) ?? { names: [], mails: [] };
+    if (!this.stored && !guests) throw new Error(NO_ANSWER);
+    return (await this.stored?.contactsOf?.(reservationId)) ?? { names: [], mails: [] };
   }
 
   private async byDay(which: StayDay, day: string): Promise<ReservationCandidate[]> {
@@ -248,16 +264,18 @@ export class EmmaReservationSource implements ReservationSource {
     return [];
   }
 
-  private list(key: string, read: () => Promise<EmmaRow[]>): Promise<EmmaRow[] | null> {
+  private async list(key: string, read: () => Promise<EmmaRow[]>): Promise<EmmaRow[] | null> {
     const known = this.lists.get(key) ?? this.ask(read).then((r) => r?.answer ?? null);
     this.lists.set(key, known);
-    return known;
+    const rows = await known;
+    if (!rows && !this.stored) throw new Error(NO_ANSWER);
+    return rows;
   }
 
   /** Where the stored reservations cannot help: without an answer the step has failed, it has not "found nothing". */
   private async must<T>(read: () => Promise<T>): Promise<T> {
     const r = await this.ask(read);
-    if (!r) throw new Error('EMMA hat nicht geantwortet.');
+    if (!r) throw new Error(NO_ANSWER);
     return r.answer;
   }
 

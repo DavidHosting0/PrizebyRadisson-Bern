@@ -670,6 +670,17 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     targets: { item: param('loanItem') },
     keep: 'all',
   }),
+  // The passwords in the body are blacked out like those of the EMMA login.
+  'PATCH /puzzle/hotel-emma/:teamId': ev('puzzle.hotel_emma', SETTINGS, IMPORTANT, 'hat das EMMA-Login für die Puzzel-Tickets von {team} geändert', {
+    targets: { team: param('puzzleTeam', 'teamId') },
+    keep: 'all',
+  }),
+  'DELETE /puzzle/hotel-emma/:teamId': ev('puzzle.hotel_emma.remove', SETTINGS, IMPORTANT, 'hat das EMMA-Login für die Puzzel-Tickets von {team} entfernt', {
+    targets: { team: param('puzzleTeam', 'teamId') },
+  }),
+  'POST /puzzle/hotel-emma/:teamId/test': ev('puzzle.hotel_emma.test', SETTINGS, TECHNICAL, 'hat das EMMA-Login für die Puzzel-Tickets von {team} getestet', {
+    targets: { team: param('puzzleTeam', 'teamId') },
+  }),
   'PATCH /puzzle/teams/:id': ev('puzzle.team.update', SETTINGS, NORMAL, 'hat beim Puzzel-Abgleich {team} umgestellt', {
     targets: { team: param('puzzleTeam') },
     keep: 'all',

@@ -593,6 +593,23 @@ function emmaHttpDebug(
   }
 }
 
+/** The 2FA code used last, and for which shared user. */
+let lastOtp: { otp: string; sapUser: string } | null = null;
+
+/**
+ * The 2FA code for this sign-in. Two hotels sign in with the same person, and
+ * each code works only once: when another shared user has just used this one,
+ * wait for the next (30 s at most). A refused code counts against the person's
+ * account. With only one shared user this never waits.
+ */
+export async function nextOtp(secret: string, sapUser: string, wait = sleep): Promise<string> {
+  const now = () => generateSync({ secret: secret.replace(/\s+/g, '').toUpperCase() });
+  const user = sapUser.trim().toLowerCase();
+  while (lastOtp && lastOtp.sapUser !== user && lastOtp.otp === now()) await wait(1000);
+  lastOtp = { otp: now(), sapUser: user };
+  return lastOtp.otp;
+}
+
 /**
  * Full EMMA login over HTTP (ADFS → MFA → SAP → Launchpad).
  * Loops until no further login pages appear or round limit is hit.
@@ -655,9 +672,7 @@ export async function emmaHttpLogin(opts: EmmaLoginOpts): Promise<EmmaHttpLoginR
       if (!opts.totpSecret?.trim()) {
         throw new Error('EMMA HTTP Stage 2: MFA required but no TOTP seed.');
       }
-      const otp = generateSync({
-        secret: opts.totpSecret.replace(/\s+/g, '').toUpperCase(),
-      });
+      const otp = await nextOtp(opts.totpSecret, opts.sapUser ?? '');
       opts.progress?.('[EMMA HTTP] Stage 2/4 MFA (TOTP)');
       if (isPrivacyIdeaMfaPage(page.html, page.url)) {
         page = await postForm(

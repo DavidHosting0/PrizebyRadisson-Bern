@@ -62,6 +62,8 @@ export interface ReservationSource {
   findForStep?(query: StayQuery, match: SearchMatch): Promise<StepAnswer>;
   /** False when this source cannot search by that kind of number (the step is then skipped). Default: it can. */
   canFindByNumber?(kind: NumberKind): boolean;
+  /** False when neither findByStay nor findForStep can find the stays of this step (it is then skipped). Default: they can. */
+  canFindStays?(query: StayQuery, match: SearchMatch): boolean;
   /** Reservations with this mail address on one of the guests, whose stay touches from..to. Leave it out where the hotel system cannot search by address. */
   findByAddress?(address: string, from: string, to: string): Promise<ReservationCandidate[]>;
   /**

@@ -522,6 +522,8 @@ function stepsOf({
     if (!rights?.available) return { tone: 'none', text: t('search.unavailable') };
     // Taken by itself, it already counts; one a person picks is still on its way.
     if (auto.deciding && !results.every((r) => r.status === 'found' && r.sender?.fits !== false)) return { tone: 'busy', text: t('decide.confirming') };
+    // Another hotel's EMMA gave no answer: that is not "not found".
+    if (!details?.reservationSearch) return { tone: 'warn', text: t('search.notYet') };
     if (!results.length) return { tone: 'warn', text: t('search.notFound') };
     if (results.some((r) => r.status === 'choose')) return { tone: 'warn', text: t('filter.reservationLong.choose') };
     if (results.some((r) => r.status === 'not_found')) return { tone: 'warn', text: t('filter.reservationLong.not_found') };
