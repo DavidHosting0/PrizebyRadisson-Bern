@@ -5,10 +5,9 @@
  */
 import type { HrsBillingAddress } from '@housekeeping/shared';
 import type { ExtensionMessages } from '../i18n';
-import { BT_ICON, escapeHtml } from '../lib/bt-emma-ui';
 import { copyText } from '../lib/bt-code-cache';
 import { fetchEmmaHrsAddress } from '../lib/emma-odata';
-import { HRS_ID, hrsChipHtml } from '../lib/hrs-emma-ui';
+import { HRS_ID, hrsAddressHtml, hrsTitle } from '../lib/hrs-emma-ui';
 
 const KEEP_MS = 5 * 60_000;
 const RETRY_MS = 30_000;
@@ -37,8 +36,11 @@ function mount(booking: string, address: HrsBillingAddress) {
     chip.setAttribute('data-prize-bernticket', '1');
     chip.dataset.booking = booking;
     chip.dataset.label = msgs.emmaHrs.label;
-    chip.innerHTML = hrsChipHtml(address.lines, msgs);
-    bindCopy(chip.firstElementChild as HTMLElement, address.lines.join('\n'));
+    chip.setAttribute('role', 'region');
+    chip.setAttribute('aria-label', msgs.emmaHrs.title);
+    chip.title = hrsTitle(address.lines, msgs);
+    chip.innerHTML = hrsAddressHtml(address.lines, msgs);
+    bindCopy(chip.querySelector<HTMLElement>('.pb-bt-code')!, address.lines.join('\n'));
   }
   if (chip.parentElement !== parent) parent.prepend(chip);
 }
@@ -48,15 +50,8 @@ function bindCopy(btn: HTMLElement, text: string) {
     e.preventDefault();
     e.stopPropagation();
     void copyText(text).then(() => {
-      const label = btn.querySelector<HTMLElement>('.pb-hrs-label');
-      if (!label || btn.dataset.copied === '1') return;
-      const shown = label.innerHTML;
       btn.dataset.copied = '1';
-      label.innerHTML = `${BT_ICON.check}<span>${escapeHtml(msgs.emmaBt.copied)}</span>`;
-      window.setTimeout(() => {
-        label.innerHTML = shown;
-        delete btn.dataset.copied;
-      }, 1100);
+      window.setTimeout(() => delete btn.dataset.copied, 1100);
     });
   });
 }

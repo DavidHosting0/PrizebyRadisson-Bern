@@ -12,7 +12,7 @@ import {
   type EmmaPlace,
   type EmmaPlaceDisplay,
 } from '@/lib/emma-display';
-import { hrsChipCss, hrsChipHtml } from '@/lib/hrs-emma-ui';
+import { HRS_ICON, hrsAddressCss, hrsNameHtml } from '@/lib/hrs-emma-ui';
 import { RA_ATTR, RA_HOST_ID, RA_ICON_CHECK, roomSuggestCss } from '@/lib/ra-emma-ui';
 import { interpolate, useI18n, type ExtensionMessages } from '@/i18n';
 import { AreaHeader, Icon, SectionLabel, Switch, btnOutlineSmall, usePanelNav } from '@/components/ui/panel-ui';
@@ -22,7 +22,7 @@ const SAMPLE_ROOM = '0412';
 const SAMPLE_ADDRESS = ['Muster AG', 'Musterweg 1', '3011 Bern'];
 
 /** The same CSS as in EMMA, so the preview cannot drift away from the real thing. */
-const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + hrsChipCss('.emma-preview');
+const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + hrsAddressCss('.emma-preview');
 
 function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
   switch (place) {
@@ -45,7 +45,7 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
         `<button type="button" class="pb-ra-row-accept">${RA_ICON_CHECK}</button></div>`
       );
     case 'hrsReservation':
-      return hrsChipHtml(SAMPLE_ADDRESS, m);
+      return `<span class="pb-bt-brand">${HRS_ICON}</span>` + hrsNameHtml(SAMPLE_ADDRESS, m);
   }
 }
 

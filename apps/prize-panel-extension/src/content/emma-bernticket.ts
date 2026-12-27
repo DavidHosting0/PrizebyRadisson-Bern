@@ -24,9 +24,9 @@ import {
   ticketTone,
 } from '../lib/bt-emma-ui';
 import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
-import { emmaLarge, emmaShows, emmaZoom, onEmmaDisplayChange } from '../lib/emma-display';
+import { emmaLarge, emmaShows, emmaZoom, onEmmaDisplayChange, type EmmaPlace } from '../lib/emma-display';
 import { fetchEmmaStayDefaults, isPlaceholderGuestName } from '../lib/emma-odata';
-import { HRS_ID, hrsPlaceCss } from '../lib/hrs-emma-ui';
+import { HRS_ID, hrsAddressCss } from '../lib/hrs-emma-ui';
 import { showHrsAddress } from './emma-hrs-address';
 import {
   DIALOG_ID,
@@ -49,7 +49,7 @@ let intl = intlLocale('de');
 const HOST_ID = 'prize-bt-checkin-host';
 const STYLE_ID = 'prize-bt-checkin-style';
 const FALLBACK_ID = 'prize-bt-fallback-bar';
-/** Holds the bottom chips when the toolbar is absent: HRS address left, BernTicket in the middle. */
+/** Holds the bottom chips when the toolbar is absent: HRS address, BernTicket. */
 const DOCK_ID = 'prize-emma-dock';
 
 function isListSurfaceWithoutSingleBooking(): boolean {
@@ -394,37 +394,32 @@ async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefau
 
 function ensureStyles() {
   const existing = document.getElementById(STYLE_ID);
-  if (existing?.dataset.v === '4') return;
+  if (existing?.dataset.v === '5') return;
   existing?.remove();
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.dataset.v = '4';
-  const zoom = emmaZoom('btReservation');
-  // Room left for padding when the group is enlarged: EMMA's footer bar does not grow.
-  const air = `(42px / ${zoom} - 25.6px)`;
+  style.dataset.v = '5';
+  /** Room left for padding when a group is enlarged: EMMA's footer bar does not grow. */
+  const footerPad = (place: EmmaPlace, share: number) => {
+    const pad = `clamp(0px, calc((42px / ${emmaZoom(place)} - 25.6px) * ${share}), ${share}rem)`;
+    return `padding-top:${pad} !important;padding-bottom:${pad} !important`;
+  };
   style.textContent = `
-    /* Center BernTicket in the toolbar flex spacer */
+    /* Center the groups in the toolbar flex spacer, side by side */
     .sapMTBSpacer:has(#${HOST_ID}),
     .sapMTBSpacerFlex:has(#${HOST_ID}),
     .sapMTBSpacer:has(#${HRS_ID}){
       display:flex !important;
       align-items:center !important;
       justify-content:center !important;
+      gap:.5rem !important;
       min-width:0 !important;
     }
-    /* With an HRS address: three columns, so BernTicket stays in the middle */
-    .sapMTBSpacer:has(#${HRS_ID}):has(#${HOST_ID}){
-      display:grid !important;
-      grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
-      gap:.75rem;
-    }
-    #${HRS_ID} + #${HOST_ID}, #${HRS_ID} + #${FALLBACK_ID}{grid-column:2}
-    #${HRS_ID}{grid-column:1;justify-self:end;max-width:100%}
-    ${hrsPlaceCss('.sapMTB')}
 
     /* One calm group in the footer: label, code, short info */
     #${HOST_ID}.sapMBarChild,
-    #${HOST_ID}{
+    #${HOST_ID},
+    #${HRS_ID}{
       box-sizing:border-box;
       display:inline-flex !important;
       align-items:center !important;
@@ -444,6 +439,7 @@ function ensureStyles() {
       pointer-events:auto;
       z-index:1;
     }
+    #${HRS_ID},
     #${HOST_ID}[data-state="ticket"],
     #${HOST_ID}[data-state="signedOut"],
     #${HOST_ID}[data-state="loading"]{padding-right:.7rem !important}
@@ -453,15 +449,16 @@ function ensureStyles() {
     #${DOCK_ID}{
       position:fixed;left:.75rem;right:.75rem;bottom:.75rem;
       z-index:2147483000;
-      display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.5rem;align-items:center;
+      display:flex;align-items:center;justify-content:center;gap:.5rem;
       pointer-events:none;
     }
-    #${DOCK_ID} .pb-hrs{
-      padding-top:.3rem;padding-bottom:.3rem;border-radius:.75rem;background:#fff !important;
-      box-shadow:0 6px 20px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08);
+    #${DOCK_ID} #${HRS_ID}{
+      padding:.25rem .75rem !important;
+      background:rgba(255,255,255,.97) !important;border-radius:.75rem !important;
+      box-shadow:0 6px 20px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08) !important;
     }
     #${FALLBACK_ID}{
-      grid-column:2;
+      flex:none;
       box-sizing:border-box;
       display:inline-flex;align-items:center;gap:.6rem;
       padding:.25rem .3rem .25rem .75rem;
@@ -478,23 +475,28 @@ function ensureStyles() {
     #${FALLBACK_ID}[data-state="signedOut"],
     #${FALLBACK_ID}[data-state="loading"]{padding-right:.75rem}
     #${FALLBACK_ID}[data-state="ticket"][data-closed="1"]{padding-right:.3rem}
-    ${btBaseCss(`#${HOST_ID}, #${FALLBACK_ID}`)}
+    ${btBaseCss(`#${HOST_ID}, #${FALLBACK_ID}, #${HRS_ID}`)}
+    ${hrsAddressCss(`#${HRS_ID}`)}
 
-    /* Size from the panel. Enlarged, the footer group gives up padding and then the side texts, never the code. */
-    #${HOST_ID}, #${FALLBACK_ID}{zoom:${zoom}}
+    /* Size from the panel. Enlarged, a footer group gives up padding and then the side texts, never the code. */
+    #${HOST_ID}, #${FALLBACK_ID}{zoom:${emmaZoom('btReservation')}}
+    #${HRS_ID}{zoom:${emmaZoom('hrsReservation')}}
     ${emmaLarge('btReservation')} #${HOST_ID}{max-width:100% !important}
-    #${HOST_ID}{
-      padding-top:clamp(0px, calc(${air} * .2), .2rem) !important;
-      padding-bottom:clamp(0px, calc(${air} * .2), .2rem) !important;
-    }
-    #${HOST_ID} .pb-bt-code{
-      flex:none;
-      padding-top:clamp(0px, calc(${air} * .3), .3rem);
-      padding-bottom:clamp(0px, calc(${air} * .3), .3rem);
-    }
-    #${HOST_ID} .pb-bt-btn{flex:none;height:min(2rem, calc(40px / ${zoom}))}
+    #${HOST_ID}{${footerPad('btReservation', 0.2)}}
+    #${HOST_ID} .pb-bt-code{flex:none;${footerPad('btReservation', 0.3)}}
+    .sapMTB #${HRS_ID}{${footerPad('hrsReservation', 0.2)}}
+    .sapMTB #${HRS_ID} .pb-bt-code{${footerPad('hrsReservation', 0.3)}}
+    #${HOST_ID} .pb-bt-btn{flex:none;height:min(2rem, calc(40px / ${emmaZoom('btReservation')}))}
     #${HOST_ID} .pb-bt-brand, #${HOST_ID} .pb-bt-meta{min-width:0;overflow:hidden;text-overflow:ellipsis}
     #${HOST_ID} .pb-bt-meta{flex-shrink:4}
+    /* The address takes the room BernTicket leaves: first the town gets shorter, then the company. */
+    #${HRS_ID}{flex:0 1 auto !important;min-width:0}
+    #${HRS_ID} .pb-bt-brand{flex:none}
+    #${HRS_ID} .pb-bt-meta{flex-shrink:9999;min-width:0;overflow:hidden;text-overflow:ellipsis}
+    @media (max-width:1200px){#${HRS_ID} .pb-bt-brand span{display:none}}
+    /* Side by side they are equally high, also while BernTicket shows no code. */
+    #${HRS_ID} + #${HOST_ID}{min-height:min(2.6rem, calc(42px / ${emmaZoom('btReservation')}))}
+    #${HRS_ID} + #${FALLBACK_ID}{min-height:2.7rem}
   `;
   document.documentElement.appendChild(style);
 }
