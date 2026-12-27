@@ -1,0 +1,502 @@
+/*
+ * Phone view of the front office and the supervisor (PhoneShell.tsx, PhonePageBar.tsx).
+ * Colours and shared parts (--fo-*, .fo-tile, .fo-area, .fo-count) come from category-nav.css.
+ */
+.fo-phone {
+  /* Height of the bottom bar with its distance to the edge; pages use it for their fixed buttons. */
+  --phone-bar: calc(92px + var(--safe-bottom));
+  --phone-top: 64px;
+  color: var(--fo-text);
+  -webkit-tap-highlight-color: transparent;
+}
+.fo-phone-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--fo-canvas);
+}
+.fo-phone.is-full .fo-phone-app {
+  height: 100dvh;
+  overflow: hidden;
+}
+:is(.fo-top, .fo-tabs, .fo-menu) {
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.006em;
+}
+:is(.fo-top, .fo-tabs, .fo-menu, .fo-plus) :focus-visible,
+.fo-plus:focus-visible {
+  outline: 2px solid var(--fo-icon);
+  outline-offset: 2px;
+}
+
+/* Header: lies on the page background without a line */
+.fo-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--phone-top);
+  padding: 12px 14px 8px;
+  background: var(--fo-canvas);
+}
+.fo-top::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 12px;
+  background: linear-gradient(var(--fo-canvas), transparent);
+  pointer-events: none;
+}
+.fo-top .fo-tool {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--fo-line);
+  border-radius: 14px;
+  background: var(--fo-surface);
+}
+.fo-top .fo-tool:active {
+  background: var(--fo-hover);
+}
+.fo-top-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+.fo-top h1 {
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.018em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fo-top h1.is-long {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 17px;
+  line-height: 21px;
+  white-space: normal;
+}
+.fo-top p {
+  overflow: hidden;
+  color: var(--fo-muted);
+  font-size: 13px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.fo-top p.is-cut {
+  height: 0;
+}
+/* The name from the menu, until the page has set its own title */
+.fo-top-slot:not(:empty) + .fo-top-name {
+  display: none;
+}
+
+/* Notices under the header, also the one that floats in the desktop view */
+.fo-banners {
+  flex: none;
+}
+/* Its colours are made for a light page. */
+.fo-banners > :not([role='alert']) {
+  border-color: var(--fo-line);
+  background: none;
+}
+.fo-banners > :not([role='alert']) p {
+  color: var(--fo-muted);
+}
+.fo-banners > [role='alert'] {
+  position: static;
+  max-width: none;
+  margin: 4px 14px 8px;
+  padding: 12px 16px;
+}
+
+/* Page */
+.fo-page-area {
+  /* Nothing on a page may widen the screen, also not hidden texts inside wide tables. */
+  position: relative;
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding-bottom: calc(var(--phone-bar) + 12px);
+}
+.has-action .fo-page-area {
+  padding-bottom: calc(var(--phone-bar) + 74px);
+}
+.is-full .fo-page-area {
+  overflow: hidden;
+  padding-bottom: var(--phone-bar);
+}
+/* The chat and the map reach behind the bottom bar. */
+.is-full .fo-page-area:has([data-chat-composer-dock], .monitor-map) {
+  padding-bottom: 0;
+}
+.fo-page-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 6px 14px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fo-page-actions:empty {
+  display: none;
+}
+.fo-page-actions > :is(a, button) {
+  flex: 1 0 auto;
+  justify-content: center;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 11px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.fo-page-actions > :is(.border-sidebar-border, .bg-surface) {
+  border: 1px solid var(--fo-line);
+  background: var(--fo-surface);
+  color: var(--fo-text);
+}
+/* Back arrow, whose text only shows on wider screens */
+@media (max-width: 639px) {
+  .fo-page-actions > a[aria-label]:has(> svg + .hidden) {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+}
+.fo-page-status {
+  display: contents;
+}
+.fo-page-status > * {
+  flex: none;
+  align-self: center;
+}
+.fo-page-toolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 6px 14px 4px;
+}
+
+/* Bottom bar: the same card as the menu */
+.fo-phone-app::after {
+  content: '';
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 25;
+  height: calc(var(--phone-bar) + 20px);
+  background: linear-gradient(transparent, var(--fo-canvas) 72%);
+  pointer-events: none;
+}
+.is-full .fo-phone-app::after,
+html[data-chat-keyboard='1'] .fo-phone-app::after {
+  display: none;
+}
+.fo-tabs {
+  position: fixed;
+  inset: auto 10px calc(10px + var(--safe-bottom));
+  z-index: 40;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 7px 6px 6px;
+  border: 1px solid var(--fo-line);
+  border-radius: 22px;
+  background: var(--fo-surface);
+  box-shadow: 0 10px 28px -10px rgb(15 23 35 / 0.28);
+}
+.fo-tabs a {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 2px 0 3px;
+  border-radius: 16px;
+  color: var(--fo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.fo-tabs a > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fo-tabs i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 34px;
+  border-radius: 12px;
+  color: var(--fo-icon);
+  font-style: normal;
+  transition: background-color 0.15s;
+}
+.fo-tabs [aria-current] {
+  color: var(--fo-text);
+  font-weight: 600;
+}
+.fo-tabs [aria-current] i {
+  background: var(--fo-strong);
+  color: var(--fo-on-strong);
+}
+.fo-tabs [aria-current] .fo-duo {
+  opacity: 0.4;
+}
+.fo-tabs .fo-count {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 18px;
+  padding: 0 5px;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px var(--fo-surface);
+}
+[data-mobile-shell-chat].fo-phone [data-chat-composer-dock] {
+  padding-bottom: var(--phone-bar);
+}
+
+/* Round button above the bottom bar (new request) */
+.fo-plus {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--phone-bar) + 8px);
+  z-index: 26;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--fo-action);
+  color: #fff;
+  box-shadow: 0 8px 20px -6px rgb(15 23 35 / 0.45);
+}
+
+/* Menu from the left */
+.fo-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 64;
+  background: rgb(15 23 35 / 0.38);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity 0.22s;
+}
+.fo-shade.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.fo-menu {
+  position: fixed;
+  inset: 8px auto calc(8px + var(--safe-bottom)) 8px;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  width: min(318px, calc(100% - 56px));
+  overflow: hidden;
+  border: 1px solid var(--fo-line);
+  border-radius: 22px;
+  background: var(--fo-surface);
+  color: var(--fo-text);
+  box-shadow: 0 24px 60px -16px rgb(15 23 35 / 0.45);
+  translate: calc(-100% - 20px) 0;
+  visibility: hidden;
+  touch-action: pan-y;
+  transition:
+    translate 0.24s cubic-bezier(0.2, 0.8, 0.25, 1),
+    visibility 0s 0.24s;
+}
+.fo-menu.is-open {
+  translate: 0 0;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.fo-menu .fo-brand {
+  height: 60px;
+  padding: 0 8px 0 20px;
+}
+.fo-menu .fo-brand img {
+  height: 34px;
+}
+.fo-menu .fo-ghost {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.fo-menu .fo-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 14px;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.fo-menu .fo-gap {
+  height: 8px;
+}
+.fo-menu .fo-area {
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px 0 4px;
+  border-radius: 12px;
+  font-size: 15.5px;
+}
+.fo-menu .fo-tile {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.fo-menu .fo-icon {
+  width: 22px;
+  height: 22px;
+}
+.fo-menu .fo-caret {
+  width: 13px;
+  height: 13px;
+}
+.fo-menu .fo-page {
+  height: 44px;
+  margin-left: 44px;
+  padding: 0 12px 0 10px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+.fo-menu .fo-count {
+  font-size: 11.5px;
+}
+/* Touch screens keep the hover colour after a tap. */
+@media (hover: none) {
+  .fo-menu :is(.fo-area, .fo-page:not([aria-current]), .fo-ghost):not(:active) {
+    background: none;
+  }
+  .fo-menu .fo-area:not(.is-here):hover .fo-tile {
+    background: var(--fo-tile);
+    box-shadow: none;
+  }
+}
+.fo-menu .fo-desk {
+  flex: none;
+  margin: auto 0 6px;
+  padding: 8px 4px 5px;
+  border-radius: 14px;
+  font-size: 12.5px;
+}
+.fo-menu .fo-list > nav:first-child {
+  margin-bottom: 10px;
+}
+.fo-menu .fo-desk > p {
+  padding: 0 10px 2px;
+}
+.fo-menu .fo-desk > div:not(.fo-done) > * {
+  padding: 2px 10px 4px;
+}
+.fo-menu .fo-desk b {
+  font-size: 17px;
+  line-height: 22px;
+}
+.fo-desk > .fo-done {
+  display: block;
+  height: 4px;
+  margin: 6px 10px 5px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--fo-line);
+}
+.fo-done > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #3d9a6a;
+}
+.fo-menu .fo-foot {
+  padding: 4px 10px 10px;
+}
+.fo-menu-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.fo-menu-tools > button,
+.fo-menu-tools > div > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px solid var(--fo-line);
+  border-radius: 12px;
+  background: none;
+  color: var(--fo-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (max-width: 359px) {
+  .fo-menu-tools > button,
+  .fo-menu-tools > div > button {
+    gap: 4px;
+    padding: 0 2px;
+    font-size: 12px;
+  }
+  .fo-menu-tools svg {
+    width: 18px;
+  }
+}
+.fo-menu-tools button:active {
+  background: var(--fo-hover);
+}
+.fo-menu-tools svg {
+  flex: none;
+}
+.fo-menu-tools > button svg {
+  color: var(--fo-icon);
+}
+.fo-menu-tools button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fo-menu .fo-user {
+  margin-top: 8px;
+}
+.fo-menu .fo-photo {
+  width: 36px;
+  height: 36px;
+  margin-right: 12px;
+  border-radius: 11px;
+  font-size: 12px;
+}
+.fo-menu .fo-user small {
+  font-size: 12.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.fo-menu, .fo-shade, .fo-tabs i) {
+    transition: none;
+  }
+}
+
+/* Buttons of the map stay above the bottom bar */
+.fo-phone .monitor-map :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
+  bottom: var(--phone-bar);
+}

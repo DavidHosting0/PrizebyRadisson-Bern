@@ -41,7 +41,7 @@ const TILE: Record<
 > = {
   default: {
     card: 'border-sidebar-border/10 bg-white hover:border-action/25',
-    accent: 'bg-gradient-to-b from-action to-sidebar',
+    accent: 'bg-gradient-to-b from-action to-ink',
     title: 'text-ink',
     grip: 'text-sidebar-muted/70 group-hover:text-action',
     link: 'text-action',

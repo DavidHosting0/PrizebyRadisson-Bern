@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
+import '@/components/nav/category-nav.css';
 import { useAuth } from '@/lib/auth-context';
 import {
   filterNavByPermission,
@@ -14,6 +14,7 @@ import {
   hasPermission,
   SUPERVISOR_NAV,
 } from '@/lib/permission-routes';
+import { toDesktopPath, toPhonePath } from '@/lib/phone-mode';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/Button';
@@ -30,12 +31,6 @@ import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
 import { SidebarSettingsButton } from '@/components/nav/SidebarSettingsButton';
 import { useRoomsRealtime } from '@/lib/hooks/useRoomsRealtime';
 import { useNavCounts } from '@/lib/hooks/useNavCounts';
-import { InstallAppBanner } from '@/components/InstallAppBanner';
-
-/** Mobile supervisor routes live under `/s/m/` — not `/s/monitor-map` etc. */
-function isSupervisorMobilePath(path: string) {
-  return path === '/s/m' || path.startsWith('/s/m/');
-}
 
 const baseNav = SUPERVISOR_NAV;
 
@@ -54,27 +49,16 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
   const t = useTranslations('common');
   const nav = filterNavByPermission(user, baseNav);
   const { mobileUi, hydrated, enterMobile } = useSupervisorMobileMode();
-  const { data: navCounts } = useNavCounts(!!user && hydrated && !mobileUi);
+  const { data: navCounts } = useNavCounts(!!user && hydrated);
   const [profileOpen, setProfileOpen] = useState(false);
   useRoomsRealtime();
 
+  // A few pages have an own phone version; all others are the same in both views.
+  const viewPath = mobileUi ? toPhonePath(path) : toDesktopPath(path);
+  const redirecting = hydrated && viewPath !== path;
   useEffect(() => {
-    if (!hydrated || !user) return;
-    if (mobileUi && path.startsWith('/s') && !isSupervisorMobilePath(path)) {
-      router.replace('/s/m');
-    }
-  }, [hydrated, mobileUi, path, router, user]);
-
-  useEffect(() => {
-    if (!hydrated || !user) return;
-    if (!mobileUi && isSupervisorMobilePath(path)) {
-      if (path.startsWith('/s/m/chat')) router.replace('/s/chat');
-      else if (path.startsWith('/s/m/requests')) router.replace('/s/requests');
-      else if (path.startsWith('/s/m/rack')) router.replace('/s/floor-plan');
-      else if (path.startsWith('/s/m/tasks')) router.replace('/s/open-tasks');
-      else router.replace('/s');
-    }
-  }, [hydrated, mobileUi, path, router, user]);
+    if (redirecting && user) router.replace(viewPath + window.location.search);
+  }, [redirecting, viewPath, router, user]);
 
   useEffect(() => {
     if (loading) return;
@@ -92,7 +76,7 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
     }
   }, [loading, user, path, router]);
 
-  if (loading || !user) {
+  if (loading || !user || !hydrated || redirecting) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface-muted p-4">
         <p className="text-sm text-ink-muted">{t('loading')}</p>
@@ -100,32 +84,27 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!hydrated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted p-4">
-        <p className="text-sm text-ink-muted">{t('loading')}</p>
-      </div>
-    );
-  }
-
-  const redirectingMobile = mobileUi && path.startsWith('/s') && !isSupervisorMobilePath(path);
-  const redirectingDesktop = !mobileUi && isSupervisorMobilePath(path);
-  if (redirectingMobile || redirectingDesktop) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted p-4">
-        <p className="text-sm text-ink-muted">{t('loading')}</p>
-      </div>
-    );
-  }
+  const signOut = () => {
+    logout();
+    router.replace('/login');
+  };
 
   if (mobileUi) {
     return (
-      <SupervisorMobileShell userName={user.name} titlePrefix={user.titlePrefix}>
+      <>
         <NotificationsRuntime />
-        <PushPermissionBanner />
-        {children}
-        <InstallAppBanner />
-      </SupervisorMobileShell>
+        <SupervisorMobileShell
+          nav={nav}
+          counts={navCounts}
+          user={user}
+          banners={<PushPermissionBanner />}
+          onOpenProfile={() => setProfileOpen(true)}
+          onSignOut={signOut}
+        >
+          {children}
+        </SupervisorMobileShell>
+        <ProfilePhotoSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
+      </>
     );
   }
 
@@ -160,10 +139,7 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
             </div>
             <button
               type="button"
-              onClick={() => {
-                logout();
-                router.replace('/login');
-              }}
+              onClick={signOut}
               className="text-xs font-medium text-sidebar-muted transition-colors hover:text-white"
             >
               {t('signOut')}

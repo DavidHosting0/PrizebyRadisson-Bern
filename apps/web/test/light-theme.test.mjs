@@ -31,7 +31,7 @@ test('the dark rule stays as it is, the light twin follows it', async () => {
 test('rules without colours, page-wide rules and other files get no twin', async () => {
   assert.equal((await run('.p-4 { padding: 1rem }')).length, 1);
   assert.equal((await run('html { background-color: #121a26 }')).length, 1);
-  assert.equal((await run('.x { color: #fff }', '/app/r/front-office.css')).length, 1);
+  assert.equal((await run('.x { color: #fff }', '/components/nav/category-nav.css')).length, 1);
 });
 
 test('the main action turns black', async () => {

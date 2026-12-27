@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
-import { getHomePath } from '@/lib/permission-routes';
+import { getStartPath } from '@/lib/phone-mode';
 
 export default function HomePage() {
   const { user, loading } = useAuth();
@@ -15,7 +15,7 @@ export default function HomePage() {
       router.replace('/login');
       return;
     }
-    router.replace(getHomePath(user));
+    router.replace(getStartPath(user));
   }, [user, loading, router]);
 
   return (

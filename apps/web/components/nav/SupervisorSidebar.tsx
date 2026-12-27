@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -20,6 +21,18 @@ import {
 
 const HOTEL_TZ = 'Europe/Zurich';
 
+function useHouseToday(rooms: NavRoomStatusCounts | null | undefined) {
+  const { locale } = useLocale();
+  const now = useMinuteClock();
+  const date = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: HOTEL_TZ,
+  }).format(now);
+  return { date, percent: rooms && rooms.total > 0 ? Math.round((rooms.done / rooms.total) * 100) : 0 };
+}
+
 /** Date and today's rooms by board status, with how many are done. */
 function HouseToday({
   rooms,
@@ -29,15 +42,7 @@ function HouseToday({
   boardHref?: string;
 }) {
   const t = useTranslations('nav.house');
-  const { locale } = useLocale();
-  const now = useMinuteClock();
-  const date = new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    timeZone: HOTEL_TZ,
-  }).format(now);
-  const percent = rooms && rooms.total > 0 ? Math.round((rooms.done / rooms.total) * 100) : 0;
+  const { date, percent } = useHouseToday(rooms);
 
   return (
     <div className="rounded-[10px] bg-[#212C3D] px-3 py-2.5">
@@ -70,24 +75,51 @@ function HouseToday({
   );
 }
 
-export function SupervisorSidebar({
-  nav,
-  path,
-  counts,
-  canReadReservations,
-  railTools,
-  footer,
-}: {
+/** The same numbers as a card of the phone menu. */
+export function PhoneHouseToday({ rooms, boardHref }: { rooms: NavRoomStatusCounts | null | undefined; boardHref?: string }) {
+  const t = useTranslations('nav.house');
+  const { date, percent } = useHouseToday(rooms);
+  const number = (value: number, label: string, href?: string) => {
+    const text = (
+      <>
+        <b>{value}</b>
+        {label}
+      </>
+    );
+    return href ? <Link href={href}>{text}</Link> : <span>{text}</span>;
+  };
+
+  return (
+    <div className="fo-desk">
+      <p>
+        {date} · {t('title')}
+      </p>
+      {rooms && (
+        <>
+          <div>
+            {number(rooms.dirty, t('dirty'), boardHref)}
+            {number(rooms.inProgress, t('inProgress'), boardHref)}
+            {number(rooms.toInspect, t('toInspect'))}
+          </div>
+          <div className="fo-done" aria-hidden>
+            <i style={{ width: `${percent}%` }} />
+          </div>
+          <p>{t('roomsDone', { done: rooms.done, total: rooms.total })}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+type SupervisorMenuSource = {
   /** Supervisor pages the user may open (already permission-filtered). */
   nav: NavItem[];
-  path: string;
   counts: NavCountsDto | undefined;
   canReadReservations: boolean;
-  /** Buttons at the bottom of the rail (notifications, settings). */
-  railTools?: ReactNode;
-  /** User block at the bottom of the panel. */
-  footer?: ReactNode;
-}) {
+};
+
+/** Areas with their pages and counters, for the sidebar and the phone menu. */
+export function useSupervisorAreas({ nav, counts, canReadReservations }: SupervisorMenuSource) {
   const tNav = useTranslations('nav');
 
   const { data: overview } = useQuery({
@@ -97,9 +129,7 @@ export function SupervisorSidebar({
     refetchInterval: 60_000,
   });
 
-  const canOpenBoard = nav.some((item) => item.href === '/s/board');
-
-  const areas = useMemo<AreaSidebarArea[]>(() => {
+  return useMemo<AreaSidebarArea[]>(() => {
     const allowed = new Set(nav.map((item) => item.href));
     const byHref = new Map(nav.map((item) => [item.href, item]));
     const label = (href: string): string => {
@@ -150,6 +180,23 @@ export function SupervisorSidebar({
       hidePanel: def.id === 'board',
     }));
   }, [nav, counts, overview, tNav]);
+}
+
+export function SupervisorSidebar({
+  path,
+  railTools,
+  footer,
+  ...source
+}: SupervisorMenuSource & {
+  path: string;
+  /** Buttons at the bottom of the rail (notifications, settings). */
+  railTools?: ReactNode;
+  /** User block at the bottom of the panel. */
+  footer?: ReactNode;
+}) {
+  const { nav, counts } = source;
+  const areas = useSupervisorAreas(source);
+  const canOpenBoard = nav.some((item) => item.href === '/s/board');
 
   return (
     <AreaSidebar

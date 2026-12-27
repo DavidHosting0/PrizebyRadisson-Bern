@@ -1,107 +1,104 @@
 'use client';
 
-import Link from 'next/link';
+import { useMemo, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
-import { BrandLogo } from '@/components/BrandLogo';
-import { Button } from '@/components/ui/Button';
-import { IconChat, IconRack, IconRooms, IconTasks } from '@/components/icons';
-import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
-import { NotificationBell } from '@/components/notifications/NotificationBell';
+import type { NavCountsDto } from '@housekeeping/shared';
+import type { Me } from '@/lib/api';
+import { hasPermission, type NavItem } from '@/lib/permission-routes';
+import type { SupervisorAreaId } from '@/lib/supervisor-areas';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
-import { useAuth } from '@/lib/auth-context';
-import { hasPermission } from '@/lib/permission-routes';
-import { InstallAppBanner } from '@/components/InstallAppBanner';
+import { DuoChat, DuoRack, DuoRooms, DuoTasks, SUPERVISOR_PHONE_ICONS } from '@/components/nav/duotone-icons';
+import { PhoneShell } from '@/components/nav/PhoneShell';
+import { UserRow } from '@/components/nav/ReceptionSidebar';
+import { PhoneHouseToday, useSupervisorAreas } from '@/components/nav/SupervisorSidebar';
 
+/** Areas that begin a new group in the menu. */
+const GROUP_STARTS: ReadonlySet<string> = new Set<SupervisorAreaId>(['board', 'team']);
+
+/** Phone view of the housekeeping supervisor. */
 export function SupervisorMobileShell({
+  nav,
+  counts,
+  user,
+  banners,
+  onOpenProfile,
+  onSignOut,
   children,
-  userName,
-  titlePrefix,
 }: {
-  children: React.ReactNode;
-  userName: string;
-  titlePrefix?: string | null;
+  /** Supervisor pages the user may open (already permission-filtered). */
+  nav: NavItem[];
+  counts: NavCountsDto | undefined;
+  user: Me;
+  banners?: ReactNode;
+  onOpenProfile: () => void;
+  onSignOut: () => void;
+  children: ReactNode;
 }) {
   const path = usePathname();
-  const { user } = useAuth();
   const { exitMobile } = useSupervisorMobileMode();
   const tNav = useTranslations('nav');
-  const tSup = useTranslations('supervisor');
-  const tCommon = useTranslations('common');
-  const isChat = path === '/s/m/chat' || path.startsWith('/s/m/chat/');
+  const tHousekeeper = useTranslations('housekeeper');
+  const canReadRooms = hasPermission(user, 'ROOMS_READ');
+  const desktopAreas = useSupervisorAreas({
+    nav,
+    counts,
+    canReadReservations: hasPermission(user, 'RESERVATIONS_READ'),
+  });
+
+  // Two pages exist only in the phone view: the own rooms and the rack.
+  const areas = useMemo(
+    () =>
+      desktopAreas.map((area) => {
+        const own =
+          area.id === 'cleaning'
+            ? [{ href: '/s/m', label: tHousekeeper('myRooms'), badge: null }]
+            : area.id === 'rooms' && canReadRooms
+              ? [{ href: '/s/m/rack', label: tNav('rack'), badge: null }]
+              : [];
+        return {
+          ...area,
+          icon: SUPERVISOR_PHONE_ICONS[area.id as SupervisorAreaId],
+          items: [...own, ...area.items],
+          startsGroup: GROUP_STARTS.has(area.id),
+        };
+      }),
+    [desktopAreas, canReadRooms, tNav, tHousekeeper],
+  );
 
   const tabs = [
-    { href: '/s/m', label: tNav('rooms'), Icon: IconRooms, home: true },
-    { href: '/s/m/tasks', label: tNav('openTasks'), Icon: IconTasks, home: false },
-    ...(hasPermission(user, 'ROOMS_READ')
-      ? [{ href: '/s/m/rack', label: tNav('rack'), Icon: IconRack, home: false }]
-      : []),
-    { href: '/s/m/chat', label: tNav('chat'), Icon: IconChat, home: false },
+    { href: '/s/m', label: tNav('rooms'), icon: DuoRooms },
+    { href: '/s/m/tasks', label: tNav('phone.tasks'), icon: DuoTasks },
+    ...(canReadRooms ? [{ href: '/s/m/rack', label: tNav('rack'), icon: DuoRack }] : []),
+    { href: '/s/m/chat', label: tNav('chat'), icon: DuoChat },
   ];
 
   return (
-    <div
-      className={clsx(
-        'flex flex-col bg-[#121a26]',
-        isChat
-          ? 'h-dvh overflow-hidden'
-          : 'min-h-screen pb-[calc(5rem+var(--safe-bottom))]',
+    <PhoneShell
+      areas={areas}
+      tabs={tabs}
+      path={path}
+      rootHref="/s"
+      card={
+        <PhoneHouseToday
+          rooms={counts?.rooms}
+          boardHref={nav.some((item) => item.href === '/s/board') ? '/s/board' : undefined}
+        />
+      }
+      user={(closeMenu) => (
+        <UserRow
+          user={user}
+          onOpenProfile={() => {
+            closeMenu();
+            onOpenProfile();
+          }}
+          onSignOut={onSignOut}
+        />
       )}
-      {...(isChat ? { 'data-mobile-shell-chat': '' } : {})}
+      banners={banners}
+      onExitPhone={exitMobile}
     >
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-sidebar-border bg-sidebar/95 px-3 py-2.5 shadow-sidebar backdrop-blur-sm">
-        <div className="min-w-0">
-          <BrandLogo compact className="brightness-0 invert" />
-          <p className="mt-0.5 truncate text-[11px] font-medium uppercase tracking-wide text-sidebar-muted">
-            {tSup('roleLabel')} · {formatUserWithTitlePrefix(userName, titlePrefix)}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <NotificationBell variant="onDark" />
-          <LanguageSwitcher touch onDark />
-          <Button type="button" variant="ghostOnDark" className="min-h-[44px] px-3 py-1.5 text-xs" onClick={exitMobile}>
-            {tCommon('desktopView')}
-          </Button>
-        </div>
-      </header>
-      <main
-        className={clsx(
-          'flex min-h-0 min-w-0 flex-1 flex-col bg-[#121a26]',
-          isChat && 'overflow-hidden',
-        )}
-      >
-        {children}
-      </main>
-      <nav
-        data-mobile-bottom-nav
-        className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-sidebar-border bg-sidebar pb-[var(--safe-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.35)]"
-      >
-        {tabs.map((t) => {
-          const active = t.home
-            ? path === '/s/m' ||
-              path.startsWith('/s/m/room/') ||
-              path.startsWith('/s/m/inspections') ||
-              path.startsWith('/s/m/requests')
-            : path === t.href || path.startsWith(`${t.href}/`);
-          const Icon = t.Icon;
-          return (
-            <Link
-              key={t.href}
-              href={t.href}
-              className={clsx(
-                'flex flex-1 flex-col items-center gap-1 py-3 text-[11px] font-medium transition-colors duration-tap',
-                active ? 'text-white' : 'text-sidebar-muted',
-              )}
-            >
-              <Icon className={clsx(active ? 'text-white' : 'text-sidebar-muted')} />
-              {t.label}
-            </Link>
-          );
-        })}
-      </nav>
-      {!isChat && <InstallAppBanner />}
-    </div>
+      {children}
+    </PhoneShell>
   );
 }

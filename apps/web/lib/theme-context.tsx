@@ -8,10 +8,12 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { readPhoneMode, subscribePhoneMode } from '@/lib/phone-mode';
 import { hasLightTheme, THEME_LAST_KEY, THEME_USERS_KEY, type Theme } from '@/lib/theme';
 
 type ThemeCtx = {
@@ -51,6 +53,11 @@ function store(key: string, value: string) {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { user, loading } = useAuth();
+  const supervisorPhoneMode = useSyncExternalStore(
+    subscribePhoneMode,
+    () => readPhoneMode('supervisor'),
+    () => false,
+  );
   const [choices, setChoices] = useState<Record<string, Theme> | null>(null);
 
   useIsoLayoutEffect(() => setChoices(readChoices()), []);
@@ -64,7 +71,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const userId = user?.id;
   const choice: Theme = userId && choices?.[userId] === 'light' ? 'light' : 'dark';
-  const theme: Theme = hasLightTheme(path) ? choice : 'dark';
+  const theme: Theme = hasLightTheme(path, supervisorPhoneMode) ? choice : 'dark';
   const ready = !loading && choices !== null;
 
   useIsoLayoutEffect(() => {

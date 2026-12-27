@@ -13,7 +13,7 @@ export type CategorySidebarArea = AreaSidebarArea & {
   startsGroup?: boolean;
 };
 
-function Count({ badge }: { badge: NavBadge }) {
+export function Count({ badge }: { badge: NavBadge }) {
   return (
     <span className={clsx('fo-count', badge.tone === 'urgent' && 'is-urgent', badge.tone === 'info' && 'is-info')} title={badge.title}>
       {badge.count > 99 ? '99+' : badge.count}
@@ -33,11 +33,83 @@ function waitingIn(area: CategorySidebarArea, title: (count: number) => string):
   };
 }
 
+/** One category: a link when it has one page, otherwise a button with its pages below. */
+export function CategoryArea({
+  area,
+  activeHref,
+  expanded,
+  rail = false,
+  onToggle,
+}: {
+  area: CategorySidebarArea;
+  /** Page that is open now, in any category. */
+  activeHref: string | null;
+  expanded: boolean;
+  /** Only the icon is shown. */
+  rail?: boolean;
+  onToggle: () => void;
+}) {
+  const tNav = useTranslations('nav');
+  const pagesId = useId();
+  const Icon = area.icon;
+  const here = area.items.some((i) => i.href === activeHref);
+  const single = area.items.length === 1;
+  const open = expanded && !single;
+  const badge = open ? null : waitingIn(area, (count) => tNav('counts.open', { count }));
+  const rowClass = clsx('fo-area', here && 'is-here', area.warning && 'is-warning');
+  const row = (
+    <>
+      <span className="fo-tile">
+        <Icon className="fo-icon" />
+      </span>
+      <span className="fo-label">{area.label}</span>
+      {badge && <Count badge={badge} />}
+      {!single && <CaretRight className="fo-caret" />}
+    </>
+  );
+  const title = rail ? area.label : area.description;
+
+  if (single) {
+    return (
+      <Link href={area.items[0].href} className={rowClass} title={title} aria-label={area.label} aria-current={here ? 'page' : undefined}>
+        {row}
+      </Link>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className={rowClass}
+        title={title}
+        aria-label={area.label}
+        aria-expanded={open}
+        aria-controls={open ? pagesId : undefined}
+        onClick={onToggle}
+      >
+        {row}
+      </button>
+      {open && (
+        <ul id={pagesId} className="fo-pages">
+          {area.items.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className="fo-page" title={item.label} aria-current={item.href === activeHref ? 'page' : undefined}>
+                <span className="fo-label">{item.label}</span>
+                {item.badge && <Count badge={item.badge} />}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /**
  * Desktop sidebar of the front office: one floating card with all categories. Categories with
  * several pages fold open in place, categories with one page are links. It can be folded to
  * icons; a click on a category then opens the card until a page is chosen.
- * Styles in app/r/front-office.css.
+ * Styles in category-nav.css.
  */
 export function CategorySidebar({
   areas: allAreas,
@@ -59,7 +131,6 @@ export function CategorySidebar({
   user?: ReactNode;
 }) {
   const tNav = useTranslations('nav');
-  const listId = useId();
   const asideRef = useRef<HTMLElement>(null);
   const collapsedKey = `${storageKey}.sidebar.collapsed`;
 
@@ -122,64 +193,17 @@ export function CategorySidebar({
     }
   };
 
-  const renderArea = (area: CategorySidebarArea) => {
-    const Icon = area.icon;
-    const here = area.id === activeId;
-    const single = area.items.length === 1;
-    const expanded = !rail && !single && open.includes(area.id);
-    const badge = expanded ? null : waitingIn(area, (count) => tNav('counts.open', { count }));
-    const rowClass = clsx('fo-area', here && 'is-here', area.warning && 'is-warning');
-    const row = (
-      <>
-        <span className="fo-tile">
-          <Icon className="fo-icon" />
-        </span>
-        <span className="fo-label">{area.label}</span>
-        {badge && <Count badge={badge} />}
-        {!single && <CaretRight className="fo-caret" />}
-      </>
-    );
-    const title = rail ? area.label : area.description;
-
-    if (single) {
-      return (
-        <Link href={area.items[0].href} className={rowClass} title={title} aria-label={area.label} aria-current={here ? 'page' : undefined}>
-          {row}
-        </Link>
-      );
-    }
-    const pagesId = `${listId}-${area.id}`;
-    return (
-      <>
-        <button
-          type="button"
-          className={rowClass}
-          title={title}
-          aria-label={area.label}
-          aria-expanded={expanded}
-          aria-controls={expanded ? pagesId : undefined}
-          onClick={() => toggleArea(area.id)}
-        >
-          {row}
-        </button>
-        {expanded && (
-          <ul id={pagesId} className="fo-pages">
-            {area.items.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className="fo-page" title={item.label} aria-current={item.href === activeHref ? 'page' : undefined}>
-                  <span className="fo-label">{item.label}</span>
-                  {item.badge && <Count badge={item.badge} />}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </>
-    );
-  };
-
   const main = areas.filter((a) => a.placement !== 'bottom');
   const bottom = areas.filter((a) => a.placement === 'bottom');
+  const renderArea = (area: CategorySidebarArea) => (
+    <CategoryArea
+      area={area}
+      activeHref={activeHref}
+      expanded={!rail && open.includes(area.id)}
+      rail={rail}
+      onToggle={() => toggleArea(area.id)}
+    />
+  );
   const foldLabel = rail ? tNav('expandSidebar') : tNav('collapseSidebar');
 
   return (

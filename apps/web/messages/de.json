@@ -6,6 +6,9 @@
     "desktopView": "Desktop-Ansicht",
     "themeLight": "Helle Ansicht",
     "themeDark": "Dunkle Ansicht",
+    "themeLightShort": "Hell",
+    "themeDarkShort": "Dunkel",
+    "desktopShort": "Desktop",
     "searchShortcut": "Strg K",
     "beta": "Beta Testversion",
     "newRequest": "+ Neue Anfrage",
@@ -43,6 +46,13 @@
     "welcomeBack": "Willkommen zurück"
   },
   "nav": {
+    "phone": {
+      "all": "Alle Kategorien",
+      "open": "Alle Kategorien öffnen",
+      "close": "Kategorien schließen",
+      "main": "Wichtigste Seiten",
+      "tasks": "Aufgaben"
+    },
     "bernTicket": "BernTickets",
     "bernTicketImport": "BernTicket-Import",
     "dashboard": "Dashboard",

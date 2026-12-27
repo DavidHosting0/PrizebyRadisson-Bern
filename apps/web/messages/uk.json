@@ -6,6 +6,9 @@
     "desktopView": "Настільний вигляд",
     "themeLight": "Світлий вигляд",
     "themeDark": "Темний вигляд",
+    "themeLightShort": "Світлий",
+    "themeDarkShort": "Темний",
+    "desktopShort": "Настільний",
     "searchShortcut": "Ctrl K",
     "beta": "Beta",
     "newRequest": "+ Новий запит",
@@ -43,6 +46,13 @@
     "welcomeBack": "З поверненням"
   },
   "nav": {
+    "phone": {
+      "all": "Усі категорії",
+      "open": "Відкрити всі категорії",
+      "close": "Закрити категорії",
+      "main": "Головні сторінки",
+      "tasks": "Завдання"
+    },
     "bernTicket": "BernTicket квитки",
     "bernTicketImport": "Імпорт BernTicket",
     "dashboard": "Панель",

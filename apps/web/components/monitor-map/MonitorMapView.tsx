@@ -562,7 +562,7 @@ export function MonitorMapView({
               vehicleIds={vehicleIds}
               onPickVehicle={pickVehicle}
               onClose={() => setSelectedId(null)}
-              className="absolute inset-x-2 bottom-2 z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:bottom-3 sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[56px] lg:max-h-[calc(100%-68px)]"
+              className="absolute inset-x-2 bottom-[calc(0.5rem+var(--phone-bar,0px))] z-[2] max-h-[75%] overflow-y-auto sm:inset-x-auto sm:left-3 sm:w-[360px] lg:bottom-auto lg:top-[56px] lg:max-h-[calc(100%-68px)]"
             />
           )}
 
@@ -571,7 +571,7 @@ export function MonitorMapView({
               type="button"
               onClick={() => setListOpen(true)}
               className={clsx(
-                'absolute bottom-3 left-3 flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium lg:hidden',
+                'absolute bottom-[calc(0.75rem+var(--phone-bar,0px))] left-3 flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium lg:hidden',
                 dark
                   ? 'border-sidebar-border/70 bg-[#1A2332]/95 text-slate-100'
                   : 'border-border bg-white text-ink shadow-card',
@@ -602,7 +602,7 @@ export function MonitorMapView({
             dark ? 'lg:border-sidebar-border/60' : 'lg:border-border',
             listOpen
               ? clsx(
-                  'absolute inset-x-0 bottom-0 flex h-[60%] rounded-t-card border-t',
+                  'absolute inset-x-0 bottom-0 flex h-[60%] rounded-t-card border-t pb-[var(--phone-bar,0px)] lg:pb-0',
                   dark ? 'border-sidebar-border/70' : 'border-border',
                 )
               : 'hidden',

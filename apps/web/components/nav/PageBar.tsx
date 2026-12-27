@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { emitCommandBus } from '@/lib/command-bus';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { PhonePageBar } from '@/components/nav/PhonePageBar';
 import { ThemeToggle } from '@/components/nav/ThemeToggle';
 import { DuoPhone, DuoSearch } from '@/components/nav/duotone-icons';
 import type { PageBarSettings } from '@/components/nav/page-bar-context';
@@ -35,7 +36,8 @@ function SearchButton() {
 
 /**
  * Top bar of the front office pages: area icon, title, tools and the page's own buttons on the
- * page background, without an edge towards the sidebar. Styles in app/r/front-office.css.
+ * page background, without an edge towards the sidebar. Styles in category-nav.css.
+ * In the phone view the title goes into the header of PhoneShell instead.
  */
 export function PageBar({
   settings,
@@ -55,6 +57,11 @@ export function PageBar({
   className?: string;
 }) {
   const t = useTranslations('common');
+  if ('phoneTitle' in settings) {
+    return (
+      <PhonePageBar slot={settings.phoneTitle} title={title} status={status} description={description} actions={actions} toolbar={toolbar} />
+    );
+  }
   const Icon = settings.icon;
   return (
     <div className={clsx('fo-bar', className)}>

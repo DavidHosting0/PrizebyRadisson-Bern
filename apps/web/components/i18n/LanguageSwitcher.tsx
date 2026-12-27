@@ -22,20 +22,26 @@ const LOCALE_META: Record<SupportedLocale, { name: string }> = {
   pl: { name: 'Polski' },
 };
 
+/** Seven rows of 44 px and the frame. */
+const MENU_HEIGHT = 330;
+
 export function LanguageSwitcher({
   compact = false,
   onDark = false,
   /** Larger tap target for mobile headers (housekeeper / technician). */
   touch = false,
+  /** Shows the name of the language instead of its short form. */
+  named = false,
 }: {
   compact?: boolean;
   onDark?: boolean;
   touch?: boolean;
+  named?: boolean;
 }) {
   const { locale, setLocale } = useLocale();
   const t = useTranslations('common');
   const [open, setOpen] = useState(false);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -44,10 +50,10 @@ export function LanguageSwitcher({
     const btn = buttonRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    setMenuPos({
-      top: rect.bottom + 4,
-      right: Math.max(8, window.innerWidth - rect.right),
-    });
+    const right = Math.max(8, window.innerWidth - rect.right);
+    // Near the bottom of the screen (phone menu) the list opens upwards.
+    const up = window.innerHeight - rect.bottom < MENU_HEIGHT && rect.top > MENU_HEIGHT;
+    setMenuPos(up ? { bottom: window.innerHeight - rect.top + 4, right } : { top: rect.bottom + 4, right });
   };
 
   useLayoutEffect(() => {
@@ -67,7 +73,10 @@ export function LanguageSwitcher({
       setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      // Closes only the list, not also the menu it was opened from.
+      e.stopPropagation();
+      setOpen(false);
     }
     function onReposition() {
       updateMenuPos();
@@ -88,13 +97,13 @@ export function LanguageSwitcher({
     }
 
     document.addEventListener('mousedown', onDocPointer);
-    document.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     window.addEventListener('resize', onReposition);
     // Capture scroll from any scroll container (AppPageBody, header, etc.)
     window.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('mousedown', onDocPointer);
-      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('resize', onReposition);
       window.removeEventListener('scroll', onScroll, true);
     };
@@ -109,7 +118,7 @@ export function LanguageSwitcher({
         ref={menuRef}
         role="listbox"
         aria-label={t('language')}
-        style={{ top: menuPos.top, right: menuPos.right }}
+        style={menuPos}
         className={clsx(
           'fixed z-[200] min-w-[11rem] overflow-hidden rounded-lg border py-1 shadow-lift',
           onDark
@@ -189,26 +198,30 @@ export function LanguageSwitcher({
             touch ? 'h-4 w-6' : 'h-3.5 w-[21px]',
           )}
         />
-        <span className="tabular-nums tracking-wide">{localeAbbrev(locale)}</span>
-        <svg
-          width="10"
-          height="10"
-          viewBox="0 0 12 12"
-          aria-hidden
-          className={clsx(
-            'opacity-70 transition-transform',
-            open && 'rotate-180',
-            onDark ? 'text-sidebar-muted' : 'text-ink-muted',
-          )}
-        >
-          <path
-            d="M3 4.5L6 7.5L9 4.5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
+        <span className={clsx(!named && 'tabular-nums tracking-wide')}>
+          {named ? LOCALE_META[locale].name : localeAbbrev(locale)}
+        </span>
+        {!named && (
+          <svg
+            width="10"
+            height="10"
+            viewBox="0 0 12 12"
+            aria-hidden
+            className={clsx(
+              'opacity-70 transition-transform',
+              open && 'rotate-180',
+              onDark ? 'text-sidebar-muted' : 'text-ink-muted',
+            )}
+          >
+            <path
+              d="M3 4.5L6 7.5L9 4.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        )}
       </button>
       {menu}
     </div>

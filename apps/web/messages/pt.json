@@ -6,6 +6,9 @@
     "desktopView": "Vista de secretária",
     "themeLight": "Vista clara",
     "themeDark": "Vista escura",
+    "themeLightShort": "Claro",
+    "themeDarkShort": "Escuro",
+    "desktopShort": "Desktop",
     "searchShortcut": "Ctrl K",
     "beta": "Beta",
     "newRequest": "+ Novo pedido",
@@ -43,6 +46,13 @@
     "welcomeBack": "Bem-vindo de volta"
   },
   "nav": {
+    "phone": {
+      "all": "Todas as categorias",
+      "open": "Abrir todas as categorias",
+      "close": "Fechar categorias",
+      "main": "Páginas principais",
+      "tasks": "Tarefas"
+    },
     "bernTicket": "BernTickets",
     "bernTicketImport": "Importação BernTicket",
     "dashboard": "Painel",

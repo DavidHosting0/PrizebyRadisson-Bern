@@ -6,6 +6,9 @@
     "desktopView": "Masaüstü görünüm",
     "themeLight": "Açık görünüm",
     "themeDark": "Koyu görünüm",
+    "themeLightShort": "Açık",
+    "themeDarkShort": "Koyu",
+    "desktopShort": "Masaüstü",
     "searchShortcut": "Ctrl K",
     "beta": "Beta",
     "newRequest": "+ Yeni talep",
@@ -43,6 +46,13 @@
     "welcomeBack": "Tekrar hoş geldiniz"
   },
   "nav": {
+    "phone": {
+      "all": "Tüm kategoriler",
+      "open": "Tüm kategorileri aç",
+      "close": "Kategorileri kapat",
+      "main": "Önemli sayfalar",
+      "tasks": "Görevler"
+    },
     "bernTicket": "BernTicket biletleri",
     "bernTicketImport": "BernTicket içe aktarma",
     "dashboard": "Gösterge paneli",

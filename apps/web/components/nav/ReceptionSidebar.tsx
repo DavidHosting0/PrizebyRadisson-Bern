@@ -75,7 +75,7 @@ function initials(name: string): string {
 }
 
 /** Photo or initials, name and role; the buttons open the profile and sign out. */
-function UserRow({ user, onOpenProfile, onSignOut }: { user: Me; onOpenProfile: () => void; onSignOut: () => void }) {
+export function UserRow({ user, onOpenProfile, onSignOut }: { user: Me; onOpenProfile: () => void; onSignOut: () => void }) {
   const t = useTranslations('common');
   const tProfile = useTranslations('profile');
   const role = userTitlePrefixLabel(resolveChatTitlePrefix(user));
@@ -104,26 +104,16 @@ function UserRow({ user, onOpenProfile, onSignOut }: { user: Me; onOpenProfile: 
   );
 }
 
-export function ReceptionSidebar({
-  nav,
-  path,
-  counts,
-  canReadReservations,
-  canReadShift,
-  user,
-  onOpenProfile,
-  onSignOut,
-}: {
+type ReceptionMenuSource = {
   /** Reception pages the user may open (already permission-filtered). */
   nav: NavItem[];
-  path: string;
   counts: NavCountsDto | undefined;
   canReadReservations: boolean;
   canReadShift: boolean;
-  user: Me;
-  onOpenProfile: () => void;
-  onSignOut: () => void;
-}) {
+};
+
+/** Categories with their pages and counters, and the card of the day; for the sidebar and the phone menu. */
+export function useReceptionMenu({ nav, counts, canReadReservations, canReadShift }: ReceptionMenuSource) {
   const tNav = useTranslations('nav');
   const tReception = useTranslations('reception');
 
@@ -201,13 +191,29 @@ export function ReceptionSidebar({
     }));
   }, [nav, counts, overview, tNav, tReception]);
 
+  return { areas, card: <ReceptionDesk overview={overview} shift={shift} /> };
+}
+
+export function ReceptionSidebar({
+  path,
+  user,
+  onOpenProfile,
+  onSignOut,
+  ...source
+}: ReceptionMenuSource & {
+  path: string;
+  user: Me;
+  onOpenProfile: () => void;
+  onSignOut: () => void;
+}) {
+  const { areas, card } = useReceptionMenu(source);
   return (
     <CategorySidebar
       areas={areas}
       path={path}
       rootHref="/r"
       storageKey="reception"
-      card={<ReceptionDesk overview={overview} shift={shift} />}
+      card={card}
       user={<UserRow user={user} onOpenProfile={onOpenProfile} onSignOut={onSignOut} />}
     />
   );

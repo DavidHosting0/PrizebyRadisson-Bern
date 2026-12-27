@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import './front-office.css';
+import '@/components/nav/category-nav.css';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import {
   canAccessFrontOffice,
@@ -24,6 +24,7 @@ import { IconPhone } from '@/components/nav/nav-icons';
 import { receptionAreaIcon } from '@/components/nav/duotone-icons';
 import { PageBarProvider } from '@/components/nav/page-bar-context';
 import { matchNavHref } from '@/lib/nav-areas';
+import { toDesktopPath, toPhonePath } from '@/lib/phone-mode';
 import { RECEPTION_AREAS } from '@/lib/reception-areas';
 import { ReceptionUiProvider, useReceptionUi } from '@/app/r/reception-context';
 import { NewRequestModal } from '@/components/reception/NewRequestModal';
@@ -41,17 +42,11 @@ import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { subscribeCommandBus } from '@/lib/command-bus';
 import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
-import { InstallAppBanner } from '@/components/InstallAppBanner';
 
 /** Icon of the category a page belongs to, for the top bar. */
 function iconForPath(path: string) {
   const href = matchNavHref(path, RECEPTION_AREAS.flatMap((a) => a.hrefs), '/r');
   return receptionAreaIcon(RECEPTION_AREAS.find((a) => href && a.hrefs.includes(href))?.id ?? 'start');
-}
-
-/** Mobile reception routes live under `/r/m/` — not `/r/monitor-map` etc. */
-function isReceptionMobilePath(path: string) {
-  return path === '/r/m' || path.startsWith('/r/m/');
 }
 
 function ReceptionShell({ children }: { children: React.ReactNode }) {
@@ -75,7 +70,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { newRequestOpen, openNewRequest, closeNewRequest, roomPanelId, openRoom } = useReceptionUi();
   const { mobileUi, hydrated, enterMobile } = useReceptionMobileMode();
-  const { data: navCounts } = useNavCounts(!!user && hydrated && !mobileUi);
+  const { data: navCounts } = useNavCounts(!!user && hydrated);
   const [profileOpen, setProfileOpen] = useState(false);
   const pageBar = useMemo(() => ({ icon: iconForPath(path), onEnterMobile: enterMobile }), [path, enterMobile]);
   useReceptionRealtime();
@@ -127,23 +122,17 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
     }
   }, [loading, user, path, router, backupModeActive]);
 
+  // A few pages have an own phone version; all others are the same in both views.
+  const viewPath = mobileUi ? toPhonePath(path) : toDesktopPath(path);
+  const redirecting = hydrated && viewPath !== path;
   useEffect(() => {
-    if (!hydrated || !user) return;
-    if (mobileUi && path.startsWith('/r') && !isReceptionMobilePath(path)) {
-      router.replace(getFirstAllowedPath(user, RECEPTION_MOBILE_NAV) ?? '/r');
-    }
-  }, [hydrated, mobileUi, path, router, user]);
+    if (redirecting && user) router.replace(viewPath + window.location.search);
+  }, [redirecting, viewPath, router, user]);
 
-  useEffect(() => {
-    if (!hydrated || !user) return;
-    if (!mobileUi && isReceptionMobilePath(path)) {
-      if (path.startsWith('/r/m/chat')) router.replace('/r/chat');
-      else if (path.startsWith('/r/m/requests')) router.replace('/r/requests');
-      else if (path.startsWith('/r/m/rooms')) router.replace('/r/rooms');
-      else if (path.startsWith('/r/m/lost')) router.replace('/r/lost');
-      else router.replace('/r');
-    }
-  }, [hydrated, mobileUi, path, router, user]);
+  const signOut = () => {
+    logout();
+    router.replace('/login');
+  };
 
   if (loading || !user) {
     return (
@@ -153,17 +142,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!hydrated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#121a26] p-4">
-        <p className="text-sm text-sidebar-muted">{t('loading')}</p>
-      </div>
-    );
-  }
-
-  const redirectingMobile = mobileUi && path.startsWith('/r') && !isReceptionMobilePath(path);
-  const redirectingDesktop = !mobileUi && isReceptionMobilePath(path);
-  if (redirectingMobile || redirectingDesktop) {
+  if (!hydrated || redirecting) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#121a26] p-4">
         <p className="text-sm text-sidebar-muted">{t('loading')}</p>
@@ -175,14 +154,25 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
     return (
       <>
         <NotificationsRuntime />
-        <PushPermissionBanner />
-        <EmmaSyncAlertBanner />
-        <ReceptionMobileShell userName={user.name} titlePrefix={user.titlePrefix}>
+        <ReceptionMobileShell
+          nav={visibleNav}
+          counts={navCounts}
+          user={user}
+          banners={
+            <>
+              <PushPermissionBanner />
+              <EmmaSyncAlertBanner />
+            </>
+          }
+          onNewRequest={canCreateRequest ? openNewRequest : undefined}
+          onOpenProfile={() => setProfileOpen(true)}
+          onSignOut={signOut}
+        >
           {children}
         </ReceptionMobileShell>
         <NewRequestModal open={newRequestOpen} onClose={closeNewRequest} />
         <ReceptionRoomDetailPanel roomId={roomPanelId} open={!!roomPanelId} onClose={() => openRoom(null)} />
-        <InstallAppBanner />
+        <ProfilePhotoSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
       </>
     );
   }
@@ -204,10 +194,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
         canReadShift={hasPermission(user, 'SHIFT_HANDOVER_READ')}
         user={user}
         onOpenProfile={() => setProfileOpen(true)}
-        onSignOut={() => {
-          logout();
-          router.replace('/login');
-        }}
+        onSignOut={signOut}
       />
 
       <div
