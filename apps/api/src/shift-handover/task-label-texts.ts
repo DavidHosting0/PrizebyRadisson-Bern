@@ -61,7 +61,7 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     pl: 'Przygotować recepcję na zmianę poranną',
   },
   'Schlüsselprotokoll führen — alle Schlüssel zurück?': {
-    en: 'Keep the key log — are all keys back?',
+    en: 'Keep the key log (all keys back?)',
     pt: 'Preencher o registo de chaves — todas as chaves devolvidas?',
     es: 'Llevar el registro de llaves — ¿han vuelto todas?',
     tr: 'Anahtar kaydını tut — tüm anahtarlar geri geldi mi?',
@@ -93,7 +93,7 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     pl: 'Przejąć zmianę od zmiany nocnej',
   },
   'Check-outs durchführen — alle Folios bezahlt?': {
-    en: 'Do the check-outs — are all folios paid?',
+    en: 'Do the check-outs (all folios paid?)',
     pt: 'Fazer os check-outs — todos os folios pagos?',
     es: 'Hacer los check-outs — ¿todos los folios pagados?',
     tr: 'Check-out işlemlerini yap — tüm foliolar ödendi mi?',
