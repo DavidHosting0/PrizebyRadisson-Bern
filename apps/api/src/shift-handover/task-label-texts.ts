@@ -1,6 +1,9 @@
 import type { SupportedLocale } from '@housekeeping/shared';
 
-/** The hotel's standard tasks (prisma/seed-shift-handover.ts), so they never need the AI. */
+/**
+ * The hotel's standard tasks (prisma/seed-shift-handover.ts), so they never need the AI. Tasks that
+ * left the checklist stay here: a handover from before can still be printed.
+ */
 type Texts = Record<Exclude<SupportedLocale, 'de'>, string>;
 
 export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
@@ -235,5 +238,117 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     tr: 'E-postaları yanıtla',
     uk: 'Відповісти на електронні листи',
     pl: 'Odpowiedzieć na e-maile',
+  },
+  'Anreisecheck starten und manuelle Reservierungen überprüfen': {
+    en: 'Start the arrival check, review manual reservations',
+    pt: 'Iniciar o arrival check e verificar as reservas manuais',
+    es: 'Iniciar el arrival check y revisar las reservas manuales',
+    tr: 'Arrival check’i başlat ve manuel rezervasyonları kontrol et',
+    uk: 'Запустити arrival check і перевірити ручні бронювання',
+    pl: 'Uruchomić arrival check i sprawdzić rezerwacje ręczne',
+  },
+  'Licht in der Lobby korrekt einstellen': {
+    en: 'Set the lobby lights correctly',
+    pt: 'Regular corretamente a iluminação do lobby',
+    es: 'Ajustar correctamente la iluminación del lobby',
+    tr: 'Lobi ışıklarını doğru ayarla',
+    uk: 'Правильно налаштувати освітлення в лобі',
+    pl: 'Ustawić prawidłowo oświetlenie w lobby',
+  },
+  'Übergabe in Hotelkit und PrizeBern überprüfen': {
+    en: 'Check the handover in Hotelkit and PrizeBern',
+    pt: 'Verificar a passagem de turno no Hotelkit e no PrizeBern',
+    es: 'Revisar el relevo en Hotelkit y PrizeBern',
+    tr: 'Hotelkit ve PrizeBern’deki devir notlarını kontrol et',
+    uk: 'Перевірити передачу зміни в Hotelkit і PrizeBern',
+    pl: 'Sprawdzić przekazanie zmiany w Hotelkit i PrizeBern',
+  },
+  'Alarmanlage prüfen: Leuchtet das Männchen für «Person vor Ort»?': {
+    en: 'Check the alarm: is the “person on site” symbol lit?',
+    pt: 'Verificar o alarme: o símbolo «pessoa no local» está aceso?',
+    es: 'Revisar la alarma: ¿está encendido el símbolo de «persona presente»?',
+    tr: 'Alarm sistemini kontrol et: “binada biri var” simgesi yanıyor mu?',
+    uk: 'Перевірити сигналізацію: чи світиться символ «людина на місці»?',
+    pl: 'Sprawdzić alarm: czy świeci się symbol „osoba na miejscu”?',
+  },
+  'Kaffeemaschine prüfen: sauber und vollständig (Milch, Tassen usw.)': {
+    en: 'Check the coffee machine (clean, milk, cups, etc.)',
+    pt: 'Verificar a máquina de café: limpa e completa (leite, chávenas, etc.)',
+    es: 'Revisar la cafetera: limpia y completa (leche, tazas, etc.)',
+    tr: 'Kahve makinesini kontrol et: temiz ve eksiksiz mi (süt, fincan vb.)?',
+    uk: 'Перевірити кавомашину: чи чиста і чи все є (молоко, чашки тощо)',
+    pl: 'Sprawdzić ekspres do kawy: czysty i uzupełniony (mleko, filiżanki itd.)',
+  },
+  'Tische reinigen': {
+    en: 'Clean the tables',
+    pt: 'Limpar as mesas',
+    es: 'Limpiar las mesas',
+    tr: 'Masaları temizle',
+    uk: 'Протерти столи',
+    pl: 'Wyczyścić stoły',
+  },
+  'Aschenbecher draussen prüfen und reinigen': {
+    en: 'Check and clean the ashtrays outside',
+    pt: 'Verificar e limpar os cinzeiros no exterior',
+    es: 'Revisar y limpiar los ceniceros de fuera',
+    tr: 'Dışarıdaki kül tablalarını kontrol et ve temizle',
+    uk: 'Перевірити та почистити попільнички надворі',
+    pl: 'Sprawdzić i wyczyścić popielniczki na zewnątrz',
+  },
+  'Tagesplan in Hotelkit posten': {
+    en: 'Post the daily plan in Hotelkit',
+    pt: 'Publicar o plano do dia no Hotelkit',
+    es: 'Publicar el plan del día en Hotelkit',
+    tr: 'Günlük planı Hotelkit’te paylaş',
+    uk: 'Опублікувати план на день у Hotelkit',
+    pl: 'Opublikować plan dnia w Hotelkit',
+  },
+  'Zimmer für heute zuteilen (längste Aufenthalte weiter oben, 3 Personen in 08er- und 11er-Zimmer usw.)': {
+    en: 'Assign today’s rooms (longest stays on higher floors, 3 guests in rooms ending in 08 and 11, etc.)',
+    pt: 'Atribuir os quartos de hoje (estadias mais longas nos pisos superiores, 3 pessoas em quartos terminados em 08 e 11, etc.)',
+    es: 'Asignar las habitaciones de hoy (estancias más largas en las plantas superiores, 3 personas en habitaciones terminadas en 08 y 11, etc.)',
+    tr: 'Bugünün odalarını ata (en uzun konaklamalar üst katlara, 3 kişi 08 ve 11 ile biten odalara vb.)',
+    uk: 'Призначити номери на сьогодні (найдовше проживання на вищих поверхах, 3 особи в номерах, що закінчуються на 08 і 11, тощо)',
+    pl: 'Przydzielić pokoje na dziś (najdłuższe pobyty na wyższych piętrach, 3 osoby w pokojach z końcówką 08 i 11 itd.)',
+  },
+  'Premium- und VIP-Gäste vorbereiten: Meldescheine, Keycards, VIP-Treatment, Zimmer zuteilen (falls frei)': {
+    en: 'Prepare for Premium and VIP guests: registration cards, keycards, VIP treatment, assign rooms (if free)',
+    pt: 'Preparar a chegada de hóspedes Premium e VIP: fichas de registo, keycards, tratamento VIP, atribuir quartos (se livres)',
+    es: 'Preparar la llegada de huéspedes Premium y VIP: fichas de registro, keycards, trato VIP, asignar habitaciones (si están libres)',
+    tr: 'Premium ve VIP misafirler için hazırlık yap: kayıt formları, oda kartları, VIP hazırlığı, oda ataması (boşsa)',
+    uk: 'Підготуватися до гостей Premium і VIP: реєстраційні картки, ключ-картки, VIP-сервіс, призначити номери (якщо вільні)',
+    pl: 'Przygotować się na gości Premium i VIP: karty meldunkowe, karty do pokoi, VIP treatment, przydzielić pokoje (jeśli wolne)',
+  },
+  'Housekeeping über Gruppenanreisen informieren (falls vorhanden)': {
+    en: 'Inform housekeeping about group arrivals (if any)',
+    pt: 'Informar o housekeeping sobre chegadas de grupos (se houver)',
+    es: 'Informar a housekeeping de las llegadas de grupos (si las hay)',
+    tr: 'Grup girişi varsa housekeeping’e haber ver',
+    uk: 'Повідомити housekeeping про заїзд груп (якщо є)',
+    pl: 'Poinformować housekeeping o przyjazdach grup (jeśli są)',
+  },
+  'Kioske sauber und gefüllt halten und desinfizieren': {
+    en: 'Keep the kiosks clean and stocked, and disinfect them',
+    pt: 'Manter os quiosques limpos e abastecidos e desinfetá-los',
+    es: 'Mantener los quioscos limpios y surtidos y desinfectarlos',
+    tr: 'Kioskları temiz ve dolu tut ve dezenfekte et',
+    uk: 'Підтримувати кіоски чистими й заповненими та дезінфікувати їх',
+    pl: 'Utrzymywać kioski czyste i uzupełnione oraz je dezynfekować',
+  },
+  'Bern-City-E-Mails auf neue Gästeanfragen prüfen und beantworten': {
+    en: 'Check and answer new guest requests (Bern-City e-mail)',
+    pt: 'Ver se há novos pedidos de hóspedes nos e-mails Bern-City e responder',
+    es: 'Revisar si hay nuevas consultas de huéspedes en el correo Bern-City y responder',
+    tr: 'Bern-City e-postalarında yeni misafir taleplerini kontrol et ve yanıtla',
+    uk: 'Перевірити пошту Bern-City на нові запити гостей і відповісти',
+    pl: 'Sprawdzić e-maile Bern-City pod kątem nowych zapytań gości i odpowiedzieć',
+  },
+  'Briefkasten auf Post und Pakete prüfen': {
+    en: 'Check the mailbox for letters and parcels',
+    pt: 'Ver se há cartas ou encomendas na caixa de correio',
+    es: 'Revisar si hay cartas o paquetes en el buzón',
+    tr: 'Posta kutusunda mektup veya paket var mı kontrol et',
+    uk: 'Перевірити поштову скриньку на листи й посилки',
+    pl: 'Sprawdzić, czy w skrzynce są listy lub paczki',
   },
 };

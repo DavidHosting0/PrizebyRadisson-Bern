@@ -62,6 +62,31 @@ const MORNING_TASKS: SeedTask[] = [
     essential: true,
   },
   {
+    code: 'start_arrival_check',
+    label: 'Anreisecheck starten und manuelle Reservierungen überprüfen',
+    essential: false,
+  },
+  {
+    code: 'lobby_light',
+    label: 'Licht in der Lobby korrekt einstellen',
+    essential: false,
+  },
+  {
+    code: 'check_handover_notes',
+    label: 'Übergabe in Hotelkit und PrizeBern überprüfen',
+    essential: false,
+  },
+  {
+    code: 'alarm_system',
+    label: 'Alarmanlage prüfen: Leuchtet das Männchen für «Person vor Ort»?',
+    essential: false,
+  },
+  {
+    code: 'check_coffee_machine',
+    label: 'Kaffeemaschine prüfen: sauber und vollständig (Milch, Tassen usw.)',
+    essential: false,
+  },
+  {
     code: 'checkout_folios',
     label: 'Check-outs durchführen — alle Folios bezahlt?',
     essential: true,
@@ -69,6 +94,16 @@ const MORNING_TASKS: SeedTask[] = [
   {
     code: 'keep_fo_clean',
     label: 'Front Office und Lobby-Bar sauber halten',
+    essential: false,
+  },
+  {
+    code: 'clean_tables',
+    label: 'Tische reinigen',
+    essential: false,
+  },
+  {
+    code: 'ashtrays',
+    label: 'Aschenbecher draussen prüfen und reinigen',
     essential: false,
   },
   {
@@ -82,23 +117,28 @@ const MORNING_TASKS: SeedTask[] = [
     essential: false,
   },
   {
-    code: 'maintain_schedule',
-    label: 'Dienstplan sichtbar halten und an alle Beteiligten weiterleiten',
+    code: 'post_day_plan',
+    label: 'Tagesplan in Hotelkit posten',
     essential: true,
   },
   {
-    code: 'assign_future_rooms',
-    label: 'Zimmer für Folgetage zuweisen',
+    code: 'assign_todays_rooms',
+    label: 'Zimmer für heute zuteilen (längste Aufenthalte weiter oben, 3 Personen in 08er- und 11er-Zimmer usw.)',
     essential: true,
   },
   {
-    code: 'bern_ticket_upload',
-    label: 'Eingecheckte Gäste für Bern Ticket hochladen',
+    code: 'prepare_vip',
+    label: 'Premium- und VIP-Gäste vorbereiten: Meldescheine, Keycards, VIP-Treatment, Zimmer zuteilen (falls frei)',
+    essential: false,
+  },
+  {
+    code: 'group_arrivals',
+    label: 'Housekeeping über Gruppenanreisen informieren (falls vorhanden)',
     essential: false,
   },
   {
     code: 'kiosk_stand',
-    label: 'Kiosk sauber und gefüllt halten',
+    label: 'Kioske sauber und gefüllt halten und desinfizieren',
     essential: false,
   },
   {
@@ -107,9 +147,19 @@ const MORNING_TASKS: SeedTask[] = [
     essential: false,
   },
   {
+    code: 'bern_city_mail',
+    label: 'Bern-City-E-Mails auf neue Gästeanfragen prüfen und beantworten',
+    essential: false,
+  },
+  {
     code: 'okay_app',
     label: 'Okay-App: Gästewünsche prüfen und beantworten',
     essential: true,
+  },
+  {
+    code: 'mailbox',
+    label: 'Briefkasten auf Post und Pakete prüfen',
+    essential: false,
   },
 ];
 

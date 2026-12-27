@@ -22,6 +22,8 @@ const PADDING = 9;
 const PAGE_HEIGHT = 841.89;
 /** The table stops here, above the page number. */
 const BOTTOM = PAGE_HEIGHT - 56;
+/** A single sheet has no page number. */
+const SINGLE_BOTTOM = PAGE_HEIGHT - 40;
 
 const PINK = '#e62e8a';
 /** The same pink for letters, darker: on a black and white printer they stay readable. */
@@ -41,9 +43,13 @@ const TEXT_MIDDLE = 7;
 const HEAD_HEIGHT = 25;
 /** Rows get higher while there is room, so that a short list fills the sheet too. */
 const ROW_MIN = 21;
+/** Lower rows are fine when that saves a second sheet. */
+const ROW_TIGHT = 17.5;
 const ROW_MAX = 35;
 const BOX_GAP = 18;
 const SIGNATURE_GAP = 62;
+/** Tasks that come along when the signature needs a new page. It never stands there alone. */
+const WITH_SIGNATURE = 3;
 
 const SHIFTS = SHIFT_HANDOVER_LABELS.en;
 
@@ -152,8 +158,12 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   const boxHeight = 14 + confirmation.length * LINE_HEIGHT + SIGNATURE_GAP + 28;
 
   const wrapped = rows.reduce((sum, row) => sum + row.text - LINE_HEIGHT, 0);
-  const room = BOTTOM - boxHeight - BOX_GAP - y - HEAD_HEIGHT - wrapped;
-  const padding = Math.min(ROW_MAX, Math.max(ROW_MIN, room / Math.max(1, rows.length))) - LINE_HEIGHT;
+  const room = SINGLE_BOTTOM - boxHeight - BOX_GAP - y - HEAD_HEIGHT - wrapped;
+  const fitting = room / Math.max(1, rows.length);
+  const single = fitting >= ROW_TIGHT;
+  const padding = (single ? Math.min(ROW_MAX, fitting) : ROW_MIN) - LINE_HEIGHT;
+  // Rounding must not push the last row off a sheet that was measured to fit.
+  const bottom = single ? SINGLE_BOTTOM + 1 : BOTTOM;
 
   let tableTop = y;
   const startTable = () => {
@@ -173,7 +183,8 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   startTable();
   rows.forEach(({ cells, open, text }, i) => {
     const height = text + padding;
-    if (y + height > BOTTOM) {
+    const last = i === rows.length - WITH_SIGNATURE ? rows.slice(i).reduce((sum, row) => sum + row.text + padding, 0) + BOX_GAP + boxHeight : 0;
+    if (y + Math.max(height, last) > bottom) {
       frame(doc, tableTop, y);
       nextPage();
       startTable();
@@ -188,7 +199,7 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   });
   frame(doc, tableTop, y);
 
-  if (y + BOX_GAP + boxHeight > BOTTOM) nextPage();
+  if (y + BOX_GAP + boxHeight > bottom) nextPage();
   else y += BOX_GAP;
   frame(doc, y, y + boxHeight);
   confirmation.forEach((value, i) => drawLine(doc, value, LEFT + PADDING, y + 12 + i * LINE_HEIGHT, TEXT));

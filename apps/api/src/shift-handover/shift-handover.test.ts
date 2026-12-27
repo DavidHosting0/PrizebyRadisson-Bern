@@ -118,6 +118,20 @@ describe('handover sheet', () => {
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(45))), 2);
   });
 
+  it("fits every shift's own checklist on one page", async () => {
+    for (const [shift, tasks] of Object.entries(SHIFT_TASKS)) {
+      for (const completed of [true, false]) {
+        const list = tasks.map(({ label }) => ({
+          label: STANDARD_TASK_TEXTS[label].en,
+          completed,
+          completedBy: completed ? 'Nina Graf' : null,
+          completedAt: completed ? new Date('2026-12-28T05:00:00Z') : null,
+        }));
+        assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list })), 1, `${shift}, done: ${completed}`);
+      }
+    }
+  });
+
   it('lets the person sign what is still open', () => {
     const signed = (count: number) => handoverConfirmation(sheet(count)).join(' ');
     assert.match(signed(0), /^I confirm .* during the night shift of 27–28\sDecember\s2026, .* No task is left open\.$/);
