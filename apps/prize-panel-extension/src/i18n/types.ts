@@ -343,7 +343,22 @@ export type ExtensionMessages = {
     assignAllDone: string;
     assignAllPartial: string;
   };
+  emmaPrint: {
+    card: string;
+    printOn: string;
+    choose: string;
+    heading: string;
+    sending: string;
+    printing: string;
+    printed: string;
+    failed: string;
+    offline: string;
+    pcSilent: string;
+    noAnswer: string;
+    close: string;
+  };
   emmaDisplay: {
+    groupPrint: string;
     title: string;
     hint: string;
     preview: string;

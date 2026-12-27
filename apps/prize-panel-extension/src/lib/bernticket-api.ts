@@ -54,7 +54,7 @@ export async function btSignedIn(): Promise<boolean> {
 }
 
 /** Nest error bodies: `{ statusCode, message, code? }`. */
-function toBtError(e: unknown): BtApiError {
+export function toBtError(e: unknown): BtApiError {
   if (e instanceof BtApiError) return e;
   const raw = e instanceof Error ? e.message : String(e ?? '');
   try {
