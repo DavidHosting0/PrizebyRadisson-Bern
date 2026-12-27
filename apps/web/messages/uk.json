@@ -927,6 +927,8 @@
       "openBackupOverview": "Відкрити огляд резерву"
     },
     "arrivalCheck": {
+      "remarksNoKey": "{count, plural, one {# примітка чекає} few {# примітки чекають} many {# приміток чекають} other {# примітки чекають}} на ШІ: ключ не збережено (Admin → KI → Anreise-Check: Bemerkungen).",
+      "remarksAiError": "{count, plural, one {# примітка чекає} few {# примітки чекають} many {# приміток чекають} other {# примітки чекають}} на ШІ. Зараз він не відповідає, спроби тривають автоматично.",
       "description": "Виберіть бронювання та запустіть перевірку",
       "syncReservations": "Синхронізувати бронювання",
       "tabArrivals": "Заїзди",
@@ -1509,6 +1511,7 @@
     "errorSelectRoomAndItem": "Виберіть номер і предмет."
   },
   "shiftNotes": {
+    "automaticAuthor": "Arrival Check · автоматично",
     "title": "Нотатки зміни",
     "subtitleTodayShift": "{shiftLabel} · {day}",
     "subtitleDaysWithNotes": "Дні з нотатками",

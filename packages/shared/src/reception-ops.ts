@@ -10,6 +10,8 @@ export type ShiftNoteDto = {
   completedAt: string | null;
   completedBy: { id: string; name: string } | null;
   createdBy: { id: string; name: string };
+  /** Written by the arrival check from EMMA remarks, not by createdBy (who started the check). */
+  automatic?: boolean;
   createdAt: string;
   updatedAt: string;
 };

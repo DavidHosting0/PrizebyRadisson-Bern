@@ -45,6 +45,7 @@ import {
   decryptSensitivePayload,
 } from '../reservations/reservation-sensitive';
 import { decryptDetailBundle } from '../reservations/reservation-detail-bundle';
+import { ArrivalRemarksService } from '../arrival-remarks/arrival-remarks.service';
 import { EmmaService } from '../emma/emma.service';
 import { buildEmmaRequestObjectKey } from '../emma/emma-odata-client';
 import { BernTicketService, type BernTicketActor } from '../bernticket/bernticket.service';
@@ -98,6 +99,10 @@ type PaymentPhaseResult = {
  * Columns a run needs per reservation. Never detailEnc/folioEnc (can be MBs each): the run
  * page asks every second while a run is active.
  */
+function textOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value : null;
+}
+
 const runSnapshotSelect = {
   reservationId: true,
   roomId: true,
@@ -133,6 +138,7 @@ export class ArrivalCheckService implements OnModuleInit {
     private readonly bernTicket: BernTicketService,
     @Inject(forwardRef(() => ReservationsService))
     private readonly reservations: ReservationsService,
+    private readonly remarks: ArrivalRemarksService,
   ) {}
 
   /** After PM2 restart / crash: orphaned IN_PROGRESS items block forever without this. */
@@ -1317,6 +1323,19 @@ export class ArrivalCheckService implements OnModuleInit {
       }
       const detail = snap ? decryptDetailBundle(this.cipher, snap.detailEnc) : null;
       const sensitive = snap ? decryptSensitivePayload(this.cipher, snap.sensitiveEnc) : null;
+
+      const reservation = detail?.reservation;
+      await this.remarks.record({
+        hotelId,
+        reservationId: item.reservationId,
+        arrivalDate: snap ? formatHotelDateOnly(snap.arrivalDate) : '',
+        emmaStatus: textOrNull(reservation?.Status) ?? sensitive?.emmaStatus ?? null,
+        clientName: textOrNull(reservation?.MainClientName) ?? sensitive?.mainClientName ?? null,
+        guestNames: [sensitive?.mainGuestName, sensitive?.groupName],
+        agencyText: textOrNull(reservation?.TMS4CRemark),
+        remarksText: textOrNull(folio.remarks?.Text),
+        createdByUserId: item.run.createdBy.id,
+      });
 
       const decision = buildArrivalCheckDecision({ sensitive, detail, folio });
       const categoryLabel = arrivalCheckCategoryLabel(decision.source, decision.scenario);

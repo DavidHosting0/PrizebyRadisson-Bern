@@ -256,6 +256,7 @@ function serviceWith(prisma: unknown) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   const executed: string[] = [];
   // EMMA work is out of scope here: record which runs would be processed.

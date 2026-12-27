@@ -927,6 +927,8 @@
       "openBackupOverview": "Abrir resumen de backup"
     },
     "arrivalCheck": {
+      "remarksNoKey": "{count, plural, one {# observación espera} other {# observaciones esperan}} a la IA: no hay ninguna clave guardada (Admin → KI → Anreise-Check: Bemerkungen).",
+      "remarksAiError": "{count, plural, one {# observación espera} other {# observaciones esperan}} a la IA. Ahora no responde; se sigue intentando automáticamente.",
       "description": "Seleccionar reservas e iniciar verificación",
       "syncReservations": "Sincronizar reservas",
       "tabArrivals": "Llegadas",
@@ -1509,6 +1511,7 @@
     "errorSelectRoomAndItem": "Seleccione una habitación y un artículo."
   },
   "shiftNotes": {
+    "automaticAuthor": "Arrival Check · automático",
     "title": "Notas de turno",
     "subtitleTodayShift": "{shiftLabel} · {day}",
     "subtitleDaysWithNotes": "Días con notas",

@@ -2,6 +2,7 @@
  * Read-only access to the EMMA reservation OData service from an EMMA tab.
  * Runs with the user's own EMMA session (same-origin fetch, cookies included).
  */
+import { findHrsBillingAddress, type HrsBillingAddress } from '@housekeeping/shared';
 import { parseODataDate } from './emma-dates';
 import { isEmmaPage } from './emma-page';
 
@@ -114,6 +115,26 @@ async function getReservationEntity(
   return { status: res.status, row: d };
 }
 
+/** One reservation with the given fields. Status 0 = not on EMMA, no connection or no answer in time. */
+async function readReservation(
+  booking: string,
+  select: string,
+  timeoutMs: number,
+): Promise<{ status: number; row: Record<string, unknown> | null }> {
+  if (!isEmmaPage() || !/^\d{6,}$/.test(booking.trim())) return { status: 0, row: null };
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await getReservationEntity(booking, select, ctrl.signal);
+    // A field missing from this EMMA release makes $select fail with 400: read the whole entity.
+    return !res.row && res.status === 400 ? await getReservationEntity(booking, null, ctrl.signal) : res;
+  } catch {
+    return { status: 0, row: null };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 /**
  * Guest name, stay dates and pax for one booking, straight from EMMA.
  * Null when not on EMMA, not logged in, or the request fails — callers fall back to the DOM.
@@ -122,19 +143,19 @@ export async function fetchEmmaStayDefaults(
   booking: string,
   timeoutMs = 6000,
 ): Promise<EmmaStayDefaults | null> {
-  if (!isEmmaPage() || !/^\d{6,}$/.test(booking.trim())) return null;
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let res = await getReservationEntity(booking, STAY_SELECT, ctrl.signal);
-    // A field missing from this EMMA release makes $select fail with 400: read the whole entity.
-    if (!res.row && res.status === 400) {
-      res = await getReservationEntity(booking, null, ctrl.signal);
-    }
-    return res.row ? stayDefaultsFromReservation(res.row, booking) : null;
-  } catch {
-    return null;
-  } finally {
-    window.clearTimeout(timer);
-  }
+  const { row } = await readReservation(booking, STAY_SELECT, timeoutMs);
+  return row ? stayDefaultsFromReservation(row, booking) : null;
+}
+
+const HRS_SELECT = 'ReservationId,MainClientName,TMS4CRemark';
+
+/** Billing address from HRS in the reservation remark; null = there is none, undefined = EMMA did not answer. */
+export async function fetchEmmaHrsAddress(
+  booking: string,
+  timeoutMs = 8000,
+): Promise<HrsBillingAddress | null | undefined> {
+  const { status, row } = await readReservation(booking, HRS_SELECT, timeoutMs);
+  if (!row) return status === 404 ? null : undefined;
+  if (stripZeros(String(row.ReservationId ?? '').trim()) !== stripZeros(booking.trim())) return null;
+  return findHrsBillingAddress(String(row.TMS4CRemark ?? ''), String(row.MainClientName ?? ''));
 }

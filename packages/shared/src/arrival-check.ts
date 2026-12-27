@@ -255,6 +255,14 @@ export type ArrivalCheckOpenManualCase = {
   checkedAt: string;
 };
 
+/** GET /arrival-check/remarks-status */
+export type ArrivalRemarksStatusDto = {
+  /** Different EMMA remarks that still wait for the AI. */
+  waiting: number;
+  /** Why they wait; null = they are read within the next minutes. */
+  problem: 'NO_KEY' | 'AI_ERROR' | null;
+};
+
 /** GET /arrival-check/manual-cases */
 export type ArrivalCheckOpenManualCasesResponse = {
   /** EMMA business date (YYYY-MM-DD) the list is based on. */

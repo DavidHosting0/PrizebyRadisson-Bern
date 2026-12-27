@@ -3,6 +3,7 @@ import { PermissionCode, User } from '@prisma/client';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { CheckInListTab } from '@housekeeping/shared';
+import { ArrivalRemarksService } from '../arrival-remarks/arrival-remarks.service';
 import { ArrivalCheckService } from './arrival-check.service';
 import { MorningBriefService } from './morning-brief.service';
 import { CreateArrivalCheckRunDto } from './dto/create-arrival-check-run.dto';
@@ -12,6 +13,7 @@ export class ArrivalCheckController {
   constructor(
     private readonly arrivalCheck: ArrivalCheckService,
     private readonly morningBrief: MorningBriefService,
+    private readonly remarks: ArrivalRemarksService,
   ) {}
 
   @Get('arrivals')
@@ -103,6 +105,13 @@ export class ArrivalCheckController {
   @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
   listOpenManualCases(@Query('hotelId') hotelId?: string) {
     return this.arrivalCheck.listOpenManualCases(hotelId);
+  }
+
+  /** Remarks that still wait for the AI, and why. */
+  @Get('remarks-status')
+  @RequirePermissions(PermissionCode.ARRIVAL_CHECK)
+  getRemarksStatus() {
+    return this.remarks.status();
   }
 
   /** "Erledigt": handled by hand in EMMA, the case disappears for everyone. */

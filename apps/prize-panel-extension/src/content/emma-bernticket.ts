@@ -26,6 +26,8 @@ import {
 import { addDaysIso, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
 import { emmaLarge, emmaShows, emmaZoom, onEmmaDisplayChange } from '../lib/emma-display';
 import { fetchEmmaStayDefaults, isPlaceholderGuestName } from '../lib/emma-odata';
+import { HRS_ID, hrsPlaceCss } from '../lib/hrs-emma-ui';
+import { showHrsAddress } from './emma-hrs-address';
 import {
   DIALOG_ID,
   closeCreateDialog,
@@ -47,6 +49,8 @@ let intl = intlLocale('de');
 const HOST_ID = 'prize-bt-checkin-host';
 const STYLE_ID = 'prize-bt-checkin-style';
 const FALLBACK_ID = 'prize-bt-fallback-bar';
+/** Holds the bottom chips when the toolbar is absent: HRS address left, BernTicket in the middle. */
+const DOCK_ID = 'prize-emma-dock';
 
 function isListSurfaceWithoutSingleBooking(): boolean {
   // Pages that show many reservation numbers — do not pick the first for the detail chip.
@@ -390,23 +394,33 @@ async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefau
 
 function ensureStyles() {
   const existing = document.getElementById(STYLE_ID);
-  if (existing?.dataset.v === '3') return;
+  if (existing?.dataset.v === '4') return;
   existing?.remove();
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.dataset.v = '3';
+  style.dataset.v = '4';
   const zoom = emmaZoom('btReservation');
   // Room left for padding when the group is enlarged: EMMA's footer bar does not grow.
   const air = `(42px / ${zoom} - 25.6px)`;
   style.textContent = `
     /* Center BernTicket in the toolbar flex spacer */
     .sapMTBSpacer:has(#${HOST_ID}),
-    .sapMTBSpacerFlex:has(#${HOST_ID}){
+    .sapMTBSpacerFlex:has(#${HOST_ID}),
+    .sapMTBSpacer:has(#${HRS_ID}){
       display:flex !important;
       align-items:center !important;
       justify-content:center !important;
       min-width:0 !important;
     }
+    /* With an HRS address: three columns, so BernTicket stays in the middle */
+    .sapMTBSpacer:has(#${HRS_ID}):has(#${HOST_ID}){
+      display:grid !important;
+      grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+      gap:.75rem;
+    }
+    #${HRS_ID} + #${HOST_ID}, #${HRS_ID} + #${FALLBACK_ID}{grid-column:2}
+    #${HRS_ID}{grid-column:1;justify-self:end;max-width:100%}
+    ${hrsPlaceCss('.sapMTB')}
 
     /* One calm group in the footer: label, code, short info */
     #${HOST_ID}.sapMBarChild,
@@ -435,10 +449,19 @@ function ensureStyles() {
     #${HOST_ID}[data-state="loading"]{padding-right:.7rem !important}
     #${HOST_ID}[data-state="ticket"][data-closed="1"]{padding-right:.25rem !important}
 
-    /* Floating chip when the check-in toolbar is absent (e.g. reservation detail) */
-    #${FALLBACK_ID}{
-      position:fixed;left:50%;bottom:.75rem;transform:translateX(-50%);
+    /* Floating chips when the check-in toolbar is absent (e.g. reservation detail) */
+    #${DOCK_ID}{
+      position:fixed;left:.75rem;right:.75rem;bottom:.75rem;
       z-index:2147483000;
+      display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.5rem;align-items:center;
+      pointer-events:none;
+    }
+    #${DOCK_ID} .pb-hrs{
+      padding-top:.3rem;padding-bottom:.3rem;border-radius:.75rem;background:#fff !important;
+      box-shadow:0 6px 20px rgba(15,23,42,.12),0 1px 3px rgba(15,23,42,.08);
+    }
+    #${FALLBACK_ID}{
+      grid-column:2;
       box-sizing:border-box;
       display:inline-flex;align-items:center;gap:.6rem;
       padding:.25rem .3rem .25rem .75rem;
@@ -476,6 +499,32 @@ function ensureStyles() {
   document.documentElement.appendChild(style);
 }
 
+/** Prefer the flex spacer, so our chips sit visually centered in the footer bar. */
+function toolbarSpacer(toolbar: HTMLElement): HTMLElement | null {
+  return (
+    toolbar.querySelector<HTMLElement>('.sapMTBSpacer.sapMTBSpacerFlex') ||
+    toolbar.querySelector<HTMLElement>('.sapMTBSpacer')
+  );
+}
+
+function ensureDock(): HTMLElement {
+  let dock = document.getElementById(DOCK_ID);
+  if (!dock) {
+    dock = document.createElement('div');
+    dock.id = DOCK_ID;
+    dock.setAttribute('data-prize-bernticket', '1');
+    document.documentElement.appendChild(dock);
+  }
+  return dock;
+}
+
+/** Where the HRS address goes; null while EMMA loads, then it stays where it is. */
+function hrsPlace(): HTMLElement | null {
+  if (isEmmaBusy()) return null;
+  const toolbar = findCheckinToolbar();
+  return toolbar ? toolbarSpacer(toolbar) || toolbar : ensureDock();
+}
+
 function mountInToolbar(toolbar: HTMLElement): HTMLElement {
   document.getElementById(FALLBACK_ID)?.remove();
   let host = document.getElementById(HOST_ID) as HTMLElement | null;
@@ -487,10 +536,7 @@ function mountInToolbar(toolbar: HTMLElement): HTMLElement {
   host.setAttribute('role', 'region');
   host.setAttribute('aria-label', msgs.emmaBt.brand);
 
-  // Prefer flex spacer so the control sits visually centered in the footer bar.
-  const spacer =
-    toolbar.querySelector<HTMLElement>('.sapMTBSpacer.sapMTBSpacerFlex') ||
-    toolbar.querySelector<HTMLElement>('.sapMTBSpacer');
+  const spacer = toolbarSpacer(toolbar);
   if (spacer) {
     spacer.appendChild(host);
   } else {
@@ -518,7 +564,7 @@ function mountFallbackBar(): HTMLElement {
   host.setAttribute('data-prize-bernticket', '1');
   host.setAttribute('role', 'region');
   host.setAttribute('aria-label', msgs.emmaBt.brand);
-  document.documentElement.appendChild(host);
+  ensureDock().appendChild(host);
   return host;
 }
 
@@ -667,11 +713,14 @@ async function tick() {
 
   // Pure list/room-status boards: per-row chips only — no center FALLBACK
   if (!busy && isListSurfaceWithoutSingleBooking() && !getBookingFromUrl()) {
+    showHrsAddress(null, hrsPlace, msgs);
     document.getElementById(HOST_ID)?.remove();
     document.getElementById(FALLBACK_ID)?.remove();
     lastBooking = null;
     return;
   }
+
+  showHrsAddress(emmaShows('hrsReservation') ? booking : null, hrsPlace, msgs);
 
   // No booking on screen, or switched off in the panel.
   if (!booking || !emmaShows('btReservation')) {
@@ -797,7 +846,8 @@ export function startEmmaBernTicketWatcher() {
     stopDisplay();
     if (refreshTimer) window.clearTimeout(refreshTimer);
     document.getElementById(HOST_ID)?.remove();
-    document.getElementById(FALLBACK_ID)?.remove();
+    document.getElementById(DOCK_ID)?.remove();
+    document.getElementById(HRS_ID)?.remove();
     document.getElementById(STYLE_ID)?.remove();
     closeCreateDialog();
   };

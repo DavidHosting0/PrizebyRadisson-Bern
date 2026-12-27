@@ -12,6 +12,7 @@ export const AI_MODULE_IDS = [
   'reviewAnalysis',
   'newsAnalysis',
   'eventRadar',
+  'arrivalRemarks',
 ] as const;
 
 export type AiModuleId = (typeof AI_MODULE_IDS)[number];
@@ -88,6 +89,13 @@ export const AI_MODULES: Record<AiModuleId, AiModuleInfo> = {
     label: 'Event-Radar',
     description:
       'Schätzt nach jedem Scan für neue Events der nächsten 6 Monate die Besucherzahl und die Bedeutung für das Hotel.',
+    defaultTier: 'fast',
+    active: true,
+  },
+  arrivalRemarks: {
+    label: 'Anreise-Check: Bemerkungen',
+    description:
+      'Liest besondere Bemerkungen aus EMMA und schreibt das Wichtige in die Übergabe des Anreisetags. Automatische Texte der Buchungsplattformen und Parkplatz-Wünsche gehen nicht an die KI.',
     defaultTier: 'fast',
     active: true,
   },

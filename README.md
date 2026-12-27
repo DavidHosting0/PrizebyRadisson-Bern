@@ -75,7 +75,7 @@ Socket.IO namespace `/operations` broadcasts `room.status_updated`, `service_req
 All AI features call Claude through `apps/api/src/ai/claude.service.ts` (`@anthropic-ai/sdk`). OpenAI is no longer used.
 
 - **One API key per module**, pasted under Admin → KI (`/a/ai`), stored AES-GCM-encrypted like the other credentials. A module without a key stays off. Separate keys show usage and cost per feature in the Claude Console.
-- **Model per module**: `fast` = Claude Haiku 5.5, `balanced` = Claude Sonnet 5.5, `best` = Claude Opus 5.5. Defaults (changeable on the page): chat translation, review analysis, Monitor Map news and Event-Radar → Haiku; Puzzel ticket analysis and Booking replies → Sonnet. Module list and defaults: `packages/shared/src/ai-modules.ts`.
+- **Model per module**: `fast` = Claude Haiku 5.5, `balanced` = Claude Sonnet 5.5, `best` = Claude Opus 5.5. Defaults (changeable on the page): chat translation, review analysis, Monitor Map news, Event-Radar and arrival-check remarks → Haiku; Puzzel ticket analysis and Booking replies → Sonnet. Module list and defaults: `packages/shared/src/ai-modules.ts`.
 - Answers come as JSON via structured outputs; schemas avoid union types (unknown = empty string). Sonnet/Opus calls opt into the server-side refusal fallback (`fallbacks: "default"`).
 - **Prüfen** on the page reads the model info with the key (no tokens billed).
 - Event-Radar: the estimate of visitors and hotel impact (`apps/api/src/event-radar/event-radar-ai.service.ts`, stored in `EventRadarEvent.aiAnalysis`) uses the `eventRadar` module; without its key the estimate is skipped and the radar works as before.

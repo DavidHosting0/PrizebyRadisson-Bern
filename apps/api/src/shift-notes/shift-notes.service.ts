@@ -37,6 +37,7 @@ function mapNote(row: {
   forDate: Date;
   shifts: ReceptionHandoverShift[];
   body: string;
+  sourceKey: string | null;
   completedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -52,6 +53,7 @@ function mapNote(row: {
     completedAt: row.completedAt?.toISOString() ?? null,
     completedBy: row.completedBy,
     createdBy: row.createdBy,
+    automatic: row.sourceKey != null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

@@ -32,6 +32,7 @@ export * from './occupancy';
 export * from './monitor-map';
 export * from './event-radar';
 export * from './guides';
+export * from './hrs-billing-address';
 export * from './departures';
 export * from './daily-cleaning';
 export * from './locale';
