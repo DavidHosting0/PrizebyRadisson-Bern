@@ -63,6 +63,8 @@ export type PrintJob = {
   material: ReviewQrMaterial;
   /** Full address in the QR code, e.g. https://prizebern.com/q/zimmer */
   url: string;
+  /** In the code on the second side of the table tent. */
+  contactEmail: string;
   voucherOffer: PrintText;
 };
 
@@ -258,7 +260,8 @@ function tentFace(doc: Doc, c: Palette, job: PrintJob, side: 'review' | 'help') 
 
   const qr = 41;
   const top = face - 8 - qr;
-  drawQr(doc, c, job.url, 8, top, qr);
+  // Whoever misses something must not end up on the review page: this side opens an email instead.
+  drawQr(doc, c, onPink ? job.url : `mailto:${job.contactEmail}`, 8, top, qr);
   const x = 8 + qr + 5;
   const inner = width - x - 7;
   y = text(doc, body.de, x, top + 0.4, { size: 3.3, colour: main, bold: true, width: inner });

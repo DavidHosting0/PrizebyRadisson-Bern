@@ -93,8 +93,8 @@ Permission-gated Reception module under `/r/review-analyzer/*`.
 - **Env:** see `REVIEW_ANALYZER_*` and `REDIS_URL` in `.env.example`.
 - **API:** `/api/v1/review-analyzer/*` (overview, reviews, analytics, alerts, reports, import, analyze, export, settings).
 - **Periods:** `GET /review-analyzer/analytics/timeline?granularity=day|week|month|quarter|year&from&to` computes averages from the reviews themselves (`review-timeline.logic.ts`), not from daily averages. A day without reviews has no average.
-- **QR cards** (`/r/review-analyzer/qr`, code in `apps/api/src/review-qr/`): one code per card or place, print PDFs (print shop with bleed, or A4), scans and clicks per code. The printed address is `<publicBaseUrl>/q/<slug>`; it cannot change after printing. Guests see `apps/web/app/q/[slug]/route.ts`, a page of its own without the staff app. Each scan or click stores the time, the kind and the language, no names, IP addresses or cookies.
-- **Drink voucher:** Booking.com and Google do not allow rewards for reviews. The voucher is a gift that does not depend on a review, and every guest gets the same page. Keep it that way when changing texts.
+- **QR cards** (`/r/review-analyzer/qr`, code in `apps/api/src/review-qr/`): one code per card or place, print PDFs (print shop with bleed, or A4), scans per code. The printed address is `<publicBaseUrl>/q/<slug>`; it cannot change after printing. `apps/web/app/q/[slug]/route.ts` counts the scan and redirects straight to Booking.com, there is no page in between. Phones that are signed in to the staff app are not counted. Each scan stores the code and the time, no names, IP addresses or cookies.
+- **Drink voucher:** Booking.com and Google do not allow rewards for reviews. The voucher is a gift that does not depend on a review. Keep it that way when changing texts.
 - Seed installs topic taxonomy only (no demo reviews). Trigger import from Dashboard or Admin Settings.
 
 ## Puzzel tickets

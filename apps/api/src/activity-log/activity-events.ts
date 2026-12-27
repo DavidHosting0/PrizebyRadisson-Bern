@@ -912,7 +912,7 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     keep: 'all',
   }),
   // Guests scanning a code; counted in their own table, without a person behind it.
-  'POST /public/review-qr/:slug/events': skip('review_qr.guest', INTEGRATIONS),
+  'POST /public/review-qr/:slug/scan': skip('review_qr.guest', INTEGRATIONS),
   'POST /review-analyzer/import': ev('review_analyzer.import', INTEGRATIONS, NORMAL, 'hat Bewertungen importiert'),
   'POST /review-analyzer/analyze': ev('review_analyzer.analyze', INTEGRATIONS, NORMAL, 'hat die Bewertungsanalyse gestartet'),
   'POST /review-analyzer/recompute': ev('review_analyzer.recompute', INTEGRATIONS, TECHNICAL, 'hat die Bewertungs-Kennzahlen neu berechnet'),

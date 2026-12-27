@@ -1,10 +1,8 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
   ReviewPrintFormat,
   ReviewQrCodeRow,
-  ReviewQrCounts,
-  ReviewQrPublicInfo,
   ReviewQrSettings,
   ReviewQrStats,
 } from '@housekeeping/shared';
@@ -12,24 +10,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { zurichDateKey, zurichDayEnd, zurichDayStart } from '../event-radar/event-radar-time';
 import { ReviewAnalyticsService } from '../review-analyzer/review-analytics.service';
 import { addDays, isDateKey } from '../review-analyzer/review-timeline.logic';
-import type {
-  CreateReviewQrCodeDto,
-  ReviewQrEventDto,
-  UpdateReviewQrCodeDto,
-  UpdateReviewQrSettingsDto,
-} from './review-qr.dto';
+import type { CreateReviewQrCodeDto, UpdateReviewQrCodeDto, UpdateReviewQrSettingsDto } from './review-qr.dto';
 import { renderReviewPrint } from './print/review-print';
-import {
-  addCount,
-  cleanHttpsUrl,
-  EMPTY_COUNTS,
-  EventLimiter,
-  eventsPerWeek,
-  isSlug,
-  parseQrSettings,
-  qrUrl,
-  randomSlug,
-} from './review-qr.logic';
+import { cleanHttpsUrl, isSlug, parseQrSettings, qrUrl, randomSlug, ScanLimiter, scansPerWeek } from './review-qr.logic';
 
 const SETTINGS_KEY = 'reviewQr';
 const DEFAULT_RANGE_DAYS = 90;
@@ -37,7 +20,8 @@ const MAX_RANGE_DAYS = 800;
 
 @Injectable()
 export class ReviewQrService {
-  private readonly limiter = new EventLimiter();
+  private readonly logger = new Logger(ReviewQrService.name);
+  private readonly limiter = new ScanLimiter();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -52,7 +36,7 @@ export class ReviewQrService {
   }
 
   async updateSettings(dto: UpdateReviewQrSettingsDto): Promise<ReviewQrSettings> {
-    for (const key of ['publicBaseUrl', 'bookingReviewUrl', 'googleReviewUrl'] as const) {
+    for (const key of ['publicBaseUrl', 'bookingReviewUrl'] as const) {
       const value = dto[key]?.trim();
       if (value && !cleanHttpsUrl(value)) throw new BadRequestException(`${key}: not a valid https address`);
     }
@@ -60,12 +44,13 @@ export class ReviewQrService {
       (await this.prisma.hotelSettings.findFirst({ orderBy: { updatedAt: 'desc' } })) ??
       (await this.prisma.hotelSettings.create({ data: { timezone: 'Europe/Zurich' } }));
     const all = (row.settings as Record<string, unknown> | null) ?? {};
-    const next = parseQrSettings({ ...parseQrSettings(all[SETTINGS_KEY]), ...dto });
+    // Only what someone entered is stored, so a corrected default still reaches everything else.
+    const next = { ...((all[SETTINGS_KEY] as Record<string, unknown> | undefined) ?? {}), ...dto };
     await this.prisma.hotelSettings.update({
       where: { id: row.id },
       data: { settings: { ...all, [SETTINGS_KEY]: next } as Prisma.InputJsonValue },
     });
-    return next;
+    return parseQrSettings(next);
   }
 
   // ─── Codes ─────────────────────────────────────────────────────────────────
@@ -125,6 +110,7 @@ export class ReviewQrService {
         placement: code.placement,
         material: code.material,
         url: qrUrl(settings, code.slug),
+        contactEmail: settings.contactEmail,
         voucherOffer: { de: settings.voucherOfferDe, en: settings.voucherOfferEn },
       },
       format,
@@ -144,36 +130,30 @@ export class ReviewQrService {
     const end = zurichDayEnd(to)!;
     const days = Math.round((end.getTime() - start.getTime()) / 86_400_000);
 
-    const [settings, codes, events, previous, last, figures] = await Promise.all([
+    const [settings, codes, scans, previousScans, last, figures] = await Promise.all([
       this.settings(),
       this.prisma.reviewQrCode.findMany({ orderBy: [{ active: 'desc' }, { createdAt: 'asc' }, { slug: 'asc' }] }),
-      this.prisma.reviewQrEvent.findMany({
+      this.prisma.reviewQrScan.findMany({
         where: { createdAt: { gte: start, lte: end } },
-        select: { codeId: true, kind: true, createdAt: true },
+        select: { codeId: true, createdAt: true },
       }),
-      this.prisma.reviewQrEvent.groupBy({
-        by: ['kind'],
+      this.prisma.reviewQrScan.count({
         where: { createdAt: { gte: zurichDayStart(addDays(from, -days))!, lt: start } },
-        _count: { _all: true },
       }),
-      this.prisma.reviewQrEvent.groupBy({ by: ['codeId'], where: { kind: 'SCAN' }, _max: { createdAt: true } }),
+      this.prisma.reviewQrScan.groupBy({ by: ['codeId'], _max: { createdAt: true } }),
       this.analytics.timeline({ granularity: 'week', from, to }),
     ]);
 
-    const perCode = new Map<string, ReviewQrCounts>();
-    let totals = EMPTY_COUNTS;
-    for (const e of events) {
-      perCode.set(e.codeId, addCount(perCode.get(e.codeId) ?? EMPTY_COUNTS, e.kind));
-      totals = addCount(totals, e.kind);
-    }
+    const perCode = new Map<string, number>();
+    for (const s of scans) perCode.set(s.codeId, (perCode.get(s.codeId) ?? 0) + 1);
     const lastScan = new Map(last.map((l) => [l.codeId, l._max.createdAt]));
     const reviewWeeks = new Map(figures.buckets.map((b) => [b.start, b]));
 
     return {
       from,
       to,
-      totals,
-      previousTotals: previous.reduce((sum, p) => addCount(sum, p.kind, p._count._all), EMPTY_COUNTS),
+      scans: scans.length,
+      previousScans,
       codes: codes.map(
         (c): ReviewQrCodeRow => ({
           id: c.id,
@@ -186,11 +166,11 @@ export class ReviewQrService {
           url: qrUrl(settings, c.slug),
           createdAt: c.createdAt.toISOString(),
           lastScanAt: lastScan.get(c.id)?.toISOString() ?? null,
-          counts: perCode.get(c.id) ?? EMPTY_COUNTS,
+          scans: perCode.get(c.id) ?? 0,
         }),
       ),
-      weeks: eventsPerWeek(
-        events.map((e) => ({ kind: e.kind, day: zurichDateKey(e.createdAt) })),
+      weeks: scansPerWeek(
+        scans.map((s) => zurichDateKey(s.createdAt)),
         from,
         to,
       ).map((w) => ({
@@ -201,28 +181,25 @@ export class ReviewQrService {
     };
   }
 
-  // ─── Guest page ────────────────────────────────────────────────────────────
+  // ─── Scans ─────────────────────────────────────────────────────────────────
 
-  async publicInfo(slug: string): Promise<ReviewQrPublicInfo> {
-    const [settings, code] = await Promise.all([
-      this.settings(),
-      isSlug(slug) ? this.prisma.reviewQrCode.findUnique({ where: { slug }, select: { placement: true } }) : null,
-    ]);
-    return {
-      placement: code?.placement ?? null,
-      bookingReviewUrl: settings.bookingReviewUrl,
-      googleReviewUrl: settings.googleReviewUrl,
-      contactEmail: settings.contactEmail,
-    };
+  /** Where every printed code leads. */
+  async target(): Promise<{ url: string }> {
+    return { url: (await this.settings()).bookingReviewUrl };
   }
 
-  /** Counts a scan or click. Unknown codes and floods are ignored, the guest never sees an error. */
-  async record(slug: string, dto: ReviewQrEventDto, address: string): Promise<void> {
+  /** Counts a scan and says where to send the guest. Whatever happens to the count, the guest gets on. */
+  async scan(slug: string, address: string): Promise<{ url: string }> {
+    const [target] = await Promise.all([
+      this.target(),
+      this.record(slug, address).catch((e) => this.logger.error(`Scan of "${slug}" was not counted: ${e}`)),
+    ]);
+    return target;
+  }
+
+  private async record(slug: string, address: string): Promise<void> {
     if (!isSlug(slug) || !this.limiter.allow(address)) return;
     const code = await this.prisma.reviewQrCode.findUnique({ where: { slug }, select: { id: true } });
-    if (!code) return;
-    await this.prisma.reviewQrEvent.create({
-      data: { codeId: code.id, kind: dto.kind, language: dto.language ?? null },
-    });
+    if (code) await this.prisma.reviewQrScan.create({ data: { codeId: code.id } });
   }
 }

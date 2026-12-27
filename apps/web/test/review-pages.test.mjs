@@ -1,5 +1,5 @@
 /**
- * Names and ranges on the review pages, the comparison of the QR codes and the guest page
+ * Names and ranges on the review pages, the comparison of the QR codes and the redirect
  * behind them.
  *
  *   npm test -w @housekeeping/web
@@ -15,13 +15,15 @@ async function load(path) {
     bundle: true,
     format: 'esm',
     write: false,
+    alias: { '@': fileURLToPath(new URL('..', import.meta.url)) },
   });
   return import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 }
 
 const periods = await load('../lib/review-periods.ts');
 const { compareQrCodes } = await load('../components/review-analyzer/qr/qr-compare.ts');
-const guest = await load('../lib/guest-review-page.ts');
+const { isGuestScan } = await load('../lib/review-redirect.ts');
+const qrRoute = await load('../app/q/[slug]/route.ts');
 
 const names = (key, { number }) => (key === 'week' ? `KW ${number}` : `Q${number}`);
 
@@ -68,18 +70,18 @@ test('the score axis shows small changes but never leaves 1–10', () => {
   assert.equal(periods.scoreDomain([1])[0], 1);
 });
 
-const code = (id, placement, material, quantity, scans, bookingClicks) => ({
+const code = (id, placement, material, quantity, scans) => ({
   id,
   placement,
   material,
   quantity,
-  counts: { scans, bookingClicks, googleClicks: 0, contactClicks: 0 },
+  scans,
 });
 const CODES = [
-  code('a', 'CHECKIN', 'TENT', 1, 10, 5),
-  code('b', 'ROOM', 'TENT', 100, 50, 10),
-  code('c', 'CHECKIN', 'VOUCHER', null, 45, 9),
-  code('d', 'BAR', 'TENT', 2, 0, 0),
+  code('a', 'CHECKIN', 'TENT', 1, 10),
+  code('b', 'ROOM', 'TENT', 100, 50),
+  code('c', 'CHECKIN', 'VOUCHER', null, 45),
+  code('d', 'BAR', 'TENT', 2, 0),
 ];
 
 test('codes are compared one by one, by place and by kind', () => {
@@ -89,31 +91,44 @@ test('codes are compared one by one, by place and by kind', () => {
   // One number of pieces is missing at reception: no value instead of a wrong one.
   assert.equal(place[0].perPiece, null);
   assert.equal(place[1].perPiece, 0.5);
-  assert.equal(place[2].clickRate, null);
-  assert.equal(compareQrCodes(CODES, 'material')[0].bookingClicks, 15);
+  assert.equal(place[1].share, 50 / 105);
+  assert.equal(compareQrCodes([CODES[3]], 'code')[0].share, null);
 });
 
-test('the guest page speaks the language of the phone', () => {
-  assert.equal(guest.pickGuestLanguage(null, 'fr-CH,fr;q=0.9,de;q=0.8'), 'fr');
-  assert.equal(guest.pickGuestLanguage(null, 'ja,it;q=0.5'), 'it');
-  assert.equal(guest.pickGuestLanguage('de', 'fr'), 'de');
-  assert.equal(guest.pickGuestLanguage('xx', null), 'en');
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+
+test('only guests count as a scan, not link previews and not our own staff', () => {
+  const scan = (headers) => isGuestScan(new Headers({ 'user-agent': IPHONE, ...headers }));
+  assert.equal(scan({}), true);
+  assert.equal(scan({ cookie: 'other=1' }), true);
+  assert.equal(scan({ cookie: 'other=1; hk_locale=de' }), false);
+  assert.equal(scan({ 'user-agent': 'WhatsApp/2.23' }), false);
+  assert.equal(scan({ 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' }), false);
+  assert.equal(scan({ 'sec-purpose': 'prefetch;prerender' }), false);
 });
 
-test('the guest page never puts a foreign code into the page', () => {
-  const html = guest.renderGuestReviewPage({
-    slug: '"><script>alert(1)</script>',
-    language: 'de',
-    apiBase: 'https://example.com/api/v1',
+test('a scan is counted and goes straight on to Booking.com', async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    calls.push(`${init.method} ${new URL(url).pathname}`);
+    return Response.json({ url: 'https://secure.booking.com/other.html' });
   });
-  assert.ok(!html.includes('alert(1)'));
-  assert.ok(html.includes('"slug":""'));
-  assert.ok(guest.renderGuestReviewPage({ slug: 'CIAO', language: 'de', apiBase: '' }).includes('"slug":"ciao"'));
+  const request = new Request('https://prizebern.com/q/CIAO', { headers: { 'user-agent': IPHONE } });
+  const res = await qrRoute.GET(request, { params: { slug: 'CIAO' } });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), 'https://secure.booking.com/other.html');
+  // A stored redirect would hide every further scan of the same phone.
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  await qrRoute.HEAD(request, { params: { slug: 'ciao' } });
+  assert.deepEqual(calls, ['POST /api/v1/public/review-qr/ciao/scan', 'GET /api/v1/public/review-qr/target']);
 });
 
-test('no language promises something for a review', () => {
-  const forbidden = /gratis|gutschein|rabatt|geschenk|voucher|drink|discount|gift|cadeau|réduction|omaggio|sconto|buono/i;
-  for (const texts of Object.values(guest.GUEST_TEXTS)) {
-    for (const text of Object.values(texts)) assert.doesNotMatch(text, forbidden);
+test('the guest reaches Booking.com even when our API is down', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const answer of [() => Promise.reject(new Error('down')), async () => new Response('', { status: 500 })]) {
+    const mock = t.mock.method(globalThis, 'fetch', answer);
+    const res = await qrRoute.GET(new Request('https://prizebern.com/q/ciao'), { params: { slug: 'ciao' } });
+    assert.equal(res.headers.get('location'), 'https://secure.booking.com/reviewtimeline.html');
+    mock.mock.restore();
   }
 });

@@ -1,35 +1,16 @@
-import type { ReviewQrCounts, ReviewQrEventKind, ReviewQrSettings } from '@housekeeping/shared';
+import type { ReviewQrSettings } from '@housekeeping/shared';
 import { DEFAULT_REVIEW_QR_SETTINGS, REVIEW_QR_SLUG_PATTERN } from '@housekeeping/shared';
 import { addDays, periodStart } from '../review-analyzer/review-timeline.logic';
 
-export const EMPTY_COUNTS: ReviewQrCounts = { scans: 0, bookingClicks: 0, googleClicks: 0, contactClicks: 0 };
-
-const COUNT_FIELD: Record<ReviewQrEventKind, keyof ReviewQrCounts> = {
-  SCAN: 'scans',
-  BOOKING_CLICK: 'bookingClicks',
-  GOOGLE_CLICK: 'googleClicks',
-  CONTACT_CLICK: 'contactClicks',
-};
-
-export function addCount(counts: ReviewQrCounts, kind: ReviewQrEventKind, n = 1): ReviewQrCounts {
-  return { ...counts, [COUNT_FIELD[kind]]: counts[COUNT_FIELD[kind]] + n };
-}
-
-/** Scans and Booking clicks per week (Monday), including weeks without any. */
-export function eventsPerWeek(
-  events: ReadonlyArray<{ kind: ReviewQrEventKind; day: string }>,
-  from: string,
-  to: string,
-): Array<{ start: string; scans: number; bookingClicks: number }> {
-  const weeks = new Map<string, { start: string; scans: number; bookingClicks: number }>();
+/** Scans per week (Monday), including weeks without any. */
+export function scansPerWeek(days: readonly string[], from: string, to: string): Array<{ start: string; scans: number }> {
+  const weeks = new Map<string, { start: string; scans: number }>();
   for (let start = periodStart(from, 'week'); start <= to; start = addDays(start, 7)) {
-    weeks.set(start, { start, scans: 0, bookingClicks: 0 });
+    weeks.set(start, { start, scans: 0 });
   }
-  for (const e of events) {
-    const week = weeks.get(periodStart(e.day, 'week'));
-    if (!week) continue;
-    if (e.kind === 'SCAN') week.scans++;
-    if (e.kind === 'BOOKING_CLICK') week.bookingClicks++;
+  for (const day of days) {
+    const week = weeks.get(periodStart(day, 'week'));
+    if (week) week.scans++;
   }
   return [...weeks.values()];
 }
@@ -68,7 +49,6 @@ export function parseQrSettings(raw: unknown): ReviewQrSettings {
   return {
     publicBaseUrl: cleanHttpsUrl(str('publicBaseUrl') ?? '') ?? d.publicBaseUrl,
     bookingReviewUrl: cleanHttpsUrl(str('bookingReviewUrl') ?? '') ?? d.bookingReviewUrl,
-    googleReviewUrl: cleanHttpsUrl(str('googleReviewUrl') ?? '') ?? '',
     contactEmail: str('contactEmail') || d.contactEmail,
     voucherOfferDe: str('voucherOfferDe') || d.voucherOfferDe,
     voucherOfferEn: str('voucherOfferEn') || d.voucherOfferEn,
@@ -76,11 +56,11 @@ export function parseQrSettings(raw: unknown): ReviewQrSettings {
 }
 
 /**
- * Upper limit of counted events per address and time window. It only stops scripts: the
+ * Upper limit of counted scans per address and time window. It only stops scripts: the
  * hotel Wi-Fi shares one address, so the limit is far above what guests can reach.
  * Addresses stay in memory and are never stored.
  */
-export class EventLimiter {
+export class ScanLimiter {
   private hits = new Map<string, { count: number; resetAt: number }>();
 
   constructor(

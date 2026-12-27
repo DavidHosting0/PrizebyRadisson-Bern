@@ -82,7 +82,6 @@ function WeekTooltip({ row }: { row: Row | undefined }) {
   if (!row) return null;
   const lines: Array<[string, string]> = [
     [t('qr.scans'), String(row.scans)],
-    [t('qr.bookingClicks'), String(row.bookingClicks)],
     [t('table.reviews'), String(row.reviewCount)],
   ];
   if (row.rate != null) lines.push([t('per100'), formatNumber(row.rate, locale, ONE_DECIMAL)]);

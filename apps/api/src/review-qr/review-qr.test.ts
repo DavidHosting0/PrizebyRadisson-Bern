@@ -8,42 +8,25 @@ import {
   REVIEW_QR_SLUG_MAX,
 } from '@housekeeping/shared';
 import {
-  addCount,
   cleanHttpsUrl,
-  EMPTY_COUNTS,
-  EventLimiter,
-  eventsPerWeek,
   isSlug,
   parseQrSettings,
   qrUrl,
   randomSlug,
+  ScanLimiter,
+  scansPerWeek,
 } from './review-qr.logic';
 import { A7, qrMatrix, renderReviewPrint, TENT } from './print/review-print';
 import { VOUCHER } from './print/print-texts';
 
 const mm = (points: number) => Math.round((points / 72) * 254) / 10;
 
-test('scans and clicks per week, empty weeks included', () => {
-  const weeks = eventsPerWeek(
-    [
-      { kind: 'SCAN', day: '2026-12-07' },
-      { kind: 'SCAN', day: '2026-12-13' },
-      { kind: 'BOOKING_CLICK', day: '2026-12-13' },
-      { kind: 'SCAN', day: '2026-12-21' },
-    ],
-    '2026-12-09',
-    '2026-12-23',
-  );
-  assert.deepEqual(weeks, [
-    { start: '2026-12-07', scans: 2, bookingClicks: 1 },
-    { start: '2026-12-14', scans: 0, bookingClicks: 0 },
-    { start: '2026-12-21', scans: 1, bookingClicks: 0 },
+test('scans per week, empty weeks included', () => {
+  assert.deepEqual(scansPerWeek(['2026-12-07', '2026-12-13', '2026-12-21'], '2026-12-09', '2026-12-23'), [
+    { start: '2026-12-07', scans: 2 },
+    { start: '2026-12-14', scans: 0 },
+    { start: '2026-12-21', scans: 1 },
   ]);
-});
-
-test('counting does not change the shared empty value', () => {
-  assert.equal(addCount(addCount(EMPTY_COUNTS, 'SCAN'), 'SCAN').scans, 2);
-  assert.equal(EMPTY_COUNTS.scans, 0);
 });
 
 test('generated addresses are short, valid and free of look-alikes', () => {
@@ -62,11 +45,10 @@ test('broken or unsafe links in the settings fall back to the defaults', () => {
   assert.equal(cleanHttpsUrl(' https://prizebern.com/ '), 'https://prizebern.com');
   assert.deepEqual(parseQrSettings(null), DEFAULT_REVIEW_QR_SETTINGS);
   assert.equal(parseQrSettings({ bookingReviewUrl: 'nonsense' }).bookingReviewUrl, DEFAULT_REVIEW_QR_SETTINGS.bookingReviewUrl);
-  assert.equal(parseQrSettings({ googleReviewUrl: '' }).googleReviewUrl, '');
 });
 
 test('the limiter stops a flood but not a full hotel on one Wi-Fi address', () => {
-  const limiter = new EventLimiter();
+  const limiter = new ScanLimiter();
   for (let i = 0; i < 200; i++) assert.equal(limiter.allow('a', 0), true);
   assert.equal(limiter.allow('a', 0), false);
   assert.equal(limiter.allow('b', 0), true);
@@ -96,6 +78,7 @@ test('every place and material gives print files in the right size', async () =>
         placement,
         material,
         url: 'https://prizebern.com/q/zimmer',
+        contactEmail: DEFAULT_REVIEW_QR_SETTINGS.contactEmail,
         voucherOffer: { de: '1 Getränk an der Bar', en: '1 drink at the bar' },
       };
       const shop = await PDFDocument.load(await renderReviewPrint(job, 'shop'));

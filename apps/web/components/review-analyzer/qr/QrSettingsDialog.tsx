@@ -10,7 +10,6 @@ import { Field, FIELD_INPUT, QrDialog } from './QrDialog';
 
 const FIELDS: Array<{ key: keyof ReviewQrSettings; hint?: true }> = [
   { key: 'bookingReviewUrl', hint: true },
-  { key: 'googleReviewUrl', hint: true },
   { key: 'contactEmail', hint: true },
   { key: 'voucherOfferDe', hint: true },
   { key: 'voucherOfferEn' },

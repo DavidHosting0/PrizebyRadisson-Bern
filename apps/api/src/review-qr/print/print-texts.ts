@@ -38,8 +38,8 @@ export const HOUSEKEEPING_NAME: PrintText = { de: 'Ihr Zimmer gemacht hat', en: 
 export const TENT_HELP: { title: PrintText; body: PrintText } = {
   title: { de: 'Fehlt\nnoch etwas?', en: 'Anything missing?' },
   body: {
-    de: 'Sagen Sie es uns gleich, an der Rezeption oder über den Code.',
-    en: 'Tell us right away, at reception or with the code.',
+    de: 'Sagen Sie es uns gleich, an der Rezeption oder per Mail über den Code.',
+    en: 'Tell us right away, at reception or by email with the code.',
   },
 };
 

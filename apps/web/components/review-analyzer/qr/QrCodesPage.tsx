@@ -49,7 +49,7 @@ export function QrCodesPage() {
   const byId = useMemo(() => new Map((data?.codes ?? []).map((c) => [c.id, c])), [data]);
   // Archived codes still count where they were scanned in this period.
   const compared = compareQrCodes(
-    codes.filter((c) => c.active || c.counts.scans > 0),
+    codes.filter((c) => c.active || c.scans > 0),
     grouping,
   );
   const mostScans = Math.max(1, ...compared.map((r) => r.scans));
@@ -102,23 +102,18 @@ export function QrCodesPage() {
             error ? null : <p className="text-sm text-sidebar-muted">{t('loading')}</p>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <StatTile label={t('scans')} value={formatNumber(data.totals.scans, locale)}>
-                  {tReviews('countBefore', { count: data.previousTotals.scans })}
+              <div className="grid gap-3 sm:grid-cols-3">
+                <StatTile label={t('scans')} value={formatNumber(data.scans, locale)}>
+                  {tReviews('countBefore', { count: data.previousScans })}
                 </StatTile>
-                <StatTile label={t('bookingClicks')} value={formatNumber(data.totals.bookingClicks, locale)}>
-                  {data.totals.scans
-                    ? t('ofScans', { share: percent(data.totals.bookingClicks / data.totals.scans) })
-                    : null}
-                </StatTile>
-                <StatTile label={t('contactClicks')} value={formatNumber(data.totals.contactClicks, locale)}>
-                  {t('contactHint')}
+                <StatTile label={tReviews('table.reviews')} value={formatNumber(reviewCount, locale)}>
+                  {spanLabel(data.from, data.to, locale)}
                 </StatTile>
                 <StatTile
                   label={tReviews('per100')}
                   value={rate == null ? '–' : formatNumber(rate, locale, ONE_DECIMAL)}
                 >
-                  {tReviews('reviewCount', { count: reviewCount })} · {spanLabel(data.from, data.to, locale)}
+                  {tReviews('per100Hint')}
                 </StatTile>
               </div>
 
@@ -133,20 +128,17 @@ export function QrCodesPage() {
                   />
                 }
               >
-                {data.totals.scans === 0 ? <p className="mb-3 text-sm text-sidebar-muted">{t('noScans')}</p> : null}
+                {data.scans === 0 ? <p className="mb-3 text-sm text-sidebar-muted">{t('noScans')}</p> : null}
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[40rem] text-[13px] text-slate-200">
+                  <table className="w-full min-w-[34rem] text-[13px] text-slate-200">
                     <thead className="text-xs text-sidebar-muted">
                       <tr className="border-b border-sidebar-border/60">
                         <th className={clsx(th, 'text-left')}>{t(`group.${grouping}`)}</th>
                         <th className={clsx(th, 'w-1/3')} aria-hidden />
                         <th className={clsx(th, 'text-right')}>{t('scans')}</th>
+                        <th className={clsx(th, 'text-right')}>{t('share')}</th>
                         <th className={clsx(th, 'text-right')} title={t('perPieceHint')}>
                           {t('perPiece')}
-                        </th>
-                        <th className={clsx(th, 'text-right')}>{t('bookingClicks')}</th>
-                        <th className={clsx(th, 'text-right')} title={t('clickRateHint')}>
-                          {t('clickRate')}
                         </th>
                       </tr>
                     </thead>
@@ -165,13 +157,10 @@ export function QrCodesPage() {
                             />
                           </td>
                           <td className={clsx(td, 'font-semibold text-white')}>{formatNumber(row.scans, locale)}</td>
+                          <td className={td}>{row.share == null ? '–' : percent(row.share)}</td>
                           <td className={td}>
-                            {row.perPiece == null
-                              ? '–'
-                              : formatNumber(row.perPiece, locale, ONE_DECIMAL)}
+                            {row.perPiece == null ? '–' : formatNumber(row.perPiece, locale, ONE_DECIMAL)}
                           </td>
-                          <td className={td}>{formatNumber(row.bookingClicks, locale)}</td>
-                          <td className={td}>{row.clickRate == null ? '–' : percent(row.clickRate)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -6,15 +6,15 @@ export type QrGrouping = (typeof QR_GROUPINGS)[number];
 export type QrCompareRow = {
   key: string;
   scans: number;
-  bookingClicks: number;
   /** Scans per displayed piece; null as long as a number of pieces is missing. */
   perPiece: number | null;
-  /** Share of scans that went on to Booking.com, 0–1. */
-  clickRate: number | null;
+  /** Share of all scans in the comparison, 0–1. */
+  share: number | null;
 };
 
 /** Codes, places or kinds next to each other, the most scanned first. */
 export function compareQrCodes(codes: ReviewQrCodeRow[], grouping: QrGrouping): QrCompareRow[] {
+  const total = codes.reduce((n, c) => n + c.scans, 0);
   const groups = new Map<string, ReviewQrCodeRow[]>();
   for (const code of codes) {
     const key = grouping === 'code' ? code.id : code[grouping];
@@ -22,17 +22,15 @@ export function compareQrCodes(codes: ReviewQrCodeRow[], grouping: QrGrouping): 
   }
   return [...groups.entries()]
     .map(([key, list]) => {
-      const scans = list.reduce((n, c) => n + c.counts.scans, 0);
-      const bookingClicks = list.reduce((n, c) => n + c.counts.bookingClicks, 0);
+      const scans = list.reduce((n, c) => n + c.scans, 0);
       // Without every number of pieces the value would look better than it is.
       const pieces = list.every((c) => c.quantity) ? list.reduce((n, c) => n + (c.quantity ?? 0), 0) : 0;
       return {
         key,
         scans,
-        bookingClicks,
         perPiece: pieces ? scans / pieces : null,
-        clickRate: scans ? bookingClicks / scans : null,
+        share: total ? scans / total : null,
       };
     })
-    .sort((a, b) => b.scans - a.scans || b.bookingClicks - a.bookingClicks);
+    .sort((a, b) => b.scans - a.scans);
 }

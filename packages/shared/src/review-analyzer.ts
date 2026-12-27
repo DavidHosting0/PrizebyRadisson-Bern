@@ -145,9 +145,6 @@ export type ReviewQrPlacement = (typeof REVIEW_QR_PLACEMENTS)[number];
 export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'VOUCHER'] as const;
 export type ReviewQrMaterial = (typeof REVIEW_QR_MATERIALS)[number];
 
-export const REVIEW_QR_EVENT_KINDS = ['SCAN', 'BOOKING_CLICK', 'GOOGLE_CLICK', 'CONTACT_CLICK'] as const;
-export type ReviewQrEventKind = (typeof REVIEW_QR_EVENT_KINDS)[number];
-
 /** Print shop: single piece with bleed. Office: A4 sheet with cut marks. */
 export const REVIEW_PRINT_FORMATS = ['shop', 'office'] as const;
 export type ReviewPrintFormat = (typeof REVIEW_PRINT_FORMATS)[number];
@@ -159,10 +156,9 @@ export const REVIEW_QR_SLUG_PATTERN = /^[a-z0-9]{2,8}$/;
 export type ReviewQrSettings = {
   /** Address printed in the codes, without a slash at the end. */
   publicBaseUrl: string;
-  /** Where the button "Review on Booking.com" goes. */
+  /** Where every scan ends up. */
   bookingReviewUrl: string;
-  /** Empty = no Google button. */
-  googleReviewUrl: string;
+  /** In the code on the second side of the table tents ("Anything missing?"). */
   contactEmail: string;
   /** What the voucher is good for, e.g. "1 drink of your choice". */
   voucherOfferDe: string;
@@ -173,25 +169,9 @@ export const DEFAULT_REVIEW_QR_SETTINGS: ReviewQrSettings = {
   publicBaseUrl: 'https://prizebern.com',
   // Only on secure.booking.com: the same page on www.booking.com does not exist. Asks for a login first.
   bookingReviewUrl: 'https://secure.booking.com/reviewtimeline.html',
-  googleReviewUrl: '',
   contactEmail: 'bern-city@prizebyradisson.com',
   voucherOfferDe: '1 Getränk an der Bar',
   voucherOfferEn: '1 drink at the bar',
-};
-
-/** What the guest page needs; nothing internal. */
-export type ReviewQrPublicInfo = {
-  placement: ReviewQrPlacement | null;
-  bookingReviewUrl: string;
-  googleReviewUrl: string;
-  contactEmail: string;
-};
-
-export type ReviewQrCounts = {
-  scans: number;
-  bookingClicks: number;
-  googleClicks: number;
-  contactClicks: number;
 };
 
 export type ReviewQrCodeRow = {
@@ -206,15 +186,17 @@ export type ReviewQrCodeRow = {
   url: string;
   createdAt: string;
   lastScanAt: string | null;
-  counts: ReviewQrCounts;
+  /** In the chosen period. */
+  scans: number;
 };
 
 export type ReviewQrStats = {
   from: string;
   to: string;
-  totals: ReviewQrCounts;
-  previousTotals: ReviewQrCounts;
+  scans: number;
+  /** In the period of the same length before. */
+  previousScans: number;
   codes: ReviewQrCodeRow[];
   /** Weeks (Monday) with scans next to the reviews that came in. */
-  weeks: Array<{ start: string; scans: number; bookingClicks: number; reviewCount: number; departures: number | null }>;
+  weeks: Array<{ start: string; scans: number; reviewCount: number; departures: number | null }>;
 };

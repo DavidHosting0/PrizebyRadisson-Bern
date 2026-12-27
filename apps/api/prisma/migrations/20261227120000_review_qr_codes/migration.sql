@@ -4,9 +4,6 @@ CREATE TYPE "ReviewQrPlacement" AS ENUM ('ROOM', 'HOUSEKEEPING', 'CHECKIN', 'CHE
 -- CreateEnum
 CREATE TYPE "ReviewQrMaterial" AS ENUM ('CARD_A7', 'TENT', 'VOUCHER');
 
--- CreateEnum
-CREATE TYPE "ReviewQrEventKind" AS ENUM ('SCAN', 'BOOKING_CLICK', 'GOOGLE_CLICK', 'CONTACT_CLICK');
-
 -- CreateTable
 CREATE TABLE "ReviewQrCode" (
     "id" TEXT NOT NULL,
@@ -23,27 +20,25 @@ CREATE TABLE "ReviewQrCode" (
 );
 
 -- CreateTable
-CREATE TABLE "ReviewQrEvent" (
+CREATE TABLE "ReviewQrScan" (
     "id" TEXT NOT NULL,
     "codeId" TEXT NOT NULL,
-    "kind" "ReviewQrEventKind" NOT NULL,
-    "language" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "ReviewQrEvent_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "ReviewQrScan_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ReviewQrCode_slug_key" ON "ReviewQrCode"("slug");
 
 -- CreateIndex
-CREATE INDEX "ReviewQrEvent_codeId_createdAt_idx" ON "ReviewQrEvent"("codeId", "createdAt");
+CREATE INDEX "ReviewQrScan_codeId_createdAt_idx" ON "ReviewQrScan"("codeId", "createdAt");
 
 -- CreateIndex
-CREATE INDEX "ReviewQrEvent_createdAt_idx" ON "ReviewQrEvent"("createdAt");
+CREATE INDEX "ReviewQrScan_createdAt_idx" ON "ReviewQrScan"("createdAt");
 
 -- AddForeignKey
-ALTER TABLE "ReviewQrEvent" ADD CONSTRAINT "ReviewQrEvent_codeId_fkey" FOREIGN KEY ("codeId") REFERENCES "ReviewQrCode"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "ReviewQrScan" ADD CONSTRAINT "ReviewQrScan_codeId_fkey" FOREIGN KEY ("codeId") REFERENCES "ReviewQrCode"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- The codes printed on the first cards, table tents and vouchers. They come with the migration,
 -- so every printed code works as soon as the update is live.
