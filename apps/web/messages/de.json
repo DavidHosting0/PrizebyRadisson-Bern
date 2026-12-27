@@ -70,6 +70,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Event-Radar",
+    "occupancyForecast": "Occupancy Forecast",
     "assignmentBoard": "Zuweisungsboard",
     "openTasks": "Offene Aufgaben",
     "departures": "Abreisen",
@@ -92,6 +93,7 @@
     "areas": {
       "start": "Start",
       "chat": "Chat",
+      "forecast": "Forecast",
       "guests": "Gäste",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -106,6 +108,7 @@
     "areaDescriptions": {
       "start": "Tagesübersicht und Lage in Bern",
       "chat": "Nachrichten im Team",
+      "forecast": "Zimmer und Gäste der nächsten Wochen",
       "guests": "Anreise, Aufenthalt und Buchungen",
       "arrivalCheck": "Reservierungen vor der Anreise prüfen",
       "bernticket": "Tickets für Gäste und Import",
@@ -120,6 +123,7 @@
     "supervisorAreas": {
       "start": "Start",
       "chat": "Chat",
+      "forecast": "Forecast",
       "board": "Board",
       "cleaning": "Reinigung",
       "rooms": "Zimmer",
@@ -130,6 +134,7 @@
     "supervisorAreaDescriptions": {
       "start": "Tagesübersicht und Lage in Bern",
       "chat": "Nachrichten im Team",
+      "forecast": "Zimmer und Gäste der nächsten Wochen",
       "board": "Zimmer den Reinigungskräften zuteilen",
       "cleaning": "Offene Zimmer und Abreisen von heute",
       "rooms": "Zustand, Grundriss und Schäden",
@@ -1425,6 +1430,7 @@
       "guides": "Anleitungen",
       "monitor-map": "Monitor Map",
       "event-radar": "Event-Radar",
+      "occupancy-forecast": "Occupancy Forecast",
       "integrations": "Integrationen"
     }
   },
@@ -2445,6 +2451,82 @@
         "mentionedButMissing": "Der Text erwähnt einen Anhang, es ist aber keiner angehängt."
       },
       "signedAs": "Puzzel hängt die Team-Signatur an, mit „{name}“ als Absender."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Occupancy Forecast",
+    "description": "Anreisen, Abreisen und freie Zimmer pro Tag",
+    "asOf": "Stand {time}",
+    "asOfHint": "Zuletzt aus EMMA gelesen. Das passiert jede Stunde von selbst.",
+    "refresh": "Aktualisieren",
+    "reading": "EMMA wird gelesen…",
+    "refreshTooSoon": "Der letzte Abruf ist keine zwei Minuten her. Versuche es gleich noch einmal.",
+    "refreshError": "Der Abruf konnte nicht gestartet werden.",
+    "staleNotice": "EMMA konnte zuletzt nicht gelesen werden. Du siehst die Zahlen von {time}.",
+    "loading": "Forecast wird geladen…",
+    "loadError": "Der Forecast konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "neverRead": "Noch keine Zahlen aus EMMA. Klicke oben auf «Aktualisieren».",
+    "neverReadFailed": "EMMA konnte nicht gelesen werden, deshalb gibt es noch keine Zahlen.",
+    "prev": "Früher",
+    "next": "Später",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "yesterday": "Gestern",
+    "inDays": "in {count} Tagen",
+    "daysAgo": "vor {count} Tagen",
+    "jumpTo": "Gehe zu",
+    "range": "Zeitraum",
+    "days": "{count} Tage",
+    "total": "Summe ({count} {count, plural, one {Tag} other {Tage}})",
+    "noReading": "Keine Zahlen für diesen Tag",
+    "noReadingDay": "Für diesen Tag gibt es keine Zahlen. EMMA wird für heute und etwa zwei Monate voraus gelesen.",
+    "occupied": "{count} von {total} Zimmern belegt",
+    "ofRooms": "von {total} Zimmern",
+    "rooms": "{count} Zimmer",
+    "roomsDelta": "{value} Zimmer",
+    "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+    "col": {
+      "day": "Tag",
+      "arrivals": "Anreisen",
+      "departures": "Abreisen",
+      "stays": "Restanten",
+      "inHouse": "Im Haus",
+      "free": "Noch frei",
+      "guests": "Gäste"
+    },
+    "hint": {
+      "arrivals": "Zimmer, die an diesem Tag anreisen",
+      "departures": "Zimmer, die an diesem Tag abreisen",
+      "stays": "Zimmer, deren Gäste schon da sind und noch eine Nacht bleiben",
+      "inHouse": "Zimmer, die in dieser Nacht belegt sind: Restanten und Anreisen zusammen",
+      "free": "Zimmer, die für diese Nacht noch verkauft werden können",
+      "guests": "Gäste, die in dieser Nacht im Haus schlafen"
+    },
+    "availability": {
+      "full": "Voll",
+      "nearlyFull": "Fast voll"
+    },
+    "house": {
+      "stays": "Restanten",
+      "arrivals": "Anreisen",
+      "free": "Frei",
+      "blocked": "Gesperrt"
+    },
+    "peak": {
+      "average": "Auslastung im Schnitt",
+      "fullest": "Vollster Tag",
+      "arrivals": "Meiste Anreisen",
+      "departures": "Meiste Abreisen"
+    },
+    "detail": {
+      "blocked": "Gesperrte Zimmer",
+      "guests": "Gäste über Nacht",
+      "guestsValue": "{adults} Erwachsene, {children, plural, one {# Kind} other {# Kinder}}",
+      "groups": "Gruppen",
+      "tentative": "Optionen",
+      "pickup24h": "Änderung in 24 Stunden",
+      "pickup7d": "Änderung in 7 Tagen"
     }
   },
   "eventRadar": {

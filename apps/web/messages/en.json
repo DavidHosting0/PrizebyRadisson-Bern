@@ -70,6 +70,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Event radar",
+    "occupancyForecast": "Occupancy Forecast",
     "assignmentBoard": "Assignment board",
     "openTasks": "Open tasks",
     "departures": "Departures",
@@ -92,6 +93,7 @@
     "areas": {
       "start": "Home",
       "chat": "Chat",
+      "forecast": "Forecast",
       "guests": "Guests",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -106,6 +108,7 @@
     "areaDescriptions": {
       "start": "Today and what is happening in Bern",
       "chat": "Messages within the team",
+      "forecast": "Rooms and guests for the coming weeks",
       "guests": "Arrivals, stays and bookings",
       "arrivalCheck": "Check reservations before arrival",
       "bernticket": "Guest tickets and import",
@@ -120,6 +123,7 @@
     "supervisorAreas": {
       "start": "Home",
       "chat": "Chat",
+      "forecast": "Forecast",
       "board": "Board",
       "cleaning": "Cleaning",
       "rooms": "Rooms",
@@ -130,6 +134,7 @@
     "supervisorAreaDescriptions": {
       "start": "Today and what is happening in Bern",
       "chat": "Messages within the team",
+      "forecast": "Rooms and guests for the coming weeks",
       "board": "Assign rooms to cleaners",
       "cleaning": "Open rooms and today's departures",
       "rooms": "Status, floor plan and damage",
@@ -1425,6 +1430,7 @@
       "guides": "Guides",
       "monitor-map": "Monitor Map",
       "event-radar": "Event radar",
+      "occupancy-forecast": "Occupancy Forecast",
       "integrations": "Integrations"
     }
   },
@@ -2445,6 +2451,82 @@
         "mentionedButMissing": "The text mentions an attachment, but none is attached."
       },
       "signedAs": "Puzzel adds the team signature, signed by “{name}”."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Occupancy Forecast",
+    "description": "Arrivals, departures and free rooms per day",
+    "asOf": "As of {time}",
+    "asOfHint": "Last read from EMMA. This happens by itself every hour.",
+    "refresh": "Refresh",
+    "reading": "Reading EMMA…",
+    "refreshTooSoon": "The last read was less than two minutes ago. Try again in a moment.",
+    "refreshError": "The read could not be started.",
+    "staleNotice": "EMMA could not be read recently. You are seeing the numbers from {time}.",
+    "loading": "Loading forecast…",
+    "loadError": "The forecast could not be loaded.",
+    "retry": "Try again",
+    "neverRead": "No numbers from EMMA yet. Click “Refresh” above.",
+    "neverReadFailed": "EMMA could not be read, so there are no numbers yet.",
+    "prev": "Earlier",
+    "next": "Later",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "inDays": "in {count} days",
+    "daysAgo": "{count} days ago",
+    "jumpTo": "Go to",
+    "range": "Period",
+    "days": "{count} days",
+    "total": "Total ({count} {count, plural, one {day} other {days}})",
+    "noReading": "No numbers for this day",
+    "noReadingDay": "There are no numbers for this day. EMMA is read for today and about two months ahead.",
+    "occupied": "{count} of {total} rooms occupied",
+    "ofRooms": "of {total} rooms",
+    "rooms": "{count, plural, one {# room} other {# rooms}}",
+    "roomsDelta": "{value} rooms",
+    "guests": "{count, plural, one {# guest} other {# guests}}",
+    "col": {
+      "day": "Day",
+      "arrivals": "Arrivals",
+      "departures": "Departures",
+      "stays": "Stayovers",
+      "inHouse": "In house",
+      "free": "Still free",
+      "guests": "Guests"
+    },
+    "hint": {
+      "arrivals": "Rooms arriving on this day",
+      "departures": "Rooms departing on this day",
+      "stays": "Rooms whose guests are already here and stay another night",
+      "inHouse": "Rooms occupied this night: stayovers and arrivals together",
+      "free": "Rooms that can still be sold for this night",
+      "guests": "Guests sleeping in the house this night"
+    },
+    "availability": {
+      "full": "Full",
+      "nearlyFull": "Almost full"
+    },
+    "house": {
+      "stays": "Stayovers",
+      "arrivals": "Arrivals",
+      "free": "Free",
+      "blocked": "Blocked"
+    },
+    "peak": {
+      "average": "Average occupancy",
+      "fullest": "Fullest day",
+      "arrivals": "Most arrivals",
+      "departures": "Most departures"
+    },
+    "detail": {
+      "blocked": "Blocked rooms",
+      "guests": "Guests overnight",
+      "guestsValue": "{adults, plural, one {# adult} other {# adults}}, {children, plural, one {# child} other {# children}}",
+      "groups": "Groups",
+      "tentative": "Options",
+      "pickup24h": "Change in 24 hours",
+      "pickup7d": "Change in 7 days"
     }
   },
   "eventRadar": {

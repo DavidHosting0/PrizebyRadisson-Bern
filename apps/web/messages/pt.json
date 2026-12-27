@@ -67,6 +67,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Radar de eventos",
+    "occupancyForecast": "Previsão de ocupação",
     "assignmentBoard": "Quadro de atribuições",
     "openTasks": "Tarefas abertas",
     "departures": "Partidas",
@@ -89,6 +90,7 @@
     "areas": {
       "start": "Início",
       "chat": "Chat",
+      "forecast": "Previsão",
       "guests": "Hóspedes",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -103,6 +105,7 @@
     "areaDescriptions": {
       "start": "Resumo do dia e Berna ao vivo",
       "chat": "Mensagens da equipa",
+      "forecast": "Quartos e hóspedes das próximas semanas",
       "guests": "Chegadas, estadias e reservas",
       "arrivalCheck": "Verificar reservas antes da chegada",
       "bernticket": "Bilhetes de hóspedes e importação",
@@ -117,6 +120,7 @@
     "supervisorAreas": {
       "start": "Início",
       "chat": "Chat",
+      "forecast": "Previsão",
       "board": "Quadro",
       "cleaning": "Limpeza",
       "rooms": "Quartos",
@@ -127,6 +131,7 @@
     "supervisorAreaDescriptions": {
       "start": "Resumo do dia e Berna ao vivo",
       "chat": "Mensagens da equipa",
+      "forecast": "Quartos e hóspedes das próximas semanas",
       "board": "Atribuir quartos à equipa de limpeza",
       "cleaning": "Quartos em aberto e partidas de hoje",
       "rooms": "Estado, planta e danos",
@@ -1388,6 +1393,7 @@
       "guides": "Guias",
       "monitor-map": "Monitor Map",
       "event-radar": "Radar de eventos",
+      "occupancy-forecast": "Previsão de ocupação",
       "integrations": "Integrações"
     }
   },
@@ -2408,6 +2414,82 @@
         "mentionedButMissing": "O texto menciona um anexo, mas nenhum está anexado."
       },
       "signedAs": "O Puzzel acrescenta a assinatura da equipa, assinada por «{name}»."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Previsão de ocupação",
+    "description": "Chegadas, partidas e quartos livres por dia",
+    "asOf": "Dados de {time}",
+    "asOfHint": "Última leitura do EMMA. Acontece sozinha a cada hora.",
+    "refresh": "Atualizar",
+    "reading": "A ler o EMMA…",
+    "refreshTooSoon": "A última leitura foi há menos de dois minutos. Tenta de novo daqui a pouco.",
+    "refreshError": "Não foi possível iniciar a leitura.",
+    "staleNotice": "Não foi possível ler o EMMA recentemente. Estás a ver os dados de {time}.",
+    "loading": "A carregar a previsão…",
+    "loadError": "Não foi possível carregar a previsão.",
+    "retry": "Tentar de novo",
+    "neverRead": "Ainda não há dados do EMMA. Clica em cima em «Atualizar».",
+    "neverReadFailed": "Não foi possível ler o EMMA, por isso ainda não há dados.",
+    "prev": "Antes",
+    "next": "Depois",
+    "today": "Hoje",
+    "tomorrow": "Amanhã",
+    "yesterday": "Ontem",
+    "inDays": "daqui a {count} dias",
+    "daysAgo": "há {count} dias",
+    "jumpTo": "Ir para",
+    "range": "Período",
+    "days": "{count} dias",
+    "total": "Total ({count} {count, plural, one {dia} other {dias}})",
+    "noReading": "Sem dados para este dia",
+    "noReadingDay": "Não há dados para este dia. O EMMA é lido para hoje e cerca de dois meses à frente.",
+    "occupied": "{count} de {total} quartos ocupados",
+    "ofRooms": "de {total} quartos",
+    "rooms": "{count, plural, one {# quarto} other {# quartos}}",
+    "roomsDelta": "{value} quartos",
+    "guests": "{count, plural, one {# hóspede} other {# hóspedes}}",
+    "col": {
+      "day": "Dia",
+      "arrivals": "Chegadas",
+      "departures": "Partidas",
+      "stays": "Restantes",
+      "inHouse": "No hotel",
+      "free": "Ainda livres",
+      "guests": "Hóspedes"
+    },
+    "hint": {
+      "arrivals": "Quartos que chegam neste dia",
+      "departures": "Quartos que partem neste dia",
+      "stays": "Quartos com hóspedes que já cá estão e ficam mais uma noite",
+      "inHouse": "Quartos ocupados nesta noite: restantes e chegadas juntos",
+      "free": "Quartos que ainda podem ser vendidos para esta noite",
+      "guests": "Hóspedes que dormem no hotel nesta noite"
+    },
+    "availability": {
+      "full": "Cheio",
+      "nearlyFull": "Quase cheio"
+    },
+    "house": {
+      "stays": "Restantes",
+      "arrivals": "Chegadas",
+      "free": "Livres",
+      "blocked": "Bloqueados"
+    },
+    "peak": {
+      "average": "Ocupação média",
+      "fullest": "Dia mais cheio",
+      "arrivals": "Mais chegadas",
+      "departures": "Mais partidas"
+    },
+    "detail": {
+      "blocked": "Quartos bloqueados",
+      "guests": "Hóspedes durante a noite",
+      "guestsValue": "{adults, plural, one {# adulto} other {# adultos}}, {children, plural, one {# criança} other {# crianças}}",
+      "groups": "Grupos",
+      "tentative": "Opções",
+      "pickup24h": "Variação em 24 horas",
+      "pickup7d": "Variação em 7 dias"
     }
   },
   "eventRadar": {

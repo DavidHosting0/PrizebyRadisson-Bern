@@ -840,6 +840,12 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     NORMAL,
     'hat die Belegungsvorschau aus EMMA neu abgerufen',
   ),
+  'POST /occupancy-forecast/refresh': ev(
+    'occupancy_forecast.refresh',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat den Occupancy Forecast aus EMMA neu abgerufen',
+  ),
   'POST /event-radar/admin/ai/analyse': ev(
     'event_radar.ai.analyse',
     INTEGRATIONS,

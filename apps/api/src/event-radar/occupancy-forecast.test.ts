@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   emmaODataDateKey,
@@ -12,6 +12,7 @@ import {
   subtractMonthsKey,
   toOccupancyDayDto,
 } from './occupancy-forecast.logic';
+import { OccupancyForecastService } from './occupancy-forecast.service';
 
 test('occupancy query matches the browser request', () => {
   const path = occupancyForecastBatchPath('CHBRNPR', '100', '2026-12-12', '2027-01-10');
@@ -22,6 +23,7 @@ test('occupancy query matches the browser request', () => {
     ),
   );
   assert.ok(path.includes('&$select=Date%2cDay%2cMinimumOccupancy%2cConfirmed%2c'));
+  assert.ok(path.includes('%2cGuestStay%2cGuestsIn%2cGuestsOut%2cAD%2cCH%2cIN'));
   assert.ok(!path.includes('Revenue'));
   assert.throws(() => occupancyForecastBatchPath('CHBRNPR', '100', '2027-01-10', '2026-12-12'));
   assert.throws(() => occupancyForecastBatchPath('CHBRNPR', '100', '12.12.2026', '2027-01-10'));
@@ -44,6 +46,11 @@ test('occupancy rows are parsed from OData strings', () => {
       GrpProvisional: 2,
       MinimumOccupancy: '43',
       GuestStay: '120',
+      GuestsIn: '55',
+      GuestsOut: '41',
+      AD: '101',
+      CH: '18',
+      IN: '1',
     },
     { Date: '/Date(1797033600000)/', Confirmed: '50', Available: '138', Blocked: '0' },
     { Date: '/Date(1797206400000)/', Available: '100' },
@@ -63,11 +70,18 @@ test('occupancy rows are parsed from OData strings', () => {
     groupProvisional: 0,
     occupancyPercent: 27,
     guests: null,
+    guestsIn: null,
+    guestsOut: null,
+    adults: null,
+    children: null,
+    infants: null,
   });
   assert.equal(days[1].date, '2026-12-13');
   assert.equal(days[1].occupancyPercent, 43);
   assert.equal(days[1].groupConfirmed, 10);
   assert.equal(days[1].guests, 120);
+  assert.deepEqual([days[1].guestsIn, days[1].guestsOut], [55, 41]);
+  assert.deepEqual([days[1].adults, days[1].children, days[1].infants], [101, 18, 1]);
 });
 
 test('date keys: days and months back', () => {
@@ -123,11 +137,72 @@ test('day dto: total rooms and pickup', () => {
     groupProvisional: 2,
     occupancyPercent: 51,
     guests: 185,
+    guestsIn: 120,
+    guestsOut: 98,
+    adults: 170,
+    children: 14,
+    infants: 1,
   };
   const dto = toOccupancyDayDto(row, { confirmed: 91 }, undefined);
   assert.equal(dto.date, '2026-12-19');
   assert.equal(dto.totalRooms, 188);
   assert.equal(dto.groupRooms, 12);
+  assert.equal(dto.stays, 32);
+  assert.equal(dto.guestsIn, 120);
   assert.equal(dto.pickup24h, 5);
   assert.equal(dto.pickup7d, null);
+});
+
+/** Service with a stub database: `lastStart` is the start of the newest run. */
+function serviceWith(lastStart: Date | null, opts: { createFails?: boolean } = {}) {
+  let reads = 0;
+  const prisma = {
+    occupancyForecastRun: {
+      findFirst: async () => (lastStart ? { startedAt: lastStart } : null),
+      create: async () => {
+        if (opts.createFails) throw new Error('database gone');
+        return { id: 'run' };
+      },
+      update: async () => ({}),
+    },
+    occupancyForecastSnapshot: { createMany: async () => ({ count: 1 }) },
+  };
+  const emma = {
+    fetchOccupancyForecastFromEmma: async () => {
+      reads += 1;
+      return { hotelId: 'CHBRNPR', days: [{ date: '2026-12-27' }] };
+    },
+  };
+  const service = new OccupancyForecastService(prisma as never, emma as never);
+  return { service, reads: () => reads };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+afterEach(() => {
+  delete process.env.OCCUPANCY_FORECAST_ENABLED;
+});
+
+test('refresh by hand: reads EMMA, but not twice within two minutes', async () => {
+  const old = serviceWith(new Date(Date.now() - 3 * 60_000));
+  assert.deepEqual(await old.service.refresh(), { started: true, running: true });
+  await settle();
+  assert.equal(old.reads(), 1);
+  assert.equal(old.service.isRunning(), false);
+
+  const recent = serviceWith(new Date(Date.now() - 60_000));
+  assert.deepEqual(await recent.service.refresh(), { started: false, running: false });
+  await settle();
+  assert.equal(recent.reads(), 0);
+
+  process.env.OCCUPANCY_FORECAST_ENABLED = 'false';
+  const off = serviceWith(null);
+  assert.deepEqual(await off.service.refresh(), { started: false, running: false });
+});
+
+test('a read that cannot be recorded does not block the next one', async () => {
+  const { service, reads } = serviceWith(null, { createFails: true });
+  assert.deepEqual(await service.capture('cron'), { started: true });
+  assert.equal(service.isRunning(), false);
+  assert.equal(reads(), 0);
 });

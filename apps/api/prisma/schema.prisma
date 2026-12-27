@@ -99,6 +99,7 @@ enum PermissionCode {
   BERNTICKET_ACCESS
   BERNTICKET_WRITE
   EVENT_RADAR_READ
+  OCCUPANCY_FORECAST_READ
   REVIEW_REPLY_DRAFT
   PUZZEL_HOTEL_SWITCH
 }
@@ -2014,7 +2015,13 @@ model OccupancyForecastSnapshot {
   groupConfirmed        Int
   groupProvisional      Int
   occupancyPercent      Int
+  /// Guests staying this night, arriving and leaving that day; null on readings before 27 Dec 2026.
   guests                Int?
+  guestsIn              Int?
+  guestsOut             Int?
+  adults                Int?
+  children              Int?
+  infants               Int?
 
   @@unique([hotelId, stayDate, capturedAt])
   @@index([capturedAt])
