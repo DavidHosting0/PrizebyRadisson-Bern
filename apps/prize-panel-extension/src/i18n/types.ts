@@ -1,3 +1,5 @@
+import type { PrintProblem } from '@housekeeping/shared';
+
 /** Flat param interpolation: "Hello {{name}}" + { name: "Ada" } */
 export function interpolate(
   template: string,
@@ -178,6 +180,13 @@ export type ExtensionMessages = {
     pending: string;
     success: string;
     toggleError: string;
+    sheetPrinting: string;
+    sheetWaiting: string;
+    sheetPrinted: string;
+    sheetFailed: string;
+    sheetAgain: string;
+    sheetLast: string;
+    sheetProblem: Record<PrintProblem, string>;
   };
   notes: {
     title: string;

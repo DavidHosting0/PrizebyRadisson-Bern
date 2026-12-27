@@ -171,7 +171,7 @@ const LATE_TASKS: SeedTask[] = [
   },
 ];
 
-const SHIFT_TASKS: Record<ReceptionHandoverShift, SeedTask[]> = {
+export const SHIFT_TASKS: Record<ReceptionHandoverShift, SeedTask[]> = {
   NIGHT: NIGHT_TASKS,
   MORNING: MORNING_TASKS,
   LATE: LATE_TASKS,

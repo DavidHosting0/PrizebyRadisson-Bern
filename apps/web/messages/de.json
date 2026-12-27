@@ -1102,7 +1102,20 @@
     "cancel": "Abbrechen",
     "handoverConfirm": "Übergabe bestätigen",
     "handoverPending": "Übergabe…",
-    "handoverSuccess": "Schicht erfolgreich übergeben."
+    "handoverSuccess": "Schicht erfolgreich übergeben.",
+    "nextDayHint": "nächste Übergabe startet den Folgetag ({shift})",
+    "sheetPrinting": "Übergabeblatt wird gedruckt…",
+    "sheetWaiting": "Drucker wartet: {reason}",
+    "sheetPrinted": "Übergabeblatt gedruckt ({printer})",
+    "sheetFailed": "Übergabeblatt nicht gedruckt: {reason}",
+    "sheetAgain": "Nochmals drucken",
+    "sheetLast": "Letztes Übergabeblatt drucken",
+    "sheetProblem": {
+      "NO_PRINTER_CHOSEN": "Kein Drucker gewählt (Admin → Drucker)",
+      "PC_OFFLINE": "Der Druck-PC ist offline",
+      "PRINTER_MISSING": "Der Drucker wurde nicht gefunden",
+      "FAILED": "Das hat nicht geklappt"
+    }
   },
   "profile": {
     "title": "Dein Profil",

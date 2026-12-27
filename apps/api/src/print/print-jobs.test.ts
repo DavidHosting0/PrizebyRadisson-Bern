@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { PrintHub } from './print-hub';
 import { PrintJobsService } from './print-jobs.service';
+import { PrintStationsService } from './print-stations.service';
 import { newPairingCode, pairingCodeHash } from './print-secrets';
 import { renderTestPagePdf } from './test-page-pdf';
 
@@ -44,8 +45,9 @@ function setup() {
   const hub = new PrintHub();
   hub.seen('s1');
   const cards = { pdf: async () => ({ body: Buffer.from('%PDF-card') }) };
-  const service = new PrintJobsService(prisma as never, hub, cards as never);
-  return { service, hub, jobs, printer, cards };
+  const target = { state: 'ON', printerId: 'p1' as string | null };
+  const service = new PrintJobsService(prisma as never, hub, cards as never, { automaticTarget: async () => target } as never);
+  return { service, hub, jobs, printer, cards, target };
 }
 
 const here = () => new AbortController().signal;
@@ -154,6 +156,62 @@ describe('print jobs', () => {
     const { id } = await t.service.printRegistrationCard('p1', '175000001', 'u1');
     await assert.rejects(t.service.get(id, { id: 'u2', role: 'RECEPTION' }), /gibt es nicht/);
     assert.equal((await t.service.get(id, { id: 'u2', role: 'ADMIN' })).id, id);
+  });
+});
+
+describe('documents the server prints by itself', () => {
+  const sheet = async () => Buffer.from('%PDF-sheet');
+
+  it('go to the printer an admin chose', async () => {
+    const t = setup();
+    const job = await t.service.printAutomatically('SHIFT_HANDOVER', 'u1', sheet);
+    assert.equal(job?.kind, 'SHIFT_HANDOVER');
+    const got = await t.service.next('s1', 20, here());
+    assert.equal(got?.title, 'Übergabeblatt');
+    assert.equal(Buffer.from(got!.pdf, 'base64').toString(), '%PDF-sheet');
+  });
+
+  it('are not made at all when nobody wants them printed', async () => {
+    const t = setup();
+    Object.assign(t.target, { state: 'OFF', printerId: null });
+    const job = await t.service.printAutomatically('SHIFT_HANDOVER', 'u1', async () => assert.fail('must not render'));
+    assert.equal(job, null);
+    assert.equal(t.jobs.length, 0);
+  });
+
+  it('say why nothing was printed', async () => {
+    const t = setup();
+    const problem = () => t.service.printAutomatically('SHIFT_HANDOVER', 'u1', sheet).then(() => null, (error) => error.problem);
+    t.printer.present = false;
+    assert.equal(await problem(), 'PRINTER_MISSING');
+    t.hub.forget('s1');
+    assert.equal(await problem(), 'PC_OFFLINE');
+    Object.assign(t.target, { state: 'UNCHOSEN', printerId: null });
+    assert.equal(await problem(), 'NO_PRINTER_CHOSEN');
+  });
+
+  it('use the only printer until an admin decides', async () => {
+    let choice: { printerId: string | null } | null = null;
+    let printers = [{ id: 'p1' }];
+    const prisma = { printAutomatic: { findUnique: async () => choice }, printPrinter: { findMany: async () => printers } };
+    const stations = new PrintStationsService(prisma as never, new PrintHub());
+    const target = async () => {
+      const { state, printerId } = await stations.automaticTarget('SHIFT_HANDOVER');
+      return [state, printerId];
+    };
+    assert.deepEqual(await target(), ['ON', 'p1']);
+    printers = [{ id: 'p1' }, { id: 'p2' }];
+    assert.deepEqual(await target(), ['UNCHOSEN', null]);
+    choice = { printerId: 'p2' };
+    assert.deepEqual(await target(), ['ON', 'p2']);
+    // The chosen printer was switched off: ask again instead of printing somewhere else.
+    printers = [{ id: 'p1' }];
+    assert.deepEqual(await target(), ['UNCHOSEN', null]);
+    choice = { printerId: null };
+    assert.deepEqual(await target(), ['OFF', null]);
+    choice = null;
+    printers = [];
+    assert.deepEqual(await target(), ['OFF', null]);
   });
 });
 

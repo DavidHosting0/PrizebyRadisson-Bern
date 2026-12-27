@@ -107,3 +107,14 @@ export function drawLine(
     left += doc.widthOfString(run.text, { features: FEATURES });
   }
 }
+
+/** Splits text into lines that fit `maxWidth`, between words. Draw each with `drawLine`. */
+export function wrapText(doc: PDFKit.PDFDocument, value: string, opts: { size: number; weight?: Weight; maxWidth: number }): string[] {
+  const lines: string[] = [];
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
+    if (lines.length && runsWidth(doc, fontRuns(doc, longer, opts.weight ?? 400), opts.size) <= opts.maxWidth) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  return lines;
+}

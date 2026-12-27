@@ -1,6 +1,20 @@
 /** Printing at the front office: the server makes the document, a print computer puts it on paper. */
 
-export type PrintJobKind = 'REGISTRATION_CARD' | 'TEST_PAGE';
+export type PrintJobKind = 'REGISTRATION_CARD' | 'TEST_PAGE' | 'SHIFT_HANDOVER';
+
+/** Documents the server prints by itself. An admin decides on which printer. */
+export const AUTOMATIC_PRINT_KINDS = ['SHIFT_HANDOVER'] as const satisfies readonly PrintJobKind[];
+export type AutomaticPrintKind = (typeof AUTOMATIC_PRINT_KINDS)[number];
+
+export type AutomaticPrintDto = {
+  kind: AutomaticPrintKind;
+  /** UNCHOSEN: there are several printers and none was picked for this document. */
+  state: 'ON' | 'OFF' | 'UNCHOSEN';
+  printerId: string | null;
+};
+
+/** Why nothing reached the printer, for clients that say it in their own language. */
+export type PrintProblem = 'NO_PRINTER_CHOSEN' | 'PC_OFFLINE' | 'PRINTER_MISSING' | 'FAILED';
 
 /**
  * PREPARING: the server is making the PDF. QUEUED: waiting for the print computer.

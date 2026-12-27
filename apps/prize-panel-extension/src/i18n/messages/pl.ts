@@ -180,6 +180,18 @@ const pl: ExtensionMessages = {
     pending: '…',
     success: 'Przekazano.',
     toggleError: 'Błąd.',
+    sheetPrinting: 'Drukowanie arkusza przekazania…',
+    sheetWaiting: 'Drukarka czeka: {{reason}}',
+    sheetPrinted: 'Arkusz przekazania wydrukowany ({{printer}})',
+    sheetFailed: 'Arkusz przekazania niewydrukowany: {{reason}}',
+    sheetAgain: 'Drukuj ponownie',
+    sheetLast: 'Drukuj ostatni arkusz przekazania',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'Nie wybrano drukarki (Admin → Drucker)',
+      PC_OFFLINE: 'Komputer drukujący jest offline',
+      PRINTER_MISSING: 'Nie znaleziono drukarki',
+      FAILED: 'Nie udało się',
+    },
   },
   notes: {
     title: 'Przekazanie zmiany',

@@ -2060,8 +2060,18 @@ model ShiftHandoverState {
   updatedAt            DateTime               @updatedAt
 }
 
+/// Translations of the checklist's tasks, by the text an admin typed. A changed text is a new row.
+model ShiftHandoverTaskText {
+  label     String   @id
+  /// Locale → text.
+  texts     Json
+  createdAt DateTime @default(now())
+}
+
 model ShiftHandoverLog {
   id                 String                 @id @default(cuid())
+  /// Operating day of the shift that was handed over. Null in entries from before the printed sheet.
+  forDate            DateTime?              @db.Date
   fromShift          ReceptionHandoverShift
   toShift            ReceptionHandoverShift
   handedOverByUserId String
@@ -2565,6 +2575,7 @@ model ReviewManagementReport {
 enum PrintJobKind {
   REGISTRATION_CARD
   TEST_PAGE
+  SHIFT_HANDOVER
 }
 
 enum PrintJobStatus {
@@ -2608,8 +2619,17 @@ model PrintPrinter {
   problem   String?
   createdAt DateTime     @default(now())
   jobs      PrintJob[]
+  automatic PrintAutomatic[]
 
   @@unique([stationId, queue])
+}
+
+/// Printer for a document the server prints by itself. No row: the only printer there is.
+model PrintAutomatic {
+  kind      PrintJobKind  @id
+  /// Null = this document is not printed.
+  printerId String?
+  printer   PrintPrinter? @relation(fields: [printerId], references: [id], onDelete: Cascade)
 }
 
 /// Who printed what, where and when. Never the document or guest data; deleted after 30 days.

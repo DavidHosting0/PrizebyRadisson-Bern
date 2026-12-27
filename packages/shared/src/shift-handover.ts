@@ -1,13 +1,30 @@
+import { SUPPORTED_LOCALES, type SupportedLocale } from './locale';
+import type { PrintJobDto, PrintProblem } from './print';
+
 export type ReceptionHandoverShift = 'NIGHT' | 'MORNING' | 'LATE';
 
 /** Order within one calendar day: Früh → Spät → Nacht, then next day. */
 export const RECEPTION_HANDOVER_SHIFTS: ReceptionHandoverShift[] = ['MORNING', 'LATE', 'NIGHT'];
 
-export const SHIFT_HANDOVER_LABELS_DE: Record<ReceptionHandoverShift, string> = {
-  NIGHT: 'Nachtschicht',
-  MORNING: 'Frühschicht',
-  LATE: 'Spätschicht',
+/** Same names as nav.desk in the website's messages. */
+export const SHIFT_HANDOVER_LABELS: Record<SupportedLocale, Record<ReceptionHandoverShift, string>> = {
+  de: { MORNING: 'Frühschicht', LATE: 'Spätschicht', NIGHT: 'Nachtschicht' },
+  en: { MORNING: 'Morning shift', LATE: 'Late shift', NIGHT: 'Night shift' },
+  pt: { MORNING: 'Turno da manhã', LATE: 'Turno da tarde', NIGHT: 'Turno da noite' },
+  es: { MORNING: 'Turno de mañana', LATE: 'Turno de tarde', NIGHT: 'Turno de noche' },
+  tr: { MORNING: 'Sabah vardiyası', LATE: 'Geç vardiya', NIGHT: 'Gece vardiyası' },
+  uk: { MORNING: 'Ранкова зміна', LATE: 'Вечірня зміна', NIGHT: 'Нічна зміна' },
+  pl: { MORNING: 'Zmiana poranna', LATE: 'Zmiana popołudniowa', NIGHT: 'Zmiana nocna' },
 };
+
+export const SHIFT_HANDOVER_LABELS_DE = SHIFT_HANDOVER_LABELS.de;
+
+const plainName = (name: string) => name.trim().normalize('NFC').toLowerCase();
+
+/** A handover is confirmed by typing the name of the next shift, in any of our languages. */
+export function isShiftName(typed: string, shift: ReceptionHandoverShift): boolean {
+  return SUPPORTED_LOCALES.some((locale) => plainName(SHIFT_HANDOVER_LABELS[locale][shift]) === plainName(typed));
+}
 
 export function nextHandoverShift(shift: ReceptionHandoverShift): ReceptionHandoverShift {
   if (shift === 'MORNING') return 'LATE';
@@ -22,6 +39,7 @@ export function handoverAdvancesCalendarDay(fromShift: ReceptionHandoverShift): 
 
 export type ShiftHandoverTaskDto = {
   id: string;
+  /** In the language of the person who asks. */
   label: string;
   code: string;
   sortOrder: number;
@@ -47,7 +65,12 @@ export type ShiftHandoverStateDto = {
   essentialTotalCount: number;
   lastHandoverAt: string | null;
   lastHandoverBy: { id: string; name: string } | null;
+  /** The sheet of the last handover can be printed (again). */
+  canPrintSheet: boolean;
 };
+
+/** The printed handover sheet: either on its way to the printer, or why it is not. */
+export type ShiftHandoverSheetDto = { job: PrintJobDto; problem: null } | { job: null; problem: PrintProblem };
 
 export type ShiftHandoverTemplateTaskDto = {
   id: string;
@@ -69,6 +92,8 @@ export type ShiftHandoverHandoverResultDto = {
   toDate: string;
   incompleteCount: number;
   handedOverAt: string;
+  /** Null: the hotel does not print the sheet. */
+  sheet: ShiftHandoverSheetDto | null;
 };
 
 export type ShiftHandoverLogEntryDto = {

@@ -179,6 +179,18 @@ const en: ExtensionMessages = {
     pending: '…',
     success: 'Handed over.',
     toggleError: 'Error.',
+    sheetPrinting: 'Printing the handover sheet…',
+    sheetWaiting: 'Printer is waiting: {{reason}}',
+    sheetPrinted: 'Handover sheet printed ({{printer}})',
+    sheetFailed: 'Handover sheet not printed: {{reason}}',
+    sheetAgain: 'Print again',
+    sheetLast: 'Print the last handover sheet',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'No printer chosen (Admin → Drucker)',
+      PC_OFFLINE: 'The print computer is offline',
+      PRINTER_MISSING: 'The printer was not found',
+      FAILED: 'That did not work',
+    },
   },
   notes: {
     title: 'Shift handover',

@@ -13,5 +13,6 @@ import { RegistrationCardService } from './registration-card.service';
   // The station's fixed paths first, so "print/:something" can never catch them.
   controllers: [PrintStationController, PrintController],
   providers: [PrintHub, PrintJobsService, PrintStationsService, RegistrationCardService],
+  exports: [PrintJobsService, PrintStationsService],
 })
 export class PrintModule {}

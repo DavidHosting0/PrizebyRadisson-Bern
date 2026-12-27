@@ -1,21 +1,30 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { ReceptionHandoverShift } from '@prisma/client';
 import {
   handoverAdvancesCalendarDay,
+  isShiftName,
   nextHandoverShift,
   RECEPTION_HANDOVER_SHIFTS,
-  SHIFT_HANDOVER_LABELS_DE,
+  resolveLocale,
+  SHIFT_HANDOVER_LABELS,
   type ReceptionHandoverShift as ShiftType,
+  type ShiftHandoverHandoverResultDto,
+  type ShiftHandoverStateDto,
+  type SupportedLocale,
 } from '@housekeeping/shared';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
 import { userPublicSelect } from '../common/user-public.select';
 import { PrismaService } from '../prisma/prisma.service';
 import { PutShiftHandoverTemplateDto } from './dto/put-shift-handover-template.dto';
 import { ShiftHandoverHandoverDto } from './dto/shift-handover-handover.dto';
+import { type HandedOverTask, HandoverSheetService } from './handover-sheet.service';
+import { HANDOVER_MESSAGES } from './shift-handover-texts';
+import { TaskLabelsService } from './task-labels.service';
 
 type CompletionEntry = {
   completed: boolean;
@@ -33,12 +42,13 @@ function parseShiftParam(raw: string): ReceptionHandoverShift {
   return upper as ReceptionHandoverShift;
 }
 
-function normalizeShiftName(name: string): string {
-  return name.trim().toLowerCase().normalize('NFC');
+function shiftLabel(shift: ReceptionHandoverShift, locale: SupportedLocale): string {
+  return SHIFT_HANDOVER_LABELS[locale][shift];
 }
 
-function shiftLabel(shift: ReceptionHandoverShift): string {
-  return SHIFT_HANDOVER_LABELS_DE[shift as ShiftType];
+/** Website and extension show the app in the language of the person's profile. */
+function localeOf(user: AuthenticatedUser): SupportedLocale {
+  return resolveLocale(user.preferredLocale);
 }
 
 function slugifyCode(label: string): string {
@@ -68,7 +78,11 @@ function addCalendarDays(d: Date, days: number): Date {
 
 @Injectable()
 export class ShiftHandoverService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly labels: TaskLabelsService,
+    private readonly sheet: HandoverSheetService,
+  ) {}
 
   private async ensureState() {
     return this.prisma.shiftHandoverState.upsert({
@@ -98,7 +112,7 @@ export class ShiftHandoverService {
     return new Map(rows.map((u) => [u.id, u]));
   }
 
-  private async buildStateDto() {
+  private async buildStateDto(locale: SupportedLocale): Promise<ShiftHandoverStateDto> {
     const state = await this.ensureState();
     const completions = this.parseCompletions(state.completions);
 
@@ -113,7 +127,11 @@ export class ShiftHandoverService {
         .filter((id): id is string => !!id),
       ...(state.lastHandoverByUserId ? [state.lastHandoverByUserId] : []),
     ];
-    const users = await this.loadUsersById(userIds);
+    const [users, labels, printed] = await Promise.all([
+      this.loadUsersById(userIds),
+      this.labels.inLanguage(templateTasks.map((t) => t.label), locale),
+      this.sheet.isPrintedHere(),
+    ]);
 
     const tasks = templateTasks.map((t) => {
       const entry = completions[t.id];
@@ -121,7 +139,7 @@ export class ShiftHandoverService {
       const completedById = entry?.completedByUserId;
       return {
         id: t.id,
-        label: t.label,
+        label: labels.get(t.label) ?? t.label,
         code: t.code,
         sortOrder: t.sortOrder,
         essential: t.essential,
@@ -140,9 +158,9 @@ export class ShiftHandoverService {
     return {
       activeDate: formatDateOnly(state.activeDate),
       activeShift,
-      activeShiftLabel: shiftLabel(state.activeShift),
+      activeShiftLabel: shiftLabel(activeShift, locale),
       nextShift,
-      nextShiftLabel: shiftLabel(nextShift as ReceptionHandoverShift),
+      nextShiftLabel: shiftLabel(nextShift, locale),
       nextHandoverAdvancesDay: handoverAdvancesCalendarDay(activeShift),
       tasks,
       completedCount,
@@ -153,11 +171,12 @@ export class ShiftHandoverService {
       lastHandoverBy: state.lastHandoverByUserId
         ? users.get(state.lastHandoverByUserId) ?? null
         : null,
+      canPrintSheet: printed && state.lastHandoverAt != null,
     };
   }
 
-  async getState() {
-    return this.buildStateDto();
+  async getState(user: AuthenticatedUser) {
+    return this.buildStateDto(localeOf(user));
   }
 
   async updateTask(taskId: string, completed: boolean, user: AuthenticatedUser) {
@@ -166,7 +185,7 @@ export class ShiftHandoverService {
       where: { id: taskId },
     });
     if (!task || task.shift !== state.activeShift) {
-      throw new NotFoundException('Task not found for active shift');
+      throw new NotFoundException(HANDOVER_MESSAGES[localeOf(user)].listChanged);
     }
 
     const completions = this.parseCompletions(state.completions);
@@ -185,20 +204,18 @@ export class ShiftHandoverService {
       data: { completions },
     });
 
-    return this.buildStateDto();
+    return this.buildStateDto(localeOf(user));
   }
 
-  async handover(dto: ShiftHandoverHandoverDto, user: AuthenticatedUser) {
+  async handover(dto: ShiftHandoverHandoverDto, user: AuthenticatedUser): Promise<ShiftHandoverHandoverResultDto> {
+    const locale = localeOf(user);
+    const messages = HANDOVER_MESSAGES[locale];
     const state = await this.ensureState();
     const activeShift = state.activeShift as ShiftType;
     const nextShift = nextHandoverShift(activeShift);
-    const expectedName = normalizeShiftName(shiftLabel(nextShift as ReceptionHandoverShift));
-    const provided = normalizeShiftName(dto.confirmShiftName);
 
-    if (provided !== expectedName) {
-      throw new BadRequestException(
-        `Bestätigung fehlgeschlagen. Erwartet: „${shiftLabel(nextShift as ReceptionHandoverShift)}“`,
-      );
+    if (!isShiftName(dto.confirmShiftName, nextShift)) {
+      throw new BadRequestException(messages.wrongName(shiftLabel(nextShift, locale)));
     }
 
     const templateTasks = await this.prisma.shiftHandoverTemplateTask.findMany({
@@ -207,7 +224,7 @@ export class ShiftHandoverService {
     });
     const completions = this.parseCompletions(state.completions);
 
-    const snapshot = templateTasks.map((t) => {
+    const snapshot: HandedOverTask[] = templateTasks.map((t) => {
       const entry = completions[t.id];
       return {
         id: t.id,
@@ -223,10 +240,8 @@ export class ShiftHandoverService {
 
     const incompleteEssential = snapshot.filter((t) => t.essential && !t.completed);
     if (incompleteEssential.length > 0) {
-      const labels = incompleteEssential.map((t) => t.label).join('; ');
-      throw new BadRequestException(
-        `Schichtübergabe blockiert: ${incompleteEssential.length} Pflichtaufgabe(n) offen — ${labels}`,
-      );
+      const labels = await this.labels.inLanguage(incompleteEssential.map((t) => t.label), locale);
+      throw new BadRequestException(messages.essentialOpen(incompleteEssential.length, [...labels.values()].join('; ')));
     }
 
     const incompleteCount = snapshot.filter((t) => !t.completed).length;
@@ -236,27 +251,24 @@ export class ShiftHandoverService {
       ? addCalendarDays(fromDate, 1)
       : fromDate;
 
-    await this.prisma.$transaction([
-      this.prisma.shiftHandoverLog.create({
+    const log = await this.prisma.$transaction(async (tx) => {
+      // Only one of two people who confirm at the same moment hands over: one entry, one sheet.
+      const { count } = await tx.shiftHandoverState.updateMany({
+        where: { id: 'singleton', activeShift, activeDate: fromDate },
         data: {
-          fromShift: state.activeShift,
-          toShift: nextShift as ReceptionHandoverShift,
-          handedOverByUserId: user.id,
-          incompleteCount,
-          snapshot,
-        },
-      }),
-      this.prisma.shiftHandoverState.update({
-        where: { id: 'singleton' },
-        data: {
-          activeShift: nextShift as ReceptionHandoverShift,
+          activeShift: nextShift,
           activeDate: toDate,
           completions: {},
           lastHandoverAt: now,
           lastHandoverByUserId: user.id,
         },
-      }),
-    ]);
+      });
+      if (!count) throw new ConflictException(messages.listChanged);
+      return tx.shiftHandoverLog.create({
+        data: { fromShift: activeShift, toShift: nextShift, forDate: fromDate, handedOverByUserId: user.id, incompleteCount, snapshot, createdAt: now },
+      });
+    });
+    const sheet = await this.sheet.print(log, user.id);
 
     return {
       fromShift: activeShift,
@@ -265,6 +277,7 @@ export class ShiftHandoverService {
       toDate: formatDateOnly(toDate),
       incompleteCount,
       handedOverAt: now.toISOString(),
+      sheet,
     };
   }
 
@@ -345,6 +358,7 @@ export class ShiftHandoverService {
       where: { shift },
       orderBy: { sortOrder: 'asc' },
     });
+    this.labels.prepare(tasks.map((t) => t.label));
 
     return {
       shift,
@@ -358,7 +372,7 @@ export class ShiftHandoverService {
     };
   }
 
-  async listLog(limit = 20) {
+  async listLog(user: AuthenticatedUser, limit = 20) {
     const rows = await this.prisma.shiftHandoverLog.findMany({
       orderBy: { createdAt: 'desc' },
       take: Math.min(Math.max(limit, 1), 50),
@@ -371,8 +385,8 @@ export class ShiftHandoverService {
       id: r.id,
       fromShift: r.fromShift as ShiftType,
       toShift: r.toShift as ShiftType,
-      fromShiftLabel: shiftLabel(r.fromShift),
-      toShiftLabel: shiftLabel(r.toShift),
+      fromShiftLabel: shiftLabel(r.fromShift, localeOf(user)),
+      toShiftLabel: shiftLabel(r.toShift, localeOf(user)),
       incompleteCount: r.incompleteCount,
       handedOverBy: users.get(r.handedOverByUserId) ?? {
         id: r.handedOverByUserId,

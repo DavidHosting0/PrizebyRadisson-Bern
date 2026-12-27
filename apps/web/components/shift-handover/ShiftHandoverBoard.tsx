@@ -4,12 +4,21 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
-import type { ShiftHandoverStateDto } from '@housekeeping/shared';
+import {
+  HOTEL_TIME_ZONE,
+  intlLocale,
+  isShiftName,
+  type ShiftHandoverHandoverResultDto,
+  type ShiftHandoverSheetDto,
+  type ShiftHandoverStateDto,
+} from '@housekeeping/shared';
 import { api } from '@/lib/api';
+import { useLocale } from '@/lib/locale-context';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/toast/ToastProvider';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
+import { HandoverSheetLine } from '@/components/shift-handover/HandoverSheetLine';
 
 function parseApiError(raw: string): string {
   try {
@@ -30,10 +39,12 @@ function shiftAccent(shift: string): string {
 
 export function ShiftHandoverBoard() {
   const t = useTranslations('shiftHandover');
+  const intl = intlLocale(useLocale().locale);
   const toast = useToast();
   const qc = useQueryClient();
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [confirmName, setConfirmName] = useState('');
+  const [sheet, setSheet] = useState<ShiftHandoverSheetDto | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['shift-handover'],
@@ -75,6 +86,7 @@ export function ShiftHandoverBoard() {
     onError: (err: Error, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(['shift-handover'], ctx.prev);
       toast.push(parseApiError(err.message), 'warning');
+      qc.invalidateQueries({ queryKey: ['shift-handover'] });
     },
     onSuccess: (next) => {
       qc.setQueryData(['shift-handover'], next);
@@ -83,18 +95,21 @@ export function ShiftHandoverBoard() {
 
   const handover = useMutation({
     mutationFn: (confirmShiftName: string) =>
-      api('/shift-handover/handover', {
+      api<ShiftHandoverHandoverResultDto>('/shift-handover/handover', {
         method: 'POST',
         body: JSON.stringify({ confirmShiftName }),
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['shift-handover'] });
-      qc.invalidateQueries({ queryKey: ['shift-handover', 'log'] });
+      setSheet(result.sheet);
       setHandoverOpen(false);
       setConfirmName('');
       toast.push(t('handoverSuccess'), 'success');
     },
-    onError: (err: Error) => toast.push(parseApiError(err.message), 'warning'),
+    onError: (err: Error) => {
+      toast.push(parseApiError(err.message), 'warning');
+      qc.invalidateQueries({ queryKey: ['shift-handover'] });
+    },
   });
 
   const incompleteOptionalCount = useMemo(
@@ -119,10 +134,7 @@ export function ShiftHandoverBoard() {
 
   const essentialComplete = incompleteEssentialCount === 0;
 
-  const confirmMatches = useMemo(() => {
-    if (!data) return false;
-    return confirmName.trim().toLowerCase() === data.nextShiftLabel.trim().toLowerCase();
-  }, [confirmName, data]);
+  const confirmMatches = !!data && isShiftName(confirmName, data.nextShift);
 
   if (isLoading) {
     return <p className="p-4 text-sm text-sidebar-muted">{t('loading')}</p>;
@@ -159,16 +171,14 @@ export function ShiftHandoverBoard() {
             <p className="mt-0.5 text-sm opacity-80">
               {(() => {
                 const [y, m, d] = data.activeDate.split('-').map(Number);
-                return new Date(y, m - 1, d).toLocaleDateString('de-CH', {
+                return new Date(y, m - 1, d).toLocaleDateString(intl, {
                   weekday: 'long',
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',
                 });
               })()}
-              {data.nextHandoverAdvancesDay
-                ? ` · nächste Übergabe startet den Folgetag (${data.nextShiftLabel})`
-                : ''}
+              {data.nextHandoverAdvancesDay ? ` · ${t('nextDayHint', { shift: data.nextShiftLabel })}` : ''}
             </p>
           </div>
           <div className="text-right">
@@ -190,7 +200,11 @@ export function ShiftHandoverBoard() {
           <p className="mt-3 text-xs opacity-75">
             {t('lastHandover', {
               name: data.lastHandoverBy.name,
-              time: new Date(data.lastHandoverAt).toLocaleString(),
+              time: new Date(data.lastHandoverAt).toLocaleString(intl, {
+                timeZone: HOTEL_TIME_ZONE,
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }),
             })}
           </p>
         )}
@@ -242,7 +256,15 @@ export function ShiftHandoverBoard() {
         <p className="text-sm text-sidebar-muted">{t('noTasks')}</p>
       )}
 
-      <div className="sticky bottom-4 z-10">
+      {!sheet && <HandoverSheetLine sheet={null} canPrint={data.canPrintSheet} onSheet={setSheet} />}
+
+      <div className="sticky bottom-4 z-10 space-y-2">
+        {/* Next to the button: whoever hands over from the top of the list must see "out of paper" too. */}
+        {sheet && (
+          <div className={clsx(APP_DARK_CARD, 'px-4 py-1.5 shadow-lift')}>
+            <HandoverSheetLine sheet={sheet} canPrint={data.canPrintSheet} onSheet={setSheet} />
+          </div>
+        )}
         <Button
           type="button"
           variant="primary"

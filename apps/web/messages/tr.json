@@ -1065,7 +1065,20 @@
     "cancel": "İptal",
     "handoverConfirm": "Devri onayla",
     "handoverPending": "Devrediliyor…",
-    "handoverSuccess": "Vardiya başarıyla devredildi."
+    "handoverSuccess": "Vardiya başarıyla devredildi.",
+    "nextDayHint": "sonraki devir ertesi günü başlatır ({shift})",
+    "sheetPrinting": "Devir formu yazdırılıyor…",
+    "sheetWaiting": "Yazıcı bekliyor: {reason}",
+    "sheetPrinted": "Devir formu yazdırıldı ({printer})",
+    "sheetFailed": "Devir formu yazdırılmadı: {reason}",
+    "sheetAgain": "Yeniden yazdır",
+    "sheetLast": "Son devir formunu yazdır",
+    "sheetProblem": {
+      "NO_PRINTER_CHOSEN": "Yazıcı seçilmedi (Admin → Drucker)",
+      "PC_OFFLINE": "Yazdırma bilgisayarı çevrimdışı",
+      "PRINTER_MISSING": "Yazıcı bulunamadı",
+      "FAILED": "İşlem başarısız oldu"
+    }
   },
   "profile": {
     "title": "Profiliniz",

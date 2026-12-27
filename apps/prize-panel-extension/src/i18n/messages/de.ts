@@ -180,6 +180,18 @@ const de: ExtensionMessages = {
     pending: '…',
     success: 'Übergeben.',
     toggleError: 'Fehler.',
+    sheetPrinting: 'Übergabeblatt wird gedruckt…',
+    sheetWaiting: 'Drucker wartet: {{reason}}',
+    sheetPrinted: 'Übergabeblatt gedruckt ({{printer}})',
+    sheetFailed: 'Übergabeblatt nicht gedruckt: {{reason}}',
+    sheetAgain: 'Nochmals drucken',
+    sheetLast: 'Letztes Übergabeblatt drucken',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'Kein Drucker gewählt (Admin → Drucker)',
+      PC_OFFLINE: 'Der Druck-PC ist offline',
+      PRINTER_MISSING: 'Der Drucker wurde nicht gefunden',
+      FAILED: 'Das hat nicht geklappt',
+    },
   },
   notes: {
     title: 'Schichtübergabe',

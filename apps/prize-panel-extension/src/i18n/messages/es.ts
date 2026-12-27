@@ -180,6 +180,18 @@ const es: ExtensionMessages = {
     pending: '…',
     success: 'Cambio realizado.',
     toggleError: 'Error.',
+    sheetPrinting: 'Imprimiendo la hoja de relevo…',
+    sheetWaiting: 'La impresora está esperando: {{reason}}',
+    sheetPrinted: 'Hoja de relevo impresa ({{printer}})',
+    sheetFailed: 'Hoja de relevo no impresa: {{reason}}',
+    sheetAgain: 'Imprimir de nuevo',
+    sheetLast: 'Imprimir la última hoja de relevo',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'No hay impresora elegida (Admin → Drucker)',
+      PC_OFFLINE: 'El ordenador de impresión está sin conexión',
+      PRINTER_MISSING: 'No se encontró la impresora',
+      FAILED: 'No ha funcionado',
+    },
   },
   notes: {
     title: 'Cambio de turno',

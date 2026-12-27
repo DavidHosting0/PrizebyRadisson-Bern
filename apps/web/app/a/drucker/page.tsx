@@ -4,6 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import type {
+  AutomaticPrintDto,
+  AutomaticPrintKind,
   PrintJobLogDto,
   PrintJobStatus,
   PrintPairingCodeDto,
@@ -18,10 +20,19 @@ import { AppChromeTools } from '@/components/nav/AppChromeTools';
 
 const STATIONS = ['print', 'stations'] as const;
 const JOBS = ['print', 'jobs'] as const;
+const AUTOMATIC = ['print', 'automatic'] as const;
 
 const SMALL_BUTTON = '!min-h-[36px] border border-sidebar-border bg-transparent px-3 !py-1.5 text-white shadow-none hover:bg-white/10';
 
-const KIND: Record<PrintJobLogDto['kind'], string> = { REGISTRATION_CARD: 'Meldeschein', TEST_PAGE: 'Testseite' };
+const KIND: Record<PrintJobLogDto['kind'], string> = {
+  REGISTRATION_CARD: 'Meldeschein',
+  TEST_PAGE: 'Testseite',
+  SHIFT_HANDOVER: 'Übergabeblatt',
+};
+const AUTOMATIC_TEXT: Record<AutomaticPrintKind, { title: string; when: string }> = {
+  SHIFT_HANDOVER: { title: 'Übergabeblatt', when: 'Nach jeder Schichtübergabe in der To-Do-Liste, auf Englisch und mit Unterschriftsfeld.' },
+};
+
 const STATUS: Record<PrintJobStatus, { text: string; className: string }> = {
   PREPARING: { text: 'Wird erstellt', className: 'text-sky-300' },
   QUEUED: { text: 'Wartet', className: 'text-sky-300' },
@@ -272,6 +283,61 @@ function StationCard({ station, onPair }: { station: PrintStationDto; onPair: (c
   );
 }
 
+/** Documents that print without anyone pressing a print button: on which printer, or not at all. */
+function AutomaticPrints({ stations }: { stations: PrintStationDto[] }) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const printers = stations.flatMap((station) => station.printers).filter((printer) => printer.enabled);
+  const automatic = useQuery({
+    queryKey: AUTOMATIC,
+    queryFn: () => api<AutomaticPrintDto[]>('/print/automatic'),
+    refetchInterval: 5_000,
+  });
+  const choose = useMutation({
+    mutationFn: ({ kind, printerId }: { kind: AutomaticPrintKind; printerId: string | null }) =>
+      api<AutomaticPrintDto>(`/print/automatic/${kind}`, { method: 'PUT', body: JSON.stringify({ printerId }) }),
+    onSuccess: () => toast.push('Gespeichert', 'success'),
+    onError: (error) => toast.push(errorText(error), 'warning'),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: AUTOMATIC }),
+  });
+
+  if (!printers.length || !automatic.data) return null;
+  return (
+    <section className={clsx(APP_DARK_CARD, 'overflow-hidden')}>
+      <h2 className="px-5 pb-3 pt-4 text-base font-semibold text-white">Druckt von selbst</h2>
+      <ul>
+        {automatic.data.map(({ kind, state, printerId }) => (
+          <li key={kind} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-sidebar-border/40 px-5 py-3.5">
+            <div className="min-w-[14rem] flex-1">
+              <p className="text-sm font-medium text-white">{AUTOMATIC_TEXT[kind].title}</p>
+              <p className="mt-0.5 text-xs text-sidebar-muted">{AUTOMATIC_TEXT[kind].when}</p>
+            </div>
+            <select
+              aria-label={`Drucker für ${AUTOMATIC_TEXT[kind].title}`}
+              value={printerId ?? state}
+              disabled={choose.isPending}
+              onChange={(event) => choose.mutate({ kind, printerId: event.target.value === 'OFF' ? null : event.target.value })}
+              className={clsx(APP_DARK_INPUT, 'h-10 w-64', state === 'UNCHOSEN' && '!border-amber-300/60')}
+            >
+              {state === 'UNCHOSEN' && (
+                <option value="UNCHOSEN" disabled>
+                  Bitte Drucker wählen
+                </option>
+              )}
+              {printers.map((printer) => (
+                <option key={printer.id} value={printer.id}>
+                  {printer.name}
+                </option>
+              ))}
+              <option value="OFF">Nicht drucken</option>
+            </select>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Admin → Drucker: the print computer at the front office, its printers and what was printed. */
 export default function AdminPrintersPage() {
   const queryClient = useQueryClient();
@@ -317,6 +383,7 @@ export default function AdminPrintersPage() {
           {stations.isLoading && <p className="text-sm text-sidebar-muted">Lädt…</p>}
           {stations.isError && <p className="text-sm text-red-300">Die Drucker konnten nicht geladen werden.</p>}
           {stations.data?.map((station) => <StationCard key={station.id} station={station} onPair={setPairing} />)}
+          {stations.data && <AutomaticPrints stations={stations.data} />}
 
           {stations.data && (
             <form

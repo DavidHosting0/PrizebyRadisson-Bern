@@ -180,6 +180,18 @@ const tr: ExtensionMessages = {
     pending: '…',
     success: 'Devredildi.',
     toggleError: 'Hata.',
+    sheetPrinting: 'Devir formu yazdırılıyor…',
+    sheetWaiting: 'Yazıcı bekliyor: {{reason}}',
+    sheetPrinted: 'Devir formu yazdırıldı ({{printer}})',
+    sheetFailed: 'Devir formu yazdırılmadı: {{reason}}',
+    sheetAgain: 'Yeniden yazdır',
+    sheetLast: 'Son devir formunu yazdır',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'Yazıcı seçilmedi (Admin → Drucker)',
+      PC_OFFLINE: 'Yazdırma bilgisayarı çevrimdışı',
+      PRINTER_MISSING: 'Yazıcı bulunamadı',
+      FAILED: 'İşlem başarısız oldu',
+    },
   },
   notes: {
     title: 'Vardiya devri',

@@ -180,6 +180,18 @@ const pt: ExtensionMessages = {
     pending: '…',
     success: 'Passagem concluída.',
     toggleError: 'Erro.',
+    sheetPrinting: 'A imprimir a folha de passagem…',
+    sheetWaiting: 'A impressora está à espera: {{reason}}',
+    sheetPrinted: 'Folha de passagem impressa ({{printer}})',
+    sheetFailed: 'Folha de passagem não impressa: {{reason}}',
+    sheetAgain: 'Imprimir novamente',
+    sheetLast: 'Imprimir a última folha de passagem',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'Nenhuma impressora escolhida (Admin → Drucker)',
+      PC_OFFLINE: 'O computador de impressão está offline',
+      PRINTER_MISSING: 'A impressora não foi encontrada',
+      FAILED: 'Não funcionou',
+    },
   },
   notes: {
     title: 'Passagem de turno',

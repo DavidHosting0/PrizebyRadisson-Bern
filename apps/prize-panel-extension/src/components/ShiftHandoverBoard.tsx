@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import type { ShiftHandoverStateDto } from '@housekeeping/shared';
+import {
+  isShiftName,
+  type ShiftHandoverHandoverResultDto,
+  type ShiftHandoverSheetDto,
+  type ShiftHandoverStateDto,
+} from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
+import { HandoverSheetLine } from './HandoverSheetLine';
 import { AreaHeader, Icon, Notice, Pill, SectionLabel, Sheet, SheetTitle, btnPrimary, btnSecondary, fieldInput } from './ui/panel-ui';
 
 function parseApiError(raw: string, fallback: string): string {
@@ -22,6 +28,7 @@ export function ShiftHandoverBoard() {
   const qc = useQueryClient();
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [confirmName, setConfirmName] = useState('');
+  const [sheet, setSheet] = useState<ShiftHandoverSheetDto | null>(null);
   const [toast, setToast] = useState<{ msg: string; kind: 'success' | 'warning' } | null>(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
@@ -64,6 +71,7 @@ export function ShiftHandoverBoard() {
     onError: (err: Error, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(['shift-handover'], ctx.prev);
       setToast({ msg: parseApiError(err.message, m.handover.toggleError), kind: 'warning' });
+      qc.invalidateQueries({ queryKey: ['shift-handover'] });
     },
     onSuccess: (next) => {
       qc.setQueryData(['shift-handover'], next);
@@ -72,18 +80,21 @@ export function ShiftHandoverBoard() {
 
   const handover = useMutation({
     mutationFn: (confirmShiftName: string) =>
-      api('/shift-handover/handover', {
+      api<ShiftHandoverHandoverResultDto>('/shift-handover/handover', {
         method: 'POST',
         body: JSON.stringify({ confirmShiftName }),
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ['shift-handover'] });
+      setSheet(result.sheet);
       setHandoverOpen(false);
       setConfirmName('');
       setToast({ msg: m.handover.success, kind: 'success' });
     },
-    onError: (err: Error) =>
-      setToast({ msg: parseApiError(err.message, m.handover.toggleError), kind: 'warning' }),
+    onError: (err: Error) => {
+      setToast({ msg: parseApiError(err.message, m.handover.toggleError), kind: 'warning' });
+      qc.invalidateQueries({ queryKey: ['shift-handover'] });
+    },
   });
 
   const incompleteOptionalCount = useMemo(
@@ -104,10 +115,7 @@ export function ShiftHandoverBoard() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
-  const confirmMatches = useMemo(() => {
-    if (!data) return false;
-    return confirmName.trim().toLowerCase() === data.nextShiftLabel.trim().toLowerCase();
-  }, [confirmName, data]);
+  const confirmMatches = !!data && isShiftName(confirmName, data.nextShift);
 
   const dayLabel = useMemo(() => {
     if (!data) return '';
@@ -215,6 +223,7 @@ export function ShiftHandoverBoard() {
       </div>
 
       <div className="shrink-0 border-t border-[#243044] p-2.5">
+        <HandoverSheetLine sheet={sheet} canPrint={data.canPrintSheet} onSheet={setSheet} />
         <button
           type="button"
           className={clsx(btnPrimary, 'w-full')}

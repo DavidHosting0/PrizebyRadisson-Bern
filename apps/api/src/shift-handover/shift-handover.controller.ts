@@ -6,16 +6,20 @@ import type { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PutShiftHandoverTemplateDto } from './dto/put-shift-handover-template.dto';
 import { ShiftHandoverHandoverDto } from './dto/shift-handover-handover.dto';
 import { UpdateShiftHandoverTaskDto } from './dto/update-shift-handover-task.dto';
+import { HandoverSheetService } from './handover-sheet.service';
 import { ShiftHandoverService } from './shift-handover.service';
 
 @Controller('shift-handover')
 export class ShiftHandoverController {
-  constructor(private readonly shiftHandover: ShiftHandoverService) {}
+  constructor(
+    private readonly shiftHandover: ShiftHandoverService,
+    private readonly sheet: HandoverSheetService,
+  ) {}
 
   @Get()
   @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
-  getState() {
-    return this.shiftHandover.getState();
+  getState(@CurrentUser() user: AuthenticatedUser) {
+    return this.shiftHandover.getState(user);
   }
 
   @Get('templates')
@@ -32,9 +36,9 @@ export class ShiftHandoverController {
 
   @Get('log')
   @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
-  listLog(@Query('limit') limit?: string) {
+  listLog(@CurrentUser() user: AuthenticatedUser, @Query('limit') limit?: string) {
     const n = limit ? parseInt(limit, 10) : 20;
-    return this.shiftHandover.listLog(Number.isFinite(n) ? n : 20);
+    return this.shiftHandover.listLog(user, Number.isFinite(n) ? n : 20);
   }
 
   @Patch('tasks/:taskId')
@@ -51,5 +55,18 @@ export class ShiftHandoverController {
   @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
   handover(@Body() dto: ShiftHandoverHandoverDto, @CurrentUser() user: AuthenticatedUser) {
     return this.shiftHandover.handover(dto, user);
+  }
+
+  /** Prints the sheet of the last handover once more. */
+  @Post('sheet')
+  @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
+  printSheet(@CurrentUser() user: AuthenticatedUser) {
+    return this.sheet.printLast(user.id);
+  }
+
+  @Get('sheet/:jobId')
+  @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
+  sheetJob(@Param('jobId') jobId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.sheet.job(jobId, user);
   }
 }

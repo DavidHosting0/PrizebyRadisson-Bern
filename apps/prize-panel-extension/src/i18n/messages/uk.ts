@@ -180,6 +180,18 @@ const uk: ExtensionMessages = {
     pending: '…',
     success: 'Передано.',
     toggleError: 'Помилка.',
+    sheetPrinting: 'Друкується аркуш передачі…',
+    sheetWaiting: 'Принтер чекає: {{reason}}',
+    sheetPrinted: 'Аркуш передачі надруковано ({{printer}})',
+    sheetFailed: 'Аркуш передачі не надруковано: {{reason}}',
+    sheetAgain: 'Надрукувати ще раз',
+    sheetLast: 'Надрукувати останній аркуш передачі',
+    sheetProblem: {
+      NO_PRINTER_CHOSEN: 'Принтер не вибрано (Admin → Drucker)',
+      PC_OFFLINE: 'Комп’ютер для друку офлайн',
+      PRINTER_MISSING: 'Принтер не знайдено',
+      FAILED: 'Не вдалося',
+    },
   },
   notes: {
     title: 'Передача зміни',
