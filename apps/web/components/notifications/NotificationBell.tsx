@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import type { CSSProperties } from 'react';
 import type { NotificationDto } from '@housekeeping/shared';
 import { IconBell } from '@/components/icons';
+import { DuoBell } from '@/components/nav/duotone-icons';
 import { useNotifications } from '@/lib/hooks/useNotifications';
 import { useListKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { resolveNotificationText } from '@/lib/notification-text';
@@ -84,7 +85,7 @@ function useMenuPosition(open: boolean, buttonRef: React.RefObject<HTMLButtonEle
   return style;
 }
 
-export function NotificationBell({ variant = 'default' }: { variant?: 'default' | 'onDark' }) {
+export function NotificationBell({ variant = 'default' }: { variant?: 'default' | 'onDark' | 'bar' }) {
   const router = useRouter();
   const t = useTranslations('notifications');
   const resolveText = useNotificationText();
@@ -207,19 +208,29 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={clsx(
-          'relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors duration-panel',
-          variant === 'onDark'
-            ? 'bg-white/5 text-sidebar-muted hover:bg-white/10 hover:text-white'
-            : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
-        )}
+        className={
+          variant === 'bar'
+            ? 'fo-tool'
+            : clsx(
+                'relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors duration-panel',
+                variant === 'onDark'
+                  ? 'bg-white/5 text-sidebar-muted hover:bg-white/10 hover:text-white'
+                  : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
+              )
+        }
         aria-label={`${t('title')}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
         aria-expanded={open}
         aria-haspopup="menu"
       >
-        <IconBell className="h-[18px] w-[18px]" />
+        {variant === 'bar' ? <DuoBell className="h-5 w-5" /> : <IconBell className="h-[18px] w-[18px]" />}
         {unreadCount > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action px-1 text-[10px] font-bold text-white">
+          <span
+            className={
+              variant === 'bar'
+                ? 'fo-count'
+                : 'absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action px-1 text-[10px] font-bold text-white'
+            }
+          >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}

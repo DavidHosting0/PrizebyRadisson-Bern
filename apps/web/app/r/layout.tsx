@@ -1,9 +1,10 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
+import './front-office.css';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import {
   canAccessFrontOffice,
@@ -20,6 +21,10 @@ import { Button } from '@/components/ui/Button';
 import { ReceptionSidebar } from '@/components/nav/ReceptionSidebar';
 import { APP_TOP_BAR_CLASS } from '@/components/nav/app-top-bar';
 import { IconPhone } from '@/components/nav/nav-icons';
+import { receptionAreaIcon } from '@/components/nav/duotone-icons';
+import { PageBarProvider } from '@/components/nav/page-bar-context';
+import { matchNavHref } from '@/lib/nav-areas';
+import { RECEPTION_AREAS } from '@/lib/reception-areas';
 import { ReceptionUiProvider, useReceptionUi } from '@/app/r/reception-context';
 import { NewRequestModal } from '@/components/reception/NewRequestModal';
 import { ReceptionRoomDetailPanel } from '@/components/reception/ReceptionRoomDetailPanel';
@@ -31,14 +36,18 @@ import { NotificationsRuntime } from '@/components/notifications/NotificationsRu
 import { PushPermissionBanner } from '@/components/notifications/PushPermissionBanner';
 import { EmmaSyncAlertBanner } from '@/components/emma/EmmaSyncAlertBanner';
 import { useEmmaIntegrationStatus } from '@/lib/hooks/useEmmaIntegrationStatus';
-import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { ReceptionMobileModeProvider, useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { subscribeCommandBus } from '@/lib/command-bus';
 import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
-import { SidebarSettingsButton } from '@/components/nav/SidebarSettingsButton';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
+
+/** Icon of the category a page belongs to, for the top bar. */
+function iconForPath(path: string) {
+  const href = matchNavHref(path, RECEPTION_AREAS.flatMap((a) => a.hrefs), '/r');
+  return receptionAreaIcon(RECEPTION_AREAS.find((a) => href && a.hrefs.includes(href))?.id ?? 'start');
+}
 
 /** Mobile reception routes live under `/r/m/` — not `/r/monitor-map` etc. */
 function isReceptionMobilePath(path: string) {
@@ -68,6 +77,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   const { mobileUi, hydrated, enterMobile } = useReceptionMobileMode();
   const { data: navCounts } = useNavCounts(!!user && hydrated && !mobileUi);
   const [profileOpen, setProfileOpen] = useState(false);
+  const pageBar = useMemo(() => ({ icon: iconForPath(path), onEnterMobile: enterMobile }), [path, enterMobile]);
   useReceptionRealtime();
 
   useEffect(() => {
@@ -182,7 +192,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={clsx(
-        'flex flex-col bg-sidebar md:h-dvh md:flex-row md:overflow-hidden',
+        'flex flex-col bg-[#121a26] md:h-dvh md:flex-row md:overflow-hidden',
         isChat ? 'h-dvh overflow-hidden' : 'min-h-screen',
       )}
     >
@@ -192,32 +202,12 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
         counts={navCounts}
         canReadReservations={hasPermission(user, 'RESERVATIONS_READ')}
         canReadShift={hasPermission(user, 'SHIFT_HANDOVER_READ')}
-        railTools={
-          <>
-            <NotificationBell variant="onDark" />
-            <SidebarSettingsButton onClick={() => setProfileOpen(true)} />
-          </>
-        }
-        footer={
-          <div className="space-y-2">
-            <div>
-              <p className="truncate text-sm font-medium text-white">
-                {formatUserWithTitlePrefix(user.name, user.titlePrefix)}
-              </p>
-              <p className="truncate text-xs text-sidebar-muted">{user.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                router.replace('/login');
-              }}
-              className="text-xs font-medium text-sidebar-muted transition-colors hover:text-white"
-            >
-              {t('signOut')}
-            </button>
-          </div>
-        }
+        user={user}
+        onOpenProfile={() => setProfileOpen(true)}
+        onSignOut={() => {
+          logout();
+          router.replace('/login');
+        }}
       />
 
       <div
@@ -275,7 +265,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
               : 'overflow-y-auto pb-20 md:overflow-hidden md:pb-0',
           )}
         >
-          {children}
+          <PageBarProvider value={pageBar}>{children}</PageBarProvider>
           {canCreateRequest && !isChat && (
             <div className="fixed bottom-4 right-4 z-20 sm:hidden">
               <Button type="button" variant="action" className="min-h-[52px] rounded-full px-5 shadow-lift" onClick={openNewRequest}>

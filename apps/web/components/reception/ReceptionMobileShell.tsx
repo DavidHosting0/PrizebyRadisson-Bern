@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth-context';
 import { filterNavByPermission, RECEPTION_MOBILE_NAV } from '@/lib/permission-routes';
 import { useTranslatedNav } from '@/lib/use-translated-nav';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
+import { ThemeToggle } from '@/components/nav/ThemeToggle';
 import { useTranslations } from 'next-intl';
 
 const MOBILE_ICONS: Record<string, typeof IconRequests> = {
@@ -59,6 +60,7 @@ export function ReceptionMobileShell({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggle className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-sidebar-border bg-white/10 text-white transition-colors hover:bg-white/15" />
           <LanguageSwitcher touch onDark />
           <Button type="button" variant="ghostOnDark" className="min-h-[44px] px-3 py-1.5 text-xs" onClick={exitMobile}>
             {t('desktopView')}

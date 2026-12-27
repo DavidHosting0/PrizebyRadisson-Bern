@@ -1,24 +1,23 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { NavCountsDto, ReservationOverview, ShiftHandoverStateDto } from '@housekeeping/shared';
-import { api } from '@/lib/api';
+import { api, type Me } from '@/lib/api';
 import { useLocale } from '@/lib/locale-context';
 import type { NavItem } from '@/lib/permission-routes';
-import { RECEPTION_AREAS } from '@/lib/reception-areas';
-import { RECEPTION_AREA_ICONS } from '@/components/nav/area-icons';
-import {
-  AreaSidebar,
-  SidebarCardNumber,
-  useMinuteClock,
-  type AreaSidebarArea,
-  type BadgeTone,
-  type NavBadge,
-} from '@/components/nav/AreaSidebar';
+import { RECEPTION_AREAS, type ReceptionAreaId } from '@/lib/reception-areas';
+import { resolveChatTitlePrefix, userTitlePrefixLabel } from '@/lib/userTitlePrefix';
+import { useMinuteClock, type BadgeTone, type NavBadge } from '@/components/nav/AreaSidebar';
+import { CategorySidebar, type CategorySidebarArea } from '@/components/nav/CategorySidebar';
+import { DuoSettings, DuoSignOut, receptionAreaIcon } from '@/components/nav/duotone-icons';
 
 const HOTEL_TZ = 'Europe/Zurich';
+
+/** Areas that begin a new group in the list. */
+const GROUP_STARTS: ReadonlySet<ReceptionAreaId> = new Set(['guests', 'service', 'guides']);
 
 /** Date, active shift and today's arrivals / departures / in-house numbers. */
 function ReceptionDesk({
@@ -44,22 +43,63 @@ function ReceptionDesk({
     : null;
 
   return (
-    <div className="rounded-[10px] bg-[#212C3D] px-3 py-2.5">
-      <p className="truncate text-xs text-sidebar-muted">
+    <div className="fo-desk">
+      <p>
         {date}
         {shiftLabel ? ` · ${shiftLabel}` : ''}
       </p>
       {overview && (
-        <div className="mt-2 flex gap-4">
-          <SidebarCardNumber
-            value={overview.arrivals || overview.checkInPending}
-            label={t('arrivals')}
-            href="/r/arrivals"
-          />
-          <SidebarCardNumber value={overview.departures} label={t('departures')} />
-          <SidebarCardNumber value={overview.inHouse} label={t('inHouse')} href="/r/in-house" />
+        <div>
+          <Link href="/r/arrivals">
+            <b>{overview.arrivals || overview.checkInPending}</b>
+            {t('arrivals')}
+          </Link>
+          <span>
+            <b>{overview.departures}</b>
+            {t('departures')}
+          </span>
+          <Link href="/r/in-house">
+            <b>{overview.inHouse}</b>
+            {t('inHouse')}
+          </Link>
         </div>
       )}
+    </div>
+  );
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return (parts[0] ?? '?').slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/** Photo or initials, name and role; the buttons open the profile and sign out. */
+function UserRow({ user, onOpenProfile, onSignOut }: { user: Me; onOpenProfile: () => void; onSignOut: () => void }) {
+  const t = useTranslations('common');
+  const tProfile = useTranslations('profile');
+  const role = userTitlePrefixLabel(resolveChatTitlePrefix(user));
+  const profile = tProfile('openProfile');
+  return (
+    <div className="fo-user">
+      <button type="button" className="fo-photo" onClick={onOpenProfile} title={profile} aria-label={profile}>
+        {user.avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
+          <img src={user.avatarUrl} alt="" />
+        ) : (
+          initials(user.name)
+        )}
+      </button>
+      <span title={user.email}>
+        {user.name}
+        <small>{role || user.email}</small>
+      </span>
+      <button type="button" className="fo-ghost" onClick={onOpenProfile} title={profile} aria-label={profile}>
+        <DuoSettings className="h-5 w-5" />
+      </button>
+      <button type="button" className="fo-ghost" onClick={onSignOut} title={t('signOut')} aria-label={t('signOut')}>
+        <DuoSignOut className="h-5 w-5" />
+      </button>
     </div>
   );
 }
@@ -70,8 +110,9 @@ export function ReceptionSidebar({
   counts,
   canReadReservations,
   canReadShift,
-  railTools,
-  footer,
+  user,
+  onOpenProfile,
+  onSignOut,
 }: {
   /** Reception pages the user may open (already permission-filtered). */
   nav: NavItem[];
@@ -79,10 +120,9 @@ export function ReceptionSidebar({
   counts: NavCountsDto | undefined;
   canReadReservations: boolean;
   canReadShift: boolean;
-  /** Buttons at the bottom of the rail (notifications, settings). */
-  railTools?: ReactNode;
-  /** User block at the bottom of the panel. */
-  footer?: ReactNode;
+  user: Me;
+  onOpenProfile: () => void;
+  onSignOut: () => void;
 }) {
   const tNav = useTranslations('nav');
   const tReception = useTranslations('reception');
@@ -100,7 +140,7 @@ export function ReceptionSidebar({
     refetchInterval: 5 * 60_000,
   });
 
-  const areas = useMemo<AreaSidebarArea[]>(() => {
+  const areas = useMemo<CategorySidebarArea[]>(() => {
     const allowed = new Set(nav.map((item) => item.href));
     const byHref = new Map(nav.map((item) => [item.href, item]));
 
@@ -151,24 +191,24 @@ export function ReceptionSidebar({
       id: def.id,
       label: tNav(`areas.${def.id}`),
       description: tNav(`areaDescriptions.${def.id}`),
-      icon: RECEPTION_AREA_ICONS[def.id],
+      icon: receptionAreaIcon(def.id),
       items: def.hrefs
         .filter((href) => allowed.has(href))
         .map((href) => ({ href, label: label(href), badge: badge(href) })),
       placement: def.id === 'backup' ? 'bottom' : 'main',
       warning: def.id === 'backup',
+      startsGroup: GROUP_STARTS.has(def.id),
     }));
   }, [nav, counts, overview, tNav, tReception]);
 
   return (
-    <AreaSidebar
+    <CategorySidebar
       areas={areas}
       path={path}
       rootHref="/r"
       storageKey="reception"
       card={<ReceptionDesk overview={overview} shift={shift} />}
-      railTools={railTools}
-      footer={footer}
+      user={<UserRow user={user} onOpenProfile={onOpenProfile} onSignOut={onSignOut} />}
     />
   );
 }

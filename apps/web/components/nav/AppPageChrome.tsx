@@ -2,10 +2,13 @@
 
 import type { ReactNode } from 'react';
 import clsx from 'clsx';
+import { PageBar } from '@/components/nav/PageBar';
+import { usePageBar } from '@/components/nav/page-bar-context';
 
 /**
  * Page title row aligned with AppSidebar logo block
  * (`px-4 py-5` + `min-h-12` + `border-b border-sidebar-border`).
+ * In areas that provide PageBarProvider (reception) it is drawn as the newer PageBar.
  */
 export function AppPageChrome({
   title,
@@ -24,6 +27,20 @@ export function AppPageChrome({
   toolbar?: ReactNode;
   className?: string;
 }) {
+  const bar = usePageBar();
+  if (bar) {
+    return (
+      <PageBar
+        settings={bar}
+        title={title}
+        status={status}
+        description={description}
+        actions={actions}
+        toolbar={toolbar}
+        className={className}
+      />
+    );
+  }
   return (
     <div className={clsx('shrink-0 bg-sidebar text-white', className)}>
       <div className="flex flex-nowrap items-center justify-between gap-3 overflow-visible border-b border-sidebar-border px-4 py-5 md:px-5">

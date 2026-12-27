@@ -120,22 +120,22 @@ function MetricChart({
                   </linearGradient>
                 </defs>
               ) : null}
-              <CartesianGrid stroke="rgba(255,255,255,0.1)" strokeDasharray="3 6" vertical={false} />
+              <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 6" vertical={false} />
               <XAxis
                 dataKey="label"
-                stroke="#94a3b8"
+                stroke="var(--chart-axis)"
                 fontSize={11}
                 minTickGap={24}
-                tick={{ fill: '#94a3b8' }}
+                tick={{ fill: 'var(--chart-axis)' }}
                 tickLine={false}
-                axisLine={{ stroke: 'rgba(148,163,184,0.35)' }}
+                axisLine={{ stroke: 'var(--chart-line)' }}
               />
               <YAxis
                 domain={yDomain}
-                stroke="#94a3b8"
+                stroke="var(--chart-axis)"
                 fontSize={11}
                 width={48}
-                tick={{ fill: '#94a3b8' }}
+                tick={{ fill: 'var(--chart-axis)' }}
                 tickLine={false}
                 axisLine={false}
                 tickCount={6}
@@ -145,19 +145,19 @@ function MetricChart({
               {referenceY != null ? (
                 <ReferenceLine
                   y={referenceY}
-                  stroke="rgba(148,163,184,0.45)"
+                  stroke="var(--chart-line)"
                   strokeDasharray="4 4"
                   label={{
                     value: `avg ${fmtTick(referenceY, yDigits)}`,
                     position: 'insideTopRight',
-                    fill: '#94a3b8',
+                    fill: 'var(--chart-axis)',
                     fontSize: 10,
                   }}
                 />
               ) : null}
               <Tooltip
-                contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8 }}
-                labelStyle={{ color: '#e2e8f0' }}
+                contentStyle={{ background: 'var(--chart-tip)', border: '1px solid var(--chart-tip-line)', borderRadius: 8 }}
+                labelStyle={{ color: 'var(--chart-tip-text)' }}
                 formatter={(value) => {
                   const n = Number(value);
                   const text = Number.isFinite(n) ? fmtTick(n, yDigits) : String(value ?? '');
@@ -362,7 +362,7 @@ export function TrendsPage() {
             title="Average score"
             data={scoreChart}
             dataKey="averageScore"
-            color="#38bdf8"
+            color="var(--chart-blue)"
             yDomain={scoreDomain}
             yDigits={1}
             heightClass="h-80"
@@ -373,7 +373,7 @@ export function TrendsPage() {
             title="Positive %"
             data={dailyChart}
             dataKey="positivePct"
-            color="#34d399"
+            color="var(--chart-green)"
             yDomain={[0, 100]}
             yDigits={0}
             unit="%"
@@ -382,7 +382,7 @@ export function TrendsPage() {
             title="Negative %"
             data={dailyChart}
             dataKey="negativePct"
-            color="#fb7185"
+            color="var(--chart-red)"
             yDomain={[0, 100]}
             yDigits={0}
             unit="%"

@@ -167,22 +167,22 @@ export function ReviewAnalyzerDashboard() {
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={trend}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
+                      <CartesianGrid stroke="var(--chart-grid)" />
+                      <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} />
                       <YAxis
                         domain={[0, 10]}
-                        stroke="#94a3b8"
+                        stroke="var(--chart-axis)"
                         fontSize={11}
                         tickFormatter={(v) => Number(v).toFixed(1)}
                       />
                       <Tooltip
-                        contentStyle={{ background: '#0f172a', border: '1px solid #334155' }}
+                        contentStyle={{ background: 'var(--chart-tip)', border: '1px solid var(--chart-tip-line)' }}
                         formatter={(value) => [
                           Number(value ?? 0).toFixed(1),
                           'Average score',
                         ]}
                       />
-                      <Line type="monotone" dataKey="averageScore" stroke="#38bdf8" strokeWidth={2} dot={false} />
+                      <Line type="monotone" dataKey="averageScore" stroke="var(--chart-blue)" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -224,10 +224,10 @@ export function ReviewAnalyzerDashboard() {
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={trend}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155' }} />
+                      <CartesianGrid stroke="var(--chart-grid)" />
+                      <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} />
+                      <YAxis stroke="var(--chart-axis)" fontSize={11} />
+                      <Tooltip contentStyle={{ background: 'var(--chart-tip)', border: '1px solid var(--chart-tip-line)' }} />
                       <Bar dataKey="reviewCount" fill="#64748b" />
                     </BarChart>
                   </ResponsiveContainer>

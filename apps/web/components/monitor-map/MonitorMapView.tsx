@@ -39,6 +39,7 @@ import {
   type ViewKey,
 } from './monitor-map-items';
 import { formatClock } from './monitor-map-ui';
+import { useTheme } from '@/lib/theme-context';
 
 const MonitorMapCanvas = dynamic(() => import('./MonitorMapCanvas').then((m) => m.MonitorMapCanvas), {
   ssr: false,
@@ -124,6 +125,9 @@ export function MonitorMapView({
   onEnterMobile?: () => void;
 } = {}) {
   const dark = tone === 'dark';
+  // Page around the map: dark classes with derived light colours. The map itself has two styles.
+  const { theme } = useTheme();
+  const mapTone = theme === 'light' ? 'light' : tone;
   const t = useTranslations('monitorMap');
   const locale = useLocale();
   const now = useNow(60_000);
@@ -461,7 +465,7 @@ export function MonitorMapView({
       <div className={clsx('relative flex min-h-0 flex-1', dark ? 'bg-[#121a26]' : 'bg-surface-muted')}>
         <div className="relative min-w-0 flex-1">
           <MonitorMapCanvas
-            tone={tone}
+            tone={mapTone}
             markers={markers}
             aircraft={aircraft}
             transitHub={transitHub}
