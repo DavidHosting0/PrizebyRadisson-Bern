@@ -343,6 +343,32 @@ export type ExtensionMessages = {
     assignAllDone: string;
     assignAllPartial: string;
   };
+  emmaCharges: {
+    parking: string;
+    breakfast: string;
+    folio: string;
+    add: string;
+    adding: string;
+    added: string;
+    cancel: string;
+    close: string;
+    wholeStay: string;
+    nightsOne: string;
+    nights: string;
+    less: string;
+    more: string;
+    days: string;
+    guests: string;
+    allGuests: string;
+    adults: string;
+    children: string;
+    alreadyOnFolio: string;
+    notAllowed: string;
+    rejected: string;
+    unknown: string;
+    otherReservation: string;
+    amountDiffers: string;
+  };
   emmaDisplay: {
     title: string;
     hint: string;
@@ -350,9 +376,11 @@ export type ExtensionMessages = {
     hidden: string;
     groupBernTicket: string;
     groupRooms: string;
+    groupCharges: string;
     placeReservation: string;
     placeList: string;
     placeRooms: string;
+    placeFolio: string;
     withAssignAll: string;
     size: string;
     reset: string;

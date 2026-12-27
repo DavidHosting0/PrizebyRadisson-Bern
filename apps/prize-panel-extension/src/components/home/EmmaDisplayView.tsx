@@ -12,6 +12,7 @@ import {
   type EmmaPlace,
   type EmmaPlaceDisplay,
 } from '@/lib/emma-display';
+import { FC_CSS, FC_KINDS, folioButtonHtml } from '@/lib/fc-emma-ui';
 import { RA_ATTR, RA_HOST_ID, RA_ICON_CHECK, roomSuggestCss } from '@/lib/ra-emma-ui';
 import { interpolate, useI18n, type ExtensionMessages } from '@/i18n';
 import { AreaHeader, Icon, SectionLabel, Switch, btnOutlineSmall, usePanelNav } from '@/components/ui/panel-ui';
@@ -20,7 +21,7 @@ const SAMPLE_CODE = 'K7M4QX';
 const SAMPLE_ROOM = '0412';
 
 /** The same CSS as in EMMA, so the preview cannot drift away from the real thing. */
-const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss();
+const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + FC_CSS;
 
 function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
   switch (place) {
@@ -42,6 +43,8 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
         `<div ${RA_ATTR}="row"><span class="pb-ra-row-code">${SAMPLE_ROOM}</span>` +
         `<button type="button" class="pb-ra-row-accept">${RA_ICON_CHECK}</button></div>`
       );
+    case 'folioCharges':
+      return `<div class="pb-fc">${FC_KINDS.map((kind) => folioButtonHtml(kind, m)).join('')}</div>`;
   }
 }
 
@@ -175,6 +178,10 @@ export function EmmaDisplayView() {
         { place: 'roomReservation', title: t.placeReservation },
         { place: 'roomList', title: t.placeList, hint: interpolate(t.withAssignAll, { button: m.emmaRoom.assignAll }) },
       ],
+    },
+    {
+      title: t.groupCharges,
+      places: [{ place: 'folioCharges', title: t.placeFolio }],
     },
   ];
   const activeTitle = groups.flatMap((g) => g.places).find((p) => p.place === active)?.title ?? '';
