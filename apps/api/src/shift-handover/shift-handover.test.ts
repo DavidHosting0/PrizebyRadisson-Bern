@@ -120,7 +120,7 @@ describe('handover sheet', () => {
 
   it('lets the person sign what is still open', () => {
     const signed = (count: number) => handoverConfirmation(sheet(count)).join(' ');
-    assert.match(signed(0), /^I confirm .* during the night shift on 27 December 2026, .* No task is left open\.$/);
+    assert.match(signed(0), /^I confirm .* during the night shift of 27–28\sDecember\s2026, .* No task is left open\.$/);
     assert.match(signed(4), /The task marked as not done is still open and passes to the morning shift\.$/);
     assert.match(signed(11), /The 3 tasks marked as not done are still open and pass to the morning shift\.$/);
   });

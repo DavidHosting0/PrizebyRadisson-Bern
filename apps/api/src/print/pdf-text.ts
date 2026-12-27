@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /**
  * Text for printed documents. The PDF standard fonts only know Western European
- * letters, so Inter and Geologica are embedded; they come as one file per alphabet, and each
+ * letters, so Inter and Open Sans are embedded; they come as one file per alphabet, and each
  * piece of text uses the first file that has its letters (Łukasz, Şahin, Nguyễn, Юлія, Ελένη).
  */
 
@@ -12,7 +12,7 @@ const ASSETS = path.resolve(__dirname, '..', '..', 'assets', 'print');
 const ALPHABETS = ['latin', 'latin-ext', 'cyrillic', 'greek', 'vietnamese'] as const;
 
 /** The families and weights in assets/print. */
-const FAMILIES = { inter: [400, 700], geologica: [300, 500] } as const;
+const FAMILIES = { inter: [400, 700], 'open-sans': [400, 600] } as const;
 
 export type Family = keyof typeof FAMILIES;
 export type Weight = (typeof FAMILIES)[Family][number];
@@ -116,10 +116,10 @@ export function drawLine(
   }
 }
 
-/** Splits text into lines that fit `maxWidth`, between words. Draw each with `drawLine`. */
+/** Splits text into lines that fit `maxWidth`, between words (not at a no-break space). Draw each with `drawLine`. */
 export function wrapText(doc: PDFKit.PDFDocument, value: string, opts: Style & { maxWidth: number }): string[] {
   const lines: string[] = [];
-  for (const word of value.split(/\s+/).filter(Boolean)) {
+  for (const word of value.split(/[^\S\u00a0]+/).filter(Boolean)) {
     const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
     if (lines.length && runsWidth(doc, fontRuns(doc, longer, opts.weight ?? 400, opts.family), opts.size) <= opts.maxWidth) lines[lines.length - 1] = longer;
     else lines.push(word);
