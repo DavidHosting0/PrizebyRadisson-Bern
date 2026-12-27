@@ -38,9 +38,21 @@ export const HOUSEKEEPING_NAME: PrintText = { de: 'Ihr Zimmer gemacht hat', en: 
 export const TENT_HELP: { title: PrintText; body: PrintText } = {
   title: { de: 'Fehlt\nnoch etwas?', en: 'Anything missing?' },
   body: {
-    de: 'Sagen Sie es uns gleich, an der Rezeption oder per Mail über den Code.',
-    en: 'Tell us right away, at reception or by email with the code.',
+    de: 'Sagen Sie es uns gleich, an der Rezeption\noder per Mail über den Code.',
+    en: 'Tell us right away, at reception\nor by email with the code.',
   },
+};
+
+/** For whoever cuts out and folds the tents on the A4 sheet; guests never see it. */
+export const TENT_STEPS = {
+  title: 'So geht’s',
+  steps: [
+    { title: 'Ausschneiden', body: 'Der durchgezogenen Linie nach. Auch die zwei Schlitze in den Laschen einschneiden.' },
+    { title: 'Falten', body: 'An den gestrichelten Linien nach hinten. Vorher mit Lineal und leerem Kugelschreiber nachziehen.' },
+    { title: 'Stecken', body: 'Die Laschen an den Schlitzen ineinanderschieben. Kein Kleber nötig.' },
+    { title: 'Hinstellen', body: 'Die Seiten wölben sich leicht nach aussen.' },
+  ],
+  paper: 'Papier: 200 bis 250 g/m²',
 };
 
 export const VOUCHER: {

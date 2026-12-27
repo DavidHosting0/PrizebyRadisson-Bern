@@ -3,12 +3,14 @@ import PDFDocument from 'pdfkit';
 import qrcode from 'qrcode-generator';
 import type { ReviewPrintFormat, ReviewQrMaterial, ReviewQrPlacement } from '@housekeeping/shared';
 import { LOGO_HEIGHT, LOGO_MARK_PATH, LOGO_WIDTH, LOGO_WORDMARK_PATH, MARK_HEIGHT } from './logo-paths';
+import { TENT, TENT_FLAP, TENT_FOLDS, TENT_HEIGHT, TENT_OUTLINE, TENT_SLITS } from './tent-net';
 import {
   BACK_TITLE,
   HEADLINES,
   HOUSEKEEPING_NAME,
   REVIEW_ASK,
   TENT_HELP,
+  TENT_STEPS,
   VOUCHER,
   type PrintText,
 } from './print-texts';
@@ -17,16 +19,15 @@ import {
  * Print files for the review cards, table tents and vouchers.
  *
  * All drawing happens in millimetres (the page is scaled once), font sizes included.
- * `shop`   = CMYK, one piece per page at final size plus 3 mm bleed, trim box set.
- * `office` = RGB, A4 sheets with several pieces and cut marks for the hotel's own printer.
+ * `shop`   = CMYK, one piece per page at final size plus 3 mm bleed, trim box set. Table tents get
+ *            a second page with the die line in spot colours.
+ * `office` = RGB, A4 sheets with several pieces to cut out, for the hotel's own printer.
  */
 
 const MM = 72 / 25.4;
 const FONT_DIR = join(__dirname, '..', '..', '..', 'assets', 'fonts');
 
 export const A7 = { width: 74, height: 105 };
-export const TENT = { width: 98, face: 112, base: 48, tab: 12 };
-const TENT_HEIGHT = TENT.face * 2 + TENT.base + TENT.tab;
 const SHOP_BLEED = 3;
 const OFFICE_BLEED = 2;
 const A4 = { width: 210, height: 297 };
@@ -131,6 +132,11 @@ function text(doc: Doc, value: string, x: number, y: number, s: TextStyle): numb
   const options = { width: s.width, align: s.align ?? 'left', lineGap };
   doc.text(value, x, y, options);
   return y + doc.heightOfString(value, options);
+}
+
+function textHeight(doc: Doc, value: string, s: TextStyle): number {
+  doc.font(s.bold ? 'semibold' : 'regular').fontSize(s.size);
+  return doc.heightOfString(value, { width: s.width, lineGap: s.size * ((s.leading ?? 1.28) - 1.26) });
 }
 
 /** Address without https://, so a guest can also type it. */
@@ -255,65 +261,178 @@ function tentFace(doc: Doc, c: Palette, job: PrintJob, side: 'review' | 'help') 
   const second = onPink ? c.white : c.muted;
   const title = onPink ? HEADLINES[job.placement] : TENT_HELP.title;
   const body = onPink ? askFor(job.placement) : TENT_HELP.body;
-  let y = text(doc, title.de, 8, 7.5, { size: 11.5, colour: main, bold: true, width: width - 12, leading: 1.02 });
-  text(doc, title.en, 8, y + 1.8, { size: 5, colour: second, width: width - 16 });
+  const edge = 9;
+  const inner = width - edge * 2;
+  const y = text(doc, title.de, edge, 9, { size: 14, colour: main, bold: true, width: width - edge, leading: 1.02 });
+  text(doc, title.en, edge, y + 2, { size: 6, colour: second, width: inner });
 
-  const qr = 41;
-  const top = face - 8 - qr;
+  const qr = 50;
+  const top = face - edge - qr;
+  const de = { size: 4.1, colour: main, bold: true, width: inner };
+  const en = { size: 3.6, colour: second, width: inner };
+  const height = textHeight(doc, body.de, de) + 1.2 + textHeight(doc, body.en, en);
+  const below = text(doc, body.de, edge, top - 6 - height, de);
+  text(doc, body.en, edge, below + 1.2, en);
   // Whoever misses something must not end up on the review page: this side opens an email instead.
-  drawQr(doc, c, onPink ? job.url : `mailto:${job.contactEmail}`, 8, top, qr);
-  const x = 8 + qr + 5;
-  const inner = width - x - 7;
-  y = text(doc, body.de, x, top + 0.4, { size: 3.3, colour: main, bold: true, width: inner });
-  text(doc, body.en, x, y + 1.4, { size: 2.9, colour: second, width: inner });
-  const logo = 20;
-  drawLogo(doc, main, width - 8 - logo, face - 8 - logoHeight(logo), logo);
+  drawQr(doc, c, onPink ? job.url : `mailto:${job.contactEmail}`, edge, top, qr);
+  const logo = 27;
+  drawLogo(doc, main, width - edge - logo, face - edge - logoHeight(logo), logo);
 }
 
-/** Flat sheet from top to bottom: face (upside down), ridge, face, base, glue tab. */
+/** The printed sheet, see tent-net.ts for its shape. */
 function tentNet(job: PrintJob): Side {
-  const { width, face, base, tab } = TENT;
+  const { width, face } = TENT;
+  // Colour runs a little onto the base, so a fold that is slightly off shows no white strip.
+  const over = 2;
   return {
     width,
     height: TENT_HEIGHT,
     draw(doc, c, bleed) {
-      doc.rect(-bleed, -bleed, width + bleed * 2, face + bleed).fill(c.pink);
-      doc.rect(-bleed, face, width + bleed * 2, face).fill(c.blush);
-      doc.rect(-bleed, face * 2, width + bleed * 2, base + tab + bleed).fill(c.white);
-
-      doc.save();
-      doc.rect(-bleed, -bleed, width + bleed * 2, face + bleed).clip();
-      doc.translate(width, face).rotate(180);
-      drawMark(doc, c.pinkSoft, 66, -26, 88);
-      tentFace(doc, c, job, 'review');
+      background(doc, c.white, width, TENT_HEIGHT, bleed);
+      const half = (side: 'review' | 'help') => {
+        doc.save();
+        doc.rect(-bleed, 0, width + bleed * 2, face + over).clip();
+        doc.rect(-bleed, 0, width + bleed * 2, face + over).fill(side === 'review' ? c.pink : c.blush);
+        drawMark(doc, side === 'review' ? c.pinkSoft : c.rose, 76, -30, 92);
+        tentFace(doc, c, job, side);
+        doc.restore();
+      };
+      const ridge = TENT_FLAP + face;
+      doc.save().translate(width, ridge).rotate(180);
+      half('review');
+      doc.restore();
+      doc.save().translate(0, ridge);
+      half('help');
       doc.restore();
 
-      doc.save();
-      doc.rect(-bleed, face, width + bleed * 2, face).clip();
-      doc.translate(0, face);
-      drawMark(doc, c.rose, 66, -26, 88);
-      tentFace(doc, c, job, 'help');
-      doc.restore();
-
-      text(doc, `${job.name}  ·  ${shortUrl(job.url)}`, 0, face * 2 + base / 2 - 1.5, {
-        size: 2.3,
+      text(doc, `${job.name}  ·  ${shortUrl(job.url)}`, 0, ridge + face + 15, {
+        size: 2.8,
         colour: c.muted,
         width,
         align: 'center',
       });
-      text(doc, 'Klebelasche', 0, face * 2 + base + tab / 2 - 1.4, { size: 2.3, colour: c.line, width, align: 'center' });
     },
   };
 }
 
-const TENT_FOLDS = [TENT.face, TENT.face * 2, TENT.face * 2 + TENT.base];
-
-function foldLines(doc: Doc, colour: Colour, width: number) {
-  for (const y of TENT_FOLDS) {
-    doc.moveTo(0, y).lineTo(width, y).lineWidth(0.2).dash(2, { space: 1.5 }).stroke(colour);
-  }
-  doc.undash();
+function tentCutLines(doc: Doc, colour: Colour, lineWidth: number) {
+  doc.path(TENT_OUTLINE);
+  for (const slit of TENT_SLITS) doc.moveTo(slit.from, slit.y).lineTo(slit.to, slit.y);
+  doc.lineWidth(lineWidth).stroke(colour);
 }
+
+function tentFoldLines(doc: Doc, colour: Colour, lineWidth: number, folds: readonly number[] = TENT_FOLDS) {
+  for (const y of folds) doc.moveTo(0, y).lineTo(TENT.width, y);
+  doc.lineWidth(lineWidth).dash(3, { space: 2 }).stroke(colour).undash();
+}
+
+/** Second page for the print shop, same size and position as the artwork. */
+function tentDieLine(doc: Doc) {
+  const { width, face, base } = TENT;
+  // Names that cutting machines know; they are never printed.
+  const spot = doc as unknown as { addSpotColor(name: string, c: number, m: number, y: number, k: number): void };
+  spot.addSpotColor('CutContour', 0, 100, 0, 0);
+  spot.addSpotColor('Crease', 100, 0, 0, 0);
+  tentCutLines(doc, 'CutContour', 0.25);
+  tentFoldLines(doc, 'Crease', 0.25);
+
+  const note = (value: string, y: number, bold = false) =>
+    text(doc, value, 10, y, { size: 3.4, colour: CMYK.ink, bold, width: width - 20, align: 'center', leading: 1.5 });
+  const [first, ridge, last] = TENT_FOLDS as [number, number, number];
+  note('Bodenlasche, Schlitz von links bis zur Mitte', first - 16);
+  const y = note('Stanzform, nicht drucken', first + 24, true);
+  note(
+    [
+      'Durchgezogen (CutContour): schneiden',
+      'Gestrichelt (Crease): rillen',
+      '',
+      `Offen ${width} × ${TENT_HEIGHT} mm`,
+      `Seiten je ${width} × ${face} mm (A6), Boden ${base} mm tief`,
+      'Beschnitt 3 mm',
+      '',
+      'Karton 300 g/m², einseitig bedruckt',
+      'Laufrichtung parallel zu den Rilllinien',
+      'Ohne Kleben: Laschen an den Schlitzen ineinanderstecken',
+      '',
+      'Seite 1, steht auf dem Kopf',
+    ].join('\n'),
+    y + 3,
+  );
+  note('Seite 2', ridge + face / 2);
+  note('Bodenlasche, Schlitz von rechts bis zur Mitte', last + 12);
+}
+
+/** Half the area of the print shop version: two upright A7 tents fit next to each other on A4. */
+const SHEET_SCALE = Math.SQRT1_2;
+
+function tentSheet(doc: Doc, job: PrintJob) {
+  addPage(doc, A4.width, A4.height);
+  const side = tentNet(job);
+  const width = side.width * SHEET_SCALE;
+  const top = (A4.height - side.height * SHEET_SCALE) / 2;
+  const left = 9;
+  for (const x of [left, left + width + OFFICE_BLEED * 2]) {
+    doc.save().translate(x, top).scale(SHEET_SCALE);
+    drawSide(doc, RGB, side, 0, 0, OFFICE_BLEED / SHEET_SCALE);
+    tentFoldLines(doc, RGB.white, 0.3, TENT_FOLDS.slice(0, 2));
+    tentFoldLines(doc, RGB.muted, 0.3, TENT_FOLDS.slice(2));
+    tentCutLines(doc, RGB.muted, 0.3);
+    doc.restore();
+  }
+  tentSteps(doc, left + width * 2 + OFFICE_BLEED * 3 + 5, top);
+}
+
+/** Folding instructions in the free strip next to the pieces. */
+function tentSteps(doc: Doc, x: number, top: number) {
+  const width = A4.width - x - 7;
+  let y = text(doc, TENT_STEPS.title, x, top, { size: 4.4, colour: RGB.ink, bold: true, width }) + 5;
+  TENT_STEPS.steps.forEach((step, i) => {
+    doc.save().translate(x, y);
+    doc.lineWidth(0.3).lineJoin('round');
+    STEP_DRAWINGS[i]!(doc);
+    doc.restore();
+    y = text(doc, `${i + 1}. ${step.title}`, x, y + 31, { size: 3.1, colour: RGB.ink, bold: true, width });
+    y = text(doc, step.body, x, y + 0.6, { size: 2.6, colour: RGB.muted, width }) + 7;
+  });
+  text(doc, TENT_STEPS.paper, x, y, { size: 2.6, colour: RGB.muted, width });
+}
+
+/** Small line drawings, up to 28 mm wide and high. */
+const STEP_DRAWINGS: Array<(doc: Doc) => void> = [
+  // One end of the sheet: outline and slit.
+  (doc) => {
+    doc.save().rect(-1, -1, 30, 29).clip().scale(27 / TENT.width);
+    doc.path(TENT_OUTLINE).fill(RGB.white);
+    doc.rect(0, TENT_FLAP, TENT.width, TENT.face).fill(RGB.pink);
+    tentCutLines(doc, RGB.ink, 1.2);
+    doc.restore();
+  },
+  // The sheet from the side: ridge up, flaps turned inwards.
+  (doc) => {
+    doc.moveTo(10, 23).lineTo(1, 27).lineTo(12, 2).lineTo(23, 27).lineTo(14, 23).stroke(RGB.ink);
+    for (const [x, y] of [[1, 27], [12, 2], [23, 27]] as const) doc.circle(x, y, 0.9).fill(RGB.pink);
+  },
+  // Both flaps, half pushed into each other: each lies on top on its own side of the slit.
+  (doc) => {
+    doc.rect(7, 0, 19, 18).fillAndStroke(RGB.rose, RGB.ink);
+    doc.rect(0, 10, 19, 18).fillAndStroke(RGB.white, RGB.ink);
+    doc.rect(13, 0, 13, 18).fill(RGB.rose);
+    doc.moveTo(13, 0).lineTo(26, 0).lineTo(26, 18).lineTo(13, 18).lineTo(13, 9).stroke(RGB.ink);
+    doc.moveTo(13, 18).lineTo(13, 19).stroke(RGB.ink);
+    const arrow = (x: number, from: number, to: number) => {
+      const tip = Math.sign(to - from) * 1.6;
+      doc.moveTo(x, from).lineTo(x, to).moveTo(x - 1.4, to - tip).lineTo(x, to).lineTo(x + 1.4, to - tip).stroke(RGB.pink);
+    };
+    doc.lineWidth(0.5);
+    arrow(19.5, 4, 11);
+    arrow(6, 24, 17);
+  },
+  // The standing tent.
+  (doc) => {
+    doc.path('M16.4 2.3 Q19.4 10 18.7 23.7 L13.1 26.6 Q13.6 16.5 16.4 2.3 Z').fillAndStroke(RGB.white, RGB.ink);
+    doc.path('M2.8 0 L16.4 2.3 Q13.6 16.5 13.1 26.6 L0 22.5 Q-0.6 10.6 2.8 0 Z').fillAndStroke(RGB.pink, RGB.ink);
+  },
+];
 
 // ─── Pages ────────────────────────────────────────────────────────────────────
 
@@ -336,27 +455,24 @@ function drawSide(doc: Doc, c: Palette, side: Side, x: number, y: number, bleed:
   doc.restore();
 }
 
+/** Final size plus bleed on every side, with the trim and bleed boxes a print shop reads. */
+function addShopPage(doc: Doc, width: number, height: number) {
+  addPage(doc, width + SHOP_BLEED * 2, height + SHOP_BLEED * 2);
+  const b = SHOP_BLEED * MM;
+  const page = doc.page as unknown as { dictionary: { data: Record<string, unknown> } };
+  page.dictionary.data.BleedBox = [0, 0, width * MM + b * 2, height * MM + b * 2];
+  page.dictionary.data.TrimBox = [b, b, width * MM + b, height * MM + b];
+}
+
 function shopPages(doc: Doc, job: PrintJob) {
   for (const side of sidesOf(job)) {
-    addPage(doc, side.width + SHOP_BLEED * 2, side.height + SHOP_BLEED * 2);
-    const b = SHOP_BLEED * MM;
-    const page = doc.page as unknown as { dictionary: { data: Record<string, unknown> } };
-    page.dictionary.data.BleedBox = [0, 0, side.width * MM + b * 2, side.height * MM + b * 2];
-    page.dictionary.data.TrimBox = [b, b, side.width * MM + b, side.height * MM + b];
+    addShopPage(doc, side.width, side.height);
     drawSide(doc, CMYK, side, SHOP_BLEED, SHOP_BLEED, SHOP_BLEED);
   }
   if (job.material !== 'TENT') return;
-  // Die line on its own page: solid = cut, dashed = fold.
-  addPage(doc, TENT.width + SHOP_BLEED * 2, TENT_HEIGHT + SHOP_BLEED * 2);
+  addShopPage(doc, TENT.width, TENT_HEIGHT);
   doc.save().translate(SHOP_BLEED, SHOP_BLEED);
-  doc.rect(0, 0, TENT.width, TENT_HEIGHT).lineWidth(0.2).stroke(CMYK.ink);
-  foldLines(doc, CMYK.pink, TENT.width);
-  const note = { size: 3.2, colour: CMYK.muted, width: TENT.width, align: 'center' as const };
-  text(doc, 'Stanzform: durchgezogen = schneiden, gestrichelt = rillen und falten', 0, 12, note);
-  text(doc, `Seite 1 · ${TENT.width} × ${TENT.face} mm`, 0, TENT.face / 2, note);
-  text(doc, `Seite 2 · ${TENT.width} × ${TENT.face} mm`, 0, TENT.face * 1.5, note);
-  text(doc, `Boden · ${TENT.width} × ${TENT.base} mm`, 0, TENT.face * 2 + TENT.base / 2 - 2, note);
-  text(doc, `Klebelasche · ${TENT.tab} mm`, 0, TENT.face * 2 + TENT.base + TENT.tab / 2 - 2, note);
+  tentDieLine(doc);
   doc.restore();
 }
 
@@ -381,10 +497,11 @@ function cutMarks(doc: Doc, pieces: Array<{ x: number; y: number }>, side: Side,
 }
 
 function officePages(doc: Doc, job: PrintJob) {
+  if (job.material === 'TENT') return tentSheet(doc, job);
   const sides = sidesOf(job);
   const landscape = sides[0]!.width > sides[0]!.height;
   const page = landscape ? { width: A4.height, height: A4.width } : A4;
-  const [cols, rows] = job.material === 'TENT' ? [2, 1] : [2, 2];
+  const [cols, rows] = [2, 2];
   const gap = OFFICE_BLEED * 2;
   for (const side of sides) {
     addPage(doc, page.width, page.height);
@@ -398,13 +515,6 @@ function officePages(doc: Doc, job: PrintJob) {
     }
     // The sheet is symmetrical, so front and back meet when printed on both sides.
     for (const p of pieces) drawSide(doc, RGB, side, p.x, p.y, OFFICE_BLEED);
-    if (job.material === 'TENT') {
-      for (const p of pieces) {
-        doc.save().translate(p.x, p.y);
-        foldLines(doc, RGB.line, side.width);
-        doc.restore();
-      }
-    }
     cutMarks(doc, pieces, side, page);
   }
 }

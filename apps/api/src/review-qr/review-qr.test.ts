@@ -16,7 +16,8 @@ import {
   ScanLimiter,
   scansPerWeek,
 } from './review-qr.logic';
-import { A7, qrMatrix, renderReviewPrint, TENT } from './print/review-print';
+import { A7, qrMatrix, renderReviewPrint } from './print/review-print';
+import { TENT, TENT_FOLDS, TENT_HEIGHT, TENT_SLITS } from './print/tent-net';
 import { VOUCHER } from './print/print-texts';
 
 const mm = (points: number) => Math.round((points / 72) * 254) / 10;
@@ -65,11 +66,22 @@ test('the voucher never ties the drink to a review (Booking.com forbids it)', ()
   assert.match(VOUCHER.terms.en, /does not depend on a review/);
 });
 
+test('the flaps of the table tent slide into each other and close the base', () => {
+  const [upper, lower] = TENT_SLITS as [(typeof TENT_SLITS)[number], (typeof TENT_SLITS)[number]];
+  const [first, , last] = TENT_FOLDS as [number, number, number];
+  // Once folded, both slits lie on the same line.
+  assert.equal(first - upper.y + (lower.y - last), TENT.base);
+  // One is cut from the left, the other from the right, and together they cross the whole flap.
+  assert.ok(upper.from < upper.to && lower.from > lower.to);
+  assert.ok(upper.to >= TENT.width / 2 && lower.to <= TENT.width / 2);
+  assert.equal(TENT_FOLDS[1], TENT_HEIGHT / 2);
+});
+
 test('every place and material gives print files in the right size', async () => {
   const size = {
     CARD_A7: { width: A7.width, height: A7.height, shopPages: 2 },
     VOUCHER: { width: A7.height, height: A7.width, shopPages: 2 },
-    TENT: { width: TENT.width, height: TENT.face * 2 + TENT.base + TENT.tab, shopPages: 2 },
+    TENT: { width: TENT.width, height: TENT_HEIGHT, shopPages: 2 },
   };
   for (const placement of REVIEW_QR_PLACEMENTS) {
     for (const material of REVIEW_QR_MATERIALS) {
@@ -85,10 +97,12 @@ test('every place and material gives print files in the right size', async () =>
       const expected = size[material];
       // A text that runs off a page would silently add pages.
       assert.equal(shop.getPageCount(), expected.shopPages, `${placement} ${material}`);
-      const page = shop.getPage(0);
-      assert.deepEqual([mm(page.getWidth()), mm(page.getHeight())], [expected.width + 6, expected.height + 6]);
-      const trim = page.node.lookup(PDFName.of('TrimBox'), PDFArray).asRectangle();
-      assert.deepEqual([mm(trim.width), mm(trim.height)], [expected.width, expected.height]);
+      // Artwork and die line must have the same size, otherwise they do not match when cutting.
+      for (const page of shop.getPages()) {
+        assert.deepEqual([mm(page.getWidth()), mm(page.getHeight())], [expected.width + 6, expected.height + 6]);
+        const trim = page.node.lookup(PDFName.of('TrimBox'), PDFArray).asRectangle();
+        assert.deepEqual([mm(trim.width), mm(trim.height)], [expected.width, expected.height]);
+      }
 
       const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
       assert.equal(office.getPageCount(), material === 'TENT' ? 1 : 2);

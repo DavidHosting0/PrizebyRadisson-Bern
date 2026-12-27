@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Reseñas por cada 100 salidas, por semana",
       "reviewsPerWeek": "Reseñas por semana",
       "printTitle": "Códigos QR y archivos de impresión",
-      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina.",
+      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento.",
       "showArchived": "Mostrar archivados ({count})",
       "hideArchived": "Ocultar archivados",
       "pieces": "{count} unidades",
