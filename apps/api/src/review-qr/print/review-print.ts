@@ -62,7 +62,7 @@ export type PrintJob = {
   name: string;
   placement: ReviewQrPlacement;
   material: ReviewQrMaterial;
-  /** Full address in the QR code, e.g. https://prizebern.com/q/zimmer */
+  /** Full address in the QR code, e.g. https://prizebern.com/q/zimmer. Never printed as text (the hotel's wish). */
   url: string;
   /** In the code on the second side of the table tent. */
   contactEmail: string;
@@ -139,9 +139,6 @@ function textHeight(doc: Doc, value: string, s: TextStyle): number {
   return doc.heightOfString(value, { width: s.width, lineGap: s.size * ((s.leading ?? 1.28) - 1.26) });
 }
 
-/** Address without https://, so a guest can also type it. */
-const shortUrl = (url: string) => url.replace(/^https?:\/\//, '');
-
 function askFor(placement: ReviewQrPlacement): PrintText {
   return placement === 'CHECKOUT' ? REVIEW_ASK.checkout : REVIEW_ASK.duringStay;
 }
@@ -189,9 +186,6 @@ function cardBack(job: PrintJob): Side {
       y = text(doc, ask.de, 7, y, { size: 3.1, colour: c.ink, bold: true, width: inner });
       text(doc, ask.en, 7, y + 1, { size: 2.8, colour: c.muted, width: inner });
       drawLogo(doc, c.ink, 7, height - 6 - logoHeight(17), 17);
-      doc.font('regular').fontSize(2.4).fillColor(c.muted);
-      const label = shortUrl(job.url);
-      doc.text(label, width - 7 - doc.widthOfString(label), height - 9.1, { lineBreak: false });
     },
   };
 }
@@ -305,7 +299,7 @@ function tentNet(job: PrintJob): Side {
       half('help');
       doc.restore();
 
-      text(doc, `${job.name}  ·  ${shortUrl(job.url)}`, 0, ridge + face + 15, {
+      text(doc, job.name, 0, ridge + face + 15, {
         size: 2.8,
         colour: c.muted,
         width,
