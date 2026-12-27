@@ -171,7 +171,8 @@ export type ReviewQrSettings = {
 
 export const DEFAULT_REVIEW_QR_SETTINGS: ReviewQrSettings = {
   publicBaseUrl: 'https://prizebern.com',
-  bookingReviewUrl: 'https://www.booking.com/reviewtimeline.html',
+  // Only on secure.booking.com: the same page on www.booking.com does not exist. Asks for a login first.
+  bookingReviewUrl: 'https://secure.booking.com/reviewtimeline.html',
   googleReviewUrl: '',
   contactEmail: 'bern-city@prizebyradisson.com',
   voucherOfferDe: '1 Getränk an der Bar',
