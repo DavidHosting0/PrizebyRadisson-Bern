@@ -3043,6 +3043,7 @@
       "nameHint": "Tylko dla was, na przykład „Stojak 3. piętro”",
       "material": "Rodzaj",
       "placement": "Miejsce",
+      "design": "Projekt",
       "quantity": "Ile sztuk jest ustawionych?",
       "quantityHint": "Opcjonalnie, do porównania „Skany na sztukę”",
       "cancel": "Anuluj",

@@ -30,6 +30,28 @@ export const REVIEW_ASK: { duringStay: PrintText; checkout: PrintText } = {
   },
 };
 
+/** Texts of the check-out cards; the classic one uses the headlines above. */
+export const CHECKOUT_CARDS = {
+  /** The languages of the country and English, for whoever is standing at the desk. */
+  thanks: ['Danke.', 'Merci.', 'Grazie.', 'Thank you.'],
+  thanksFrom: { de: 'Persönlich von', en: 'Personally from' },
+  journey: { de: 'Gute\nReise.', en: 'Have a good trip.' },
+  seeYou: { de: 'Bis bald\nin Bern.', en: 'See you in Bern.' },
+  seeYouBack: { de: 'Wie hat es Ihnen\ngefallen?', en: 'How did you like it?' },
+  twoMinutes: { de: 'Zwei Minuten\nZeit?', en: 'Two minutes to spare?' },
+  stepsTitle: { de: 'So geht’s', en: 'How it works' },
+  steps: [
+    { de: 'Code scannen', en: 'Scan the code' },
+    { de: 'Bei Booking.com anmelden', en: 'Log in to Booking.com' },
+    { de: 'Aufenthalt bewerten', en: 'Review your stay' },
+  ],
+  /** Booking.com sends its invitation about two days after check-out. */
+  stepsLater: {
+    de: 'Klappt es noch nicht? Booking.com lädt Sie nach der Abreise per E-Mail ein.',
+    en: 'Not possible yet? Booking.com will invite you by email after your stay.',
+  },
+} satisfies Record<string, PrintText | string[] | PrintText[]>;
+
 export const BACK_TITLE: PrintText = { de: 'Zwei Minuten für uns?', en: 'Two minutes for us?' };
 
 export const HOUSEKEEPING_NAME: PrintText = { de: 'Ihr Zimmer gemacht hat', en: 'Your room was made by' };

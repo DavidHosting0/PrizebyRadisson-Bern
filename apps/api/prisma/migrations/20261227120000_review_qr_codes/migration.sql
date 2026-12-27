@@ -4,6 +4,9 @@ CREATE TYPE "ReviewQrPlacement" AS ENUM ('ROOM', 'HOUSEKEEPING', 'CHECKIN', 'CHE
 -- CreateEnum
 CREATE TYPE "ReviewQrMaterial" AS ENUM ('CARD_A7', 'TENT', 'VOUCHER');
 
+-- CreateEnum
+CREATE TYPE "ReviewCardDesign" AS ENUM ('CLASSIC', 'THANKS', 'JOURNEY', 'SEE_YOU', 'TWO_MINUTES');
+
 -- CreateTable
 CREATE TABLE "ReviewQrCode" (
     "id" TEXT NOT NULL,
@@ -11,6 +14,7 @@ CREATE TABLE "ReviewQrCode" (
     "name" TEXT NOT NULL,
     "placement" "ReviewQrPlacement" NOT NULL,
     "material" "ReviewQrMaterial" NOT NULL,
+    "design" "ReviewCardDesign" NOT NULL DEFAULT 'CLASSIC',
     "quantity" INTEGER,
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -46,7 +50,13 @@ INSERT INTO "ReviewQrCode" ("id", "slug", "name", "placement", "material", "upda
     ('reviewqr_zimmer',  'zimmer',  'Aufsteller im Zimmer',          'ROOM',         'TENT',    CURRENT_TIMESTAMP),
     ('reviewqr_sauber',  'sauber',  'Karte vom Housekeeping',        'HOUSEKEEPING', 'CARD_A7', CURRENT_TIMESTAMP),
     ('reviewqr_lobby',   'lobby',   'Aufsteller an der Rezeption',   'CHECKIN',      'TENT',    CURRENT_TIMESTAMP),
-    ('reviewqr_ciao',    'ciao',    'Karte beim Check-out',          'CHECKOUT',     'CARD_A7', CURRENT_TIMESTAMP),
+    ('reviewqr_ciao',    'ciao',    'Check-out-Karte «Wie war’s?»',  'CHECKOUT',     'CARD_A7', CURRENT_TIMESTAMP),
     ('reviewqr_zmorge',  'zmorge',  'Aufsteller beim Frühstück',     'BREAKFAST',    'TENT',    CURRENT_TIMESTAMP),
     ('reviewqr_rooftop', 'rooftop', 'Aufsteller in der Rooftop-Bar', 'BAR',          'TENT',    CURRENT_TIMESTAMP),
     ('reviewqr_drink',   'drink',   'Getränke-Voucher',              'CHECKIN',      'VOUCHER', CURRENT_TIMESTAMP);
+
+INSERT INTO "ReviewQrCode" ("id", "slug", "name", "placement", "material", "design", "updatedAt") VALUES
+    ('reviewqr_danke',   'danke',   'Check-out-Karte «Danke»',                    'CHECKOUT', 'CARD_A7', 'THANKS',     CURRENT_TIMESTAMP),
+    ('reviewqr_reise',   'reise',   'Check-out-Karte «Gute Reise»',               'CHECKOUT', 'CARD_A7', 'JOURNEY',    CURRENT_TIMESTAMP),
+    ('reviewqr_bisbald', 'bisbald', 'Check-out-Karte «Bis bald in Bern»',         'CHECKOUT', 'CARD_A7', 'SEE_YOU',    CURRENT_TIMESTAMP),
+    ('reviewqr_minuten', 'minuten', 'Check-out-Karte «Zwei Minuten Zeit?»',  'CHECKOUT', 'CARD_A7', 'TWO_MINUTES', CURRENT_TIMESTAMP);

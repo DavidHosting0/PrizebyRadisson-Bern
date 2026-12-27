@@ -145,6 +145,20 @@ export type ReviewQrPlacement = (typeof REVIEW_QR_PLACEMENTS)[number];
 export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'VOUCHER'] as const;
 export type ReviewQrMaterial = (typeof REVIEW_QR_MATERIALS)[number];
 
+/** Cards the front office hands out at check-out. The name is the line printed on the front. */
+export const REVIEW_CARD_DESIGNS = {
+  CLASSIC: 'Wie war’s?',
+  THANKS: 'Danke',
+  JOURNEY: 'Gute Reise',
+  SEE_YOU: 'Bis bald in Bern',
+  TWO_MINUTES: 'Zwei Minuten Zeit?',
+} as const;
+export type ReviewCardDesign = keyof typeof REVIEW_CARD_DESIGNS;
+
+/** Only these cards come in several designs. */
+export const hasCardDesigns = (material: ReviewQrMaterial, placement: ReviewQrPlacement) =>
+  material === 'CARD_A7' && placement === 'CHECKOUT';
+
 /** Print shop: single piece with bleed. Office: A4 sheet with cut marks. */
 export const REVIEW_PRINT_FORMATS = ['shop', 'office'] as const;
 export type ReviewPrintFormat = (typeof REVIEW_PRINT_FORMATS)[number];
@@ -180,6 +194,7 @@ export type ReviewQrCodeRow = {
   name: string;
   placement: ReviewQrPlacement;
   material: ReviewQrMaterial;
+  design: ReviewCardDesign;
   /** How many pieces are on display; makes 1 card and 188 room tents comparable. */
   quantity: number | null;
   active: boolean;

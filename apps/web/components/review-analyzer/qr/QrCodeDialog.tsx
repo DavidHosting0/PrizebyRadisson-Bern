@@ -4,8 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
+  hasCardDesigns,
+  REVIEW_CARD_DESIGNS,
   REVIEW_QR_MATERIALS,
   REVIEW_QR_PLACEMENTS,
+  type ReviewCardDesign,
   type ReviewQrCodeRow,
   type ReviewQrMaterial,
   type ReviewQrPlacement,
@@ -21,6 +24,7 @@ export function QrCodeDialog({ code, onClose }: { code: ReviewQrCodeRow | null; 
   const [name, setName] = useState(code?.name ?? '');
   const [placement, setPlacement] = useState<ReviewQrPlacement>(code?.placement ?? 'ROOM');
   const [material, setMaterial] = useState<ReviewQrMaterial>(code?.material ?? 'TENT');
+  const [design, setDesign] = useState<ReviewCardDesign>('CLASSIC');
   const [quantity, setQuantity] = useState(code?.quantity ? String(code.quantity) : '');
   const pieces = quantity.trim() ? Number(quantity) : null;
   const valid = name.trim().length >= 2 && (pieces == null || (Number.isInteger(pieces) && pieces >= 1));
@@ -29,7 +33,7 @@ export function QrCodeDialog({ code, onClose }: { code: ReviewQrCodeRow | null; 
     mutationFn: () =>
       code
         ? reviewQrApi.update(code.id, { name: name.trim(), quantity: pieces })
-        : reviewQrApi.create({ name: name.trim(), placement, material, ...(pieces ? { quantity: pieces } : {}) }),
+        : reviewQrApi.create({ name: name.trim(), placement, material, design, ...(pieces ? { quantity: pieces } : {}) }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['review-qr'] });
       onClose();
@@ -78,6 +82,21 @@ export function QrCodeDialog({ code, onClose }: { code: ReviewQrCodeRow | null; 
             </Field>
           </div>
         )}
+        {!code && hasCardDesigns(material, placement) ? (
+          <Field label={t('design')}>
+            <select
+              className={FIELD_INPUT}
+              value={design}
+              onChange={(e) => setDesign(e.target.value as ReviewCardDesign)}
+            >
+              {Object.entries(REVIEW_CARD_DESIGNS).map(([key, title]) => (
+                <option key={key} value={key}>
+                  {title}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
         <Field label={t('quantity')} hint={t('quantityHint')}>
           <input
             className={FIELD_INPUT}

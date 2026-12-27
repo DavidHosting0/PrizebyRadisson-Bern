@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { PDFArray, PDFDocument, PDFName } from 'pdf-lib';
 import {
   DEFAULT_REVIEW_QR_SETTINGS,
+  hasCardDesigns,
+  REVIEW_CARD_DESIGNS,
   REVIEW_QR_MATERIALS,
   REVIEW_QR_PLACEMENTS,
   REVIEW_QR_SLUG_MAX,
+  type ReviewCardDesign,
 } from '@housekeeping/shared';
 import {
   cleanHttpsUrl,
@@ -16,9 +19,10 @@ import {
   ScanLimiter,
   scansPerWeek,
 } from './review-qr.logic';
-import { A7, qrMatrix, renderReviewPrint } from './print/review-print';
+import { A7, qrMatrix } from './print/drawing';
+import { renderReviewPrint } from './print/review-print';
 import { TENT, TENT_FOLDS, TENT_HEIGHT, TENT_SLITS } from './print/tent-net';
-import { VOUCHER } from './print/print-texts';
+import { CHECKOUT_CARDS, VOUCHER } from './print/print-texts';
 
 const mm = (points: number) => Math.round((points / 72) * 254) / 10;
 
@@ -66,6 +70,10 @@ test('the voucher never ties the drink to a review (Booking.com forbids it)', ()
   assert.match(VOUCHER.terms.en, /does not depend on a review/);
 });
 
+test('the check-out cards ask neutrally: no reward, no wish for a good review', () => {
+  assert.doesNotMatch(JSON.stringify(CHECKOUT_CARDS), /Getränk|drink|Rabatt|discount|Voucher|gute Bewertung|good review|Sterne|stars|prizebern/i);
+});
+
 test('the flaps of the table tent slide into each other and close the base', () => {
   const [upper, lower] = TENT_SLITS as [(typeof TENT_SLITS)[number], (typeof TENT_SLITS)[number]];
   const [first, , last] = TENT_FOLDS as [number, number, number];
@@ -83,31 +91,36 @@ test('every place and material gives print files in the right size', async () =>
     VOUCHER: { width: A7.height, height: A7.width, shopPages: 2 },
     TENT: { width: TENT.width, height: TENT_HEIGHT, shopPages: 2 },
   };
-  for (const placement of REVIEW_QR_PLACEMENTS) {
-    for (const material of REVIEW_QR_MATERIALS) {
-      const job = {
-        name: 'Test',
-        placement,
-        material,
-        url: 'https://prizebern.com/q/zimmer',
-        contactEmail: DEFAULT_REVIEW_QR_SETTINGS.contactEmail,
-        voucherOffer: { de: '1 Getränk an der Bar', en: '1 drink at the bar' },
-      };
-      const shop = await PDFDocument.load(await renderReviewPrint(job, 'shop'));
-      const expected = size[material];
-      // A text that runs off a page would silently add pages.
-      assert.equal(shop.getPageCount(), expected.shopPages, `${placement} ${material}`);
-      // Artwork and die line must have the same size, otherwise they do not match when cutting.
-      for (const page of shop.getPages()) {
-        assert.deepEqual([mm(page.getWidth()), mm(page.getHeight())], [expected.width + 6, expected.height + 6]);
-        const trim = page.node.lookup(PDFName.of('TrimBox'), PDFArray).asRectangle();
-        assert.deepEqual([mm(trim.width), mm(trim.height)], [expected.width, expected.height]);
-      }
-
-      const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
-      assert.equal(office.getPageCount(), material === 'TENT' ? 1 : 2);
-      const sheet = office.getPage(0);
-      assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), [210, 297]);
+  const designs = Object.keys(REVIEW_CARD_DESIGNS) as ReviewCardDesign[];
+  const pieces = REVIEW_QR_PLACEMENTS.flatMap((placement) =>
+    REVIEW_QR_MATERIALS.flatMap((material) =>
+      (hasCardDesigns(material, placement) ? designs : (['CLASSIC'] as const)).map((design) => ({ placement, material, design })),
+    ),
+  );
+  for (const { placement, material, design } of pieces) {
+    const job = {
+      name: 'Test',
+      placement,
+      material,
+      design,
+      url: 'https://prizebern.com/q/zimmer',
+      contactEmail: DEFAULT_REVIEW_QR_SETTINGS.contactEmail,
+      voucherOffer: { de: '1 Getränk an der Bar', en: '1 drink at the bar' },
+    };
+    const shop = await PDFDocument.load(await renderReviewPrint(job, 'shop'));
+    const expected = size[material];
+    // A text that runs off a page would silently add pages.
+    assert.equal(shop.getPageCount(), expected.shopPages, `${placement} ${material} ${design}`);
+    // Artwork and die line must have the same size, otherwise they do not match when cutting.
+    for (const page of shop.getPages()) {
+      assert.deepEqual([mm(page.getWidth()), mm(page.getHeight())], [expected.width + 6, expected.height + 6]);
+      const trim = page.node.lookup(PDFName.of('TrimBox'), PDFArray).asRectangle();
+      assert.deepEqual([mm(trim.width), mm(trim.height)], [expected.width, expected.height]);
     }
+
+    const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
+    assert.equal(office.getPageCount(), material === 'TENT' ? 1 : 2);
+    const sheet = office.getPage(0);
+    assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), [210, 297]);
   }
 });

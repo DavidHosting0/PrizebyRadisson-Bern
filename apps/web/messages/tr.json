@@ -3043,6 +3043,7 @@
       "nameHint": "Yalnızca sizin için, örneğin “Masa kartı 3. kat”",
       "material": "Tür",
       "placement": "Yer",
+      "design": "Tasarım",
       "quantity": "Kaç adet yerleştirildi?",
       "quantityHint": "İsteğe bağlı, “Adet başına tarama” karşılaştırması için",
       "cancel": "İptal",

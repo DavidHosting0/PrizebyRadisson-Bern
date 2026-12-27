@@ -3080,6 +3080,7 @@
       "nameHint": "Nur für euch, zum Beispiel «Aufsteller 3. Stock»",
       "material": "Art",
       "placement": "Ort",
+      "design": "Design",
       "quantity": "Wie viele Stück sind aufgestellt?",
       "quantityHint": "Optional, für den Vergleich «Scans pro Stück»",
       "cancel": "Abbrechen",

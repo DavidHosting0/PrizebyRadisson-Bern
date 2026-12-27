@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type {
-  ReviewPrintFormat,
-  ReviewQrCodeRow,
-  ReviewQrSettings,
-  ReviewQrStats,
+import {
+  hasCardDesigns,
+  type ReviewPrintFormat,
+  type ReviewQrCodeRow,
+  type ReviewQrSettings,
+  type ReviewQrStats,
 } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { zurichDateKey, zurichDayEnd, zurichDayStart } from '../event-radar/event-radar-time';
@@ -60,6 +61,7 @@ export class ReviewQrService {
       name: dto.name.trim(),
       placement: dto.placement,
       material: dto.material,
+      design: hasCardDesigns(dto.material, dto.placement) ? dto.design : undefined,
       quantity: dto.quantity ?? null,
     };
     if (dto.slug) return this.insert(dto.slug, data);
@@ -109,6 +111,7 @@ export class ReviewQrService {
         name: code.name,
         placement: code.placement,
         material: code.material,
+        design: code.design,
         url: qrUrl(settings, code.slug),
         contactEmail: settings.contactEmail,
         voucherOffer: { de: settings.voucherOfferDe, en: settings.voucherOfferEn },
@@ -161,6 +164,7 @@ export class ReviewQrService {
           name: c.name,
           placement: c.placement,
           material: c.material,
+          design: c.design,
           quantity: c.quantity,
           active: c.active,
           url: qrUrl(settings, c.slug),

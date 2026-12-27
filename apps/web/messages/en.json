@@ -3080,6 +3080,7 @@
       "nameHint": "Only for you, for example “Table tent 3rd floor”",
       "material": "Kind",
       "placement": "Place",
+      "design": "Design",
       "quantity": "How many pieces are on display?",
       "quantityHint": "Optional, for the comparison “Scans per piece”",
       "cancel": "Cancel",

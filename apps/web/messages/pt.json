@@ -3043,6 +3043,7 @@
       "nameHint": "Só para vós, por exemplo «Expositor 3.º andar»",
       "material": "Tipo",
       "placement": "Local",
+      "design": "Design",
       "quantity": "Quantas unidades estão expostas?",
       "quantityHint": "Opcional, para comparar «Leituras por unidade»",
       "cancel": "Cancelar",

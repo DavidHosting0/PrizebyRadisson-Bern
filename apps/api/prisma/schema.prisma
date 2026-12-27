@@ -2580,6 +2580,15 @@ enum ReviewQrMaterial {
   VOUCHER
 }
 
+/// Designs of the cards handed out at check-out; everything else is CLASSIC.
+enum ReviewCardDesign {
+  CLASSIC
+  THANKS
+  JOURNEY
+  SEE_YOU
+  TWO_MINUTES
+}
+
 /// One printed QR code. The slug is on paper, so it never changes and rows are never deleted.
 model ReviewQrCode {
   id        String            @id @default(cuid())
@@ -2587,6 +2596,7 @@ model ReviewQrCode {
   name      String
   placement ReviewQrPlacement
   material  ReviewQrMaterial
+  design    ReviewCardDesign  @default(CLASSIC)
   /// Pieces on display, for scans per piece.
   quantity  Int?
   active    Boolean           @default(true)

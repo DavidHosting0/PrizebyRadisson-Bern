@@ -3043,6 +3043,7 @@
       "nameHint": "Solo para vosotros, por ejemplo «Expositor 3.ª planta»",
       "material": "Tipo",
       "placement": "Lugar",
+      "design": "Diseño",
       "quantity": "¿Cuántas unidades están colocadas?",
       "quantityHint": "Opcional, para comparar «Escaneos por unidad»",
       "cancel": "Cancelar",
