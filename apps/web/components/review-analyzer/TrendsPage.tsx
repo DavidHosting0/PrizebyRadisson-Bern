@@ -1,449 +1,212 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  LineChart,
-  Line,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-  ReferenceLine,
-} from 'recharts';
+import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { REVIEW_GRANULARITIES, reviewScoreDelta, type ReviewGranularity } from '@housekeeping/shared';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
-import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { DateInput } from '@/components/ui/DateInput';
-import { Button } from '@/components/ui/Button';
+import { formatNumber } from '@/lib/format-locale';
+import { useLocale } from '@/lib/locale-context';
+import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { reviewApi } from '@/lib/review-analyzer-api';
+import {
+  DEFAULT_PRESET,
+  formatScore,
+  hotelToday,
+  ONE_DECIMAL,
+  per100,
+  presetRange,
+  RANGE_PRESETS,
+  spanLabel,
+  type DateRange,
+  type RangePreset,
+} from '@/lib/review-periods';
+import { BreakdownSections, ScoreDistribution } from './Breakdowns';
+import { PeriodTable } from './PeriodTable';
 import { RaSection } from './RaUi';
+import { DeltaText, Segmented, StatTile } from './review-ui';
+import { AverageChart, CountChart } from './TimelineCharts';
 
-function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
+type View = { granularity: ReviewGranularity; preset: RangePreset | null; range: DateRange };
 
-function defaultFrom() {
-  return `${new Date().getFullYear()}-01-01`;
-}
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function defaultTo() {
-  return isoDate(new Date());
-}
-
-function round1(n: number) {
-  return Math.round(n * 10) / 10;
-}
-
-function round0(n: number) {
-  return Math.round(n);
-}
-
-function fmtTick(n: number, digits: number) {
-  if (!Number.isFinite(n)) return '';
-  return digits === 0 ? String(Math.round(n)) : n.toFixed(digits);
-}
-
-/** Tight Y-range around values so small score swings are visible (still within 1–10). */
-function fittedScoreDomain(values: number[]): [number, number] {
-  const nums = values.filter((v) => Number.isFinite(v) && v > 0);
-  if (!nums.length) return [6, 10];
-  const min = Math.min(...nums);
-  const max = Math.max(...nums);
-  const span = Math.max(max - min, 0.6);
-  const pad = Math.max(span * 0.35, 0.25);
-  let lo = Math.floor((min - pad) * 10) / 10;
-  let hi = Math.ceil((max + pad) * 10) / 10;
-  if (hi - lo < 1) {
-    const mid = (lo + hi) / 2;
-    lo = mid - 0.5;
-    hi = mid + 0.5;
+/** The view is part of the address, so it survives "back" and can be sent to a colleague. */
+function viewFromUrl(params: URLSearchParams): View {
+  const granularity = REVIEW_GRANULARITIES.find((g) => g === params.get('by')) ?? 'week';
+  const from = params.get('from');
+  const to = params.get('to');
+  if (from && to && DATE.test(from) && DATE.test(to) && from <= to) {
+    return { granularity, preset: null, range: { from, to } };
   }
-  lo = Math.max(1, Math.min(lo, 9));
-  hi = Math.min(10, Math.max(hi, lo + 0.5));
-  return [lo, hi];
+  const preset = RANGE_PRESETS.find((p) => p === params.get('range')) ?? DEFAULT_PRESET[granularity];
+  return { granularity, preset, range: presetRange(preset, hotelToday()) };
 }
 
-type ChartRow = {
-  label: string;
-  fullDate: string;
-  averageScore: number;
-  positivePct: number;
-  negativePct: number;
-  reviewCount: number;
-};
-
-function MetricChart({
-  title,
-  data,
-  dataKey,
-  color,
-  yDomain,
-  yDigits,
-  unit,
-  heightClass = 'h-64',
-  showDots = false,
-  area = false,
-  referenceY,
-}: {
-  title: string;
-  data: ChartRow[];
-  dataKey: keyof ChartRow;
-  color: string;
-  yDomain: [number, number] | ['auto', 'auto'];
-  yDigits: number;
-  unit?: string;
-  heightClass?: string;
-  showDots?: boolean;
-  area?: boolean;
-  referenceY?: number;
-}) {
-  const Chart = area ? AreaChart : LineChart;
-  const gradientId = `fill-${String(dataKey)}`;
-
-  return (
-    <RaSection title={title}>
-      <div className={heightClass}>
-        {data.length === 0 ? (
-          <p className="text-sm text-sidebar-muted">No data in this period.</p>
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <Chart data={data} margin={{ top: 12, right: 16, left: 4, bottom: 4 }}>
-              {area ? (
-                <defs>
-                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-                    <stop offset="100%" stopColor={color} stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-              ) : null}
-              <CartesianGrid stroke="rgba(255,255,255,0.1)" strokeDasharray="3 6" vertical={false} />
-              <XAxis
-                dataKey="label"
-                stroke="#94a3b8"
-                fontSize={11}
-                minTickGap={24}
-                tick={{ fill: '#94a3b8' }}
-                tickLine={false}
-                axisLine={{ stroke: 'rgba(148,163,184,0.35)' }}
-              />
-              <YAxis
-                domain={yDomain}
-                stroke="#94a3b8"
-                fontSize={11}
-                width={48}
-                tick={{ fill: '#94a3b8' }}
-                tickLine={false}
-                axisLine={false}
-                tickCount={6}
-                tickFormatter={(v) => fmtTick(Number(v), yDigits)}
-                allowDecimals={yDigits > 0}
-              />
-              {referenceY != null ? (
-                <ReferenceLine
-                  y={referenceY}
-                  stroke="rgba(148,163,184,0.45)"
-                  strokeDasharray="4 4"
-                  label={{
-                    value: `avg ${fmtTick(referenceY, yDigits)}`,
-                    position: 'insideTopRight',
-                    fill: '#94a3b8',
-                    fontSize: 10,
-                  }}
-                />
-              ) : null}
-              <Tooltip
-                contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 8 }}
-                labelStyle={{ color: '#e2e8f0' }}
-                formatter={(value) => {
-                  const n = Number(value);
-                  const text = Number.isFinite(n) ? fmtTick(n, yDigits) : String(value ?? '');
-                  return [`${text}${unit ?? ''}`, title];
-                }}
-                labelFormatter={(_, payload) => {
-                  const row = payload?.[0]?.payload as ChartRow | undefined;
-                  return row?.fullDate ?? '';
-                }}
-              />
-              {area ? (
-                <Area
-                  type="monotone"
-                  dataKey={dataKey}
-                  stroke={color}
-                  strokeWidth={2.5}
-                  fill={`url(#${gradientId})`}
-                  dot={
-                    showDots
-                      ? { r: 3, fill: color, strokeWidth: 0 }
-                      : data.length <= 40
-                        ? { r: 2.5, fill: color, strokeWidth: 0 }
-                        : false
-                  }
-                  activeDot={{ r: 5, strokeWidth: 0, fill: '#fff' }}
-                  isAnimationActive={false}
-                  connectNulls={false}
-                />
-              ) : (
-                <Line
-                  type="monotone"
-                  dataKey={dataKey}
-                  stroke={color}
-                  strokeWidth={2}
-                  dot={showDots ? { r: 3, fill: color, strokeWidth: 0 } : false}
-                  activeDot={{ r: 4, strokeWidth: 0 }}
-                  isAnimationActive={false}
-                />
-              )}
-            </Chart>
-          </ResponsiveContainer>
-        )}
-      </div>
-    </RaSection>
-  );
+function writeUrl(view: View) {
+  const params = new URLSearchParams({ by: view.granularity });
+  if (view.preset) params.set('range', view.preset);
+  else if (view.range.from && view.range.to) {
+    params.set('from', view.range.from);
+    params.set('to', view.range.to);
+  }
+  window.history.replaceState(null, '', `?${params}`);
 }
 
 export function TrendsPage() {
+  const t = useTranslations('reviews');
   const tNav = useTranslations('nav');
+  const { locale } = useLocale();
   const { enterMobile } = useReceptionMobileMode();
-  const [from, setFrom] = useState(defaultFrom);
-  const [to, setTo] = useState(defaultTo);
-  const [appliedFrom, setAppliedFrom] = useState(defaultFrom);
-  const [appliedTo, setAppliedTo] = useState(defaultTo);
-  const [daily, setDaily] = useState<Array<Record<string, unknown>>>([]);
-  const [weekly, setWeekly] = useState<Array<Record<string, unknown>>>([]);
-  const [monthly, setMonthly] = useState<Array<Record<string, unknown>>>([]);
-  const [scores, setScores] = useState<Array<Record<string, unknown>>>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const [view, setView] = useState<View>(() => viewFromUrl(new URLSearchParams(searchParams.toString())));
+  const [open, setOpen] = useState<string | null>(null);
+  const { granularity, preset, range } = view;
 
-  const load = useCallback(async (f: string, t: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [trend, scoreRows] = await Promise.all([reviewApi.trends(f, t), reviewApi.scores()]);
-      setDaily(trend.daily);
-      setWeekly(trend.weekly);
-      setMonthly(trend.monthly);
-      setScores(scoreRows);
-      setAppliedFrom(f);
-      setAppliedTo(t);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { data, error, isFetching } = useQuery({
+    queryKey: ['review-timeline', granularity, range.from, range.to],
+    queryFn: () => reviewApi.timeline(granularity, range),
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    void load(defaultFrom(), defaultTo());
-  }, [load]);
-
-  const dailyChart: ChartRow[] = useMemo(
-    () =>
-      daily.map((d) => {
-        const dateStr = String(d.date).slice(0, 10);
-        return {
-          label: dateStr.slice(5),
-          fullDate: dateStr,
-          averageScore: round1(Number(d.averageScore) || 0),
-          positivePct: round0(Number(d.positivePct) || 0),
-          negativePct: round0(Number(d.negativePct) || 0),
-          reviewCount: Number(d.reviewCount) || 0,
-        };
-      }),
-    [daily],
-  );
-
-  // Days without reviews (score 0) flatten the curve — keep only scored days for average score
-  const scoreChart = useMemo(
-    () => dailyChart.filter((d) => d.reviewCount > 0 && d.averageScore > 0),
-    [dailyChart],
-  );
-
-  const scoreDomain = useMemo(
-    () => fittedScoreDomain(scoreChart.map((d) => d.averageScore)),
-    [scoreChart],
-  );
-
-  const scorePeriodAvg = useMemo(() => {
-    if (!scoreChart.length) return undefined;
-    const sum = scoreChart.reduce((s, d) => s + d.averageScore, 0);
-    return round1(sum / scoreChart.length);
-  }, [scoreChart]);
-
-  const applyRange = () => {
-    if (!from || !to) return;
-    if (from > to) {
-      setError('From date must be before to date');
-      return;
-    }
-    void load(from, to);
+  const show = (next: View) => {
+    setView(next);
+    setOpen(null);
+    writeUrl(next);
+  };
+  const pickPreset = (p: RangePreset) => show({ granularity, preset: p, range: presetRange(p, hotelToday()) });
+  const pickGranularity = (g: ReviewGranularity) => {
+    // Dates chosen by hand stay; a ready-made range changes to one that fits.
+    if (!preset) return show({ ...view, granularity: g });
+    const p = DEFAULT_PRESET[g];
+    show({ granularity: g, preset: p, range: presetRange(p, hotelToday()) });
+  };
+  const pickDate = (edge: 'from' | 'to', value: string) => {
+    if (!DATE.test(value)) return;
+    const next = { from: range.from ?? data?.from ?? value, to: range.to ?? data?.to ?? value, [edge]: value };
+    if (next.from > next.to) next[edge === 'from' ? 'to' : 'from'] = value;
+    show({ granularity, preset: null, range: next });
   };
 
-  const setThisYear = () => {
-    const f = defaultFrom();
-    const t = defaultTo();
-    setFrom(f);
-    setTo(t);
-    void load(f, t);
+  const openFromChart = (start: string) => {
+    if (data?.buckets.find((b) => b.start === start)?.reviewCount) setOpen(start);
   };
 
-  const setLast30 = () => {
-    const end = new Date();
-    const start = new Date();
-    start.setUTCDate(start.getUTCDate() - 29);
-    const f = isoDate(start);
-    const t = isoDate(end);
-    setFrom(f);
-    setTo(t);
-    void load(f, t);
-  };
-
-  const setLast90 = () => {
-    const end = new Date();
-    const start = new Date();
-    start.setUTCDate(start.getUTCDate() - 89);
-    const f = isoDate(start);
-    const t = isoDate(end);
-    setFrom(f);
-    setTo(t);
-    void load(f, t);
-  };
+  const summary = data?.summary;
+  const rate = summary ? per100(summary.reviewCount, summary.departures) : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <AppPageChrome title={tNav('reviewAnalyzerTrends')} actions={<AppChromeTools onEnterMobile={enterMobile} />} />
-      <AppPageBody>
-        <div className="space-y-4 p-4 md:p-6">
-          <RaSection
-            title="Period"
-            action={
-              <span className="text-xs text-sidebar-muted">
-                {appliedFrom} → {appliedTo}
-                {loading ? ' · loading…' : ''}
-              </span>
-            }
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-              <label className="block min-w-[10rem] flex-1 text-xs text-sidebar-muted">
-                From
-                <div className="mt-1">
-                  <DateInput size="sm" value={from} onChange={(e) => setFrom(e.target.value)} />
-                </div>
-              </label>
-              <label className="block min-w-[10rem] flex-1 text-xs text-sidebar-muted">
-                To
-                <div className="mt-1">
-                  <DateInput size="sm" value={to} onChange={(e) => setTo(e.target.value)} />
-                </div>
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" disabled={loading} onClick={applyRange}>
-                  Apply
-                </Button>
-                <Button variant="secondary" disabled={loading} onClick={setThisYear}>
-                  This year
-                </Button>
-                <Button variant="secondary" disabled={loading} onClick={setLast90}>
-                  90 days
-                </Button>
-                <Button variant="secondary" disabled={loading} onClick={setLast30}>
-                  30 days
-                </Button>
-              </div>
+      <AppPageChrome
+        title={tNav('reviewAnalyzerTrends')}
+        actions={<AppChromeTools onEnterMobile={enterMobile} />}
+        toolbar={
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
+            <Segmented
+              label={t('granularity.label')}
+              options={REVIEW_GRANULARITIES.map((g) => ({ value: g, label: t(`granularity.${g}`) }))}
+              value={granularity}
+              onChange={pickGranularity}
+            />
+            <Segmented
+              label={t('range.label')}
+              options={RANGE_PRESETS.map((p) => ({ value: p, label: t(`range.${p}`) }))}
+              value={preset}
+              onChange={pickPreset}
+            />
+            <div className="flex items-center gap-2 text-xs text-sidebar-muted">
+              <DateInput
+                size="sm"
+                aria-label={t('range.from')}
+                value={range.from ?? data?.from ?? ''}
+                max={hotelToday()}
+                onChange={(e) => pickDate('from', e.target.value)}
+              />
+              <span aria-hidden>–</span>
+              <DateInput
+                size="sm"
+                aria-label={t('range.to')}
+                value={range.to ?? data?.to ?? ''}
+                max={hotelToday()}
+                onChange={(e) => pickDate('to', e.target.value)}
+              />
             </div>
-            {error ? <p className="mt-2 text-sm text-rose-300">{error}</p> : null}
-          </RaSection>
-
-          <MetricChart
-            title="Average score"
-            data={scoreChart}
-            dataKey="averageScore"
-            color="#38bdf8"
-            yDomain={scoreDomain}
-            yDigits={1}
-            heightClass="h-80"
-            area
-            referenceY={scorePeriodAvg}
-          />
-          <MetricChart
-            title="Positive %"
-            data={dailyChart}
-            dataKey="positivePct"
-            color="#34d399"
-            yDomain={[0, 100]}
-            yDigits={0}
-            unit="%"
-          />
-          <MetricChart
-            title="Negative %"
-            data={dailyChart}
-            dataKey="negativePct"
-            color="#fb7185"
-            yDomain={[0, 100]}
-            yDigits={0}
-            unit="%"
-          />
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <RaSection title="Weekly">
-              <ul className="max-h-64 space-y-2 overflow-auto text-sm text-white">
-                {weekly.length === 0 ? (
-                  <li className="text-sidebar-muted">No weekly rows in this period.</li>
-                ) : (
-                  weekly.map((w) => (
-                    <li
-                      key={`${w.year}-W${w.week}`}
-                      className="flex justify-between border-b border-sidebar-border/30 py-1"
-                    >
-                      <span>
-                        {String(w.year)}-W{String(w.week).padStart(2, '0')}
-                      </span>
-                      <span className="text-sidebar-muted">
-                        {round1(Number(w.averageScore)).toFixed(1)} · +
-                        {round0(Number(w.positivePct))}% / −{round0(Number(w.negativePct))}% ·{' '}
-                        {String(w.reviewCount)} reviews
-                      </span>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </RaSection>
-            <RaSection title="Monthly + category scores">
-              <ul className="max-h-64 space-y-2 overflow-auto text-sm text-white">
-                {monthly.length === 0 ? (
-                  <li className="text-sidebar-muted">No monthly rows in this period.</li>
-                ) : (
-                  monthly.map((m) => (
-                    <li key={`${m.year}-${m.month}`} className="border-b border-sidebar-border/30 py-1">
-                      <div className="flex justify-between">
-                        <span>
-                          {String(m.year)}-{String(m.month).padStart(2, '0')}
-                        </span>
-                        <span className="text-sidebar-muted">
-                          {round1(Number(m.averageScore)).toFixed(1)} · +
-                          {round0(Number(m.positivePct))}% / −{round0(Number(m.negativePct))}%
-                        </span>
-                      </div>
-                    </li>
-                  ))
-                )}
-                {scores.slice(-6).map((s, i) => (
-                  <li key={i} className="text-xs text-sidebar-muted">
-                    Categories {String(s.year)}-{String(s.month)}:{' '}
-                    {Object.entries((s.categoryScores as Record<string, number>) ?? {})
-                      .map(([k, v]) => `${k} ${round1(Number(v)).toFixed(1)}`)
-                      .join(', ') || '—'}
-                  </li>
-                ))}
-              </ul>
-            </RaSection>
           </div>
+        }
+      />
+      <AppPageBody>
+        <div className="mx-auto max-w-[1400px] space-y-4 p-4 md:p-6">
+          {error ? <p className="text-sm text-rose-300">{t('loadError')}</p> : null}
+          {!data || !summary ? (
+            error ? null : <p className="text-sm text-sidebar-muted">{t('loading')}</p>
+          ) : (
+            <div className={isFetching ? 'space-y-4 opacity-60 transition-opacity' : 'space-y-4'}>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <StatTile label={t('averageIn', { span: spanLabel(data.from, data.to, locale) })} value={formatScore(summary.averageScore, locale)}>
+                  {summary.previous ? (
+                    <span title={spanLabel(summary.previous.from, summary.previous.to, locale)}>
+                      <DeltaText delta={reviewScoreDelta(summary.averageScore, summary.previous.averageScore)} />{' '}
+                      {t('vsBefore', { score: formatScore(summary.previous.averageScore, locale) })}
+                    </span>
+                  ) : null}
+                </StatTile>
+                <StatTile label={t('table.reviews')} value={formatNumber(summary.reviewCount, locale)}>
+                  {summary.previous ? t('countBefore', { count: summary.previous.reviewCount }) : null}
+                </StatTile>
+                <StatTile
+                  label={t('topShare')}
+                  value={
+                    summary.reviewCount
+                      ? `${formatNumber((summary.bands.top / summary.reviewCount) * 100, locale, { maximumFractionDigits: 0 })} %`
+                      : '–'
+                  }
+                >
+                  {t('ofReviews', { count: summary.bands.top, total: summary.reviewCount })}
+                </StatTile>
+                <StatTile
+                  label={t('per100')}
+                  value={rate == null ? '–' : formatNumber(rate, locale, ONE_DECIMAL)}
+                >
+                  {rate == null ? t('noDepartures') : t('per100Hint')}
+                </StatTile>
+              </div>
+
+              {summary.reviewCount === 0 ? (
+                <RaSection title={t('averageTitle')}>
+                  <p className="text-sm text-sidebar-muted">{t('noReviews')}</p>
+                </RaSection>
+              ) : (
+                <>
+                  <RaSection title={t('averageTitle')} action={<Hint>{t('clickHint')}</Hint>}>
+                    <AverageChart timeline={data} onSelect={openFromChart} />
+                  </RaSection>
+                  <RaSection title={t('countTitle')}>
+                    <CountChart timeline={data} onSelect={openFromChart} />
+                  </RaSection>
+                  <RaSection title={t(`tableTitle.${data.granularity}`)}>
+                    <PeriodTable
+                      timeline={data}
+                      open={open}
+                      onToggle={(start) => setOpen(open === start ? null : start)}
+                    />
+                  </RaSection>
+                  <RaSection title={t('distributionTitle')}>
+                    <ScoreDistribution timeline={data} />
+                  </RaSection>
+                  <BreakdownSections timeline={data} />
+                </>
+              )}
+            </div>
+          )}
         </div>
       </AppPageBody>
     </div>
   );
+}
+
+function Hint({ children }: { children: string }) {
+  return <span className="hidden text-xs text-sidebar-muted sm:inline">{children}</span>;
 }

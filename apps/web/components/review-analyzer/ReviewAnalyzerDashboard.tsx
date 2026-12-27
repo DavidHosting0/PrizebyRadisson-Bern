@@ -1,38 +1,37 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-  BarChart,
-  Bar,
-} from 'recharts';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { reviewScoreDelta, type ReviewAnalyzerOverview, type ReviewPeriodCard } from '@housekeeping/shared';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { Button } from '@/components/ui/Button';
 import { reviewApi } from '@/lib/review-analyzer-api';
-import type { ReviewAnalyzerOverview } from '@housekeeping/shared';
-import { RaBadge, RaSection, RaStat, priorityTone } from './RaUi';
 import { getTokens } from '@/lib/api';
-
-function fmt(n: number, digits = 1) {
-  return Number.isFinite(n) ? n.toFixed(digits) : '—';
-}
+import { formatNumber } from '@/lib/format-locale';
+import { useLocale } from '@/lib/locale-context';
+import { dayLabel, formatScore, hotelToday, presetRange, spanLabel } from '@/lib/review-periods';
+import { RaBadge, RaSection, priorityTone } from './RaUi';
+import { BandBar, DeltaText, StatTile } from './review-ui';
+import { AverageChart, CountChart } from './TimelineCharts';
 
 export function ReviewAnalyzerDashboard() {
+  const t = useTranslations('reviews');
   const tNav = useTranslations('nav');
+  const { locale } = useLocale();
   const { enterMobile } = useReceptionMobileMode();
   const [data, setData] = useState<ReviewAnalyzerOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [jobStatus, setJobStatus] = useState<string | null>(null);
+  const weeks = useQuery({
+    queryKey: ['review-timeline', 'week', 'dashboard', data?.reviewCount],
+    queryFn: () => reviewApi.timeline('week', presetRange('6m', hotelToday())),
+    enabled: !!data,
+  });
 
   const load = async () => {
     try {
@@ -78,7 +77,7 @@ export function ReviewAnalyzerDashboard() {
     setError(null);
     try {
       const res = (await reviewApi.importNow()) as { message?: string; started?: boolean };
-      setJobStatus(res.message ?? 'Import started…');
+      setJobStatus(res.message ?? t('importing'));
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -101,12 +100,6 @@ export function ReviewAnalyzerDashboard() {
     URL.revokeObjectURL(url);
   };
 
-  const trend = (data?.scoreTrend ?? []).map((d) => ({
-    ...d,
-    label: String(d.date).slice(5, 10),
-    averageScore: Math.round(Number(d.averageScore) * 10) / 10,
-  }));
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
@@ -114,7 +107,7 @@ export function ReviewAnalyzerDashboard() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" disabled={busy} onClick={() => void runImport()}>
-              {busy ? 'Importing…' : 'Run import'}
+              {busy ? t('importing') : t('runImport')}
             </Button>
             <Button variant="secondary" onClick={() => void download('csv')}>
               CSV
@@ -130,113 +123,152 @@ export function ReviewAnalyzerDashboard() {
         }
       />
       <AppPageBody>
-        <div className="space-y-4 p-4 md:p-6">
+        <div className="mx-auto max-w-[1400px] space-y-4 p-4 md:p-6">
           {error ? <p className="text-sm text-rose-300">{error}</p> : null}
           {!data ? (
-            <p className="text-sm text-sidebar-muted">Loading…</p>
+            error ? null : <p className="text-sm text-sidebar-muted">{t('loading')}</p>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <RaStat label="Average score" value={fmt(data.averageScore)} />
-                <RaStat label="Reviews" value={data.reviewCount} />
-                <RaStat label="Positive %" value={`${fmt(data.positivePct, 0)}%`} />
-                <RaStat label="Negative %" value={`${fmt(data.negativePct, 0)}%`} />
-                <RaStat label="Open alerts" value={data.criticalOpen} hint="See Alerts page" />
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <RaStat label="Last 24h" value={data.reviewsLast24h} />
-                <RaStat label="Last 7 days" value={data.reviewsLast7d} />
-                <RaStat label="This month" value={data.reviewsThisMonth} />
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {data.periods.map((p) => (
+                  <PeriodCard key={p.granularity} period={p} dataSince={data.dataSince} />
+                ))}
               </div>
 
-              {jobStatus ? (
-                <p className="text-xs text-sky-300">Import status: {jobStatus}</p>
-              ) : null}
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <StatTile label={t('allTime')} value={formatScore(data.reviewCount ? data.averageScore : null, locale)}>
+                  {data.dataSince
+                    ? t('allTimeHint', { count: data.reviewCount, date: dayLabel(data.dataSince, locale) })
+                    : t('noReviews')}
+                </StatTile>
+                <StatTile
+                  label={t('goal')}
+                  value={data.nextGoal ? formatScore(data.nextGoal.target, locale) : '–'}
+                >
+                  {data.nextGoal ? t('goalHint', { count: data.nextGoal.tensNeeded }) : null}
+                </StatTile>
+                <StatTile label={t('positive')} value={`${formatNumber(Math.round(data.positivePct), locale)} %`}>
+                  {t('negativeShare', { pct: Math.round(data.negativePct) })}
+                </StatTile>
+                <StatTile label={t('openAlerts')} value={data.criticalOpen}>
+                  <Link href="/r/review-analyzer/alerts" className="underline-offset-2 hover:text-white hover:underline">
+                    {t('toAlerts')}
+                  </Link>
+                </StatTile>
+              </div>
 
-              {data.latestImport ? (
-                <p className="text-xs text-sidebar-muted">
-                  Last import: {data.latestImport.status} · +{data.latestImport.importedCount} / skipped{' '}
-                  {data.latestImport.skippedCount}
-                  {data.latestImport.errorMessage ? ` · ${data.latestImport.errorMessage}` : ''}
-                </p>
-              ) : (
-                <p className="text-xs text-sidebar-muted">No import runs yet — trigger Run import.</p>
-              )}
-
-              <RaSection title="Score trend (daily)">
-                <div className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={trend}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
-                      <YAxis
-                        domain={[0, 10]}
-                        stroke="#94a3b8"
-                        fontSize={11}
-                        tickFormatter={(v) => Number(v).toFixed(1)}
-                      />
-                      <Tooltip
-                        contentStyle={{ background: '#0f172a', border: '1px solid #334155' }}
-                        formatter={(value) => [
-                          Number(value ?? 0).toFixed(1),
-                          'Average score',
-                        ]}
-                      />
-                      <Line type="monotone" dataKey="averageScore" stroke="#38bdf8" strokeWidth={2} dot={false} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>
+              <RaSection
+                title={t('weeklyTitle')}
+                action={
+                  <Link
+                    href="/r/review-analyzer/trends"
+                    className="text-xs text-white underline underline-offset-2"
+                  >
+                    {t('toTrends')}
+                  </Link>
+                }
+              >
+                {weeks.data?.summary.reviewCount ? (
+                  <div className="grid gap-6 xl:grid-cols-2">
+                    <div>
+                      <h3 className="mb-2 text-xs text-sidebar-muted">{t('averageTitle')}</h3>
+                      <AverageChart timeline={weeks.data} heightClass="h-60" />
+                    </div>
+                    <div>
+                      <h3 className="mb-2 text-xs text-sidebar-muted">{t('countTitle')}</h3>
+                      <CountChart timeline={weeks.data} heightClass="h-60" />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-sm text-sidebar-muted">
+                    {weeks.error ? t('loadError') : weeks.data ? t('noReviews') : t('loading')}
+                  </p>
+                )}
               </RaSection>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <RaSection title="Top strengths">
+                <RaSection title={t('topStrengths')}>
                   <ul className="space-y-2">
                     {data.topStrengths.map((s) => (
                       <li key={s.topicId} className="flex items-center justify-between text-sm text-white">
                         <span>{s.name}</span>
-                        <span className="text-sidebar-muted">{s.mentions}</span>
+                        <span className="tabular-nums text-sidebar-muted">{s.mentions}</span>
                       </li>
                     ))}
                     {!data.topStrengths.length ? (
-                      <li className="text-sm text-sidebar-muted">No strengths yet</li>
+                      <li className="text-sm text-sidebar-muted">{t('nothingYet')}</li>
                     ) : null}
                   </ul>
                 </RaSection>
-                <RaSection title="Top problems">
+                <RaSection title={t('topProblems')}>
                   <ul className="space-y-2">
                     {data.topProblems.map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-white">
                         <span>{p.title}</span>
                         <div className="flex items-center gap-2">
-                          <span className="text-sidebar-muted">{p.mentionCount}</span>
+                          <span className="tabular-nums text-sidebar-muted">{p.mentionCount}</span>
                           <RaBadge tone={priorityTone(p.priority)}>{p.priority}</RaBadge>
                         </div>
                       </li>
                     ))}
                     {!data.topProblems.length ? (
-                      <li className="text-sm text-sidebar-muted">No problems yet</li>
+                      <li className="text-sm text-sidebar-muted">{t('nothingYet')}</li>
                     ) : null}
                   </ul>
                 </RaSection>
               </div>
 
-              <RaSection title="Review volume">
-                <div className="h-56">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={trend}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155' }} />
-                      <Bar dataKey="reviewCount" fill="#64748b" />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </RaSection>
+              <p className="text-xs text-sidebar-muted">
+                {jobStatus ? t('lastImport', { status: jobStatus }) : t('noImport')}
+              </p>
             </>
           )}
         </div>
       </AppPageBody>
     </div>
+  );
+}
+
+/** Today / this week / month / year next to the one before, up to the same day. */
+function PeriodCard({ period, dataSince }: { period: ReviewPeriodCard; dataSince: string | null }) {
+  const t = useTranslations('reviews');
+  const { locale } = useLocale();
+  const { granularity, previous } = period;
+  // Our reviews may start in the middle of last year; half a year is no fair comparison.
+  const comparable = dataSince != null && dataSince <= previous.from;
+  return (
+    <Link
+      href={`/r/review-analyzer/trends?by=${granularity}`}
+      className="block rounded-card border border-sidebar-border/60 bg-sidebar/40 px-4 py-3 transition-colors hover:border-sidebar-border hover:bg-sidebar"
+    >
+      <p className="flex items-baseline justify-between gap-2 text-xs text-sidebar-muted">
+        <span className="text-[13px] font-medium text-white">{t(`current.${granularity}`)}</span>
+        {t('reviewCount', { count: period.reviewCount })}
+      </p>
+      <p className="mt-1 flex items-baseline gap-2">
+        <span className="text-3xl font-semibold tracking-tight text-white">
+          {formatScore(period.averageScore, locale)}
+        </span>
+        {comparable ? (
+          <DeltaText delta={reviewScoreDelta(period.averageScore, previous.averageScore)} className="text-sm" />
+        ) : null}
+      </p>
+      <div className="mt-2 h-2">
+        <BandBar bands={period.bands} />
+      </div>
+      <p
+        className="mt-2 text-xs text-sidebar-muted"
+        title={previous.from === previous.to ? dayLabel(previous.from, locale) : spanLabel(previous.from, previous.to, locale)}
+      >
+        {comparable
+          ? t(`before.${granularity}`, {
+              score: formatScore(previous.averageScore, locale),
+              count: previous.reviewCount,
+            })
+          : dataSince
+            ? t('noComparison', { date: dayLabel(dataSince, locale) })
+            : null}
+      </p>
+    </Link>
   );
 }

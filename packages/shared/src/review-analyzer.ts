@@ -3,7 +3,93 @@
 export type ReviewSentiment = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE' | 'MIXED';
 export type ReviewPriority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
 
+export const REVIEW_GRANULARITIES = ['day', 'week', 'month', 'quarter', 'year'] as const;
+export type ReviewGranularity = (typeof REVIEW_GRANULARITIES)[number];
+
+/** Number of reviews with 9–10, 7–8 and 1–6 points. */
+export type ReviewScoreBands = { top: number; middle: number; low: number };
+
+export type ReviewFigures = {
+  reviewCount: number;
+  /** Plain mean of the reviews; null without reviews, never 0. */
+  averageScore: number | null;
+  bands: ReviewScoreBands;
+};
+
+export type ReviewTopicCount = { name: string; count: number };
+
+export type ReviewTimelineBucket = ReviewFigures & {
+  /** First day of the period, YYYY-MM-DD; also the key. */
+  start: string;
+  /** Last day of the period, YYYY-MM-DD. */
+  end: string;
+  /** ISO week, month or quarter number; the day of the month for days. */
+  number: number;
+  /** Year the period belongs to (ISO year for weeks). */
+  year: number;
+  /** The period is not over yet. */
+  running: boolean;
+  minScore: number | null;
+  maxScore: number | null;
+  /** Change of the shown average to the last earlier period that has reviews. */
+  delta: number | null;
+  yearAgo: { reviewCount: number; averageScore: number | null } | null;
+  topPositive: ReviewTopicCount | null;
+  topNegative: ReviewTopicCount | null;
+  /** Departed bookings of the period; null when we have no stay data for it. */
+  departures: number | null;
+};
+
+export type ReviewBreakdownRow = { key: string; reviewCount: number; averageScore: number };
+
+export type ReviewTimeline = {
+  granularity: ReviewGranularity;
+  from: string;
+  to: string;
+  summary: ReviewFigures & {
+    /** Number of reviews per score, index 0 = 1 point … index 9 = 10 points. */
+    distribution: number[];
+    departures: number | null;
+    /** The equally long span just before; null when our data does not reach back that far. */
+    previous: (ReviewFigures & { from: string; to: string }) | null;
+  };
+  buckets: ReviewTimelineBucket[];
+  breakdowns: {
+    /** key 1 = Monday … 7 = Sunday. */
+    weekday: ReviewBreakdownRow[];
+    country: ReviewBreakdownRow[];
+    language: ReviewBreakdownRow[];
+    travelType: ReviewBreakdownRow[];
+  };
+};
+
+/** Averages are always shown with one decimal; round here so every place shows the same number. */
+export function roundReviewScore(score: number): number {
+  return Math.round(score * 10) / 10;
+}
+
+/** Difference of the two averages as shown, so 8.4 next to 8.2 always reads +0.2. */
+export function reviewScoreDelta(current: number | null, before: number | null | undefined): number | null {
+  if (current == null || before == null) return null;
+  return roundReviewScore(roundReviewScore(current) - roundReviewScore(before));
+}
+
+/** This day / week / month / year next to the one before, up to the same point in time. */
+export type ReviewPeriodCard = ReviewFigures & {
+  granularity: Extract<ReviewGranularity, 'day' | 'week' | 'month' | 'year'>;
+  from: string;
+  to: string;
+  previous: ReviewFigures & { from: string; to: string };
+};
+
+/** Next tenth of the average and how many 10-point reviews it takes. */
+export type ReviewScoreGoal = { target: number; tensNeeded: number };
+
 export type ReviewAnalyzerOverview = {
+  periods: ReviewPeriodCard[];
+  nextGoal: ReviewScoreGoal | null;
+  /** Day of the oldest imported review, YYYY-MM-DD. */
+  dataSince: string | null;
   averageScore: number;
   reviewCount: number;
   positivePct: number;
@@ -38,4 +124,96 @@ export type ReviewAnalyzerOverview = {
     positivePct: number;
     negativePct: number;
   }>;
+};
+
+// ─── Review collection: QR codes on cards, table tents and vouchers ──────────
+
+/** Where the guest finds the code. */
+export const REVIEW_QR_PLACEMENTS = [
+  'ROOM',
+  'HOUSEKEEPING',
+  'CHECKIN',
+  'CHECKOUT',
+  'BREAKFAST',
+  'BAR',
+  'ELEVATOR',
+  'OTHER',
+] as const;
+export type ReviewQrPlacement = (typeof REVIEW_QR_PLACEMENTS)[number];
+
+/** What the code is printed on. */
+export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'VOUCHER'] as const;
+export type ReviewQrMaterial = (typeof REVIEW_QR_MATERIALS)[number];
+
+export const REVIEW_QR_EVENT_KINDS = ['SCAN', 'BOOKING_CLICK', 'GOOGLE_CLICK', 'CONTACT_CLICK'] as const;
+export type ReviewQrEventKind = (typeof REVIEW_QR_EVENT_KINDS)[number];
+
+/** Print shop: single piece with bleed. Office: A4 sheet with cut marks. */
+export const REVIEW_PRINT_FORMATS = ['shop', 'office'] as const;
+export type ReviewPrintFormat = (typeof REVIEW_PRINT_FORMATS)[number];
+
+/** The printed address is "<base>/q/<slug>"; 8 characters keep the QR code coarse and easy to scan. */
+export const REVIEW_QR_SLUG_MAX = 8;
+export const REVIEW_QR_SLUG_PATTERN = /^[a-z0-9]{2,8}$/;
+
+export type ReviewQrSettings = {
+  /** Address printed in the codes, without a slash at the end. */
+  publicBaseUrl: string;
+  /** Where the button "Review on Booking.com" goes. */
+  bookingReviewUrl: string;
+  /** Empty = no Google button. */
+  googleReviewUrl: string;
+  contactEmail: string;
+  /** What the voucher is good for, e.g. "1 drink of your choice". */
+  voucherOfferDe: string;
+  voucherOfferEn: string;
+};
+
+export const DEFAULT_REVIEW_QR_SETTINGS: ReviewQrSettings = {
+  publicBaseUrl: 'https://prizebern.com',
+  bookingReviewUrl: 'https://www.booking.com/reviewtimeline.html',
+  googleReviewUrl: '',
+  contactEmail: 'bern-city@prizebyradisson.com',
+  voucherOfferDe: '1 Getränk an der Bar',
+  voucherOfferEn: '1 drink at the bar',
+};
+
+/** What the guest page needs; nothing internal. */
+export type ReviewQrPublicInfo = {
+  placement: ReviewQrPlacement | null;
+  bookingReviewUrl: string;
+  googleReviewUrl: string;
+  contactEmail: string;
+};
+
+export type ReviewQrCounts = {
+  scans: number;
+  bookingClicks: number;
+  googleClicks: number;
+  contactClicks: number;
+};
+
+export type ReviewQrCodeRow = {
+  id: string;
+  slug: string;
+  name: string;
+  placement: ReviewQrPlacement;
+  material: ReviewQrMaterial;
+  /** How many pieces are on display; makes 1 card and 188 room tents comparable. */
+  quantity: number | null;
+  active: boolean;
+  url: string;
+  createdAt: string;
+  lastScanAt: string | null;
+  counts: ReviewQrCounts;
+};
+
+export type ReviewQrStats = {
+  from: string;
+  to: string;
+  totals: ReviewQrCounts;
+  previousTotals: ReviewQrCounts;
+  codes: ReviewQrCodeRow[];
+  /** Weeks (Monday) with scans next to the reviews that came in. */
+  weeks: Array<{ start: string; scans: number; bookingClicks: number; reviewCount: number; departures: number | null }>;
 };

@@ -329,6 +329,20 @@ export function IconReviewAnalyzer({ className }: { className?: string }) {
   );
 }
 
+export function IconQrCode({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM20 14v2.5M14 20h2.5M20 20h-.01"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function IconKey({ className }: { className?: string }) {
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -372,6 +386,7 @@ export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
   '/r/review-analyzer/problems': IconDamage,
   '/r/review-analyzer/strengths': IconClipboard,
   '/r/review-analyzer/trends': IconReviewAnalyzer,
+  '/r/review-analyzer/qr': IconQrCode,
   '/r/review-analyzer/reports': IconGuide,
   '/r/review-analyzer/alerts': IconFrontOfficeBackup,
   '/r/review-analyzer/settings': IconGuide,

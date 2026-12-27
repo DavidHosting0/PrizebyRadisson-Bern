@@ -2560,3 +2560,58 @@ model ReviewManagementReport {
   @@unique([hotelKey, periodType, periodKey])
   @@index([periodType, periodKey])
 }
+
+// ─── Review collection: QR codes on cards, table tents and vouchers ──────────
+
+enum ReviewQrPlacement {
+  ROOM
+  HOUSEKEEPING
+  CHECKIN
+  CHECKOUT
+  BREAKFAST
+  BAR
+  ELEVATOR
+  OTHER
+}
+
+enum ReviewQrMaterial {
+  CARD_A7
+  TENT
+  VOUCHER
+}
+
+enum ReviewQrEventKind {
+  SCAN
+  BOOKING_CLICK
+  GOOGLE_CLICK
+  CONTACT_CLICK
+}
+
+/// One printed QR code. The slug is on paper, so it never changes and rows are never deleted.
+model ReviewQrCode {
+  id        String            @id @default(cuid())
+  slug      String            @unique
+  name      String
+  placement ReviewQrPlacement
+  material  ReviewQrMaterial
+  /// Pieces on display, for scans per piece.
+  quantity  Int?
+  active    Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  events    ReviewQrEvent[]
+}
+
+/// Anonymous: no IP address, no device id, no guest.
+model ReviewQrEvent {
+  id        String            @id @default(cuid())
+  codeId    String
+  code      ReviewQrCode      @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  kind      ReviewQrEventKind
+  /// Language the guest page was shown in.
+  language  String?
+  createdAt DateTime          @default(now())
+
+  @@index([codeId, createdAt])
+  @@index([createdAt])
+}
