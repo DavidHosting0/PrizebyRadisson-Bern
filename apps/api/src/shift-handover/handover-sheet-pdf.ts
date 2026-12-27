@@ -30,6 +30,8 @@ const INK = '#222222';
 const GREY = '#555555';
 const RULE = '#cccccc';
 const TINT = '#f4f4f4';
+const PINK_RULE = '#f0a3c8';
+const PINK_TINT = '#fdf0f6';
 
 const TEXT = { family: 'open-sans', weight: 400, size: 9.8, color: INK } as const;
 const BOLD = { ...TEXT, weight: 600 } as const;
@@ -85,15 +87,32 @@ function rule(doc: PDFKit.PDFDocument, y: number, from = LEFT, to = RIGHT, color
   doc.moveTo(from, y).lineTo(to, y).lineWidth(0.6).strokeColor(color).stroke();
 }
 
-function frame(doc: PDFKit.PDFDocument, top: number, bottom: number): void {
-  doc.rect(LEFT, top, RIGHT - LEFT, bottom - top).lineWidth(0.6).strokeColor(RULE).stroke();
+function frame(doc: PDFKit.PDFDocument, top: number, bottom: number, color = RULE): void {
+  doc.rect(LEFT, top, RIGHT - LEFT, bottom - top).lineWidth(0.6).strokeColor(color).stroke();
+}
+
+/** Date, shift and people in one row of boxes. Returns where it ends. */
+function drawFacts(doc: PDFKit.PDFDocument, top: number, facts: { label: string; value: string; width: number }[]): number {
+  const boxes = facts.map((fact) => ({ ...fact, lines: wrapText(doc, fact.value, { ...TEXT, maxWidth: fact.width - 2 * PADDING }) }));
+  const bottom = top + 24 + Math.max(...boxes.map(({ lines }) => lines.length)) * LINE_HEIGHT;
+  doc.rect(LEFT, top, RIGHT - LEFT, bottom - top).fill(PINK_TINT);
+  let x = LEFT;
+  for (const { label, lines, width } of boxes) {
+    if (x > LEFT) doc.moveTo(x, top).lineTo(x, bottom).lineWidth(0.6).strokeColor(PINK_RULE).stroke();
+    drawLine(doc, label, x + PADDING, top + 7, { ...TEXT, size: 8, color: PINK_TEXT });
+    lines.forEach((line, i) => drawLine(doc, line, x + PADDING, top + 18 + i * LINE_HEIGHT, { ...TEXT, maxWidth: width - 2 * PADDING, minSize: 6 }));
+    x += width;
+  }
+  frame(doc, top, bottom, PINK_RULE);
+  return bottom;
 }
 
 export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   const days = daysOf(sheet);
-  const shift = `${SHIFTS[sheet.fromShift]}, ${days.includes('–') ? '' : `${weekday.format(new Date(`${sheet.forDate}T12:00:00Z`))}, `}${days}`;
+  const day = days.includes('–') ? days : `${weekday.format(new Date(`${sheet.forDate}T12:00:00Z`))}, ${days}`;
+  const title = `Shift handover, ${SHIFTS[sheet.fromShift]}, ${day}`;
   // Everything is placed by hand; without margins pdfkit never starts a page itself.
-  const doc = new PDFDocument({ size: 'A4', margin: 0, bufferPages: true, info: { Title: `Shift handover, ${shift}` } });
+  const doc = new PDFDocument({ size: 'A4', margin: 0, bufferPages: true, info: { Title: title } });
   registerPrintFonts(doc);
   const done = new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -103,11 +122,14 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   });
 
   doc.image(printAsset('prize-logo.png'), LEFT, 46, { width: 94 });
-  drawLine(doc, 'Shift handover', RIGHT, 48, { ...BOLD, size: 17, align: 'right' });
-  const about = { ...TEXT, color: GREY, align: 'right', maxWidth: 370, minSize: 7 } as const;
-  drawLine(doc, shift, RIGHT, 73, about);
-  drawLine(doc, `From ${sheet.handedOverBy} to the ${SHIFTS[sheet.toShift].toLowerCase()}, ${time.format(sheet.handedOverAt)}`, RIGHT, 88, about);
-  let y = 126;
+  drawLine(doc, 'Shift handover', RIGHT, 81, { ...BOLD, size: 20, align: 'right' });
+  let y = drawFacts(doc, 124, [
+    { label: 'Date', value: day, width: 168 },
+    { label: 'Shift', value: SHIFTS[sheet.fromShift], width: 88 },
+    { label: 'Handed over by', value: `${sheet.handedOverBy}, ${time.format(sheet.handedOverAt)}`, width: 139 },
+    { label: 'Next shift', value: SHIFTS[sheet.toShift], width: 88 },
+  ]);
+  y += 14;
 
   // Handed over days late, the time alone would not be clear.
   const late = sheet.handedOverAt.getTime() - Date.parse(`${sheet.forDate}T12:00:00Z`) > 36 * 3_600_000;
@@ -144,7 +166,7 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   };
   const nextPage = () => {
     doc.addPage();
-    drawLine(doc, `Shift handover, ${shift}`, LEFT, 40, { ...TEXT, size: 8.5, color: GREY });
+    drawLine(doc, title, LEFT, 40, { ...TEXT, size: 8.5, color: GREY });
     y = 62;
   };
 
