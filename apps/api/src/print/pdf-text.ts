@@ -3,17 +3,19 @@ import path from 'node:path';
 
 /**
  * Text for printed documents. The PDF standard fonts only know Western European
- * letters, so Inter is embedded; it comes as one file per alphabet, and each piece of
- * text uses the first file that has its letters (Łukasz, Şahin, Nguyễn, Юлія, Ελένη).
- * Liberation Sans, the font of the invoices, has them all in one file.
+ * letters, so Inter and Geologica are embedded; they come as one file per alphabet, and each
+ * piece of text uses the first file that has its letters (Łukasz, Şahin, Nguyễn, Юлія, Ελένη).
  */
 
 // dist/print and src/print both sit two levels below apps/api.
 const ASSETS = path.resolve(__dirname, '..', '..', 'assets', 'print');
 const ALPHABETS = ['latin', 'latin-ext', 'cyrillic', 'greek', 'vietnamese'] as const;
 
-export type Weight = 400 | 700;
-export type Family = 'inter' | 'liberation';
+/** The families and weights in assets/print. */
+const FAMILIES = { inter: [400, 700], geologica: [300, 500] } as const;
+
+export type Family = keyof typeof FAMILIES;
+export type Weight = (typeof FAMILIES)[Family][number];
 type Style = { size: number; weight?: Weight; family?: Family };
 type Run = { font: string; text: string };
 
@@ -28,23 +30,20 @@ export function printAsset(name: string): Buffer {
   return file;
 }
 
-const fontName = (alphabet: string, weight: Weight) => `inter-${alphabet}-${weight}`;
-
-const fontsOf = (family: Family, weight: Weight) =>
-  family === 'liberation' ? [`liberation-${weight}`] : ALPHABETS.map((alphabet) => fontName(alphabet, weight));
+const fontName = (alphabet: string, weight: Weight, family: Family = 'inter') => `${family}-${alphabet}-${weight}`;
 
 /** Main font for texts that are Latin only (fixed wording). */
 export const latinFont = (weight: Weight) => fontName('latin', weight);
 
 export function registerPrintFonts(doc: PDFKit.PDFDocument): void {
-  for (const alphabet of ALPHABETS) {
-    for (const weight of [400, 700] as const) {
-      const name = fontName(alphabet, weight);
-      doc.registerFont(name, printAsset(`${name}-normal.woff`));
+  for (const family of Object.keys(FAMILIES) as Family[]) {
+    for (const weight of FAMILIES[family]) {
+      for (const alphabet of ALPHABETS) {
+        const name = fontName(alphabet, weight, family);
+        doc.registerFont(name, printAsset(`${name}-normal.woff`));
+      }
     }
   }
-  doc.registerFont('liberation-400', printAsset('../fonts/LiberationSans-Regular.ttf'));
-  doc.registerFont('liberation-700', printAsset('../fonts/LiberationSans-Bold.ttf'));
 }
 
 function hasGlyph(doc: PDFKit.PDFDocument, font: string, char: string): boolean {
@@ -54,8 +53,8 @@ function hasGlyph(doc: PDFKit.PDFDocument, font: string, char: string): boolean 
 }
 
 /** Splits text into pieces per font. Letters no font has (e.g. Chinese) become "?". */
-export function fontRuns(doc: PDFKit.PDFDocument, value: string, weight: Weight, family: Family = 'inter'): Run[] {
-  const fonts = fontsOf(family, weight);
+export function fontRuns(doc: PDFKit.PDFDocument, value: string, weight: Weight, family?: Family): Run[] {
+  const fonts = ALPHABETS.map((alphabet) => fontName(alphabet, weight, family));
   const runs: Run[] = [];
   for (const original of value.normalize('NFC')) {
     const previous = runs.at(-1);

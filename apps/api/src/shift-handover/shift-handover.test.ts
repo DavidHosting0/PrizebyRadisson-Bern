@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { isShiftName, SHIFT_HANDOVER_LABELS, SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { SHIFT_TASKS } from '../../prisma/seed-shift-handover';
 import { PrinterUnavailableException } from '../print/print-jobs.service';
-import { type HandoverSheet, renderHandoverSheetPdf } from './handover-sheet-pdf';
+import { type HandoverSheet, handoverConfirmation, renderHandoverSheetPdf } from './handover-sheet-pdf';
 import { HandoverSheetService } from './handover-sheet.service';
 import { ShiftHandoverService } from './shift-handover.service';
 import { STANDARD_TASK_TEXTS } from './task-label-texts';
@@ -116,6 +116,13 @@ describe('handover sheet', () => {
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(0))), 1);
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(11))), 1);
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(45))), 2);
+  });
+
+  it('lets the person sign what is still open', () => {
+    const signed = (count: number) => handoverConfirmation(sheet(count)).join(' ');
+    assert.match(signed(0), /^I confirm .* during the night shift on 27 December 2026, .* No task is left open\.$/);
+    assert.match(signed(4), /The task marked as not done is still open and passes to the morning shift\.$/);
+    assert.match(signed(11), /The 3 tasks marked as not done are still open and pass to the morning shift\.$/);
   });
 });
 
