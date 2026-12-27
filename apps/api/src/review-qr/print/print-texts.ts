@@ -65,7 +65,6 @@ export const SAYINGS: Record<ReviewSaying, PrintText> = {
   SHAKEN: { de: 'Geschüttelt\noder gerührt?', en: 'Shaken or stirred?' },
   PILLOW: { de: 'Das Kissen\nschweigt.\nUnd Sie?', en: 'The pillow won’t tell. Will you?' },
   SHEEP: { de: 'Wie viele\nSchäfchen\nwaren es?', en: 'How many sheep did it take?' },
-  MUMS: { de: 'Unsere Mamis\nfinden uns super.\nUnd Sie?', en: 'Our mums think we’re great. And you?' },
   TAXI: { de: 'Erzählen Sie es\nnicht nur\nim Taxi.', en: 'Don’t just tell the taxi driver.' },
   MOUTHFUL: { de: 'Mit vollem Mund\nspricht man nicht.\nTippen geht.', en: 'Don’t talk with your mouth full. Typing is fine.' },
   UP_HERE: { de: 'Was hier oben\npassiert, darf\nauf Booking.com.', en: 'What happens up here can go on Booking.com.' },

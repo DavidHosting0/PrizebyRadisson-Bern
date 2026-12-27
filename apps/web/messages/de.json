@@ -3060,7 +3060,7 @@
       "ratePerWeek": "Bewertungen pro 100 Abreisen, pro Woche",
       "reviewsPerWeek": "Bewertungen pro Woche",
       "printTitle": "QR-Codes und Druckdateien",
-      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt. Plakate sind aus der Druckerei A3, vom Bürodrucker A4.",
+      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt. Plakate sind immer A3.",
       "showArchived": "Archivierte anzeigen ({count})",
       "hideArchived": "Archivierte ausblenden",
       "pieces": "{count} Stück",
@@ -3068,7 +3068,8 @@
       "neverScanned": "noch nie gescannt",
       "print": {
         "shop": "PDF für Druckerei",
-        "office": "PDF A4"
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
       },
       "edit": "Bearbeiten",
       "archive": "Archivieren",

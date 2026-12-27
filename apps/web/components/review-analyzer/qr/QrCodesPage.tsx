@@ -253,7 +253,7 @@ function CodeRow({ code, onEdit }: { code: ReviewQrCodeRow; onEdit: () => void }
             onClick={() => print.mutate(format)}
             className={clsx(action, 'border border-sidebar-border bg-sidebar text-white hover:bg-sidebar-hover')}
           >
-            {t(`print.${format}`)}
+            {t(`print.${format === 'office' && code.material === 'POSTER' ? 'officePoster' : format}`)}
           </button>
         ))}
         <button type="button" onClick={onEdit} className={clsx(action, 'text-sidebar-muted hover:text-white')}>

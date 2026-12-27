@@ -163,7 +163,6 @@ export const REVIEW_SAYINGS = {
   SHAKEN: 'Geschüttelt oder gerührt?',
   PILLOW: 'Das Kissen schweigt',
   SHEEP: 'Wie viele Schäfchen?',
-  MUMS: 'Unsere Mamis',
   TAXI: 'Nicht nur im Taxi',
   MOUTHFUL: 'Mit vollem Mund',
   UP_HERE: 'Was hier oben passiert',

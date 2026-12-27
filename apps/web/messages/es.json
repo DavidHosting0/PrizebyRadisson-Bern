@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Reseñas por cada 100 salidas, por semana",
       "reviewsPerWeek": "Reseñas por semana",
       "printTitle": "Códigos QR y archivos de impresión",
-      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento. Los carteles de la imprenta son A3 y los de la impresora de la oficina, A4.",
+      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento. Los carteles son siempre A3.",
       "showArchived": "Mostrar archivados ({count})",
       "hideArchived": "Ocultar archivados",
       "pieces": "{count} unidades",
@@ -3031,7 +3031,8 @@
       "neverScanned": "nunca escaneado",
       "print": {
         "shop": "PDF para imprenta",
-        "office": "PDF A4"
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
       },
       "edit": "Editar",
       "archive": "Archivar",

@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Opinie na 100 wyjazdów, tygodniowo",
       "reviewsPerWeek": "Opinie na tydzień",
       "printTitle": "Kody QR i pliki do druku",
-      "printHint": "Używaj osobnego kodu dla każdego miejsca, inaczej nie da się go porównać. Plik dla drukarni ma spad, arkusz A4 jest dla drukarki w biurze. Stojaki z drukarni mają format A6, z arkusza A4 format A7; oba składa się i łączy bez kleju. Plakaty z drukarni mają format A3, z drukarki w biurze A4.",
+      "printHint": "Używaj osobnego kodu dla każdego miejsca, inaczej nie da się go porównać. Plik dla drukarni ma spad, arkusz A4 jest dla drukarki w biurze. Stojaki z drukarni mają format A6, z arkusza A4 format A7; oba składa się i łączy bez kleju. Plakaty mają zawsze format A3.",
       "showArchived": "Pokaż zarchiwizowane ({count})",
       "hideArchived": "Ukryj zarchiwizowane",
       "pieces": "{count} szt.",
@@ -3031,7 +3031,8 @@
       "neverScanned": "jeszcze nie skanowano",
       "print": {
         "shop": "PDF dla drukarni",
-        "office": "PDF A4"
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
       },
       "edit": "Edytuj",
       "archive": "Archiwizuj",

@@ -135,6 +135,6 @@ test('every place and material gives print files in the right size', async () =>
     const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
     assert.equal(office.getPageCount(), material === 'TENT' || material === 'POSTER' ? 1 : 2);
     const sheet = office.getPage(0);
-    assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), [210, 297]);
+    assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), material === 'POSTER' ? [297, 420] : [210, 297]);
   }
 });

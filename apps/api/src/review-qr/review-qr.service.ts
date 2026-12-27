@@ -120,7 +120,8 @@ export class ReviewQrService {
       format,
     );
     const kind = { CARD_A7: 'karte-a7', TENT: 'aufsteller', POSTER: 'plakat', VOUCHER: 'voucher' }[code.material];
-    return { body, filename: `${kind}-${code.slug}-${format === 'shop' ? 'druckerei' : 'a4'}.pdf` };
+    const sheet = format === 'shop' ? 'druckerei' : code.material === 'POSTER' ? 'a3' : 'a4';
+    return { body, filename: `${kind}-${code.slug}-${sheet}.pdf` };
   }
 
   // ─── Figures ───────────────────────────────────────────────────────────────

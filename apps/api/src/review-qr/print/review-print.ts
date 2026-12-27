@@ -20,6 +20,7 @@ import {
   type PrintJob,
   type Side,
 } from './drawing';
+import { A3, poster } from './poster';
 import { sayingFace, SCENES } from './sayings';
 import { TENT, TENT_FLAP, TENT_FOLDS, TENT_HEIGHT, TENT_OUTLINE, TENT_SLITS } from './tent-net';
 import {
@@ -38,7 +39,7 @@ import {
  * All drawing happens in millimetres (the page is scaled once), font sizes included.
  * `shop`   = CMYK, one piece per page at final size plus 3 mm bleed, trim box set. Table tents get
  *            a second page with the die line in spot colours.
- * `office` = RGB, A4 sheets with several pieces to cut out (a poster fills the sheet), for the hotel's own printer.
+ * `office` = RGB for the hotel's own printer: A4 sheets with several pieces to cut out, posters as one A3 page.
  */
 
 const MM = 72 / 25.4;
@@ -47,7 +48,6 @@ const FONT_DIR = join(__dirname, '..', '..', '..', 'assets', 'fonts');
 const SHOP_BLEED = 3;
 const OFFICE_BLEED = 2;
 const A4 = { width: 210, height: 297 };
-const A3 = { width: 297, height: 420 };
 
 // ─── A7 card ──────────────────────────────────────────────────────────────────
 
@@ -186,20 +186,6 @@ function reviewFace(doc: Doc, c: Palette, job: PrintJob, bleed: number) {
   background(doc, c.pink, TENT.width, TENT.face, bleed);
   drawMark(doc, c.pinkSoft, 76, -30, 92);
   tentFace(doc, c, job, 'review');
-}
-
-/** Same proportions as the side of a table tent, so the artwork is only enlarged. */
-function poster(job: PrintJob, { width, height }: { width: number; height: number }): Side {
-  const scale = width / TENT.width;
-  return {
-    width,
-    height,
-    draw(doc, c, bleed) {
-      doc.scale(scale);
-      // A3 is half a millimetre longer than the enlarged A6, the bleed fills it.
-      reviewFace(doc, c, job, bleed / scale + 0.5);
-    },
-  };
 }
 
 /** The printed sheet, see tent-net.ts for its shape. */
@@ -365,7 +351,7 @@ const STEP_DRAWINGS: Array<(doc: Doc) => void> = [
 function sidesOf(job: PrintJob): Side[] {
   if (job.material === 'TENT') return [tentNet(job)];
   if (job.material === 'VOUCHER') return [voucherFront(job), voucherBack(job)];
-  if (job.material === 'POSTER') return [poster(job, A3)];
+  if (job.material === 'POSTER') return [poster(job)];
   return checkoutCard(job) ?? [cardFront(job), cardBack(job)];
 }
 
@@ -426,8 +412,8 @@ function cutMarks(doc: Doc, pieces: Array<{ x: number; y: number }>, side: Side,
 function officePages(doc: Doc, job: PrintJob) {
   if (job.material === 'TENT') return tentSheet(doc, job);
   if (job.material === 'POSTER') {
-    addPage(doc, A4.width, A4.height);
-    return drawSide(doc, RGB, poster(job, A4), 0, 0, 0);
+    addPage(doc, A3.width, A3.height);
+    return drawSide(doc, RGB, poster(job), 0, 0, 0);
   }
   const sides = sidesOf(job);
   const landscape = sides[0]!.width > sides[0]!.height;

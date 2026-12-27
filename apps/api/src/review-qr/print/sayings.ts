@@ -4,8 +4,8 @@ import { SAYINGS } from './print-texts';
 import { TENT } from './tent-net';
 
 /**
- * Sayings with a drawing on an A6 canvas (105 × 148 mm). Table tents use it as it is, posters
- * enlarge it to A4 or A3.
+ * Sayings with a drawing. The side of a table tent (105 × 148 mm) is laid out here, the poster in
+ * poster.ts; both use the same drawings.
  */
 
 const { width, face: height } = TENT;
@@ -15,12 +15,15 @@ const QR = 44;
 const FLOOR = height - EDGE - QR - 5;
 
 type Tone = keyof Pick<Palette, 'pink' | 'blush' | 'rose'>;
-type Scene = {
+export type Scene = {
   tone: Tone;
   /** Size of the drawing in its own coordinates; it is scaled to the free space. */
   box: { width: number; height: number };
   /** Runs over the whole width instead of being scaled; gets the lower edge and the bleed. */
   wide?: boolean;
+  /** Fills everything below the drawing with pink, so the text there is white. */
+  pinkBelow?: boolean;
+  /** Line caps and joins are round. */
   draw: (doc: Doc, c: Palette, bleed: number) => void;
 };
 
@@ -39,22 +42,11 @@ export function sayingFace(doc: Doc, c: Palette, job: PrintJob, saying: ReviewSa
     width: width - EDGE * 2,
   });
 
-  const { box } = scene;
-  doc.save();
-  if (scene.wide) doc.translate(0, FLOOR - box.height);
-  else {
-    const free = FLOOR - top - 5;
-    const scale = Math.min(free / box.height, (width - EDGE * 2) / box.width);
-    doc.translate((width - box.width * scale) / 2, top + 5 + (free - box.height * scale) / 2).scale(scale);
-  }
-  doc.lineCap('round').lineJoin('round');
-  scene.draw(doc, c, bleed);
-  doc.restore();
+  drawScene(doc, c, scene, { top: top + 5, floor: FLOOR, width, edge: EDGE, bleed });
 
   const bottom = height - EDGE;
   drawQr(doc, c, job.url, EDGE, bottom - QR, QR);
-  // The view has solid pink behind the code.
-  const onDark = onPink || saying === 'VIEW';
+  const onDark = onPink || scene.pinkBelow;
   const x = EDGE + QR + 5;
   const column = width - x - 6;
   const ask = askFor(job.placement);
@@ -63,8 +55,30 @@ export function sayingFace(doc: Doc, c: Palette, job: PrintJob, saying: ReviewSa
   drawLogo(doc, onDark ? c.white : c.ink, x, bottom - logoHeight(20), 20);
 }
 
+/** Puts a drawing between two lines, as large as it fits. */
+export function drawScene(
+  doc: Doc,
+  c: Palette,
+  scene: Scene,
+  room: { top: number; floor: number; width: number; edge: number; bleed: number },
+) {
+  const { box } = scene;
+  doc.save().lineCap('round').lineJoin('round');
+  if (scene.wide) {
+    const scale = room.width / box.width;
+    doc.translate(0, room.floor - box.height * scale).scale(scale);
+    scene.draw(doc, c, room.bleed / scale);
+  } else {
+    const free = room.floor - room.top;
+    const scale = Math.min(free / box.height, (room.width - room.edge * 2) / box.width);
+    doc.translate((room.width - box.width * scale) / 2, room.top + (free - box.height * scale) / 2).scale(scale);
+    scene.draw(doc, c, room.bleed / scale);
+  }
+  doc.restore();
+}
+
 /** Largest size at which every line of a text fits the width. */
-function fitting(doc: Doc, font: 'semibold' | 'regular', value: string, room: number): number {
+export function fitting(doc: Doc, font: 'semibold' | 'regular', value: string, room: number): number {
   doc.font(font).fontSize(10);
   return (10 * room) / Math.max(...value.split('\n').map((line) => doc.widthOfString(line)));
 }
@@ -119,8 +133,9 @@ export const SCENES: Record<ReviewSaying, Scene> = {
 
   COFFEE: {
     tone: 'blush',
-    box: { width: 64, height: 50 },
+    box: { width: 60, height: 50 },
     draw(doc, c) {
+      doc.translate(3, 0);
       for (const [x, y, h] of [[18, 13, 11], [27, 14, 14], [36, 13, 11]] as const) doc.path(wave(x, y, h)).lineWidth(1.7).stroke(c.pinkSoft);
       doc.circle(47, 26, 6.6).lineWidth(3).stroke(c.pink);
       doc.path('M6 17 H48 V22 C48 36 39 44 27 44 C15 44 6 36 6 22 Z').fill(c.pink);
@@ -133,6 +148,7 @@ export const SCENES: Record<ReviewSaying, Scene> = {
   VIEW: {
     tone: 'blush',
     wide: true,
+    pinkBelow: true,
     box: { width, height: 40 },
     draw(doc, c, bleed) {
       const l = -bleed;
@@ -149,20 +165,21 @@ export const SCENES: Record<ReviewSaying, Scene> = {
       doc.path('M72 40 V27 H78 V25 H80.5 C80.5 19.4 83.6 16.8 86 16.1 V13.4 H87 V16.1 C89.4 16.8 92.5 19.4 92.5 25 H95 V27 H101 V40 Z').fill(c.pinkSoft);
       // Roofs in front, then solid pink down to the lower edge.
       doc.path(`M${l} 40 V31 L3 27 L8 31 V34 H12 V29 L17 25 L22 29 V33 H28 V30 L33 26 L38 30 V34 H43 V30 L48 26 L53 30 V34 H68 V31 L73 27 L78 31 V34 H84 V31 L89 27 L94 31 V34 H98 V30 L103 26 L${r + 3} 30 V40 Z`).fill(c.pink);
-      doc.rect(l, 39.5, r - l, height + bleed - FLOOR + 0.5).fill(c.pink);
+      doc.rect(l, 39.5, r - l, height).fill(c.pink);
     },
   },
 
   SHAKEN: {
     tone: 'pink',
-    box: { width: 78, height: 50 },
+    box: { width: 88, height: 50 },
     draw(doc, c) {
+      doc.translate(10, 0);
       doc.save().rotate(-16, { origin: [16, 27] });
       doc.path('M5 17 H27 L24 47 Q23.8 49 22 49 H10 Q8.2 49 8 47 Z').fill(c.white);
       doc.path('M5.6 15 C6.4 8.4 9 6.4 11 6 H21 C23 6.4 25.6 8.4 26.4 15 Z').fill(c.rose);
       doc.roundedRect(11.5, 0, 9, 4.6, 1.4).fill(c.white);
       doc.restore();
-      for (const [x, y, s] of [[-4, 16, 1], [-9, 20, 1]] as const) doc.path(`M${x} ${y} q${-2 * s} 5 0 10`).lineWidth(1.3).stroke(c.rose);
+      for (const [x, y] of [[-3, 16], [-8, 20]] as const) doc.path(`M${x} ${y} q-2 5 0 10`).lineWidth(1.3).stroke(c.rose);
       doc.path('M42 8 H78 L61.4 27 V46 H70 Q71 46 71 47.5 Q71 49 70 49 H50 Q49 49 49 47.5 Q49 46 50 46 H58.6 V27 Z').fill(c.white);
       doc.path('M48.6 12 H71.4 L60 25 Z').fill(c.rose);
       doc.moveTo(54, 18).lineTo(73, 1).lineWidth(1).stroke(c.white);
@@ -201,19 +218,6 @@ export const SCENES: Record<ReviewSaying, Scene> = {
       doc.circle(34.6, 7.4, 0.8).fill(c.white);
       doc.circle(29.8, 3, 3).circle(33, 1.8, 2.8).fill(c.white);
       doc.restore();
-    },
-  },
-
-  // The rosette every mum would hand out.
-  MUMS: {
-    tone: 'rose',
-    box: { width: 44, height: 46 },
-    draw(doc, c) {
-      doc.path('M12 24 L4 44 L11.5 42 L15.5 47 L22 30 L28.5 47 L32.5 42 L40 44 L32 24 Z').fill(c.pinkSoft);
-      for (let i = 0; i < 14; i++) doc.circle(22 + 14.4 * Math.cos((i * Math.PI) / 7), 16.5 + 14.4 * Math.sin((i * Math.PI) / 7), 3.6);
-      doc.circle(22, 16.5, 14.4).fill(c.pink);
-      doc.circle(22, 16.5, 11.6).fill(c.white);
-      doc.path('M22 24 C14 18.6 13.4 14.6 14.6 12.4 C16.2 9.6 20.4 9.8 22 13 C23.6 9.8 27.8 9.6 29.4 12.4 C30.6 14.6 30 18.6 22 24 Z').fill(c.pink);
     },
   },
 

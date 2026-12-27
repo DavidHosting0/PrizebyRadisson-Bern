@@ -65,7 +65,6 @@ INSERT INTO "ReviewQrCode" ("id", "slug", "name", "placement", "material", "desi
     ('reviewqr_shaken',   'shaken',   'Plakat Rooftop-Bar «Geschüttelt oder gerührt?»',  'BAR',       'POSTER', 'SHAKEN',   CURRENT_TIMESTAMP),
     ('reviewqr_kissen',   'kissen',   'Aufsteller Zimmer «Das Kissen schweigt»',         'ROOM',      'TENT',   'PILLOW',   CURRENT_TIMESTAMP),
     ('reviewqr_schaf',    'schaf',    'Aufsteller Zimmer «Wie viele Schäfchen?»',        'ROOM',      'TENT',   'SHEEP',    CURRENT_TIMESTAMP),
-    ('reviewqr_mamis',    'mamis',    'Aufsteller Rezeption «Unsere Mamis»',             'CHECKIN',   'TENT',   'MUMS',     CURRENT_TIMESTAMP),
     ('reviewqr_taxi',     'taxi',     'Aufsteller Rezeption «Nicht nur im Taxi»',        'CHECKIN',   'TENT',   'TAXI',     CURRENT_TIMESTAMP),
     ('reviewqr_gipfeli',  'gipfeli',  'Aufsteller Frühstück «Mit vollem Mund»',          'BREAKFAST', 'TENT',   'MOUTHFUL', CURRENT_TIMESTAMP),
     ('reviewqr_oben',     'oben',     'Aufsteller Rooftop-Bar «Was hier oben passiert»', 'BAR',       'TENT',   'UP_HERE',  CURRENT_TIMESTAMP);
