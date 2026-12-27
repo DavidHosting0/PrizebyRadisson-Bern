@@ -1031,7 +1031,23 @@
       "morningBriefDownload": "Завантажити зображення",
       "morningBriefCopyFailed": "Не вдалося скопіювати. Завантажте зображення та вставте його в hotelkit.",
       "morningBriefToRun": "До запуску",
-      "morningBriefLoadFailed": "Не вдалося завантажити ранковий текст."
+      "morningBriefLoadFailed": "Не вдалося завантажити ранковий текст.",
+      "morningBriefEdit": "Редагувати",
+      "morningBriefEditDone": "Готово",
+      "morningBriefEdited": "Змінено вручну. Діє лише сьогодні й лише на цьому пристрої.",
+      "morningBriefReset": "Скасувати зміни",
+      "morningBriefResetConfirm": "Скасувати всі зміни й знову показати дані з EMMA та графіка?",
+      "morningBriefAddRow": "Додати рядок",
+      "morningBriefRowLabel": "Зміна або команда",
+      "morningBriefFrom": "З",
+      "morningBriefTo": "До",
+      "morningBriefNames": "Люди, через кому",
+      "morningBriefLineLabel": "Назва",
+      "morningBriefLineText": "Текст",
+      "morningBriefFigures": "Цифри",
+      "morningBriefMoveUp": "Вгору",
+      "morningBriefMoveDown": "Вниз",
+      "morningBriefRemoveRow": "Видалити рядок"
     }
   },
   "schedule": {

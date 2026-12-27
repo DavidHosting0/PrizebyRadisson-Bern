@@ -66,6 +66,16 @@ export type MorningBrief = {
   sections: MorningBriefSection[];
 };
 
+/** Figures where single values can be missing (shown as "–"). */
+export type MorningBriefFigureValues = { [K in keyof MorningBriefFigures]: number | null };
+
+/** What the card shows: the loaded brief, or the brief with changes made by hand. */
+export type MorningBriefCard = Pick<MorningBrief, 'dateIso' | 'highlights' | 'sections'> & {
+  figures: MorningBriefFigureValues | null;
+  /** "Heute wichtig" lines written by hand; they replace the lines built from `highlights`. */
+  highlightRows?: MorningBriefInfoRow[];
+};
+
 export const MORNING_BRIEF_GREETING = 'Guten Morgen';
 
 /** "Samstag, 12. Dezember 2026" */
@@ -88,7 +98,7 @@ export function formatOccupancyPercent(percent: number): string {
 export type MorningBriefStat = { label: string; value: string; hint?: string };
 
 /** The five numbers in card order; "–" when EMMA figures are missing. */
-export function morningBriefStats(figures: MorningBriefFigures | null): MorningBriefStat[] {
+export function morningBriefStats(figures: MorningBriefFigureValues | null): MorningBriefStat[] {
   const n = (v: number | null | undefined) => (v == null ? '–' : String(v));
   return [
     { label: 'Anreisen', value: n(figures?.arrivals) },
@@ -97,8 +107,8 @@ export function morningBriefStats(figures: MorningBriefFigures | null): MorningB
     { label: 'Abreisen morgen', value: n(figures?.departuresTomorrow) },
     {
       label: 'Belegung',
-      value: figures ? formatOccupancyPercent(figures.occupancyPercent) : '–',
-      hint: figures ? `${figures.occupiedRooms} Zimmer` : undefined,
+      value: figures?.occupancyPercent == null ? '–' : formatOccupancyPercent(figures.occupancyPercent),
+      hint: figures?.occupiedRooms == null ? undefined : `${figures.occupiedRooms} Zimmer`,
     },
   ];
 }
@@ -188,12 +198,120 @@ export function morningBriefHighlightRows(h: MorningBriefHighlights | null): Mor
   return rows;
 }
 
-function rowTime(row: MorningBriefShiftRow): string {
-  return `${row.start}–${row.end}`;
+/** The "Heute wichtig" lines of a card, written by hand or built from the EMMA figures. */
+export function morningBriefCardHighlights(card: MorningBriefCard): MorningBriefInfoRow[] {
+  return card.highlightRows ?? morningBriefHighlightRows(card.highlights);
+}
+
+/** "07:00–16:00"; with only one time given "ab 07:00" or "bis 16:00". */
+export function morningBriefRowTime(row: MorningBriefShiftRow): string {
+  if (row.start && row.end) return `${row.start}–${row.end}`;
+  if (row.start) return `ab ${row.start}`;
+  return row.end ? `bis ${row.end}` : '';
+}
+
+/** A roster row while it is edited; `names` is the text as typed, separated by commas. */
+export type MorningBriefRowDraft = {
+  /** Tells rows apart while they are moved; never shown. */
+  id: string;
+  label: string;
+  start: string;
+  end: string;
+  names: string;
+};
+export type MorningBriefSectionDraft = Omit<MorningBriefSection, 'rows'> & { rows: MorningBriefRowDraft[] };
+/** A "Heute wichtig" line while it is edited. */
+export type MorningBriefLineDraft = MorningBriefInfoRow & { id: string };
+
+/**
+ * Changes made by hand. Only the parts that were touched are set, so the rest keeps
+ * following EMMA and the shift plan.
+ */
+export type MorningBriefEdits = {
+  /** Values as typed; an empty text leaves the figure open ("–"). */
+  figures?: Partial<Record<keyof MorningBriefFigures, string>>;
+  highlights?: MorningBriefLineDraft[];
+  sections?: MorningBriefSectionDraft[];
+};
+
+export function morningBriefSectionDrafts(brief: MorningBrief): MorningBriefSectionDraft[] {
+  return brief.sections.map((section) => ({
+    ...section,
+    rows: section.rows.map((row, i) => ({ ...row, id: `${section.key}-${i}`, names: row.names.join(', ') })),
+  }));
+}
+
+export function morningBriefLineDrafts(brief: MorningBrief): MorningBriefLineDraft[] {
+  return morningBriefHighlightRows(brief.highlights).map((row, i) => ({ ...row, id: `line-${i}` }));
+}
+
+export function hasMorningBriefEdits(edits: MorningBriefEdits): boolean {
+  return !!(edits.sections || edits.highlights || (edits.figures && Object.keys(edits.figures).length > 0));
+}
+
+/** "64,32 %" → 64.32; empty or not a number → null. */
+function typedNumber(text: string): number | null {
+  const clean = text.replace(/[%\s]/g, '').replace(',', '.');
+  const value = Number(clean);
+  return clean && Number.isFinite(value) ? value : null;
+}
+
+/** Typed time as "HH:MM": "7", "730", "7.30" and "07:30" all work; anything else stays as typed. */
+export function normalizeMorningBriefTime(text: string): string {
+  const typed = text.trim();
+  const m = /^(\d{1,2})(?:\s*[:.,h]?\s*(\d{2}))?$/i.exec(typed);
+  if (!m) return typed;
+  const minute = m[2] ?? '00';
+  if (Number(m[1]) > 23 || Number(minute) > 59) return typed;
+  return `${m[1].padStart(2, '0')}:${minute}`;
+}
+
+/** The card to show and copy: the loaded brief with the changes made by hand. */
+export function applyMorningBriefEdits(brief: MorningBrief, edits: MorningBriefEdits): MorningBriefCard {
+  let figures: MorningBriefFigureValues | null = brief.figures;
+  if (edits.figures && Object.keys(edits.figures).length > 0) {
+    figures = {
+      arrivals: null,
+      departures: null,
+      stayovers: null,
+      departuresTomorrow: null,
+      occupiedRooms: null,
+      occupancyPercent: null,
+      ...brief.figures,
+    };
+    for (const [key, text] of Object.entries(edits.figures)) {
+      figures[key as keyof MorningBriefFigures] = typedNumber(text);
+    }
+  }
+  return {
+    dateIso: brief.dateIso,
+    figures,
+    highlights: brief.highlights,
+    highlightRows: edits.highlights
+      ?.map((row) => ({ label: row.label.trim(), value: row.value.trim() }))
+      .filter((row) => row.label || row.value),
+    sections: edits.sections
+      ? edits.sections.map((section) => ({
+          key: section.key,
+          title: section.title,
+          rows: section.rows
+            .map((row) => ({
+              label: row.label.trim(),
+              start: normalizeMorningBriefTime(row.start),
+              end: normalizeMorningBriefTime(row.end),
+              names: row.names
+                .split(',')
+                .map((n) => n.trim())
+                .filter(Boolean),
+            }))
+            .filter((row) => row.label || row.start || row.end || row.names.length > 0),
+        }))
+      : brief.sections,
+  };
 }
 
 /** Plain-text version (fallback for editors that drop tables). */
-export function morningBriefPlainText(brief: MorningBrief): string {
+export function morningBriefPlainText(brief: MorningBriefCard): string {
   const lines: string[] = [
     MORNING_BRIEF_GREETING,
     formatMorningBriefDate(brief.dateIso),
@@ -202,16 +320,17 @@ export function morningBriefPlainText(brief: MorningBrief): string {
   for (const s of morningBriefStats(brief.figures)) {
     lines.push(`${s.label}: ${s.value}${s.hint ? ` (${s.hint})` : ''}`);
   }
-  const highlights = morningBriefHighlightRows(brief.highlights);
+  const highlights = morningBriefCardHighlights(brief);
   if (highlights.length) {
     lines.push('', MORNING_BRIEF_HIGHLIGHTS_TITLE);
-    for (const row of highlights) lines.push(`${row.label}: ${row.value}`);
+    for (const row of highlights) lines.push([row.label, row.value].filter(Boolean).join(': '));
   }
   for (const section of brief.sections) {
     if (section.rows.length === 0) continue;
     lines.push('', section.title);
     for (const row of section.rows) {
-      lines.push(`${row.label} ${rowTime(row)}: ${row.names.join(', ')}`);
+      const head = [row.label, morningBriefRowTime(row)].filter(Boolean).join(' ');
+      lines.push([head, row.names.join(', ')].filter(Boolean).join(': '));
     }
   }
   return lines.join('\n');
@@ -250,7 +369,7 @@ export const MORNING_BRIEF_COLORS = {
  * Table with inline styles for the clipboard (`text/html`). Editors that keep
  * pasted tables show the card; others fall back to the plain text.
  */
-export function morningBriefHtml(brief: MorningBrief): string {
+export function morningBriefHtml(brief: MorningBriefCard): string {
   const c = MORNING_BRIEF_COLORS;
   const font = 'font-family:Arial,Helvetica,sans-serif;';
   const cell = `padding:6px 12px;border-top:1px solid ${c.rowLine};`;
@@ -268,7 +387,7 @@ export function morningBriefHtml(brief: MorningBrief): string {
   const sectionHead = (title: string) =>
     `<tr><td colspan="${stats.length}" style="${font}${cell}background:${c.sectionBg};` +
     `font-size:13px;font-weight:bold;color:${c.sectionText};">${escapeHtml(title)}</td></tr>`;
-  const highlights = morningBriefHighlightRows(brief.highlights);
+  const highlights = morningBriefCardHighlights(brief);
   const highlightRows = highlights.length
     ? sectionHead(MORNING_BRIEF_HIGHLIGHTS_TITLE) +
       highlights
@@ -290,7 +409,7 @@ export function morningBriefHtml(brief: MorningBrief): string {
           (row) =>
             `<tr>` +
             `<td style="${font}${cell}font-size:14px;color:${c.rowText};">${escapeHtml(row.label)}</td>` +
-            `<td style="${font}${cell}font-size:14px;color:${c.rowMuted};white-space:nowrap;">${escapeHtml(rowTime(row))}</td>` +
+            `<td style="${font}${cell}font-size:14px;color:${c.rowMuted};white-space:nowrap;">${escapeHtml(morningBriefRowTime(row))}</td>` +
             `<td colspan="${stats.length - 2}" style="${font}${cell}font-size:14px;color:${c.rowText};">${escapeHtml(row.names.join(', '))}</td>` +
             `</tr>`,
         )

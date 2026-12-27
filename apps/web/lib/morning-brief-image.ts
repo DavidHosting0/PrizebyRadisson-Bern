@@ -3,9 +3,10 @@ import {
   MORNING_BRIEF_COLORS as C,
   MORNING_BRIEF_GREETING,
   MORNING_BRIEF_HIGHLIGHTS_TITLE,
-  morningBriefHighlightRows,
+  morningBriefCardHighlights,
+  morningBriefRowTime,
   morningBriefStats,
-  type MorningBrief,
+  type MorningBriefCard,
 } from '@housekeeping/shared';
 
 /** Card width in CSS px; drawn at 2× so it stays sharp in hotelkit. */
@@ -29,7 +30,16 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   const words = text.split(' ');
   const lines: string[] = [];
   let line = '';
-  for (const word of words) {
+  for (let word of words) {
+    // A single word wider than the column is split.
+    while (word.length > 1 && ctx.measureText(word).width > maxWidth) {
+      let cut = word.length - 1;
+      while (cut > 1 && ctx.measureText(word.slice(0, cut)).width > maxWidth) cut--;
+      if (line) lines.push(line);
+      line = '';
+      lines.push(word.slice(0, cut));
+      word = word.slice(cut);
+    }
     const next = line ? `${line} ${word}` : word;
     if (line && ctx.measureText(next).width > maxWidth) {
       lines.push(line);
@@ -53,7 +63,7 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
 }
 
 /** The same card as the dialog preview, as a PNG for pasting into hotelkit. */
-export async function renderMorningBriefPng(brief: MorningBrief): Promise<Blob> {
+export async function renderMorningBriefPng(brief: MorningBriefCard): Promise<Blob> {
   const font = appFont();
   const f = (size: number, bold = false) => `${bold ? '600 ' : ''}${size}px ${font}`;
   const canvas = document.createElement('canvas');
@@ -62,18 +72,23 @@ export async function renderMorningBriefPng(brief: MorningBrief): Promise<Blob> 
 
   const sections = brief.sections.filter((s) => s.rows.length > 0);
   const namesWidth = WIDTH - COL_NAMES - PAD_X;
+  const labelWidth = COL_TIME - PAD_X - 12;
   ctx.font = f(14);
-  const rowLines = sections.map((s) => s.rows.map((r) => wrap(ctx, r.names.join(', '), namesWidth)));
-  const bodyH = sections.reduce(
-    (h, s, i) =>
-      h + SECTION_H + rowLines[i].reduce((rh, lines) => rh + lines.length * ROW_LINE_H + ROW_PAD_Y * 2, 0),
-    0,
+  /** Label and text of one row, wrapped to their columns. */
+  const layout = (label: string, text: string, textWidth: number) => {
+    const labels = wrap(ctx, label, labelWidth);
+    const lines = wrap(ctx, text, textWidth);
+    return { labels, lines, height: Math.max(labels.length, lines.length) * ROW_LINE_H + ROW_PAD_Y * 2 };
+  };
+  const rowLayouts = sections.map((s) =>
+    s.rows.map((r) => layout(r.label, r.names.join(', '), namesWidth)),
   );
-  const highlights = morningBriefHighlightRows(brief.highlights);
+  const bodyH = rowLayouts.reduce((h, rows) => h + SECTION_H + rows.reduce((rh, r) => rh + r.height, 0), 0);
+  const highlights = morningBriefCardHighlights(brief);
   const highlightWidth = WIDTH - COL_TIME - PAD_X;
-  const highlightLines = highlights.map((r) => wrap(ctx, r.value, highlightWidth));
+  const highlightLayouts = highlights.map((r) => layout(r.label, r.value, highlightWidth));
   const highlightsH = highlights.length
-    ? SECTION_H + highlightLines.reduce((h, lines) => h + lines.length * ROW_LINE_H + ROW_PAD_Y * 2, 0)
+    ? SECTION_H + highlightLayouts.reduce((h, r) => h + r.height, 0)
     : 0;
   const height = HEADER_H + STATS_H + highlightsH + bodyH + 6;
 
@@ -141,36 +156,34 @@ export async function renderMorningBriefPng(brief: MorningBrief): Promise<Blob> 
 
   if (highlights.length) {
     drawSectionHead(MORNING_BRIEF_HIGHLIGHTS_TITLE);
-    highlights.forEach((row, i) => {
-      const lines = highlightLines[i];
+    highlightLayouts.forEach(({ labels, lines, height: rowHeight }) => {
       ctx.fillStyle = C.rowLine;
       ctx.fillRect(0, y, WIDTH, 1);
       const base = y + ROW_PAD_Y + 15;
       ctx.font = f(14);
       ctx.fillStyle = C.rowMuted;
-      ctx.fillText(row.label, PAD_X, base);
+      labels.forEach((line, li) => ctx.fillText(line, PAD_X, base + li * ROW_LINE_H));
       ctx.fillStyle = C.rowText;
       lines.forEach((line, li) => ctx.fillText(line, COL_TIME, base + li * ROW_LINE_H));
-      y += lines.length * ROW_LINE_H + ROW_PAD_Y * 2;
+      y += rowHeight;
     });
   }
 
   sections.forEach((section, si) => {
     drawSectionHead(section.title);
     section.rows.forEach((row, ri) => {
-      const lines = rowLines[si][ri];
-      const h = lines.length * ROW_LINE_H + ROW_PAD_Y * 2;
+      const { labels, lines, height: rowHeight } = rowLayouts[si][ri];
       ctx.fillStyle = C.rowLine;
       ctx.fillRect(0, y, WIDTH, 1);
       const base = y + ROW_PAD_Y + 15;
       ctx.font = f(14);
       ctx.fillStyle = C.rowText;
-      ctx.fillText(row.label, PAD_X, base);
+      labels.forEach((line, li) => ctx.fillText(line, PAD_X, base + li * ROW_LINE_H));
       ctx.fillStyle = C.rowMuted;
-      ctx.fillText(`${row.start}–${row.end}`, COL_TIME, base);
+      ctx.fillText(morningBriefRowTime(row), COL_TIME, base);
       ctx.fillStyle = C.rowText;
       lines.forEach((line, li) => ctx.fillText(line, COL_NAMES, base + li * ROW_LINE_H));
-      y += h;
+      y += rowHeight;
     });
   });
   ctx.restore();

@@ -15,22 +15,45 @@ import {
 
 const logger = new Logger('MirusShiftSync');
 
+/** The Mirus account the sync logs in with. Mirus never lists this person in the team list. */
 export type MirusSelfPerson = {
   externalUserId: string;
   displayName: string;
+  /** Ids earlier syncs used for this account (e-mail, user name, photo UUID), lowercase. */
+  aliases: string[];
 };
 
+const LOGIN_ID_PREFIX = 'login:';
+
 /**
- * Scrape the expanded Dienstplan day list (after clicking a team avatar),
- * plus the logged-in user's own day card (shown above the team avatar strip).
- * Structure (team): `.card.card-default .row.mb-3` with name + "Arbeitszeit" + "HH:MM - HH:MM".
- * Structure (self): day card header with initials + badge; `Arbeitszeit` in `.card-text.small` (col-4/col-8).
+ * Id of the login account in the employee map. Built from the configured user name only,
+ * so a mapping stays valid no matter what Mirus shows on the settings page.
  */
-function scrapeShiftsInBrowser(args: {
+export function mirusLoginAccountId(username: string): string {
+  return `${LOGIN_ID_PREFIX}${username.trim().toLowerCase()}`;
+}
+
+/**
+ * Runs inside the Mirus page.
+ *
+ * `scope: 'own'` reads the login account's own shift from the compact day page. It must run
+ * before the team list is opened: the team list leaves this person out and can take the
+ * place of the compact page.
+ * Structure: day card with initials + badge, `Arbeitszeit` in `.card-text.small` (col-4/col-8),
+ * and the nested team card `.card.p-4` below it.
+ *
+ * `scope: 'team'` reads the opened team list.
+ * Structure: `.card.card-default .row.mb-3` with name + "Arbeitszeit" + "HH:MM - HH:MM".
+ *
+ * `scope: 'all'` is for days where 'own' found nothing: team list, own day card if it is
+ * still shown, and the page text as a last resort.
+ */
+export function scrapeShiftsInBrowser(args: {
   dateStr: string;
-  selfPerson: MirusSelfPerson | null;
+  selfPerson: Pick<MirusSelfPerson, 'externalUserId' | 'displayName'> | null;
+  scope: 'own' | 'team' | 'all';
 }) {
-  const { dateStr, selfPerson } = args;
+  const { dateStr, selfPerson, scope } = args;
   const TIME = /(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/;
 
   function combine(date: string, time: string): string | null {
@@ -117,8 +140,41 @@ function scrapeShiftsInBrowser(args: {
     return m ? { start: m[1], end: m[2] } : null;
   }
 
+  if (scope === 'own') {
+    if (!selfPerson) return out;
+    // Team list already open: `Arbeitszeit` could belong to anyone.
+    for (const row of document.querySelectorAll('.row.mb-3')) {
+      if (/Arbeitszeit/i.test(row.textContent ?? '')) return out;
+    }
+    for (const labelEl of document.querySelectorAll('div, span, td, label, p, strong')) {
+      if (labelEl.children.length > 0) continue;
+      if (!/^Arbeitszeit\s*:?$/i.test(labelEl.textContent?.trim() ?? '')) continue;
+      if (labelEl.closest('.card.p-4')) continue;
+      let line: Element | null = labelEl;
+      let times: RegExpExecArray | null = null;
+      for (let up = 0; up < 3 && line && !times; up++) {
+        line = line.parentElement;
+        times = TIME.exec(line?.textContent ?? '');
+      }
+      if (!times) continue;
+      const badge = labelEl
+        .closest('.card')
+        ?.querySelector('.row.mb-2 .badge')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim();
+      pushShift(
+        selfPerson.displayName,
+        selfPerson.externalUserId,
+        times[1],
+        times[2],
+        badge && !/^Absenz/i.test(badge) ? badge : null,
+      );
+    }
+    return out;
+  }
+
   // --- Own day card (logged-in user; not in team avatar strip) ---
-  if (selfPerson) {
+  if (scope === 'all' && selfPerson) {
     const dayCards = document.querySelectorAll('.card.card-default.shadow.p-2, .card.card-default.shadow.mb-5');
     for (const dayCard of dayCards) {
       const subtitle = dayCard.querySelector('.card-subtitle')?.textContent?.trim() ?? '';
@@ -186,7 +242,7 @@ function scrapeShiftsInBrowser(args: {
   }
 
   // Fallback: parse body text blocks if card markup not found
-  if (out.length === 0) {
+  if (scope === 'all' && out.length === 0) {
     const body = document.body?.innerText || '';
     const lines = body.split(/\n/).map((l) => l.trim()).filter(Boolean);
     let i = 0;
@@ -401,6 +457,10 @@ async function openDayDetail(page: Page): Promise<boolean> {
 }
 
 async function resolveSelfPerson(page: Page, origin: string, loginHint: string): Promise<MirusSelfPerson | null> {
+  // Blazor draws the header after the page has loaded.
+  await page
+    .waitForSelector('.userProfileMenu img', { state: 'attached', timeout: 10000 })
+    .catch(() => undefined);
   const fromHeader = await page.evaluate(() => {
     const img = document.querySelector('.userProfileMenu img');
     const alt = img?.getAttribute('alt')?.trim() || '';
@@ -433,13 +493,20 @@ async function resolveSelfPerson(page: Page, origin: string, loginHint: string):
         .map((l) => l.trim())
         .filter(Boolean);
 
+      // With input fields the next line is the next label, not the value.
+      const FIELD_LABEL =
+        /^(vorname|nachname|name|e-?mail.*|benutzer.*|telefon.*|mobile?.*|handy.*|adresse.*|strasse.*|plz.*|ort|land|sprache.*|passwort.*|geburt.*|speichern|abbrechen)\s*[:*]?$/i;
+      const valueAfter = (i: number): string => {
+        const next = lines[i + 1] ?? '';
+        return FIELD_LABEL.test(next) ? '' : next;
+      };
       let first = '';
       let last = '';
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i];
-        if (/^vorname$/i.test(l) && lines[i + 1]) first = lines[i + 1];
-        if (/^nachname$/i.test(l) && lines[i + 1]) last = lines[i + 1];
-        if (/^name$/i.test(l) && lines[i + 1] && !first) first = lines[i + 1];
+        if (/^vorname$/i.test(l)) first = valueAfter(i);
+        if (/^nachname$/i.test(l)) last = valueAfter(i);
+        if (/^name$/i.test(l) && !first) first = valueAfter(i);
       }
 
       const inputs = [...document.querySelectorAll('input, textarea')];
@@ -449,7 +516,10 @@ async function resolveSelfPerson(page: Page, origin: string, loginHint: string):
           const name = el.getAttribute('name') || '';
           const aria = el.getAttribute('aria-label') || '';
           const placeholder = el.getAttribute('placeholder') || '';
-          const hay = `${id} ${name} ${aria} ${placeholder}`;
+          const label = [...((el as HTMLInputElement).labels ?? [])]
+            .map((l) => l.textContent ?? '')
+            .join(' ');
+          const hay = `${id} ${name} ${aria} ${placeholder} ${label}`;
           if (!re.test(hay)) continue;
           const v = (el as HTMLInputElement).value?.trim();
           if (v) return v;
@@ -478,13 +548,14 @@ async function resolveSelfPerson(page: Page, origin: string, loginHint: string):
   if (!displayName) {
     displayName = email || loginHint.trim() || 'Mirus-Konto (eigene Schicht)';
   }
-  if (!personId) {
-    personId = email ? email.toLowerCase() : loginHint.trim().toLowerCase();
-  }
-  if (!personId) return null;
+  const login = loginHint.trim().toLowerCase();
+  if (!login) return null;
 
-  logger.log(`Mirus self person: ${displayName} (${personId})`);
-  return { externalUserId: personId, displayName };
+  const aliases = [
+    ...new Set([personId, email, login].filter((v): v is string => !!v).map((v) => v.toLowerCase())),
+  ];
+  logger.log(`Mirus self person: ${displayName} (${aliases.join(', ')})`);
+  return { externalUserId: mirusLoginAccountId(login), displayName, aliases };
 }
 
 async function scrapeDay(
@@ -497,17 +568,21 @@ async function scrapeDay(
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => undefined);
   // Blazor needs time to render the avatar strip / own day card
-  await page.waitForSelector(
-    '.team-color-container, .card.card-default, text=Arbeitszeit, text=Absenz',
-    {
-      timeout: 45000,
-    },
-  ).catch(() => undefined);
+  await page
+    .waitForSelector('.team-color-container, .card.card-default', { timeout: 15000 })
+    .catch(() => undefined);
   await page.waitForTimeout(2000);
 
   if (page.url().includes('/Account/Login')) {
     throw new Error('Mirus session expired while opening shift plan');
   }
+
+  // Own shift first: opening the team list can remove the own day card from the page.
+  const ownRows = await page.evaluate(scrapeShiftsInBrowser, {
+    dateStr,
+    selfPerson,
+    scope: 'own' as const,
+  });
 
   const opened = await openDayDetail(page);
   if (!opened) {
@@ -518,14 +593,13 @@ async function scrapeDay(
     await page.waitForTimeout(1500);
   }
 
-  const rows = await page.evaluate(scrapeShiftsInBrowser, { dateStr, selfPerson });
-  const selfId = selfPerson?.externalUserId?.toLowerCase();
-  const selfName = selfPerson?.displayName?.toLowerCase().replace(/\s+/g, ' ');
-  const selfCount = rows.filter((r) => {
-    const id = r.externalUserId.toLowerCase();
-    const name = r.displayName.toLowerCase().replace(/\s+/g, ' ');
-    return (selfId && id === selfId) || (selfName && name === selfName);
-  }).length;
+  const listed = await page.evaluate(scrapeShiftsInBrowser, {
+    dateStr,
+    selfPerson,
+    scope: ownRows.length > 0 ? ('team' as const) : ('all' as const),
+  });
+  const rows = [...ownRows, ...listed];
+  const selfCount = rows.filter((r) => r.externalUserId === selfPerson?.externalUserId).length;
   logger.log(
     `Mirus ${dateStr}: scraped ${rows.length} (self=${selfCount}, team=${rows.length - selfCount}, expanded=${opened})`,
   );
