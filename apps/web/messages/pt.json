@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Avaliações por 100 partidas, por semana",
       "reviewsPerWeek": "Avaliações por semana",
       "printTitle": "Códigos QR e ficheiros de impressão",
-      "printHint": "Use um código próprio para cada local, senão não é possível comparar. O ficheiro para a gráfica tem sangria, a folha A4 é para a impressora do escritório. Os expositores da gráfica são A6 e os da folha A4 são A7; ambos dobram-se e encaixam-se sem cola.",
+      "printHint": "Use um código próprio para cada local, senão não é possível comparar. O ficheiro para a gráfica tem sangria, a folha A4 é para a impressora do escritório. Os expositores da gráfica são A6 e os da folha A4 são A7; ambos dobram-se e encaixam-se sem cola. Os cartazes da gráfica são A3 e os da impressora do escritório são A4.",
       "showArchived": "Mostrar arquivados ({count})",
       "hideArchived": "Ocultar arquivados",
       "pieces": "{count} unidades",
@@ -3044,6 +3044,7 @@
       "material": "Tipo",
       "placement": "Local",
       "design": "Design",
+      "designClassic": "Padrão",
       "quantity": "Quantas unidades estão expostas?",
       "quantityHint": "Opcional, para comparar «Leituras por unidade»",
       "cancel": "Cancelar",
@@ -3065,6 +3066,7 @@
       "materials": {
         "CARD_A7": "Cartão A7",
         "TENT": "Expositor triangular",
+        "POSTER": "Cartaz",
         "VOUCHER": "Voucher de bebida"
       },
       "placements": {

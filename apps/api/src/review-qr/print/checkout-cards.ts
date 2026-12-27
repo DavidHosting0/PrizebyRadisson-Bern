@@ -132,13 +132,13 @@ function codeAndAsk(doc: Doc, c: Palette, job: PrintJob, top: number, qr: number
   drawLogo(doc, c.ink, EDGE, height - 6 - logoHeight(17), 17);
 }
 
-const CARDS: Record<Exclude<ReviewCardDesign, 'CLASSIC'>, [front: Draw, back: Draw]> = {
+const CARDS: Record<ReviewCardDesign, [front: Draw, back: Draw]> = {
   THANKS: [thanksFront, thanksBack],
   JOURNEY: [journeyFront, journeyBack],
   SEE_YOU: [seeYouFront, seeYouBack],
   TWO_MINUTES: [twoMinutesFront, twoMinutesBack],
 };
 
-export function checkoutCard(job: PrintJob, design: Exclude<ReviewCardDesign, 'CLASSIC'>): Side[] {
-  return CARDS[design].map((draw) => side(job, draw));
+export function checkoutCard(job: PrintJob): Side[] | undefined {
+  return CARDS[job.design as ReviewCardDesign]?.map((draw) => side(job, draw));
 }

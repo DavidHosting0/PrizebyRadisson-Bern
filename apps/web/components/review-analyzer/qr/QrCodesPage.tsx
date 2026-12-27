@@ -5,8 +5,7 @@ import { useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
-  hasCardDesigns,
-  REVIEW_CARD_DESIGNS,
+  REVIEW_DESIGN_TITLES,
   type ReviewPrintFormat,
   type ReviewQrCodeRow,
   type ReviewQrMaterial,
@@ -233,7 +232,7 @@ function CodeRow({ code, onEdit }: { code: ReviewQrCodeRow; onEdit: () => void }
           {[
             t(`materials.${code.material}`),
             t(`placements.${code.placement}`),
-            hasCardDesigns(code.material, code.placement) ? `«${REVIEW_CARD_DESIGNS[code.design]}»` : null,
+            code.design === 'CLASSIC' ? null : `«${REVIEW_DESIGN_TITLES[code.design]}»`,
             code.quantity ? t('pieces', { count: code.quantity }) : null,
             code.url.replace(/^https:\/\//, ''),
             code.lastScanAt

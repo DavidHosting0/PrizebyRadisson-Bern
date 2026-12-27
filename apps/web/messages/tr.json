@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Haftalık, 100 çıkış başına değerlendirme",
       "reviewsPerWeek": "Haftalık değerlendirmeler",
       "printTitle": "QR kodları ve baskı dosyaları",
-      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir.",
+      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir. Afişler matbaadan A3, ofis yazıcısından A4 boyutunda çıkar.",
       "showArchived": "Arşivlenenleri göster ({count})",
       "hideArchived": "Arşivlenenleri gizle",
       "pieces": "{count} adet",
@@ -3044,6 +3044,7 @@
       "material": "Tür",
       "placement": "Yer",
       "design": "Tasarım",
+      "designClassic": "Standart",
       "quantity": "Kaç adet yerleştirildi?",
       "quantityHint": "İsteğe bağlı, “Adet başına tarama” karşılaştırması için",
       "cancel": "İptal",
@@ -3065,6 +3066,7 @@
       "materials": {
         "CARD_A7": "A7 kart",
         "TENT": "Üçgen masa kartı",
+        "POSTER": "Afiş",
         "VOUCHER": "İçecek kuponu"
       },
       "placements": {

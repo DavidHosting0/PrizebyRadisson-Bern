@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Reseñas por cada 100 salidas, por semana",
       "reviewsPerWeek": "Reseñas por semana",
       "printTitle": "Códigos QR y archivos de impresión",
-      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento.",
+      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento. Los carteles de la imprenta son A3 y los de la impresora de la oficina, A4.",
       "showArchived": "Mostrar archivados ({count})",
       "hideArchived": "Ocultar archivados",
       "pieces": "{count} unidades",
@@ -3044,6 +3044,7 @@
       "material": "Tipo",
       "placement": "Lugar",
       "design": "Diseño",
+      "designClassic": "Estándar",
       "quantity": "¿Cuántas unidades están colocadas?",
       "quantityHint": "Opcional, para comparar «Escaneos por unidad»",
       "cancel": "Cancelar",
@@ -3065,6 +3066,7 @@
       "materials": {
         "CARD_A7": "Tarjeta A7",
         "TENT": "Expositor triangular",
+        "POSTER": "Cartel",
         "VOUCHER": "Vale de bebida"
       },
       "placements": {

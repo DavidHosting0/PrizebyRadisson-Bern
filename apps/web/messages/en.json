@@ -3060,7 +3060,7 @@
       "ratePerWeek": "Reviews per 100 departures, per week",
       "reviewsPerWeek": "Reviews per week",
       "printTitle": "QR codes and print files",
-      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue.",
+      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue. Posters are A3 from the print shop and A4 from the office printer.",
       "showArchived": "Show archived ({count})",
       "hideArchived": "Hide archived",
       "pieces": "{count} pieces",
@@ -3081,6 +3081,7 @@
       "material": "Kind",
       "placement": "Place",
       "design": "Design",
+      "designClassic": "Standard",
       "quantity": "How many pieces are on display?",
       "quantityHint": "Optional, for the comparison “Scans per piece”",
       "cancel": "Cancel",
@@ -3102,6 +3103,7 @@
       "materials": {
         "CARD_A7": "A7 card",
         "TENT": "Table tent",
+        "POSTER": "Poster",
         "VOUCHER": "Drink voucher"
       },
       "placements": {

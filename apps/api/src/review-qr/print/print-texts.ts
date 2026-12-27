@@ -1,4 +1,4 @@
-import type { ReviewQrPlacement } from '@housekeeping/shared';
+import type { ReviewQrPlacement, ReviewSaying } from '@housekeeping/shared';
 
 /** One text in German (Swiss spelling) and English; every printed piece carries both. */
 export type PrintText = { de: string; en: string };
@@ -51,6 +51,25 @@ export const CHECKOUT_CARDS = {
     en: 'Not possible yet? Booking.com will invite you by email after your stay.',
   },
 } satisfies Record<string, PrintText | string[] | PrintText[]>;
+
+/**
+ * Sayings for table tents and posters. The English line is a joke of its own, not a translation.
+ * All of them are open questions or invitations; none asks for a good review.
+ */
+export const SAYINGS: Record<ReviewSaying, PrintText> = {
+  FLOOR: { de: 'Welche Etage\ndarf’s sein?', en: 'Which floor, please?' },
+  SILENCE: { de: 'Peinliche Stille?\nEinfach scannen.', en: 'Awkward silence? Just scan.' },
+  EGG: { de: 'Das Gelbe\nvom Ei?', en: 'Sunny side up?' },
+  COFFEE: { de: 'Erst der Kaffee,\ndann die Meinung.', en: 'Coffee first, opinions later.' },
+  VIEW: { de: 'Die Aussicht bleibt.\nDen Rest können\nwir ändern.', en: 'The view stays. The rest we can change.' },
+  SHAKEN: { de: 'Geschüttelt\noder gerührt?', en: 'Shaken or stirred?' },
+  PILLOW: { de: 'Das Kissen\nschweigt.\nUnd Sie?', en: 'The pillow won’t tell. Will you?' },
+  SHEEP: { de: 'Wie viele\nSchäfchen\nwaren es?', en: 'How many sheep did it take?' },
+  MUMS: { de: 'Unsere Mamis\nfinden uns super.\nUnd Sie?', en: 'Our mums think we’re great. And you?' },
+  TAXI: { de: 'Erzählen Sie es\nnicht nur\nim Taxi.', en: 'Don’t just tell the taxi driver.' },
+  MOUTHFUL: { de: 'Mit vollem Mund\nspricht man nicht.\nTippen geht.', en: 'Don’t talk with your mouth full. Typing is fine.' },
+  UP_HERE: { de: 'Was hier oben\npassiert, darf\nauf Booking.com.', en: 'What happens up here can go on Booking.com.' },
+};
 
 export const BACK_TITLE: PrintText = { de: 'Zwei Minuten für uns?', en: 'Two minutes for us?' };
 

@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
-  hasCardDesigns,
-  REVIEW_CARD_DESIGNS,
+  designsFor,
+  REVIEW_DESIGN_TITLES,
   REVIEW_QR_MATERIALS,
   REVIEW_QR_PLACEMENTS,
-  type ReviewCardDesign,
+  type ReviewDesign,
   type ReviewQrCodeRow,
   type ReviewQrMaterial,
   type ReviewQrPlacement,
@@ -24,7 +24,10 @@ export function QrCodeDialog({ code, onClose }: { code: ReviewQrCodeRow | null; 
   const [name, setName] = useState(code?.name ?? '');
   const [placement, setPlacement] = useState<ReviewQrPlacement>(code?.placement ?? 'ROOM');
   const [material, setMaterial] = useState<ReviewQrMaterial>(code?.material ?? 'TENT');
-  const [design, setDesign] = useState<ReviewCardDesign>('CLASSIC');
+  const designs = designsFor(material, placement);
+  const [picked, setPicked] = useState<ReviewDesign>('CLASSIC');
+  // Another kind or place may not offer the design picked before.
+  const design = designs.includes(picked) ? picked : 'CLASSIC';
   const [quantity, setQuantity] = useState(code?.quantity ? String(code.quantity) : '');
   const pieces = quantity.trim() ? Number(quantity) : null;
   const valid = name.trim().length >= 2 && (pieces == null || (Number.isInteger(pieces) && pieces >= 1));
@@ -82,16 +85,16 @@ export function QrCodeDialog({ code, onClose }: { code: ReviewQrCodeRow | null; 
             </Field>
           </div>
         )}
-        {!code && hasCardDesigns(material, placement) ? (
+        {!code && designs.length > 1 ? (
           <Field label={t('design')}>
             <select
               className={FIELD_INPUT}
               value={design}
-              onChange={(e) => setDesign(e.target.value as ReviewCardDesign)}
+              onChange={(e) => setPicked(e.target.value as ReviewDesign)}
             >
-              {Object.entries(REVIEW_CARD_DESIGNS).map(([key, title]) => (
-                <option key={key} value={key}>
-                  {title}
+              {designs.map((d) => (
+                <option key={d} value={d}>
+                  {d === 'CLASSIC' ? t('designClassic') : REVIEW_DESIGN_TITLES[d]}
                 </option>
               ))}
             </select>

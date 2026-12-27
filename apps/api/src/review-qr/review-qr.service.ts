@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
-  hasCardDesigns,
+  designsFor,
+  type ReviewDesign,
   type ReviewPrintFormat,
   type ReviewQrCodeRow,
   type ReviewQrSettings,
@@ -61,7 +62,7 @@ export class ReviewQrService {
       name: dto.name.trim(),
       placement: dto.placement,
       material: dto.material,
-      design: hasCardDesigns(dto.material, dto.placement) ? dto.design : undefined,
+      design: designsFor(dto.material, dto.placement).find((d) => d === dto.design),
       quantity: dto.quantity ?? null,
     };
     if (dto.slug) return this.insert(dto.slug, data);
@@ -111,14 +112,14 @@ export class ReviewQrService {
         name: code.name,
         placement: code.placement,
         material: code.material,
-        design: code.design,
+        design: code.design as ReviewDesign,
         url: qrUrl(settings, code.slug),
         contactEmail: settings.contactEmail,
         voucherOffer: { de: settings.voucherOfferDe, en: settings.voucherOfferEn },
       },
       format,
     );
-    const kind = { CARD_A7: 'karte-a7', TENT: 'aufsteller', VOUCHER: 'voucher' }[code.material];
+    const kind = { CARD_A7: 'karte-a7', TENT: 'aufsteller', POSTER: 'plakat', VOUCHER: 'voucher' }[code.material];
     return { body, filename: `${kind}-${code.slug}-${format === 'shop' ? 'druckerei' : 'a4'}.pdf` };
   }
 
@@ -164,7 +165,7 @@ export class ReviewQrService {
           name: c.name,
           placement: c.placement,
           material: c.material,
-          design: c.design,
+          design: c.design as ReviewDesign,
           quantity: c.quantity,
           active: c.active,
           url: qrUrl(settings, c.slug),

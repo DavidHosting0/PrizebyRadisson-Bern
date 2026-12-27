@@ -142,22 +142,53 @@ export const REVIEW_QR_PLACEMENTS = [
 export type ReviewQrPlacement = (typeof REVIEW_QR_PLACEMENTS)[number];
 
 /** What the code is printed on. */
-export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'VOUCHER'] as const;
+export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'POSTER', 'VOUCHER'] as const;
 export type ReviewQrMaterial = (typeof REVIEW_QR_MATERIALS)[number];
 
 /** Cards the front office hands out at check-out. The name is the line printed on the front. */
 export const REVIEW_CARD_DESIGNS = {
-  CLASSIC: 'Wie war’s?',
   THANKS: 'Danke',
   JOURNEY: 'Gute Reise',
   SEE_YOU: 'Bis bald in Bern',
   TWO_MINUTES: 'Zwei Minuten Zeit?',
 } as const;
-export type ReviewCardDesign = keyof typeof REVIEW_CARD_DESIGNS;
 
-/** Only these cards come in several designs. */
-export const hasCardDesigns = (material: ReviewQrMaterial, placement: ReviewQrPlacement) =>
-  material === 'CARD_A7' && placement === 'CHECKOUT';
+/** Sayings with a drawing, for table tents and posters alike. */
+export const REVIEW_SAYINGS = {
+  FLOOR: 'Welche Etage darf’s sein?',
+  SILENCE: 'Peinliche Stille?',
+  EGG: 'Das Gelbe vom Ei?',
+  COFFEE: 'Erst der Kaffee',
+  VIEW: 'Die Aussicht bleibt',
+  SHAKEN: 'Geschüttelt oder gerührt?',
+  PILLOW: 'Das Kissen schweigt',
+  SHEEP: 'Wie viele Schäfchen?',
+  MUMS: 'Unsere Mamis',
+  TAXI: 'Nicht nur im Taxi',
+  MOUTHFUL: 'Mit vollem Mund',
+  UP_HERE: 'Was hier oben passiert',
+} as const;
+
+export type ReviewCardDesign = keyof typeof REVIEW_CARD_DESIGNS;
+export type ReviewSaying = keyof typeof REVIEW_SAYINGS;
+/** CLASSIC is the plain design; its headline depends on the place. */
+export type ReviewDesign = 'CLASSIC' | ReviewCardDesign | ReviewSaying;
+
+export const REVIEW_DESIGN_TITLES: Record<Exclude<ReviewDesign, 'CLASSIC'>, string> = {
+  ...REVIEW_CARD_DESIGNS,
+  ...REVIEW_SAYINGS,
+};
+
+/** The designs a piece can be printed in, CLASSIC first. */
+export function designsFor(material: ReviewQrMaterial, placement: ReviewQrPlacement): ReviewDesign[] {
+  const more =
+    material === 'TENT' || material === 'POSTER'
+      ? REVIEW_SAYINGS
+      : material === 'CARD_A7' && placement === 'CHECKOUT'
+        ? REVIEW_CARD_DESIGNS
+        : {};
+  return ['CLASSIC', ...(Object.keys(more) as ReviewDesign[])];
+}
 
 /** Print shop: single piece with bleed. Office: A4 sheet with cut marks. */
 export const REVIEW_PRINT_FORMATS = ['shop', 'office'] as const;
@@ -194,7 +225,7 @@ export type ReviewQrCodeRow = {
   name: string;
   placement: ReviewQrPlacement;
   material: ReviewQrMaterial;
-  design: ReviewCardDesign;
+  design: ReviewDesign;
   /** How many pieces are on display; makes 1 card and 188 room tents comparable. */
   quantity: number | null;
   active: boolean;

@@ -3060,7 +3060,7 @@
       "ratePerWeek": "Bewertungen pro 100 Abreisen, pro Woche",
       "reviewsPerWeek": "Bewertungen pro Woche",
       "printTitle": "QR-Codes und Druckdateien",
-      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt.",
+      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt. Plakate sind aus der Druckerei A3, vom Bürodrucker A4.",
       "showArchived": "Archivierte anzeigen ({count})",
       "hideArchived": "Archivierte ausblenden",
       "pieces": "{count} Stück",
@@ -3081,6 +3081,7 @@
       "material": "Art",
       "placement": "Ort",
       "design": "Design",
+      "designClassic": "Standard",
       "quantity": "Wie viele Stück sind aufgestellt?",
       "quantityHint": "Optional, für den Vergleich «Scans pro Stück»",
       "cancel": "Abbrechen",
@@ -3102,6 +3103,7 @@
       "materials": {
         "CARD_A7": "Karte A7",
         "TENT": "Dreiecksaufsteller",
+        "POSTER": "Plakat",
         "VOUCHER": "Getränke-Voucher"
       },
       "placements": {

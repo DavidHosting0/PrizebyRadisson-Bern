@@ -1,7 +1,7 @@
 'use client';
 
 import type {
-  ReviewCardDesign,
+  ReviewDesign,
   ReviewPrintFormat,
   ReviewQrCodeRow,
   ReviewQrMaterial,
@@ -17,7 +17,7 @@ export type NewReviewQrCode = {
   name: string;
   placement: ReviewQrPlacement;
   material: ReviewQrMaterial;
-  design?: ReviewCardDesign;
+  design?: ReviewDesign;
   quantity?: number;
 };
 

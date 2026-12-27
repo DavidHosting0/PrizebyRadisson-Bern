@@ -1,5 +1,5 @@
 import qrcode from 'qrcode-generator';
-import type { ReviewCardDesign, ReviewQrMaterial, ReviewQrPlacement } from '@housekeeping/shared';
+import type { ReviewDesign, ReviewQrMaterial, ReviewQrPlacement } from '@housekeeping/shared';
 import { LOGO_HEIGHT, LOGO_MARK_PATH, LOGO_WIDTH, LOGO_WORDMARK_PATH, MARK_HEIGHT } from './logo-paths';
 import { REVIEW_ASK, type PrintText } from './print-texts';
 
@@ -37,8 +37,7 @@ export type PrintJob = {
   name: string;
   placement: ReviewQrPlacement;
   material: ReviewQrMaterial;
-  /** Only for cards handed out at check-out. */
-  design: ReviewCardDesign;
+  design: ReviewDesign;
   /** Full address in the QR code, e.g. https://prizebern.com/q/zimmer. Never printed as text (the hotel's wish). */
   url: string;
   /** In the code on the second side of the table tent. */

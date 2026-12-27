@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import { PDFArray, PDFDocument, PDFName } from 'pdf-lib';
 import {
   DEFAULT_REVIEW_QR_SETTINGS,
-  hasCardDesigns,
+  designsFor,
   REVIEW_CARD_DESIGNS,
   REVIEW_QR_MATERIALS,
   REVIEW_QR_PLACEMENTS,
   REVIEW_QR_SLUG_MAX,
-  type ReviewCardDesign,
+  REVIEW_SAYINGS,
+  type ReviewDesign,
+  type ReviewQrMaterial,
+  type ReviewQrPlacement,
 } from '@housekeeping/shared';
 import {
   cleanHttpsUrl,
@@ -22,7 +25,7 @@ import {
 import { A7, qrMatrix } from './print/drawing';
 import { renderReviewPrint } from './print/review-print';
 import { TENT, TENT_FOLDS, TENT_HEIGHT, TENT_SLITS } from './print/tent-net';
-import { CHECKOUT_CARDS, VOUCHER } from './print/print-texts';
+import { CHECKOUT_CARDS, SAYINGS, VOUCHER } from './print/print-texts';
 
 const mm = (points: number) => Math.round((points / 72) * 254) / 10;
 
@@ -70,8 +73,18 @@ test('the voucher never ties the drink to a review (Booking.com forbids it)', ()
   assert.match(VOUCHER.terms.en, /does not depend on a review/);
 });
 
-test('the check-out cards ask neutrally: no reward, no wish for a good review', () => {
-  assert.doesNotMatch(JSON.stringify(CHECKOUT_CARDS), /Getränk|drink|Rabatt|discount|Voucher|gute Bewertung|good review|Sterne|stars|prizebern/i);
+test('cards and sayings ask neutrally: no reward, no wish for a good review, no address of ours', () => {
+  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS]);
+  assert.doesNotMatch(texts, /Getränk|drink|Rabatt|discount|Voucher|gute Bewertung|good review|Sterne|stars|prizebern/i);
+});
+
+test('each kind only offers the designs that are drawn for it', () => {
+  assert.deepEqual(designsFor('CARD_A7', 'CHECKOUT'), ['CLASSIC', ...Object.keys(REVIEW_CARD_DESIGNS)]);
+  assert.deepEqual(designsFor('CARD_A7', 'ROOM'), ['CLASSIC']);
+  assert.deepEqual(designsFor('VOUCHER', 'CHECKIN'), ['CLASSIC']);
+  for (const material of ['TENT', 'POSTER'] as const) {
+    assert.deepEqual(designsFor(material, 'BAR'), ['CLASSIC', ...Object.keys(REVIEW_SAYINGS)]);
+  }
 });
 
 test('the flaps of the table tent slide into each other and close the base', () => {
@@ -90,13 +103,14 @@ test('every place and material gives print files in the right size', async () =>
     CARD_A7: { width: A7.width, height: A7.height, shopPages: 2 },
     VOUCHER: { width: A7.height, height: A7.width, shopPages: 2 },
     TENT: { width: TENT.width, height: TENT_HEIGHT, shopPages: 2 },
+    POSTER: { width: 297, height: 420, shopPages: 1 },
   };
-  const designs = Object.keys(REVIEW_CARD_DESIGNS) as ReviewCardDesign[];
-  const pieces = REVIEW_QR_PLACEMENTS.flatMap((placement) =>
-    REVIEW_QR_MATERIALS.flatMap((material) =>
-      (hasCardDesigns(material, placement) ? designs : (['CLASSIC'] as const)).map((design) => ({ placement, material, design })),
-    ),
-  );
+  // The plain design everywhere, every other design once per kind.
+  const pieces: Array<{ placement: ReviewQrPlacement; material: ReviewQrMaterial; design: ReviewDesign }> = [];
+  for (const material of REVIEW_QR_MATERIALS) {
+    for (const placement of REVIEW_QR_PLACEMENTS) pieces.push({ placement, material, design: 'CLASSIC' });
+    for (const design of designsFor(material, 'CHECKOUT').slice(1)) pieces.push({ placement: 'CHECKOUT', material, design });
+  }
   for (const { placement, material, design } of pieces) {
     const job = {
       name: 'Test',
@@ -119,7 +133,7 @@ test('every place and material gives print files in the right size', async () =>
     }
 
     const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
-    assert.equal(office.getPageCount(), material === 'TENT' ? 1 : 2);
+    assert.equal(office.getPageCount(), material === 'TENT' || material === 'POSTER' ? 1 : 2);
     const sheet = office.getPage(0);
     assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), [210, 297]);
   }

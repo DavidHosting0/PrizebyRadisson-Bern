@@ -2,10 +2,7 @@
 CREATE TYPE "ReviewQrPlacement" AS ENUM ('ROOM', 'HOUSEKEEPING', 'CHECKIN', 'CHECKOUT', 'BREAKFAST', 'BAR', 'ELEVATOR', 'OTHER');
 
 -- CreateEnum
-CREATE TYPE "ReviewQrMaterial" AS ENUM ('CARD_A7', 'TENT', 'VOUCHER');
-
--- CreateEnum
-CREATE TYPE "ReviewCardDesign" AS ENUM ('CLASSIC', 'THANKS', 'JOURNEY', 'SEE_YOU', 'TWO_MINUTES');
+CREATE TYPE "ReviewQrMaterial" AS ENUM ('CARD_A7', 'TENT', 'POSTER', 'VOUCHER');
 
 -- CreateTable
 CREATE TABLE "ReviewQrCode" (
@@ -14,7 +11,7 @@ CREATE TABLE "ReviewQrCode" (
     "name" TEXT NOT NULL,
     "placement" "ReviewQrPlacement" NOT NULL,
     "material" "ReviewQrMaterial" NOT NULL,
-    "design" "ReviewCardDesign" NOT NULL DEFAULT 'CLASSIC',
+    "design" TEXT NOT NULL DEFAULT 'CLASSIC',
     "quantity" INTEGER,
     "active" BOOLEAN NOT NULL DEFAULT true,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -59,4 +56,16 @@ INSERT INTO "ReviewQrCode" ("id", "slug", "name", "placement", "material", "desi
     ('reviewqr_danke',   'danke',   'Check-out-Karte «Danke»',                    'CHECKOUT', 'CARD_A7', 'THANKS',     CURRENT_TIMESTAMP),
     ('reviewqr_reise',   'reise',   'Check-out-Karte «Gute Reise»',               'CHECKOUT', 'CARD_A7', 'JOURNEY',    CURRENT_TIMESTAMP),
     ('reviewqr_bisbald', 'bisbald', 'Check-out-Karte «Bis bald in Bern»',         'CHECKOUT', 'CARD_A7', 'SEE_YOU',    CURRENT_TIMESTAMP),
-    ('reviewqr_minuten', 'minuten', 'Check-out-Karte «Zwei Minuten Zeit?»',  'CHECKOUT', 'CARD_A7', 'TWO_MINUTES', CURRENT_TIMESTAMP);
+    ('reviewqr_minuten', 'minuten', 'Check-out-Karte «Zwei Minuten Zeit?»',  'CHECKOUT', 'CARD_A7', 'TWO_MINUTES', CURRENT_TIMESTAMP),
+    ('reviewqr_etage',    'etage',    'Plakat Lift «Welche Etage darf’s sein?»',         'ELEVATOR',  'POSTER', 'FLOOR',    CURRENT_TIMESTAMP),
+    ('reviewqr_stille',   'stille',   'Plakat Lift «Peinliche Stille?»',                 'ELEVATOR',  'POSTER', 'SILENCE',  CURRENT_TIMESTAMP),
+    ('reviewqr_ei',       'ei',       'Plakat Frühstück «Das Gelbe vom Ei?»',            'BREAKFAST', 'POSTER', 'EGG',      CURRENT_TIMESTAMP),
+    ('reviewqr_kaffee',   'kaffee',   'Plakat Frühstück «Erst der Kaffee»',              'BREAKFAST', 'POSTER', 'COFFEE',   CURRENT_TIMESTAMP),
+    ('reviewqr_aussicht', 'aussicht', 'Plakat Rooftop-Bar «Die Aussicht bleibt»',        'BAR',       'POSTER', 'VIEW',     CURRENT_TIMESTAMP),
+    ('reviewqr_shaken',   'shaken',   'Plakat Rooftop-Bar «Geschüttelt oder gerührt?»',  'BAR',       'POSTER', 'SHAKEN',   CURRENT_TIMESTAMP),
+    ('reviewqr_kissen',   'kissen',   'Aufsteller Zimmer «Das Kissen schweigt»',         'ROOM',      'TENT',   'PILLOW',   CURRENT_TIMESTAMP),
+    ('reviewqr_schaf',    'schaf',    'Aufsteller Zimmer «Wie viele Schäfchen?»',        'ROOM',      'TENT',   'SHEEP',    CURRENT_TIMESTAMP),
+    ('reviewqr_mamis',    'mamis',    'Aufsteller Rezeption «Unsere Mamis»',             'CHECKIN',   'TENT',   'MUMS',     CURRENT_TIMESTAMP),
+    ('reviewqr_taxi',     'taxi',     'Aufsteller Rezeption «Nicht nur im Taxi»',        'CHECKIN',   'TENT',   'TAXI',     CURRENT_TIMESTAMP),
+    ('reviewqr_gipfeli',  'gipfeli',  'Aufsteller Frühstück «Mit vollem Mund»',          'BREAKFAST', 'TENT',   'MOUTHFUL', CURRENT_TIMESTAMP),
+    ('reviewqr_oben',     'oben',     'Aufsteller Rooftop-Bar «Was hier oben passiert»', 'BAR',       'TENT',   'UP_HERE',  CURRENT_TIMESTAMP);
