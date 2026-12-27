@@ -20,6 +20,7 @@ import {
   IconEventRadar,
   IconPackage,
   IconPerformance,
+  IconPrinter,
   IconPuzzle,
   IconReservations,
   IconReviewAnalyzer,
@@ -42,6 +43,7 @@ const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a/guide-access': IconGuide,
   '/a/schichtuebergabe': IconClipboard,
   '/a/leihartikel': IconPackage,
+  '/a/drucker': IconPrinter,
   '/a/reservations-stats': IconReservations,
   '/a/arrival-check': IconArrivalCheck,
   '/a/activity-log': IconClipboard,
@@ -95,6 +97,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           { href: '/a/guide-access', label: 'Anleitungen: Zugriff' },
           { href: '/a/schichtuebergabe', label: 'To-Do-Vorlagen' },
           { href: '/a/leihartikel', label: 'Leihartikel' },
+          { href: '/a/drucker', label: 'Drucker' },
         ],
       },
       {

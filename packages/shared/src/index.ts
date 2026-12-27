@@ -43,6 +43,7 @@ export * from './team-chat-media';
 export * from './room-suggestion';
 export * from './review-analyzer';
 export * from './breakfast';
+export * from './print';
 
 export const WS_EVENTS = {
   SERVICE_REQUEST_CREATED: 'service_request.created',

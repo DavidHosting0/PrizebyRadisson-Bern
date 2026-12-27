@@ -459,6 +459,38 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat das Dossier von {res} geöffnet',
     { targets: { res: reservation } },
   ),
+  'GET /print/registration-card/:reservationId': view(
+    'print.registration_card',
+    GUESTS,
+    NORMAL,
+    'hat den Meldeschein für {res} geöffnet',
+    { targets: { res: reservation } },
+  ),
+  'POST /print/jobs/registration-card': ev(
+    'print.job.registration_card',
+    GUESTS,
+    NORMAL,
+    'hat den Meldeschein für {res} gedruckt',
+    { targets: { res: body('reservation', 'reservationId') } },
+  ),
+  'POST /print/printers/:id/test-page': ev('print.job.test_page', SETTINGS, TECHNICAL, 'hat eine Testseite gedruckt'),
+  'PATCH /print/printers/:id': ev('print.printer.update', SETTINGS, NORMAL, 'hat einen Drucker bearbeitet', { keep: 'all' }),
+  'POST /print/stations': ev('print.station.create', SETTINGS, IMPORTANT, 'hat den Druck-PC {name} angelegt', {
+    targets: { name: quoted('name') },
+  }),
+  'POST /print/stations/:id/pairing-code': ev(
+    'print.station.pairing_code',
+    SETTINGS,
+    IMPORTANT,
+    'hat einen Kopplungscode für einen Druck-PC erstellt',
+  ),
+  'DELETE /print/stations/:id': ev('print.station.delete', SETTINGS, IMPORTANT, 'hat einen Druck-PC entfernt'),
+  // The print computer itself; nobody is signed in there.
+  'POST /print/station/pair': ev('print.station.pair', SETTINGS, IMPORTANT, 'hat einen Druck-PC gekoppelt', {
+    failText: 'wollte einen Druck-PC mit einem falschen Code koppeln',
+  }),
+  'PUT /print/station/printers': skip('print.station.printers', SETTINGS),
+  'POST /print/station/jobs/:id': skip('print.station.job', SETTINGS),
   'GET /room-management/rooms/:roomId': view('room_management.room.view', GUESTS, NORMAL, 'hat die Zimmerakte von {room} geöffnet', {
     targets: { room },
   }),
