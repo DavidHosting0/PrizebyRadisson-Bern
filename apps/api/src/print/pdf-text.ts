@@ -3,8 +3,9 @@ import path from 'node:path';
 
 /**
  * Text for printed documents. The PDF standard fonts only know Western European
- * letters, so Inter and Open Sans are embedded; they come as one file per alphabet, and each
- * piece of text uses the first file that has its letters (Łukasz, Şahin, Nguyễn, Юлія, Ελένη).
+ * letters, so Inter and Carlito (the free twin of Calibri) are embedded; they come as one
+ * file per alphabet, and each piece of text uses the first file that has its letters
+ * (Łukasz, Şahin, Nguyễn, Юлія, Ελένη).
  */
 
 // dist/print and src/print both sit two levels below apps/api.
@@ -12,7 +13,7 @@ const ASSETS = path.resolve(__dirname, '..', '..', 'assets', 'print');
 const ALPHABETS = ['latin', 'latin-ext', 'cyrillic', 'greek', 'vietnamese'] as const;
 
 /** The families and weights in assets/print. */
-const FAMILIES = { inter: [400, 700], 'open-sans': [400, 600] } as const;
+const FAMILIES = { inter: [400, 700], carlito: [400, 700] } as const;
 
 export type Family = keyof typeof FAMILIES;
 export type Weight = (typeof FAMILIES)[Family][number];

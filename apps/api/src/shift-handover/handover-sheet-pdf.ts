@@ -33,8 +33,8 @@ const TINT = '#f4f4f4';
 const PINK_RULE = '#f0a3c8';
 const PINK_TINT = '#fdf0f6';
 
-const TEXT = { family: 'open-sans', weight: 400, size: 9.8, color: INK } as const;
-const BOLD = { ...TEXT, weight: 600 } as const;
+const TEXT = { family: 'carlito', weight: 400, size: 11, color: INK } as const;
+const BOLD = { ...TEXT, weight: 700 } as const;
 const LINE_HEIGHT = 14;
 /** From the top of a line of text to the middle of its capitals. */
 const TEXT_MIDDLE = 7;
@@ -99,7 +99,7 @@ function drawFacts(doc: PDFKit.PDFDocument, top: number, facts: { label: string;
   let x = LEFT;
   for (const { label, lines, width } of boxes) {
     if (x > LEFT) doc.moveTo(x, top).lineTo(x, bottom).lineWidth(0.6).strokeColor(PINK_RULE).stroke();
-    drawLine(doc, label, x + PADDING, top + 7, { ...TEXT, size: 8, color: PINK_TEXT });
+    drawLine(doc, label, x + PADDING, top + 7, { ...TEXT, size: 9, color: PINK_TEXT });
     lines.forEach((line, i) => drawLine(doc, line, x + PADDING, top + 18 + i * LINE_HEIGHT, { ...TEXT, maxWidth: width - 2 * PADDING, minSize: 6 }));
     x += width;
   }
@@ -122,7 +122,7 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   });
 
   doc.image(printAsset('prize-logo.png'), LEFT, 46, { width: 94 });
-  drawLine(doc, 'Shift handover', RIGHT, 81, { ...BOLD, size: 20, align: 'right' });
+  drawLine(doc, 'Shift handover', RIGHT, 80.5, { ...BOLD, size: 23, align: 'right' });
   let y = drawFacts(doc, 124, [
     { label: 'Date', value: day, width: 168 },
     { label: 'Shift', value: SHIFTS[sheet.fromShift], width: 88 },
@@ -166,7 +166,7 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   };
   const nextPage = () => {
     doc.addPage();
-    drawLine(doc, title, LEFT, 40, { ...TEXT, size: 8.5, color: GREY });
+    drawLine(doc, title, LEFT, 40, { ...TEXT, size: 9.5, color: GREY });
     y = 62;
   };
 
@@ -202,7 +202,7 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   const pages = doc.bufferedPageRange().count;
   for (let page = 0; pages > 1 && page < pages; page++) {
     doc.switchToPage(page);
-    drawLine(doc, `Page ${page + 1} of ${pages}`, RIGHT, PAGE_HEIGHT - 42, { ...TEXT, size: 8.5, color: GREY, align: 'right' });
+    drawLine(doc, `Page ${page + 1} of ${pages}`, RIGHT, PAGE_HEIGHT - 42, { ...TEXT, size: 9.5, color: GREY, align: 'right' });
   }
   doc.end();
   return done;
