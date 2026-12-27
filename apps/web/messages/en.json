@@ -3060,7 +3060,7 @@
       "ratePerWeek": "Reviews per 100 departures, per week",
       "reviewsPerWeek": "Reviews per week",
       "printTitle": "QR codes and print files",
-      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue. Posters are always A3.",
+      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue. Posters are always A3. Luggage tags have two parts with the same number, one for the bag and one for the guest; every file contains new numbers.",
       "showArchived": "Show archived ({count})",
       "hideArchived": "Hide archived",
       "pieces": "{count} pieces",
@@ -3105,7 +3105,8 @@
         "CARD_A7": "A7 card",
         "TENT": "Table tent",
         "POSTER": "Poster",
-        "VOUCHER": "Drink voucher"
+        "VOUCHER": "Drink voucher",
+        "LUGGAGE": "Luggage tag"
       },
       "placements": {
         "ROOM": "Room",

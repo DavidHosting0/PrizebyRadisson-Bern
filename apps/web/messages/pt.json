@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Avaliações por 100 partidas, por semana",
       "reviewsPerWeek": "Avaliações por semana",
       "printTitle": "Códigos QR e ficheiros de impressão",
-      "printHint": "Use um código próprio para cada local, senão não é possível comparar. O ficheiro para a gráfica tem sangria, a folha A4 é para a impressora do escritório. Os expositores da gráfica são A6 e os da folha A4 são A7; ambos dobram-se e encaixam-se sem cola. Os cartazes são sempre A3.",
+      "printHint": "Use um código próprio para cada local, senão não é possível comparar. O ficheiro para a gráfica tem sangria, a folha A4 é para a impressora do escritório. Os expositores da gráfica são A6 e os da folha A4 são A7; ambos dobram-se e encaixam-se sem cola. Os cartazes são sempre A3. As etiquetas de bagagem têm duas partes com o mesmo número, uma para a bagagem e outra para o hóspede; cada ficheiro contém números novos.",
       "showArchived": "Mostrar arquivados ({count})",
       "hideArchived": "Ocultar arquivados",
       "pieces": "{count} unidades",
@@ -3068,7 +3068,8 @@
         "CARD_A7": "Cartão A7",
         "TENT": "Expositor triangular",
         "POSTER": "Cartaz",
-        "VOUCHER": "Voucher de bebida"
+        "VOUCHER": "Voucher de bebida",
+        "LUGGAGE": "Etiqueta de bagagem"
       },
       "placements": {
         "ROOM": "Quarto",

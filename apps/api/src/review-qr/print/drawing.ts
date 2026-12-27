@@ -43,6 +43,8 @@ export type PrintJob = {
   /** In the code on the second side of the table tent. */
   contactEmail: string;
   voucherOffer: PrintText;
+  /** Only for luggage tags: the code on the guest's part and one number per tag. */
+  luggage?: { slipUrl: string; numbers: string[] };
 };
 
 export type Side = {

@@ -23,9 +23,10 @@ import {
   scansPerWeek,
 } from './review-qr.logic';
 import { A7, qrMatrix } from './print/drawing';
+import { LUGGAGE, luggageNumber } from './print/luggage';
 import { renderReviewPrint } from './print/review-print';
 import { TENT, TENT_FOLDS, TENT_HEIGHT, TENT_SLITS } from './print/tent-net';
-import { CHECKOUT_CARDS, SAYINGS, VOUCHER } from './print/print-texts';
+import { CHECKOUT_CARDS, LUGGAGE_TEXTS, SAYINGS, VOUCHER } from './print/print-texts';
 
 const mm = (points: number) => Math.round((points / 72) * 254) / 10;
 
@@ -74,7 +75,7 @@ test('the voucher never ties the drink to a review (Booking.com forbids it)', ()
 });
 
 test('cards and sayings ask neutrally: no reward, no wish for a good review, no address of ours', () => {
-  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS]);
+  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS, LUGGAGE_TEXTS]);
   assert.doesNotMatch(texts, /Getränk|drink|Rabatt|discount|Voucher|gute Bewertung|good review|Sterne|stars|prizebern/i);
 });
 
@@ -85,6 +86,17 @@ test('each kind only offers the designs that are drawn for it', () => {
   for (const material of ['TENT', 'POSTER'] as const) {
     assert.deepEqual(designsFor(material, 'BAR'), ['CLASSIC', ...Object.keys(REVIEW_SAYINGS)]);
   }
+});
+
+test('luggage numbers have four digits, look random and come back only after 9000 tags', () => {
+  const all = Array.from({ length: 9000 }, (_, i) => luggageNumber(i));
+  assert.equal(new Set(all).size, 9000);
+  assert.ok(all.every((n) => /^[1-9]\d{3}$/.test(n)));
+  assert.equal(luggageNumber(9000), all[0]);
+  // Printed tags depend on this order: a change could hand out a number again that is still in use.
+  assert.deepEqual(all.slice(0, 4), ['5029', '7354', '9199', '8598']);
+  const neighbours = all.filter((n, i) => i > 0 && Math.abs(Number(n) - Number(all[i - 1])) < 10);
+  assert.ok(neighbours.length < 60, String(neighbours.length));
 });
 
 test('the flaps of the table tent slide into each other and close the base', () => {
@@ -104,6 +116,8 @@ test('every place and material gives print files in the right size', async () =>
     VOUCHER: { width: A7.height, height: A7.width, shopPages: 2 },
     TENT: { width: TENT.width, height: TENT_HEIGHT, shopPages: 2 },
     POSTER: { width: 297, height: 420, shopPages: 1 },
+    // Front and back of five tags, then the die line.
+    LUGGAGE: { width: LUGGAGE.width, height: LUGGAGE.height, shopPages: 11 },
   };
   // The plain design everywhere, every other design once per kind.
   const pieces: Array<{ placement: ReviewQrPlacement; material: ReviewQrMaterial; design: ReviewDesign }> = [];
@@ -120,6 +134,7 @@ test('every place and material gives print files in the right size', async () =>
       url: 'https://prizebern.com/q/zimmer',
       contactEmail: DEFAULT_REVIEW_QR_SETTINGS.contactEmail,
       voucherOffer: { de: '1 Getränk an der Bar', en: '1 drink at the bar' },
+      luggage: { slipUrl: 'https://prizebern.com/q/abholen', numbers: ['1234', '5678', '9012', '3456', '7890'] },
     };
     const shop = await PDFDocument.load(await renderReviewPrint(job, 'shop'));
     const expected = size[material];
@@ -133,7 +148,9 @@ test('every place and material gives print files in the right size', async () =>
     }
 
     const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
-    assert.equal(office.getPageCount(), material === 'TENT' || material === 'POSTER' ? 1 : 2);
+    // Four luggage tags fit on a sheet, so five need two sheets.
+    const officePages = { CARD_A7: 2, VOUCHER: 2, TENT: 1, POSTER: 1, LUGGAGE: 4 };
+    assert.equal(office.getPageCount(), officePages[material]);
     const sheet = office.getPage(0);
     assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), material === 'POSTER' ? [297, 420] : [210, 297]);
   }

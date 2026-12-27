@@ -142,7 +142,7 @@ export const REVIEW_QR_PLACEMENTS = [
 export type ReviewQrPlacement = (typeof REVIEW_QR_PLACEMENTS)[number];
 
 /** What the code is printed on. */
-export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'POSTER', 'VOUCHER'] as const;
+export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'POSTER', 'VOUCHER', 'LUGGAGE'] as const;
 export type ReviewQrMaterial = (typeof REVIEW_QR_MATERIALS)[number];
 
 /** Cards the front office hands out at check-out. The name is the line printed on the front. */

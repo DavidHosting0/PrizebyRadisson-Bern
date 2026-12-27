@@ -20,6 +20,7 @@ import {
   type PrintJob,
   type Side,
 } from './drawing';
+import { LUGGAGE, luggageBack, luggageDieLine, luggageFront } from './luggage';
 import { A3, poster } from './poster';
 import { sayingFace, SCENES } from './sayings';
 import { TENT, TENT_FLAP, TENT_FOLDS, TENT_HEIGHT, TENT_OUTLINE, TENT_SLITS } from './tent-net';
@@ -38,7 +39,7 @@ import {
  *
  * All drawing happens in millimetres (the page is scaled once), font sizes included.
  * `shop`   = CMYK, one piece per page at final size plus 3 mm bleed, trim box set. Table tents get
- *            a second page with the die line in spot colours.
+ *            a second page with the die line in spot colours, luggage tags a last one.
  * `office` = RGB for the hotel's own printer: A4 sheets with several pieces to cut out, posters as one A3 page.
  */
 
@@ -48,6 +49,8 @@ const FONT_DIR = join(__dirname, '..', '..', '..', 'assets', 'fonts');
 const SHOP_BLEED = 3;
 const OFFICE_BLEED = 2;
 const A4 = { width: 210, height: 297 };
+/** Always print full sheets: the numbers come in groups of this size. */
+export const LUGGAGE_PER_SHEET = 4;
 
 // ─── A7 card ──────────────────────────────────────────────────────────────────
 
@@ -378,14 +381,22 @@ function addShopPage(doc: Doc, width: number, height: number) {
 }
 
 function shopPages(doc: Doc, job: PrintJob) {
-  for (const side of sidesOf(job)) {
+  const sides =
+    job.material === 'LUGGAGE'
+      ? job.luggage!.numbers.flatMap((number) => [luggageFront(job, number), luggageBack()])
+      : sidesOf(job);
+  for (const side of sides) {
     addShopPage(doc, side.width, side.height);
     drawSide(doc, CMYK, side, SHOP_BLEED, SHOP_BLEED, SHOP_BLEED);
   }
-  if (job.material !== 'TENT') return;
-  addShopPage(doc, TENT.width, TENT_HEIGHT);
+  if (job.material === 'TENT') dieLinePage(doc, TENT.width, TENT_HEIGHT, tentDieLine);
+  if (job.material === 'LUGGAGE') dieLinePage(doc, LUGGAGE.width, LUGGAGE.height, luggageDieLine);
+}
+
+function dieLinePage(doc: Doc, width: number, height: number, draw: (doc: Doc) => void) {
+  addShopPage(doc, width, height);
   doc.save().translate(SHOP_BLEED, SHOP_BLEED);
-  tentDieLine(doc);
+  draw(doc);
   doc.restore();
 }
 
@@ -415,24 +426,38 @@ function officePages(doc: Doc, job: PrintJob) {
     addPage(doc, A3.width, A3.height);
     return drawSide(doc, RGB, poster(job), 0, 0, 0);
   }
-  const sides = sidesOf(job);
-  const landscape = sides[0]!.width > sides[0]!.height;
-  const page = landscape ? { width: A4.height, height: A4.width } : A4;
-  const [cols, rows] = [2, 2];
-  const gap = OFFICE_BLEED * 2;
-  for (const side of sides) {
-    addPage(doc, page.width, page.height);
-    const x0 = (page.width - cols * side.width - (cols - 1) * gap) / 2;
-    const y0 = (page.height - rows * side.height - (rows - 1) * gap) / 2;
-    const pieces: Array<{ x: number; y: number }> = [];
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        pieces.push({ x: x0 + col * (side.width + gap), y: y0 + row * (side.height + gap) });
-      }
-    }
-    // The sheet is symmetrical, so front and back meet when printed on both sides.
-    for (const p of pieces) drawSide(doc, RGB, side, p.x, p.y, OFFICE_BLEED);
-    cutMarks(doc, pieces, side, page);
+  if (job.material === 'LUGGAGE') return luggageSheets(doc, job);
+  for (const side of sidesOf(job)) sheet(doc, [side, side, side, side], 2, OFFICE_BLEED * 2);
+}
+
+/**
+ * Pieces of the same size on one A4 page, row by row, with cut marks. The page is symmetrical, so
+ * front and back meet when printed on both sides.
+ */
+function sheet(doc: Doc, sides: Side[], cols: number, gap: number) {
+  const { width, height } = sides[0]!;
+  const page = width > height ? { width: A4.height, height: A4.width } : A4;
+  const rows = Math.ceil(sides.length / cols);
+  addPage(doc, page.width, page.height);
+  const x0 = (page.width - cols * width - (cols - 1) * gap) / 2;
+  const y0 = (page.height - rows * height - (rows - 1) * gap) / 2;
+  const pieces = sides.map((_, i) => ({ x: x0 + (i % cols) * (width + gap), y: y0 + Math.floor(i / cols) * (height + gap) }));
+  sides.forEach((side, i) => drawSide(doc, RGB, side, pieces[i]!.x, pieces[i]!.y, OFFICE_BLEED));
+  cutMarks(doc, pieces, sides[0]!, page);
+}
+
+/** Four strips side by side without a gap, so one cut separates two of them. */
+function luggageSheets(doc: Doc, job: PrintJob) {
+  const { numbers } = job.luggage!;
+  const back = luggageBack();
+  for (let i = 0; i < numbers.length; i += LUGGAGE_PER_SHEET) {
+    const fronts = numbers.slice(i, i + LUGGAGE_PER_SHEET).map((number) => luggageFront(job, number));
+    sheet(doc, fronts, LUGGAGE_PER_SHEET, 0);
+    // Where to separate the two parts.
+    const top = (A4.height - LUGGAGE.height) / 2 + LUGGAGE.tag;
+    const left = (A4.width - LUGGAGE_PER_SHEET * LUGGAGE.width) / 2;
+    doc.moveTo(left, top).lineTo(A4.width - left, top).lineWidth(0.25).dash(1.5, { space: 1.5 }).stroke(RGB.muted).undash();
+    sheet(doc, fronts.map(() => back), LUGGAGE_PER_SHEET, 0);
   }
 }
 

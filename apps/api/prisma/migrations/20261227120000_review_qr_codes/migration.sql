@@ -2,7 +2,7 @@
 CREATE TYPE "ReviewQrPlacement" AS ENUM ('ROOM', 'HOUSEKEEPING', 'CHECKIN', 'CHECKOUT', 'BREAKFAST', 'BAR', 'ELEVATOR', 'OTHER');
 
 -- CreateEnum
-CREATE TYPE "ReviewQrMaterial" AS ENUM ('CARD_A7', 'TENT', 'POSTER', 'VOUCHER');
+CREATE TYPE "ReviewQrMaterial" AS ENUM ('CARD_A7', 'TENT', 'POSTER', 'VOUCHER', 'LUGGAGE');
 
 -- CreateTable
 CREATE TABLE "ReviewQrCode" (
@@ -14,6 +14,8 @@ CREATE TABLE "ReviewQrCode" (
     "design" TEXT NOT NULL DEFAULT 'CLASSIC',
     "quantity" INTEGER,
     "active" BOOLEAN NOT NULL DEFAULT true,
+    "partOfId" TEXT,
+    "numbersUsed" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
@@ -33,10 +35,16 @@ CREATE TABLE "ReviewQrScan" (
 CREATE UNIQUE INDEX "ReviewQrCode_slug_key" ON "ReviewQrCode"("slug");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "ReviewQrCode_partOfId_key" ON "ReviewQrCode"("partOfId");
+
+-- CreateIndex
 CREATE INDEX "ReviewQrScan_codeId_createdAt_idx" ON "ReviewQrScan"("codeId", "createdAt");
 
 -- CreateIndex
 CREATE INDEX "ReviewQrScan_createdAt_idx" ON "ReviewQrScan"("createdAt");
+
+-- AddForeignKey
+ALTER TABLE "ReviewQrCode" ADD CONSTRAINT "ReviewQrCode_partOfId_fkey" FOREIGN KEY ("partOfId") REFERENCES "ReviewQrCode"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "ReviewQrScan" ADD CONSTRAINT "ReviewQrScan_codeId_fkey" FOREIGN KEY ("codeId") REFERENCES "ReviewQrCode"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -68,3 +76,8 @@ INSERT INTO "ReviewQrCode" ("id", "slug", "name", "placement", "material", "desi
     ('reviewqr_taxi',     'taxi',     'Aufsteller Rezeption «Nicht nur im Taxi»',        'CHECKIN',   'TENT',   'TAXI',     CURRENT_TIMESTAMP),
     ('reviewqr_gipfeli',  'gipfeli',  'Aufsteller Frühstück «Mit vollem Mund»',          'BREAKFAST', 'TENT',   'MOUTHFUL', CURRENT_TIMESTAMP),
     ('reviewqr_oben',     'oben',     'Aufsteller Rooftop-Bar «Was hier oben passiert»', 'BAR',       'TENT',   'UP_HERE',  CURRENT_TIMESTAMP);
+
+-- The first 240 luggage tags were printed from files made before this update, so counting starts after them.
+INSERT INTO "ReviewQrCode" ("id", "slug", "name", "placement", "material", "partOfId", "numbersUsed", "updatedAt") VALUES
+    ('reviewqr_koffer',  'koffer',  'Gepäckanhänger, am Koffer',   'CHECKOUT', 'LUGGAGE', NULL,              240, CURRENT_TIMESTAMP),
+    ('reviewqr_abholen', 'abholen', 'Gepäckanhänger, Abholschein', 'CHECKOUT', 'LUGGAGE', 'reviewqr_koffer', 0,   CURRENT_TIMESTAMP);

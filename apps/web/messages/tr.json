@@ -3023,7 +3023,7 @@
       "ratePerWeek": "Haftalık, 100 çıkış başına değerlendirme",
       "reviewsPerWeek": "Haftalık değerlendirmeler",
       "printTitle": "QR kodları ve baskı dosyaları",
-      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir. Afişler her zaman A3 boyutundadır.",
+      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir. Afişler her zaman A3 boyutundadır. Bagaj etiketleri aynı numarayı taşıyan iki parçadan oluşur, biri bagaj, diğeri misafir içindir; her dosyada yeni numaralar vardır.",
       "showArchived": "Arşivlenenleri göster ({count})",
       "hideArchived": "Arşivlenenleri gizle",
       "pieces": "{count} adet",
@@ -3068,7 +3068,8 @@
         "CARD_A7": "A7 kart",
         "TENT": "Üçgen masa kartı",
         "POSTER": "Afiş",
-        "VOUCHER": "İçecek kuponu"
+        "VOUCHER": "İçecek kuponu",
+        "LUGGAGE": "Bagaj etiketi"
       },
       "placements": {
         "ROOM": "Oda",

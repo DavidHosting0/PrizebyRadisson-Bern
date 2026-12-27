@@ -95,6 +95,20 @@ export const TENT_STEPS = {
   paper: 'Papier: 200 bis 250 g/m²',
 };
 
+/** Luggage tag: one part for the bag, one for the guest. */
+export const LUGGAGE_TEXTS = {
+  tag: {
+    title: { de: 'Nur kurz\ngeparkt.', en: 'Just parked for a bit.' },
+    name: 'Name',
+  },
+  slip: {
+    name: { de: 'Abholschein', en: 'Claim ticket' },
+    title: { de: 'Hände frei.\nKurz Zeit?', en: 'Hands free. Got a minute?' },
+    show: { de: 'Beim Abholen zeigen', en: 'Show this to collect your bag' },
+  },
+  ask: { de: 'Scannen und uns auf Booking.com bewerten.', en: 'Scan and review us on Booking.com.' },
+};
+
 export const VOUCHER: {
   title: PrintText;
   room: PrintText;

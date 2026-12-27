@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type ReviewQrCode } from '@prisma/client';
 import {
   designsFor,
   type ReviewDesign,
@@ -13,12 +13,18 @@ import { zurichDateKey, zurichDayEnd, zurichDayStart } from '../event-radar/even
 import { ReviewAnalyticsService } from '../review-analyzer/review-analytics.service';
 import { addDays, isDateKey } from '../review-analyzer/review-timeline.logic';
 import type { CreateReviewQrCodeDto, UpdateReviewQrCodeDto, UpdateReviewQrSettingsDto } from './review-qr.dto';
-import { renderReviewPrint } from './print/review-print';
+import { luggageNumber } from './print/luggage';
+import { LUGGAGE_PER_SHEET, renderReviewPrint } from './print/review-print';
 import { cleanHttpsUrl, isSlug, parseQrSettings, qrUrl, randomSlug, ScanLimiter, scansPerWeek } from './review-qr.logic';
 
 const SETTINGS_KEY = 'reviewQr';
 const DEFAULT_RANGE_DAYS = 90;
 const MAX_RANGE_DAYS = 800;
+
+/** Luggage tags in one file: ten A4 sheets, or what the print shop makes unless a number is entered. */
+const LUGGAGE_OFFICE = 10 * LUGGAGE_PER_SHEET;
+const LUGGAGE_SHOP = 200;
+const LUGGAGE_MAX = 1000;
 
 @Injectable()
 export class ReviewQrService {
@@ -78,7 +84,11 @@ export class ReviewQrService {
 
   private async insert(slug: string, data: Omit<Prisma.ReviewQrCodeCreateInput, 'slug'>) {
     try {
-      return await this.prisma.reviewQrCode.create({ data: { ...data, slug } });
+      // The guest's part of a luggage tag has a code of its own, so both parts can be compared.
+      const slip = { ...data, name: `${data.name}, Abholschein`, slug: randomSlug() };
+      return await this.prisma.reviewQrCode.create({
+        data: { ...data, slug, ...(data.material === 'LUGGAGE' ? { slip: { create: slip } } : {}) },
+      });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         throw new ConflictException('This address is already used');
@@ -88,14 +98,19 @@ export class ReviewQrService {
   }
 
   async update(id: string, dto: UpdateReviewQrCodeDto) {
-    await this.find(id);
-    return this.prisma.reviewQrCode.update({
-      where: { id },
+    const code = await this.find(id);
+    // Both parts of a luggage tag are printed and used together.
+    const whole = code.partOfId ?? id;
+    await this.prisma.reviewQrCode.updateMany({
+      where: { OR: [{ id: whole }, { partOfId: whole }] },
       data: {
-        ...(dto.name != null ? { name: dto.name.trim() } : {}),
         ...(dto.quantity !== undefined ? { quantity: dto.quantity } : {}),
         ...(dto.active != null ? { active: dto.active } : {}),
       },
+    });
+    return this.prisma.reviewQrCode.update({
+      where: { id },
+      data: dto.name != null ? { name: dto.name.trim() } : {},
     });
   }
 
@@ -106,7 +121,8 @@ export class ReviewQrService {
   }
 
   async print(id: string, format: ReviewPrintFormat) {
-    const [code, settings] = await Promise.all([this.find(id), this.settings()]);
+    const [found, settings] = await Promise.all([this.find(id), this.settings()]);
+    const code = found.partOfId ? await this.find(found.partOfId) : found;
     const body = await renderReviewPrint(
       {
         name: code.name,
@@ -116,12 +132,31 @@ export class ReviewQrService {
         url: qrUrl(settings, code.slug),
         contactEmail: settings.contactEmail,
         voucherOffer: { de: settings.voucherOfferDe, en: settings.voucherOfferEn },
+        ...(code.material === 'LUGGAGE' ? { luggage: await this.luggage(code, format, settings) } : {}),
       },
       format,
     );
-    const kind = { CARD_A7: 'karte-a7', TENT: 'aufsteller', POSTER: 'plakat', VOUCHER: 'voucher' }[code.material];
+    const kind = { CARD_A7: 'karte-a7', TENT: 'aufsteller', POSTER: 'plakat', VOUCHER: 'voucher', LUGGAGE: 'gepaeckanhaenger' }[code.material];
     const sheet = format === 'shop' ? 'druckerei' : code.material === 'POSTER' ? 'a3' : 'a4';
     return { body, filename: `${kind}-${code.slug}-${sheet}.pdf` };
+  }
+
+  /** Every file gets numbers of its own, so two tags in the luggage room never carry the same one. */
+  private async luggage(code: ReviewQrCode, format: ReviewPrintFormat, settings: ReviewQrSettings) {
+    const count = format === 'office' ? LUGGAGE_OFFICE : Math.min(code.quantity ?? LUGGAGE_SHOP, LUGGAGE_MAX);
+    const slip = await this.prisma.reviewQrCode.findUniqueOrThrow({ where: { partOfId: code.id } });
+    const used = await this.prisma.$transaction(
+      async (tx) => {
+        const { _sum } = await tx.reviewQrCode.aggregate({ _sum: { numbersUsed: true } });
+        await tx.reviewQrCode.update({ where: { id: code.id }, data: { numbersUsed: { increment: count } } });
+        return _sum.numbersUsed ?? 0;
+      },
+      { isolationLevel: 'Serializable' },
+    );
+    return {
+      slipUrl: qrUrl(settings, slip.slug),
+      numbers: Array.from({ length: count }, (_, i) => luggageNumber(used + i)),
+    };
   }
 
   // ─── Figures ───────────────────────────────────────────────────────────────
