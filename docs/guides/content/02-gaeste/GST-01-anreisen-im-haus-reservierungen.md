@@ -7,7 +7,7 @@ audience: Rezeption
 where: Linke Leiste › «Gäste»
 device: Computer
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-29
 keywords: Anreisen, Arrivals, Im Haus, In House, Reservierungen, Reservierung suchen, Gast suchen, Folio, EMMA Detail, Restant, Stayover, Abreise heute, Synchronisieren, Check erledigt, Anzeigen, Queue
 related: GST-02, GRU-01, ZIM-09
 ---
@@ -123,7 +123,7 @@ height: 290
   <div class="row g16 wrap t12 mut" data-pin="A" data-at="r" style="display:inline-flex;margin-bottom:16px">
     <span class="row g6"><span class="sc arr"><i data-i="arrow-right"></i></span>Anreise heute</span>
     <span class="row g6"><span class="sc rest"><i data-i="bed"></i></span>Restant</span>
-    <span class="row g6"><span class="sc ausf"><i data-i="bed"></i></span>Ausführliche Restant (≥5 Nächte)</span>
+    <span class="row g6"><span class="sc ausf"><i data-i="bed"></i></span>Ausführliche Restant (alle 5 Nächte)</span>
     <span class="row g6"><span class="sc dep"><i data-i="arrow-left"></i></span>Abreise heute</span>
     <span class="row g6"><span class="sc out"><i data-i="check"></i></span>Ausgecheckt</span>
   </div>

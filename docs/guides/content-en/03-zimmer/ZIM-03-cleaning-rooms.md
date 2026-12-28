@@ -29,7 +29,7 @@ Open PrizeBern on your phone and sign in (see GRU-01). You land straight on the 
 The «Rooms» page is split into sections. You only see the sections that have something for you today.
 
 ```screen
-title: The «Rooms» page with two rooms, one restant and one public area
+title: The «Rooms» page with the tasks of today
 device: phone
 url: /h
 height: 880
@@ -54,7 +54,7 @@ height: 880
     <div>
       <div class="hk-h">Public areas<span class="hk-count">1</span><span data-pin="E" data-at="r" style="top:-8px"></span></div>
       <div class="hk-card">
-        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Corridor West</div><div class="hk-line">Floor 3</div></div><span class="hk-button is-main">Mark done</span></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div class="hk-title" style="font-size:15px;align-self:center">Public cleaning</div><span class="hk-button is-main">Mark done</span></div>
       </div>
     </div>
   </div>
@@ -65,7 +65,7 @@ A: The rooms you clean today.
 B: Departure today: the guest has checked out or is still in the room.
 C: The room has been waiting for a while.
 D: Guests who stay. You finish them right here.
-E: You finish public areas with «Mark done».
+E: You finish the public cleaning with «Mark done».
 ```
 
 The «My rooms» list is already sorted: first the departures where the guest has left, then the other departures, then by room number. If you also check rooms today, the «Inspections» section is further down (see ZIM-04).
@@ -79,7 +79,7 @@ Many rooms have coloured labels. They tell you what to look out for before you c
 | «Departure today» and «Checked out» | The guest has left. Clean this room first. |
 | «Departure today» and «Guest still in room» | Knock. If the guest is still there, come back later. |
 | “Overdue 2 days” | The room has been waiting for two days. Clean it today. |
-| «Thorough» in orange | The guest has stayed at least 5 nights. Plan more time. |
+| «Thorough» in orange | Clean the room thoroughly today. Plan more time. |
 
 ## Marking a room clean
 
@@ -178,9 +178,9 @@ B: You can only tap it once the photo is there.
 
 Departures do not have this button. If a departing guest is still in the room, knock and come back later.
 
-## Public areas
+## Public cleaning
 
-If you have public areas today, they are listed under «Public areas», for example a corridor or a lift. When you are finished, tap «Mark done» next to the area. It disappears from your list.
+If you clean the lobby, the corridors and the lifts today, the task «Public cleaning» is under «Public areas». When everything is finished, tap «Mark done». The task disappears from your list (see ZIM-07).
 
 ## If something goes wrong
 

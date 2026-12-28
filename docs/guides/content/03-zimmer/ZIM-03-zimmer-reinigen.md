@@ -29,7 +29,7 @@ Auf dem Handy steht unter «Zimmer» alles, was du heute reinigst. Ist ein Zimme
 Die Seite «Zimmer» ist in Abschnitte geteilt. Du siehst nur die Abschnitte, in denen heute etwas für dich steht.
 
 ```screen
-title: Die Seite «Zimmer» mit zwei Zimmern, einem Restant und einem öffentlichen Bereich
+title: Die Seite «Zimmer» mit den Aufgaben von heute
 device: phone
 url: /h
 height: 880
@@ -54,7 +54,7 @@ height: 880
     <div>
       <div class="hk-h">Öffentliche Bereiche<span class="hk-count">1</span><span data-pin="E" data-at="r" style="top:-8px"></span></div>
       <div class="hk-card">
-        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Korridor West</div><div class="hk-line">Etage 3</div></div><span class="hk-button is-main">Erledigt</span></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div class="hk-title" style="font-size:15px;align-self:center">Public-Reinigung</div><span class="hk-button is-main">Erledigt</span></div>
       </div>
     </div>
   </div>
@@ -65,7 +65,7 @@ A: Die Zimmer, die du heute reinigst.
 B: Abreise heute: Der Gast ist ausgecheckt oder noch im Zimmer.
 C: Das Zimmer wartet schon länger.
 D: Gäste, die bleiben. Du schliesst sie direkt hier ab.
-E: Öffentliche Bereiche schliesst du mit «Erledigt» ab.
+E: Die Public-Reinigung schliesst du mit «Erledigt» ab.
 ```
 
 Die Liste «Meine Zimmer» ist schon sortiert: zuerst die Abreisen, bei denen der Gast weg ist, dann die übrigen Abreisen, dann nach Zimmernummer. Bist du heute auch für Kontrollen eingeteilt, steht weiter unten der Abschnitt «Inspektionen» (siehe ZIM-04).
@@ -79,7 +79,7 @@ Bei vielen Zimmern stehen farbige Hinweise. Sie sagen dir, was du vor dem Reinig
 | «Abreise heute» und «Ausgecheckt» | Der Gast ist weg. Reinige dieses Zimmer zuerst. |
 | «Abreise heute» und «Gast noch im Zimmer» | Klopf an. Ist der Gast noch da, komm später wieder. |
 | „Überfällig 2 Tage“ | Das Zimmer wartet schon seit zwei Tagen. Reinige es heute. |
-| «Ausführlich» in Orange | Der Gast wohnt seit mindestens 5 Nächten hier. Plane mehr Zeit ein. |
+| «Ausführlich» in Orange | Reinige das Zimmer heute gründlich. Plane mehr Zeit ein. |
 
 ## Ein Zimmer als sauber melden
 
@@ -178,9 +178,9 @@ B: Lässt sich erst tippen, wenn das Foto da ist.
 
 Bei Abreisen gibt es diesen Knopf nicht. Ist ein abreisender Gast noch im Zimmer, klopf an und komm später wieder.
 
-## Deine öffentlichen Bereiche
+## Die Public-Reinigung
 
-Hast du heute öffentliche Bereiche, stehen sie unter «Öffentliche Bereiche», zum Beispiel ein Korridor oder ein Lift. Bist du fertig, tippe beim Bereich auf «Erledigt». Er verschwindet aus deiner Liste.
+Machst du heute die Lobby, die Korridore und die Lifte, steht unter «Öffentliche Bereiche» die Aufgabe «Public-Reinigung». Bist du mit allem fertig, tippe auf «Erledigt». Die Aufgabe verschwindet aus deiner Liste (siehe ZIM-07).
 
 ## Wenn etwas nicht klappt
 

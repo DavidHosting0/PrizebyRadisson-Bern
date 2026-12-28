@@ -6,503 +6,285 @@ topic: zimmer
 audience: Housekeeping
 where: Linke Leiste › «Board»
 device: Computer
-version: 2.1
-updated: 2026-12-13
-keywords: Zuweisungsboard, Board, Room assignment, Zimmerzuweisung, Tagesplanung, Tagesplan, Crew, Wer arbeitet heute, Schichtplan, Restant, Restants, Ausführlich, Spätschicht, öffentliche Bereiche, Public, Inspektion, Wer inspiziert heute, Zimmer zuteilen, Farbe, ziehen, Rechtsklick, Unassigned, Tomorrow, auf morgen, überfällig, Save for today, Restart day, Trotzdem speichern, Nicht alles ist zugewiesen
+version: 3.0
+updated: 2026-12-29
+keywords: Zuweisungsboard, Board, Zimmerzuweisung, Tagesplanung, Tagesplan, Team, Crew, Wer arbeitet heute, Schichtplan, Zimmer verteilen, Neu verteilen, automatisch verteilen, selbst verteilen, Vorschlag, Regeln, nur heute, weniger Zimmer, Etagen, Restant, Restants, ausführlich, Spätschicht, Public, Public-Reinigung, Kontrolle, Inspektion, Zimmer zuteilen, Farbe, ziehen, noch ohne Person, für morgen, überfällig, Für heute speichern, Tag neu starten, Trotzdem speichern
 related: ZIM-03, ZIM-04, ZIM-07, ZIM-01, SCH-03
 ---
 
-Jeden Morgen verteilst du die schmutzigen Zimmer, die Restants und die öffentlichen Bereiche auf die Reinigungskräfte. Das machst du im Fenster «Zimmerzuweisung». Danach steht der Plan auf dem Zuweisungsboard, und dort änderst du ihn den ganzen Tag.
+Jeden Morgen verteilst du die Zimmer auf die Reinigungskräfte. Du hakst an, wer heute arbeitet. Dann verteilst du die Zimmer selbst oder lässt dir von der App einen Vorschlag machen. Danach steht der Plan auf dem Board, und dort änderst du ihn den ganzen Tag.
 
 ## In Kürze
 
-- Plane den Tag im Fenster «Zimmerzuweisung»: zuerst, wer heute arbeitet, dann, wer welche Zimmer bekommt.
+- Klicke auf «Zimmer verteilen» und hake an, wer heute arbeitet.
+- Verteile die Zimmer mit «Automatisch verteilen» oder «Selbst verteilen».
 - Erst wenn du speicherst, sehen die Reinigungskräfte ihre Zimmer auf dem Handy.
 - Was sich im Lauf des Tages ändert, verschiebst du direkt auf dem Board.
 
 ## Das Board auf einen Blick
 
-Klicke in der linken Leiste auf «Board». Links stehen die Zimmer, die noch niemand hat. Dann folgt eine Spalte pro Person, ganz rechts die Spalte für morgen.
+Klicke in der linken Leiste auf «Board». Jede Person hat eine Karte mit ihren Zimmern. Die linke Leiste klappt sich hier von selbst ein, damit das Board mehr Platz hat.
 
 ```screen
-title: Das Zuweisungsboard, der Tag ist noch nicht gespeichert
+title: Das Zuweisungsboard an einem laufenden Tag
 url: /s/board
 width: 1400
-height: 700
+height: 768
 cover: ja
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra on"><i data-i="AreaIconBoard"></i>Board<b class="rb" style="background:#3b6fa0">2</b></div>
-    <div class="ra"><i data-i="AreaIconCleaning"></i>Reinigung</div>
-    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-    <div class="ra"><i data-i="AreaIconGuests"></i>Team</div>
-  </nav>
-  <main class="mn">
-    <header class="hd" style="padding:18px 20px">
-      <div class="grow">
-        <div class="row g12"><span class="hd-t nowrap">Room assignment</span><span class="t12 m amber-t nowrap" data-pin="A" data-at="r">Ungespeicherte Zimmerzuweisung</span></div>
-        <div class="hd-s">9 schmutzig · 1 in Arbeit · 3 zur Kontrolle</div>
-      </div>
-      <div class="row g8 none">
-        <span class="btn out mut" style="padding:0 12px"><i data-i="IconSearch"></i></span>
-        <span class="btn soft" style="padding:0 12px;font-size:12px">DE</span>
-        <span class="btn out mut" style="padding:0 12px;font-size:12px">Mobile view</span>
-        <span class="btn navy" style="padding:0 12px;font-size:13px">Public areas</span>
-        <span class="btn navy" style="padding:0 12px;font-size:13px">Departures</span>
-        <span class="btn soft" style="padding:0 14px;font-size:13px" data-pin="B" data-at="b">Save for today</span>
-        <span class="btn rose" style="padding:0 12px;font-size:12px">Restart day</span>
-        <span class="btn" style="padding:0 14px;font-size:13px" data-pin="C" data-at="b">Zimmerzuweisung</span>
-      </div>
-    </header>
-    <div class="tool row g12" style="align-items:flex-end">
-      <div class="col g4"><span class="t10 b up mut">Floor</span><span class="inp sel sm" style="min-width:120px;min-height:40px">All</span></div>
-      <div class="col g4"><span class="t10 b up mut">Status</span><span class="inp sel sm" style="min-width:160px;min-height:40px">All (cleaning)</span></div>
-    </div>
-    <div class="bd canvas" style="padding:16px;overflow:hidden">
-      <div class="bcols" style="gap:16px">
-        <div class="bcol">
-          <div class="bcol-h plain" style="padding-right:48px" data-pin="D" data-at="in"><span class="t12 b mut" style="text-transform:uppercase;letter-spacing:.14em">Unassigned</span><span class="bcol-m">Dirty / in progress only · drop here to unassign</span></div>
-          <div class="bcol-b">
-            <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">107</span><span class="bdg l s-dirty">Schmutzig</span></div>
-              <div class="row g6"><span class="chip red">1 T. überfällig</span></div>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-            <div class="bc dep"><div class="row top g8"><span class="grip" style="align-self:center;color:#fecaca">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">210</span><span class="bdg oncolor">Schmutzig</span></div>
-              <div class="row g6"><span class="chip dark">Abreise</span><span class="chip amber">Gast im Zimmer</span></div>
-              <span class="t12 m">Keller Anna · Gast noch im Zimmer</span>
-              <span class="t11 m" style="color:#fef3c7">Gast noch im Zimmer — zuerst anklopfen</span>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-            <span class="t10 b up mut" style="margin-top:4px">Public (unassigned)</span>
-            <div class="card" style="background:#0d5c63;border-color:rgba(4,47,46,.4);padding:12px;color:#f0fdfa">
-              <div class="row between top"><div class="col g2" style="align-items:flex-start"><span class="t14 b">Lift A</span><span class="t11" style="color:#99d5cf">Floor 1</span><span class="chip dark" style="margin-top:4px">Public</span></div><span class="t12 m" style="color:#ccfbf1;padding:8px">Done</span></div>
-              <div class="inp sel sm mt8" style="min-height:36px;font-size:12px;background:rgba(4,47,46,.45);border-color:rgba(4,47,46,.6);color:#f0fdfa">— Reassign —</div>
-            </div>
-          </div>
-        </div>
-        <div class="bcol">
-          <div class="bcol-h" data-pin="E" data-at="in"><span class="av lg">AP</span><div><div class="bcol-n">Cleaner · Ana Pereira</div><div class="bcol-m">2 rooms</div></div></div>
-          <div class="bcol-b">
-            <div class="bc dep"><div class="row top g8"><span class="grip" style="align-self:center;color:#fecaca">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">102</span><span class="bdg oncolor">Schmutzig</span></div>
-              <div class="row g6"><span class="chip dark">Abreise</span><span class="chip green" style="color:#022c22">Ausgecheckt</span></div>
-              <span class="t12 m">Huber Marc · Ausgecheckt</span>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-            <div class="bc ausf"><div class="row top g8"><span class="grip" style="align-self:center;color:#fed7aa">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">318</span><span class="bdg oncolor">Schmutzig</span></div>
-              <div class="row g6"><span class="chip dark">Ausführlich</span></div>
-              <span class="t12 m">Weber Lisa</span>
-              <span class="lk" style="color:#ffedd5">Details öffnen</span>
-            </div></div></div>
-          </div>
-          <div class="col g8" style="padding:8px 12px 12px;border-top:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2)">
-            <span class="t10 b up mut">Public areas</span>
-            <div class="card" style="background:#0d5c63;border-color:rgba(4,47,46,.4);padding:12px;color:#f0fdfa">
-              <div class="row between top"><div class="col g2" style="align-items:flex-start"><span class="t14 b">Korridor West</span><span class="t11" style="color:#99d5cf">Floor 3</span><span class="chip dark" style="margin-top:4px">Public</span></div><span class="t12 m" style="color:#ccfbf1;padding:8px">Done</span></div>
-              <div class="inp sel sm mt8" style="min-height:36px;font-size:12px;background:rgba(4,47,46,.45);border-color:rgba(4,47,46,.6);color:#f0fdfa">Cleaner · Ana Pereira</div>
-            </div>
-          </div>
-        </div>
-        <div class="bcol">
-          <div class="bcol-h"><span class="av lg">BC</span><div><div class="bcol-n">Cleaner · Bruno Costa</div><div class="bcol-m">3 rooms</div></div></div>
-          <div class="bcol-b">
-            <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">201</span><span class="bdg l s-prog">In Bearbeitung</span></div>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-            <div class="bc rest"><div class="row top g8"><span class="grip" style="align-self:center;color:rgba(69,26,3,.55)">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">203</span><span class="bdg l s-dirty">Schmutzig</span></div>
-              <div class="row g6"><span class="chip" style="background:rgba(69,26,3,.15);color:#451a03">Restant</span></div>
-              <span class="t12 m" style="color:#5b4a1c">Brunner Peter</span>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-            <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">205</span><span class="bdg l s-dirty">Schmutzig</span></div>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-          </div>
-        </div>
-        <div class="bcol">
-          <div class="bcol-h"><span class="av lg">LM</span><div><div class="bcol-n">Cleaner · Luca Moser</div><div class="bcol-m">1 room</div></div></div>
-          <div class="bcol-b">
-            <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center">⋮⋮</span><div class="grow col" style="gap:6px">
-              <div class="row between top"><span class="no">302</span><span class="bdg l s-dirty">Schmutzig</span></div>
-              <span class="lk">Details öffnen</span>
-            </div></div></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
+<div class="fo-shell">
+<aside class="fo-side is-rail"><div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="DuoSidebar"></i></span></div><div class="fo-list"><div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span></div><div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span></div><div class="fo-gap"></div><div class="fo-area is-here"><span class="fo-tile"><i data-i="DuoBoard"></i></span><span class=fo-count>2</span></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoCleaning"></i></span></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class=fo-count>2</span></div><div class="fo-gap"></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoGuests"></i></span></div></div><div class="fo-foot"><span class="fo-tile"><i data-i="DuoSetup"></i></span><span class="fo-photo">SK</span></div></aside>
+<main class="mn">
+<div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoBoard"></i></span><div style="min-width:0"><b style=width:max-content data-pin="A" data-at="r">Zimmerzuweisung</b><small style="overflow:hidden;text-overflow:ellipsis">Gespeichert · 13.12.26, 07:00…</small></div></div><span class="fo-tool fo-search" style="width:175px"><i data-i="DuoSearch"></i><span class="fo-label">Gast, Zimmer oder Seite suchen…</span></span><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span><span class="ra-btn">Öffentliche Bereiche</span><span class="ra-btn">Abreisen</span><span class="ra-btn is-red">Tag neu starten</span><span class="ra-btn is-main" data-pin="B" data-at="br" style="padding:0 19px">Neu verteilen</span></div>
+<div class="row between" style="padding:8px 24px 0"><div class="ra-tabs" data-pin="C" data-at="r"><span class=on>Alle <small>47</small></span><span>Ausgecheckt <small>23</small></span><span>Mit Gast <small>17</small></span><span>Restants <small>7</small></span><span><i class="ra-swatch is-cleaning"></i>In Arbeit <small>2</small></span><span><i class="ra-swatch is-cleaned"></i>Zur Kontrolle <small>2</small></span><span><i class="ra-swatch is-done"></i>Fertig <small>3</small></span></div><span class="ra-btn" style="gap:14px">Alle Etagen<i data-i="CaretRight" class="fo-caret"></i></span></div>
+<div class="ra-body">
+<div class="ra-card"><div class="ra-card-head"><div><b>Noch ohne Person</b><div class="ra-sub">1 ausgecheckt · 1 mit Gast</div></div><span class="ra-count">2</span></div><div style="width:386px"><div class="ra-floors"><div class="ra-floor"><span>3</span><div class="ra-tiles"><span class="ra-tile">313<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile" data-pin="D" data-at="r">314<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span></div></div></div></div></div>
+<div class="ra-people">
+<div class="ra-card" data-pin="E" data-at="tl"><div class="ra-card-head"><span class="ra-photo">AP</span><div><b>Ana Pereira</b><div class="ra-sub">7 ausgecheckt · 4 mit Gast</div></div><span class="ra-count">11</span></div><div class="ra-progress"><i><b style="width:27%"></b></i>3 von 11 gereinigt</div><div class="ra-floors"><div class="ra-floor"><span>1</span><div class="ra-tiles"><span class="ra-tile is-done">101<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile is-done">102<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile is-cleaned">103<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile is-cleaning">104<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">105<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">106<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">107<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></div></div><div class="ra-floor"><span>2</span><div class="ra-tiles"><span class="ra-tile">201<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">202<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">203<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">204<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span></div></div></div></div>
+<div class="ra-card"><div class="ra-card-head"><span class="ra-photo">LM</span><div><b>Luca Moser</b><div class="ra-sub">7 ausgecheckt · 4 mit Gast</div></div><span class="ra-count">11</span></div><div class="ra-progress"><i><b style="width:18%"></b></i>2 von 11 gereinigt</div><div class="ra-floors"><div class="ra-floor"><span>2</span><div class="ra-tiles"><span class="ra-tile is-done">205<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">206<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">207<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">208<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">209<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">210<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span></div></div><div class="ra-floor"><span>3</span><div class="ra-tiles"><span class="ra-tile is-cleaned">301<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">302<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">303<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">304<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">305<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></div></div></div></div>
+<div class="ra-card"><div class="ra-card-head"><span class="ra-photo">MC</span><div><b>Maria Costa</b><div class="ra-sub">7 ausgecheckt · 2 mit Gast</div></div><span class="ra-count">9</span></div><div class="ra-progress"><i><b style="width:0%"></b></i>0 von 9 gereinigt</div><div class="ra-floors"><div class="ra-floor"><span>3</span><div class="ra-tiles"><span class="ra-tile is-cleaning">306<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">307<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">308<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">309<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">310<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></div></div><div class="ra-floor"><span>4</span><div class="ra-tiles"><span class="ra-tile">401<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">402<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">403<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">404<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></div></div></div></div>
+<div class="ra-card"><div class="ra-card-head"><span class="ra-photo">SK</span><div><b>Sara Kunz<small>Kontrolle</small></b><div class="ra-sub">7 Restants · 2 ausführlich</div></div><span class="ra-count">7</span></div><div class="ra-progress"><i><b style="width:0%"></b></i>0 von 7 gereinigt</div><div class="ra-floors"><div class="ra-floor"><span>1</span><div class="ra-tiles"><span class="ra-tile is-restant">110<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span></span></div></div><div class="ra-floor"><span>2</span><div class="ra-tiles"><span class="ra-tile is-extensive">211<span class="ra-chip is-extensive"><i data-i="IconRestant"></i></span></span><span class="ra-tile is-restant">212<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span></span></div></div><div class="ra-floor"><span>3</span><div class="ra-tiles"><span class="ra-tile is-restant">311<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span></span><span class="ra-tile is-extensive">312<span class="ra-chip is-extensive"><i data-i="IconRestant"></i></span></span></div></div><div class="ra-floor"><span>4</span><div class="ra-tiles"><span class="ra-tile is-restant">411<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span></span><span class="ra-tile is-restant">412<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span></span></div></div></div></div>
+<div class="ra-card"><div class="ra-card-head"><span class="ra-photo">BC</span><div><b>Bruno Costa<small>Spätschicht, Public</small></b><div class="ra-sub">0 ausgecheckt · 6 mit Gast</div></div><span class="ra-count">6</span></div><div class="ra-progress"><i><b style="width:0%"></b></i>0 von 6 gereinigt</div><div class="ra-task"><span class="fo-tile"><i data-i="DuoCleaning"></i></span><span class="grow">Public-Reinigung</span><span class="ra-swap"><i data-i="CaretRight"></i></span><span class="ra-btn">Erledigt</span></div><div class="ra-floors"><div class="ra-floor"><span>4</span><div class="ra-tiles"><span class="ra-tile">405<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">406<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">407<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">408<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">409<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">410<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span></div></div></div></div>
+<div class="ra-card"><div class="ra-card-head"><div><b>Für morgen</b><div class="ra-sub">1 Zimmer</div></div></div><div class="ra-floors"><div class="ra-floor"><span>1</span><div class="ra-tiles"><span class="ra-tile">109<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></div></div></div></div>
+</div>
+</div>
+</main>
 </div>
 ---
-A: Gelb heisst: noch nicht gespeichert. Danach steht hier „Saved“ in Grün.
-B: Speichert den Plan so, wie er auf dem Board steht.
-C: Öffnet die Tagesplanung.
-D: Zimmer und öffentliche Bereiche, die noch niemand hat.
-E: Eine Spalte pro Person. Ganz rechts folgt «Tomorrow».
+A: Darunter steht, ob der Tag gespeichert ist.
+B: Öffnet die Tagesplanung. Am Morgen heisst der Knopf «Zimmer verteilen».
+C: Hebt einen Teil der Zimmer hervor, zum Beispiel alle, die auf die Kontrolle warten.
+D: Zimmer, die noch niemand hat.
+E: Die Karte einer Person. Die Zahl sagt, wie viele Zimmer sie heute hat.
 ```
 
-Unter dem Titel steht, wie viel im ganzen Haus noch zu tun ist, zum Beispiel „9 schmutzig · 1 in Arbeit · 3 zur Kontrolle“. «Public areas» öffnet die öffentlichen Bereiche (siehe ZIM-07), «Departures» die Abreisen von heute (siehe ZIM-05).
+Auf der Karte «Für morgen» stehen Zimmer, die heute nicht mehr gereinigt werden. Mit «Abreisen» oben siehst du die Abreisen von heute (siehe ZIM-05).
 
 ## Den Tag planen: wer arbeitet heute
 
-Im Fenster «Zimmerzuweisung» planst du in zwei Schritten. Gespeichert wird erst am Ende.
-
-1. **Fenster öffnen.** Klicke oben rechts auf «Zimmerzuweisung». Oben siehst du, wie viel heute zu tun ist (A).
-2. **Crew wählen.** Hake unter «Wer arbeitet heute» alle an, die heute reinigen (B). Wer laut Schichtplan arbeitet, ist schon angehakt.
-3. **Aufgaben verteilen.** Scrolle nach unten. Wähle, wer die Restants macht, wer Spätschicht hat, wer die öffentlichen Bereiche bekommt und wer heute inspiziert (siehe ZIM-04).
-4. **Weiter.** Klicke unten auf «Zimmerzuweisung starten».
+1. **Fenster öffnen.** Klicke oben rechts auf «Zimmer verteilen».
+2. **Personen anhaken.** Wer laut Schichtplan arbeitet, ist schon angehakt (A). Alle anderen findest du weiter unten.
+3. **Aufgaben anhaken.** Hake in der Zeile der Person an, was sie heute macht (B).
+4. **Weiter.** Klicke auf «Selbst verteilen» (D) oder «Automatisch verteilen» (E).
 
 ```screen
-title: Schritt 1: Wer arbeitet heute
-url: /s/board
-height: 470
+title: Das Fenster «Wer arbeitet heute?»
+device: bare
+width: 1040
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra on"><i data-i="AreaIconBoard"></i>Board</div>
-    <div class="ra"><i data-i="AreaIconCleaning"></i>Reinigung</div>
-    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-  </nav>
-  <main class="mn"><header class="hd"><div><div class="hd-t">Room assignment</div><div class="hd-s">12 schmutzig · 0 in Arbeit · 2 zur Kontrolle</div></div></header><div class="bd canvas"></div></main>
-  <div class="overlay" style="align-items:flex-start;padding-top:16px">
-    <div class="modal" style="width:672px">
-      <div class="mh row between top" style="padding:16px 20px"><div><div class="mh-t">Zimmerzuweisung</div><div class="mh-s">Heutige Crew festlegen, dann Zimmer und Public-Aufgaben zuweisen.</div></div><span class="x" style="border:0"><i data-i="x"></i></span></div>
-      <div class="col g16" style="padding:16px 20px 20px">
-        <div class="grid3" style="gap:8px" data-pin="A" data-at="r">
-          <div style="border:1px solid rgba(45,58,79,.6);background:rgba(26,35,50,.6);border-radius:10px;padding:10px;text-align:center"><div class="t10 b up mut">Schmutzige Zimmer</div><div class="t20 b mt4">12</div></div>
-          <div style="border:1px solid rgba(45,58,79,.6);background:rgba(26,35,50,.6);border-radius:10px;padding:10px;text-align:center"><div class="t10 b up mut">Restants</div><div class="t20 b mt4">4</div></div>
-          <div style="border:1px solid rgba(45,58,79,.6);background:rgba(26,35,50,.6);border-radius:10px;padding:10px;text-align:center"><div class="t10 b up mut">Public</div><div class="t20 b mt4">3</div></div>
-        </div>
-        <div style="border:1px solid rgba(45,58,79,.6);background:rgba(255,255,255,.03);border-radius:12px;padding:16px">
-          <div class="row between top g12"><div><div class="row g8"><span class="t12 b mut" style="text-transform:uppercase;letter-spacing:.05em">Wer arbeitet heute</span><span class="t10 b" style="border:1px solid rgba(45,58,79,.8);background:#1a2332;border-radius:4px;padding:2px 6px;color:#e2e8f0">4 ausgewählt</span></div><div class="t12 mut mt4">Reinigungskräfte und HSK-Supervisoren. Schichtplan-Personal ist vorausgewählt.</div></div>
-          <div class="row g6 none" data-pin="C" data-at="t"><span class="t11 m" style="border:1px solid rgba(45,58,79,.8);background:rgba(36,48,68,.4);border-radius:10px;padding:4px 8px;color:#e2e8f0">In Schicht</span><span class="t11 m" style="border:1px solid rgba(45,58,79,.8);background:rgba(36,48,68,.4);border-radius:10px;padding:4px 8px;color:#e2e8f0">Alle</span><span class="t11 m" style="border:1px solid rgba(45,58,79,.8);background:rgba(36,48,68,.4);border-radius:10px;padding:4px 8px;color:#e2e8f0">Leeren</span></div></div>
-          <div class="grid2 mt12" style="gap:6px">
-            <div class="row g12" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(59,111,160,.5);background:rgba(59,111,160,.15)" data-pin="B" data-at="l"><span class="chk on"></span><span class="grow t14 m nowrap">Ana Pereira</span><span style="border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#94a3b8">Schicht</span></div>
-            <div class="row g12" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(59,111,160,.5);background:rgba(59,111,160,.15)"><span class="chk on"></span><span class="grow t14 m nowrap">Bruno Costa</span><span style="border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#94a3b8">Schicht</span></div>
-            <div class="row g12" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(59,111,160,.5);background:rgba(59,111,160,.15)"><span class="chk on"></span><span class="grow t14 m nowrap">Luca Moser</span><span style="border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#94a3b8">Schicht</span></div>
-            <div class="row g12" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(59,111,160,.5);background:rgba(59,111,160,.15)"><span class="chk on"></span><span class="grow t14 m nowrap">Sara Keller</span><span style="border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);border-radius:4px;padding:2px 6px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;color:#94a3b8">Supervisor</span></div>
-          </div>
-        </div>
-        <div style="border:1px solid rgba(45,58,79,.6);background:rgba(255,255,255,.03);border-radius:12px;padding:16px">
-          <div class="row between top g12"><div><div class="row g8"><span class="t12 b mut" style="text-transform:uppercase;letter-spacing:.05em">Restant-Reinigung</span><span class="t10 b" style="border:1px solid rgba(45,58,79,.8);background:#1a2332;border-radius:4px;padding:2px 6px;color:#e2e8f0">1 ausgewählt</span></div><div class="t12 mut mt4">Wer Restants macht (Badge und Startverteilung). Leer lassen für leeren Start.</div></div>
-          <div class="row g6 none"><span class="t11 m" style="border:1px solid rgba(45,58,79,.8);background:rgba(36,48,68,.4);border-radius:10px;padding:4px 8px;color:#e2e8f0">Alle</span><span class="t11 m" style="border:1px solid rgba(45,58,79,.8);background:rgba(36,48,68,.4);border-radius:10px;padding:4px 8px;color:#e2e8f0">Leeren</span></div></div>
-          <div class="grid2 mt12" style="gap:6px">
-            <div class="row g12" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(59,111,160,.5);background:rgba(59,111,160,.15)"><span class="chk on"></span><span class="grow t14 m">Ana Pereira</span></div>
-            <div class="row g12" style="padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#e2e8f0"><span class="chk"></span><span class="grow t14 m">Bruno Costa</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
+<div class="row center" style="padding:30px 0"><div class="ra-dialog" style="text-align:left">
+<div class="ra-head"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Wer arbeitet heute?</b><div class="ra-sub">39 Abreisen: 22 ausgecheckt, 17 mit Gast. 7 Restants.</div></div><span class="fo-ghost"><i data-i="IconX"></i></span></div>
+<div class="ra-pick"><b>5 Personen</b><span>Wie im Schichtplan</span><span>Alle</span><span>Keine</span></div>
+<div class="ra-table"><div class="ra-row is-titles"><span>Name</span><span>Spätschicht</span><span>Restants</span><span>Public</span><span>Kontrolle</span><span>Regeln</span></div>
+<div class="ra-row"><span class="ra-name"><span class="ra-box on" data-pin="A" data-at="l"><i data-i="IconCheck"></i></span>Ana Pereira</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-open"><i data-i="DuoSetup"></i></span></span></div>
+<div class="ra-row is-even"><span class="ra-name"><span class="ra-box on"><i data-i="IconCheck"></i></span>Luca Moser</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-open" data-pin="C" data-at="r"><i data-i="DuoSetup"></i></span></span></div>
+<div class="ra-row"><span class="ra-name"><span class="ra-box on"><i data-i="IconCheck"></i></span>Maria Costa</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-open"><i data-i="DuoSetup"></i></span></span></div>
+<div class="ra-row is-even"><span class="ra-name"><span class="ra-box on"><i data-i="IconCheck"></i></span>Bruno Costa</span><span><span class="ra-box on" data-pin="B" data-at="l"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box on"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-open"><i data-i="DuoSetup"></i></span></span></div>
+<div class="ra-row"><span class="ra-name"><span class="ra-box on"><i data-i="IconCheck"></i></span>Sara Kunz<small>Supervisor</small></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box on"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box on"><i data-i="IconCheck"></i></span></span><span><span class="ra-open"><i data-i="DuoSetup"></i></span></span></div>
+<div class="ra-group">Heute nicht im Schichtplan</div>
+<div class="ra-row is-even is-off"><span class="ra-name"><span class="ra-box"><i data-i="IconCheck"></i></span>Ines Rocha</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span></span></div>
+<div class="ra-row is-off"><span class="ra-name"><span class="ra-box"><i data-i="IconCheck"></i></span>Paul Frei</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span></span></div></div>
+<div class="ra-foot"><span class="ra-sub">Beim automatischen Verteilen bekommt die Spätschicht zuerst Zimmer, in denen der Gast noch ist.</span><span class="ra-btn" data-pin="D" data-at="bl">Selbst verteilen</span><span class="ra-btn is-main" data-pin="E" data-at="br">Automatisch verteilen</span></div>
+</div></div>
 ---
-A: Die Arbeit für heute.
-B: Angehakt heisst: arbeitet heute. «Schicht» steht laut Schichtplan im Dienst.
-C: Alle mit Schicht, alle oder niemand anhaken.
+A: Angehakt heisst: arbeitet heute.
+B: Bruno hat heute die Spätschicht und Public.
+C: Öffnet die Regeln für diese Person.
+D: Du verteilst die Zimmer selbst.
+E: Die App macht einen Vorschlag.
 ```
 
-> **Wichtig:** Wähle in den anderen Abschnitten nur Personen, die unter «Wer arbeitet heute» angehakt sind. Sonst fehlen sie im nächsten Schritt, und ihre Zimmer sehen aus, als hätte sie niemand.
+| Häkchen | Was die Person heute macht |
+| --- | --- |
+| «Spätschicht» | Sie kommt später. Beim automatischen Verteilen bekommt sie zuerst Zimmer, in denen der Gast noch ist. |
+| «Restants» | Sie reinigt die Zimmer, in denen die Gäste bleiben. |
+| «Public» | Sie reinigt die öffentlichen Bereiche. Auf ihrem Handy steht dann «Public-Reinigung». |
+| «Kontrolle» | Sie kontrolliert die gereinigten Zimmer (siehe ZIM-04). |
 
-## Zimmer zuteilen
+### Regeln nur für heute
 
-Im zweiten Schritt hat jede Person eine eigene Farbe. Die Restants und die öffentlichen Bereiche sind schon verteilt. Die schmutzigen Zimmer verteilst du selbst.
-
-1. **Person wählen.** Klicke oben auf die Karte einer Person (A). Die gewählte Karte ist hell umrandet.
-2. **Zimmer anklicken.** Klicke auf ein offenes Zimmer mit gestricheltem Rand (B). Es bekommt die Farbe der Person (C).
-3. **Korrigieren.** Klickst du das Zimmer noch einmal an, ist es wieder offen. Ein Zimmer in einer anderen Farbe wechselt zur gewählten Person.
-4. **Weiter verteilen.** Wähle die nächste Person und fahre fort, bis der Balken unten voll ist (D).
+Soll jemand heute weniger Zimmer bekommen oder auf bestimmten Etagen bleiben? Klicke in der Zeile der Person auf den Knopf bei «Regeln» (A).
 
 ```screen
-title: Schritt 2: Ana Pereira ist gewählt, Zimmer 107 ist noch offen
+title: Ana bekommt heute weniger Zimmer, nur auf den Etagen 1 und 2
+device: bare
+width: 940
+---
+<div class="row center" style="padding:24px 0"><div style="width:714px;text-align:left"><div class="ra-table" style="margin:0;background:var(--pn)"><div class="ra-row is-titles"><span>Name</span><span>Spätschicht</span><span>Restants</span><span>Public</span><span>Kontrolle</span><span>Regeln</span></div>
+<div class="ra-row"><span class="ra-name"><span class="ra-box on"><i data-i="IconCheck"></i></span>Ana Pereira</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-open on" data-pin="A" data-at="r"><i data-i="DuoSetup"></i></span></span></div>
+<div class="ra-rules"><div class="ra-today" style="grid-column:1/3"><i data-i="DuoShift"></i><div><b>Nur heute</b>Gilt beim automatischen Verteilen. Morgen ist wieder alles normal.</div></div><span class="ra-btn" data-pin="D" data-at="r">Zurücksetzen</span>
+<span>Zimmer</span><div class="ra-slider"><i><i style="left:25%"></i><span data-pin="B" data-at="c" style="position:absolute;left:74%;top:2px"></span></i><div><span>weniger</span><span>normal</span><span>mehr</span></div></div><div style="text-align:right;line-height:18px"><b style="font-weight:600">6 Zimmer</b><div class="ra-sub" style="font-size:13px">3 weniger als normal</div></div>
+<span>Etagen</span><div class="ra-floor-pick" data-pin="C" data-at="r"><span>Egal</span><span class="on">1</span><span class="on">2</span><span>3</span><span>4</span></div></div>
+<div class="ra-row is-even"><span class="ra-name"><span class="ra-box on"><i data-i="IconCheck"></i></span>Luca Moser</span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-box"><i data-i="IconCheck"></i></span></span><span><span class="ra-open"><i data-i="DuoSetup"></i></span></span></div></div></div></div>
+---
+A: Öffnet und schliesst die Regeln.
+B: Schieb den Punkt nach links für weniger oder nach rechts für mehr Zimmer.
+C: Wähle eine oder mehrere Etagen. Bei «Egal» sind es alle.
+D: Löscht die Regeln wieder.
+```
+
+> **Hinweis:** Die Regeln gelten nur beim automatischen Verteilen und nur heute. Morgen ist wieder alles normal.
+
+## Die Zimmer automatisch verteilen
+
+Die App schlägt vor, wer welche Zimmer bekommt. Gespeichert ist dabei noch nichts.
+
+1. **Vorschlag ansehen.** Jede Person hat eine eigene Farbe. Links siehst du, wie viele Zimmer sie bekommt (A).
+2. **Einzelne Zimmer ändern.** Zieh ein Zimmer mit der Maus auf eine Person links, oder klicke es an und wähle die Person (B).
+3. **Speichern.** Bist du zufrieden, klicke auf «Speichern» (D).
+
+```screen
+title: Der Vorschlag der App
 url: /s/board
-width: 1240
+width: 1400
+height: 628
+---
+<div class="fo-shell">
+<aside class="ra-team"><h2>Team</h2><div class="ra-mate" data-pin="A" data-at="r"><span class="ra-photo" style=background:#2f6fb3>AP</span><div><b>Ana Pereira</b> <span class="ra-sub">7 ausgecheckt · 4 mit Gast</span></div><span class="ra-count">11</span></div><div class="ra-mate"><span class="ra-photo" style=background:#7455b8>LM</span><div><b>Luca Moser</b> <span class="ra-sub">7 ausgecheckt · 4 mit Gast</span></div><span class="ra-count">11</span></div><div class="ra-mate"><span class="ra-photo" style=background:#43793a>MC</span><div><b>Maria Costa</b> <span class="ra-sub">8 ausgecheckt · 3 mit Gast</span></div><span class="ra-count">11</span></div><div class="ra-mate"><span class="ra-photo" style=background:#0f7a72>SK</span><div><b>Sara Kunz</b> <small>Supervisor</small><span class="ra-sub">7 Restants · 2 ausführlich</span></div><span class="ra-count">7</span></div><div class="ra-mate"><span class="ra-photo" style=background:#ad5220>BC</span><div><b>Bruno Costa</b> <small>Spätschicht, Public</small><span class="ra-sub">0 ausgecheckt · 6 mit Gast</span></div><span class="ra-count">6</span></div><div class="fo-desk"><div><span><b>22</b>Ausgecheckt</span><span><b>17</b>Mit Gast</span><span><b>7</b>Restants</span></div><span class="fo-done"><i style="width:100%"></i></span>Alle 46 Zimmer verteilt</div></aside>
+<main class="mn"><div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoBoard"></i></span><div><b>Vorschlag der App</b><small>Zimmer auf eine Person ziehen oder antippen</small></div></div><span class="ra-btn" >Zurück</span><span class="ra-btn" >Alles leeren</span><span class="ra-btn"  data-pin="C" data-at="b">Neu vorschlagen</span><span class="ra-btn is-main" style="padding:0 19px" data-pin="D" data-at="br">Speichern</span></div>
+<div class="ra-body" style="padding-top:4px"><div class="ra-card ra-section"><b>Abreisen<span>22 ausgecheckt, 17 mit Gast</span></b><div class="ra-floors"><div class="ra-floor"><span>Etage 1</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#2f6fb3">101<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">102<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">103<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">104<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">105<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">106<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3" data-pin="B" data-at="tr">107<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span></div></div><div class="ra-floor"><span>Etage 2</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#2f6fb3">201<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">202<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">203<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">204<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#7455b8">205<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">206<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">207<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">208<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">209<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">210<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span></div></div><div class="ra-floor"><span>Etage 3</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#7455b8">301<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">302<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">303<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">304<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8">305<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#43793a">306<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">307<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">308<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">309<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">310<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">313<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">314<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Maria</small></span></div></div><div class="ra-floor"><span>Etage 4</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#43793a">401<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">402<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">403<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#43793a">404<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Maria</small></span><span class="ra-paint-tile" style="background:#ad5220">405<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Bruno</small></span><span class="ra-paint-tile" style="background:#ad5220">406<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Bruno</small></span><span class="ra-paint-tile" style="background:#ad5220">407<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Bruno</small></span><span class="ra-paint-tile" style="background:#ad5220">408<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Bruno</small></span><span class="ra-paint-tile" style="background:#ad5220">409<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Bruno</small></span><span class="ra-paint-tile" style="background:#ad5220">410<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Bruno</small></span></div></div></div></div><div class="ra-card ra-section"><b>Restants<span>5 normal, 2 ausführlich</span></b><div class="ra-floors"><div class="ra-floor"><span>Etage 1</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#0f7a72">110<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><small>Sara</small></span></div></div><div class="ra-floor"><span>Etage 2</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#0f7a72">211<span class="ra-chip is-extensive"><i data-i="IconRestant"></i></span><small>Sara</small></span><span class="ra-paint-tile" style="background:#0f7a72">212<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><small>Sara</small></span></div></div><div class="ra-floor"><span>Etage 3</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#0f7a72">311<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><small>Sara</small></span><span class="ra-paint-tile" style="background:#0f7a72">312<span class="ra-chip is-extensive"><i data-i="IconRestant"></i></span><small>Sara</small></span></div></div><div class="ra-floor"><span>Etage 4</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#0f7a72">411<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><small>Sara</small></span><span class="ra-paint-tile" style="background:#0f7a72">412<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><small>Sara</small></span></div></div></div></div></div></main></div>
+---
+A: Ana bekommt 11 Zimmer. Bei 7 ist der Gast schon weg, bei 4 noch da.
+B: Zimmer 107 hat die Farbe von Ana.
+C: Macht einen neuen Vorschlag. Deine Änderungen gehen dabei verloren.
+D: Speichert den Plan.
+```
+
+Die App verteilt die Abreisen gleichmässig. Supervisoren bekommen etwa halb so viele wie die anderen. Wer die Restants macht, bekommt nur an vollen Tagen auch Abreisen.
+
+## Die Zimmer selbst verteilen
+
+Die Restants hat schon die Person, bei der du «Restants» angehakt hast. Die Abreisen verteilst du von Hand.
+
+1. **Person wählen.** Klicke links auf eine Person (A). Die Zimmer der anderen werden blasser.
+2. **Zimmer anklicken.** Klicke auf ein graues Zimmer (B). Es bekommt die Farbe der Person (C). Klickst du es noch einmal an, ist es wieder offen.
+3. **Weiter verteilen.** Wähle die nächste Person, bis unten links kein Zimmer mehr offen ist (D).
+4. **Speichern.** Klicke oben rechts auf «Speichern».
+
+```screen
+title: Ana ist gewählt, einige Zimmer sind noch offen
+url: /s/board
+width: 1400
 height: 520
 ---
-<div class="col g0" style="height:520px;background:radial-gradient(1200px 500px at 10% -10%, rgba(59,111,160,.22), transparent 55%), radial-gradient(900px 420px at 90% 0%, rgba(42,157,143,.12), transparent 50%), #0c121a">
-  <div class="row between" style="padding:10px 24px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(17,25,35,.8)">
-    <div><div class="t10 b mut" style="text-transform:uppercase;letter-spacing:.14em">Zuweisung</div><div class="t20 b" style="margin-top:2px">Zimmerzuweisung</div></div>
-    <span class="x" style="background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)"><i data-i="x"></i></span>
-  </div>
-  <div class="row top" style="gap:10px;padding:10px 24px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(20,28,40,.75)">
-    <div class="row g0" style="min-width:168px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:#1a2332;box-shadow:0 0 0 2px rgba(255,255,255,.18);align-items:stretch" data-pin="A" data-at="br"><span style="width:6px;background:#3b6fa0;border-radius:11px 0 0 11px"></span><div class="col grow" style="gap:6px;padding:10px 12px"><div class="row between top"><span class="t14 b">Ana Pereira</span><span class="dot" style="width:10px;height:10px;background:#3b6fa0"></span></div><span class="t11 m" style="color:#cbd5e1">7 Zimmer</span><div class="row g4"><span style="border-radius:4px;padding:2px 6px;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:rgba(255,255,255,.1);color:#cbd5e1">Restants</span></div></div></div>
-    <div class="row g0" style="min-width:168px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(26,35,50,.8);overflow:hidden;align-items:stretch"><span style="width:6px;background:#c45c26"></span><div class="col grow" style="gap:6px;padding:10px 12px"><div class="row between top"><span class="t14 b">Bruno Costa</span><span class="dot" style="width:10px;height:10px;background:#c45c26;opacity:.8"></span></div><span class="t11 m" style="color:#cbd5e1">4 Zimmer</span></div></div>
-    <div class="row g0" style="min-width:168px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(26,35,50,.8);overflow:hidden;align-items:stretch"><span style="width:6px;background:#2a9d8f"></span><div class="col grow" style="gap:6px;padding:10px 12px"><div class="row between top"><span class="t14 b">Luca Moser</span><span class="dot" style="width:10px;height:10px;background:#2a9d8f;opacity:.8"></span></div><span class="t11 m" style="color:#cbd5e1">1 Zimmer</span><div class="row g4"><span style="border-radius:4px;padding:2px 6px;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:rgba(251,191,36,.15);color:#fde68a">spät</span></div></div></div>
-    <div class="row g0" style="min-width:168px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(26,35,50,.8);overflow:hidden;align-items:stretch"><span style="width:6px;background:#9b5de5"></span><div class="col grow" style="gap:6px;padding:10px 12px"><div class="row between top"><span class="t14 b">Sara Keller</span><span class="dot" style="width:10px;height:10px;background:#9b5de5;opacity:.8"></span></div><span class="t11 m" style="color:#cbd5e1">0 Zimmer</span><div class="row g4"><span style="border-radius:4px;padding:2px 6px;font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:rgba(52,211,153,.15);color:#a7f3d0">Inspektion</span></div></div></div>
-  </div>
-  <div class="col grow" style="gap:10px;padding:12px 24px;overflow:hidden">
-    <div style="border-radius:16px;border:1px solid rgba(255,255,255,.1);background:rgba(26,35,50,.55);padding:10px 18px">
-      <div class="row g8 mb8"><span class="t12 b mut" style="text-transform:uppercase;letter-spacing:.14em">Dirty-Zimmer</span><span class="t10 b" style="border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(0,0,0,.2);padding:2px 8px;color:#cbd5e1">12</span></div>
-      <div class="row g8 mb8"><span class="t11 b" style="text-transform:uppercase;letter-spacing:.12em;color:#94a3b8">Floor 1</span><span class="grow" style="height:1px;background:rgba(255,255,255,.08)"></span><span class="t10 mut">4</span></div>
-      <div class="row g8 wrap mb8">
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#3b6fa0">101</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#3b6fa0">102</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#3b6fa0" data-pin="C" data-at="t">104</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;border:1px dashed rgba(255,255,255,.2);background:rgba(255,255,255,.03);color:#e2e8f0;box-shadow:inset 0 0 0 1px rgba(59,111,160,.33);margin-left:14px" data-pin="B" data-at="t">107</span>
-      </div>
-      <div class="row g8 mb8"><span class="t11 b" style="text-transform:uppercase;letter-spacing:.12em;color:#94a3b8">Floor 2</span><span class="grow" style="height:1px;background:rgba(255,255,255,.08)"></span><span class="t10 mut">5</span></div>
-      <div class="row g8 wrap mb8">
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#c45c26">201</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#c45c26">203</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#c45c26">205</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#c45c26">206</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;border:1px dashed rgba(255,255,255,.2);background:rgba(255,255,255,.03);color:#e2e8f0;box-shadow:inset 0 0 0 1px rgba(59,111,160,.33)">210</span>
-      </div>
-      <div class="row g8 mb8"><span class="t11 b" style="text-transform:uppercase;letter-spacing:.12em;color:#94a3b8">Floor 3</span><span class="grow" style="height:1px;background:rgba(255,255,255,.08)"></span><span class="t10 mut">3</span></div>
-      <div class="row g8 wrap">
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;background:#2a9d8f">302</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;border:1px dashed rgba(255,255,255,.2);background:rgba(255,255,255,.03);color:#e2e8f0;box-shadow:inset 0 0 0 1px rgba(59,111,160,.33)">305</span>
-        <span class="t14 b" style="min-width:56px;padding:6px 10px;border-radius:8px;border:1px dashed rgba(255,255,255,.2);background:rgba(255,255,255,.03);color:#e2e8f0;box-shadow:inset 0 0 0 1px rgba(59,111,160,.33)">309</span>
-      </div>
-    </div>
-  </div>
-  <div class="col g8" style="padding:10px 24px;border-top:1px solid rgba(255,255,255,.1);background:rgba(17,25,35,.95)">
-    <div class="row g12"><div class="grow" style="height:6px;border-radius:999px;background:rgba(255,255,255,.1)" data-pin="D" data-at="c"><div style="width:75%;height:100%;background:#3b6fa0;border-radius:999px"></div></div><span class="t12 mut">12/16 Zimmer</span></div>
-    <div class="row between"><span class="t12 mut">4 Zimmer · 1 Public offen</span><div class="row g8"><span class="btn out">Abbrechen</span><span class="btn" data-pin="E" data-at="t">Zimmerzuweisung speichern</span></div></div>
-  </div>
-</div>
+<div class="fo-shell">
+<aside class="ra-team"><h2>Team</h2><div class="ra-mate on" data-pin="A" data-at="r"><span class="ra-photo" style=background:#2f6fb3>AP</span><div><b>Ana Pereira</b> <span class="ra-sub">7 ausgecheckt · 3 mit Gast</span></div><span class="ra-count">10</span></div><div class="ra-mate"><span class="ra-photo" style=background:#7455b8>LM</span><div><b>Luca Moser</b> <span class="ra-sub">5 ausgecheckt · 3 mit Gast</span></div><span class="ra-count">8</span></div><div class="ra-mate"><span class="ra-photo" style=background:#43793a>MC</span><div><b>Maria Costa</b> <span class="ra-sub">Noch keine Zimmer</span></div><span class="ra-count">0</span></div><div class="ra-mate"><span class="ra-photo" style=background:#0f7a72>SK</span><div><b>Sara Kunz</b> <small>Supervisor</small><span class="ra-sub">7 Restants · 2 ausführlich</span></div><span class="ra-count">7</span></div><div class="ra-mate"><span class="ra-photo" style=background:#ad5220>BC</span><div><b>Bruno Costa</b> <small>Spätschicht, Public</small><span class="ra-sub">Noch keine Zimmer</span></div><span class="ra-count">0</span></div><div class="fo-desk" data-pin="D" data-at="tr"><div><span><b>22</b>Ausgecheckt</span><span><b>17</b>Mit Gast</span><span><b>7</b>Restants</span></div><span class="fo-done"><i style="width:54%"></i></span>21 von 46 Zimmern offen</div></aside>
+<main class="mn"><div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoBoard"></i></span><div><b>Selbst verteilen</b><small>Zimmer für Ana antippen</small></div></div><span class="ra-btn">Zurück</span><span class="ra-btn">Alles leeren</span><span class="ra-btn">Automatisch verteilen</span><span class="ra-btn is-main">Speichern</span></div>
+<div class="ra-body" style="padding-top:4px"><div class="ra-card ra-section"><b>Abreisen<span>22 ausgecheckt, 17 mit Gast</span></b><div class="ra-floors"><div class="ra-floor"><span>Etage 1</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#2f6fb3">101<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">102<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">103<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">104<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">105<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">106<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3" data-pin="C" data-at="tr">107<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span></div></div><div class="ra-floor"><span>Etage 2</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#2f6fb3">201<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">202<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Ana</small></span><span class="ra-paint-tile" style="background:#2f6fb3">203<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Ana</small></span><span class="ra-paint-tile" data-pin="B" data-at="tr">204<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">205<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">206<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">207<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">208<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">209<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">210<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>Luca</small></span></div></div><div class="ra-floor"><span>Etage 3</span><div class="ra-tiles"><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">301<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile" style="background:#7455b8;opacity:.35">302<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>Luca</small></span><span class="ra-paint-tile">303<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">304<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">305<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">306<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">307<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">308<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">309<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">310<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">313<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">314<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span></div></div><div class="ra-floor"><span>Etage 4</span><div class="ra-tiles"><span class="ra-paint-tile">401<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">402<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">403<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">404<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><small>offen</small></span><span class="ra-paint-tile">405<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">406<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">407<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">408<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">409<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span><span class="ra-paint-tile">410<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><small>offen</small></span></div></div></div></div></div></main></div>
 ---
-A: Die gewählte Person, mit ihrer Farbe und der Zahl ihrer Zimmer.
+A: Die gewählte Person.
 B: Ein offenes Zimmer.
 C: Ein Zimmer in der Farbe der gewählten Person.
-D: So viele Zimmer sind schon verteilt.
-E: Speichert den Plan (nächstes Kapitel).
+D: So viele Zimmer sind noch offen.
 ```
 
-> **Wichtig:** Öffnest du die Zimmerzuweisung später am Tag noch einmal, sind alle schmutzigen Zimmer wieder offen. Was du dann nicht neu verteilst, verschwindet nach dem Speichern von den Handys. Für kleine Änderungen nimm das Board.
+> **Tipp:** Du kannst auch hier jederzeit auf «Automatisch verteilen» klicken und den Vorschlag danach anpassen.
 
 ## Den Plan speichern
 
-1. **Speichern.** Klicke unten rechts auf «Zimmerzuweisung speichern».
-2. **Warnung lesen.** Ist noch etwas offen, erscheint „Nicht alles ist zugewiesen“ mit der Anzahl (A).
-3. **Entscheiden.** «Abbrechen» bringt dich zurück zur Zuteilung. «Trotzdem speichern» (C) kannst du erst nach fünf Sekunden anklicken (B).
+Die Reinigungskräfte sehen ihre Zimmer erst, wenn du oben rechts auf «Speichern» klickst. Hat ein Zimmer noch niemanden, fragt die App zuerst nach.
 
 ```screen
-title: Die Warnung, wenn noch Zimmer offen sind
+title: Die Frage, wenn noch Zimmer offen sind
 device: bare
 width: 820
-height: 260
 ---
-<div class="row center" style="height:260px;background:#06090d">
-  <div style="width:448px;text-align:left;border-radius:12px;border:1px solid rgba(251,191,36,.4);background:#1a2332;padding:20px;box-shadow:0 8px 32px rgba(0,0,0,.35)">
-    <div class="t16 b" style="color:#fef3c7">Nicht alles ist zugewiesen</div>
-    <div class="col g8 mt12 t14" style="color:#e2e8f0;align-items:flex-start"><span data-pin="A" data-at="r">4 Zimmer sind noch nicht zugewiesen</span><span>1 Public-Bereich ist noch nicht zugewiesen</span></div>
-    <div class="t12 mut mt12"><span data-pin="B" data-at="r">Bestätigung in 3s möglich…</span></div>
-    <div class="row end g8 mt16"><span class="btn out">Abbrechen</span><span data-pin="C" data-at="b"><span class="btn off">Trotzdem speichern</span></span></div>
-  </div>
-</div>
+<div class="row center" style="padding:24px 0"><div class="ra-ask" style="text-align:left"><b>3 Zimmer haben noch niemanden</b><p>Du kannst trotzdem speichern und den Rest später auf dem Board verteilen.</p><div><span class="ra-btn" data-pin="A" data-at="l">Zurück</span><div style="display:grid" data-pin="B" data-at="r"><span class="ra-btn is-main" style="opacity:.6">Trotzdem speichern (3)</span></div></div></div></div>
 ---
-A: Was noch niemand hat.
-B: Der Countdown läuft fünf Sekunden.
-C: Speichert auch mit offenen Zimmern.
+A: Zurück zum Verteilen.
+B: Speichert trotzdem. Der Knopf geht erst nach fünf Sekunden.
 ```
 
-> **Ergebnis:** Oben auf dem Board steht „Saved“ mit Datum und Uhrzeit. Die Reinigungskräfte sehen ihre Zimmer jetzt auf dem Handy (siehe ZIM-03).
+> **Ergebnis:** Auf dem Board steht „Gespeichert“ mit Datum und Uhrzeit. Die Reinigungskräfte sehen ihre Zimmer auf dem Handy (siehe ZIM-03).
 
-Was offen bleibt, steht danach auf dem Board in «Unassigned». Hast du am Board etwas verschoben, ohne die Zimmerzuweisung zu benutzen, klicke oben auf «Save for today».
+Was offen bleibt, steht auf dem Board unter «Noch ohne Person». Steht dort «Ungespeicherte Zimmerzuweisung», klicke oben auf «Für heute speichern».
 
-## Was die Karten zeigen
+## Was die Zimmer auf dem Board zeigen
 
-Jedes Zimmer ist eine Karte. Die Farbe sagt, welche Reinigung ansteht.
+Farbe und Zeichen sagen dir, wie es um ein Zimmer steht. Klickst du ein Zimmer an, liest du es auch in Worten.
 
 ```screen
-title: Die Kartenarten auf dem Board
+title: Die Farben und Zeichen auf dem Board
 device: bare
-width: 900
-height: 330
+width: 880
 ---
-<div style="display:grid;grid-template-columns:repeat(3,236px);column-gap:48px;row-gap:16px;align-items:start;padding:16px 48px 16px 48px;background:#121a26;height:330px">
-  <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center" data-pin="A" data-at="l">⋮⋮</span><div class="grow col" style="gap:6px">
-    <div class="row between top"><span class="no">107</span><span class="bdg l s-dirty">Schmutzig</span></div>
-    <div class="row g6"><span class="chip red" data-pin="B" data-at="r">1 T. überfällig</span></div>
-    <span class="lk">Details öffnen</span>
-  </div></div></div>
-  <div class="bc dep"><div class="row top g8"><span class="grip" style="align-self:center;color:#fecaca">⋮⋮</span><div class="grow col" style="gap:6px">
-    <div class="row between top"><span class="no">210</span><span class="bdg oncolor">Schmutzig</span></div>
-    <div class="row g6"><span class="chip dark">Abreise</span><span class="chip amber" data-pin="C" data-at="r">Gast im Zimmer</span></div>
-    <span class="t12 m">Keller Anna · Gast noch im Zimmer</span>
-    <span class="lk">Details öffnen</span>
-  </div></div></div>
-  <div class="bc dep"><div class="row top g8"><span class="grip" style="align-self:center;color:#fecaca">⋮⋮</span><div class="grow col" style="gap:6px">
-    <div class="row between top"><span class="no">102</span><span class="bdg oncolor">Schmutzig</span></div>
-    <div class="row g6"><span class="chip dark">Abreise</span><span class="chip green" style="color:#022c22" data-pin="D" data-at="r">Ausgecheckt</span></div>
-    <span class="t12 m">Huber Marc · Ausgecheckt</span>
-    <span class="lk">Details öffnen</span>
-  </div></div></div>
-  <div class="bc rest"><div class="row top g8"><span class="grip" style="align-self:center;color:rgba(69,26,3,.55)">⋮⋮</span><div class="grow col" style="gap:6px">
-    <div class="row between top"><span class="no">203</span><span class="bdg l s-dirty">Schmutzig</span></div>
-    <div class="row g6"><span class="chip" style="background:rgba(69,26,3,.15);color:#451a03">Restant</span></div>
-    <span class="t12 m" style="color:#5b4a1c">Brunner Peter</span>
-    <span class="lk">Details öffnen</span>
-  </div></div></div>
-  <div class="bc ausf"><div class="row top g8"><span class="grip" style="align-self:center;color:#fed7aa">⋮⋮</span><div class="grow col" style="gap:6px">
-    <div class="row between top"><span class="no">318</span><span class="bdg oncolor">Schmutzig</span></div>
-    <div class="row g6"><span class="chip dark">Ausführlich</span></div>
-    <span class="t12 m">Weber Lisa</span>
-    <span class="lk" style="color:#ffedd5">Details öffnen</span>
-  </div></div></div>
-  <div class="card" style="background:#0d5c63;border-color:rgba(4,47,46,.4);padding:12px;color:#f0fdfa">
-    <div class="row between top"><div class="col g2" style="align-items:flex-start"><span class="t14 b">Korridor West</span><span class="t11" style="color:#99d5cf">Floor 3</span><span class="chip dark" style="margin-top:4px">Public</span></div><span class="t12 m" style="color:#ccfbf1;padding:8px" data-pin="E" data-at="l">Done</span></div>
-    <div class="inp sel sm mt8" style="min-height:36px;font-size:12px;background:rgba(4,47,46,.45);border-color:rgba(4,47,46,.6);color:#f0fdfa">Cleaner · Ana Pereira</div>
-  </div>
-</div>
----
-A: Hier fasst du die Karte zum Ziehen an.
-B: So viele Tage wurde das Zimmer schon verschoben.
-C: Der Gast reist heute ab, ist aber noch im Zimmer. Zuerst anklopfen.
-D: Der Gast ist weg. Das Zimmer kann sofort gereinigt werden.
-E: Meldet den öffentlichen Bereich erledigt.
+<div style="display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(4,auto);gap:14px 28px;padding:24px 28px"><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile">101<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></span><span>Ausgecheckt: Das Zimmer kann gereinigt werden.</span></div><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile">102<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span></span><span>Der Gast ist noch da.</span></div><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile is-restant">110<span class="ra-chip is-restant"><i data-i="IconRestant"></i></span></span></span><span>Restant: Der Gast bleibt.</span></div><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile is-extensive">211<span class="ra-chip is-extensive"><i data-i="IconRestant"></i></span></span></span><span>Ausführlicher Restant: braucht mehr Zeit.</span></div><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile is-cleaning">104<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></span><span>Wird gerade gereinigt.</span></div><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile is-cleaned">103<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></span><span>Sauber, wartet auf die Kontrolle.</span></div><div class="row" style="gap:14px"><span style="width:68px;flex:none"><span class="ra-tile is-done">105<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></span><span>Fertig.</span></div></div>
 ```
 
-| Farbe | Bedeutung |
-| --- | --- |
-| {weiss} Weiss | Schmutziges Zimmer ohne Abreise und ohne bleibenden Gast. |
-| {#6B2424} Dunkelrot | Abreise: Der Gast reist heute ab. |
-| {#C9B56A} Khaki | Restant: Der Gast bleibt. |
-| {#B45309} Orange | Ausführlicher Restant: Der Gast wohnt seit mindestens 5 Nächten hier. |
-| {#0D5C63} Petrol | Öffentlicher Bereich, der heute fällig ist. |
+Eine ausführliche Reinigung bekommt ein Restant alle 5 Nächte, also nach 5, 10 oder 15 Nächten.
 
-Ein Klick auf eine Karte öffnet rechts das Zimmerfenster. Dort änderst du den Status, schreibst Notizen oder meldest das Zimmer ausser Betrieb (siehe ZIM-08).
+## Ein Zimmer jemand anderem geben
 
-## Zimmer am Board verschieben
+Mit der Maus geht es am schnellsten: Zieh das Zimmer auf die Karte der anderen Person. Die Karte bekommt einen blauen Rahmen, dann lässt du los. Oder so:
 
-Am Board änderst du den Plan jederzeit. Ist der Tag gespeichert, sehen die Reinigungskräfte die Änderung sofort auf dem Handy.
-
-1. **Karte anfassen.** Drücke die Maustaste auf einer Karte und halte sie gedrückt.
-2. **Ziehen.** Zieh die Karte auf eine andere Spalte. Die Zielspalte bekommt einen blauen Rahmen.
-3. **Loslassen.** Lass die Maustaste los. Die Karte steht jetzt in der neuen Spalte.
-
-| Ziel | Was passiert |
-| --- | --- |
-| Spalte einer Person | Das Zimmer gehört jetzt dieser Person. |
-| «Unassigned» | Das Zimmer gehört niemandem mehr. |
-| «Tomorrow» | Das Zimmer wird heute nicht gereinigt (nächstes Kapitel). |
-
-Einen öffentlichen Bereich gibst du jemand anderem, indem du auf seiner Karte unten eine andere Person wählst.
-
-> **Hinweis:** Auf den Handys erscheinen nur schmutzige Zimmer. Muss ein sauberes Zimmer noch einmal gereinigt werden, setze es zuerst im Zimmerfenster auf «Schmutzig».
-
-### Mit der rechten Maustaste
-
-Liegt die Spalte der Person weit rechts, geht es mit der rechten Maustaste schneller.
-
-1. **Menü öffnen.** Klicke mit der rechten Maustaste auf die Karte. Das Menü nennt die Zimmernummer (A).
+1. **Zimmer anklicken.** Ein kleines Fenster öffnet sich (A).
 2. **Person wählen.** Klicke auf einen Namen (B). Das Zimmer gehört jetzt dieser Person.
-3. **Oder auf morgen.** Klicke auf «Leave for tomorrow» (C). Das Zimmer steht dann in «Tomorrow» (D).
 
 ```screen
-title: Das Menü der rechten Maustaste bei Zimmer 302
+title: Zimmer 303 gehört Luca und soll zu Maria
 device: bare
-width: 980
-height: 330
+width: 880
 ---
-<div style="position:relative;height:330px;background:radial-gradient(ellipse at top, rgba(59,111,160,.14), transparent 60%), #121a26;padding:16px">
-  <div class="bcols" style="gap:16px">
-    <div class="bcol" style="min-height:0">
-      <div class="bcol-h"><span class="av lg">LM</span><div><div class="bcol-n">Cleaner · Luca Moser</div><div class="bcol-m">1 room</div></div></div>
-      <div class="bcol-b">
-        <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center">⋮⋮</span><div class="grow col" style="gap:6px">
-          <div class="row between top"><span class="no">302</span><span class="bdg l s-dirty">Schmutzig</span></div>
-          <span class="lk">Details öffnen</span>
-        </div></div></div>
-      </div>
-    </div>
-    <div class="bcol" style="min-height:0">
-      <div class="bcol-h"><span class="av lg">SK</span><div style="min-width:0"><div class="bcol-n nowrap" style="overflow:hidden;text-overflow:ellipsis">Housekeeping Supervisor · Sara Keller</div><div class="bcol-m">0 rooms</div></div></div>
-      <div style="padding:12px"><div class="empty" style="padding:24px 16px;font-size:14px">Drop rooms here</div></div>
-    </div>
-    <div style="min-width:0">
-      <div class="bcol" style="min-height:0;border-color:rgba(120,53,15,.4)">
-        <div class="bcol-h plain" style="background:rgba(69,26,3,.3);border-bottom-color:rgba(245,158,11,.2);padding-right:48px" data-pin="D" data-at="in"><span class="t12 b" style="text-transform:uppercase;letter-spacing:.14em;color:rgba(253,230,138,.9)">Tomorrow</span><span class="bcol-m">Leave for next day · not in today's assignment</span></div>
-        <div class="bcol-b">
-          <div class="bc"><div class="row top g8"><span class="grip" style="align-self:center">⋮⋮</span><div class="grow col" style="gap:6px">
-            <div class="row between top"><span class="no">220</span><span class="bdg l s-dirty">Schmutzig</span></div>
-            <div class="row g6"><span class="chip red">1 T. überfällig</span></div>
-            <span class="lk">Details öffnen</span>
-          </div></div></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div style="position:absolute;left:196px;top:104px;width:236px;border-radius:12px;border:1px solid #2d3a4f;background:#1a2332;box-shadow:0 16px 40px rgba(0,0,0,.55);z-index:5">
-    <div style="padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.1)"><span class="t10 b mut" style="text-transform:uppercase;letter-spacing:.04em" data-pin="A" data-at="r">Assign room 302</span></div>
-    <div class="col g0" style="padding:4px 0">
-      <span class="t14" style="padding:8px 12px;color:#f1f5f9">Cleaner · Ana Pereira</span>
-      <span class="t14" style="padding:8px 12px;color:#f1f5f9;background:rgba(59,111,160,.25)" data-pin="B" data-at="in">Cleaner · Bruno Costa</span>
-      <span class="t14" style="padding:8px 12px;color:#f1f5f9">Cleaner · Luca Moser</span>
-    </div>
-    <div style="border-top:1px solid rgba(255,255,255,.1);padding:4px 0"><span class="t14" style="display:block;padding:8px 12px;color:#fde68a" data-pin="C" data-at="in">Leave for tomorrow</span></div>
-  </div>
-</div>
+<div style="display:flex;gap:56px;align-items:flex-start;padding:28px 40px"><div style="width:416px"><div class="ra-card"><div class="ra-card-head"><span class="ra-photo">LM</span><div><b>Luca Moser</b><div class="ra-sub">7 ausgecheckt · 4 mit Gast</div></div><span class="ra-count">11</span></div><div class="ra-progress"><i><b style="width:18%"></b></i>2 von 11 gereinigt</div><div class="ra-floors"><div class="ra-floor"><span>2</span><div class="ra-tiles"><span class="ra-tile is-done">205<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">206<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">207<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">208<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">209<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">210<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span></div></div><div class="ra-floor"><span>3</span><div class="ra-tiles"><span class="ra-tile is-cleaned">301<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">302<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile" data-pin="A" data-at="b" style="outline:2px solid #fff;outline-offset:2px">303<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span><span class="ra-tile">304<span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span></span><span class="ra-tile">305<span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span></span></div></div></div></div></div><div class="ra-pop"><div class="ra-pop-head"><div><b>Zimmer 303</b><div class="ra-sub" style="font-size:13px">Etage 3 · Abreise</div><div class="ra-state"><span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span>Ausgecheckt</div></div><span class="ra-sub" style="font-size:13px;line-height:20px">Details</span><i data-i="IconX"></i></div><div class="ra-give"><div><span class="ra-photo">AP</span><span>Ana Pereira</span><small>11</small></div><div class=on><span class="ra-photo">LM</span><span>Luca Moser</span><small>11</small></div><div data-pin="B" data-at="r"><span class="ra-photo">MC</span><span>Maria Costa</span><small>9</small></div><div><span class="ra-photo">SK</span><span>Sara Kunz</span><small>7</small></div><div><span class="ra-photo">BC</span><span>Bruno Costa</span><small>6</small></div><p>Heute nicht eingeteilt</p><div><span class="ra-photo">IR</span><span>Ines Rocha</span><small>0</small></div><div><span class="ra-photo">PF</span><span>Paul Frei</span><small>0</small></div></div><div class="ra-pop-foot"><span class="ra-btn" data-pin="C" data-at="bl">Für morgen</span><span class="ra-btn" data-pin="D" data-at="br">Niemand</span></div></div></div>
 ---
-A: Das Menü nennt die Zimmernummer.
-B: Gibt das Zimmer dieser Person.
-C: Schiebt das Zimmer auf morgen.
-D: Die Spalte «Tomorrow», ganz rechts auf dem Board.
+A: Das angeklickte Zimmer.
+B: Gibt das Zimmer Maria. Die Zahl zeigt, wie viele Zimmer sie schon hat.
+C: Verschiebt das Zimmer auf morgen.
+D: Danach hat das Zimmer niemand.
 ```
 
-Das Menü zeigt alle Reinigungskräfte und Housekeeping-Supervisoren, nicht nur die Crew von heute.
+Die Public-Reinigung gibst du mit dem kleinen Pfeil in ihrer Zeile weiter. Ist sie gemacht, klicke auf «Erledigt».
+
+> **Hinweis:** Auf den Handys erscheinen nur schmutzige Zimmer. Muss ein sauberes Zimmer noch einmal gereinigt werden, setze es zuerst auf «Schmutzig» (siehe ZIM-01).
 
 ## Zimmer auf morgen verschieben
 
-Reicht die Zeit heute nicht für ein Zimmer, schiebst du es auf morgen.
+Reicht die Zeit heute nicht für ein Zimmer, zieh es auf die Karte «Für morgen». Oder klicke es an und wähle «Für morgen». Vom Handy der Reinigungskraft verschwindet es.
 
-1. **Verschieben.** Zieh die Karte in die Spalte «Tomorrow», oder wähle mit der rechten Maustaste «Leave for tomorrow».
-2. **Prüfen.** Das Zimmer steht in «Tomorrow». Vom Handy der Reinigungskraft ist es verschwunden.
+Am nächsten Tag ist das Zimmer von selbst wieder im Plan. Klickst du es an, steht dort „seit 1 Tag überfällig“. Die Reinigungskraft sieht das auch auf dem Handy.
 
-Am nächsten Tag ist das Zimmer von selbst wieder im Plan, mit einem roten Etikett wie „1 T. überfällig“. Auch auf dem Handy steht, wie lange es schon wartet. Sobald das Zimmer sauber ist, beginnt die Zählung von vorn.
+> **Tipp:** Soll das Zimmer doch heute gereinigt werden, klicke es an und wähle «Doch heute».
 
-> **Beispiel:** Zimmer 220 bleibt am Montag liegen. Am Dienstag steht es in «Unassigned» mit „1 T. überfällig“. Schiebst du es noch einmal, steht am Mittwoch „2 T. überfällig“.
+## Den Tag neu starten
 
-Willst du das Zimmer doch heute reinigen lassen, zieh es aus «Tomorrow» zu einer Person.
+Ist die Planung ganz durcheinander, beginnst du mit «Tag neu starten» von vorn.
 
-## Den Tag neu beginnen
+1. **Knopf drücken.** Klicke oben rechts auf «Tag neu starten».
+2. **Bestätigen.** Der Browser fragt „Heute neu starten?“. Klicke auf «OK».
+3. **Neu planen.** Klicke auf «Zimmer verteilen» und verteile die Zimmer noch einmal.
 
-Ist die Planung völlig durcheinander, setzt «Restart day» den heutigen Tag zurück. Danach planst du mit «Zimmerzuweisung» neu.
+Alle Zuteilungen von heute sind dann weg, auch die Zimmer für morgen kommen zurück. Der Status der Zimmer bleibt, wie er ist.
 
-1. **Knopf drücken.** Klicke oben rechts auf «Restart day».
-2. **Bestätigen.** Der Browser fragt auf Englisch „Restart today?“. Klicke auf «OK».
-3. **Meldung prüfen.** Unten erscheint „Day restarted …“.
-
-«Restart day» löscht für heute alle Zuteilungen, die Crew und die Zimmer in «Tomorrow». Den Status der Zimmer ändert es nicht.
-
-> **Wichtig:** Bis du neu speicherst, sehen die Reinigungskräfte keine Zimmer. Was heute schon an Restants und öffentlichen Bereichen erledigt war, gilt danach wieder als offen.
+> **Wichtig:** Bis du neu speicherst, sehen die Reinigungskräfte keine Zimmer. Erledigte Restants und die Public-Reinigung gelten danach wieder als offen.
 
 ## Wenn etwas nicht klappt
 
 | Problem | Was du tust |
 | --- | --- |
-| Auf den Handys steht „Derzeit keine schmutzigen Zimmer zugewiesen.“ | Der Plan ist nicht gespeichert. Klicke oben auf dem Board auf «Save for today». |
-| «Zimmerzuweisung starten» bleibt grau. | Hake unter «Wer arbeitet heute» mindestens eine Person an. |
-| Oben im Fenster steht ein gelber Kasten „No shifts found …“. | Für heute fehlt der Schichtplan. Hake die Crew von Hand an. |
-| Ein Zimmer fehlt in «Unassigned». | Stell die Filter «Floor» und «Status» auf «All» und «All (cleaning)». Schau auch in «Tomorrow» nach. |
-| Beim Speichern erscheint eine rote Meldung. | Nichts ist verloren. Versuche es noch einmal. Klappt es nicht, gib dem Admin Bescheid. |
+| Auf den Handys steht „Derzeit keine schmutzigen Zimmer zugewiesen.“ | Der Plan ist nicht gespeichert. Klicke auf dem Board auf «Für heute speichern». |
+| Im Fenster ist niemand angehakt. | Für heute fehlt der Schichtplan. Hake die Personen von Hand an. |
+| «Der Vorschlag konnte nicht berechnet werden.» | Verteile die Zimmer selbst. Das geht im selben Fenster. |
+| Viele Zimmer auf dem Board sind blass. | Ein Filter ist gewählt. Klicke oben auf «Alle» und wähle «Alle Etagen». |
+| Beim Speichern erscheint eine rote Meldung. | Versuche es noch einmal. Klappt es nicht, gib dem Admin Bescheid. |
 
 ## Häufige Fragen
 
 ### Die Reinigungskräfte sehen keine Zimmer. Was ist los?
 
-Fast immer ist der Plan nicht gespeichert. Steht oben auf dem Board «Ungespeicherte Zimmerzuweisung», klicke auf «Save for today». Sonst lass die Person die App neu laden.
+Fast immer ist der Plan nicht gespeichert. Steht auf dem Board «Ungespeicherte Zimmerzuweisung», klicke auf «Für heute speichern». Sonst lass die Person die App neu laden.
 
 ### Bekommen die Reinigungskräfte eine Mitteilung, wenn ich etwas verschiebe?
 
-Nein. Ihre Liste aktualisiert sich, wenn sie die App neu öffnen oder neu laden. Sag Änderungen deshalb kurz im Team-Chat (siehe GRU-03).
+Nein. Ihre Liste ist erst neu, wenn sie die App wieder öffnen oder neu laden. Sag Änderungen deshalb kurz im Team-Chat (siehe GRU-03).
+
+### Was passiert, wenn ich am Tag noch einmal verteile?
+
+Mit «Neu verteilen» und «Selbst verteilen» siehst du den gespeicherten Plan und änderst nur, was nötig ist. «Automatisch verteilen» teilt die Zimmer neu auf. Zimmer, die schon in Arbeit oder fertig sind, bleiben bei ihrer Person.
 
 ### Warum fehlt eine Person in der Liste?
 
 Zur Auswahl stehen nur aktive Reinigungskräfte und Housekeeping-Supervisoren. Fehlt jemand, gib dem Admin Bescheid.
 
-### Was ist der Unterschied zwischen Restant und ausführlichem Restant?
+### Geht das auch auf dem Tablet oder Handy?
 
-Bei einem Restant bleibt der Gast. Wohnt er schon seit mindestens 5 Nächten hier, ist es ein ausführlicher Restant mit dem Etikett «Ausführlich». Dort gibt es meist mehr zu tun, deshalb steht er in den Listen zuerst.
+Ja. Dort tippst du ein Zimmer an und wählst die Person. Ziehen geht nur mit der Maus.

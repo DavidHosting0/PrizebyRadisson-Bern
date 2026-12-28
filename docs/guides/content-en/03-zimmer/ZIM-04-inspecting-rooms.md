@@ -135,7 +135,7 @@ What happens next depends on the result.
 
 If you run housekeeping, you can also inspect on the computer.
 
-1. **Open the room.** On the assignment board, click «Open details» on the card. Or click the room in the floor plan.
+1. **Open the room.** On the assignment board, click the room and then «Details». Or click the room in the floor plan.
 2. **Start the inspection.** In the room window, click «Inspect room».
 3. **Same as on the phone.** The same window opens. Upload a photo, choose the result and save.
 
