@@ -6,6 +6,7 @@ import type {
 } from '@housekeeping/shared';
 import {
   hasArrivalCheckForbiddenFolioActivity,
+  hasArrivalCheckPrepayment,
   involvesArrivalCheckForbiddenFolio,
   isArrivalCheckForbiddenFolio,
   isArrivalCheckPrepaymentCharge,
@@ -46,6 +47,9 @@ const TRIVAGO_RX = /\btrivago(?:\s*-\s*meta\s*search\s*ads)?\b/i;
 
 export const FOLIO_3_MANUAL_REASON =
   'Folio 3 enthält Posten oder einen offenen Betrag – keine automatische Verschiebung, manuelle Prüfung nötig.';
+
+export const RADISSON_PREPAYMENT_MANUAL_REASON =
+  'Radisson-Buchung mit Anzahlung auf dem Folio – keine automatische Verschiebung, Posten bitte von Hand zuordnen.';
 
 function sourceText(sensitive: ReservationSensitivePayload | null): string {
   if (!sensitive) return '';
@@ -201,7 +205,7 @@ function sortMoves(moves: FolioChargeMovePlan[]): FolioChargeMovePlan[] {
   );
 }
 
-/** All non-prepayment charges → company folio (Folio 2). Used by CTrip, App Media iOS, Trivago prepaid. */
+/** All non-prepayment charges → company folio (Folio 2). Used by CTrip and Trivago. */
 function buildConsolidateToCompanyFolioDecision(
   source: ArrivalCheckSource,
   folio: ReservationEmmaFolioBundle,
@@ -304,14 +308,20 @@ export function buildArrivalCheckDecision(input: {
     });
   }
 
-  if (source === 'APPSMEDIA_IOS') {
-    return buildConsolidateToCompanyFolioDecision(source, folio, vcc, {
-      chargeVccOnCompanyFolio: false,
-      manualLabel: 'App Media iOS',
-    });
-  }
-
-  if (source === 'RADISSON') {
+  // Radisson bookings (website and apps, any rate): nothing is collected before arrival,
+  // so everything goes to Folio 1. With a prepayment on a folio the guest's charges must
+  // stay next to it, so staff decide.
+  if (source === 'RADISSON' || source === 'APPSMEDIA_IOS') {
+    if (hasArrivalCheckPrepayment(folio)) {
+      return {
+        source,
+        scenario: 'MANUAL',
+        moves: [],
+        requiresManual: true,
+        manualReason: RADISSON_PREPAYMENT_MANUAL_REASON,
+        vcc,
+      };
+    }
     return {
       source,
       scenario: 'DIRECT',

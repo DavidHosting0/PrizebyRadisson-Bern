@@ -37,7 +37,7 @@ export interface EmmaReservationReader {
    * any reservations when it knows no such name: compare the names.
    */
   staysOfName(hotelId: string, name: string): Promise<EmmaRow[]>;
-  /** What EMMA's search field finds for a platform's booking number. */
+  /** What EMMA's search field finds for a booking number, or a booking code of letters and digits. */
   staysOfNumber(hotelId: string, number: string): Promise<EmmaRow[]>;
   /** The reservation an invoice belongs to; null when EMMA has no such invoice. */
   reservationOfInvoice(hotelId: string, invoiceNumber: string): Promise<string | null>;
@@ -57,6 +57,8 @@ const LIST_FIELDS = ['ReservationId', 'ArrivalDate', 'DepartureDate', 'RoomId', 
 /** Reservations per page of a day; a full house arriving on one day is about 200, with declined web bookings. */
 const DAY_PAGE = 500;
 const MAX_DAY_PAGES = 4;
+/** How EMMA's page "Search Reservations" names itself. Without it the search field finds no booking codes. */
+const SEARCH_PAGE = { 'tms-fioriapp': 'Reservations', 'tms-filtertab': 'Overview' };
 /** Rows asked for by name or number. EMMA gives fewer, unless it knows nothing and lists just anything. */
 export const LOOKUP_ROWS = 100;
 
@@ -140,13 +142,14 @@ export class EmmaReader implements EmmaReservationReader {
   }
 
   private async list(hotelId: string, ask: { filter?: string; search?: string; top: number; skip?: number }): Promise<EmmaRow[]> {
-    const body = await this.get('Reservations', {
+    const query = {
       ...(ask.search ? { search: ask.search } : {}),
       $filter: [`HotelId eq ${this.hotel(hotelId)}`, ask.filter].filter(Boolean).join(' and '),
       $select: LIST_FIELDS,
       $top: String(ask.top),
       ...(ask.skip ? { $skip: String(ask.skip) } : {}),
-    });
+    };
+    const body = await this.get('Reservations', query, ask.search ? SEARCH_PAGE : {});
     // EMMA ignores some filters without an error. The number of rows stays: staysOn counts them to turn the pages.
     return body === null ? [] : parseODataResultsJson(body).map((row) => (this.ofThisHotel(row) ? row : {}));
   }
@@ -168,12 +171,12 @@ export class EmmaReader implements EmmaReservationReader {
   }
 
   /** Null when EMMA does not know it (404). */
-  private async get(path: string, query: Record<string, string>): Promise<string | null> {
+  private async get(path: string, query: Record<string, string>, page: Record<string, string> = {}): Promise<string | null> {
     const session = await this.access.session();
-    let answer = await this.send(session, path, query);
+    let answer = await this.send(session, path, query, page);
     if (needsSignIn(answer.status, answer.type)) {
       await this.access.signInAgain(session);
-      answer = await this.send(await this.access.session(), path, query);
+      answer = await this.send(await this.access.session(), path, query, page);
       if (needsSignIn(answer.status, answer.type)) throw new Error('EMMA: Anmeldung abgelaufen.');
     }
     if (answer.status === 404) return null;
@@ -182,7 +185,7 @@ export class EmmaReader implements EmmaReservationReader {
     return answer.body;
   }
 
-  private async send(s: EmmaSession, path: string, query: Record<string, string>): Promise<{ status: number; type: string | null; body: string }> {
+  private async send(s: EmmaSession, path: string, query: Record<string, string>, page: Record<string, string>): Promise<{ status: number; type: string | null; body: string }> {
     const url = new URL(`${s.root}/sap/opu/odata/sap/${EMMA_ODATA_RSRVS_SRV}/${path}`);
     url.search = [['sap-client', s.sapClient], ...Object.entries(query)].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
     const res = await fetch(url, {
@@ -195,6 +198,7 @@ export class EmmaReader implements EmmaReservationReader {
         'X-Requested-With': 'XMLHttpRequest',
         DataServiceVersion: '2.0',
         MaxDataServiceVersion: '2.0',
+        ...page,
         Cookie: s.jar.headerFor(url),
       },
     });

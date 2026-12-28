@@ -89,6 +89,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Radar de eventos",
+    "occupancyForecast": "Previsão de ocupação",
     "assignmentBoard": "Quadro de atribuições",
     "openTasks": "Tarefas abertas",
     "departures": "Partidas",
@@ -111,6 +112,7 @@
     "areas": {
       "start": "Início",
       "chat": "Chat",
+      "forecast": "Previsão",
       "guests": "Hóspedes",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -125,6 +127,7 @@
     "areaDescriptions": {
       "start": "Resumo do dia e Berna ao vivo",
       "chat": "Mensagens da equipa",
+      "forecast": "Quartos e hóspedes das próximas semanas",
       "guests": "Chegadas, estadias e reservas",
       "arrivalCheck": "Verificar reservas antes da chegada",
       "bernticket": "Bilhetes de hóspedes e importação",
@@ -139,6 +142,7 @@
     "supervisorAreas": {
       "start": "Início",
       "chat": "Chat",
+      "forecast": "Previsão",
       "board": "Quadro",
       "cleaning": "Limpeza",
       "rooms": "Quartos",
@@ -149,6 +153,7 @@
     "supervisorAreaDescriptions": {
       "start": "Resumo do dia e Berna ao vivo",
       "chat": "Mensagens da equipa",
+      "forecast": "Quartos e hóspedes das próximas semanas",
       "board": "Atribuir quartos à equipa de limpeza",
       "cleaning": "Quartos em aberto e partidas de hoje",
       "rooms": "Estado, planta e danos",
@@ -1291,7 +1296,23 @@
       "morningBriefDownload": "Transferir imagem",
       "morningBriefCopyFailed": "Não foi possível copiar. Transfira a imagem e cole-a no hotelkit.",
       "morningBriefToRun": "Ir para a execução",
-      "morningBriefLoadFailed": "Não foi possível carregar o texto da manhã."
+      "morningBriefLoadFailed": "Não foi possível carregar o texto da manhã.",
+      "morningBriefEdit": "Editar",
+      "morningBriefEditDone": "Concluído",
+      "morningBriefEdited": "Alterado à mão. Vale para hoje e só neste dispositivo.",
+      "morningBriefReset": "Descartar alterações",
+      "morningBriefResetConfirm": "Descartar todas as alterações e voltar a mostrar os dados do EMMA e do plano de turnos?",
+      "morningBriefAddRow": "Adicionar linha",
+      "morningBriefRowLabel": "Turno ou equipa",
+      "morningBriefFrom": "De",
+      "morningBriefTo": "Até",
+      "morningBriefNames": "Pessoas, separadas por vírgulas",
+      "morningBriefLineLabel": "Título",
+      "morningBriefLineText": "Texto",
+      "morningBriefFigures": "Números",
+      "morningBriefMoveUp": "Mover para cima",
+      "morningBriefMoveDown": "Mover para baixo",
+      "morningBriefRemoveRow": "Remover linha"
     }
   },
   "schedule": {
@@ -1985,6 +2006,7 @@
       "guides": "Guias",
       "monitor-map": "Monitor Map",
       "event-radar": "Radar de eventos",
+      "occupancy-forecast": "Previsão de ocupação",
       "integrations": "Integrações"
     }
   },
@@ -2597,11 +2619,25 @@
       "reference": "Referência / n.º de encomenda",
       "billing_email": "E-mail de faturação",
       "split": "Dividir",
+      "combined": "Fatura única para tudo",
       "remove_charge": "Remover item",
       "amount": "Valor",
       "payment": "Pagamento",
       "stay_dates": "Datas da estadia",
       "other": "Outro"
+    },
+    "forward": {
+      "chip": "Reencaminhar",
+      "title": "Não é para a faturação: uma agência de viagens quer que uma reserva seja confirmada.",
+      "text": "O Puzzel reencaminha o e-mail para {to} e põe o ticket em «{status}».",
+      "send": "Reencaminhar e resolver",
+      "sending": "A reencaminhar …",
+      "sent": "Reencaminhado. O ticket está resolvido.",
+      "failed": "Não reencaminhado.",
+      "unclear": "Verifica no Puzzel.",
+      "answerInstead": "Responder tu mesmo",
+      "byHand": "Reencaminhar para {to} e pôr em «{status}»",
+      "confirm": "Reencaminhar o e-mail mais recente deste ticket para {to} e pôr o ticket em «{status}»?"
     },
     "topic": {
       "invoice": "Fatura",
@@ -2610,6 +2646,7 @@
       "complaint": "Reclamação",
       "cancellation": "Cancelamento",
       "booking": "Reserva",
+      "reconfirmation": "Confirmação para agência",
       "lost_and_found": "Perdidos e achados",
       "tax": "Impostos",
       "information": "Informação",
@@ -2628,6 +2665,7 @@
       },
       "unavailable": "Não há acesso ao EMMA para este hotel, por isso não são procuradas reservas.",
       "notYet": "Ainda não procurada",
+      "noAnswer": "O EMMA ainda não respondeu",
       "foundHidden": "Reserva encontrada (só quem tem acesso às reservas vê qual)",
       "choose": "{count, plural, one {Uma reserva pode ser, verifique} other {# reservas podem ser, escolha, por favor}}",
       "chooseHidden": "Não está claro: alguém com acesso às reservas tem de escolher",
@@ -2664,6 +2702,7 @@
         "colleague": "Remetente: mesma empresa que o hóspede (endereço de e-mail)",
         "company": "Remetente: escreve em nome da empresa da reserva",
         "name": "Remetente: nome da reserva, os dados da estadia coincidem",
+        "code": "Remetente: indicou o código desta reserva",
         "name_only": "Verificar o remetente: só o nome coincide. O e-mail não indica um dia exato nem um número.",
         "other_email": "Verificar o remetente: mesmo nome, mas a reserva tem outro endereço de e-mail.",
         "last_name": "Verificar o remetente: só o apelido coincide.",
@@ -2753,7 +2792,9 @@
       "waiting": "A seguir",
       "fetching": "A obter e adaptar …",
       "writing": "A escrever …",
-      "ready": "Pronta para verificar",
+      "ready": "Pronta para enviar",
+      "waitingEmma": "À espera do EMMA",
+      "waitsForEmma": "O EMMA não está a responder. A resposta é escrita automaticamente assim que o EMMA tiver verificado a reserva.",
       "notNeeded": "Não é necessária",
       "confirmIt": "Confirmar, por favor",
       "pdfs": "{count, plural, one {# PDF anexado} other {# PDF anexados}}",
@@ -2970,7 +3011,8 @@
       "type": {
         "ASSIGN": "Assumir",
         "STATUS": "Estado: {status}",
-        "REPLY": "Resposta · depois {status}"
+        "REPLY": "Resposta · depois {status}",
+        "FORWARD": "Reencaminhado para {to} · depois {status}"
       },
       "state": {
         "QUEUED": "Em espera",
@@ -3005,6 +3047,82 @@
         "mentionedButMissing": "O texto menciona um anexo, mas nenhum está anexado."
       },
       "signedAs": "O Puzzel acrescenta a assinatura da equipa, assinada por «{name}»."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Previsão de ocupação",
+    "description": "Chegadas, partidas e quartos livres por dia",
+    "asOf": "Dados de {time}",
+    "asOfHint": "Última leitura do EMMA. Acontece sozinha a cada hora.",
+    "refresh": "Atualizar",
+    "reading": "A ler o EMMA…",
+    "refreshTooSoon": "A última leitura foi há menos de dois minutos. Tenta de novo daqui a pouco.",
+    "refreshError": "Não foi possível iniciar a leitura.",
+    "staleNotice": "Não foi possível ler o EMMA recentemente. Estás a ver os dados de {time}.",
+    "loading": "A carregar a previsão…",
+    "loadError": "Não foi possível carregar a previsão.",
+    "retry": "Tentar de novo",
+    "neverRead": "Ainda não há dados do EMMA. Clica em cima em «Atualizar».",
+    "neverReadFailed": "Não foi possível ler o EMMA, por isso ainda não há dados.",
+    "prev": "Antes",
+    "next": "Depois",
+    "today": "Hoje",
+    "tomorrow": "Amanhã",
+    "yesterday": "Ontem",
+    "inDays": "daqui a {count} dias",
+    "daysAgo": "há {count} dias",
+    "jumpTo": "Ir para",
+    "range": "Período",
+    "days": "{count} dias",
+    "total": "Total ({count} {count, plural, one {dia} other {dias}})",
+    "noReading": "Sem dados para este dia",
+    "noReadingDay": "Não há dados para este dia. O EMMA é lido para hoje e cerca de dois meses à frente.",
+    "occupied": "{count} de {total} quartos ocupados",
+    "ofRooms": "de {total} quartos",
+    "rooms": "{count, plural, one {# quarto} other {# quartos}}",
+    "roomsDelta": "{value} quartos",
+    "guests": "{count, plural, one {# hóspede} other {# hóspedes}}",
+    "col": {
+      "day": "Dia",
+      "arrivals": "Chegadas",
+      "departures": "Partidas",
+      "stays": "Restantes",
+      "inHouse": "No hotel",
+      "free": "Ainda livres",
+      "guests": "Hóspedes"
+    },
+    "hint": {
+      "arrivals": "Quartos que chegam neste dia",
+      "departures": "Quartos que partem neste dia",
+      "stays": "Quartos com hóspedes que já cá estão e ficam mais uma noite",
+      "inHouse": "Quartos ocupados nesta noite: restantes e chegadas juntos",
+      "free": "Quartos que ainda podem ser vendidos para esta noite",
+      "guests": "Hóspedes que dormem no hotel nesta noite"
+    },
+    "availability": {
+      "full": "Cheio",
+      "nearlyFull": "Quase cheio"
+    },
+    "house": {
+      "stays": "Restantes",
+      "arrivals": "Chegadas",
+      "free": "Livres",
+      "blocked": "Bloqueados"
+    },
+    "peak": {
+      "average": "Ocupação média",
+      "fullest": "Dia mais cheio",
+      "arrivals": "Mais chegadas",
+      "departures": "Mais partidas"
+    },
+    "detail": {
+      "blocked": "Quartos bloqueados",
+      "guests": "Hóspedes durante a noite",
+      "guestsValue": "{adults, plural, one {# adulto} other {# adultos}}, {children, plural, one {# criança} other {# crianças}}",
+      "groups": "Grupos",
+      "tentative": "Opções",
+      "pickup24h": "Variação em 24 horas",
+      "pickup7d": "Variação em 7 dias"
     }
   },
   "eventRadar": {

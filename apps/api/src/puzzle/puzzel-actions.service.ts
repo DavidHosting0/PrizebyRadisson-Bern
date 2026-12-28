@@ -30,12 +30,13 @@ import {
   MAX_ATTACHMENTS_TOTAL_BYTES,
   checkUpload,
 } from './puzzel-attachments';
+import { FORWARD_STATUS, FORWARD_TO, buildForwardSend, isForwardPayload, wasForwarded, type ForwardPayload } from './puzzel-forward';
 import type { PuzzelHttpWriter } from './puzzel-http-writer';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
-import { buildKeyFormUpdate, buildReplySend, replyTextToHtml, sameAddresses } from './puzzel-write-parse';
+import { buildKeyFormUpdate, buildReplySend, pickForwardUrl, replyTextToHtml, sameAddresses, type PuzzelDraft } from './puzzel-write-parse';
 
 type Actor = { id: string; role: UserRole; effectivePermissions?: PermissionCode[] };
 type ActionResult = Prisma.InputJsonObject;
@@ -55,8 +56,8 @@ const LEFTOVER_DRAFT = 'Ein leerer Antwort-Entwurf bleibt in Puzzel.';
 const LEFTOVER_DRAFT_FILES = 'Ein Antwort-Entwurf (evtl. mit Anhängen) bleibt in Puzzel.';
 
 /**
- * Assign, status change and reply, requested in PrizeBern and carried out in
- * Puzzel. Each request is a PuzzelAction row; a worker in this process runs
+ * Assign, status change, reply and forward, requested in PrizeBern and carried
+ * out in Puzzel. Each request is a PuzzelAction row; a worker in this process runs
  * them one at a time through PuzzelSessionService.run, so they never overlap
  * with each other or with a sync step.
  *
@@ -65,7 +66,8 @@ const LEFTOVER_DRAFT_FILES = 'Ein Antwort-Entwurf (evtl. mit Anhängen) bleibt i
  * - Before a status change or reply, the ticket must still look the way the
  *   user saw it (status, no newer emails); otherwise the action stops.
  * - A reply whose outcome is unclear becomes UNKNOWN and is never sent again
- *   automatically.
+ *   automatically. The same goes for a forward (stored as a REPLY too).
+ * - A forward goes to FORWARD_TO only, once per mail.
  * - Logs carry ids and outcomes only, never email text or addresses.
  */
 @Injectable()
@@ -90,7 +92,7 @@ export class PuzzelActionsService implements OnModuleInit {
         data: {
           status: PuzzelActionStatus.UNKNOWN,
           finishedAt: now,
-          error: 'Die API wurde während des Sendens neu gestartet. Bitte in Puzzel prüfen, ob die Antwort raus ist.',
+          error: 'Die API wurde während des Sendens neu gestartet. Bitte in Puzzel prüfen, ob die E-Mail raus ist.',
         },
       });
       await this.prisma.puzzelAction.updateMany({
@@ -212,6 +214,25 @@ export class PuzzelActionsService implements OnModuleInit {
     this.log.log(`[Puzzel] Aktion ${action.id} (${type}) eingereiht`);
     this.kick();
     return action;
+  }
+
+  /** Queue forwarding the ticket's newest mail from outside to FORWARD_TO; the ticket is resolved with it. */
+  async requestForward(ticketId: string, user: Actor, seen: Pick<ForwardPayload, 'seenStatus' | 'seenEmailId'>, dedupeKey: string): Promise<PuzzelAction> {
+    const mail = await this.prisma.puzzelTicketMessage.findFirst({
+      where: { ticketId, direction: 'INBOUND' },
+      orderBy: { puzzelEmailId: 'desc' },
+      select: { puzzelEmailId: true },
+    });
+    if (!mail) throw new BadRequestException('Zu diesem Ticket ist noch keine E-Mail geladen');
+    const earlier = await this.prisma.puzzelAction.findMany({
+      where: { ticketId, type: PuzzelActionType.REPLY, dedupeKey: { not: dedupeKey } },
+      select: { status: true, payload: true },
+    });
+    if (wasForwarded(earlier, mail.puzzelEmailId)) {
+      throw new BadRequestException('Diese E-Mail wurde schon weitergeleitet, oder es ist unklar. Bitte in Puzzel prüfen.');
+    }
+    const payload: ForwardPayload = { forward: true, to: [FORWARD_TO], newStatus: FORWARD_STATUS, ...seen, emailId: mail.puzzelEmailId };
+    return this.request(ticketId, user, PuzzelActionType.REPLY, payload, dedupeKey);
   }
 
   private async assertMayChange(ticketId: string, user: Actor) {
@@ -404,7 +425,9 @@ export class PuzzelActionsService implements OnModuleInit {
       case PuzzelActionType.STATUS:
         return this.changeStatus(client, ticket.reference, action.payload as unknown as StatusPayload);
       case PuzzelActionType.REPLY:
-        return this.reply(client, ticket.reference, action.payload as unknown as ReplyPayload, action);
+        return isForwardPayload(action.payload)
+          ? this.forward(client, ticket, action.payload, action)
+          : this.reply(client, ticket.reference, action.payload as unknown as ReplyPayload, action);
       default:
         throw new ActionFailedError(`Unbekannte Aktion ${String(action.type)}`);
     }
@@ -466,20 +489,27 @@ export class PuzzelActionsService implements OnModuleInit {
     return { status: payload.status, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) };
   }
 
-  private async reply(client: PuzzelHttpWriter, ref: string, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
-    const attachments = await this.attachmentsFor(action.id, payload.attachmentIds ?? []);
+  /** Before a mail is opened: who signs it, and the ticket must still look the way that person saw it. */
+  private async readyToSend(client: PuzzelHttpWriter, ref: string, payload: Pick<ReplyPayload, 'seenStatus' | 'seenEmailId'>, action: PuzzelAction) {
     // One Puzzel account for everyone: the signature names the PrizeBern user who sends.
     const signer = await this.prisma.user.findUnique({ where: { id: action.requestedByUserId }, select: { name: true } });
     const signedAs = signer?.name.trim() ?? '';
     if (!signedAs) throw new ActionFailedError('Kein Name für die Signatur gefunden. Nicht gesendet.');
-    const { form, channelIds } = await client.loadTicketPage(ref);
-    if (statusChangedMeanwhile(form.status, payload.seenStatus)) {
-      throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${form.status}“). Nicht gesendet.`);
+    const page = await client.loadTicketPage(ref);
+    if (statusChangedMeanwhile(page.form.status, payload.seenStatus)) {
+      throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${page.form.status}“). Nicht gesendet.`);
     }
     const newer = emailsNewerThan(await client.readTimelineEmails(ref), payload.seenEmailId);
     if (newer.length) {
-      throw new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und die Antwort prüfen.');
+      throw new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und noch einmal prüfen.');
     }
+    return { signedAs, page };
+  }
+
+  private async reply(client: PuzzelHttpWriter, ref: string, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
+    const attachments = await this.attachmentsFor(action.id, payload.attachmentIds ?? []);
+    const { signedAs, page } = await this.readyToSend(client, ref, payload, action);
+    const { channelIds } = page;
     if (channelIds.length !== 1) {
       throw new ActionFailedError(channelIds.length ? 'Puzzel bietet mehrere Antwort-Kanäle an. Nicht gesendet.' : 'Kein Antwort-Kanal gefunden. Nicht gesendet.');
     }
@@ -508,7 +538,59 @@ export class PuzzelActionsService implements OnModuleInit {
     const leftover = attachments.length ? LEFTOVER_DRAFT_FILES : LEFTOVER_DRAFT;
     const emailId = draft.sendUrl.split('/').pop() ?? '';
     const body = buildReplySend(draft, replyTextToHtml(payload.text), statusName(payload.newStatus), signedAs);
-    const done: ActionResult = { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length };
+    return this.sendDraft(client, ref, draft, body, { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length }, leftover);
+  }
+
+  /**
+   * Forward the ticket's mail to FORWARD_TO and resolve the ticket. Puzzel's
+   * forward draft has no recipient of its own; if it has one, it is not the
+   * draft we meant and nothing is sent.
+   */
+  private async forward(client: PuzzelHttpWriter, ticket: TicketRef, payload: ForwardPayload, action: PuzzelAction): Promise<ActionResult> {
+    const ref = ticket.reference;
+    const mail = await this.prisma.puzzelTicketMessage.findFirst({
+      where: { ticketId: ticket.id, puzzelEmailId: payload.emailId },
+      select: { fromName: true, fromAddress: true, sentAtText: true, subject: true, bodyText: true },
+    });
+    if (!mail?.bodyText.trim()) throw new ActionFailedError('Der Text der E-Mail fehlt. Bitte die E-Mails neu laden. Nicht weitergeleitet.');
+    const { signedAs, page } = await this.readyToSend(client, ref, payload, action);
+    const url = pickForwardUrl(page.forwardUrls, payload.emailId);
+    if (!url) throw new ActionFailedError('Puzzel bietet das Weiterleiten hier nicht eindeutig an. Nicht weitergeleitet.');
+
+    // From here on a draft exists in Puzzel.
+    const draft = await client.openForwardDraft(ref, url);
+    const others = [...draft.to, ...draft.cc, ...draft.bcc].filter((address) => !payload.to.includes(address));
+    if (others.length) {
+      throw new ActionFailedError(`Puzzel hat beim Weiterleiten schon andere Empfänger eingetragen (${others.join(', ')}). Nicht weitergeleitet. ${LEFTOVER_DRAFT}`);
+    }
+    const emailId = draft.sendUrl.split('/').pop() ?? '';
+    const body = buildForwardSend(draft, mail, payload, statusName(payload.newStatus), signedAs);
+    const done = await this.sendDraft(client, ref, draft, body, { emailId, newStatus: payload.newStatus, signedAs, forwardedTo: payload.to.join(', ') }, LEFTOVER_DRAFT);
+    await this.makeSureOfStatus(client, ref, payload.newStatus);
+    return done;
+  }
+
+  /** The mail is out. Did Puzzel set the status with it? If not, set it now. */
+  private async makeSureOfStatus(client: PuzzelHttpWriter, ref: string, status: ForwardPayload['newStatus']) {
+    const target = statusName(status);
+    let form: Awaited<ReturnType<PuzzelHttpWriter['loadTicketPage']>>['form'];
+    try {
+      form = (await client.loadTicketPage(ref)).form;
+    } catch (e) {
+      // Puzzel accepted mail and status in one request; the next sync shows the status anyway.
+      this.log.warn(`[Puzzel] Ticket ${ref}: Status nach dem Weiterleiten nicht nachgelesen (${safeErrorText(e)})`);
+      return;
+    }
+    if (form.status === target) return;
+    try {
+      await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { status: target }), (p) => p.form.status === target);
+    } catch (e) {
+      throw new ActionUnknownError(`Weitergeleitet, aber der Status ist noch nicht gesetzt (${safeErrorText(e)}). Bitte den Status von Hand ändern, nicht noch einmal weiterleiten.`);
+    }
+  }
+
+  /** Send an open draft. Without a clear answer the timeline decides whether it went out. */
+  private async sendDraft(client: PuzzelHttpWriter, ref: string, draft: PuzzelDraft, body: string, done: ActionResult & { emailId: string }, leftover: string): Promise<ActionResult> {
     try {
       await client.sendReply(draft, body);
     } catch (e) {
@@ -517,14 +599,14 @@ export class PuzzelActionsService implements OnModuleInit {
       }
       const sent = await client
         .readTimelineEmails(ref)
-        .then((emails) => emails.some((x) => x.emailId === emailId && x.direction === 'outbound'))
+        .then((emails) => emails.some((x) => x.emailId === done.emailId && x.direction === 'outbound'))
         .catch(() => false);
       if (sent) {
         this.log.warn(`[Puzzel] Ticket ${ref}: Antwort auf das Senden unklar (${safeErrorText(e)}), E-Mail im Verlauf gefunden`);
         return { ...done, confirmedAfterError: true };
       }
       throw new ActionUnknownError(
-        `Unklar, ob die Antwort gesendet wurde (${safeErrorText(e)}). Bitte in Puzzel prüfen; sie wird nicht automatisch erneut gesendet.`,
+        `Unklar, ob die E-Mail gesendet wurde (${safeErrorText(e)}). Bitte in Puzzel prüfen; sie wird nicht automatisch erneut gesendet.`,
       );
     }
     return done;

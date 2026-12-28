@@ -2,9 +2,10 @@ import type { MorningBriefSection, MorningBriefShiftRow } from '@housekeeping/sh
 
 /** Pure rules for the morning brief roster: which team a person is in and how rows are grouped. */
 
-export type MorningBriefTeam = 'RECEPTION' | 'KITCHEN' | 'HOUSEKEEPING' | 'TECHNIK' | 'BAR' | 'OTHER';
+export type MorningBriefTeam = 'DUTY' | 'RECEPTION' | 'KITCHEN' | 'HOUSEKEEPING' | 'TECHNIK' | 'BAR' | 'OTHER';
 
 const TEAM_LABELS: Record<Exclude<MorningBriefTeam, 'RECEPTION'>, string> = {
+  DUTY: 'Duty',
   KITCHEN: 'Küche',
   HOUSEKEEPING: 'Housekeeping',
   TECHNIK: 'Technik',
@@ -12,7 +13,7 @@ const TEAM_LABELS: Record<Exclude<MorningBriefTeam, 'RECEPTION'>, string> = {
   OTHER: 'Weitere',
 };
 
-const TEAM_ORDER: MorningBriefTeam[] = ['RECEPTION', 'KITCHEN', 'HOUSEKEEPING', 'TECHNIK', 'BAR', 'OTHER'];
+const TEAM_ORDER: MorningBriefTeam[] = ['DUTY', 'RECEPTION', 'KITCHEN', 'HOUSEKEEPING', 'TECHNIK', 'BAR', 'OTHER'];
 
 /**
  * People whose website role does not match where they work (normalized full name → team).
@@ -21,6 +22,9 @@ const TEAM_ORDER: MorningBriefTeam[] = ['RECEPTION', 'KITCHEN', 'HOUSEKEEPING', 
 export const MORNING_BRIEF_TEAM_OVERRIDES: Readonly<Record<string, MorningBriefTeam>> = {
   'andrea pala': 'BAR',
 };
+
+/** Always listed as Duty, whatever their role or shift time (normalized first names). */
+export const MORNING_BRIEF_DUTY_FIRST_NAMES: ReadonlySet<string> = new Set(['martin', 'yevhen']);
 
 /** Mirus entries that are not work shifts. */
 const ABSENCE_LABEL = /ferien|absenz|abwesen|urlaub|krank|frei\b/i;
@@ -63,7 +67,9 @@ function teamFromRoleName(name: string): MorningBriefTeam | null {
 
 /** Team from the website role: fixed exceptions, then app area, then role badges, then account type. */
 export function teamForPerson(person: MorningBriefPerson): MorningBriefTeam {
-  const override = MORNING_BRIEF_TEAM_OVERRIDES[normalizePersonName(person.name)];
+  const name = normalizePersonName(person.name);
+  if (MORNING_BRIEF_DUTY_FIRST_NAMES.has(name.split(' ')[0])) return 'DUTY';
+  const override = MORNING_BRIEF_TEAM_OVERRIDES[name];
   if (override) return override;
   if (person.roleNames.some((n) => teamFromRoleName(n) === 'BAR')) return 'BAR';
 
@@ -170,7 +176,7 @@ export function displayNames(people: { id: string; name: string }[]): Map<string
   return out;
 }
 
-/** Group today's shifts into the Rezeption and Weitere Teams sections. */
+/** Group today's shifts into the Rezeption (Duty first) and Weitere Teams sections. */
 export function buildMorningBriefSections(
   shifts: MorningBriefShiftInput[],
   timeZone = 'Europe/Zurich',
@@ -219,16 +225,17 @@ export function buildMorningBriefSections(
   const ordered = [...groups.values()].sort(
     (a, b) => TEAM_ORDER.indexOf(a.team) - TEAM_ORDER.indexOf(b.team) || a.startMs - b.startMs,
   );
+  const atReception = (g: Group) => g.team === 'DUTY' || g.team === 'RECEPTION';
   return [
     {
       key: 'RECEPTION',
       title: 'Rezeption',
-      rows: ordered.filter((g) => g.team === 'RECEPTION').map((g) => g.row),
+      rows: ordered.filter(atReception).map((g) => g.row),
     },
     {
       key: 'TEAMS',
       title: 'Weitere Teams',
-      rows: ordered.filter((g) => g.team !== 'RECEPTION').map((g) => g.row),
+      rows: ordered.filter((g) => !atReception(g)).map((g) => g.row),
     },
   ];
 }

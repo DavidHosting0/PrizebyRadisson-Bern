@@ -12,10 +12,11 @@ Confirmed live against `https://neo.mirus.ch/webapp/shifts/shift` (Aug 2026).
 The first paint is a **compact avatar strip** (initials / photos). Team shift times are **not** visible until the day detail list is opened:
 
 1. Wait for `.team-color-container`
-2. Click the first `.team-color-container` (do **not** treat the own day card `Arbeitszeit` as “already open”)
-3. Wait until team rows exist: `.card … .row.mb-3` with `Arbeitszeit` (or heading `Anwesend`)
+2. Read the own day card (see below). Opening the team list can replace this page, and the own card with it
+3. Click the first `.team-color-container` (do **not** treat the own day card `Arbeitszeit` as “already open”)
+4. Wait until team rows exist: `.card … .row.mb-3` with `Arbeitszeit` (or heading `Anwesend`)
 
-Failing step 2 when the sync account already shows own `Arbeitszeit` scrapes **only the logged-in user**.
+Failing step 3 when the sync account already shows own `Arbeitszeit` scrapes **only the logged-in user**.
 
 ## Expanded day list
 
@@ -55,9 +56,12 @@ The sync login user is **not** in the team avatar strip. Their day sits in the o
 | Work time | label `Arbeitszeit` in `col-4` / value in `col-8` |
 | Absence | `Absenztyp` (no shift persisted) |
 
-Identity for mapping: profile `img.userProfileMenu[alt]` (email) and/or
-`/webapp/common/settings` (name + optional `/Persons/{uuid}/` photo). The self person
-is always upserted into the employee map even on Absenz-only days.
+Identity for mapping: always `login:<configured user name>` (`mirusLoginAccountId`), so the
+mapping does not depend on what Mirus shows. The name comes from `/webapp/common/settings`,
+else the email in `.userProfileMenu img[alt]`. Rows that earlier syncs stored under the email
+or the `/Persons/{uuid}/` photo id are merged into that id. The self person is always upserted
+into the employee map even on Absenz-only days and is marked «Mirus-Login» in
+Admin → Integrationen, where it has to be linked like everyone else.
 
 ## Note on browser HARs
 

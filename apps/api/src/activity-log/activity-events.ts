@@ -744,6 +744,10 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     targets: { ticket },
     keep: 'all',
   }),
+  'POST /puzzle/tickets/:id/forward': ev('puzzle.ticket.forward', INTEGRATIONS, IMPORTANT, 'hat {ticket} weitergeleitet und erledigt', {
+    targets: { ticket },
+    keep: 'all',
+  }),
   'POST /puzzle/tickets/:id/attachments': ev(
     'puzzle.ticket.attachment.upload',
     INTEGRATIONS,
@@ -882,6 +886,12 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     INTEGRATIONS,
     NORMAL,
     'hat die Belegungsvorschau aus EMMA neu abgerufen',
+  ),
+  'POST /occupancy-forecast/refresh': ev(
+    'occupancy_forecast.refresh',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat den Occupancy Forecast aus EMMA neu abgerufen',
   ),
   'POST /event-radar/admin/ai/analyse': ev(
     'event_radar.ai.analyse',

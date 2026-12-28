@@ -9,6 +9,7 @@ import {
   type StoredSearchResult,
 } from '../../src/puzzle/puzzel-guest-request';
 import type { PuzzelAiInput } from '../../src/puzzle/puzzel-ai.service';
+import { isForForwarding } from '../../src/puzzle/puzzel-forward';
 import { expectedReplyKind, expectsNoReply, type WrittenReply } from '../../src/puzzle/puzzel-reply';
 import { nameWords, referenceKey, type ReservationSource } from '../../src/puzzle/puzzel-reservation-match';
 import { searchRequests } from '../../src/puzzle/puzzel-reservation-search.service';
@@ -58,7 +59,7 @@ const firstDay = (m: TestMail) => m.mails.filter((x) => x.by !== 'hotel').map((x
 export const signature = (m: TestMail): AnalysisDetails['sender'] => ({ name: m.signed?.name ?? (m.from.name || null), company: m.signed?.company ?? null });
 
 async function search(m: TestMail, requests: GuestRequest[], signed: AnalysisDetails['sender'], source = storedSource()): Promise<StoredSearchResult[]> {
-  const inbound = m.mails.flatMap((x, i) => (x.by === 'hotel' ? [] : [{ puzzelEmailId: i, direction: 'INBOUND', fromName: m.from.name || null, fromAddress: m.from.address }]));
+  const inbound = m.mails.flatMap((x, i) => (x.by === 'hotel' ? [] : [{ puzzelEmailId: i, direction: 'INBOUND', fromName: m.from.name || null, fromAddress: m.from.address, bodyText: x.body, bodyHtml: null }]));
   return searchRequests(source, requests, firstDay(m), newestSender(inbound, signed));
 }
 
@@ -130,7 +131,7 @@ const overlap = (e: ExpectedRequest, r: ReservationKeys) =>
 const NOT_COMPARED: readonly ReservationField[] = ['datesText', 'bookingPlatform'];
 
 /** The whole way: analysis (a function, so a test can hand in a fake one), then the search with what it wrote, then the reply if wanted. */
-export async function evaluateWithAi(mails: TestMail[], analyze: Analyze, writeReply?: WriteReply): Promise<AiReport[]> {
+export async function evaluateWithAi(mails: TestMail[], analyze: Analyze, writeReply?: WriteReply, source: () => ReservationSource = storedSource): Promise<AiReport[]> {
   const out: AiReport[] = [];
   for (const m of mails) {
     let details: AnalysisDetails;
@@ -152,7 +153,7 @@ export async function evaluateWithAi(mails: TestMail[], analyze: Analyze, writeR
       });
       continue;
     }
-    const results = await search(m, details.requests, details.sender);
+    const results = await search(m, details.requests, details.sender, source());
     const report: AiReport = {
       mail: m.id,
       error: null,
@@ -181,7 +182,7 @@ export async function evaluateWithAi(mails: TestMail[], analyze: Analyze, writeR
       const result = i === undefined ? undefined : results[i];
       report.search.push({ mail: m.id, index, expected, result, verdict: judge(expected.goal, result) });
     });
-    if (writeReply && !expectsNoReply(category, details)) {
+    if (writeReply && !expectsNoReply(category, details) && !isForForwarding(category, details)) {
       const searched = { ...details, reservationSearch: { searchedAt: '', source: '', mailDay: firstDay(m), results } };
       try {
         report.reply = { ...(await writeReply(aiInput(m), searched, m)), expected: expectedReplyKind(searched) };

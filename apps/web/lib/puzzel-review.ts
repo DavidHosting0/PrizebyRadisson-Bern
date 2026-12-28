@@ -1,4 +1,4 @@
-import { readyToConfirm, senderInDoubt, staysOf, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelTicketDetail } from './puzzel';
+import { readyToConfirm, senderInDoubt, staysOf, type PuzzelAction, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelTicketDetail } from './puzzel';
 
 /**
  * The rules of the three steps list → read → check and send: what is prepared
@@ -108,6 +108,30 @@ export function tickKey(tick: Tick, input: { attachments: PuzzelAttachmentMeta[]
 // ---------------------------------------------------------------------------
 // Enter
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Forwarding
+// ---------------------------------------------------------------------------
+
+/**
+ * offer: the button forwards the mail; wait: it will, but not yet; sending,
+ * sent, unclear: how the forward of this visit stands; none: a ticket to answer.
+ */
+export type ForwardState = 'none' | 'offer' | 'wait' | 'sending' | 'sent' | 'unclear';
+
+/** action: the forward started on this page, if any. waiting: emails or analysis still load. busy: something runs in Puzzel. */
+export function forwardState(
+  ticket: Pick<PuzzelTicketDetail, 'status' | 'permissions' | 'messagesStale' | 'forward'>,
+  action: Pick<PuzzelAction, 'status'> | null,
+  { waiting, busy }: { waiting: boolean; busy: boolean },
+): ForwardState {
+  if (action?.status === 'QUEUED' || action?.status === 'RUNNING') return 'sending';
+  if (action?.status === 'SUCCEEDED') return 'sent';
+  if (action?.status === 'UNKNOWN') return 'unclear';
+  const { enabled, canAct } = ticket.permissions;
+  if (!ticket.forward?.suggested || !enabled || !canAct || !ACTIVE_STATUSES.includes(ticket.status)) return 'none';
+  return waiting || busy || ticket.messagesStale ? 'wait' : 'offer';
+}
 
 /**
  * After everything is prepared, "send" waits this long. The button stands

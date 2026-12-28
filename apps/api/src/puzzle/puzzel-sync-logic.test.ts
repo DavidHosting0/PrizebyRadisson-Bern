@@ -308,6 +308,7 @@ test('coerceAiOutput: all stays of a guest in a period, and more reservations th
 test('coerceAiOutput: topics from the AI, or a fallback from the category', () => {
   const topics = (o: Record<string, unknown>) => (coerceAiOutput(o).details as unknown as { topics: string[] }).topics;
   assert.deepEqual(topics({ category: 'SONSTIGES', topics: ['complaint', 'refund', 'nonsense'] }), ['complaint', 'refund']);
+  assert.deepEqual(topics({ category: 'SONSTIGES', topics: ['reconfirmation', 'payment'] }), ['reconfirmation', 'payment']);
   assert.deepEqual(topics({ category: 'SPAM' }), ['advertising']);
   assert.deepEqual(topics({ category: 'RECHNUNG_ANGEFRAGT' }), ['invoice']);
   assert.deepEqual(topics({ category: 'SONSTIGES', requests: [{ action: 'resend_only' }] }), ['invoice']);

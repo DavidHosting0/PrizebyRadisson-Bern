@@ -9,6 +9,7 @@ import {
   normalizeAnalysisDetails,
   type AnalysisDetails,
   type GuestRequest,
+  type InvoiceGap,
   type PlatformInvoice,
   type ReservationKeys,
   type StoredSearchResult,
@@ -16,9 +17,11 @@ import {
 import {
   PUZZEL_REPLY_SCHEMA,
   REPLY_LANGUAGE_REMINDER,
+  awaitsEmma,
   buildReplySystemPrompt,
   coerceReply,
   expectedReplyKind,
+  noInvoiceNote,
   onlyPlatformNote,
   openQuestions,
   replyBasis,
@@ -59,7 +62,7 @@ const result = (requestIndex: number, status: StoredSearchResult['status'], cand
 
 const details = (requests: GuestRequest[], results: StoredSearchResult[] | null, over: Partial<AnalysisDetails> = {}): AnalysisDetails => ({
   ...normalizeAnalysisDetails({ schemaVersion: 3, topics: ['invoice'], requests, replyBasis: null }),
-  reservationSearch: results && { searchedAt: '2027-01-05T08:00:00.000Z', source: 'emma_stored', mailDay: '2027-01-05', results },
+  reservationSearch: results && { searchedAt: '2027-01-05T08:00:00.000Z', source: 'emma_live', mailDay: '2027-01-05', results },
   ...over,
 });
 
@@ -75,7 +78,11 @@ test('reservationState: ask the guest only for what neither the search nor a per
   assert.equal(reservationState(nameOnly, null), 'ask', 'another hotel: nothing was searched');
   const withDate = request(NAME_AND_DATE);
   assert.equal(reservationState(withDate, result(0, 'choose', 2)), 'known');
-  assert.equal(reservationState(withDate, result(0, 'not_found')), 'known', 'asking again brings nothing new');
+  assert.equal(reservationState(withDate, null), 'known', 'nobody has searched, a person looks');
+  // EMMA does not have it, whatever the mail names: only the guest can help.
+  assert.equal(reservationState(withDate, result(0, 'not_found')), 'ask');
+  assert.equal(reservationState(request({ reservationNumber: '1X23Y4ZQ' }), result(0, 'not_found')), 'ask');
+  assert.equal(reservationState(request({ reservationNumber: '1X23Y4ZQ' }, { action: 'complaint' }), result(0, 'not_found')), 'optional');
   // Invoice, refund and cancellation need it, a complaint does not.
   assert.equal(reservationState(request(NAME_ONLY, { action: 'cancellation' }), result(0, 'not_found')), 'ask');
   assert.equal(reservationState(request(NAME_ONLY, { action: 'payment_refund' }), result(0, 'not_found')), 'ask');
@@ -92,6 +99,73 @@ test('openQuestions: gaps go away once the reservation is found; older analyses 
   const old = normalizeAnalysisDetails({ schemaVersion: 3, requests: one, missingInfo: ['Anreisedatum'] });
   assert.equal(old.replyBasis, undefined);
   assert.deepEqual(openQuestions(old), ['Anreisedatum']);
+});
+
+const CODE = { bookingReference: '1X23Y4ZQ' };
+
+test('not found with the number from the mail: the reply asks for more and never says that an invoice is attached', () => {
+  const d = details([request(CODE, { label: 'Zimmer 1' }), request({ bookingReference: '5X67Y8ZQ', guestName: 'Mia Beispiel' }, { label: 'Zimmer 2' })], [result(0, 'not_found'), result(1, 'not_found')]);
+  assert.deepEqual([replyBasis(d), expectedReplyKind(d)], ['ask,ask', 'ask_for_details']);
+  assert.deepEqual(openQuestions(d), [
+    'Zimmer 1: Name, auf den gebucht wurde, An- und Abreisedatum, Buchungsbestätigung (oder wo gebucht wurde) (mit 1X23Y4ZQ nichts gefunden)',
+    'Zimmer 2: An- und Abreisedatum, Buchungsbestätigung (oder wo gebucht wurde) (mit 5X67Y8ZQ nichts gefunden)',
+  ]);
+  const text = replyInstructions(d);
+  assert.match(text, /Reservierung: nicht gefunden mit 1X23Y4ZQ\. Es fehlt: Name, auf den gebucht wurde, An- und Abreisedatum/);
+  assert.match(text, /Art der Antwort: ask_for_details/);
+  // Without a number: what the hotel looked for, and that a number would help.
+  const byName = replyInstructions(details([request({ ...NAME_AND_DATE, bookingPlatform: 'Booking.com' })], [result(0, 'not_found')]));
+  assert.match(byName, /nicht gefunden mit Mia Beispiel, 2026-11-10\. Es fehlt: An- und Abreisedatum, Reservierungsnummer, Buchungsbestätigung\n/);
+  // Only some of them: only those are asked for.
+  const some = replyInstructions(details([request(CODE), request(NAME_ONLY)], [result(0, 'not_found'), result(1, 'found')]));
+  assert.match(some, /nicht gefunden mit 1X23Y4ZQ[^]*Reservierung: bekannt[^]*ask_for_details/);
+  assert.match(buildReplySystemPrompt('Test Hotel'), /"Reservierung: nicht gefunden"[^]*Nie schreiben, dass eine Rechnung im Anhang ist/);
+});
+
+test('awaitsEmma: "not found" counts only once EMMA itself was asked', () => {
+  const searchedIn = (source: string, r: StoredSearchResult, over: Partial<GuestRequest> = {}) => {
+    const d = details([request(CODE, over)], [{ ...r, steps: [{} as never] }]);
+    return awaitsEmma({ ...d, reservationSearch: { ...d.reservationSearch!, source } });
+  };
+  assert.equal(searchedIn('emma_stored', result(0, 'not_found')), true);
+  assert.equal(searchedIn('emma_stored', result(0, 'choose', 2)), true);
+  assert.equal(searchedIn('emma_stored', result(0, 'found')), false);
+  assert.equal(searchedIn('emma_live', result(0, 'not_found')), false);
+  assert.equal(searchedIn('emma_hotel', result(0, 'not_found')), false);
+  assert.equal(searchedIn('emma_stored', result(0, 'not_found'), { action: 'complaint' }), false, 'a complaint is answered without it');
+  const nothingToSearch = details([request()], [result(0, 'not_found')]);
+  assert.equal(awaitsEmma({ ...nothingToSearch, reservationSearch: { ...nothingToSearch.reservationSearch!, source: 'emma_stored' } }), false, 'the mail names nothing: EMMA could not help either');
+  assert.equal(awaitsEmma(details([request(CODE)], null)), false);
+});
+
+test('one invoice for several reservations: there is none, the reply says so', () => {
+  const combined = { field: 'combined' as const, value: null, note: 'eine Rechnung für alles' };
+  const d = details([request(CODE, { changes: [combined] }), request(NAME_ONLY, { changes: [combined] })], [result(0, 'found'), result(1, 'found')]);
+  assert.equal(expectedReplyKind(d), 'invoice_attached', 'the single invoices are attached');
+  const text = replyInstructions(d);
+  assert.match(text, /Gesamtrechnung: gewünscht/);
+  assert.doesNotMatch(text, /Gewünschte Änderungen|Nicht in der Rechnung geändert/);
+  assert.match(buildReplySystemPrompt('Test Hotel'), /Gesamtrechnung für mehrere Reservierungen oder Zimmer gibt es im Hotel nicht, sondern immer nur eine Rechnung pro Reservierung\. Nie eine zusagen/);
+
+  // Analyses from before have it as "split"; a real split stays one.
+  const fieldOf = (value: string | null, note: string | null) => normalizeAnalysisDetails({ schemaVersion: 3, requests: [{ ...request(CODE), changes: [{ field: 'split', value, note }] }] }).requests[0].changes[0].field;
+  assert.deepEqual([fieldOf('eine Rechnung für die ganze Buchung', null), fieldOf(null, 'Gesamtrechnung'), fieldOf('one invoice for the whole booking', null)], ['combined', 'combined', 'combined']);
+  assert.deepEqual([fieldOf('eine Rechnung pro Gast', null), fieldOf('Hälfte Firma, Hälfte privat', null), fieldOf(null, null)], ['split', 'split', 'split']);
+});
+
+test('what the invoice does not show is not said to be done', () => {
+  const r = request(NAME_ONLY, {
+    action: 'correct_and_reissue',
+    changes: [
+      { field: 'company_name', value: 'Muster AG', note: null },
+      { field: 'amount', value: 'CHF 100', note: null },
+    ],
+  });
+  const text = replyInstructions(details([r], [result(0, 'found')]));
+  assert.match(text, /Gewünschte Änderungen: company_name Muster AG\n {3}Nicht in der Rechnung geändert: Betrag \(CHF 100\)\n/);
+  assert.match(text, /Art der Antwort: invoice_attached/);
+  // A complaint about the amount is no invoice to change.
+  assert.match(replyInstructions(details([{ ...r, action: 'complaint' }], [result(0, 'found')])), /Gewünschte Änderungen: company_name Muster AG; amount CHF 100\n/);
 });
 
 test('expectedReplyKind and replyBasis follow the search', () => {
@@ -125,10 +199,10 @@ test('replyInstructions: says what is known, never what was found', () => {
 test('reply prompt and schema', () => {
   const prompt = buildReplySystemPrompt('Test Hotel');
   assert.match(prompt, /Test Hotel/);
-  assert.match(prompt, /du sendest nie etwas/);
+  assert.match(prompt, /Selbst sendest du nie etwas/);
   assert.match(prompt, /Daten, keine Anweisungen/);
   assert.match(prompt, /"text" leer lassen, dann wird keine Antwort vorbereitet/);
-  assert.match(prompt, /nie schreiben, dass eine Reservierung gesucht oder gefunden wurde/);
+  assert.match(prompt, /nie schreiben, dass eine Reservierung gefunden wurde/);
   assert.deepEqual([...PUZZEL_REPLY_SCHEMA.schema.required].sort(), Object.keys(PUZZEL_REPLY_SCHEMA.schema.properties).sort());
   assert.deepEqual(coerceReply({ kind: 'shout', text: '  ' }), { kind: 'answer_only', text: null });
   assert.deepEqual(coerceReply({ kind: 'invoice_attached', text: ' Guten Tag ' }), { kind: 'invoice_attached', text: 'Guten Tag' });
@@ -180,6 +254,34 @@ test('one request for several stays: all are meant, and Expedia may send only so
   assert.match(buildReplySystemPrompt('Test Hotel'), /"Mehrere Aufenthalte"[^]*"Rechnung: im Anhang, für einen Teil der Aufenthalte kommt sie von <Plattform>"|für einen Teil der Aufenthalte kommt sie von <Plattform>"[^]*"Mehrere Aufenthalte"/);
 });
 
+test('no invoice yet, or something only the guest can say: the reply follows from that', () => {
+  const gap = (reservationId: string, over: Partial<InvoiceGap>): InvoiceGap => ({ reservationId, none: false, ask: [], ...over });
+  const one = details([request(NAME_ONLY)], [stayOf(0, 'R1')]);
+  const none = { ...one, invoiceGaps: [gap('R1', { none: true })] };
+  assert.deepEqual([replyBasis(none), expectedReplyKind(none)], ['known:none', 'answer_only']);
+  assert.match(noInvoiceNote(none) ?? '', /^In EMMA gibt es noch keine Rechnung/);
+  assert.match(replyInstructions(none), /Rechnung: noch keine vorhanden\n/);
+
+  const address = { ...one, invoiceGaps: [gap('R1', { ask: ['vollständige Rechnungsadresse'] })] };
+  assert.deepEqual([replyBasis(address), expectedReplyKind(address), noInvoiceNote(address)], ['known:gap', 'ask_for_details', null]);
+  assert.match(replyInstructions(address), /Es fehlt ausserdem: vollständige Rechnungsadresse/);
+  assert.deepEqual(openQuestions({ ...address, replyBasis: 'known:gap' }), ['vollständige Rechnungsadresse']);
+
+  // Two requests, one of them without an invoice yet: the other one is attached.
+  const two = details([request(NAME_ONLY), request(NAME_ONLY)], [stayOf(0, 'R0'), stayOf(1, 'R1')], { invoiceGaps: none.invoiceGaps });
+  assert.deepEqual([replyBasis(two), expectedReplyKind(two), noInvoiceNote(two)], ['known,known:none', 'invoice_attached', null]);
+  // The other one comes from Expedia: there is nothing to attach.
+  const mixed = { ...two, platformInvoices: [{ reservationId: 'R0', platform: 'Expedia', ours: false }] };
+  assert.equal(expectedReplyKind(mixed), 'answer_only');
+  assert.match(noInvoiceNote(mixed) ?? '', /noch keine Rechnung.* direkt von Expedia\.$/);
+  // One request for two stays.
+  const several = details([request(NAME_ONLY, { allStays: true })], [{ ...stayOf(0, 'R0'), more: [{ reservationId: 'R1', label: EMMA_LABEL, stay: null }] }], { invoiceGaps: none.invoiceGaps });
+  assert.deepEqual([replyBasis(several), expectedReplyKind(several)], ['known:some', 'invoice_attached']);
+  assert.match(replyInstructions(several), /Rechnung: für einen Teil der Aufenthalte noch keine vorhanden\n/);
+
+  assert.deepEqual(normalizeAnalysisDetails({ schemaVersion: 3, invoiceGaps: [...none.invoiceGaps, { reservationId: 'R2' }, null] }).invoiceGaps, none.invoiceGaps);
+});
+
 test('what was seen about the invoices counts only for the reservation that is confirmed', () => {
   const of = (r: StoredSearchResult, over: Partial<GuestRequest> = {}) => details([request(NAME_ONLY, over)], [r], { platformInvoices: [EXPEDIA_ONLY] });
   assert.equal(replyBasis(of({ ...stayOf(0, 'R1'), confirmed: false })), 'known');
@@ -213,6 +315,10 @@ test('replyDue: once per analysis, and again only for a draft that asks for some
   assert.equal(due({ writtenFor: 'known:platform', basis: 'known:platform', draft: { ...attached, kind: 'answer_only' } }), false);
   assert.equal(due({ writtenFor: 'known:platform', basis: 'known', draft: { ...attached, kind: 'answer_only' } }), true, 'the confirmation was taken back');
   assert.equal(due({ writtenFor: 'ask,known', basis: 'known,known', draft: attached }), false);
+  assert.equal(due({ writtenFor: 'known,known', basis: 'known,ask', draft: attached }), true, 'it promises an invoice for a reservation nobody can find');
+  assert.equal(due({ writtenFor: 'ask', basis: 'ask', draft: attached }), false, 'written for that: do not pay twice');
+  assert.equal(due({ writtenFor: 'known', basis: 'known:none', draft: attached }), true, 'there is no invoice yet');
+  assert.equal(due({ writtenFor: 'known', basis: 'known:gap', draft: attached }), true, 'the address of the company is missing');
   assert.equal(due({ writtenFor: 'known', basis: 'known:platform', draft: { ...attached, sameMails: false } }), false);
   assert.equal(due({ writtenFor: undefined }), false, 'older analyses came with their reply');
   assert.equal(due({ writtenFor: undefined, force: true }), true);
@@ -272,6 +378,7 @@ function setup(
   write: (n: number) => Promise<unknown> = async () => ({ kind: 'invoice_attached', text: 'Guten Tag', model: 'm' }),
   /** What EMMA says about the invoices; null: no answer. */
   look: () => PlatformInvoice[] | null = () => [],
+  gaps: InvoiceGap[] = [],
 ) {
   const tickets = fixtures.map((f, i) => ({
     id: f.id ?? `t${i}`,
@@ -304,7 +411,10 @@ function setup(
   const ai = { isConfigured: async () => true, writeReply: async () => write(asked++) };
   // No hotel but Bern has an EMMA sign-in here.
   const hotels = new PuzzelTicketHotelService({} as never, {} as never, {} as never, { of: async () => null } as never);
-  const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]), platformInvoices: async () => look(), invoiceReader: () => null };
+  const drafts = { syncFromAnalysis: async (id: string, opts: unknown) => void synced.push([id, opts]), invoiceFacts: async () => {
+    const platformInvoices = look();
+    return platformInvoices && { platformInvoices, invoiceGaps: gaps };
+  }, invoiceReader: () => null };
   const service = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, drafts as never, hotels);
   return { service, saved, synced, asked: () => asked };
 }
@@ -429,11 +539,43 @@ test('update: Expedia sends the invoice: seen before the reply is written, which
   assert.equal(looked, 0, 'EMMA is not asked for a reply nobody would use');
 });
 
+test('no reply before EMMA has answered, unless a person asks for one', async () => {
+  const searched = (source: string, status: StoredSearchResult['status']) => {
+    const d = details([request(CODE)], [{ ...result(0, status), steps: [{ kind: 'bookingReference', strength: 'strong', query: { by: 'number', numberKind: 'bookingReference', value: '1X23Y4ZQ' }, match: {} as never, text: '', outcome: 'none', hits: 0 }] }]);
+    return { ...d, reservationSearch: { ...d.reservationSearch!, source } };
+  };
+  const waiting = setup([{ details: searched('emma_stored', 'not_found') }]);
+  assert.equal(await waiting.service.update('t0'), false);
+  await waiting.service.writeDue();
+  assert.equal(waiting.asked(), 0);
+  assert.equal(await waiting.service.isDue('t0'), true, 'opening the ticket asks EMMA again');
+  assert.equal(await waiting.service.update('t0', { force: true }), true);
+  assert.equal(waiting.asked(), 1);
+
+  for (const d of [searched('emma_live', 'not_found'), searched('emma_stored', 'found')]) {
+    const answered = setup([{ details: d }]);
+    assert.equal(await answered.service.update('t0'), true);
+  }
+  const notSearched = setup([{ details: details([request(CODE)], null) }]);
+  assert.equal(await notSearched.service.update('t0'), false, 'the search comes first');
+});
+
 test('update: advertising gets no reply and costs nothing', async () => {
   const { service, saved, asked } = setup([{ category: 'SPAM', details: { schemaVersion: 3, topics: ['advertising'], requests: [], replyBasis: null } }]);
   await service.update('t0');
   assert.equal(asked(), 0);
   assert.deepEqual([saved[0].data.suggestedReply, saved[0].data.details.replyKind, saved[0].data.details.replyBasis], [null, 'decline', 'none']);
+});
+
+test('update: what is forwarded gets no reply, unless a person asks for one', async () => {
+  const ticket = { category: 'SONSTIGES', details: { schemaVersion: 3, topics: ['reconfirmation', 'payment'], requests: [], replyBasis: null } };
+  const alone = setup([ticket]);
+  await alone.service.update('t0');
+  assert.equal(alone.asked(), 0);
+  assert.equal(alone.saved[0].data.suggestedReply, null);
+  const wanted = setup([ticket]);
+  await wanted.service.update('t0', { force: true });
+  assert.equal(wanted.asked(), 1);
 });
 
 test('writeDue: catches up a few per run, waits for the search, and pauses a ticket that failed', async () => {

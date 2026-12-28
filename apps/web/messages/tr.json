@@ -89,6 +89,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Etkinlik radarı",
+    "occupancyForecast": "Doluluk tahmini",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
     "departures": "Ayrılışlar",
@@ -111,6 +112,7 @@
     "areas": {
       "start": "Başlangıç",
       "chat": "Sohbet",
+      "forecast": "Tahmin",
       "guests": "Misafirler",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -125,6 +127,7 @@
     "areaDescriptions": {
       "start": "Günün özeti ve canlı Bern",
       "chat": "Ekip içi mesajlar",
+      "forecast": "Önümüzdeki haftaların odaları ve misafirleri",
       "guests": "Varışlar, konaklamalar ve rezervasyonlar",
       "arrivalCheck": "Rezervasyonları varıştan önce kontrol et",
       "bernticket": "Misafir biletleri ve içe aktarma",
@@ -139,6 +142,7 @@
     "supervisorAreas": {
       "start": "Başlangıç",
       "chat": "Sohbet",
+      "forecast": "Tahmin",
       "board": "Pano",
       "cleaning": "Temizlik",
       "rooms": "Odalar",
@@ -149,6 +153,7 @@
     "supervisorAreaDescriptions": {
       "start": "Günün özeti ve canlı Bern",
       "chat": "Ekip içi mesajlar",
+      "forecast": "Önümüzdeki haftaların odaları ve misafirleri",
       "board": "Odaları temizlik personeline ata",
       "cleaning": "Açık odalar ve bugünkü ayrılışlar",
       "rooms": "Durum, kat planı ve hasarlar",
@@ -1211,7 +1216,23 @@
       "morningBriefDownload": "Resmi indir",
       "morningBriefCopyFailed": "Kopyalanamadı. Resmi indirip hotelkit’e yapıştırın.",
       "morningBriefToRun": "Çalıştırmaya git",
-      "morningBriefLoadFailed": "Sabah metni yüklenemedi."
+      "morningBriefLoadFailed": "Sabah metni yüklenemedi.",
+      "morningBriefEdit": "Düzenle",
+      "morningBriefEditDone": "Bitti",
+      "morningBriefEdited": "Elle değiştirildi. Yalnızca bugün ve bu cihazda geçerli.",
+      "morningBriefReset": "Değişiklikleri sil",
+      "morningBriefResetConfirm": "Tüm değişiklikler silinsin ve EMMA ile vardiya planındaki bilgiler yeniden gösterilsin mi?",
+      "morningBriefAddRow": "Satır ekle",
+      "morningBriefRowLabel": "Vardiya veya ekip",
+      "morningBriefFrom": "Başlangıç",
+      "morningBriefTo": "Bitiş",
+      "morningBriefNames": "Kişiler, virgülle ayrılmış",
+      "morningBriefLineLabel": "Başlık",
+      "morningBriefLineText": "Metin",
+      "morningBriefFigures": "Rakamlar",
+      "morningBriefMoveUp": "Yukarı taşı",
+      "morningBriefMoveDown": "Aşağı taşı",
+      "morningBriefRemoveRow": "Satırı kaldır"
     },
     "damagesPage": {
       "description": "Fotoğraflı kat hizmetleri raporları",
@@ -1985,6 +2006,7 @@
       "guides": "Kılavuzlar",
       "monitor-map": "Monitor Map",
       "event-radar": "Etkinlik radarı",
+      "occupancy-forecast": "Doluluk tahmini",
       "integrations": "Entegrasyonlar"
     }
   },
@@ -2597,11 +2619,25 @@
       "reference": "Referans / sipariş no.",
       "billing_email": "Fatura e-postası",
       "split": "Bölme",
+      "combined": "Toplu fatura",
       "remove_charge": "Kalem kaldır",
       "amount": "Tutar",
       "payment": "Ödeme",
       "stay_dates": "Konaklama tarihleri",
       "other": "Diğer"
+    },
+    "forward": {
+      "chip": "İlet",
+      "title": "Muhasebe için değil: bir seyahat acentesi bir rezervasyonun onaylanmasını istiyor.",
+      "text": "Puzzel e-postayı {to} adresine iletir ve talebi “{status}” yapar.",
+      "send": "İlet ve çöz",
+      "sending": "İletiliyor …",
+      "sent": "İletildi. Talep çözüldü.",
+      "failed": "İletilmedi.",
+      "unclear": "Lütfen Puzzel’de kontrol et.",
+      "answerInstead": "Bunun yerine kendin yanıtla",
+      "byHand": "{to} adresine ilet ve “{status}” yap",
+      "confirm": "Bu talebin en yeni e-postası {to} adresine iletilsin ve talep “{status}” yapılsın mı?"
     },
     "topic": {
       "invoice": "Fatura",
@@ -2610,6 +2646,7 @@
       "complaint": "Şikâyet",
       "cancellation": "İptal",
       "booking": "Rezervasyon",
+      "reconfirmation": "Acente için onay",
       "lost_and_found": "Kayıp eşya",
       "tax": "Vergi",
       "information": "Bilgi",
@@ -2628,6 +2665,7 @@
       },
       "unavailable": "Bu otel için EMMA girişi tanımlı değil, bu yüzden rezervasyon aranmıyor.",
       "notYet": "Henüz aranmadı",
+      "noAnswer": "EMMA henüz yanıt vermedi",
       "foundHidden": "Rezervasyon bulundu (hangisi olduğunu yalnızca rezervasyon erişimi olanlar görür)",
       "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen seçin}}",
       "chooseHidden": "Kesin değil: rezervasyon erişimi olan biri seçmeli",
@@ -2664,6 +2702,7 @@
         "colleague": "Gönderen: misafirle aynı şirket (e-posta adresi)",
         "company": "Gönderen: rezervasyondaki şirket adına yazıyor",
         "name": "Gönderen: rezervasyondaki ad, konaklama bilgileri uyuyor",
+        "code": "Gönderen: bu rezervasyonun kodunu kendisi yazdı",
         "name_only": "Göndereni kontrol edin: yalnızca ad uyuyor. E-postada kesin bir gün veya numara yok.",
         "other_email": "Göndereni kontrol edin: ad aynı, ama rezervasyonda başka bir e-posta adresi var.",
         "last_name": "Göndereni kontrol edin: yalnızca soyadı uyuyor.",
@@ -2753,7 +2792,9 @@
       "waiting": "Sırada",
       "fetching": "Alınıyor ve uyarlanıyor …",
       "writing": "Yazılıyor …",
-      "ready": "Kontrole hazır",
+      "ready": "Göndermeye hazır",
+      "waitingEmma": "EMMA bekleniyor",
+      "waitsForEmma": "EMMA şu anda yanıt vermiyor. EMMA rezervasyonu kontrol eder etmez yanıt kendiliğinden yazılır.",
       "notNeeded": "Gerekli değil",
       "confirmIt": "Lütfen onayla",
       "pdfs": "{count, plural, one {# PDF eklendi} other {# PDF eklendi}}",
@@ -2970,7 +3011,8 @@
       "type": {
         "ASSIGN": "Üstlenme",
         "STATUS": "Durum: {status}",
-        "REPLY": "Yanıt · sonra {status}"
+        "REPLY": "Yanıt · sonra {status}",
+        "FORWARD": "{to} adresine iletildi · sonra {status}"
       },
       "state": {
         "QUEUED": "Bekliyor",
@@ -3005,6 +3047,82 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Doluluk tahmini",
+    "description": "Gün başına gelişler, ayrılışlar ve boş odalar",
+    "asOf": "Son veri: {time}",
+    "asOfHint": "EMMA’dan son okuma. Her saat kendiliğinden yapılır.",
+    "refresh": "Yenile",
+    "reading": "EMMA okunuyor…",
+    "refreshTooSoon": "Son okuma iki dakikadan kısa süre önceydi. Birazdan tekrar deneyin.",
+    "refreshError": "Okuma başlatılamadı.",
+    "staleNotice": "EMMA son zamanlarda okunamadı. Gördüğünüz veriler: {time}.",
+    "loading": "Tahmin yükleniyor…",
+    "loadError": "Tahmin yüklenemedi.",
+    "retry": "Tekrar dene",
+    "neverRead": "EMMA’dan henüz veri yok. Yukarıda “Yenile”ye tıklayın.",
+    "neverReadFailed": "EMMA okunamadı, bu yüzden henüz veri yok.",
+    "prev": "Önceki",
+    "next": "Sonraki",
+    "today": "Bugün",
+    "tomorrow": "Yarın",
+    "yesterday": "Dün",
+    "inDays": "{count} gün sonra",
+    "daysAgo": "{count} gün önce",
+    "jumpTo": "Tarihe git",
+    "range": "Dönem",
+    "days": "{count} gün",
+    "total": "Toplam ({count} gün)",
+    "noReading": "Bu gün için veri yok",
+    "noReadingDay": "Bu gün için veri yok. EMMA bugün ve yaklaşık iki ay sonrası için okunur.",
+    "occupied": "{total} odadan {count} tanesi dolu",
+    "ofRooms": "{total} odadan",
+    "rooms": "{count} oda",
+    "roomsDelta": "{value} oda",
+    "guests": "{count} misafir",
+    "col": {
+      "day": "Gün",
+      "arrivals": "Gelişler",
+      "departures": "Ayrılışlar",
+      "stays": "Devam eden",
+      "inHouse": "Otelde",
+      "free": "Hâlâ boş",
+      "guests": "Misafirler"
+    },
+    "hint": {
+      "arrivals": "Bu gün gelen odalar",
+      "departures": "Bu gün ayrılan odalar",
+      "stays": "Misafiri zaten burada olan ve bir gece daha kalan odalar",
+      "inHouse": "Bu gece dolu odalar: devam edenler ve gelişler birlikte",
+      "free": "Bu gece için hâlâ satılabilecek odalar",
+      "guests": "Bu gece otelde uyuyan misafirler"
+    },
+    "availability": {
+      "full": "Dolu",
+      "nearlyFull": "Neredeyse dolu"
+    },
+    "house": {
+      "stays": "Devam eden",
+      "arrivals": "Gelişler",
+      "free": "Boş",
+      "blocked": "Bloke"
+    },
+    "peak": {
+      "average": "Ortalama doluluk",
+      "fullest": "En dolu gün",
+      "arrivals": "En çok geliş",
+      "departures": "En çok ayrılış"
+    },
+    "detail": {
+      "blocked": "Bloke odalar",
+      "guests": "Geceleyen misafirler",
+      "guestsValue": "{adults} yetişkin, {children} çocuk",
+      "groups": "Gruplar",
+      "tentative": "Opsiyonlar",
+      "pickup24h": "24 saatteki değişim",
+      "pickup7d": "7 gündeki değişim"
     }
   },
   "eventRadar": {

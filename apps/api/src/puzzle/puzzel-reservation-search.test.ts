@@ -9,6 +9,7 @@ import type { HotelEmma } from './puzzel-hotel-emma';
 import {
   PuzzelReservationSearchService,
   RETRIES_PER_RUN,
+  EMMA_RETRY_AFTER_MS,
   RETRY_AFTER_MS,
   mailDayOf,
   searchDue,
@@ -190,7 +191,7 @@ test('searchRequests: compares the sender with the one reservation that was foun
   assert.deepEqual(await source.contactsOf('0100000001'), { names: ['PROBE, ANNA', 'BEISPIEL, MIA'], mails: ['anna.probe@example.com'] });
   assert.deepEqual(await source.contactsOf('0100000003'), { names: [], mails: [] }, 'no details stored');
 
-  const sender = { address: 'anna.probe@example.com', name: null, signedName: null, signedCompany: null };
+  const sender = { address: 'anna.probe@example.com', name: null, signedName: null, signedCompany: null, codes: [] };
   const requests = [request({ reservationNumber: '0100000001' }), request({ reservationNumber: '0100000003' }), request({ guestName: 'Nina Niemand' })];
   const results = await searchRequests(source, requests, '2027-01-05', sender);
   assert.deepEqual(results.map((r) => r.sender), [{ fits: true, reason: 'email' }, { fits: false, reason: 'stranger' }, null]);
@@ -233,6 +234,15 @@ test('searchDue: never searched, or something not found and long enough ago', ()
   assert.equal(searchDue({ requests: [], reservationSearch: null }, NOW), false);
 });
 
+test('searchDue: soon again when EMMA did not answer and the reply waits for it', () => {
+  const after = (ms: number, source: string) => {
+    const d = analysisDetails({ hoursAgo: ms / 3600_000, statuses: ['not_found'] }) as { requests: object[]; reservationSearch: { results: object[] } };
+    const requests = d.requests.map((r) => ({ ...r, action: 'resend_only' }));
+    return searchDue({ requests, reservationSearch: { ...d.reservationSearch, source, results: d.reservationSearch.results.map((r) => ({ ...r, steps: [{}] })) } } as never, NOW);
+  };
+  assert.deepEqual([after(EMMA_RETRY_AFTER_MS + 1000, 'emma_stored'), after(EMMA_RETRY_AFTER_MS - 1000, 'emma_stored'), after(EMMA_RETRY_AFTER_MS + 1000, 'emma_live')], [true, false, false]);
+});
+
 type TicketFixture = { id: string; team: string; details: unknown };
 const ANALYSED_AT = new Date('2027-01-05T08:00:00.000Z');
 
@@ -269,7 +279,7 @@ function searchService(tickets: TicketFixture[], stays: SnapshotRow[], emma = NO
           team: teamOf(t),
           analysis: { messagesHash: `hash-${t.id}`, category: 'RECHNUNG_ANGEFRAGT', details: t.details, updatedAt: ANALYSED_AT },
           messages: [
-            { puzzelEmailId: 1, direction: PuzzelMessageDirection.INBOUND, sentAt: new Date('2027-01-05T09:00:00Z'), fromName: 'Mia Beispiel', fromAddress: 'mia@example.com' },
+            { puzzelEmailId: 1, direction: PuzzelMessageDirection.INBOUND, sentAt: new Date('2027-01-05T09:00:00Z'), fromName: 'Mia Beispiel', fromAddress: 'mia@example.com', bodyText: '', bodyHtml: null },
           ],
         };
       },

@@ -48,7 +48,7 @@ export type ArrivalCheckSource =
  * - VCC: virtual card present → room/board to Folio 2, taxes stay on Folio 1.
  * - PREPAID: prepaid rate → OTA consolidate on Folio 1; Trivago → Folio 2 + VCC prepayment.
  * - FLEXIBLE: leave as-is (no charge moves), e.g. BCD / ATG / Dayuse / Direct Guest.
- * - DIRECT: Radisson direct → Folio 1; CTrip / App Media iOS → Folio 2.
+ * - DIRECT: Radisson (website and apps) → Folio 1; CTrip → Folio 2.
  * - MANUAL: no rule matched or a runtime error → manual intervention.
  */
 export type ArrivalCheckScenario = 'VCC' | 'PREPAID' | 'FLEXIBLE' | 'DIRECT' | 'MANUAL';
@@ -86,9 +86,7 @@ export function arrivalCheckCategoryLabel(
     case 'FLEXIBLE':
       return leaveAsIs ? `${s} – unverändert` : `${s} ohne VCC – flexibel`;
     case 'DIRECT':
-      return source === 'CTRIP' || source === 'APPSMEDIA_IOS'
-        ? `${s} – Folio 2`
-        : `${s} – Folio 1`;
+      return source === 'CTRIP' ? `${s} – Folio 2` : `${s} – Folio 1`;
     case 'MANUAL':
     default:
       return `${s} – manuell`;

@@ -263,6 +263,30 @@ export const hasCompany = (given: string, companies: string[] | undefined): bool
 /** A booking number in a comparable form: letters and digits only, upper case, no leading zeros. */
 export const referenceKey = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^0+(?=.)/, '');
 
+/** "Reservierungs-Nr.: " and the like before a number. */
+const NUMBER_LABEL = /^(?:(?:hotel|reservierungs?|reservations?|res|rsv|buchungs?|booking|bestaetigungs?|bestätigungs?|confirmation|conf|nummer|number|nr|no|n°|id|code|#)(?![\p{L}\p{N}])[\s.:#°-]*|#\s*)+/iu;
+
+/** A number as people write it, without what stands before it: "Res.-Nr. 0100000001" → "0100000001". */
+export const bareReference = (value: string): string => value.trim().replace(NUMBER_LABEL, '').trim();
+
+/**
+ * A confirmation code with letters in it ("1A23B4CD"). The hotel's own
+ * reservation numbers have only digits: taking the digits out of a code would
+ * give the number of somebody else.
+ */
+export const isBookingCode = (value: string): boolean => {
+  const bare = bareReference(value);
+  // "R0100000001" is the hotel's number with something in front.
+  return /\p{L}/u.test(bare) && /\d/.test(bare) && !/^\p{L}+[^\p{L}\p{N}]*0?\d{9}$/u.test(bare);
+};
+
+/**
+ * The eight letters and digits of a booking confirmation ("1A23B4CD"). Nobody
+ * guesses one. Letters in front of a number ("PO123456") are somebody's
+ * counter: the next one is easy to guess.
+ */
+export const isConfirmationCode = (value: string): boolean => /^(?=.*\d)(?=.*[A-Z])[A-Z0-9]{8}$/i.test(value) && !/^[A-Z]+\d+$/i.test(value);
+
 /** The booking number from the mail is one of the reservation's numbers. */
 export const sameReference = (given: string, refs: string[] | undefined): boolean => {
   const g = referenceKey(given);

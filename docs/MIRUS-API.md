@@ -7,7 +7,7 @@ Mirus NEO (`neo.mirus.ch`) is the employee portal. The web app uses **Blazor Ser
 Code lives under `apps/api/src/mirus/`:
 
 1. HTTP login to `/Account/Login?ReturnUrl=/webapp/home` → session cookie `mirusWeb`
-2. Playwright opens `/webapp/shifts/shift/{date}` with that session, expands the day detail, scrapes `Arbeitszeit` rows
+2. Playwright opens `/webapp/shifts/shift/{date}` with that session, reads the login account's own shift, then expands the day detail and scrapes the team's `Arbeitszeit` rows (the login account is not in that list)
 3. Employees are upserted into the user-map table; **Shift rows are only written for manually mapped users**
 4. Cron every 15 minutes when sync is enabled
 

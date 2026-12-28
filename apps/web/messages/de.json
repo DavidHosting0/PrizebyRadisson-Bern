@@ -92,6 +92,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Event-Radar",
+    "occupancyForecast": "Occupancy Forecast",
     "assignmentBoard": "Zuweisungsboard",
     "openTasks": "Offene Aufgaben",
     "departures": "Abreisen",
@@ -114,6 +115,7 @@
     "areas": {
       "start": "Start",
       "chat": "Chat",
+      "forecast": "Forecast",
       "guests": "Gäste",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -128,6 +130,7 @@
     "areaDescriptions": {
       "start": "Tagesübersicht und Lage in Bern",
       "chat": "Nachrichten im Team",
+      "forecast": "Zimmer und Gäste der nächsten Wochen",
       "guests": "Anreise, Aufenthalt und Buchungen",
       "arrivalCheck": "Reservierungen vor der Anreise prüfen",
       "bernticket": "Tickets für Gäste und Import",
@@ -142,6 +145,7 @@
     "supervisorAreas": {
       "start": "Start",
       "chat": "Chat",
+      "forecast": "Forecast",
       "board": "Board",
       "cleaning": "Reinigung",
       "rooms": "Zimmer",
@@ -152,6 +156,7 @@
     "supervisorAreaDescriptions": {
       "start": "Tagesübersicht und Lage in Bern",
       "chat": "Nachrichten im Team",
+      "forecast": "Zimmer und Gäste der nächsten Wochen",
       "board": "Zimmer den Reinigungskräften zuteilen",
       "cleaning": "Offene Zimmer und Abreisen von heute",
       "rooms": "Zustand, Grundriss und Schäden",
@@ -1328,7 +1333,23 @@
       "morningBriefDownload": "Bild herunterladen",
       "morningBriefCopyFailed": "Kopieren hat nicht geklappt. Lade das Bild herunter und füge es in hotelkit ein.",
       "morningBriefToRun": "Zum Lauf",
-      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden."
+      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden.",
+      "morningBriefEdit": "Bearbeiten",
+      "morningBriefEditDone": "Fertig",
+      "morningBriefEdited": "Von Hand angepasst. Gilt für heute und nur auf diesem Gerät.",
+      "morningBriefReset": "Änderungen verwerfen",
+      "morningBriefResetConfirm": "Alle Änderungen verwerfen und wieder die Angaben aus EMMA und dem Schichtplan zeigen?",
+      "morningBriefAddRow": "Zeile hinzufügen",
+      "morningBriefRowLabel": "Schicht oder Team",
+      "morningBriefFrom": "Von",
+      "morningBriefTo": "Bis",
+      "morningBriefNames": "Personen, mit Komma getrennt",
+      "morningBriefLineLabel": "Titel",
+      "morningBriefLineText": "Text",
+      "morningBriefFigures": "Zahlen",
+      "morningBriefMoveUp": "Nach oben",
+      "morningBriefMoveDown": "Nach unten",
+      "morningBriefRemoveRow": "Zeile entfernen"
     }
   },
   "schedule": {
@@ -2022,6 +2043,7 @@
       "guides": "Anleitungen",
       "monitor-map": "Monitor Map",
       "event-radar": "Event-Radar",
+      "occupancy-forecast": "Occupancy Forecast",
       "integrations": "Integrationen"
     }
   },
@@ -2634,11 +2656,25 @@
       "reference": "Referenz / Bestellnr.",
       "billing_email": "Rechnungs-E-Mail",
       "split": "Aufteilen",
+      "combined": "Gesamtrechnung",
       "remove_charge": "Position entfernen",
       "amount": "Betrag",
       "payment": "Zahlung",
       "stay_dates": "Aufenthaltsdaten",
       "other": "Sonstiges"
+    },
+    "forward": {
+      "chip": "Weiterleiten",
+      "title": "Nichts für die Buchhaltung: Ein Reisebüro möchte eine Reservierung bestätigt haben.",
+      "text": "Puzzel leitet die E-Mail an {to} weiter und setzt das Ticket auf „{status}“.",
+      "send": "Weiterleiten & erledigen",
+      "sending": "Leitet weiter …",
+      "sent": "Weitergeleitet. Das Ticket ist erledigt.",
+      "failed": "Nicht weitergeleitet.",
+      "unclear": "Bitte in Puzzel prüfen.",
+      "answerInstead": "Stattdessen selbst beantworten",
+      "byHand": "An {to} weiterleiten und auf „{status}“ setzen",
+      "confirm": "Die neueste E-Mail dieses Tickets an {to} weiterleiten und das Ticket auf „{status}“ setzen?"
     },
     "topic": {
       "invoice": "Rechnung",
@@ -2647,6 +2683,7 @@
       "complaint": "Beschwerde",
       "cancellation": "Stornierung",
       "booking": "Buchung",
+      "reconfirmation": "Bestätigung für Reisebüro",
       "lost_and_found": "Fundsache",
       "tax": "Steuern",
       "information": "Auskunft",
@@ -2665,6 +2702,7 @@
       },
       "unavailable": "Für dieses Hotel ist kein EMMA-Zugang eingetragen, deshalb werden keine Reservierungen gesucht.",
       "notYet": "Noch nicht gesucht",
+      "noAnswer": "EMMA hat noch nicht geantwortet",
       "foundHidden": "Reservierung gefunden (welche, sehen nur Personen mit Zugriff auf Reservierungen)",
       "choose": "{count, plural, one {Eine Reservierung kommt in Frage, bitte prüfen} other {# Reservierungen kommen in Frage, bitte wählen}}",
       "chooseHidden": "Nicht eindeutig: Eine Person mit Zugriff auf Reservierungen muss wählen",
@@ -2701,6 +2739,7 @@
         "colleague": "Absender: gleiche Firma wie der Gast (E-Mail-Adresse)",
         "company": "Absender: schreibt für die Firma der Reservierung",
         "name": "Absender: Name aus der Reservierung, Angaben zum Aufenthalt passen",
+        "code": "Absender: hat den Buchungscode dieser Reservierung selbst genannt",
         "name_only": "Absender prüfen: Nur der Name stimmt überein. Die E-Mail nennt keinen genauen Tag und keine Nummer.",
         "other_email": "Absender prüfen: gleicher Name, aber in der Reservierung steht eine andere E-Mail-Adresse.",
         "last_name": "Absender prüfen: Nur der Nachname stimmt überein.",
@@ -2790,7 +2829,9 @@
       "waiting": "Folgt",
       "fetching": "Wird geholt und angepasst …",
       "writing": "Wird geschrieben …",
-      "ready": "Bereit zum Prüfen",
+      "ready": "Bereit zum Senden",
+      "waitingEmma": "Wartet auf EMMA",
+      "waitsForEmma": "EMMA antwortet gerade nicht. Die Antwort wird von selbst geschrieben, sobald EMMA die Reservierung geprüft hat.",
       "notNeeded": "Nicht nötig",
       "confirmIt": "Bitte bestätigen",
       "pdfs": "{count, plural, one {# PDF angehängt} other {# PDFs angehängt}}",
@@ -3007,7 +3048,8 @@
       "type": {
         "ASSIGN": "Übernehmen",
         "STATUS": "Status: {status}",
-        "REPLY": "Antwort · danach {status}"
+        "REPLY": "Antwort · danach {status}",
+        "FORWARD": "Weiterleitung an {to} · danach {status}"
       },
       "state": {
         "QUEUED": "Wartet",
@@ -3042,6 +3084,82 @@
         "mentionedButMissing": "Der Text erwähnt einen Anhang, es ist aber keiner angehängt."
       },
       "signedAs": "Puzzel hängt die Team-Signatur an, mit „{name}“ als Absender."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Occupancy Forecast",
+    "description": "Anreisen, Abreisen und freie Zimmer pro Tag",
+    "asOf": "Stand {time}",
+    "asOfHint": "Zuletzt aus EMMA gelesen. Das passiert jede Stunde von selbst.",
+    "refresh": "Aktualisieren",
+    "reading": "EMMA wird gelesen…",
+    "refreshTooSoon": "Der letzte Abruf ist keine zwei Minuten her. Versuche es gleich noch einmal.",
+    "refreshError": "Der Abruf konnte nicht gestartet werden.",
+    "staleNotice": "EMMA konnte zuletzt nicht gelesen werden. Du siehst die Zahlen von {time}.",
+    "loading": "Forecast wird geladen…",
+    "loadError": "Der Forecast konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "neverRead": "Noch keine Zahlen aus EMMA. Klicke oben auf «Aktualisieren».",
+    "neverReadFailed": "EMMA konnte nicht gelesen werden, deshalb gibt es noch keine Zahlen.",
+    "prev": "Früher",
+    "next": "Später",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "yesterday": "Gestern",
+    "inDays": "in {count} Tagen",
+    "daysAgo": "vor {count} Tagen",
+    "jumpTo": "Gehe zu",
+    "range": "Zeitraum",
+    "days": "{count} Tage",
+    "total": "Summe ({count} {count, plural, one {Tag} other {Tage}})",
+    "noReading": "Keine Zahlen für diesen Tag",
+    "noReadingDay": "Für diesen Tag gibt es keine Zahlen. EMMA wird für heute und etwa zwei Monate voraus gelesen.",
+    "occupied": "{count} von {total} Zimmern belegt",
+    "ofRooms": "von {total} Zimmern",
+    "rooms": "{count} Zimmer",
+    "roomsDelta": "{value} Zimmer",
+    "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+    "col": {
+      "day": "Tag",
+      "arrivals": "Anreisen",
+      "departures": "Abreisen",
+      "stays": "Restanten",
+      "inHouse": "Im Haus",
+      "free": "Noch frei",
+      "guests": "Gäste"
+    },
+    "hint": {
+      "arrivals": "Zimmer, die an diesem Tag anreisen",
+      "departures": "Zimmer, die an diesem Tag abreisen",
+      "stays": "Zimmer, deren Gäste schon da sind und noch eine Nacht bleiben",
+      "inHouse": "Zimmer, die in dieser Nacht belegt sind: Restanten und Anreisen zusammen",
+      "free": "Zimmer, die für diese Nacht noch verkauft werden können",
+      "guests": "Gäste, die in dieser Nacht im Haus schlafen"
+    },
+    "availability": {
+      "full": "Voll",
+      "nearlyFull": "Fast voll"
+    },
+    "house": {
+      "stays": "Restanten",
+      "arrivals": "Anreisen",
+      "free": "Frei",
+      "blocked": "Gesperrt"
+    },
+    "peak": {
+      "average": "Auslastung im Schnitt",
+      "fullest": "Vollster Tag",
+      "arrivals": "Meiste Anreisen",
+      "departures": "Meiste Abreisen"
+    },
+    "detail": {
+      "blocked": "Gesperrte Zimmer",
+      "guests": "Gäste über Nacht",
+      "guestsValue": "{adults} Erwachsene, {children, plural, one {# Kind} other {# Kinder}}",
+      "groups": "Gruppen",
+      "tentative": "Optionen",
+      "pickup24h": "Änderung in 24 Stunden",
+      "pickup7d": "Änderung in 7 Tagen"
     }
   },
   "eventRadar": {
