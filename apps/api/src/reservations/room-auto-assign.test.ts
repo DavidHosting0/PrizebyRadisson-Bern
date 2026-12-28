@@ -139,6 +139,22 @@ describe('what the server does next', () => {
     assert.deepEqual(steps({ guests: [guest('a')], rooms, movable: { a: { room: '503', moves: 5 } } }), []);
   });
 
+  it('waits by day for a better room that is still being cleaned, but not in the evening', () => {
+    const input = {
+      guests: [guest('A', { nights: 4 }), guest('B')],
+      rooms: [
+        room('604', { status: 'DIRTY' }),
+        room('504'),
+        room('204'),
+        // Guests who stay, so no floor is opened for A or B.
+        ...['605', '505', '205'].map((number) => room(number, { status: 'DIRTY', occupiedNow: true })),
+      ],
+      movable: { A: { room: '204', moves: 0 } },
+    };
+    assert.deepEqual(steps(input), ['B ->504 first']);
+    assert.deepEqual(steps({ ...input, hour: 18 }), ['A 204>504 better', 'B ->204 first']);
+  });
+
   it('moves the only guest of a floor down to fill another one', () => {
     // Seven rooms of the 5th floor are taken by others, one guest is alone on the 6th.
     const others = ['503', '504', '505', '506', '507', '508', '511'].map((number, i) =>

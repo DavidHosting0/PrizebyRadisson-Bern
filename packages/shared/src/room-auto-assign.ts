@@ -237,7 +237,19 @@ export function roomAutoSteps(input: RoomAutoInput): RoomAutoStep[] {
     now.set(id, to);
   };
 
-  const { suggestions, moves } = planRoomMoves({ ...input, mode: 'plan' }, Object.fromEntries(now));
+  const target = roomAutoTarget(input.figures, input.hour);
+  const held = new Map([...now].map(([id, number]) => [number, id]));
+  const readyRooms = input.rooms.map((room) => {
+    const number = canonicalRoom(room.roomNumber);
+    const holder = held.get(number);
+    const ready = holder ? usable(holder, number) : room.status === 'INSPECTED' && !room.occupiedNow;
+    return ready ? room : { ...room, status: 'OUT_OF_ORDER' as const };
+  });
+  // By day a guest waits for the best room to be finished. In the evening only finished rooms count.
+  const { suggestions, moves } = planRoomMoves(
+    { ...input, rooms: target === Infinity ? readyRooms : input.rooms, mode: 'plan' },
+    Object.fromEntries(now),
+  );
   const planned = new Map(suggestions.map((row) => [row.reservationId, row.roomNumber]));
 
   /** The plan with nothing but finished rooms, for guests who cannot wait for the best one. */
@@ -245,9 +257,7 @@ export function roomAutoSteps(input: RoomAutoInput): RoomAutoStep[] {
     suggestAllRooms({
       ...input,
       mode: 'plan',
-      rooms: input.rooms.map((room) =>
-        room.status === 'INSPECTED' && !room.occupiedNow ? room : { ...room, status: 'OUT_OF_ORDER' as const },
-      ),
+      rooms: readyRooms,
       guests: input.guests.map((guest) => {
         const room = now.get(guest.reservationId);
         return room && !ids.has(guest.reservationId) ? { ...guest, assignedRoom: room } : guest;
@@ -290,7 +300,6 @@ export function roomAutoSteps(input: RoomAutoInput): RoomAutoStep[] {
   }
 
   // New ones, up to the share. First the guests whose planned room is ready: they need not move later.
-  const target = roomAutoTarget(input.figures, input.hour);
   let given = now.size + input.settled;
   const open = input.guests.filter(
     (guest) =>
