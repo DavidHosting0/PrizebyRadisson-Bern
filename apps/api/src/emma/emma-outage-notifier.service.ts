@@ -4,6 +4,7 @@ import { dateTimeFormat, NIGHT_AUDIT_TIMEZONE, shouldSuppressBackupForNightAudit
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmmaService } from './emma.service';
+import { reservationSyncFailingSince } from './reservation-sync-outage';
 
 const hotelTime = dateTimeFormat('de-CH', { timeZone: NIGHT_AUDIT_TIMEZONE, hour: '2-digit', minute: '2-digit' });
 
@@ -39,37 +40,24 @@ export class EmmaOutageNotifierService {
     // Switched off by an admin or without a login: nothing is expected to arrive.
     if (!(await this.emma.isReady())) return;
 
-    const failing = await this.failingSince();
-    if (!failing) {
+    const since = await reservationSyncFailingSince(this.prisma);
+    if (!since) {
       if (await this.notifications.isEmmaOutageAnnounced()) await this.notifications.notifyEmmaRestored();
       return;
     }
-    if (failing.attempts < 2 || now.getTime() - failing.since.getTime() < EMMA_OUTAGE_AFTER_MS) return;
+    if (now.getTime() - since.getTime() < EMMA_OUTAGE_AFTER_MS) return;
+    // A single failed attempt is not an outage yet.
+    if (!(await this.failedAgainAfter(since))) return;
     // During the night audit EMMA is expected to be away for a while.
-    if (shouldSuppressBackupForNightAudit(failing.since.toISOString(), now)) return;
+    if (shouldSuppressBackupForNightAudit(since.toISOString(), now)) return;
     if (await this.notifications.isEmmaOutageAnnounced()) return;
-    await this.notifications.notifyEmmaDown(hotelTime.format(failing.since));
+    await this.notifications.notifyEmmaDown(hotelTime.format(since));
   }
 
-  /** The failed attempts since the last one that worked. A sync that is still running does not count. */
-  private async failingSince(): Promise<{ since: Date; attempts: number } | null> {
-    const lastOk = await this.prisma.reservationSyncRun.findFirst({
-      where: { status: 'ok' },
-      orderBy: { startedAt: 'desc' },
-      select: { startedAt: true },
+  private async failedAgainAfter(since: Date): Promise<boolean> {
+    const count = await this.prisma.reservationSyncRun.count({
+      where: { status: 'error', startedAt: { gt: since } },
     });
-    const failed = {
-      status: 'error',
-      ...(lastOk ? { startedAt: { gt: lastOk.startedAt } } : {}),
-    };
-    const [first, attempts] = await Promise.all([
-      this.prisma.reservationSyncRun.findFirst({
-        where: failed,
-        orderBy: { startedAt: 'asc' },
-        select: { startedAt: true },
-      }),
-      this.prisma.reservationSyncRun.count({ where: failed }),
-    ]);
-    return first ? { since: first.startedAt, attempts } : null;
+    return count > 0;
   }
 }
