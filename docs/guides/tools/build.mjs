@@ -29,6 +29,8 @@ const HTML_OUT = path.join(ROOT, '.html');
 const CSS_FILES = [path.join(ROOT, 'template', 'guide.css'), path.join(ROOT, 'template', 'screens.css')];
 const FONT_DIR = path.join(ROOT, 'template', 'fonts');
 const LOGO = pathToFileURL(path.join(ROOT, 'template', 'logo-prize.png')).href;
+// The sign from the logo, the same file the website shows in the header of housekeeping, technicians and kitchen.
+const SIGN = pathToFileURL(path.join(REPO, 'apps', 'web', 'public', 'prize-sign.png')).href;
 
 // Guide codes (GST-04) mean nothing to staff: in the text they become the guide's title.
 // Filled in main() per language from KATALOG.md and the guides themselves.
@@ -693,7 +695,7 @@ function documentHtml({ meta, topic, cover, body, css, lang = 'de' }) {
 <head>
 <meta charset="utf-8">
 <title>${esc(meta.code)} ${esc(meta.title)}</title>
-<style>${fontFaces()}:root{--logo:url('${LOGO}')}</style>
+<style>${fontFaces()}:root{--logo:url('${LOGO}');--sign:url('${SIGN}')}</style>
 <style>${css}</style>
 <style>
   :root { ${paletteVars(meta.topic)} }
