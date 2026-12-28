@@ -53,7 +53,7 @@ export default function TechnicianRoomsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col space-y-4 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[min(100%,16rem)] flex-1">
           <h1 className="text-xl font-semibold tracking-tight text-white">{tTechnician('roomsTitle')}</h1>
           <p className="mt-1 text-sm text-sidebar-muted">
             {t('subtitle')}

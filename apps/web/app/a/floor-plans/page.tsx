@@ -209,7 +209,7 @@ export default function AdminFloorPlansPage() {
         <div className="space-y-6 p-4 md:p-6">
       <div className={APP_DARK_CARD + ' space-y-4 p-4 md:p-6'}>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-[min(100%,24rem)] flex-1 space-y-1.5">
             <span className="text-xs font-medium text-sidebar-muted">{tPlan('floor')}</span>
             <nav
               aria-label={t('chooseFloor')}
