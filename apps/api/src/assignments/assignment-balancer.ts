@@ -1,5 +1,12 @@
 import { dateTimeFormat, compareRoomNumbers, floorFromRoomNumber, HOTEL_TIME_ZONE } from '@housekeeping/shared';
 import type { DailyCleaningSummary } from '@housekeeping/shared';
+import {
+  RESTANT_DUTY_MIN_ROOMS,
+  RESTANT_SHARE,
+  dayOrder,
+  planRoomCounts,
+  type RoomCountPerson,
+} from './room-count-plan';
 
 export type WorkItemKind = 'ROOM' | 'PUBLIC_AREA';
 export type WorkItemType = 'DIRTY' | 'RESTANT' | 'PUBLIC';
@@ -12,6 +19,10 @@ export type BalanceWorkItem = {
   roomNumber?: string;
   floor: number | null;
   publicAreaId?: string;
+  /** RESTANT only: thorough clean, as much work as a departure. */
+  isExtensive?: boolean;
+  /** DIRTY only: today's departure, but the guest has not checked out yet. */
+  guestInRoom?: boolean;
   pinned: boolean;
   assigneeUserId: string | null;
 };
@@ -19,21 +30,18 @@ export type BalanceWorkItem = {
 export type EligibleCleaner = {
   housekeeperId: string;
   isLateShift: boolean;
-  /** Relative room capacity: 1 = normal, ~0.55 = late shift. */
-  roomWeight: number;
+  /** Works as a supervisor; false for a cleaner who only has the supervisor role in the app. */
+  isSupervisor?: boolean;
+  /** Today only: this many departures more (or fewer, below zero) than the rules give. */
+  roomDelta?: number;
+  /** Today only: gets rooms on these floors, then on the floors next to them. */
+  floors?: number[];
 };
 
 export type BalancedAssignment = {
   key: string;
   housekeeperId: string;
 };
-
-const LATE_ROOM_WEIGHT = 0.55;
-/**
- * Dirty-room capacity multiplier for a full restant share.
- * >1 → restant holders get more dirty rooms; scaled by each person's restant share.
- */
-const RESTANT_DIRTY_FACTOR = 1.35;
 
 function roomFloor(item: BalanceWorkItem): number {
   if (item.floor != null) return item.floor;
@@ -49,53 +57,38 @@ function compareDirtyRooms(a: BalanceWorkItem, b: BalanceWorkItem): number {
 }
 
 /**
- * Pin supervisor-set counts; split leftover dirty rooms among everyone else
- * using the same late/restant weights as auto-assign.
+ * Pin supervisor-set counts; split the other dirty rooms among everyone else by the
+ * same rules as auto-assign.
  */
 export function resolveDirtyRoomTargets(
-  cleanerIds: string[],
-  dirtyWeights: Map<string, number>,
+  people: RoomCountPerson[],
   total: number,
   locked?: Map<string, number>,
 ): Map<string, number> {
-  if (!locked || locked.size === 0) {
-    return allocateTargets(cleanerIds, dirtyWeights, total);
-  }
+  const lockedPeople = people.filter((p) => locked?.has(p.id));
+  if (!locked || lockedPeople.length === 0) return planRoomCounts(people, total);
 
-  const lockedIds = cleanerIds.filter((id) => locked.has(id));
-  const freeIds = cleanerIds.filter((id) => !locked.has(id));
-  const pinned = new Map<string, number>();
-  let lockedSum = 0;
-  for (const id of lockedIds) {
-    const n = Math.max(0, Math.floor(locked.get(id) ?? 0));
-    pinned.set(id, n);
-    lockedSum += n;
-  }
+  const lockedIds = lockedPeople.map((p) => p.id);
+  const pinned = new Map(
+    lockedIds.map((id) => [id, Math.max(0, Math.floor(locked.get(id) ?? 0))] as const),
+  );
+  const lockedSum = [...pinned.values()].reduce((sum, n) => sum + n, 0);
+  const free = people.filter((p) => !locked.has(p.id));
 
   if (lockedSum > total) {
-    return allocateTargets(
-      lockedIds.length > 0 ? lockedIds : cleanerIds,
+    const out = allocateTargets(
+      lockedIds,
       new Map(lockedIds.map((id) => [id, Math.max(1, pinned.get(id) ?? 0)])),
       total,
     );
-  }
-
-  const remaining = total - lockedSum;
-  const out = new Map<string, number>();
-  for (const id of cleanerIds) out.set(id, 0);
-
-  if (freeIds.length > 0) {
-    const extra = allocateTargets(freeIds, dirtyWeights, remaining);
-    for (const id of lockedIds) out.set(id, pinned.get(id) ?? 0);
-    for (const id of freeIds) out.set(id, extra.get(id) ?? 0);
+    for (const p of free) out.set(p.id, 0);
     return out;
   }
-
-  const extra = allocateTargets(cleanerIds, dirtyWeights, remaining);
-  for (const id of cleanerIds) {
-    out.set(id, (pinned.get(id) ?? 0) + (extra.get(id) ?? 0));
+  if (free.length > 0) {
+    return new Map([...pinned, ...planRoomCounts(free, total - lockedSum)]);
   }
-  return out;
+  const extra = planRoomCounts(people, total - lockedSum);
+  return new Map(lockedIds.map((id) => [id, (pinned.get(id) ?? 0) + (extra.get(id) ?? 0)]));
 }
 
 /** Allocate integer targets that sum to `total` proportional to weights. */
@@ -131,7 +124,158 @@ function allocateTargets(
   return targets;
 }
 
-function summarize(
+/** Hands out neighbouring rooms, person by person, as many as each one still needs. */
+function carveBlocks(
+  rooms: BalanceWorkItem[],
+  ids: string[],
+  need: Map<string, number>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  let cursor = 0;
+  for (const id of ids) {
+    const end = cursor + (need.get(id) ?? 0);
+    for (const room of rooms.slice(cursor, end)) out.set(room.key, id);
+    cursor = end;
+  }
+  return out;
+}
+
+/** How many floors people have to go to, all together. */
+function countFloors(rooms: BalanceWorkItem[], owners: Map<string, string>): number {
+  return new Set(rooms.map((r) => `${owners.get(r.key)}|${roomFloor(r)}`)).size;
+}
+
+/**
+ * Who cleans which departure. The late shift starts when the guests are gone, so it gets
+ * rooms where the guest is still in; everyone else gets the ones that are free already.
+ * Which of the occupied rooms it gets is decided by the floors: as few as possible for all.
+ */
+function assignDirtyRooms(
+  rooms: BalanceWorkItem[],
+  crew: EligibleCleaner[],
+  need: Map<string, number>,
+): Map<string, string> {
+  const idsOf = (people: EligibleCleaner[]) => people.map((c) => c.housekeeperId);
+  const late = crew.filter((c) => c.isLateShift);
+  const early = idsOf(crew.filter((c) => !c.isLateShift));
+  const lateRooms = idsOf(late).reduce((sum, id) => sum + (need.get(id) ?? 0), 0);
+  const occupied = rooms.filter((r) => r.guestInRoom);
+  if (lateRooms === 0 || lateRooms === rooms.length || occupied.length === 0) {
+    return carveBlocks(rooms, idsOf(crew), need);
+  }
+
+  // Too few occupied rooms: the late shift gets all of them and fills up with free ones.
+  const always = occupied.length < lateRooms ? occupied : [];
+  const pool = always.length > 0 ? rooms.filter((r) => !r.guestInRoom) : occupied;
+  const length = lateRooms - always.length;
+  // With the same number of floors, the late shift goes to the top.
+  const starts = Array.from({ length: pool.length - length + 1 }, (_, i) => pool.length - length - i);
+
+  let best = new Map<string, string>();
+  let fewest = Infinity;
+  for (const start of starts) {
+    const forLate = new Set([...always, ...pool.slice(start, start + length)]);
+    const owners = new Map([
+      ...carveBlocks(rooms.filter((r) => forLate.has(r)), idsOf(late), need),
+      ...carveBlocks(rooms.filter((r) => !forLate.has(r)), early, need),
+    ]);
+    const floors = countFloors(rooms, owners);
+    if (floors < fewest) {
+      fewest = floors;
+      best = owners;
+    }
+  }
+  return best;
+}
+
+/**
+ * Whoever has floors set for today chooses first, the most specific wish before the wider
+ * one; people with the same wish share those floors. When the floors have too few rooms,
+ * the nearest other floors fill up. Everyone else shares what is left.
+ */
+function handOutRooms(
+  rooms: BalanceWorkItem[],
+  crew: EligibleCleaner[],
+  need: Map<string, number>,
+): Map<string, string> {
+  const wishes = new Map<string, EligibleCleaner[]>();
+  for (const c of crew) {
+    if (!c.floors?.length) continue;
+    const key = [...new Set(c.floors)].sort((a, b) => a - b).join(',');
+    wishes.set(key, [...(wishes.get(key) ?? []), c]);
+  }
+  const lateToday = crew.some((c) => c.isLateShift);
+  const owners = new Map<string, string>();
+  let open = rooms;
+  for (const [key, people] of [...wishes].sort(
+    ([a], [b]) => a.split(',').length - b.split(',').length,
+  )) {
+    const floors = key.split(',').map(Number);
+    const distance = (r: BalanceWorkItem) =>
+      Math.min(...floors.map((f) => Math.abs(f - roomFloor(r))));
+    // The late shift takes rooms with the guest still in first, the others the free ones.
+    const wantsOccupied = people.every((c) => c.isLateShift);
+    const rank = (r: BalanceWorkItem) =>
+      lateToday && wantsOccupied !== (r.guestInRoom === true) ? 1 : 0;
+    const ids = people.map((c) => c.housekeeperId);
+    const count = ids.reduce((sum, id) => sum + (need.get(id) ?? 0), 0);
+    const nearest = [...open]
+      .sort((a, b) => distance(a) - distance(b) || rank(a) - rank(b) || compareDirtyRooms(a, b))
+      .slice(0, count);
+    // First everyone's part of the wished floors, then the rest from the floors next to them.
+    const wished = nearest.filter((r) => distance(r) === 0);
+    const part = allocateTargets(ids, need, wished.length);
+    const rest = new Map(ids.map((id) => [id, (need.get(id) ?? 0) - (part.get(id) ?? 0)]));
+    const further = nearest.filter((r) => distance(r) > 0);
+    for (const [some, each] of [[wished, part], [further, rest]] as const) {
+      const sorted = [...some].sort(compareDirtyRooms);
+      for (const [room, id] of assignDirtyRooms(sorted, people, each)) owners.set(room, id);
+    }
+    const taken = new Set(nearest);
+    open = open.filter((r) => !taken.has(r));
+  }
+  const others = crew.filter((c) => !c.floors?.length);
+  return new Map([...owners, ...assignDirtyRooms(open, others, need)]);
+}
+
+/** Stayovers in equal parts: neighbouring rooms, or the floors someone has for today. */
+export function splitRestants(
+  restants: BalanceWorkItem[],
+  ids: string[],
+  cleaners: EligibleCleaner[],
+): Map<string, string> {
+  const floorsById = new Map(cleaners.map((c) => [c.housekeeperId, c.floors]));
+  const order = [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+  return handOutRooms(
+    [...restants].sort(compareDirtyRooms),
+    order.map((id) => ({ housekeeperId: id, isLateShift: false, floors: floorsById.get(id) })),
+    allocateTargets(order, new Map(order.map((id) => [id, 1])), restants.length),
+  );
+}
+
+/** The usual count per person, plus what the supervisor set for today; the others share the rest. */
+function targetsForToday(
+  people: RoomCountPerson[],
+  total: number,
+  crew: EligibleCleaner[],
+): Map<string, number> {
+  const changed = crew.filter((c) => c.roomDelta);
+  const usual = planRoomCounts(people, total);
+  if (changed.length === 0) return usual;
+  return resolveDirtyRoomTargets(
+    people,
+    total,
+    new Map(
+      changed.map((c) => [
+        c.housekeeperId,
+        Math.max(0, (usual.get(c.housekeeperId) ?? 0) + (c.roomDelta ?? 0)),
+      ]),
+    ),
+  );
+}
+
+/** Counts what everyone has. `assigned` goes before the person an item already has. */
+export function summarize(
   cleaners: EligibleCleaner[],
   assigned: Map<string, string>,
   items: BalanceWorkItem[],
@@ -181,9 +325,11 @@ function summarize(
 /**
  * Multi-type daily balancer:
  * - pinned / already-assigned stay fixed
- * - RESTANT items are split across preferredRestantIds (or one auto-picked non-late)
- * - DIRTY rooms carved as contiguous blocks (floor + room order); late get fewer;
- *   restant holders get more dirty rooms proportional to their restant share
+ * - RESTANT items go to preferredRestantIds, or to one auto-picked person
+ *   (a supervisor who is neither late nor on public cleaning, when there is one)
+ * - DIRTY rooms carved as contiguous blocks (floor + room order), how many per person
+ *   see planRoomCounts, which ones see assignDirtyRooms
+ * - what the supervisor set for one person today (roomDelta, floors) goes first
  * - PUBLIC areas go to publicAssigneeIds when set, else prefer late shift
  */
 export function balanceDailyCleaningAssignments(
@@ -196,6 +342,8 @@ export function balanceDailyCleaningAssignments(
     publicAssigneeIds?: string[];
     /** Exact dirty-room counts per housekeeper (must cover all dirty work). */
     dirtyRoomTargets?: Map<string, number>;
+    /** Hotel day: decides who starts on which floors, so that it changes from day to day. */
+    dateIso?: string;
   },
 ): { assignments: BalancedAssignment[]; summaries: DailyCleaningSummary[] } {
   const assigned = new Map<string, string>();
@@ -208,6 +356,11 @@ export function balanceDailyCleaningAssignments(
     ),
   ];
   const publicAssigneeIds = options?.publicAssigneeIds?.filter(Boolean) ?? [];
+  const publicSet = new Set(publicAssigneeIds);
+  const dateIso = options?.dateIso ?? '';
+  const byDay = (a: EligibleCleaner, b: EligibleCleaner) =>
+    dayOrder(dateIso, a.housekeeperId) - dayOrder(dateIso, b.housekeeperId) ||
+    a.housekeeperId.localeCompare(b.housekeeperId);
 
   for (const item of items) {
     if (item.pinned && item.assigneeUserId) {
@@ -222,19 +375,16 @@ export function balanceDailyCleaningAssignments(
     };
   }
 
-  const roomLoad = new Map<string, number>();
   const publicLoad = new Map<string, number>();
   const dirtyAssignedCount = new Map<string, number>();
   const restantCountByHk = new Map<string, number>();
   for (const c of cleaners) {
-    roomLoad.set(c.housekeeperId, 0);
     publicLoad.set(c.housekeeperId, 0);
     dirtyAssignedCount.set(c.housekeeperId, 0);
     restantCountByHk.set(c.housekeeperId, 0);
   }
   for (const id of [...preferredRestantIds, ...publicAssigneeIds]) {
-    if (id && !roomLoad.has(id)) {
-      roomLoad.set(id, 0);
+    if (id && !publicLoad.has(id)) {
       publicLoad.set(id, 0);
       dirtyAssignedCount.set(id, 0);
       restantCountByHk.set(id, 0);
@@ -246,7 +396,6 @@ export function balanceDailyCleaningAssignments(
     if (item.workType === 'PUBLIC') {
       publicLoad.set(hk, (publicLoad.get(hk) ?? 0) + 1);
     } else {
-      roomLoad.set(hk, (roomLoad.get(hk) ?? 0) + 1);
       if (item.workType === 'DIRTY') {
         dirtyAssignedCount.set(hk, (dirtyAssignedCount.get(hk) ?? 0) + 1);
       } else if (item.workType === 'RESTANT') {
@@ -257,154 +406,82 @@ export function balanceDailyCleaningAssignments(
 
   // --- Restant → split across preferred assignees (or auto-pick one) ---
   const restants = items.filter((i) => i.workType === 'RESTANT' && !assigned.has(i.key));
+  const onRestants = new Set(preferredRestantIds);
   if (restants.length > 0) {
     let pool = preferredRestantIds;
     if (pool.length === 0) {
-      const nonLate = cleaners.filter((c) => !c.isLateShift);
-      const autoPool = nonLate.length > 0 ? nonLate : cleaners;
-      if (autoPool.length > 0) {
-        let best = autoPool[0]!;
-        for (const c of autoPool) {
-          if ((roomLoad.get(c.housekeeperId) ?? 0) < (roomLoad.get(best.housekeeperId) ?? 0)) {
-            best = c;
-          }
-        }
-        pool = [best.housekeeperId];
-      }
+      const rank = (c: EligibleCleaner) =>
+        (c.isLateShift ? 4 : 0) +
+        (publicSet.has(c.housekeeperId) ? 2 : 0) +
+        (c.isSupervisor ? 0 : 1);
+      const best = [...cleaners].sort((a, b) => rank(a) - rank(b) || byDay(a, b))[0];
+      if (best) pool = [best.housekeeperId];
     }
+    for (const id of pool) onRestants.add(id);
     if (pool.length > 0) {
-      // Contiguous chunks by floor/room order so each person gets a cluster
-      const sortedRestants = [...restants].sort(compareDirtyRooms);
-      const targets = allocateTargets(
-        pool,
-        new Map(pool.map((id) => [id, 1])),
-        sortedRestants.length,
-      );
-      let cursor = 0;
-      const order = [...pool].sort((a, b) => a.localeCompare(b));
-      for (const hk of order) {
-        let need = targets.get(hk) ?? 0;
-        while (need > 0 && cursor < sortedRestants.length) {
-          const item = sortedRestants[cursor]!;
-          cursor += 1;
-          assigned.set(item.key, hk);
-          roomLoad.set(hk, (roomLoad.get(hk) ?? 0) + 1);
-          restantCountByHk.set(hk, (restantCountByHk.get(hk) ?? 0) + 1);
-          need -= 1;
-        }
-      }
-      while (cursor < sortedRestants.length) {
-        const hk = order[cursor % order.length]!;
-        const item = sortedRestants[cursor]!;
-        cursor += 1;
-        assigned.set(item.key, hk);
-        roomLoad.set(hk, (roomLoad.get(hk) ?? 0) + 1);
+      for (const [key, hk] of splitRestants(restants, pool, cleaners)) {
+        assigned.set(key, hk);
         restantCountByHk.set(hk, (restantCountByHk.get(hk) ?? 0) + 1);
       }
     }
   }
 
-  const totalRestantAssigned = [...restantCountByHk.values()].reduce((s, n) => s + n, 0);
-
   // --- Dirty rooms: contiguous blocks by floor/room order ---
   const dirty = items.filter((i) => i.workType === 'DIRTY' && !assigned.has(i.key));
   if (dirty.length > 0 && cleaners.length > 0) {
-    const dirtyWeights = new Map<string, number>();
-    for (const c of cleaners) {
-      let w = c.roomWeight;
-      const rc = restantCountByHk.get(c.housekeeperId) ?? 0;
-      if (rc > 0 && totalRestantAssigned > 0) {
-        // Full restant share → RESTANT_DIRTY_FACTOR; half share → midway to 1.
-        const share = rc / totalRestantAssigned;
-        w *= 1 + share * (RESTANT_DIRTY_FACTOR - 1);
-      }
-      dirtyWeights.set(c.housekeeperId, w);
+    for (const [id, count] of restantCountByHk) {
+      if (count >= RESTANT_DUTY_MIN_ROOMS) onRestants.add(id);
     }
-
-    const cleanerIds = cleaners.map((c) => c.housekeeperId);
+    // Order of the floors, from the bottom up: the crew in an order that changes every
+    // day, then those who only help out.
+    const isHelper = (c: EligibleCleaner) =>
+      onRestants.has(c.housekeeperId) ||
+      (publicSet.has(c.housekeeperId) && !c.isLateShift);
+    const ordered = [...cleaners].sort(
+      (a, b) => Number(isHelper(a)) - Number(isHelper(b)) || byDay(a, b),
+    );
+    const cleanerIds = ordered.map((c) => c.housekeeperId);
     const totalDirtyIncludingPinned =
       dirty.length + cleanerIds.reduce((s, id) => s + (dirtyAssignedCount.get(id) ?? 0), 0);
 
-    const targets = resolveDirtyRoomTargets(
-      cleanerIds,
-      dirtyWeights,
-      totalDirtyIncludingPinned,
-      options?.dirtyRoomTargets,
-    );
+    const restantWork = new Map<string, number>();
+    for (const item of items) {
+      const hk = item.workType === 'RESTANT' ? assigned.get(item.key) : undefined;
+      if (hk) {
+        restantWork.set(hk, (restantWork.get(hk) ?? 0) + (item.isExtensive ? 1 : RESTANT_SHARE));
+      }
+    }
+    const people: RoomCountPerson[] = ordered.map((c) => ({
+      id: c.housekeeperId,
+      isLateShift: c.isLateShift,
+      isSupervisor: c.isSupervisor === true,
+      isPublic: publicSet.has(c.housekeeperId),
+      restantWork: onRestants.has(c.housekeeperId)
+        ? (restantWork.get(c.housekeeperId) ?? 0)
+        : null,
+    }));
+    const targets = options?.dirtyRoomTargets?.size
+      ? resolveDirtyRoomTargets(people, totalDirtyIncludingPinned, options.dirtyRoomTargets)
+      : targetsForToday(people, totalDirtyIncludingPinned, ordered);
 
     // Carve only unassigned rooms; reduce each cleaner's remaining by pinned dirty already held
     const remaining = new Map<string, number>();
     for (const id of cleanerIds) {
       remaining.set(id, Math.max(0, (targets.get(id) ?? 0) - (dirtyAssignedCount.get(id) ?? 0)));
     }
-    let sum = [...remaining.values()].reduce((s, n) => s + n, 0);
-    if (sum < dirty.length) {
-      let extra = dirty.length - sum;
-      const ordered = [...cleanerIds].sort((a, b) => {
-        const dw = (dirtyWeights.get(b) ?? 0) - (dirtyWeights.get(a) ?? 0);
-        if (dw !== 0) return dw;
-        return a.localeCompare(b);
-      });
-      for (const id of ordered) {
-        if (extra <= 0) break;
-        remaining.set(id, (remaining.get(id) ?? 0) + 1);
-        extra -= 1;
-      }
-    } else if (sum > dirty.length) {
-      let excess = sum - dirty.length;
-      const ordered = [...cleanerIds].sort((a, b) => {
-        const dw = (dirtyWeights.get(a) ?? 0) - (dirtyWeights.get(b) ?? 0);
-        if (dw !== 0) return dw;
-        return b.localeCompare(a);
-      });
-      for (const id of ordered) {
-        if (excess <= 0) break;
-        const cur = remaining.get(id) ?? 0;
-        const take = Math.min(cur, excess);
-        remaining.set(id, cur - take);
-        excess -= take;
-      }
+    // Someone already holds more than their share: the others get fewer.
+    let excess = [...remaining.values()].reduce((s, n) => s + n, 0) - dirty.length;
+    while (excess > 0) {
+      const id = cleanerIds.reduce((most, next) =>
+        (remaining.get(next) ?? 0) > (remaining.get(most) ?? 0) ? next : most,
+      );
+      remaining.set(id, (remaining.get(id) ?? 0) - 1);
+      excess -= 1;
     }
 
     const sortedDirty = [...dirty].sort(compareDirtyRooms);
-    // Supervisor-set counts: keep a stable person order so ±1 only moves a boundary room
-    // instead of reshuffling who gets the first floors.
-    const carveOrder = options?.dirtyRoomTargets?.size
-      ? [...cleanerIds]
-      : [...cleanerIds].sort((a, b) => {
-          const dt = (remaining.get(b) ?? 0) - (remaining.get(a) ?? 0);
-          if (dt !== 0) return dt;
-          const dw = (dirtyWeights.get(b) ?? 0) - (dirtyWeights.get(a) ?? 0);
-          if (dw !== 0) return dw;
-          return a.localeCompare(b);
-        });
-
-    let cursor = 0;
-    for (const hkId of carveOrder) {
-      let need = remaining.get(hkId) ?? 0;
-      while (need > 0 && cursor < sortedDirty.length) {
-        const item = sortedDirty[cursor]!;
-        cursor += 1;
-        assigned.set(item.key, hkId);
-        roomLoad.set(hkId, (roomLoad.get(hkId) ?? 0) + 1);
-        dirtyAssignedCount.set(hkId, (dirtyAssignedCount.get(hkId) ?? 0) + 1);
-        need -= 1;
-      }
-      remaining.set(hkId, need);
-    }
-    const leftoverOrder = [...cleanerIds].sort((a, b) => {
-      const dw = (dirtyWeights.get(b) ?? 0) - (dirtyWeights.get(a) ?? 0);
-      if (dw !== 0) return dw;
-      return a.localeCompare(b);
-    });
-    let leftoverIdx = 0;
-    while (cursor < sortedDirty.length) {
-      const fallback = leftoverOrder[leftoverIdx % leftoverOrder.length] ?? cleanerIds[0]!;
-      leftoverIdx += 1;
-      const item = sortedDirty[cursor]!;
-      cursor += 1;
-      assigned.set(item.key, fallback);
-      roomLoad.set(fallback, (roomLoad.get(fallback) ?? 0) + 1);
+    for (const [key, hkId] of handOutRooms(sortedDirty, ordered, remaining)) {
+      assigned.set(key, hkId);
     }
   }
 
@@ -441,8 +518,6 @@ export function balanceDailyCleaningAssignments(
     summaries: summarize(cleaners, assigned, items),
   };
 }
-
-export { LATE_ROOM_WEIGHT, RESTANT_DIRTY_FACTOR };
 
 /** Local minutes since midnight in hotel TZ. */
 export function hotelLocalMinutes(d: Date, timeZone = HOTEL_TIME_ZONE): number {

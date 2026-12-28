@@ -9,7 +9,7 @@ export type RoomOccupancy = {
   expectedDepartureTime: string | null;
   isArrivalToday: boolean;
   isRestant: boolean;
-  /** Restant guest already ≥5 nights in house — thorough restant clean. */
+  /** Restant guest who gets the thorough clean today (every 5 nights). */
   isExtensiveRestant: boolean;
   /** Calendar nights since arrival (arrival day = 0). */
   nightsInHouse: number;
