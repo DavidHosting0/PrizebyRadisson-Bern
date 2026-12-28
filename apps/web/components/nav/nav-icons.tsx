@@ -338,6 +338,16 @@ export function IconKey({ className }: { className?: string }) {
   );
 }
 
+/** A bed with a line through it: rooms that stay empty. */
+export function IconRoomHold({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M3 18v-7h13a5 5 0 015 5v2M3 6v12M3 15h18M7 11V8.5h4V11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 3l16 18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export type NavIcon = ComponentType<{ className?: string }>;
 
 export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
@@ -346,6 +356,7 @@ export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
   '/r/rooms': IconBuilding,
   '/r/arrivals': IconCalendar,
   '/r/room-suggestions': IconReservations,
+  '/r/room-holds': IconRoomHold,
   '/r/arrival-check': IconArrivalCheck,
   '/r/in-house': IconInHouse,
   '/r/reservations': IconReservations,

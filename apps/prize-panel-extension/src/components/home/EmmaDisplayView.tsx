@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import clsx from 'clsx';
+import type { RoomSuggestion } from '@housekeeping/shared';
 import { BT_ICON, btBaseCss, chipHtml, codeButtonHtml, escapeHtml } from '@/lib/bt-emma-ui';
 import {
   DEFAULT_EMMA_DISPLAY,
@@ -12,12 +13,23 @@ import {
   type EmmaPlace,
   type EmmaPlaceDisplay,
 } from '@/lib/emma-display';
-import { RA_ATTR, RA_HOST_ID, RA_ICON_CHECK, roomSuggestCss } from '@/lib/ra-emma-ui';
+import { RA_ATTR, RA_HOST_ID, roomCardHtml, roomChipHtml, roomSuggestCss } from '@/lib/ra-emma-ui';
 import { interpolate, useI18n, type ExtensionMessages } from '@/i18n';
 import { AreaHeader, Icon, SectionLabel, Switch, btnOutlineSmall, usePanelNav } from '@/components/ui/panel-ui';
 
 const SAMPLE_CODE = 'K7M4QX';
-const SAMPLE_ROOM = '0412';
+const SAMPLE_SUGGESTION: RoomSuggestion = {
+  reservationId: '',
+  roomNumber: '612',
+  floor: 6,
+  category: 'standard',
+  bookedCategory: 'standard',
+  readyNow: true,
+  roomStatus: 'INSPECTED',
+  reasons: [],
+};
+/** Preview strip: the card of an open reservation needs more room than a chip. */
+const PREVIEW_PX = { chip: 68, cardSpace: 24, card: 120 };
 
 /** The same CSS as in EMMA, so the preview cannot drift away from the real thing. */
 const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss();
@@ -33,14 +45,15 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
       return chipHtml(SAMPLE_CODE, 'open', '', m);
     case 'roomReservation':
       return (
-        `<div id="${RA_HOST_ID}" style="width:auto;min-height:0;margin:0"><div class="pb-ra-main"><div class="pb-ra-info">` +
-        `<span class="pb-ra-label">${escapeHtml(m.emmaRoom.labelDefault)}</span><div class="pb-ra-room">${SAMPLE_ROOM}</div></div>` +
-        `<div class="pb-ra-actions"><button type="button" class="pb-ra-btn pb-ra-accept">${RA_ICON_CHECK}</button></div></div></div>`
+        `<div id="${RA_HOST_ID}" style="margin:0;width:16rem">` +
+        roomCardHtml({ suggestion: SAMPLE_SUGGESTION, busy: false, message: null, changeable: false }, m.emmaRoom) +
+        `</div>`
       );
     case 'roomList':
       return (
-        `<div ${RA_ATTR}="row"><span class="pb-ra-row-code">${SAMPLE_ROOM}</span>` +
-        `<button type="button" class="pb-ra-row-accept">${RA_ICON_CHECK}</button></div>`
+        `<div ${RA_ATTR}="row">` +
+        roomChipHtml({ room: SAMPLE_SUGGESTION.roomNumber, status: 'INSPECTED', state: null }, m.emmaRoom) +
+        `</div>`
       );
   }
 }
@@ -54,7 +67,15 @@ function Preview({ place, title, display }: { place: EmmaPlace; title: string; d
       <p className="truncate px-3 pt-2 text-[10.5px] leading-4 text-[#6A7686]">
         {m.emmaDisplay.preview} · {title}
       </p>
-      <div className="pointer-events-none flex h-[68px] items-center justify-center px-2 pb-2">
+      <div
+        className="pointer-events-none flex items-center justify-center px-2 pb-2"
+        style={{
+          height:
+            place === 'roomReservation' && display.show
+              ? PREVIEW_PX.cardSpace + PREVIEW_PX.card * (display.size / 100)
+              : PREVIEW_PX.chip,
+        }}
+      >
         {display.show ? (
           <div
             key={place}

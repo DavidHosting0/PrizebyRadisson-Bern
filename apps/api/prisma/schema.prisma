@@ -1783,6 +1783,25 @@ model RoomSuggestionLock {
   @@index([hotelId, roomNumber])
 }
 
+/// Rooms or whole floors that must stay empty for a while: no guest is given a room there.
+model RoomHold {
+  id                       String   @id @default(cuid())
+  hotelId                  String
+  /// First and last day the rooms are empty (both included).
+  fromDate                 DateTime @db.Date
+  toDate                   DateTime @db.Date
+  floors                   Int[]    @default([])
+  roomNumbers              String[] @default([])
+  note                     String?
+  /// false = the last guest must have left the day before `fromDate`
+  allowDepartureOnFirstDay Boolean  @default(false)
+  createdById              String?
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@index([hotelId, toDate])
+}
+
 /// Immutable guest-in-room history for Room Management (fed from EMMA sync).
 model RoomGuestStay {
   id                    String              @id @default(cuid())

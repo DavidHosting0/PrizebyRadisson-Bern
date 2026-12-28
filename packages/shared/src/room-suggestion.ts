@@ -39,19 +39,33 @@ export type RoomSuggestReason =
   | 'overbook_view'
   | 'overbook_corner'
   | 'overbook_standard'
-  | 'wheelchair';
+  | 'wheelchair'
+  | 'high_floor'
+  | 'fills_floor'
+  | 'group'
+  | 'waiting'
+  | 'basement_last';
 
 export type RoomSuggestGuest = {
   reservationId: string;
   guestName: string | null;
   roomType: string | null;
   nights: number | null;
+  /** Adults only, as EMMA counts them. */
   numPax: number | null;
+  /** Children from 6 to 12: they need a bed of their own. */
+  children?: number | null;
+  /** Children up to 5: no bed, but no wheelchair room either. */
+  babies?: number | null;
   vipDesc: string | null;
   tier: string | null;
   country: string | null;
   previousStays: number;
   assignedRoom: string | null;
+  /** Same value for reservations that belong together, so their rooms end up close to each other. */
+  groupKey?: string | null;
+  /** The guest is already at the hotel and waits for the room (EMMA check-in queue). */
+  waiting?: boolean;
 };
 
 export type RoomSuggestRoomStatus = 'OUT_OF_ORDER' | 'DIRTY' | 'IN_PROGRESS' | 'CLEAN' | 'INSPECTED';
@@ -72,6 +86,10 @@ export type RoomSuggestInput = {
   blockedRoomsByGuest?: Record<string, string[]>;
   /** Accepted in the extension before EMMA sync: reservationId → room number. */
   heldRooms?: Record<string, string>;
+  /** Room suggested last time: kept unless another room is clearly better, so the plan does not jump. */
+  previousPlan?: Record<string, string>;
+  /** How much a finished room counts against a higher floor (1 = only a tie-break). */
+  readinessWeight?: number;
 };
 
 export type RoomSuggestion = {
@@ -83,6 +101,8 @@ export type RoomSuggestion = {
   readyNow: boolean;
   /** Housekeeping state of the suggested room. Anreise jetzt is for everything except inspected. */
   roomStatus?: RoomSuggestRoomStatus;
+  /** The guest of last night has not checked out yet. */
+  stillOccupied?: boolean;
   reasons: RoomSuggestReason[];
 };
 
@@ -188,397 +208,20 @@ export function guestIsRepeat(guest: Pick<RoomSuggestGuest, 'previousStays'>): b
   return guest.previousStays >= 2;
 }
 
-function canonicalRoom(roomNumber: string): string {
+/** Beds needed: adults and children from 6. Babies sleep with their parents. */
+export function guestBedCount(guest: Pick<RoomSuggestGuest, 'numPax' | 'children'>): number {
+  return (guest.numPax ?? 0) + (guest.children ?? 0);
+}
+
+/** Wheelchair rooms go only to one person alone for at most three nights. */
+export function wheelchairEligible(
+  guest: Pick<RoomSuggestGuest, 'numPax' | 'children' | 'babies' | 'nights'>,
+): boolean {
+  return guestBedCount(guest) + (guest.babies ?? 0) === 1 && (guest.nights ?? 1) <= 3;
+}
+
+export function canonicalRoom(roomNumber: string): string {
   const n = parseInt(roomNumber, 10);
   if (!Number.isFinite(n)) return roomNumber.trim();
   return String(n);
-}
-
-type Candidate = {
-  roomNumber: string;
-  floor: number;
-  status: RoomSuggestRoomStatus;
-  occupiedNow: boolean;
-  departsToday: boolean;
-  readyNow: boolean;
-  category: RoomCategory;
-};
-
-function decorate(room: RoomSuggestRoom): Candidate | null {
-  const roomNumber = canonicalRoom(room.roomNumber);
-  const floor = floorFromRoomNumber(roomNumber);
-  if (floor == null) return null;
-  const occupiedNow = room.occupiedNow === true;
-  const departsToday = room.departsToday === true;
-  const readyNow =
-    room.status !== 'OUT_OF_ORDER' &&
-    !occupiedNow &&
-    (room.status === 'CLEAN' || room.status === 'INSPECTED');
-  return {
-    roomNumber,
-    floor,
-    status: room.status,
-    occupiedNow,
-    departsToday,
-    readyNow,
-    category: physicalRoomCategory(roomNumber),
-  };
-}
-
-function blockedSet(input: RoomSuggestInput, reservationId: string): Set<string> {
-  const list = input.blockedRoomsByGuest?.[reservationId] ?? [];
-  return new Set(list.map(canonicalRoom));
-}
-
-function stayAvailable(guestId: string, room: Candidate, input: RoomSuggestInput, taken: Set<string>): boolean {
-  if (taken.has(room.roomNumber)) return false;
-  if (room.status === 'OUT_OF_ORDER') return false;
-  if (blockedSet(input, guestId).has(room.roomNumber)) return false;
-  if (room.occupiedNow && !room.departsToday) return false;
-  return true;
-}
-
-function usable(guestId: string, room: Candidate, input: RoomSuggestInput, taken: Set<string>): boolean {
-  if (!stayAvailable(guestId, room, input, taken)) return false;
-  if (input.mode === 'now') return room.readyNow;
-  return true;
-}
-
-function wheelchairEligible(guest: RoomSuggestGuest): boolean {
-  return (guest.numPax ?? 0) === 1 && (guest.nights ?? 1) <= 3;
-}
-
-function excludeBasement(guest: RoomSuggestGuest): boolean {
-  return guestAvoidsBasement(guest);
-}
-
-function isLastResortRoom(room: Candidate): boolean {
-  return room.floor === -1;
-}
-
-function normalStandardRooms(list: Candidate[]): Candidate[] {
-  return list.filter((room) => room.floor !== -1 && !isWheelchairRoom(room.roomNumber));
-}
-
-function wheelchairStandardRooms(list: Candidate[]): Candidate[] {
-  return list.filter((room) => room.floor !== -1 && isWheelchairRoom(room.roomNumber));
-}
-
-function applyGuestFilters(guest: RoomSuggestGuest, rooms: Candidate[]): Candidate[] {
-  let next = rooms;
-  if (!wheelchairEligible(guest)) {
-    next = next.filter((r) => !isWheelchairRoom(r.roomNumber));
-  }
-  if (excludeBasement(guest)) {
-    next = next.filter((r) => r.floor !== -1);
-  }
-  if ((guest.numPax ?? 0) === 3) {
-    const larger = next.filter((r) => isThreePersonRoom(r.roomNumber));
-    if (larger.length) next = larger;
-  }
-  if (wheelchairEligible(guest)) {
-    const normal = next.filter((r) => !isWheelchairRoom(r.roomNumber));
-    if (normal.length) next = normal;
-  }
-  return next;
-}
-
-function floorPreference(guest: RoomSuggestGuest, category: RoomCategory): number[] {
-  const vip = guestIsVip(guest);
-  const mid = !vip && (guestIsPremium(guest) || guestIsRepeat(guest));
-  if (category === 'view') return [7];
-  if (mid) return [3, 4, 2, 5, 1, 6, 0];
-  return [6, 5, 4, 3, 2, 1, 0];
-}
-
-function viewNumberScore(guest: RoomSuggestGuest, roomNumber: string): number {
-  const n = parseInt(roomNumber, 10);
-  const mid = !guestIsVip(guest) && (guestIsPremium(guest) || guestIsRepeat(guest));
-  if (mid) {
-    const preferred = n >= 708 && n <= 712 ? 0 : 1;
-    return preferred * 1000 + Math.abs(n - 710);
-  }
-  return -n;
-}
-
-function pickFromPool(guest: RoomSuggestGuest, pool: Candidate[], taken: Set<string>): Candidate | null {
-  const filtered = applyGuestFilters(guest, pool).filter((room) => !taken.has(room.roomNumber));
-  if (!filtered.length) return null;
-  const ranked = [...filtered].sort((a, b) => {
-    const orderA = floorPreference(guest, a.category);
-    const orderB = floorPreference(guest, b.category);
-    const sa = orderA.indexOf(a.floor);
-    const sb = orderB.indexOf(b.floor);
-    const fa = sa === -1 ? 99 : sa;
-    const fb = sb === -1 ? 99 : sb;
-    if (fa !== fb) return fa - fb;
-    if (a.readyNow !== b.readyNow) return a.readyNow ? -1 : 1;
-    return roomNumberScore(guest, a) - roomNumberScore(guest, b);
-  });
-  return ranked[0] ?? null;
-}
-
-function roomNumberScore(guest: RoomSuggestGuest, room: Candidate): number {
-  if (room.category === 'view') return viewNumberScore(guest, room.roomNumber);
-  return -parseInt(room.roomNumber, 10);
-}
-
-function claimTier(guest: RoomSuggestGuest): number {
-  if (guestIsVip(guest) || guestIsRepeat(guest)) return 0;
-  if (guestIsPremium(guest)) return 1;
-  return 2;
-}
-
-function profileReasons(guest: RoomSuggestGuest): RoomSuggestReason[] {
-  const reasons: RoomSuggestReason[] = [];
-  if (guestIsVip(guest)) reasons.push('vip');
-  else if (guestIsPremium(guest)) reasons.push('premium');
-  else if (guestIsRepeat(guest)) reasons.push('repeat');
-  else if ((guest.nights ?? 1) <= 1) reasons.push('one_night');
-  else reasons.push('long_stay');
-  if (guestIsRepeat(guest) && guestIsVip(guest)) reasons.push('repeat');
-  if (guestIsRepeat(guest) && guestIsPremium(guest) && !guestIsVip(guest)) reasons.push('repeat');
-  if (guestAvoidsBasement(guest)) reasons.push('no_basement');
-  return reasons;
-}
-
-function spare(
-  category: RoomCategory,
-  guest: RoomSuggestGuest,
-  guests: RoomSuggestGuest[],
-  placed: Set<string>,
-  rooms: Candidate[],
-  input: RoomSuggestInput,
-  taken: Set<string>,
-): boolean {
-  const demand = guests.filter(
-    (other) =>
-      other.reservationId !== guest.reservationId &&
-      !placed.has(other.reservationId) &&
-      bookedRoomCategory(other.roomType) === category,
-  );
-  const supply = rooms.filter(
-    (room) =>
-      room.category === category &&
-      (demand.length === 0
-        ? usable(guest.reservationId, room, input, taken)
-        : demand.some((other) => usable(other.reservationId, room, input, taken))),
-  );
-  if (demand.length === 0) return supply.length > 0;
-  return supply.length > demand.length;
-}
-
-function effectiveAssigned(guest: RoomSuggestGuest, input: RoomSuggestInput): string | null {
-  if (guest.assignedRoom) return canonicalRoom(guest.assignedRoom);
-  const held = input.heldRooms?.[guest.reservationId];
-  return held ? canonicalRoom(held) : null;
-}
-
-function poolForCategory(
-  category: RoomCategory,
-  guest: RoomSuggestGuest,
-  rooms: Candidate[],
-  input: RoomSuggestInput,
-  taken: Set<string>,
-  readyOnly: boolean,
-): Candidate[] {
-  return rooms.filter(
-    (room) =>
-      room.category === category &&
-      stayAvailable(guest.reservationId, room, input, taken) &&
-      (!readyOnly || room.readyNow),
-  );
-}
-
-function chooseForGuest(
-  guest: RoomSuggestGuest,
-  guests: RoomSuggestGuest[],
-  rooms: Candidate[],
-  input: RoomSuggestInput,
-  placed: Set<string>,
-  taken: Set<string>,
-): { room: Candidate; reasons: RoomSuggestReason[] } | null {
-  const booked = bookedRoomCategory(guest.roomType);
-  const inBooked = poolForCategory(booked, guest, rooms, input, taken, false);
-  const readyBooked = inBooked.filter((room) => room.readyNow);
-  const reasons = profileReasons(guest);
-  const readyOnly = input.mode === 'now';
-  const primary = readyOnly ? readyBooked : inBooked;
-  const ordinary = (list: Candidate[]) => list.filter((room) => !isLastResortRoom(room));
-  const reserve = (list: Candidate[]) => list.filter((room) => isLastResortRoom(room));
-  const standardFit = (list: Candidate[]) => {
-    const normal = normalStandardRooms(list);
-    if (normal.length) return normal;
-    if (wheelchairEligible(guest)) return wheelchairStandardRooms(list);
-    return [];
-  };
-
-  let pool: Candidate[] = [];
-  if (input.mode === 'now' && inBooked.length > 0 && readyBooked.length === 0) {
-    reasons.push('category_not_ready');
-    pool = standardFit(poolForCategory('standard', guest, rooms, input, taken, true));
-  } else if (booked === 'standard') {
-    pool = standardFit(primary);
-  } else if (ordinary(primary).length > 0) {
-    pool = ordinary(primary);
-  }
-
-  if (!pool.length && !(input.mode === 'now' && inBooked.length > 0 && readyBooked.length === 0)) {
-    if (booked === 'view') reasons.push('overbook_view');
-    else if (booked === 'corner') reasons.push('overbook_corner');
-    else if (booked === 'standard') reasons.push('overbook_standard');
-
-    if (booked === 'view' && spare('corner', guest, guests, placed, rooms, input, taken)) {
-      pool = ordinary(poolForCategory('corner', guest, rooms, input, taken, readyOnly));
-    } else if (booked === 'corner' && spare('view', guest, guests, placed, rooms, input, taken)) {
-      pool = ordinary(poolForCategory('view', guest, rooms, input, taken, readyOnly));
-    } else if (booked === 'standard') {
-      const merged: Candidate[] = [];
-      if (spare('corner', guest, guests, placed, rooms, input, taken)) {
-        merged.push(...ordinary(poolForCategory('corner', guest, rooms, input, taken, readyOnly)));
-      }
-      if (spare('view', guest, guests, placed, rooms, input, taken)) {
-        merged.push(...ordinary(poolForCategory('view', guest, rooms, input, taken, readyOnly)));
-      }
-      pool = merged;
-    } else {
-      pool = standardFit(poolForCategory('standard', guest, rooms, input, taken, readyOnly));
-    }
-  }
-
-  if (!pool.length) pool = reserve(primary);
-  if (!pool.length) pool = reserve(poolForCategory('standard', guest, rooms, input, taken, readyOnly));
-
-  const room = pickFromPool(guest, pool, taken);
-  if (!room) return null;
-  if ((guest.numPax ?? 0) === 3 && isThreePersonRoom(room.roomNumber)) reasons.push('three_pax');
-  if (!room.readyNow) reasons.push('not_ready');
-  if (isWheelchairRoom(room.roomNumber)) reasons.push('wheelchair');
-  return { room, reasons };
-}
-
-export function suggestRoomForReservation(input: RoomSuggestInput): RoomSuggestion | null {
-  const match = runAssignments(input).find((row) => row.reservationId === input.reservationId);
-  return match ?? null;
-}
-
-export function suggestAllRooms(input: Omit<RoomSuggestInput, 'reservationId'>): RoomSuggestion[] {
-  return runAssignments({ ...input, reservationId: '' });
-}
-
-function runAssignments(input: RoomSuggestInput): RoomSuggestion[] {
-  const rooms = input.rooms.map(decorate).filter((room): room is Candidate => room != null);
-  const guests = input.guests.map((guest) => ({
-    ...guest,
-    assignedRoom: effectiveAssigned(guest, input),
-  }));
-  const queue = guests
-    .filter((guest) => !guest.assignedRoom)
-    .sort((a, b) => {
-      const tier = claimTier(a) - claimTier(b);
-      if (tier !== 0) return tier;
-      const nights = (b.nights ?? 1) - (a.nights ?? 1);
-      if (nights !== 0) return nights;
-      return normalizeGuestName(a.guestName ?? '').localeCompare(normalizeGuestName(b.guestName ?? ''));
-    });
-
-  const placed = new Set<string>();
-  const taken = new Set<string>();
-  for (const room of Object.values(input.heldRooms ?? {})) {
-    taken.add(canonicalRoom(room));
-  }
-  for (const guest of guests) {
-    if (!guest.assignedRoom) continue;
-    placed.add(guest.reservationId);
-    taken.add(guest.assignedRoom);
-  }
-  const results: RoomSuggestion[] = [];
-  const usedRooms = new Set<string>();
-  for (const guest of queue) {
-    const choice = chooseForGuest(guest, guests, rooms, input, placed, taken);
-    if (!choice || taken.has(choice.room.roomNumber) || usedRooms.has(choice.room.roomNumber)) continue;
-    placed.add(guest.reservationId);
-    taken.add(choice.room.roomNumber);
-    usedRooms.add(choice.room.roomNumber);
-    results.push({
-      reservationId: guest.reservationId,
-      roomNumber: choice.room.roomNumber,
-      floor: choice.room.floor,
-      category: choice.room.category,
-      bookedCategory: bookedRoomCategory(guest.roomType),
-      readyNow: choice.room.readyNow,
-      roomStatus: choice.room.status,
-      reasons: choice.reasons,
-    });
-  }
-  return results;
-}
-
-export function suggestAdjacentRoom(
-  input: RoomSuggestInput,
-  direction: 'up' | 'down',
-): RoomSuggestion | null {
-  const guest = input.guests.find((row) => row.reservationId === input.reservationId);
-  if (!guest) return null;
-  const plan = runAssignments(input);
-  const ownHeld = input.heldRooms?.[input.reservationId];
-  const mine = plan.find((row) => row.reservationId === input.reservationId);
-  const currentNumber = canonicalRoom(ownHeld || mine?.roomNumber || '');
-  if (!currentNumber) return null;
-
-  const taken = new Set<string>();
-  for (const row of plan) {
-    if (row.reservationId !== input.reservationId) taken.add(row.roomNumber);
-  }
-  for (const other of input.guests) {
-    if (other.reservationId === input.reservationId || !other.assignedRoom) continue;
-    taken.add(canonicalRoom(other.assignedRoom));
-  }
-  for (const [id, room] of Object.entries(input.heldRooms ?? {})) {
-    if (id === input.reservationId) continue;
-    taken.add(canonicalRoom(room));
-  }
-
-  const decorated = input.rooms.map(decorate).filter((room): room is Candidate => room != null);
-  const current = decorated.find((room) => room.roomNumber === currentNumber);
-  const pool = applyGuestFilters(
-    guest,
-    decorated.filter(
-      (room) => room.roomNumber !== currentNumber && stayAvailable(guest.reservationId, room, input, taken),
-    ),
-  );
-  if (!pool.length || !current) return null;
-
-  const onAnotherFloor = pool.filter((room) =>
-    direction === 'up' ? room.floor > current.floor : room.floor < current.floor,
-  );
-  const ordinaryFloors = onAnotherFloor.filter((room) => !isLastResortRoom(room));
-  const floorPool = ordinaryFloors.length ? ordinaryFloors : onAnotherFloor;
-  if (!floorPool.length) return null;
-  const nearestFloor =
-    direction === 'up'
-      ? Math.min(...floorPool.map((room) => room.floor))
-      : Math.max(...floorPool.map((room) => room.floor));
-  const onFloor = floorPool.filter((room) => room.floor === nearestFloor);
-  const sameCategory = onFloor.filter((room) => room.category === current.category);
-  const pickFrom = (sameCategory.length ? sameCategory : onFloor).slice().sort(
-    (a, b) => parseInt(a.roomNumber, 10) - parseInt(b.roomNumber, 10),
-  );
-  const room = direction === 'up' ? pickFrom[0] : pickFrom[pickFrom.length - 1];
-  if (!room) return null;
-
-  const reasons = profileReasons(guest);
-  if ((guest.numPax ?? 0) === 3 && isThreePersonRoom(room.roomNumber)) reasons.push('three_pax');
-  if (!room.readyNow) reasons.push('not_ready');
-  if (isWheelchairRoom(room.roomNumber)) reasons.push('wheelchair');
-  return {
-    reservationId: guest.reservationId,
-    roomNumber: room.roomNumber,
-    floor: room.floor,
-    category: room.category,
-    bookedCategory: bookedRoomCategory(guest.roomType),
-    readyNow: room.readyNow,
-    roomStatus: room.status,
-    reasons,
-  };
 }

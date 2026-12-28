@@ -32,7 +32,7 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
     id: 'service',
     hrefs: ['/r/requests', '/r/fruehstueck-sonderwuensche', '/r/leihartikel', '/r/lost', '/r/beschwerden'],
   },
-  { id: 'rooms', hrefs: ['/r/rooms', '/r/floor-plan', '/r/room-management', '/r/damages'] },
+  { id: 'rooms', hrefs: ['/r/rooms', '/r/floor-plan', '/r/room-holds', '/r/room-management', '/r/damages'] },
   { id: 'puzzle', hrefs: ['/r/puzzle'] },
   { id: 'shift', hrefs: ['/r/schichtuebergabe', '/r/todo', '/r/schichtplan'] },
   { id: 'guides', hrefs: ['/r/guides'] },

@@ -1,16 +1,22 @@
 import { Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
-import { ChecklistTaskStatus } from '@prisma/client';
+import { ChecklistTaskStatus, type RoomSuggestionLock } from '@prisma/client';
 import {
   DerivedRoomStatus,
   allHotelRoomNumbers,
-  formatHotelDateOnly,
+  bookedRoomCategory,
+  canonicalRoom,
   floorFromRoomNumber,
-  repeatGuestNameKey,
+  formatHotelDateOnly,
+  hotelLocalHour,
+  isPlaceholderGuestName,
   physicalRoomCategory,
+  repeatGuestNameKey,
+  roomsHeldForStay,
   suggestAdjacentRoom,
   suggestAllRooms,
   suggestRoomForReservation,
   type RoomSuggestGuest,
+  type RoomSuggestReason,
   type RoomSuggestRoom,
   type RoomSuggestion,
 } from '@housekeeping/shared';
@@ -19,9 +25,31 @@ import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { readEmmaMetadata } from '../emma/emma-room-status-sync';
 import { RoomStatusService } from '../rooms/room-status.service';
 import { decryptDetailBundle } from './reservation-detail-bundle';
-import { decryptSensitivePayload, dateOnlyFromIso, todayIsoDate } from './reservation-sensitive';
+import {
+  decryptSensitivePayload,
+  dateOnlyFromIso,
+  todayIsoDate,
+  type ReservationSensitivePayload,
+} from './reservation-sensitive';
+import { ReservationsService } from './reservations.service';
+import { RoomHoldsService, holdRules, hotelIdOrDefault } from './room-holds.service';
 
 const NAME_CACHE_DAY = 'name-counts';
+
+/**
+ * How long a room written to EMMA counts as given out although the last sync does not show it yet.
+ * The sync runs every 3 minutes and may have read EMMA just before the room was written.
+ */
+const ACCEPTED_MS = 8 * 60_000;
+/** An "EMMA shows no room" that arrives this soon after the assignment was read before it. */
+const JUST_ACCEPTED_MS = 30_000;
+/** Inspections and checklists change without touching the room row. */
+const PLAN_MAX_AGE_MS = 45_000;
+/** From check-in time on a finished room is worth going one floor down. */
+const CHECK_IN_HOUR = 15;
+const READINESS_WEIGHT_FROM_CHECK_IN = 4;
+/** detailEnc can be large, so never all arrivals at once. */
+const DETAIL_CHUNK = 20;
 
 type NameCache = { day: string; hotelId: string; counts: Map<string, number> };
 
@@ -29,6 +57,7 @@ type PlanCache = {
   hotelId: string;
   day: string;
   fingerprint: string;
+  computedAt: number;
   items: RoomSuggestionListItem[];
 };
 
@@ -40,12 +69,42 @@ export type RoomSuggestionListItem = {
   reservationId: string;
   guestName: string | null;
   roomType: string | null;
+  arrivalDate: string;
+  departureDate: string;
   nights: number | null;
   numPax: number | null;
+  children: number;
   vipDesc: string | null;
   tier: string | null;
+  /** The guest is already here and waits for the room. */
+  waiting: boolean;
+  /** Somebody picked this room with "higher", "lower" or "arriving now". */
+  chosen: boolean;
   suggestion: RoomSuggestion | null;
 };
+
+type ArrivalRow = {
+  reservationId: string;
+  roomId: string | null;
+  arrivalDate: Date;
+  departureDate: Date;
+  nightsStay: number | null;
+  roomType: string | null;
+  tier: string | null;
+  numPax: number | null;
+  checkIn: boolean;
+  checkOut: boolean;
+  checkInQueue: boolean;
+  sensitiveEnc: string;
+  detailFetchedAt: Date | null;
+};
+
+type OccupyingRow = Pick<
+  ArrivalRow,
+  'reservationId' | 'roomId' | 'arrivalDate' | 'departureDate' | 'checkIn' | 'checkOut'
+>;
+
+type LockKind = 'accepted' | 'now' | 'shift';
 
 @Injectable()
 export class RoomSuggestionService {
@@ -53,16 +112,21 @@ export class RoomSuggestionService {
   private nameInflight: { key: string; promise: Promise<Map<string, number>> } | null = null;
   private planCache: PlanCache | null = null;
   private planInflight: { key: string; promise: Promise<RoomSuggestionListItem[]> } | null = null;
+  private previousPlan: { hotelId: string; day: string; rooms: Record<string, string> } | null = null;
+  /** Guest country per reservation; the detail bundle it comes from is only opened when it is new. */
+  private readonly countries = new Map<string, { fetchedAt: number; country: string | null }>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly cipher: SecretCipherService,
     @Inject(forwardRef(() => RoomStatusService))
     private readonly roomStatus: RoomStatusService,
+    private readonly reservations: ReservationsService,
+    private readonly holds: RoomHoldsService,
   ) {}
 
   async suggest(reservationId: string, hotelId?: string): Promise<RoomSuggestionResponse> {
-    const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
+    const hid = hotelIdOrDefault(hotelId);
     const target = await this.findSnapshot(hid, reservationId);
     if (!target) throw new NotFoundException('Reservation not found');
     const { items } = await this.list(hid);
@@ -71,20 +135,76 @@ export class RoomSuggestionService {
     return { suggestion };
   }
 
+  /** The room was written to EMMA. */
   async accept(reservationId: string, roomNumber: string, hotelId?: string): Promise<RoomSuggestionResponse> {
-    const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
-    const target = await this.findSnapshot(hid, reservationId);
-    if (!target) throw new NotFoundException('Reservation not found');
-    const room = String(parseInt(roomNumber, 10));
-    if (!Number.isFinite(Number(room))) throw new NotFoundException('Room not found');
-    await this.releaseRoom(hid, room, target.reservationId);
-    const suggestion = lockSuggestion(target.reservationId, room);
-    await this.upsertLock(hid, suggestion, 'accepted');
-    return { suggestion };
+    const hid = hotelIdOrDefault(hotelId);
+    const room = canonicalRoom(roomNumber);
+    if (floorFromRoomNumber(room) == null) throw new NotFoundException('Room not found');
+    const accepted = await this.storeAccepted(hid, [{ reservationId, roomNumber: room }]);
+    if (!accepted.length) throw new NotFoundException('Reservation not found');
+    return { suggestion: acceptedSuggestion(accepted[0]!.reservationId, room) };
+  }
+
+  /** Several rooms at once, after "assign all" in EMMA. */
+  async acceptMany(
+    items: Array<{ reservationId: string; roomNumber: string }>,
+    hotelId?: string,
+  ): Promise<{ items: RoomSuggestionListItem[] }> {
+    const hid = hotelIdOrDefault(hotelId);
+    await this.storeAccepted(
+      hid,
+      items
+        .map((item) => ({ ...item, roomNumber: canonicalRoom(item.roomNumber) }))
+        .filter((item) => floorFromRoomNumber(item.roomNumber) != null),
+    );
+    return this.list(hid);
+  }
+
+  private async storeAccepted(
+    hotelId: string,
+    items: Array<{ reservationId: string; roomNumber: string }>,
+  ): Promise<Array<{ reservationId: string; roomNumber: string }>> {
+    if (!items.length) return [];
+    const snapshots = await this.findSnapshots(
+      hotelId,
+      items.map((item) => item.reservationId),
+    );
+    const accepted = items.flatMap((item) => {
+      const row = snapshots.find((snapshot) => sameReservation(snapshot.reservationId, item.reservationId));
+      return row ? [{ reservationId: row.reservationId, roomNumber: item.roomNumber }] : [];
+    });
+    if (!accepted.length) return [];
+    await this.prisma.$transaction([
+      this.prisma.roomSuggestionLock.deleteMany({
+        where: {
+          hotelId,
+          OR: [
+            { reservationId: { in: accepted.map((item) => item.reservationId) } },
+            { roomNumber: { in: accepted.map((item) => item.roomNumber) } },
+          ],
+        },
+      }),
+      this.prisma.roomSuggestionLock.createMany({
+        data: accepted.map((item) => ({
+          hotelId,
+          ...lockData(acceptedSuggestion(item.reservationId, item.roomNumber), 'accepted'),
+        })),
+        skipDuplicates: true,
+      }),
+      ...accepted.map((item) =>
+        this.prisma.reservationSnapshot.update({
+          where: { hotelId_reservationId: { hotelId, reservationId: item.reservationId } },
+          data: { roomId: item.roomNumber },
+          select: { id: true },
+        }),
+      ),
+    ]);
+    this.planCache = null;
+    return accepted;
   }
 
   async arrivingNow(reservationId: string, hotelId?: string): Promise<RoomSuggestionResponse> {
-    const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
+    const hid = hotelIdOrDefault(hotelId);
     const target = await this.findSnapshot(hid, reservationId);
     if (!target) throw new NotFoundException('Reservation not found');
     await this.prisma.roomSuggestionLock.deleteMany({
@@ -92,17 +212,15 @@ export class RoomSuggestionService {
     });
     const board = await this.loadBoard(hid);
     const suggestion = suggestRoomForReservation({
+      ...board.input,
       mode: 'now',
-      reservationId: canonicalReservationId(board.guests, target.reservationId),
-      guests: board.guests,
-      rooms: board.inventory,
-      blockedRoomsByGuest: board.blocked,
-      heldRooms: board.held,
+      reservationId: target.reservationId,
     });
     if (suggestion) {
       await this.releaseRoom(hid, suggestion.roomNumber, target.reservationId);
       await this.upsertLock(hid, suggestion, 'now');
     }
+    this.planCache = null;
     return { suggestion };
   }
 
@@ -111,71 +229,92 @@ export class RoomSuggestionService {
     direction: 'up' | 'down',
     hotelId?: string,
   ): Promise<RoomSuggestionResponse> {
-    const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
+    const hid = hotelIdOrDefault(hotelId);
     const target = await this.findSnapshot(hid, reservationId);
     if (!target) throw new NotFoundException('Reservation not found');
     const board = await this.loadBoard(hid);
-    const reservationKey = canonicalReservationId(board.guests, target.reservationId);
     const suggestion = suggestAdjacentRoom(
-      {
-        mode: 'plan',
-        reservationId: reservationKey,
-        guests: board.guests,
-        rooms: board.inventory,
-        blockedRoomsByGuest: board.blocked,
-        heldRooms: board.held,
-      },
+      { ...board.input, mode: 'plan', reservationId: target.reservationId },
       direction,
     );
     if (!suggestion) return { suggestion: null };
-    await this.releaseRoom(hid, suggestion.roomNumber, reservationKey);
+    await this.releaseRoom(hid, suggestion.roomNumber, target.reservationId);
     await this.upsertLock(hid, suggestion, 'shift');
     this.planCache = null;
     return { suggestion };
   }
 
   /**
-   * EMMA already shows no room, but the last sync can still have the old number.
-   * Drop that assignment so the shared plan suggests a room again.
+   * Rooms as EMMA shows them this moment, read by the extension. They are newer than the last sync,
+   * so nobody is offered a room for a guest who already has one.
    */
-  async noteEmmaUnassigned(
-    reservationIds: string[],
+  async applyEmmaRooms(
+    rooms: Array<{ reservationId: string; roomNumber: string | null }>,
     hotelId?: string,
   ): Promise<{ items: RoomSuggestionListItem[] }> {
-    const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
-    const today = todayIsoDate();
-    let cleared = false;
-    const seen = new Set<string>();
-    for (const rawId of reservationIds) {
-      const id = rawId.trim();
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      const row = await this.findSnapshot(hid, id);
-      if (!row?.roomId || row.checkOut) continue;
-      if (formatHotelDateOnly(row.arrivalDate) !== today) continue;
-      await this.prisma.reservationSnapshot.update({
-        where: { hotelId_reservationId: { hotelId: hid, reservationId: row.reservationId } },
-        data: { roomId: null },
-        select: { id: true },
-      });
-      await this.prisma.roomSuggestionLock.deleteMany({
-        where: { hotelId: hid, reservationId: row.reservationId },
-      });
-      cleared = true;
+    const hid = hotelIdOrDefault(hotelId);
+    const snapshots = await this.findSnapshots(
+      hid,
+      rooms.map((item) => item.reservationId),
+    );
+    const locks = await this.prisma.roomSuggestionLock.findMany({ where: { hotelId: hid } });
+    const lockOf = new Map(locks.map((lock) => [lock.reservationId, lock]));
+    const now = Date.now();
+    const newRooms: Array<{ reservationId: string; roomId: string | null }> = [];
+    const oldLocks: string[] = [];
+    for (const item of rooms) {
+      const row = snapshots.find((snapshot) => sameReservation(snapshot.reservationId, item.reservationId));
+      if (!row) {
+        // Booked since the last sync.
+        this.reservations.scheduleSyncOnView('room-suggestions');
+        continue;
+      }
+      if (row.checkOut || row.checkIn) continue;
+      const live = item.roomNumber ? canonicalRoom(item.roomNumber) : null;
+      const known = row.roomId ? canonicalRoom(row.roomId) : null;
+      const lock = lockOf.get(row.reservationId);
+      const accepted = lock?.kind === 'accepted' ? lock : null;
+      if (!live && accepted && now - accepted.updatedAt.getTime() < JUST_ACCEPTED_MS) continue;
+      if (lock && (live ? !accepted || canonicalRoom(accepted.roomNumber) !== live : accepted)) {
+        oldLocks.push(lock.id);
+      }
+      if (live !== known) newRooms.push({ reservationId: row.reservationId, roomId: live });
     }
-    if (cleared) this.planCache = null;
+    if (oldLocks.length || newRooms.length) {
+      await this.prisma.$transaction([
+        this.prisma.roomSuggestionLock.deleteMany({ where: { id: { in: oldLocks } } }),
+        ...newRooms.map((item) =>
+          this.prisma.reservationSnapshot.update({
+            where: { hotelId_reservationId: { hotelId: hid, reservationId: item.reservationId } },
+            data: { roomId: item.roomId },
+            select: { id: true },
+          }),
+        ),
+      ]);
+      this.planCache = null;
+    }
     return this.list(hid);
   }
 
+  /**
+   * Extensions up to 1.1.49 report rows whose room cell looks empty. That cell is often just not
+   * redrawn yet, and clearing the room here gave guests a second one. So only ask EMMA again.
+   */
+  async noteEmmaUnassigned(hotelId?: string): Promise<{ items: RoomSuggestionListItem[] }> {
+    this.reservations.scheduleSyncOnView('room-suggestions');
+    return this.list(hotelId);
+  }
+
   async list(hotelId?: string): Promise<{ items: RoomSuggestionListItem[] }> {
-    const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
+    const hid = hotelIdOrDefault(hotelId);
     const day = todayIsoDate();
     const fingerprint = await this.planFingerprint(hid);
     if (
       this.planCache &&
       this.planCache.hotelId === hid &&
       this.planCache.day === day &&
-      this.planCache.fingerprint === fingerprint
+      this.planCache.fingerprint === fingerprint &&
+      Date.now() - this.planCache.computedAt < PLAN_MAX_AGE_MS
     ) {
       return { items: this.planCache.items };
     }
@@ -183,7 +322,14 @@ export class RoomSuggestionService {
     if (this.planInflight?.key === key) return { items: await this.planInflight.promise };
     const promise = this.computeList(hid)
       .then((items) => {
-        this.planCache = { hotelId: hid, day, fingerprint, items };
+        this.planCache = { hotelId: hid, day, fingerprint, computedAt: Date.now(), items };
+        this.previousPlan = {
+          hotelId: hid,
+          day,
+          rooms: Object.fromEntries(
+            items.flatMap((item) => (item.suggestion ? [[item.reservationId, item.suggestion.roomNumber]] : [])),
+          ),
+        };
         return items;
       })
       .finally(() => {
@@ -195,48 +341,33 @@ export class RoomSuggestionService {
 
   private async computeList(hid: string): Promise<RoomSuggestionListItem[]> {
     const board = await this.loadBoard(hid);
-    const suggestions = suggestAllRooms({
-      mode: 'plan',
-      guests: board.guests,
-      rooms: board.inventory,
-      blockedRoomsByGuest: board.blocked,
-      heldRooms: board.held,
+    const planned = new Map(
+      suggestAllRooms({ ...board.input, mode: 'plan' }).map((row) => [row.reservationId, row]),
+    );
+    return board.input.guests.flatMap((guest) => {
+      if (guest.assignedRoom) return [];
+      const stay = board.stays.get(guest.reservationId)!;
+      const chosen = board.chosen.get(guest.reservationId);
+      // Web bookings that were never confirmed get no room, so they are not open either.
+      if (!chosen && isPlaceholderGuestName(guest.guestName)) return [];
+      return [
+        {
+          reservationId: guest.reservationId,
+          guestName: guest.guestName,
+          roomType: guest.roomType,
+          arrivalDate: stay.arrivalDate,
+          departureDate: stay.departureDate,
+          nights: guest.nights,
+          numPax: guest.numPax,
+          children: (guest.children ?? 0) + (guest.babies ?? 0),
+          vipDesc: guest.vipDesc,
+          tier: guest.tier,
+          waiting: guest.waiting === true,
+          chosen: chosen != null,
+          suggestion: chosen ?? planned.get(guest.reservationId) ?? null,
+        },
+      ];
     });
-    const used = new Set<string>();
-    for (const guest of board.guests) {
-      if (guest.assignedRoom) used.add(canonicalRoomNumber(guest.assignedRoom));
-    }
-    const lockByGuest = new Map<string, RoomSuggestion>();
-    for (const [reservationId, lock] of board.locks) {
-      const roomNumber = canonicalRoomNumber(lock.roomNumber);
-      if (used.has(roomNumber)) continue;
-      used.add(roomNumber);
-      lockByGuest.set(reservationId, withRoomStatus({ ...lock, roomNumber }, board.inventory));
-    }
-    const computedByGuest = new Map<string, RoomSuggestion>();
-    for (const suggestion of suggestions) {
-      if (lockByGuest.has(suggestion.reservationId)) continue;
-      const roomNumber = canonicalRoomNumber(suggestion.roomNumber);
-      if (used.has(roomNumber)) continue;
-      used.add(roomNumber);
-      computedByGuest.set(
-        suggestion.reservationId,
-        withRoomStatus({ ...suggestion, roomNumber }, board.inventory),
-      );
-    }
-    const items = board.guests
-      .filter((guest) => !guest.assignedRoom)
-      .map((guest) => ({
-        reservationId: guest.reservationId,
-        guestName: guest.guestName,
-        roomType: guest.roomType,
-        nights: guest.nights,
-        numPax: guest.numPax,
-        vipDesc: guest.vipDesc,
-        tier: guest.tier,
-        suggestion: lockByGuest.get(guest.reservationId) ?? computedByGuest.get(guest.reservationId) ?? null,
-      }));
-    return items;
   }
 
   /** EMMA check-in list: arrivals still due, plus the queue. Checked-in and cancelled stays are out. */
@@ -255,6 +386,11 @@ export class RoomSuggestionService {
         _count: true,
         _max: { updatedAt: true },
       }),
+      this.prisma.reservationSnapshot.aggregate({
+        where: { hotelId, checkIn: true, checkOut: false },
+        _count: true,
+        _max: { updatedAt: true },
+      }),
       this.prisma.room.aggregate({
         _count: true,
         _max: { updatedAt: true, cleaningDeclaredAt: true },
@@ -264,15 +400,25 @@ export class RoomSuggestionService {
         _count: true,
         _max: { updatedAt: true },
       }),
-    ]).then(([arrivals, rooms, locks]) =>
+      this.prisma.roomHold.aggregate({
+        where: { hotelId },
+        _count: true,
+        _max: { updatedAt: true },
+      }),
+    ]).then(([arrivals, inHouse, rooms, locks, holds]) =>
       [
         arrivals._count,
         arrivals._max.updatedAt?.toISOString() ?? '',
+        inHouse._count,
+        inHouse._max.updatedAt?.toISOString() ?? '',
         rooms._count,
         rooms._max.updatedAt?.toISOString() ?? '',
         rooms._max.cleaningDeclaredAt?.toISOString() ?? '',
         locks._count,
         locks._max.updatedAt?.toISOString() ?? '',
+        holds._count,
+        holds._max.updatedAt?.toISOString() ?? '',
+        readinessWeight(),
       ].join('|'),
     );
   }
@@ -280,7 +426,7 @@ export class RoomSuggestionService {
   private async loadBoard(hid: string) {
     const today = todayIsoDate();
     const todayDate = dateOnlyFromIso(today);
-    const arrivals = await this.prisma.reservationSnapshot.findMany({
+    const arrivals: ArrivalRow[] = await this.prisma.reservationSnapshot.findMany({
       where: this.checkInListWhere(hid),
       select: {
         reservationId: true,
@@ -293,23 +439,42 @@ export class RoomSuggestionService {
         numPax: true,
         checkIn: true,
         checkOut: true,
+        checkInQueue: true,
         sensitiveEnc: true,
-        detailEnc: true,
+        detailFetchedAt: true,
       },
     });
+    const stays = new Map(
+      arrivals.map((row) => [
+        row.reservationId,
+        { arrivalDate: formatHotelDateOnly(row.arrivalDate), departureDate: formatHotelDateOnly(row.departureDate) },
+      ]),
+    );
 
-    const maxDeparture = arrivals.reduce((max, row) => {
-      const iso = formatHotelDateOnly(row.departureDate);
-      return iso > max ? iso : max;
-    }, today);
+    const lockRows = await this.prisma.roomSuggestionLock.findMany({
+      where: { hotelId: hid },
+      orderBy: { updatedAt: 'asc' },
+    });
+    const { assigned, picks, dropped } = sortLocks(arrivals, lockRows, Date.now());
 
-    const occupying = await this.prisma.reservationSnapshot.findMany({
+    const lastDeparture = [...stays.values()].reduce(
+      (max, stay) => (stay.departureDate > max ? stay.departureDate : max),
+      today,
+    );
+    const stored = await this.prisma.reservationSnapshot.findMany({
       where: {
         hotelId: hid,
         roomId: { not: null },
         checkOut: false,
-        arrivalDate: { lte: dateOnlyFromIso(maxDeparture) },
+        arrivalDate: { lte: dateOnlyFromIso(lastDeparture) },
         departureDate: { gte: todayDate },
+        // A booking that is due but on no EMMA list any more is cancelled or a no-show.
+        OR: [
+          { checkIn: true },
+          { inTodayArrivals: true },
+          { checkInQueue: true },
+          { arrivalDate: { gt: todayDate } },
+        ],
       },
       select: {
         reservationId: true,
@@ -320,142 +485,174 @@ export class RoomSuggestionService {
         checkOut: true,
       },
     });
+    const arrivalIds = new Set(arrivals.map((row) => row.reservationId));
+    const occupying: OccupyingRow[] = [
+      ...stored.filter((row) => !arrivalIds.has(row.reservationId)),
+      ...arrivals.flatMap((row) => {
+        const roomId = assigned.get(row.reservationId);
+        return roomId ? [{ ...row, roomId }] : [];
+      }),
+    ];
 
-    const activeIds = arrivals.map((row) => row.reservationId);
-    await this.prisma.roomSuggestionLock.deleteMany({
-      where: activeIds.length
-        ? { hotelId: hid, reservationId: { notIn: activeIds } }
-        : { hotelId: hid },
+    const [counts, countries, inventory, holdRows] = await Promise.all([
+      this.previousStayCounts(hid, todayDate),
+      this.guestCountries(hid, arrivals),
+      this.inventory(occupying, today),
+      this.holds.current(hid),
+    ]);
+    const holds = holdRows.map(holdRules);
+    const sensitive = new Map(
+      arrivals.map((row) => [row.reservationId, decryptSensitivePayload(this.cipher, row.sensitiveEnc)]),
+    );
+    const groups = groupKeys(sensitive);
+    const guests = arrivals.map((row): RoomSuggestGuest => {
+      const payload = sensitive.get(row.reservationId) ?? null;
+      const name = payload?.mainGuestName ?? null;
+      const key = repeatGuestNameKey(name);
+      return {
+        reservationId: row.reservationId,
+        guestName: name,
+        roomType: row.roomType,
+        nights: row.nightsStay,
+        numPax: row.numPax,
+        children: payload?.numPax2 ?? 0,
+        babies: (payload?.numPax3 ?? 0) + (payload?.numPax4 ?? 0),
+        vipDesc: payload?.vipDesc ?? null,
+        tier: row.tier,
+        country: countries.get(row.reservationId) ?? null,
+        previousStays: key ? (counts.get(key) ?? 0) : 0,
+        assignedRoom: assigned.get(row.reservationId) ?? null,
+        groupKey: groups.get(row.reservationId) ?? null,
+        waiting: row.checkInQueue,
+      };
     });
 
-    const assignedIds = arrivals.filter((row) => row.roomId).map((row) => row.reservationId);
-    if (assignedIds.length) {
-      await this.prisma.roomSuggestionLock.deleteMany({
-        where: { hotelId: hid, reservationId: { in: assignedIds } },
-      });
+    const blockedRoomsByGuest: Record<string, string[]> = {};
+    for (const [reservationId, stay] of stays) {
+      blockedRoomsByGuest[reservationId] = [
+        ...occupying
+          .filter(
+            (row) =>
+              row.reservationId !== reservationId &&
+              formatHotelDateOnly(row.arrivalDate) < stay.departureDate &&
+              formatHotelDateOnly(row.departureDate) > stay.arrivalDate,
+          )
+          .map((row) => canonicalRoom(row.roomId!)),
+        ...roomsHeldForStay(stay, holds),
+      ];
     }
-    const lockRows = await this.prisma.roomSuggestionLock.findMany({ where: { hotelId: hid } });
-    lockRows.sort((a, b) => Number(a.kind !== 'accepted') - Number(b.kind !== 'accepted'));
-    const locks = new Map<string, RoomSuggestion>();
-    const heldInput: Record<string, string> = {};
-    const heldRooms = new Set<string>();
-    const dropLockIds: string[] = [];
-    for (const row of lockRows) {
-      const roomNumber = canonicalRoomNumber(row.roomNumber);
-      if (heldRooms.has(roomNumber)) {
-        dropLockIds.push(row.id);
+
+    // A room picked by hand stays reserved for that guest, unless it is no longer possible.
+    const chosen = new Map<string, RoomSuggestion>();
+    const heldRooms: Record<string, string> = {};
+    const takenRooms = new Set(assigned.values());
+    const roomByNumber = new Map(inventory.map((room) => [room.roomNumber, room]));
+    for (const lock of picks) {
+      const number = canonicalRoom(lock.roomNumber);
+      const room = roomByNumber.get(number);
+      const guest = guests.find((row) => row.reservationId === lock.reservationId)!;
+      const possible =
+        room &&
+        !takenRooms.has(number) &&
+        room.status !== DerivedRoomStatus.OUT_OF_ORDER &&
+        !(room.occupiedNow && !room.departsToday) &&
+        !blockedRoomsByGuest[lock.reservationId]?.includes(number) &&
+        (lock.kind !== 'now' || isReady(room));
+      if (!possible) {
+        dropped.push(lock.id);
         continue;
       }
-      heldRooms.add(roomNumber);
-      const suggestion = { ...suggestionFromLock(row), roomNumber };
-      locks.set(row.reservationId, suggestion);
-      heldInput[row.reservationId] = roomNumber;
+      takenRooms.add(number);
+      heldRooms[lock.reservationId] = number;
+      chosen.set(lock.reservationId, chosenSuggestion(lock, guest, room));
     }
-    if (dropLockIds.length) {
-      await this.prisma.roomSuggestionLock.deleteMany({ where: { id: { in: dropLockIds } } });
-    }
-
-    const counts = await this.previousStayCounts(hid, todayDate);
-    const guests = arrivals.map((row) => this.toGuest(row, counts));
-    const held = remapHeld(guests, heldInput);
-    const inventory = await this.inventory(occupying, today);
-    const blockedRoomsByGuest: Record<string, string[]> = {};
-    for (const guest of guests) {
-      const arrival = guestDate(arrivals, guest.reservationId, 'arrivalDate');
-      const departure = guestDate(arrivals, guest.reservationId, 'departureDate');
-      blockedRoomsByGuest[guest.reservationId] = occupying
-        .filter((row) => {
-          if (!row.roomId || row.reservationId === guest.reservationId) return false;
-          const occArrival = formatHotelDateOnly(row.arrivalDate);
-          const occDeparture = formatHotelDateOnly(row.departureDate);
-          return occArrival < departure && occDeparture > arrival;
-        })
-        .map((row) => String(parseInt(row.roomId!, 10)));
+    if (dropped.length) {
+      await this.prisma.roomSuggestionLock.deleteMany({ where: { id: { in: dropped } } });
     }
 
+    const previous =
+      this.previousPlan?.hotelId === hid && this.previousPlan.day === today ? this.previousPlan.rooms : undefined;
     return {
-      guests,
-      inventory,
-      blocked: blockedRoomsByGuest,
-      held,
-      locks,
+      stays,
+      chosen,
+      input: {
+        guests,
+        rooms: inventory,
+        blockedRoomsByGuest,
+        heldRooms,
+        previousPlan: previous,
+        readinessWeight: readinessWeight(),
+      },
     };
   }
 
-  private async releaseRoom(hotelId: string, roomNumber: string, exceptReservationId: string) {
-    const room = parseInt(roomNumber, 10);
-    if (!Number.isFinite(room)) return;
-    const rows = await this.prisma.roomSuggestionLock.findMany({
-      where: { hotelId },
-      select: { id: true, reservationId: true, roomNumber: true },
+  private async guestCountries(hotelId: string, arrivals: ArrivalRow[]): Promise<Map<string, string | null>> {
+    const missing: string[] = [];
+    const current = new Set<string>();
+    for (const row of arrivals) {
+      if (!row.detailFetchedAt) continue;
+      const key = `${hotelId}|${row.reservationId}`;
+      current.add(key);
+      if (this.countries.get(key)?.fetchedAt !== row.detailFetchedAt.getTime()) missing.push(row.reservationId);
+    }
+    for (let i = 0; i < missing.length; i += DETAIL_CHUNK) {
+      const rows = await this.prisma.reservationSnapshot.findMany({
+        where: { hotelId, reservationId: { in: missing.slice(i, i + DETAIL_CHUNK) } },
+        select: { reservationId: true, detailEnc: true, detailFetchedAt: true },
+      });
+      for (const row of rows) {
+        const detail = row.detailEnc ? decryptDetailBundle(this.cipher, row.detailEnc) : null;
+        this.countries.set(`${hotelId}|${row.reservationId}`, {
+          fetchedAt: row.detailFetchedAt?.getTime() ?? 0,
+          country: countryFromDetail(detail?.guests),
+        });
+      }
+    }
+    for (const key of this.countries.keys()) {
+      if (key.startsWith(`${hotelId}|`) && !current.has(key)) this.countries.delete(key);
+    }
+    return new Map(
+      arrivals.map((row) => [
+        row.reservationId,
+        this.countries.get(`${hotelId}|${row.reservationId}`)?.country ?? null,
+      ]),
+    );
+  }
+
+  private releaseRoom(hotelId: string, roomNumber: string, exceptReservationId: string) {
+    return this.prisma.roomSuggestionLock.deleteMany({
+      where: { hotelId, roomNumber: canonicalRoom(roomNumber), reservationId: { not: exceptReservationId } },
     });
-    const ids = rows
-      .filter((row) => row.reservationId !== exceptReservationId && parseInt(row.roomNumber, 10) === room)
-      .map((row) => row.id);
-    if (ids.length) await this.prisma.roomSuggestionLock.deleteMany({ where: { id: { in: ids } } });
   }
 
-  private upsertLock(hotelId: string, suggestion: RoomSuggestion, kind: 'accepted' | 'now' | 'shift') {
-    const data = {
-      roomNumber: suggestion.roomNumber,
-      kind,
-      floor: suggestion.floor,
-      category: suggestion.category,
-      bookedCategory: suggestion.bookedCategory,
-      readyNow: suggestion.readyNow,
-      reasons: JSON.stringify(suggestion.reasons),
-    };
+  private upsertLock(hotelId: string, suggestion: RoomSuggestion, kind: LockKind) {
+    const { reservationId, ...data } = lockData(suggestion, kind);
     return this.prisma.roomSuggestionLock.upsert({
-      where: { hotelId_reservationId: { hotelId, reservationId: suggestion.reservationId } },
-      create: { hotelId, reservationId: suggestion.reservationId, ...data },
+      where: { hotelId_reservationId: { hotelId, reservationId } },
+      create: { hotelId, reservationId, ...data },
       update: data,
     });
   }
 
   private async findSnapshot(hotelId: string, reservationId: string) {
-    const raw = reservationId.trim();
-    const stripped = raw.replace(/^0+/, '') || raw;
-    const candidates = [raw, stripped];
-    if (/^\d+$/.test(stripped)) candidates.push(stripped.padStart(10, '0'));
-    for (const id of [...new Set(candidates)]) {
-      const row = await this.prisma.reservationSnapshot.findUnique({
-        where: { hotelId_reservationId: { hotelId, reservationId: id } },
-        select: { reservationId: true, roomId: true, arrivalDate: true, checkOut: true },
-      });
-      if (row) return row;
-    }
-    return null;
+    const rows = await this.findSnapshots(hotelId, [reservationId]);
+    return rows.find((row) => row.reservationId === reservationId.trim()) ?? rows[0] ?? null;
   }
 
-  private toGuest(
-    row: {
-      reservationId: string;
-      roomId: string | null;
-      nightsStay: number | null;
-      roomType: string | null;
-      tier: string | null;
-      numPax: number | null;
-      sensitiveEnc: string;
-      detailEnc: string | null;
-    },
-    counts: Map<string, number>,
-  ): RoomSuggestGuest {
-    const sensitive = decryptSensitivePayload(this.cipher, row.sensitiveEnc);
-    const name = sensitive?.mainGuestName ?? null;
-    const detail = row.detailEnc ? decryptDetailBundle(this.cipher, row.detailEnc) : null;
-    const key = repeatGuestNameKey(name);
-    return {
-      reservationId: row.reservationId,
-      guestName: name,
-      roomType: row.roomType,
-      nights: row.nightsStay,
-      numPax: row.numPax,
-      vipDesc: sensitive?.vipDesc ?? null,
-      tier: row.tier,
-      country: countryFromDetail(detail?.guests),
-      previousStays: key ? (counts.get(key) ?? 0) : 0,
-      assignedRoom: row.roomId ? String(parseInt(row.roomId, 10)) : null,
-    };
+  /** EMMA writes reservation numbers with and without leading zeros. */
+  private findSnapshots(hotelId: string, reservationIds: string[]) {
+    const ids = new Set<string>();
+    for (const value of reservationIds) {
+      const raw = value.trim();
+      if (!raw) continue;
+      const stripped = raw.replace(/^0+/, '') || raw;
+      ids.add(raw).add(stripped);
+      if (/^\d+$/.test(stripped)) ids.add(stripped.padStart(10, '0'));
+    }
+    return this.prisma.reservationSnapshot.findMany({
+      where: { hotelId, reservationId: { in: [...ids] } },
+      select: { reservationId: true, roomId: true, checkIn: true, checkOut: true },
+    });
   }
 
   private async previousStayCounts(hotelId: string, today: Date): Promise<Map<string, number>> {
@@ -490,13 +687,7 @@ export class RoomSuggestionService {
   }
 
   private async inventory(
-    occupying: Array<{
-      roomId: string | null;
-      arrivalDate: Date;
-      departureDate: Date;
-      checkIn: boolean;
-      checkOut: boolean;
-    }>,
+    occupying: OccupyingRow[],
     today: string,
   ): Promise<RoomSuggestRoom[]> {
     const dbRooms = await this.prisma.room.findMany({
@@ -562,42 +753,77 @@ function countryFromDetail(guests: Record<string, unknown>[] | undefined): strin
   return text.length ? text : null;
 }
 
-function withRoomStatus(suggestion: RoomSuggestion, rooms: RoomSuggestRoom[]): RoomSuggestion {
-  const n = canonicalRoomNumber(suggestion.roomNumber);
-  const room = rooms.find((item) => canonicalRoomNumber(item.roomNumber) === n);
-  if (!room) return suggestion;
-  return { ...suggestion, roomStatus: room.status };
+/**
+ * Splits the stored locks: rooms already written to EMMA, rooms picked by hand, and leftovers.
+ * A room in the last sync always wins; without one, a fresh "accepted" fills the gap until EMMA
+ * has been read again.
+ */
+export function sortLocks(
+  arrivals: Array<Pick<ArrivalRow, 'reservationId' | 'roomId'>>,
+  locks: RoomSuggestionLock[],
+  now: number,
+): { assigned: Map<string, string>; picks: RoomSuggestionLock[]; dropped: string[] } {
+  const assigned = new Map<string, string>();
+  for (const row of arrivals) {
+    if (row.roomId) assigned.set(row.reservationId, canonicalRoom(row.roomId));
+  }
+  const known = new Set(arrivals.map((row) => row.reservationId));
+  const picks: RoomSuggestionLock[] = [];
+  const dropped: string[] = [];
+  for (const lock of locks) {
+    const accepted = lock.kind === 'accepted';
+    const fresh = now - lock.updatedAt.getTime() < ACCEPTED_MS;
+    const room = assigned.get(lock.reservationId);
+    if (!known.has(lock.reservationId)) dropped.push(lock.id);
+    else if (accepted && fresh && (!room || room === canonicalRoom(lock.roomNumber))) {
+      assigned.set(lock.reservationId, canonicalRoom(lock.roomNumber));
+    } else if (accepted || room) dropped.push(lock.id);
+    else picks.push(lock);
+  }
+  return { assigned, picks, dropped };
 }
 
-function canonicalRoomNumber(roomNumber: string): string {
-  const n = parseInt(roomNumber, 10);
-  return Number.isFinite(n) ? String(n) : roomNumber.trim();
+/** Reservations that belong together: same booking file, same group, or the same guest name twice. */
+export function groupKeys(
+  payloads: Map<string, Pick<ReservationSensitivePayload, 'bookingFileId' | 'groupId' | 'mainGuestName'> | null>,
+): Map<string, string> {
+  const id = (value: string | null | undefined) => (value ?? '').trim().replace(/^0+/, '');
+  const rules: Array<[string, (row: NonNullable<ReturnType<typeof payloads.get>>) => string]> = [
+    ['file', (row) => id(row.bookingFileId)],
+    ['group', (row) => id(row.groupId)],
+    ['name', (row) => repeatGuestNameKey(row.mainGuestName)],
+  ];
+  const result = new Map<string, string>();
+  for (const [prefix, valueOf] of rules) {
+    const members = new Map<string, string[]>();
+    for (const [reservationId, row] of payloads) {
+      const value = row ? valueOf(row) : '';
+      if (value) members.set(value, [...(members.get(value) ?? []), reservationId]);
+    }
+    for (const [value, ids] of members) {
+      if (ids.length < 2) continue;
+      for (const reservationId of ids) {
+        if (!result.has(reservationId)) result.set(reservationId, `${prefix}:${value}`);
+      }
+    }
+  }
+  return result;
 }
 
-function guestDate(
-  rows: Array<{ reservationId: string; arrivalDate: Date; departureDate: Date }>,
-  reservationId: string,
-  field: 'arrivalDate' | 'departureDate',
-): string {
-  const row = rows.find((item) => item.reservationId === reservationId);
-  return row ? formatHotelDateOnly(row[field]) : '9999-12-31';
+function readinessWeight(): number {
+  return hotelLocalHour(new Date()) >= CHECK_IN_HOUR ? READINESS_WEIGHT_FROM_CHECK_IN : 1;
 }
 
-function canonicalReservationId(guests: RoomSuggestGuest[], reservationId: string): string {
-  const stripped = reservationId.replace(/^0+/, '') || reservationId;
-  return (
-    guests.find(
-      (guest) => guest.reservationId === reservationId || guest.reservationId.replace(/^0+/, '') === stripped,
-    )?.reservationId ?? reservationId
-  );
+function isReady(room: RoomSuggestRoom): boolean {
+  return !room.occupiedNow && (room.status === 'CLEAN' || room.status === 'INSPECTED');
 }
 
 function sameReservation(a: string, b: string): boolean {
-  const strip = (value: string) => value.replace(/^0+/, '') || value;
+  const strip = (value: string) => value.trim().replace(/^0+/, '') || value;
   return a === b || strip(a) === strip(b);
 }
 
-function lockSuggestion(reservationId: string, roomNumber: string): RoomSuggestion {
+function acceptedSuggestion(reservationId: string, roomNumber: string): RoomSuggestion {
   return {
     reservationId,
     roomNumber,
@@ -609,63 +835,46 @@ function lockSuggestion(reservationId: string, roomNumber: string): RoomSuggesti
   };
 }
 
-function suggestionFromLock(row: {
-  reservationId: string;
-  roomNumber: string;
-  floor: number | null;
-  category: string | null;
-  bookedCategory: string | null;
-  readyNow: boolean;
-  reasons: string;
-}): RoomSuggestion {
-  let reasons: RoomSuggestion['reasons'] = [];
+function lockData(suggestion: RoomSuggestion, kind: LockKind) {
+  return {
+    reservationId: suggestion.reservationId,
+    roomNumber: canonicalRoom(suggestion.roomNumber),
+    kind,
+    floor: suggestion.floor,
+    category: suggestion.category,
+    bookedCategory: suggestion.bookedCategory,
+    readyNow: suggestion.readyNow,
+    reasons: JSON.stringify(suggestion.reasons),
+  };
+}
+
+/** A room picked by hand, with the state the room has now and not when it was picked. */
+function chosenSuggestion(lock: RoomSuggestionLock, guest: RoomSuggestGuest, room: RoomSuggestRoom): RoomSuggestion {
+  let reasons: RoomSuggestReason[] = [];
   try {
-    const parsed = JSON.parse(row.reasons) as unknown;
+    const parsed = JSON.parse(lock.reasons) as unknown;
     if (Array.isArray(parsed)) {
-      reasons = parsed.filter((item): item is RoomSuggestion['reasons'][number] => typeof item === 'string');
+      reasons = parsed.filter((item): item is RoomSuggestReason => typeof item === 'string' && item !== 'not_ready');
     }
   } catch {
     reasons = [];
   }
-  const category = row.category === 'corner' || row.category === 'view' || row.category === 'standard'
-    ? row.category
-    : physicalRoomCategory(row.roomNumber);
-  const bookedCategory =
-    row.bookedCategory === 'corner' || row.bookedCategory === 'view' || row.bookedCategory === 'standard'
-      ? row.bookedCategory
-      : 'standard';
+  const readyNow = isReady(room);
   return {
-    reservationId: row.reservationId,
-    roomNumber: row.roomNumber,
-    floor: row.floor,
-    category,
-    bookedCategory,
-    readyNow: row.readyNow,
-    reasons,
+    reservationId: lock.reservationId,
+    roomNumber: room.roomNumber,
+    floor: floorFromRoomNumber(room.roomNumber),
+    category: physicalRoomCategory(room.roomNumber),
+    bookedCategory: bookedRoomCategory(guest.roomType),
+    readyNow,
+    roomStatus: room.status,
+    stillOccupied: room.occupiedNow === true,
+    reasons: readyNow ? reasons : [...reasons, 'not_ready'],
   };
 }
 
-function remapHeld(guests: RoomSuggestGuest[], held: Record<string, string>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [id, room] of Object.entries(held)) {
-    const match = canonicalReservationId(guests, id);
-    const guest = guests.find((item) => item.reservationId === match);
-    if (!guest) continue;
-    const n = parseInt(room, 10);
-    if (!Number.isFinite(n)) continue;
-    out[guest.reservationId] = String(n);
-  }
-  return out;
-}
-
 function roomOccupancy(
-  rows: Array<{
-    roomId: string | null;
-    arrivalDate: Date;
-    departureDate: Date;
-    checkIn: boolean;
-    checkOut: boolean;
-  }>,
+  rows: OccupyingRow[],
   today: string,
 ): Map<string, { occupiedNow: boolean; departsToday: boolean }> {
   const map = new Map<string, { occupiedNow: boolean; departsToday: boolean }>();
@@ -682,17 +891,4 @@ function roomOccupancy(
     });
   }
   return map;
-}
-
-export function parseHeldRooms(raw?: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!raw?.trim()) return out;
-  for (const part of raw.split(',')) {
-    const idx = part.lastIndexOf(':');
-    if (idx <= 0) continue;
-    const id = part.slice(0, idx).trim();
-    const room = part.slice(idx + 1).trim();
-    if (id && room) out[id] = room;
-  }
-  return out;
 }
