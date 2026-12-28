@@ -174,16 +174,27 @@ export const REVIEW_CUP_DESIGNS = {
   CUP_ROUTE: 'Wach bis zur Haustür',
 } as const;
 
+/** Water bottles to take along; the classic one is «Keine trockene Heimreise». */
+export const REVIEW_BOTTLE_DESIGNS = {
+  BOTTLE_LIQUID: 'Bleiben Sie flüssig',
+  BOTTLE_TEARS: 'Wir sind nah am Wasser gebaut',
+  BOTTLE_GIN: 'Leider kein Gin drin',
+  BOTTLE_THIRST: 'Durst ist schlimmer als Heimweh',
+  BOTTLE_DIVE: 'Kurz mal abgetaucht',
+} as const;
+
 export type ReviewCardDesign = keyof typeof REVIEW_CARD_DESIGNS;
 export type ReviewCupDesign = keyof typeof REVIEW_CUP_DESIGNS;
+export type ReviewBottleDesign = keyof typeof REVIEW_BOTTLE_DESIGNS;
 export type ReviewSaying = keyof typeof REVIEW_SAYINGS;
 /** CLASSIC is the plain design; its headline depends on the place. */
-export type ReviewDesign = 'CLASSIC' | ReviewCardDesign | ReviewSaying | ReviewCupDesign;
+export type ReviewDesign = 'CLASSIC' | ReviewCardDesign | ReviewSaying | ReviewCupDesign | ReviewBottleDesign;
 
 export const REVIEW_DESIGN_TITLES: Record<Exclude<ReviewDesign, 'CLASSIC'>, string> = {
   ...REVIEW_CARD_DESIGNS,
   ...REVIEW_SAYINGS,
   ...REVIEW_CUP_DESIGNS,
+  ...REVIEW_BOTTLE_DESIGNS,
 };
 
 /** The designs a piece can be printed in, CLASSIC first. */
@@ -195,7 +206,9 @@ export function designsFor(material: ReviewQrMaterial, placement: ReviewQrPlacem
         ? REVIEW_CARD_DESIGNS
         : material === 'CUP'
           ? REVIEW_CUP_DESIGNS
-          : {};
+          : material === 'BOTTLE'
+            ? REVIEW_BOTTLE_DESIGNS
+            : {};
   return ['CLASSIC', ...(Object.keys(more) as ReviewDesign[])];
 }
 

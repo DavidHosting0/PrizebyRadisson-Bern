@@ -1,4 +1,4 @@
-import type { ReviewQrPlacement, ReviewSaying } from '@housekeeping/shared';
+import type { ReviewBottleDesign, ReviewQrPlacement, ReviewSaying } from '@housekeeping/shared';
 
 /** One text in German (Swiss spelling) and English; every printed piece carries both. */
 export type PrintText = { de: string; en: string };
@@ -144,7 +144,15 @@ export const GUEST_CARD = {
   field: 'Text für den Gast',
 };
 
-export const BOTTLE: PrintText = { de: 'Keine trockene\nHeimreise.', en: 'No dry trip home.' };
+/** Water to go, for everyone like the coffee. The first line stays dry, the second one gets its feet wet. */
+export const BOTTLES: Record<'CLASSIC' | ReviewBottleDesign, PrintText> = {
+  CLASSIC: { de: 'Keine trockene\nHeimreise.', en: 'No dry trip home.' },
+  BOTTLE_LIQUID: { de: 'Bleiben Sie\nflüssig.', en: 'Stay liquid.' },
+  BOTTLE_TEARS: { de: 'Wir sind nah am\nWasser gebaut.', en: 'We always cry at goodbyes.' },
+  BOTTLE_GIN: { de: 'Leider kein\nGin drin.', en: 'Sadly, no gin in here.' },
+  BOTTLE_THIRST: { de: 'Durst ist schlimmer\nals Heimweh.', en: 'Thirst is worse than homesickness.' },
+  BOTTLE_DIVE: { de: 'Kurz mal\nabgetaucht.', en: 'Gone for a little dive.' },
+};
 
 export const VOUCHER: {
   title: PrintText;

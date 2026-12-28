@@ -1,42 +1,50 @@
-import { askFor, background, CMYK, drawLogo, drawMark, drawQr, text, type Doc, type Palette, type PrintJob, type Side } from './drawing';
+import { BEARS } from './bottle-bears';
+import { askFor, background, CMYK, drawLogo, drawMark, drawQr, text, textHeight, type Doc, type Palette, type PrintJob, type Side } from './drawing';
 import { CODE_FIELD } from './on-the-way';
-import { BOTTLE as TITLE, ON_THE_WAY } from './print-texts';
+import { BOTTLES, ON_THE_WAY, type PrintText } from './print-texts';
 
 /** Label for a half-litre bottle, about 65 mm thick. It goes once around and overlaps. */
 export const BOTTLE = { width: 212, height: 60, overlap: 8 };
 
 const { width, height } = BOTTLE;
 const AROUND = width - BOTTLE.overlap;
-/** Front of the bottle: as wide as the eye sees of a round bottle without turning it. */
-const FRONT = { x: 11, width: 62 };
-const BEAR = 86.2;
-const CODE = { x: 102, y: 9 };
+/** Headline and bear must be seen together without turning the bottle, so the headline stays narrow. */
+const FRONT = { x: 11.5, width: 51 };
+const BEAR = 74;
+const CODE = { x: 96, y: 9 };
 /** Room for what the law and the bottler want on the label. */
-const DETAILS = { x: 168, y: 9, width: 32, height: 37 };
+const DETAILS = { x: 164, y: 9, width: 34, height: 37 };
 /** Height of the water. The headline stands dry above it and gets wet below. */
 const WATER = 27.6;
 
 /** `details` keeps the white field free; labels from the office printer are glued next to the original one. */
 export function bottleLabel(job: PrintJob, details: boolean): Side {
+  const design = job.design in BOTTLES ? (job.design as keyof typeof BOTTLES) : 'CLASSIC';
+  const [title, bear] = [BOTTLES[design], BEARS[design]];
   return {
     width,
     height,
     draw(doc, c, bleed) {
-      const surface = wave(WATER, [0.8, 3, 0.07], [0.45, 5, 0.62], bleed);
+      const surface = wave(WATER, [0.55, 3, 0.07], [0.35, 5, 0.62], bleed);
       background(doc, c.blush, width, height, bleed);
-      if (!details) drawMark(doc, c.rose, 171, 9, 37);
-      headline(doc, c.ink);
-      bear(doc, c, BEAR, WATER + 1);
+      if (!details) drawMark(doc, c.rose, 167, 9, 37);
+      headline(doc, title, c.ink);
+      doc.save().translate(BEAR, WATER + 1);
+      bear.behind(doc, c);
+      doc.restore();
       doc.path(surface).fill(c.pink);
       doc.save().path(surface).clip();
-      headline(doc, c.white);
-      if (!details) drawMark(doc, c.pinkSoft, 171, 9, 37);
+      headline(doc, title, c.white);
+      if (!details) drawMark(doc, c.pinkSoft, 167, 9, 37);
       doc.restore();
-      suitcase(doc, c, BEAR, WATER + 1);
+      doc.save().translate(BEAR, WATER + 1);
+      bear.front?.(doc, c);
+      doc.restore();
       doc.path(wave(53, [1.4, 3, 0.2], [0.7, 4, 0.2], bleed)).fill(c.pinkSoft);
 
-      text(doc, TITLE.en, FRONT.x + 0.3, 40.2, { size: 4.4, colour: c.white, width: FRONT.width });
-      drawLogo(doc, c.white, FRONT.x + FRONT.width - 17, 37.6, 17);
+      const small = { size: 4.3, colour: c.white, width: FRONT.width, leading: 1.2 };
+      text(doc, title.en, FRONT.x + 0.3, 43.6 - textHeight(doc, title.en, small) / 2, small);
+      drawLogo(doc, c.white, BEAR - 8, 39, 15);
       code(doc, c, job);
       if (details) doc.roundedRect(DETAILS.x, DETAILS.y, DETAILS.width, DETAILS.height, 2.2).fill(c.white);
     },
@@ -59,44 +67,16 @@ function wave(y: number, a: Swing, b: Swing, bleed: number): string {
   return `${path} V${height + bleed} H${-bleed} Z`;
 }
 
-/** Both lines as wide as the front. Drawn twice: in black, and in white where the water is. */
-function headline(doc: Doc, colour: Palette['ink']) {
-  const [dry, wet] = TITLE.de.split('\n') as [string, string];
-  const fit = (line: string) => FRONT.width / doc.font('semibold').fontSize(1).widthOfString(line);
-  const [small, large] = [fit(dry), fit(wet)];
-  text(doc, dry, FRONT.x, 6.4, { size: small, colour, bold: true, width: 120 });
-  text(doc, wet, FRONT.x - 0.5, 16.2, { size: large, colour, bold: true, width: 120 });
-}
-
-/** The Bernese bear drifts home on the Aare, holding on to its suitcase. */
-function bear(doc: Doc, c: Palette, x: number, y: number) {
-  doc.save().translate(x, y);
-  doc.ellipse(0, 1, 6.6, 6).fill(c.pink);
-  for (const side of [-1, 1]) {
-    doc.circle(side * 3.9, -12.9, 1.9).fill(c.pink);
-    doc.circle(side * 3.9, -12.9, 0.95).fill(c.rose);
-  }
-  doc.ellipse(0, -9, 5.6, 5.2).fill(c.pink);
-  doc.ellipse(0, -6.9, 2.7, 2.1).fill(c.blush);
-  doc.ellipse(0, -7.9, 1.05, 0.72).fill(c.ink);
-  doc.path('M-1.1 -6.2 Q0 -5.3 1.1 -6.2').lineWidth(0.4).lineCap('round').stroke(c.ink);
-  for (const side of [-1, 1]) {
-    doc.path(`M${side * 0.55} -11.4 H${side * 4.5} Q${side * 4.4} -8.9 ${side * 2.6} -8.9 Q${side * 0.9} -8.9 ${side * 0.55} -11.4 Z`).fill(c.ink);
-  }
-  doc.rect(-0.8, -11.4, 1.6, 0.55).fill(c.ink);
-  doc.restore();
-}
-
-/** Lies on its side: wheels at one end, handle at the other, the bear's paws on top. */
-function suitcase(doc: Doc, c: Palette, x: number, y: number) {
-  doc.save().translate(x, y).rotate(-5);
-  doc.path('M9 -0.2 H11.3 Q12.3 -0.2 12.3 0.8 V4 Q12.3 5 11.3 5 H9').lineWidth(0.8).stroke(c.white);
-  for (const wheel of [-0.7, 5.5]) doc.roundedRect(-12, wheel - 1.1, 3, 2.2, 1.1).fill(c.ink);
-  doc.roundedRect(-10.4, -2.8, 20, 10.4, 2.2).fill(c.white);
-  for (const line of [0.3, 2.6, 4.9]) doc.moveTo(-7.6, line).lineTo(6.8, line);
-  doc.lineWidth(0.75).lineCap('round').stroke(c.rose);
-  for (const side of [-1, 1]) doc.roundedRect(side * 5 - 1.8, -4.4, 3.6, 5, 1.8).fill(c.pink);
-  doc.restore();
+/** Lines as wide as the front, unless they are short. Drawn twice: in black, and in white where the water is. */
+function headline(doc: Doc, title: PrintText, colour: Palette['ink']) {
+  const [dry, wet] = title.de.split('\n') as [string, string];
+  const fit = (line: string, max: number) => Math.min(max, FRONT.width / doc.font('semibold').fontSize(1).widthOfString(line));
+  const [upper, lower] = [fit(dry, 9), fit(wet, 12.4)];
+  // Only the feet get wet, more of it would look crossed out. Capitals are 0.7 em high, the font's line starts 1 em above.
+  const depth = WATER + lower * 0.11;
+  const line = (value: string, size: number, baseline: number) => text(doc, value, FRONT.x - size * 0.03, baseline - size, { size, colour, bold: true, width: 120 });
+  line(dry, upper, depth - lower * 0.7 - 4.3);
+  line(wet, lower, depth);
 }
 
 /** The question stands dry, what to do is under water. */
