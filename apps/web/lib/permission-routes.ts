@@ -99,6 +99,7 @@ export const RECEPTION_NAV: NavItem[] = [
   { href: '/r/review-analyzer/problems', labelKey: 'reviewAnalyzerProblems', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/strengths', labelKey: 'reviewAnalyzerStrengths', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/trends', labelKey: 'reviewAnalyzerTrends', permission: 'REVIEW_ANALYZER_READ' },
+  { href: '/r/review-analyzer/qr', labelKey: 'reviewAnalyzerQr', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/reports', labelKey: 'reviewAnalyzerReports', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/alerts', labelKey: 'reviewAnalyzerAlerts', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/settings', labelKey: 'reviewAnalyzerSettings', permission: 'REVIEW_ANALYZER_READ' },

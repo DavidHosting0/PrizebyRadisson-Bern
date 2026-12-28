@@ -193,6 +193,7 @@
     "reviewAnalyzerProblems": "Problemy",
     "reviewAnalyzerStrengths": "Mocne strony",
     "reviewAnalyzerTrends": "Trendy",
+    "reviewAnalyzerQr": "Karty QR",
     "reviewAnalyzerReports": "Raporty",
     "reviewAnalyzerAlerts": "Alerty",
     "reviewAnalyzerSettings": "Ustawienia",
@@ -449,10 +450,8 @@
   },
   "reviewAnalyzer": {
     "loading": "Ładowanie…",
-    "averageScore": "Średnia ocena",
     "reviews": "Opinie",
     "reviewCount": "{count, plural, one {# opinia} few {# opinie} many {# opinii} other {# opinii}}",
-    "positiveShare": "Pozytywne",
     "negativeShare": "Negatywne",
     "noStrengths": "Jeszcze brak mocnych stron",
     "period": {
@@ -488,23 +487,6 @@
       "SUCCESS": "zakończony",
       "FAILED": "nieudany",
       "EMPTY": "nic nowego"
-    },
-    "overview": {
-      "runImport": "Uruchom import",
-      "importing": "Trwa import…",
-      "importStarted": "Import uruchomiony…",
-      "openAlerts": "Otwarte alerty",
-      "openAlertsHint": "Zobacz stronę „Alerty”",
-      "last24h": "Ostatnie 24 godziny",
-      "last7d": "Ostatnie 7 dni",
-      "importStatus": "Import: {status}",
-      "lastImport": "Ostatni import: {status} · nowe: {imported}, pominięte: {skipped}",
-      "noImport": "Jeszcze nie było importu. Zacznij od „Uruchom import”.",
-      "scoreTrend": "Średnia ocena dziennie",
-      "topStrengths": "Największe zalety",
-      "topProblems": "Najczęstsze problemy",
-      "noProblems": "Jeszcze brak problemów",
-      "volume": "Liczba opinii"
     },
     "list": {
       "search": "Szukaj opinii…",
@@ -560,20 +542,6 @@
       "select": "Wybierz mocną stronę",
       "selectHint": "Wybierz mocną stronę z listy",
       "stats": "{count, plural, one {# wzmianka} few {# wzmianki} many {# wzmianek} other {# wzmianek}} · {pct}% pozytywnych"
-    },
-    "trends": {
-      "apply": "Zastosuj",
-      "days": "{count} dni",
-      "wrongOrder": "Data początkowa musi być wcześniejsza niż końcowa.",
-      "positive": "Pozytywne w %",
-      "negative": "Negatywne w %",
-      "average": "śr. {value}",
-      "noData": "Brak danych w tym okresie.",
-      "weekly": "Tygodniowo",
-      "monthly": "Miesięcznie, z ocenami według kategorii",
-      "noWeeks": "Brak tygodni w tym okresie.",
-      "noMonths": "Brak miesięcy w tym okresie.",
-      "categories": "Kategorie {month}: {scores}"
     },
     "reports": {
       "none": "Jeszcze brak raportów. Powstają po imporcie i ponownym przeliczeniu wskaźników.",
@@ -3629,6 +3597,204 @@
       "error": "Dane o ruchu są teraz częściowo niedostępne.",
       "loadError": "Nie udało się wczytać danych o ruchu.",
       "preparing": "Punkty pomiarowe są przygotowywane; za pierwszym razem trwa to kilka minut."
+    }
+  },
+  "reviews": {
+    "loading": "Ładowanie…",
+    "loadError": "Nie udało się wczytać danych.",
+    "noReviews": "Brak opinii w tym okresie.",
+    "average": "Średnia",
+    "averagePer": {
+      "day": "Średnia dzienna",
+      "week": "Średnia tygodniowa",
+      "month": "Średnia miesięczna",
+      "quarter": "Średnia kwartalna",
+      "year": "Średnia roczna"
+    },
+    "averageOverall": "Cały okres: {score}",
+    "yearAgo": "Rok wcześniej",
+    "running": "jeszcze trwa",
+    "reviewCount": "{count, plural, one {# opinia} few {# opinie} many {# opinii} other {# opinii}}",
+    "granularity": {
+      "label": "Pokaż według",
+      "day": "Dzień",
+      "week": "Tydzień",
+      "month": "Miesiąc",
+      "quarter": "Kwartał",
+      "year": "Rok"
+    },
+    "range": {
+      "label": "Okres",
+      "30d": "30 dni",
+      "90d": "90 dni",
+      "6m": "6 miesięcy",
+      "12m": "12 miesięcy",
+      "year": "Ten rok",
+      "all": "Wszystko",
+      "from": "Od",
+      "to": "Do"
+    },
+    "periodNames": {
+      "week": "Tydz. {number}",
+      "quarter": "K{number}"
+    },
+    "bands": {
+      "top": "9–10",
+      "middle": "7–8",
+      "low": "1–6"
+    },
+    "averageIn": "Średnia {span}",
+    "vsBefore": "do równie długiego okresu wcześniej ({score})",
+    "countBefore": "wcześniej {count}",
+    "topShare": "Udział ocen 9 i 10",
+    "ofReviews": "{count} z {total} opinii",
+    "per100": "Opinie na 100 wyjazdów",
+    "per100Hint": "Wyjazdy ze wszystkich kanałów rezerwacji, nie tylko Booking.com",
+    "noDepartures": "Dla tego okresu nie ma zapisanych wyjazdów.",
+    "averageTitle": "Średnia ocena",
+    "countTitle": "Liczba opinii",
+    "clickHint": "Kliknij punkt, aby zobaczyć opinie",
+    "tableTitle": {
+      "day": "Każdy dzień",
+      "week": "Każdy tydzień",
+      "month": "Każdy miesiąc",
+      "quarter": "Każdy kwartał",
+      "year": "Każdy rok"
+    },
+    "table": {
+      "period": "Okres",
+      "change": "Zmiana",
+      "reviews": "Opinie",
+      "spread": "Rozkład",
+      "per100": "na 100 wyjazdów",
+      "praise": "Najczęściej chwalone",
+      "complaint": "Najczęściej krytykowane",
+      "count": "Liczba"
+    },
+    "showMore": "Pokaż starsze ({count})",
+    "liked": "Podobało się",
+    "disliked": "Nie podobało się",
+    "noText": "Bez tekstu",
+    "openReview": "Otwórz całą opinię",
+    "openAll": "Otwórz wszystkie opinie ({count})",
+    "distributionTitle": "Jak często dana ocena",
+    "by": {
+      "weekday": "Według dnia tygodnia",
+      "country": "Według kraju",
+      "travelType": "Według rodzaju podróży",
+      "language": "Według języka"
+    },
+    "current": {
+      "day": "Dzisiaj",
+      "week": "Ten tydzień",
+      "month": "Ten miesiąc",
+      "year": "Ten rok"
+    },
+    "before": {
+      "day": "Wczoraj: {score}, opinii: {count}",
+      "week": "Zeszły tydzień do tego samego dnia: {score}, opinii: {count}",
+      "month": "Zeszły miesiąc do tego samego dnia: {score}, opinii: {count}",
+      "year": "Zeszły rok do tego samego dnia: {score}, opinii: {count}"
+    },
+    "noComparison": "Jeszcze bez porównania, dane od {date}",
+    "allTime": "Średnia wszystkich opinii",
+    "allTimeHint": "{count, plural, one {# opinia} few {# opinie} many {# opinii} other {# opinii}} od {date}",
+    "goal": "Następny cel",
+    "goalHint": "Potrzeba jeszcze {count, plural, one {# opinii} few {# opinii} many {# opinii} other {# opinii}} z oceną 10",
+    "positive": "Pozytywne opinie",
+    "negativeShare": "Negatywne: {pct}%",
+    "openAlerts": "Otwarte ostrzeżenia",
+    "toAlerts": "Zobacz ostrzeżenia",
+    "weeklyTitle": "Ostatnie 6 miesięcy, tydzień po tygodniu",
+    "toTrends": "Zobacz dni, miesiące i lata",
+    "topStrengths": "Największe zalety",
+    "topProblems": "Najczęstsze problemy",
+    "nothingYet": "Jeszcze nic",
+    "runImport": "Importuj teraz",
+    "importing": "Trwa import…",
+    "lastImport": "Ostatni import: {status}",
+    "noImport": "Jeszcze nie było importu",
+    "qr": {
+      "loading": "Ładowanie…",
+      "loadError": "Nie udało się wczytać danych.",
+      "newButton": "Nowy kod QR",
+      "settingsButton": "Linki i teksty",
+      "scans": "Skany",
+      "compareTitle": "Co działa najlepiej?",
+      "groupLabel": "Porównaj według",
+      "group": {
+        "code": "Karta",
+        "placement": "Miejsce",
+        "material": "Rodzaj"
+      },
+      "noScans": "W tym okresie nie zeskanowano jeszcze żadnego kodu.",
+      "share": "Udział",
+      "perPiece": "Skany na sztukę",
+      "perPieceHint": "Pozwala porównać jeden stojak w recepcji ze 188 w pokojach. Wymaga liczby sztuk.",
+      "effectTitle": "Czy więcej skanów daje więcej opinii?",
+      "effectHint": "Booking.com nie mówi nam, która opinia pochodzi z której karty. Można mierzyć skany na kartę. Dolna krzywa pokazuje, czy to działa: powinna rosnąć, gdy karty zostaną ustawione.",
+      "scansPerWeek": "Skany na tydzień",
+      "ratePerWeek": "Opinie na 100 wyjazdów, tygodniowo",
+      "reviewsPerWeek": "Opinie na tydzień",
+      "printTitle": "Kody QR i pliki do druku",
+      "printHint": "Używaj osobnego kodu dla każdego miejsca, inaczej nie da się go porównać. Plik dla drukarni ma spad, arkusz A4 jest dla drukarki w biurze. Stojaki z drukarni mają format A6, z arkusza A4 format A7; oba składa się i łączy bez kleju. Plakaty mają zawsze format A3. Zawieszki na bagaż mają dwie części z tym samym numerem, jedną na bagaż i jedną dla gościa; każdy plik zawiera nowe numery.",
+      "showArchived": "Pokaż zarchiwizowane ({count})",
+      "hideArchived": "Ukryj zarchiwizowane",
+      "pieces": "{count} szt.",
+      "lastScan": "ostatni skan {date}",
+      "neverScanned": "jeszcze nie skanowano",
+      "print": {
+        "shop": "PDF dla drukarni",
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
+      },
+      "edit": "Edytuj",
+      "archive": "Archiwizuj",
+      "restore": "Przywróć",
+      "actionError": "Nie udało się. Spróbuj ponownie.",
+      "newTitle": "Nowy kod QR",
+      "editTitle": "Edytuj kod QR",
+      "name": "Nazwa",
+      "nameHint": "Tylko dla was, na przykład „Stojak 3. piętro”",
+      "material": "Rodzaj",
+      "placement": "Miejsce",
+      "design": "Projekt",
+      "designClassic": "Standard",
+      "quantity": "Ile sztuk jest ustawionych?",
+      "quantityHint": "Opcjonalnie, do porównania „Skany na sztukę”",
+      "cancel": "Anuluj",
+      "save": "Zapisz",
+      "create": "Utwórz",
+      "saveError": "Nie udało się zapisać. Sprawdź dane.",
+      "settingsTitle": "Linki i teksty",
+      "settings": {
+        "bookingReviewUrl": "Link do Booking.com",
+        "bookingReviewUrlHint": "Działa od razu, także dla już wydrukowanych kart",
+        "contactEmail": "E-mail recepcji",
+        "contactEmailHint": "Jest w kodzie na drugiej stronie stojaków („Anything missing?”). Dotyczy nowych plików do druku",
+        "voucherOfferDe": "Oferta na voucherze, niemiecki",
+        "voucherOfferDeHint": "Dotyczy nowych plików do druku",
+        "voucherOfferEn": "Oferta na voucherze, angielski",
+        "publicBaseUrl": "Adres w kodach QR",
+        "publicBaseUrlHint": "Dotyczy tylko nowych plików do druku. Stary adres musi działać, dopóki karty z nim są w obiegu."
+      },
+      "materials": {
+        "CARD_A7": "Karta A7",
+        "TENT": "Stojak trójkątny",
+        "POSTER": "Plakat",
+        "VOUCHER": "Voucher na napój",
+        "LUGGAGE": "Zawieszka na bagaż"
+      },
+      "placements": {
+        "ROOM": "Pokój",
+        "HOUSEKEEPING": "Po sprzątaniu",
+        "CHECKIN": "Recepcja",
+        "CHECKOUT": "Check-out",
+        "BREAKFAST": "Śniadanie",
+        "BAR": "Bar",
+        "ELEVATOR": "Winda",
+        "OTHER": "Inne miejsce"
+      }
     }
   }
 }

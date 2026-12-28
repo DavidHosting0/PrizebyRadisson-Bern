@@ -46,6 +46,7 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
       '/r/review-analyzer/problems',
       '/r/review-analyzer/strengths',
       '/r/review-analyzer/trends',
+      '/r/review-analyzer/qr',
       '/r/review-analyzer/reports',
       '/r/review-analyzer/alerts',
       '/r/review-analyzer/settings',

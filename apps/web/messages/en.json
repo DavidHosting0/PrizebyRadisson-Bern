@@ -196,6 +196,7 @@
     "reviewAnalyzerProblems": "Problems",
     "reviewAnalyzerStrengths": "Strengths",
     "reviewAnalyzerTrends": "Trends",
+    "reviewAnalyzerQr": "QR cards",
     "reviewAnalyzerReports": "Reports",
     "reviewAnalyzerAlerts": "Alerts",
     "reviewAnalyzerSettings": "Settings"
@@ -486,10 +487,8 @@
   },
   "reviewAnalyzer": {
     "loading": "Loading…",
-    "averageScore": "Average score",
     "reviews": "Reviews",
     "reviewCount": "{count, plural, one {# review} other {# reviews}}",
-    "positiveShare": "Positive",
     "negativeShare": "Negative",
     "noStrengths": "No strengths yet",
     "period": {
@@ -525,23 +524,6 @@
       "SUCCESS": "done",
       "FAILED": "failed",
       "EMPTY": "nothing new"
-    },
-    "overview": {
-      "runImport": "Run import",
-      "importing": "Importing…",
-      "importStarted": "Import started…",
-      "openAlerts": "Open alerts",
-      "openAlertsHint": "See the Alerts page",
-      "last24h": "Last 24 hours",
-      "last7d": "Last 7 days",
-      "importStatus": "Import: {status}",
-      "lastImport": "Last import: {status} · {imported} new, {skipped} skipped",
-      "noImport": "No import yet. Click “Run import” to begin.",
-      "scoreTrend": "Average score per day",
-      "topStrengths": "Biggest strengths",
-      "topProblems": "Most frequent problems",
-      "noProblems": "No problems yet",
-      "volume": "Number of reviews"
     },
     "list": {
       "search": "Search reviews…",
@@ -597,20 +579,6 @@
       "select": "Select a strength",
       "selectHint": "Select a strength from the list",
       "stats": "{count, plural, one {# mention} other {# mentions}} · {pct}% positive"
-    },
-    "trends": {
-      "apply": "Apply",
-      "days": "{count} days",
-      "wrongOrder": "The start date must be before the end date.",
-      "positive": "Positive in %",
-      "negative": "Negative in %",
-      "average": "avg {value}",
-      "noData": "No data in this period.",
-      "weekly": "Per week",
-      "monthly": "Per month, with category scores",
-      "noWeeks": "No weeks in this period.",
-      "noMonths": "No months in this period.",
-      "categories": "Categories {month}: {scores}"
     },
     "reports": {
       "none": "No reports yet. They are created after the import and the recalculation of the figures.",
@@ -3666,6 +3634,204 @@
       "error": "Traffic data is partly unavailable right now.",
       "loadError": "Traffic data could not be loaded.",
       "preparing": "Counting stations are being prepared; the first time takes a few minutes."
+    }
+  },
+  "reviews": {
+    "loading": "Loading…",
+    "loadError": "The data could not be loaded.",
+    "noReviews": "No reviews in this period.",
+    "average": "Average",
+    "averagePer": {
+      "day": "Average per day",
+      "week": "Average per week",
+      "month": "Average per month",
+      "quarter": "Average per quarter",
+      "year": "Average per year"
+    },
+    "averageOverall": "Whole period: {score}",
+    "yearAgo": "Last year",
+    "running": "still running",
+    "reviewCount": "{count, plural, one {# review} other {# reviews}}",
+    "granularity": {
+      "label": "Show per",
+      "day": "Day",
+      "week": "Week",
+      "month": "Month",
+      "quarter": "Quarter",
+      "year": "Year"
+    },
+    "range": {
+      "label": "Period",
+      "30d": "30 days",
+      "90d": "90 days",
+      "6m": "6 months",
+      "12m": "12 months",
+      "year": "This year",
+      "all": "All",
+      "from": "From",
+      "to": "To"
+    },
+    "periodNames": {
+      "week": "Week {number}",
+      "quarter": "Q{number}"
+    },
+    "bands": {
+      "top": "9–10",
+      "middle": "7–8",
+      "low": "1–6"
+    },
+    "averageIn": "Average {span}",
+    "vsBefore": "to the equally long period before ({score})",
+    "countBefore": "{count} before",
+    "topShare": "Share of 9 and 10",
+    "ofReviews": "{count} of {total} reviews",
+    "per100": "Reviews per 100 departures",
+    "per100Hint": "Departures from all booking channels, not only Booking.com",
+    "noDepartures": "No departures are stored for this period.",
+    "averageTitle": "Average score",
+    "countTitle": "Number of reviews",
+    "clickHint": "Click a point to see the reviews behind it",
+    "tableTitle": {
+      "day": "Every day",
+      "week": "Every week",
+      "month": "Every month",
+      "quarter": "Every quarter",
+      "year": "Every year"
+    },
+    "table": {
+      "period": "Period",
+      "change": "Change",
+      "reviews": "Reviews",
+      "spread": "Spread",
+      "per100": "per 100 departures",
+      "praise": "Praised most",
+      "complaint": "Criticised most",
+      "count": "Count"
+    },
+    "showMore": "Show older ({count})",
+    "liked": "Liked",
+    "disliked": "Disliked",
+    "noText": "No text",
+    "openReview": "Open full review",
+    "openAll": "Open all {count} reviews",
+    "distributionTitle": "How often each score was given",
+    "by": {
+      "weekday": "By weekday",
+      "country": "By country",
+      "travelType": "By type of trip",
+      "language": "By language"
+    },
+    "current": {
+      "day": "Today",
+      "week": "This week",
+      "month": "This month",
+      "year": "This year"
+    },
+    "before": {
+      "day": "Yesterday: {score} from {count}",
+      "week": "Last week up to the same day: {score} from {count}",
+      "month": "Last month up to the same day: {score} from {count}",
+      "year": "Last year up to the same day: {score} from {count}"
+    },
+    "noComparison": "No comparison yet, data starts on {date}",
+    "allTime": "Average of all reviews",
+    "allTimeHint": "{count, plural, one {# review} other {# reviews}} since {date}",
+    "goal": "Next goal",
+    "goalHint": "Takes {count, plural, one {# more review} other {# more reviews}} with a score of 10",
+    "positive": "Positive reviews",
+    "negativeShare": "Negative: {pct}%",
+    "openAlerts": "Open alerts",
+    "toAlerts": "See alerts",
+    "weeklyTitle": "The last 6 months, week by week",
+    "toTrends": "See days, months and years",
+    "topStrengths": "Biggest strengths",
+    "topProblems": "Most frequent problems",
+    "nothingYet": "Nothing yet",
+    "runImport": "Import now",
+    "importing": "Importing…",
+    "lastImport": "Last import: {status}",
+    "noImport": "No import yet",
+    "qr": {
+      "loading": "Loading…",
+      "loadError": "The data could not be loaded.",
+      "newButton": "New QR code",
+      "settingsButton": "Links & texts",
+      "scans": "Scans",
+      "compareTitle": "What works best?",
+      "groupLabel": "Compare by",
+      "group": {
+        "code": "Card",
+        "placement": "Place",
+        "material": "Kind"
+      },
+      "noScans": "No code has been scanned in this period yet.",
+      "share": "Share",
+      "perPiece": "Scans per piece",
+      "perPieceHint": "Makes one table tent at reception and 188 in the rooms comparable. Needs the number of pieces.",
+      "effectTitle": "Do more scans bring more reviews?",
+      "effectHint": "Booking.com does not tell us which review came from which card. The scans per card can be measured. The lower curve shows whether it works: it should rise once the cards are on display.",
+      "scansPerWeek": "Scans per week",
+      "ratePerWeek": "Reviews per 100 departures, per week",
+      "reviewsPerWeek": "Reviews per week",
+      "printTitle": "QR codes and print files",
+      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue. Posters are always A3. Luggage tags have two parts with the same number, one for the bag and one for the guest; every file contains new numbers.",
+      "showArchived": "Show archived ({count})",
+      "hideArchived": "Hide archived",
+      "pieces": "{count} pieces",
+      "lastScan": "last scanned {date}",
+      "neverScanned": "never scanned",
+      "print": {
+        "shop": "PDF for print shop",
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
+      },
+      "edit": "Edit",
+      "archive": "Archive",
+      "restore": "Restore",
+      "actionError": "That did not work. Please try again.",
+      "newTitle": "New QR code",
+      "editTitle": "Edit QR code",
+      "name": "Name",
+      "nameHint": "Only for you, for example “Table tent 3rd floor”",
+      "material": "Kind",
+      "placement": "Place",
+      "design": "Design",
+      "designClassic": "Standard",
+      "quantity": "How many pieces are on display?",
+      "quantityHint": "Optional, for the comparison “Scans per piece”",
+      "cancel": "Cancel",
+      "save": "Save",
+      "create": "Create",
+      "saveError": "Saving did not work. Please check the entries.",
+      "settingsTitle": "Links and texts",
+      "settings": {
+        "bookingReviewUrl": "Link to Booking.com",
+        "bookingReviewUrlHint": "Applies at once, also to cards already printed",
+        "contactEmail": "Email of reception",
+        "contactEmailHint": "In the code on the second side of the table tents (“Anything missing?”). Applies to new print files",
+        "voucherOfferDe": "Offer on the voucher, German",
+        "voucherOfferDeHint": "Applies to new print files",
+        "voucherOfferEn": "Offer on the voucher, English",
+        "publicBaseUrl": "Address in the QR codes",
+        "publicBaseUrlHint": "Only applies to new print files. The old address must keep working as long as cards with it are around."
+      },
+      "materials": {
+        "CARD_A7": "A7 card",
+        "TENT": "Table tent",
+        "POSTER": "Poster",
+        "VOUCHER": "Drink voucher",
+        "LUGGAGE": "Luggage tag"
+      },
+      "placements": {
+        "ROOM": "Room",
+        "HOUSEKEEPING": "After cleaning",
+        "CHECKIN": "Reception",
+        "CHECKOUT": "Check-out",
+        "BREAKFAST": "Breakfast",
+        "BAR": "Bar",
+        "ELEVATOR": "Lift",
+        "OTHER": "Other place"
+      }
     }
   }
 }

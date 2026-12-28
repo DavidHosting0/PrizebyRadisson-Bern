@@ -196,6 +196,7 @@
     "reviewAnalyzerProblems": "Probleme",
     "reviewAnalyzerStrengths": "Stärken",
     "reviewAnalyzerTrends": "Trends",
+    "reviewAnalyzerQr": "QR-Karten",
     "reviewAnalyzerReports": "Berichte",
     "reviewAnalyzerAlerts": "Warnungen",
     "reviewAnalyzerSettings": "Einstellungen"
@@ -486,10 +487,8 @@
   },
   "reviewAnalyzer": {
     "loading": "Wird geladen…",
-    "averageScore": "Durchschnitt",
     "reviews": "Bewertungen",
     "reviewCount": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
-    "positiveShare": "Positiv",
     "negativeShare": "Negativ",
     "noStrengths": "Noch keine Stärken",
     "period": {
@@ -525,23 +524,6 @@
       "SUCCESS": "erledigt",
       "FAILED": "fehlgeschlagen",
       "EMPTY": "nichts Neues"
-    },
-    "overview": {
-      "runImport": "Import starten",
-      "importing": "Import läuft…",
-      "importStarted": "Import gestartet…",
-      "openAlerts": "Offene Warnungen",
-      "openAlertsHint": "Siehe Seite «Warnungen»",
-      "last24h": "Letzte 24 Stunden",
-      "last7d": "Letzte 7 Tage",
-      "importStatus": "Import: {status}",
-      "lastImport": "Letzter Import: {status} · {imported} neu, {skipped} übersprungen",
-      "noImport": "Noch kein Import. Mit «Import starten» geht es los.",
-      "scoreTrend": "Durchschnitt pro Tag",
-      "topStrengths": "Grösste Stärken",
-      "topProblems": "Häufigste Probleme",
-      "noProblems": "Noch keine Probleme",
-      "volume": "Anzahl Bewertungen"
     },
     "list": {
       "search": "Bewertungen suchen…",
@@ -597,20 +579,6 @@
       "select": "Stärke auswählen",
       "selectHint": "Wähle eine Stärke aus der Liste",
       "stats": "{count, plural, one {# Nennung} other {# Nennungen}} · {pct} % positiv"
-    },
-    "trends": {
-      "apply": "Anwenden",
-      "days": "{count} Tage",
-      "wrongOrder": "Das Anfangsdatum muss vor dem Enddatum liegen.",
-      "positive": "Positiv in %",
-      "negative": "Negativ in %",
-      "average": "Ø {value}",
-      "noData": "Keine Daten in diesem Zeitraum.",
-      "weekly": "Pro Woche",
-      "monthly": "Pro Monat, mit Noten nach Kategorie",
-      "noWeeks": "Keine Wochen in diesem Zeitraum.",
-      "noMonths": "Keine Monate in diesem Zeitraum.",
-      "categories": "Kategorien {month}: {scores}"
     },
     "reports": {
       "none": "Noch keine Berichte. Sie entstehen nach dem Import und dem Neuberechnen der Kennzahlen.",
@@ -3666,6 +3634,204 @@
       "error": "Verkehrsdaten gerade nicht vollständig erreichbar.",
       "loadError": "Verkehrsdaten konnten nicht geladen werden.",
       "preparing": "Zählstellen werden vorbereitet, das dauert beim ersten Mal ein paar Minuten."
+    }
+  },
+  "reviews": {
+    "loading": "Wird geladen…",
+    "loadError": "Die Daten konnten nicht geladen werden.",
+    "noReviews": "Keine Bewertungen in diesem Zeitraum.",
+    "average": "Durchschnitt",
+    "averagePer": {
+      "day": "Durchschnitt pro Tag",
+      "week": "Durchschnitt pro Woche",
+      "month": "Durchschnitt pro Monat",
+      "quarter": "Durchschnitt pro Quartal",
+      "year": "Durchschnitt pro Jahr"
+    },
+    "averageOverall": "Ganzer Zeitraum: {score}",
+    "yearAgo": "Vorjahr",
+    "running": "läuft noch",
+    "reviewCount": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+    "granularity": {
+      "label": "Anzeigen pro",
+      "day": "Tag",
+      "week": "Woche",
+      "month": "Monat",
+      "quarter": "Quartal",
+      "year": "Jahr"
+    },
+    "range": {
+      "label": "Zeitraum",
+      "30d": "30 Tage",
+      "90d": "90 Tage",
+      "6m": "6 Monate",
+      "12m": "12 Monate",
+      "year": "Dieses Jahr",
+      "all": "Alles",
+      "from": "Von",
+      "to": "Bis"
+    },
+    "periodNames": {
+      "week": "KW {number}",
+      "quarter": "Q{number}"
+    },
+    "bands": {
+      "top": "9–10",
+      "middle": "7–8",
+      "low": "1–6"
+    },
+    "averageIn": "Durchschnitt {span}",
+    "vsBefore": "zum gleich langen Zeitraum davor ({score})",
+    "countBefore": "davor {count}",
+    "topShare": "Anteil 9 und 10",
+    "ofReviews": "{count} von {total} Bewertungen",
+    "per100": "Bewertungen pro 100 Abreisen",
+    "per100Hint": "Abreisen aus allen Buchungskanälen, nicht nur Booking.com",
+    "noDepartures": "Für diesen Zeitraum sind keine Abreisen gespeichert.",
+    "averageTitle": "Durchschnittliche Bewertung",
+    "countTitle": "Anzahl Bewertungen",
+    "clickHint": "Klick auf einen Punkt zeigt die Bewertungen dahinter",
+    "tableTitle": {
+      "day": "Jeder Tag einzeln",
+      "week": "Jede Woche einzeln",
+      "month": "Jeder Monat einzeln",
+      "quarter": "Jedes Quartal einzeln",
+      "year": "Jedes Jahr einzeln"
+    },
+    "table": {
+      "period": "Zeitraum",
+      "change": "Veränderung",
+      "reviews": "Bewertungen",
+      "spread": "Verteilung",
+      "per100": "pro 100 Abreisen",
+      "praise": "Am meisten gelobt",
+      "complaint": "Am meisten kritisiert",
+      "count": "Anzahl"
+    },
+    "showMore": "Ältere anzeigen ({count})",
+    "liked": "Gefallen",
+    "disliked": "Nicht gefallen",
+    "noText": "Ohne Text",
+    "openReview": "Ganze Bewertung öffnen",
+    "openAll": "Alle {count} Bewertungen öffnen",
+    "distributionTitle": "Wie oft welche Note",
+    "by": {
+      "weekday": "Nach Wochentag",
+      "country": "Nach Land",
+      "travelType": "Nach Reiseart",
+      "language": "Nach Sprache"
+    },
+    "current": {
+      "day": "Heute",
+      "week": "Diese Woche",
+      "month": "Dieser Monat",
+      "year": "Dieses Jahr"
+    },
+    "before": {
+      "day": "Gestern: {score} bei {count}",
+      "week": "Letzte Woche bis zum gleichen Tag: {score} bei {count}",
+      "month": "Letzter Monat bis zum gleichen Tag: {score} bei {count}",
+      "year": "Letztes Jahr bis zum gleichen Tag: {score} bei {count}"
+    },
+    "noComparison": "Noch kein Vergleich, Daten erst ab {date}",
+    "allTime": "Durchschnitt aller Bewertungen",
+    "allTimeHint": "{count, plural, one {# Bewertung} other {# Bewertungen}} seit {date}",
+    "goal": "Nächstes Ziel",
+    "goalHint": "Dafür {count, plural, one {fehlt noch # Bewertung} other {fehlen noch # Bewertungen}} mit der Note 10",
+    "positive": "Positive Bewertungen",
+    "negativeShare": "Negativ: {pct} %",
+    "openAlerts": "Offene Warnungen",
+    "toAlerts": "Warnungen ansehen",
+    "weeklyTitle": "Die letzten 6 Monate, Woche für Woche",
+    "toTrends": "Tage, Monate und Jahre ansehen",
+    "topStrengths": "Grösste Stärken",
+    "topProblems": "Häufigste Probleme",
+    "nothingYet": "Noch nichts",
+    "runImport": "Jetzt importieren",
+    "importing": "Import läuft…",
+    "lastImport": "Letzter Import: {status}",
+    "noImport": "Noch kein Import",
+    "qr": {
+      "loading": "Wird geladen…",
+      "loadError": "Die Daten konnten nicht geladen werden.",
+      "newButton": "Neuer QR-Code",
+      "settingsButton": "Links & Texte",
+      "scans": "Scans",
+      "compareTitle": "Was bringt am meisten?",
+      "groupLabel": "Vergleichen nach",
+      "group": {
+        "code": "Karte",
+        "placement": "Ort",
+        "material": "Art"
+      },
+      "noScans": "In diesem Zeitraum wurde noch kein Code gescannt.",
+      "share": "Anteil",
+      "perPiece": "Scans pro Stück",
+      "perPieceHint": "Macht einen Aufsteller an der Rezeption und 188 im Zimmer vergleichbar. Braucht die Stückzahl.",
+      "effectTitle": "Bringen mehr Scans auch mehr Bewertungen?",
+      "effectHint": "Booking.com sagt uns nicht, welche Bewertung von welcher Karte kommt. Messbar sind die Scans pro Karte. Ob es wirkt, zeigt die untere Kurve: Sie sollte steigen, sobald die Karten aufgestellt sind.",
+      "scansPerWeek": "Scans pro Woche",
+      "ratePerWeek": "Bewertungen pro 100 Abreisen, pro Woche",
+      "reviewsPerWeek": "Bewertungen pro Woche",
+      "printTitle": "QR-Codes und Druckdateien",
+      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt. Plakate sind immer A3. Gepäckanhänger haben zwei Teile mit derselben Nummer, einen für das Gepäck und einen für den Gast; jede Datei enthält neue Nummern.",
+      "showArchived": "Archivierte anzeigen ({count})",
+      "hideArchived": "Archivierte ausblenden",
+      "pieces": "{count} Stück",
+      "lastScan": "zuletzt gescannt {date}",
+      "neverScanned": "noch nie gescannt",
+      "print": {
+        "shop": "PDF für Druckerei",
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
+      },
+      "edit": "Bearbeiten",
+      "archive": "Archivieren",
+      "restore": "Zurückholen",
+      "actionError": "Das hat nicht geklappt. Bitte nochmals versuchen.",
+      "newTitle": "Neuer QR-Code",
+      "editTitle": "QR-Code bearbeiten",
+      "name": "Name",
+      "nameHint": "Nur für euch, zum Beispiel «Aufsteller 3. Stock»",
+      "material": "Art",
+      "placement": "Ort",
+      "design": "Design",
+      "designClassic": "Standard",
+      "quantity": "Wie viele Stück sind aufgestellt?",
+      "quantityHint": "Optional, für den Vergleich «Scans pro Stück»",
+      "cancel": "Abbrechen",
+      "save": "Speichern",
+      "create": "Erstellen",
+      "saveError": "Speichern hat nicht geklappt. Bitte die Angaben prüfen.",
+      "settingsTitle": "Links und Texte",
+      "settings": {
+        "bookingReviewUrl": "Link zu Booking.com",
+        "bookingReviewUrlHint": "Gilt sofort, auch für schon gedruckte Karten",
+        "contactEmail": "E-Mail der Rezeption",
+        "contactEmailHint": "Steckt im Code auf der zweiten Seite der Aufsteller («Fehlt noch etwas?»). Gilt für neue Druckdateien",
+        "voucherOfferDe": "Angebot auf dem Voucher, Deutsch",
+        "voucherOfferDeHint": "Gilt für neue Druckdateien",
+        "voucherOfferEn": "Angebot auf dem Voucher, Englisch",
+        "publicBaseUrl": "Adresse in den QR-Codes",
+        "publicBaseUrlHint": "Gilt nur für neue Druckdateien. Die alte Adresse muss weiter funktionieren, solange Karten damit im Umlauf sind."
+      },
+      "materials": {
+        "CARD_A7": "Karte A7",
+        "TENT": "Dreiecksaufsteller",
+        "POSTER": "Plakat",
+        "VOUCHER": "Getränke-Voucher",
+        "LUGGAGE": "Gepäckanhänger"
+      },
+      "placements": {
+        "ROOM": "Zimmer",
+        "HOUSEKEEPING": "Nach der Reinigung",
+        "CHECKIN": "Rezeption",
+        "CHECKOUT": "Check-out",
+        "BREAKFAST": "Frühstück",
+        "BAR": "Bar",
+        "ELEVATOR": "Lift",
+        "OTHER": "Anderer Ort"
+      }
     }
   }
 }

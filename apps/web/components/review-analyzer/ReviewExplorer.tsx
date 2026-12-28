@@ -22,8 +22,9 @@ export function ReviewExplorer() {
   const deepId = searchParams.get('id');
   const [q, setQ] = useState('');
   const [sentiment, setSentiment] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  // The trends page links here with the dates of one period.
+  const [from, setFrom] = useState(searchParams.get('from') ?? '');
+  const [to, setTo] = useState(searchParams.get('to') ?? '');
   const [items, setItems] = useState<GuestReviewRow[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<GuestReviewRow | null>(null);

@@ -24,6 +24,6 @@ import { ReviewAnalyzerScheduler } from './review-analyzer.scheduler';
     ReviewExportService,
     ReviewAnalyzerScheduler,
   ],
-  exports: [ReviewAnalyzerService],
+  exports: [ReviewAnalyzerService, ReviewAnalyticsService],
 })
 export class ReviewAnalyzerModule {}

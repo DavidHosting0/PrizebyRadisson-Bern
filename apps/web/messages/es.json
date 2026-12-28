@@ -193,6 +193,7 @@
     "reviewAnalyzerProblems": "Problemas",
     "reviewAnalyzerStrengths": "Fortalezas",
     "reviewAnalyzerTrends": "Tendencias",
+    "reviewAnalyzerQr": "Tarjetas QR",
     "reviewAnalyzerReports": "Informes",
     "reviewAnalyzerAlerts": "Alertas",
     "reviewAnalyzerSettings": "Ajustes",
@@ -449,10 +450,8 @@
   },
   "reviewAnalyzer": {
     "loading": "Cargando…",
-    "averageScore": "Puntuación media",
     "reviews": "Reseñas",
     "reviewCount": "{count, plural, one {# reseña} other {# reseñas}}",
-    "positiveShare": "Positivas",
     "negativeShare": "Negativas",
     "noStrengths": "Aún no hay puntos fuertes",
     "period": {
@@ -488,23 +487,6 @@
       "SUCCESS": "terminada",
       "FAILED": "fallida",
       "EMPTY": "nada nuevo"
-    },
-    "overview": {
-      "runImport": "Iniciar importación",
-      "importing": "Importando…",
-      "importStarted": "Importación iniciada…",
-      "openAlerts": "Alertas abiertas",
-      "openAlertsHint": "Ver la página «Alertas»",
-      "last24h": "Últimas 24 horas",
-      "last7d": "Últimos 7 días",
-      "importStatus": "Importación: {status}",
-      "lastImport": "Última importación: {status} · {imported} nuevas, {skipped} omitidas",
-      "noImport": "Aún no hay importaciones. Empieza con «Iniciar importación».",
-      "scoreTrend": "Puntuación media por día",
-      "topStrengths": "Mayores puntos fuertes",
-      "topProblems": "Problemas más frecuentes",
-      "noProblems": "Aún no hay problemas",
-      "volume": "Número de reseñas"
     },
     "list": {
       "search": "Buscar reseñas…",
@@ -560,20 +542,6 @@
       "select": "Elige un punto fuerte",
       "selectHint": "Elige un punto fuerte de la lista",
       "stats": "{count, plural, one {# mención} other {# menciones}} · {pct} % positivas"
-    },
-    "trends": {
-      "apply": "Aplicar",
-      "days": "{count} días",
-      "wrongOrder": "La fecha de inicio debe ser anterior a la de fin.",
-      "positive": "Positivas en %",
-      "negative": "Negativas en %",
-      "average": "media {value}",
-      "noData": "No hay datos en este periodo.",
-      "weekly": "Por semana",
-      "monthly": "Por mes, con puntuación por categoría",
-      "noWeeks": "No hay semanas en este periodo.",
-      "noMonths": "No hay meses en este periodo.",
-      "categories": "Categorías {month}: {scores}"
     },
     "reports": {
       "none": "Aún no hay informes. Se crean después de importar y recalcular los datos.",
@@ -3629,6 +3597,204 @@
       "error": "Los datos de tráfico no están disponibles del todo ahora mismo.",
       "loadError": "No se pudieron cargar los datos de tráfico.",
       "preparing": "Se están preparando los puntos de aforo; la primera vez tarda unos minutos."
+    }
+  },
+  "reviews": {
+    "loading": "Cargando…",
+    "loadError": "No se han podido cargar los datos.",
+    "noReviews": "No hay reseñas en este periodo.",
+    "average": "Media",
+    "averagePer": {
+      "day": "Media por día",
+      "week": "Media por semana",
+      "month": "Media por mes",
+      "quarter": "Media por trimestre",
+      "year": "Media por año"
+    },
+    "averageOverall": "Todo el periodo: {score}",
+    "yearAgo": "Año anterior",
+    "running": "en curso",
+    "reviewCount": "{count, plural, one {# reseña} other {# reseñas}}",
+    "granularity": {
+      "label": "Mostrar por",
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes",
+      "quarter": "Trimestre",
+      "year": "Año"
+    },
+    "range": {
+      "label": "Periodo",
+      "30d": "30 días",
+      "90d": "90 días",
+      "6m": "6 meses",
+      "12m": "12 meses",
+      "year": "Este año",
+      "all": "Todo",
+      "from": "Desde",
+      "to": "Hasta"
+    },
+    "periodNames": {
+      "week": "Sem. {number}",
+      "quarter": "T{number}"
+    },
+    "bands": {
+      "top": "9–10",
+      "middle": "7–8",
+      "low": "1–6"
+    },
+    "averageIn": "Media {span}",
+    "vsBefore": "frente al periodo anterior de igual duración ({score})",
+    "countBefore": "antes {count}",
+    "topShare": "Porcentaje de 9 y 10",
+    "ofReviews": "{count} de {total} reseñas",
+    "per100": "Reseñas por cada 100 salidas",
+    "per100Hint": "Salidas de todos los canales de reserva, no solo Booking.com",
+    "noDepartures": "No hay salidas guardadas para este periodo.",
+    "averageTitle": "Puntuación media",
+    "countTitle": "Número de reseñas",
+    "clickHint": "Haz clic en un punto para ver sus reseñas",
+    "tableTitle": {
+      "day": "Cada día",
+      "week": "Cada semana",
+      "month": "Cada mes",
+      "quarter": "Cada trimestre",
+      "year": "Cada año"
+    },
+    "table": {
+      "period": "Periodo",
+      "change": "Cambio",
+      "reviews": "Reseñas",
+      "spread": "Distribución",
+      "per100": "por 100 salidas",
+      "praise": "Lo más elogiado",
+      "complaint": "Lo más criticado",
+      "count": "Número"
+    },
+    "showMore": "Mostrar anteriores ({count})",
+    "liked": "Gustó",
+    "disliked": "No gustó",
+    "noText": "Sin texto",
+    "openReview": "Abrir la reseña completa",
+    "openAll": "Abrir las {count} reseñas",
+    "distributionTitle": "Frecuencia de cada nota",
+    "by": {
+      "weekday": "Por día de la semana",
+      "country": "Por país",
+      "travelType": "Por tipo de viaje",
+      "language": "Por idioma"
+    },
+    "current": {
+      "day": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes",
+      "year": "Este año"
+    },
+    "before": {
+      "day": "Ayer: {score} con {count}",
+      "week": "Semana pasada hasta el mismo día: {score} con {count}",
+      "month": "Mes pasado hasta el mismo día: {score} con {count}",
+      "year": "Año pasado hasta el mismo día: {score} con {count}"
+    },
+    "noComparison": "Aún sin comparación, datos desde {date}",
+    "allTime": "Media de todas las reseñas",
+    "allTimeHint": "{count, plural, one {# reseña} other {# reseñas}} desde {date}",
+    "goal": "Próximo objetivo",
+    "goalHint": "{count, plural, one {Falta # reseña} other {Faltan # reseñas}} con nota 10",
+    "positive": "Reseñas positivas",
+    "negativeShare": "Negativas: {pct} %",
+    "openAlerts": "Alertas abiertas",
+    "toAlerts": "Ver alertas",
+    "weeklyTitle": "Los últimos 6 meses, semana a semana",
+    "toTrends": "Ver días, meses y años",
+    "topStrengths": "Mayores puntos fuertes",
+    "topProblems": "Problemas más frecuentes",
+    "nothingYet": "Nada todavía",
+    "runImport": "Importar ahora",
+    "importing": "Importando…",
+    "lastImport": "Última importación: {status}",
+    "noImport": "Aún no hay importaciones",
+    "qr": {
+      "loading": "Cargando…",
+      "loadError": "No se han podido cargar los datos.",
+      "newButton": "Nuevo código QR",
+      "settingsButton": "Enlaces y textos",
+      "scans": "Escaneos",
+      "compareTitle": "¿Qué funciona mejor?",
+      "groupLabel": "Comparar por",
+      "group": {
+        "code": "Tarjeta",
+        "placement": "Lugar",
+        "material": "Tipo"
+      },
+      "noScans": "Todavía no se ha escaneado ningún código en este periodo.",
+      "share": "Proporción",
+      "perPiece": "Escaneos por unidad",
+      "perPieceHint": "Permite comparar un expositor en recepción con 188 en las habitaciones. Necesita el número de unidades.",
+      "effectTitle": "¿Más escaneos traen más reseñas?",
+      "effectHint": "Booking.com no nos dice de qué tarjeta viene cada reseña. Se pueden medir los escaneos por tarjeta. La curva inferior muestra si funciona: debería subir cuando las tarjetas estén colocadas.",
+      "scansPerWeek": "Escaneos por semana",
+      "ratePerWeek": "Reseñas por cada 100 salidas, por semana",
+      "reviewsPerWeek": "Reseñas por semana",
+      "printTitle": "Códigos QR y archivos de impresión",
+      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento. Los carteles son siempre A3. Las etiquetas de equipaje tienen dos partes con el mismo número, una para el equipaje y otra para el huésped; cada archivo contiene números nuevos.",
+      "showArchived": "Mostrar archivados ({count})",
+      "hideArchived": "Ocultar archivados",
+      "pieces": "{count} unidades",
+      "lastScan": "último escaneo {date}",
+      "neverScanned": "nunca escaneado",
+      "print": {
+        "shop": "PDF para imprenta",
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
+      },
+      "edit": "Editar",
+      "archive": "Archivar",
+      "restore": "Recuperar",
+      "actionError": "No ha funcionado. Inténtalo de nuevo.",
+      "newTitle": "Nuevo código QR",
+      "editTitle": "Editar código QR",
+      "name": "Nombre",
+      "nameHint": "Solo para vosotros, por ejemplo «Expositor 3.ª planta»",
+      "material": "Tipo",
+      "placement": "Lugar",
+      "design": "Diseño",
+      "designClassic": "Estándar",
+      "quantity": "¿Cuántas unidades están colocadas?",
+      "quantityHint": "Opcional, para comparar «Escaneos por unidad»",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "create": "Crear",
+      "saveError": "No se ha podido guardar. Revisa los datos.",
+      "settingsTitle": "Enlaces y textos",
+      "settings": {
+        "bookingReviewUrl": "Enlace a Booking.com",
+        "bookingReviewUrlHint": "Se aplica al momento, también a las tarjetas ya impresas",
+        "contactEmail": "Correo de recepción",
+        "contactEmailHint": "Está en el código de la segunda cara de los expositores («Anything missing?»). Se aplica a los nuevos archivos de impresión",
+        "voucherOfferDe": "Oferta del vale, alemán",
+        "voucherOfferDeHint": "Se aplica a los nuevos archivos de impresión",
+        "voucherOfferEn": "Oferta del vale, inglés",
+        "publicBaseUrl": "Dirección en los códigos QR",
+        "publicBaseUrlHint": "Solo se aplica a nuevos archivos de impresión. La dirección antigua debe seguir funcionando mientras haya tarjetas con ella."
+      },
+      "materials": {
+        "CARD_A7": "Tarjeta A7",
+        "TENT": "Expositor triangular",
+        "POSTER": "Cartel",
+        "VOUCHER": "Vale de bebida",
+        "LUGGAGE": "Etiqueta de equipaje"
+      },
+      "placements": {
+        "ROOM": "Habitación",
+        "HOUSEKEEPING": "Tras la limpieza",
+        "CHECKIN": "Recepción",
+        "CHECKOUT": "Check-out",
+        "BREAKFAST": "Desayuno",
+        "BAR": "Bar",
+        "ELEVATOR": "Ascensor",
+        "OTHER": "Otro lugar"
+      }
     }
   }
 }
