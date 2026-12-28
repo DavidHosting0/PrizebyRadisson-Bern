@@ -1115,6 +1115,8 @@
       "legendCheckedOut": "Check-out yapıldı"
     },
     "arrivalCheck": {
+      "remarksNoKey": "{count, plural, one {# not} other {# not}} yapay zekâyı bekliyor: kayıtlı anahtar yok (Admin → KI → Anreise-Check: Bemerkungen).",
+      "remarksAiError": "{count, plural, one {# not} other {# not}} yapay zekâyı bekliyor. Şu anda yanıt vermiyor, otomatik olarak yeniden denenecek.",
       "description": "Rezervasyonları seçin ve kontrolü başlatın",
       "syncReservations": "Rezervasyonları senkronize et",
       "tabArrivals": "Gelişler",
@@ -2131,6 +2133,7 @@
     "errorSelectRoomAndItem": "Bir oda ve eşya seçin."
   },
   "shiftNotes": {
+    "automaticAuthor": "Arrival Check · otomatik",
     "title": "Vardiya notları",
     "subtitleTodayShift": "{shiftLabel} · {day}",
     "subtitleDaysWithNotes": "Notlu günler",

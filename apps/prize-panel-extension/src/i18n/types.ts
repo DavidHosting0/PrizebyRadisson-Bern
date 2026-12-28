@@ -202,6 +202,7 @@ export type ExtensionMessages = {
     statusDone: string;
     statusInfo: string;
     editedSuffix: string;
+    automaticAuthor: string;
     ariaMarkOpen: string;
     ariaMarkDone: string;
     edit: string;
@@ -407,6 +408,7 @@ export type ExtensionMessages = {
     groupBernTicket: string;
     groupRooms: string;
     groupCharges: string;
+    groupHrs: string;
     placeReservation: string;
     placeList: string;
     placeRooms: string;
@@ -414,6 +416,12 @@ export type ExtensionMessages = {
     withAssignAll: string;
     size: string;
     reset: string;
+  };
+  /** Billing address from HRS, next to the BernTicket. */
+  emmaHrs: {
+    label: string;
+    title: string;
+    hint: string;
   };
   bookingReply: {
     brand: string;

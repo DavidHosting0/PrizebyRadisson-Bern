@@ -1232,6 +1232,8 @@
       "openBackupOverview": "Backup-Übersicht öffnen"
     },
     "arrivalCheck": {
+      "remarksNoKey": "{count, plural, one {# Bemerkung wartet} other {# Bemerkungen warten}} auf die KI: Es ist kein Key hinterlegt (Admin → KI → Anreise-Check: Bemerkungen).",
+      "remarksAiError": "{count, plural, one {# Bemerkung wartet} other {# Bemerkungen warten}} auf die KI. Sie antwortet gerade nicht, es wird automatisch weiter versucht.",
       "description": "Reservierungen auswählen und Check starten",
       "syncReservations": "Reservierungen synchronisieren",
       "tabArrivals": "Anreisen",
@@ -2270,6 +2272,7 @@
     "errorSelectRoomAndItem": "Zimmer und Artikel auswählen."
   },
   "shiftNotes": {
+    "automaticAuthor": "Arrival Check · automatisch",
     "title": "Schichtnotizen",
     "subtitleTodayShift": "{shiftLabel} · {day}",
     "subtitleDaysWithNotes": "Tage mit Notizen",

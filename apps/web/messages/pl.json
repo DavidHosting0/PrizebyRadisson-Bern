@@ -1195,6 +1195,8 @@
       "openBackupOverview": "Otwórz przegląd kopii"
     },
     "arrivalCheck": {
+      "remarksNoKey": "{count, plural, one {# uwaga czeka} few {# uwagi czekają} many {# uwag czeka} other {# uwagi czeka}} na AI: brak zapisanego klucza (Admin → KI → Anreise-Check: Bemerkungen).",
+      "remarksAiError": "{count, plural, one {# uwaga czeka} few {# uwagi czekają} many {# uwag czeka} other {# uwagi czeka}} na AI. Teraz nie odpowiada, kolejne próby następują automatycznie.",
       "description": "Wybierz rezerwacje i uruchom kontrolę",
       "syncReservations": "Synchronizuj rezerwacje",
       "tabArrivals": "Przyjazdy",
@@ -2131,6 +2133,7 @@
     "errorSelectRoomAndItem": "Wybierz pokój i przedmiot."
   },
   "shiftNotes": {
+    "automaticAuthor": "Kontrola przyjazdu · automatycznie",
     "title": "Notatki zmiany",
     "subtitleTodayShift": "{shiftLabel} · {day}",
     "subtitleDaysWithNotes": "Dni z notatkami",

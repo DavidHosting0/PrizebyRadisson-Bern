@@ -25,6 +25,7 @@ import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/com
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { ArrivalCheckOpenManualCases } from '@/components/reception/ArrivalCheckOpenManualCases';
+import { ArrivalRemarksNotice } from '@/components/reception/ArrivalRemarksNotice';
 import { MorningBriefDialog } from '@/components/reception/MorningBriefDialog';
 
 export default function ArrivalCheckPage() {
@@ -230,6 +231,8 @@ export default function ArrivalCheckPage() {
               </Link>
             </div>
           )}
+
+          <ArrivalRemarksNotice />
 
           <ArrivalCheckOpenManualCases />
 

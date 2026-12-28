@@ -207,6 +207,7 @@ const uk: ExtensionMessages = {
     statusDone: 'Готово',
     statusInfo: 'Інфо',
     editedSuffix: '· ред.',
+    automaticAuthor: 'Arrival Check · автоматично',
     ariaMarkOpen: 'Позначити як відкрите',
     ariaMarkDone: 'Позначити як виконане',
     edit: 'Редагувати',
@@ -430,6 +431,7 @@ const uk: ExtensionMessages = {
     groupBernTicket: 'Коди BernTicket',
     groupRooms: 'Пропозиції номерів',
     groupCharges: 'Паркінг і сніданок',
+    groupHrs: 'Адреса для рахунку від HRS',
     placeReservation: 'Бронювання та заїзд',
     placeList: 'Список заїздів',
     placeRooms: 'Стан номерів',
@@ -437,6 +439,11 @@ const uk: ExtensionMessages = {
     withAssignAll: 'З кнопкою «{{button}}»',
     size: 'Розмір',
     reset: 'Повернути стандартні',
+  },
+  emmaHrs: {
+    label: 'Рахунок на',
+    title: 'Адреса для рахунку від HRS',
+    hint: 'HRS часто пропускає умлаути, перевірте адресу. Натисніть, щоб скопіювати.',
   },
   bookingReply: {
     brand: 'PrizeBern',

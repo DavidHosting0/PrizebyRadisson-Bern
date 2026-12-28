@@ -1232,6 +1232,8 @@
       "openBackupOverview": "Open backup overview"
     },
     "arrivalCheck": {
+      "remarksNoKey": "{count, plural, one {# remark is} other {# remarks are}} waiting for the AI: no key is stored (Admin → KI → Anreise-Check: Bemerkungen).",
+      "remarksAiError": "{count, plural, one {# remark is} other {# remarks are}} waiting for the AI. It is not answering right now; the check keeps trying by itself.",
       "description": "Select reservations and start check",
       "syncReservations": "Sync reservations",
       "tabArrivals": "Arrivals",
@@ -2270,6 +2272,7 @@
     "errorSelectRoomAndItem": "Select a room and an item."
   },
   "shiftNotes": {
+    "automaticAuthor": "Arrival Check · automatic",
     "title": "Shift notes",
     "subtitleTodayShift": "{shiftLabel} · {day}",
     "subtitleDaysWithNotes": "Days with notes",

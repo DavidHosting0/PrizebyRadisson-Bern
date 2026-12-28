@@ -207,6 +207,7 @@ const tr: ExtensionMessages = {
     statusDone: 'Tamam',
     statusInfo: 'Bilgi',
     editedSuffix: '· düzeltildi',
+    automaticAuthor: 'Arrival Check · otomatik',
     ariaMarkOpen: 'Açık olarak işaretle',
     ariaMarkDone: 'Tamamlandı olarak işaretle',
     edit: 'Düzenle',
@@ -430,6 +431,7 @@ const tr: ExtensionMessages = {
     groupBernTicket: 'BernTicket kodları',
     groupRooms: 'Oda önerileri',
     groupCharges: 'Otopark ve kahvaltı',
+    groupHrs: 'HRS fatura adresi',
     placeReservation: 'Rezervasyon ve check-in',
     placeList: 'Check-in listesi',
     placeRooms: 'Oda durumu',
@@ -437,6 +439,11 @@ const tr: ExtensionMessages = {
     withAssignAll: '“{{button}}” düğmesiyle birlikte',
     size: 'Boyut',
     reset: 'Varsayılana döndür',
+  },
+  emmaHrs: {
+    label: 'Fatura adresi',
+    title: 'HRS fatura adresi',
+    hint: 'HRS noktalı harfleri çoğu zaman yazmaz, lütfen kontrol edin. Kopyalamak için tıklayın.',
   },
   bookingReply: {
     brand: 'PrizeBern',
