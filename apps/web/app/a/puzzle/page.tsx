@@ -539,17 +539,17 @@ function ActionsSection() {
             <Link href="/a/roles" className="text-[#85B7EB] hover:underline">
               Rollen
             </Link>{' '}
-            in der Gruppe „Puzzel tickets“ oder einzeln beim Benutzer:
+            in der Gruppe „Puzzel-Tickets“ oder einzeln beim Benutzer:
           </p>
           <ul className="mt-2 space-y-1 text-sm text-slate-300">
             <li>
-              <span className="text-slate-100">See Puzzel</span> – Menüeintrag und Ticketliste
+              <span className="text-slate-100">Puzzel sehen</span> – Menüeintrag und Ticketliste
             </li>
             <li>
-              <span className="text-slate-100">Open Puzzel tickets</span> – E-Mails, Auswertung und Antwortvorschlag lesen
+              <span className="text-slate-100">Puzzel-Tickets öffnen</span> – E-Mails, Auswertung und Antwortvorschlag lesen
             </li>
             <li>
-              <span className="text-slate-100">Handle Puzzel tickets</span> – übernehmen, Status ändern, antworten (nur wenn oben eingeschaltet)
+              <span className="text-slate-100">Puzzel-Tickets bearbeiten</span> – übernehmen, Status ändern, antworten (nur wenn oben eingeschaltet)
             </li>
           </ul>
           <p className="mt-2 text-xs text-sidebar-muted">Admins dürfen immer alles. Alle anderen sehen Puzzel erst, wenn du ihnen die Rechte gibst – auch „Reception — Full“ hat sie standardmässig nicht.</p>

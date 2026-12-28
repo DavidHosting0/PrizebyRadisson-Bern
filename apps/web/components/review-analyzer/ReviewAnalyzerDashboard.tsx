@@ -18,6 +18,7 @@ import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { Button } from '@/components/ui/Button';
 import { reviewApi } from '@/lib/review-analyzer-api';
+import { useReviewTexts } from '@/lib/review-texts';
 import type { ReviewAnalyzerOverview } from '@housekeeping/shared';
 import { RaBadge, RaSection, RaStat, priorityTone } from './RaUi';
 import { getTokens } from '@/lib/api';
@@ -28,6 +29,8 @@ function fmt(n: number, digits = 1) {
 
 export function ReviewAnalyzerDashboard() {
   const tNav = useTranslations('nav');
+  const t = useTranslations('reviewAnalyzer');
+  const { known, topic, importStatus } = useReviewTexts();
   const { enterMobile } = useReceptionMobileMode();
   const [data, setData] = useState<ReviewAnalyzerOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +81,7 @@ export function ReviewAnalyzerDashboard() {
     setError(null);
     try {
       const res = (await reviewApi.importNow()) as { message?: string; started?: boolean };
-      setJobStatus(res.message ?? 'Import started…');
+      setJobStatus(res.message ?? t('overview.importStarted'));
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -114,7 +117,7 @@ export function ReviewAnalyzerDashboard() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="secondary" disabled={busy} onClick={() => void runImport()}>
-              {busy ? 'Importing…' : 'Run import'}
+              {busy ? t('overview.importing') : t('overview.runImport')}
             </Button>
             <Button variant="secondary" onClick={() => void download('csv')}>
               CSV
@@ -133,102 +136,109 @@ export function ReviewAnalyzerDashboard() {
         <div className="space-y-4 p-4 md:p-6">
           {error ? <p className="text-sm text-rose-300">{error}</p> : null}
           {!data ? (
-            <p className="text-sm text-sidebar-muted">Loading…</p>
+            <p className="text-sm text-sidebar-muted">{t('loading')}</p>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <RaStat label="Average score" value={fmt(data.averageScore)} />
-                <RaStat label="Reviews" value={data.reviewCount} />
-                <RaStat label="Positive %" value={`${fmt(data.positivePct, 0)}%`} />
-                <RaStat label="Negative %" value={`${fmt(data.negativePct, 0)}%`} />
-                <RaStat label="Open alerts" value={data.criticalOpen} hint="See Alerts page" />
+                <RaStat label={t('averageScore')} value={fmt(data.averageScore)} />
+                <RaStat label={t('reviews')} value={data.reviewCount} />
+                <RaStat label={t('positiveShare')} value={`${fmt(data.positivePct, 0)}%`} />
+                <RaStat label={t('negativeShare')} value={`${fmt(data.negativePct, 0)}%`} />
+                <RaStat
+                  label={t('overview.openAlerts')}
+                  value={data.criticalOpen}
+                  hint={t('overview.openAlertsHint')}
+                />
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
-                <RaStat label="Last 24h" value={data.reviewsLast24h} />
-                <RaStat label="Last 7 days" value={data.reviewsLast7d} />
-                <RaStat label="This month" value={data.reviewsThisMonth} />
+                <RaStat label={t('overview.last24h')} value={data.reviewsLast24h} />
+                <RaStat label={t('overview.last7d')} value={data.reviewsLast7d} />
+                <RaStat label={t('period.month')} value={data.reviewsThisMonth} />
               </div>
 
               {jobStatus ? (
-                <p className="text-xs text-sky-300">Import status: {jobStatus}</p>
+                <p className="text-xs text-sky-300">{t('overview.importStatus', { status: importStatus(jobStatus) })}</p>
               ) : null}
 
               {data.latestImport ? (
                 <p className="text-xs text-sidebar-muted">
-                  Last import: {data.latestImport.status} · +{data.latestImport.importedCount} / skipped{' '}
-                  {data.latestImport.skippedCount}
+                  {t('overview.lastImport', {
+                    status: known('jobStatus', data.latestImport.status),
+                    imported: data.latestImport.importedCount,
+                    skipped: data.latestImport.skippedCount,
+                  })}
                   {data.latestImport.errorMessage ? ` · ${data.latestImport.errorMessage}` : ''}
                 </p>
               ) : (
-                <p className="text-xs text-sidebar-muted">No import runs yet — trigger Run import.</p>
+                <p className="text-xs text-sidebar-muted">{t('overview.noImport')}</p>
               )}
 
-              <RaSection title="Score trend (daily)">
+              <RaSection title={t('overview.scoreTrend')}>
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={trend}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
+                      <CartesianGrid stroke="var(--chart-grid)" />
+                      <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} />
                       <YAxis
                         domain={[0, 10]}
-                        stroke="#94a3b8"
+                        stroke="var(--chart-axis)"
                         fontSize={11}
                         tickFormatter={(v) => Number(v).toFixed(1)}
                       />
                       <Tooltip
-                        contentStyle={{ background: '#0f172a', border: '1px solid #334155' }}
+                        contentStyle={{ background: 'var(--chart-tip)', border: '1px solid var(--chart-tip-line)' }}
                         formatter={(value) => [
                           Number(value ?? 0).toFixed(1),
-                          'Average score',
+                          t('averageScore'),
                         ]}
                       />
-                      <Line type="monotone" dataKey="averageScore" stroke="#38bdf8" strokeWidth={2} dot={false} />
+                      <Line type="monotone" dataKey="averageScore" stroke="var(--chart-blue)" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               </RaSection>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                <RaSection title="Top strengths">
+                <RaSection title={t('overview.topStrengths')}>
                   <ul className="space-y-2">
                     {data.topStrengths.map((s) => (
                       <li key={s.topicId} className="flex items-center justify-between text-sm text-white">
-                        <span>{s.name}</span>
+                        <span>{topic(s.name)}</span>
                         <span className="text-sidebar-muted">{s.mentions}</span>
                       </li>
                     ))}
                     {!data.topStrengths.length ? (
-                      <li className="text-sm text-sidebar-muted">No strengths yet</li>
+                      <li className="text-sm text-sidebar-muted">{t('noStrengths')}</li>
                     ) : null}
                   </ul>
                 </RaSection>
-                <RaSection title="Top problems">
+                <RaSection title={t('overview.topProblems')}>
                   <ul className="space-y-2">
                     {data.topProblems.map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-white">
-                        <span>{p.title}</span>
+                        <span>{topic(p.title)}</span>
                         <div className="flex items-center gap-2">
                           <span className="text-sidebar-muted">{p.mentionCount}</span>
-                          <RaBadge tone={priorityTone(p.priority)}>{p.priority}</RaBadge>
+                          <RaBadge tone={priorityTone(p.priority)}>{known('priority', p.priority)}</RaBadge>
                         </div>
                       </li>
                     ))}
                     {!data.topProblems.length ? (
-                      <li className="text-sm text-sidebar-muted">No problems yet</li>
+                      <li className="text-sm text-sidebar-muted">{t('overview.noProblems')}</li>
                     ) : null}
                   </ul>
                 </RaSection>
               </div>
 
-              <RaSection title="Review volume">
+              <RaSection title={t('overview.volume')}>
                 <div className="h-56">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={trend}>
-                      <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                      <XAxis dataKey="label" stroke="#94a3b8" fontSize={11} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155' }} />
-                      <Bar dataKey="reviewCount" fill="#64748b" />
+                      <CartesianGrid stroke="var(--chart-grid)" />
+                      <XAxis dataKey="label" stroke="var(--chart-axis)" fontSize={11} />
+                      <YAxis stroke="var(--chart-axis)" fontSize={11} />
+                      <Tooltip contentStyle={{ background: 'var(--chart-tip)', border: '1px solid var(--chart-tip-line)' }} />
+                      <Bar dataKey="reviewCount" name={t('reviews')} fill="#64748b" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

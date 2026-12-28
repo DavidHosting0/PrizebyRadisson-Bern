@@ -11,7 +11,7 @@ import {
   IconUsers,
 } from './BreakfastIcons';
 
-const CARD = 'rounded-2xl border border-white/10 bg-white/[0.04]';
+const CARD = 'rounded-2xl border border-white/10 bg-white/[0.04] light:bg-white';
 
 function StatCard({
   icon,
@@ -34,7 +34,7 @@ function StatCard({
       title={title}
       className={clsx(
         'flex min-w-0 items-center gap-2 rounded-2xl border px-3 py-2.5',
-        danger ? 'border-red-400/35 bg-red-500/10' : 'border-white/10 bg-white/[0.04]',
+        danger ? 'border-red-400/35 bg-red-500/10' : 'border-white/10 bg-white/[0.04] light:bg-white',
         className,
       )}
     >

@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -22,6 +23,7 @@ type Props = {
 export function RequirePermission({ permission, permissions, shellNav, children }: Props) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const t = useTranslations('common');
   const path = usePathname();
 
   const required = permission ? [permission] : (permissions ?? []);
@@ -49,7 +51,7 @@ export function RequirePermission({ permission, permissions, shellNav, children 
   if (loading || !user) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <p className="text-sm text-ink-muted">Loading…</p>
+        <p className="text-sm text-ink-muted">{t('loading')}</p>
       </div>
     );
   }
@@ -57,7 +59,7 @@ export function RequirePermission({ permission, permissions, shellNav, children 
   if (!allowed) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <p className="text-sm text-ink-muted">Loading…</p>
+        <p className="text-sm text-ink-muted">{t('loading')}</p>
       </div>
     );
   }

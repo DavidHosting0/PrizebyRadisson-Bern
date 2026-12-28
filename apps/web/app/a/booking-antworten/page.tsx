@@ -103,11 +103,11 @@ function HowItWorksSection({ aiConfigured, model }: { aiConfigured: boolean; mod
 
       <h3 className="mb-1 mt-5 text-xs text-sidebar-muted">Wer es nutzen darf</h3>
       <p className="max-w-prose leading-relaxed text-slate-300">
-        Admins immer. Alle anderen brauchen das Recht <span className="text-slate-100">Suggest Booking replies</span> – unter{' '}
+        Admins immer. Alle anderen brauchen das Recht <span className="text-slate-100">Booking-Antworten vorschlagen</span> – unter{' '}
         <Link href="/a/roles" className="text-[#85B7EB] hover:underline">
           Rollen
         </Link>{' '}
-        in der Gruppe „Booking review replies“ oder einzeln beim Benutzer. Ohne das Recht zeigt die Extension den Knopf nicht.
+        in der Gruppe „Antworten auf Booking-Bewertungen“ oder einzeln beim Benutzer. Ohne das Recht zeigt die Extension den Knopf nicht.
       </p>
 
       <h3 className="mb-1 mt-5 text-xs text-sidebar-muted">KI</h3>

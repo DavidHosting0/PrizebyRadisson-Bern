@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
+import { AppPageChrome } from '@/components/nav/AppPageChrome';
 import { compareRoomNumbers, floorFromRoomNumber } from '@housekeeping/shared';
 import { useAuth } from '@/lib/auth-context';
 import { hasPermission } from '@/lib/permission-routes';
@@ -116,120 +117,118 @@ export default function SupervisorMobileRackPage() {
     floor != null ? tRooms('floorN', { floor }) : tRooms('noFloor');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col p-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">{tNav('rack')}</h1>
-        <p className="mt-1 text-sm text-sidebar-muted">{tRack('subtitle')}</p>
-      </div>
-
-      {!canRead ? (
-        <p className="mt-4 text-sm text-sidebar-muted">{tRack('noPermission')}</p>
-      ) : (
-        <>
-          <ul aria-label={tRack('legendLabel')} className="mt-3 flex flex-wrap gap-1.5">
-            {LEGEND_STATUSES.map((s) => (
-              <li
-                key={s}
-                className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-white/[0.04] px-2.5 py-1 text-xs text-slate-300"
-              >
-                <span className={clsx('h-2.5 w-2.5 rounded-[3px]', LEGEND_DOT[s])} aria-hidden />
-                {statusLabel(s)}
-                <span className="font-semibold tabular-nums text-white">{counts[s] ?? 0}</span>
-              </li>
-            ))}
-          </ul>
-          {showOccupancy && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-sidebar-muted">{tRack('today')}</span>
-              <ul role="list" className="contents">
-                {RACK_OCCUPANCY_KINDS.map((kind) => (
-                  <li
-                    key={kind}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-white/[0.04] py-[3px] pl-1 pr-2.5 text-xs text-slate-300"
-                  >
-                    <RackOccupancyTag kind={kind} className="rounded-full px-1.5" />
-                    <span className="font-semibold tabular-nums text-white">{occupancyCounts[kind] ?? 0}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {isLoading && <p className="mt-4 text-sm text-sidebar-muted">{tCommon('loading')}</p>}
-          {isError && <p className="mt-4 text-sm text-red-300">{tRack('loadFailed')}</p>}
-          {!isLoading && !isError && rooms.length === 0 && (
-            <p className="mt-4 text-sm text-sidebar-muted">{tRack('noRooms')}</p>
-          )}
-
-          {floors.map((group) => (
-            <section key={group.floor ?? 'none'} className="mt-5" aria-label={floorTitle(group.floor)}>
-              <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-sidebar-border pb-2">
-                <h2 className="text-[15px] font-semibold text-white">{floorTitle(group.floor)}</h2>
-                <span className="text-xs text-sidebar-muted">
-                  {tRack('floorSummary', { count: group.rooms.length, dirty: group.dirty })}
-                  {group.departures > 0 && ` · ${tRack('floorDepartures', { count: group.departures })}`}
-                </span>
-              </div>
-              <ul className="grid grid-cols-5 gap-2">
-                {group.rooms.map((r) => {
-                  const status = rackStatus(r.derivedStatus);
-                  const kind = rackOccupancyKind(r.occupancy);
-                  return (
-                    <li key={r.id} className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(r.id)}
-                        aria-label={[tHk('room', { number: r.roomNumber }), statusLabel(status), kind && occupancyLabel(kind)]
-                          .filter(Boolean)
-                          .join(', ')}
-                        className={clsx(
-                          'flex w-full flex-col items-center justify-center gap-1 rounded-lg px-0 text-base font-bold tabular-nums leading-none transition-shadow tap-scale focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
-                          showOccupancy ? 'h-14' : 'h-12',
-                          floorPlanStatusClasses[status] ?? TILE_FALLBACK,
-                          selectedId === r.id && 'outline outline-2 outline-offset-2 outline-white',
-                        )}
-                      >
-                        {r.roomNumber}
-                        {kind && <RackOccupancyTag kind={kind} />}
-                      </button>
+    <>
+      <AppPageChrome title={tNav('rack')} description={tRack('subtitle')} />
+      <div className="flex min-h-0 flex-1 flex-col p-4">
+        {!canRead ? (
+          <p className="mt-4 text-sm text-sidebar-muted">{tRack('noPermission')}</p>
+        ) : (
+          <>
+            <ul aria-label={tRack('legendLabel')} className="mt-3 flex flex-wrap gap-1.5">
+              {LEGEND_STATUSES.map((s) => (
+                <li
+                  key={s}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-white/[0.04] px-2.5 py-1 text-xs text-slate-300"
+                >
+                  <span className={clsx('h-2.5 w-2.5 rounded-[3px]', LEGEND_DOT[s])} aria-hidden />
+                  {statusLabel(s)}
+                  <span className="font-semibold tabular-nums text-white">{counts[s] ?? 0}</span>
+                </li>
+              ))}
+            </ul>
+            {showOccupancy && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-sidebar-muted">{tRack('today')}</span>
+                <ul role="list" className="contents">
+                  {RACK_OCCUPANCY_KINDS.map((kind) => (
+                    <li
+                      key={kind}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-white/[0.04] py-[3px] pl-1 pr-2.5 text-xs text-slate-300"
+                    >
+                      <RackOccupancyTag kind={kind} className="rounded-full px-1.5" />
+                      <span className="font-semibold tabular-nums text-white">{occupancyCounts[kind] ?? 0}</span>
                     </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </>
-      )}
+                  ))}
+                </ul>
+              </div>
+            )}
 
-      <RackRoomSheet
-        room={selected}
-        floor={selected ? roomFloor(selected) : null}
-        onClose={() => setSelectedId(null)}
-        onReport={(kind, room) => {
-          setSelectedId(null);
-          setReport({ kind, room });
-        }}
-      />
+            {isLoading && <p className="mt-4 text-sm text-sidebar-muted">{tCommon('loading')}</p>}
+            {isError && <p className="mt-4 text-sm text-red-300">{tRack('loadFailed')}</p>}
+            {!isLoading && !isError && rooms.length === 0 && (
+              <p className="mt-4 text-sm text-sidebar-muted">{tRack('noRooms')}</p>
+            )}
 
-      {report?.kind === 'damage' && (
-        <DamageReportModal
-          open
-          onClose={() => setReport(null)}
-          roomId={report.room.id}
-          roomNumber={report.room.roomNumber}
+            {floors.map((group) => (
+              <section key={group.floor ?? 'none'} className="mt-5" aria-label={floorTitle(group.floor)}>
+                <div className="mb-2.5 flex items-baseline justify-between gap-2 border-b border-sidebar-border pb-2">
+                  <h2 className="text-[15px] font-semibold text-white">{floorTitle(group.floor)}</h2>
+                  <span className="text-xs text-sidebar-muted">
+                    {tRack('floorSummary', { count: group.rooms.length, dirty: group.dirty })}
+                    {group.departures > 0 && ` · ${tRack('floorDepartures', { count: group.departures })}`}
+                  </span>
+                </div>
+                <ul className="grid grid-cols-5 gap-2">
+                  {group.rooms.map((r) => {
+                    const status = rackStatus(r.derivedStatus);
+                    const kind = rackOccupancyKind(r.occupancy);
+                    return (
+                      <li key={r.id} className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(r.id)}
+                          aria-label={[tHk('room', { number: r.roomNumber }), statusLabel(status), kind && occupancyLabel(kind)]
+                            .filter(Boolean)
+                            .join(', ')}
+                          className={clsx(
+                            'flex w-full flex-col items-center justify-center gap-1 rounded-lg px-0 text-base font-bold tabular-nums leading-none transition-shadow tap-scale focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+                            showOccupancy ? 'h-14' : 'h-12',
+                            floorPlanStatusClasses[status] ?? TILE_FALLBACK,
+                            selectedId === r.id && 'outline outline-2 outline-offset-2 outline-white',
+                          )}
+                        >
+                          {r.roomNumber}
+                          {kind && <RackOccupancyTag kind={kind} />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </>
+        )}
+
+        <RackRoomSheet
+          room={selected}
+          floor={selected ? roomFloor(selected) : null}
+          onClose={() => setSelectedId(null)}
+          onReport={(kind, room) => {
+            setSelectedId(null);
+            setReport({ kind, room });
+          }}
         />
-      )}
-      {report?.kind === 'lost' && (
-        // The modal sits at z-50 like the install banner; lift it above the banner and bottom nav.
-        <div className="relative z-[70]">
-          <LostFoundReportModal
+
+        {report?.kind === 'damage' && (
+          <DamageReportModal
             open
             onClose={() => setReport(null)}
             roomId={report.room.id}
             roomNumber={report.room.roomNumber}
           />
-        </div>
-      )}
-    </div>
+        )}
+        {report?.kind === 'lost' && (
+          // The modal sits at z-50 like the install banner; lift it above the banner and bottom nav.
+          <div className="relative z-[70]">
+            <LostFoundReportModal
+              open
+              onClose={() => setReport(null)}
+              roomId={report.room.id}
+              roomNumber={report.room.roomNumber}
+            />
+          </div>
+        )}
+      </div>
+    </>
   );
 }

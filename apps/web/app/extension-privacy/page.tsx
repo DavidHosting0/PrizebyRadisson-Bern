@@ -55,7 +55,7 @@ export default function ExtensionPrivacyPage() {
 
       <nav
         aria-label="Inhalt"
-        className="rounded-xl border border-sidebar-border bg-white/[0.03] px-4 py-3"
+        className="rounded-xl border border-sidebar-border bg-white/[0.03] px-4 py-3 light:bg-white"
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-sidebar-muted">Inhalt</p>
         <ul className="mt-2 grid gap-1.5 text-sm sm:grid-cols-2">

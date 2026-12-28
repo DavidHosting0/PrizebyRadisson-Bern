@@ -20,7 +20,8 @@ export function RoleBadge({
       )}
       style={{
         backgroundColor: `${color}22`,
-        color,
+        // The chosen colours are bright; on white they are darkened to stay readable.
+        color: `color-mix(in srgb, #1b2533 var(--tint-darken), ${color})`,
         border: `1px solid ${color}44`,
       }}
     >

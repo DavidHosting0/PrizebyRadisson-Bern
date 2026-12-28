@@ -1,9 +1,7 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import {
@@ -15,19 +13,13 @@ import {
   KITCHEN_NAV,
 } from '@/lib/permission-routes';
 import { useTranslatedNav } from '@/lib/use-translated-nav';
-import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
-import { BrandLogo } from '@/components/BrandLogo';
-import { IconBreakfast, IconForecast, IconMessageCircle } from '@/components/icons';
-import { InstallAppBanner } from '@/components/InstallAppBanner';
-import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
-import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { NotificationsRuntime } from '@/components/notifications/NotificationsRuntime';
-import { PushPermissionBanner } from '@/components/notifications/PushPermissionBanner';
+import { DuoChart, DuoChat, DuoCoffee } from '@/components/nav/duotone-icons';
+import { TabShell } from '@/components/nav/TabShell';
 
-const TAB_ICONS: Record<string, typeof IconBreakfast> = {
-  '/k/breakfast': IconBreakfast,
-  '/k/forecast': IconForecast,
-  '/k/chat': IconMessageCircle,
+const TAB_ICONS: Record<string, typeof DuoCoffee> = {
+  '/k/breakfast': DuoCoffee,
+  '/k/forecast': DuoChart,
+  '/k/chat': DuoChat,
 };
 
 export default function KitchenLayout({ children }: { children: React.ReactNode }) {
@@ -74,70 +66,12 @@ export default function KitchenLayout({ children }: { children: React.ReactNode 
     );
   }
 
-  const isChat = path === '/k/chat' || path.startsWith('/k/chat/');
-  /** The breakfast board scrolls inside its own panes so the numpad never leaves the screen. */
-  const isBoard = path === '/k/breakfast';
-  const fullHeight = isChat || isBoard;
-  const tabs = translatedTabs.map((tab) => ({
-    ...tab,
-    Icon: TAB_ICONS[tab.href] ?? IconBreakfast,
-  }));
+  const tabs = translatedTabs.map((tab) => ({ ...tab, icon: TAB_ICONS[tab.href] ?? DuoCoffee }));
 
   return (
-    <div
-      className={clsx(
-        'flex flex-col bg-[#121a26]',
-        fullHeight ? 'h-dvh overflow-hidden' : 'min-h-screen pb-[calc(5.5rem+var(--safe-bottom))]',
-      )}
-      {...(isChat ? { 'data-mobile-shell-chat': '' } : {})}
-    >
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar/95 px-5 py-3.5 shadow-sidebar backdrop-blur-sm">
-        <div className="min-w-0">
-          <BrandLogo compact className="brightness-0 invert" />
-          <p className="mt-0.5 max-w-[12rem] truncate text-xs font-medium text-sidebar-muted">
-            {formatUserWithTitlePrefix(user.name, user.titlePrefix)}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <NotificationBell variant="onDark" />
-          <LanguageSwitcher touch onDark />
-        </div>
-      </header>
-      <PushPermissionBanner />
-      <NotificationsRuntime />
-      <main
-        className={clsx(
-          'flex min-h-0 min-w-0 flex-1 flex-col bg-[#121a26]',
-          fullHeight && 'overflow-hidden',
-        )}
-      >
-        {children}
-      </main>
-      <nav
-        data-mobile-bottom-nav
-        className="fixed bottom-0 left-0 right-0 z-40 flex justify-center border-t border-sidebar-border bg-sidebar/98 pb-[var(--safe-bottom)] pt-1 shadow-lift backdrop-blur-md"
-      >
-        <div className="flex w-full max-w-md items-stretch justify-center gap-1 px-3">
-          {tabs.map((tab) => {
-            const active = path === tab.href || path.startsWith(`${tab.href}/`);
-            const Icon = tab.Icon;
-            return (
-              <Link
-                key={tab.href}
-                href={tab.href}
-                className={clsx(
-                  'flex min-h-[3.75rem] min-w-[5.5rem] flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 text-sm font-semibold transition-colors duration-tap',
-                  active ? 'bg-white/10 text-white' : 'text-sidebar-muted',
-                )}
-              >
-                <Icon className={clsx(active ? 'text-white' : 'text-sidebar-muted')} />
-                {tab.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-      {!isChat && <InstallAppBanner />}
-    </div>
+    // The breakfast board scrolls inside its own panes, so the numpad never leaves the screen.
+    <TabShell tabs={tabs} path={path} rootHref="/k" user={user} full={path === '/k/breakfast'}>
+      {children}
+    </TabShell>
   );
 }
