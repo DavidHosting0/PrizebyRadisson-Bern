@@ -274,7 +274,8 @@ function targetsForToday(
   );
 }
 
-function summarize(
+/** Counts what everyone has. `assigned` goes before the person an item already has. */
+export function summarize(
   cleaners: EligibleCleaner[],
   assigned: Map<string, string>,
   items: BalanceWorkItem[],

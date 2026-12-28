@@ -6,6 +6,7 @@ import {
   daysBetweenIso,
   isLateShiftWindow,
   isPublicAreaDue,
+  summarize,
   type BalanceWorkItem,
   type EligibleCleaner,
 } from './assignment-balancer';
@@ -513,5 +514,25 @@ describe('isPublicAreaDue / overdue days', () => {
 
   it('computes overdue days', () => {
     assert.equal(daysBetweenIso('2026-08-01', '2026-08-04'), 3);
+  });
+});
+
+describe('summarize', () => {
+  it('counts only what people really have and hands out nothing', () => {
+    const rows = summarize(
+      [
+        { housekeeperId: 'a', isLateShift: false },
+        { housekeeperId: 'b', isLateShift: false },
+      ],
+      new Map(),
+      [dirtyRoom('101', false, 'a'), dirtyRoom('201', false, 'a'), dirtyRoom('301')],
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.housekeeperId, r.roomCount, r.floors]),
+      [
+        ['a', 2, [1, 2]],
+        ['b', 0, []],
+      ],
+    );
   });
 });

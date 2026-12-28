@@ -52,6 +52,7 @@ import {
   isLateShiftWindow,
   isPublicAreaDue,
   splitRestants,
+  summarize,
   type BalanceWorkItem,
   type EligibleCleaner,
 } from './assignment-balancer';
@@ -617,7 +618,10 @@ export class DailyCleaningService implements OnModuleInit {
       publicCount: openTasks.filter((t) => t.workType === 'PUBLIC').length,
     };
 
-    const { summaries } = balanceDailyCleaningAssignments(
+    // Only counted, never assigned here: the board has to open whatever the automatic does.
+    const summaries = summarize(
+      this.toEligibleCleaners(eligible),
+      new Map(),
       tasks.map((t) => ({
         key: t.id,
         kind: t.kind,
@@ -629,8 +633,6 @@ export class DailyCleaningService implements OnModuleInit {
         pinned: t.pinned,
         assigneeUserId: t.assigneeUserId,
       })),
-      this.toEligibleCleaners(eligible),
-      { dateIso },
     );
 
     const deferredRooms = await this.listDeferredRooms(dateIso);
