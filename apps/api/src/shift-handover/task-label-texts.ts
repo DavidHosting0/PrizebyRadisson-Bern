@@ -6,6 +6,23 @@ import type { SupportedLocale } from '@housekeeping/shared';
  */
 type Texts = Record<Exclude<SupportedLocale, 'de'>, string>;
 
+const PUZZEL: Texts = {
+  en: 'Puzzel: answer at least 5 requests per person',
+  pt: 'Puzzel: responder a pelo menos 5 pedidos por pessoa',
+  es: 'Puzzel: responder al menos 5 consultas por persona',
+  tr: 'Puzzel: kişi başı en az 5 talebi yanıtla',
+  uk: 'Puzzel: відповісти щонайменше на 5 запитів на особу',
+  pl: 'Puzzel: odpowiedzieć na min. 5 zapytań na osobę',
+};
+const OAKY: Texts = {
+  en: 'Oaky: check and answer guest requests',
+  pt: 'Oaky: verificar e responder aos pedidos dos hóspedes',
+  es: 'Oaky: revisar y responder las peticiones de los huéspedes',
+  tr: 'Oaky: misafir isteklerini kontrol et ve yanıtla',
+  uk: 'Oaky: перевірити побажання гостей і відповісти',
+  pl: 'Oaky: sprawdzić życzenia gości i odpowiedzieć',
+};
+
 export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
   'Hotel-Listen drucken (Inhouse, Anreisen, Abreisen)': {
     en: 'Print the hotel lists (in-house, arrivals, departures)',
@@ -79,14 +96,9 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     uk: 'Роздрукувати списки заїздів та in-house',
     pl: 'Wydrukować listy przyjazdów i in-house',
   },
-  'Puzzle: mind. 5 Anfragen pro Person beantworten': {
-    en: 'Puzzle: answer at least 5 requests per person',
-    pt: 'Puzzle: responder a pelo menos 5 pedidos por pessoa',
-    es: 'Puzzle: responder al menos 5 consultas por persona',
-    tr: 'Puzzle: kişi başı en az 5 talebi yanıtla',
-    uk: 'Puzzle: відповісти щонайменше на 5 запитів на особу',
-    pl: 'Puzzle: odpowiedzieć na min. 5 zapytań na osobę',
-  },
+  'Puzzel: mind. 5 Anfragen pro Person beantworten': PUZZEL,
+  // How it was spelled before.
+  'Puzzle: mind. 5 Anfragen pro Person beantworten': PUZZEL,
   'Übergabe Nachtschicht entgegennehmen': {
     en: 'Take the handover from the night shift',
     pt: 'Receber a passagem do turno da noite',
@@ -159,14 +171,9 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     uk: 'Підтримувати кіоск чистим і заповненим',
     pl: 'Utrzymywać kiosk czysty i uzupełniony',
   },
-  'Okay-App: Gästewünsche prüfen und beantworten': {
-    en: 'Okay app: check and answer guest requests',
-    pt: 'App Okay: verificar e responder aos pedidos dos hóspedes',
-    es: 'App Okay: revisar y responder las peticiones de los huéspedes',
-    tr: 'Okay uygulaması: misafir isteklerini kontrol et ve yanıtla',
-    uk: 'Застосунок Okay: перевірити побажання гостей і відповісти',
-    pl: 'Aplikacja Okay: sprawdzić życzenia gości i odpowiedzieć',
-  },
+  'Oaky: Gästewünsche prüfen und beantworten': OAKY,
+  // How it was spelled before.
+  'Okay-App: Gästewünsche prüfen und beantworten': OAKY,
   'Übergabe Frühschicht entgegennehmen': {
     en: 'Take the handover from the morning shift',
     pt: 'Receber a passagem do turno da manhã',

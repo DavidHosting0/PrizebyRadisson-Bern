@@ -89,7 +89,7 @@ const NIGHT_TASKS: SeedTask[] = [
   },
   {
     code: 'puzzle_requests',
-    label: 'Puzzle: mind. 5 Anfragen pro Person beantworten',
+    label: 'Puzzel: mind. 5 Anfragen pro Person beantworten',
   },
   {
     code: 'prepare_front_office',
@@ -168,7 +168,7 @@ const MORNING_TASKS: SeedTask[] = [
   },
   {
     code: 'puzzle_requests',
-    label: 'Puzzle: mind. 5 Anfragen pro Person beantworten',
+    label: 'Puzzel: mind. 5 Anfragen pro Person beantworten',
   },
   {
     code: 'bern_city_mail',
@@ -176,7 +176,7 @@ const MORNING_TASKS: SeedTask[] = [
   },
   {
     code: 'okay_app',
-    label: 'Okay-App: Gästewünsche prüfen und beantworten',
+    label: 'Oaky: Gästewünsche prüfen und beantworten',
   },
   {
     code: 'mailbox',
@@ -239,11 +239,11 @@ const LATE_TASKS: SeedTask[] = [
   },
   {
     code: 'puzzle_requests',
-    label: 'Puzzle: mind. 5 Anfragen pro Person beantworten',
+    label: 'Puzzel: mind. 5 Anfragen pro Person beantworten',
   },
   {
     code: 'okay_app',
-    label: 'Okay-App: Gästewünsche prüfen und beantworten',
+    label: 'Oaky: Gästewünsche prüfen und beantworten',
   },
   {
     code: 'guest_profiles',
