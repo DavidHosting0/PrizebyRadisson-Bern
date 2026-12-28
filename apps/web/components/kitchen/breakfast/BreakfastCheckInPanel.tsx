@@ -37,7 +37,7 @@ export function BreakfastRoomDisplay({
 }) {
   const t = useTranslations('kitchen.checkIn');
   return (
-    <div className="flex h-16 shrink-0 items-center justify-between rounded-2xl border border-white/10 bg-black/25 px-4">
+    <div className="flex h-16 shrink-0 items-center justify-between rounded-2xl border border-white/10 bg-black/25 px-4 light:border-[var(--fo-line)] light:bg-[var(--fo-active)]">
       <span className="flex flex-col items-start gap-1">
         <span className="text-xs font-semibold uppercase tracking-[0.04em] text-sidebar-muted">
           {t('room')}

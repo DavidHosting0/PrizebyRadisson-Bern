@@ -37,35 +37,12 @@ export function IconUsers(p: IconProps) {
   );
 }
 
-export function IconDoorOpen(p: IconProps) {
-  return (
-    <Outline {...p}>
-      <path d="M11 20H2" />
-      <path d="M11 4.56v16.16a1 1 0 0 0 1.24.97L19 20V5.56a2 2 0 0 0-1.52-1.94l-4-1A2 2 0 0 0 11 4.56z" />
-      <path d="M11 4H8a2 2 0 0 0-2 2v14" />
-      <path d="M14 12h.01" />
-      <path d="M22 20h-3" />
-    </Outline>
-  );
-}
-
 export function IconAlertTriangle(p: IconProps) {
   return (
     <Outline {...p}>
       <path d="M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z" />
       <path d="M12 9v4" />
       <path d="M12 17h.01" />
-    </Outline>
-  );
-}
-
-export function IconCalendarDays(p: IconProps) {
-  return (
-    <Outline {...p}>
-      <path d="M8 2v4M16 2v4" />
-      <rect width="18" height="18" x="3" y="4" rx="2" />
-      <path d="M3 10h18" />
-      <path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" />
     </Outline>
   );
 }

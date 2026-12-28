@@ -4,12 +4,8 @@ import clsx from 'clsx';
 import type { ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { ArrivalBucket, BreakfastTotals } from '@/lib/breakfast-board';
-import {
-  IconAlertTriangle,
-  IconCalendarDays,
-  IconDoorOpen,
-  IconUsers,
-} from './BreakfastIcons';
+import { DuoDoor, DuoGuests, DuoShift } from '@/components/nav/duotone-icons';
+import { IconAlertTriangle } from './BreakfastIcons';
 
 const CARD = 'rounded-2xl border border-white/10 bg-white/[0.04] light:bg-white';
 
@@ -40,8 +36,8 @@ function StatCard({
     >
       <span
         className={clsx(
-          'hidden h-8 w-8 shrink-0 items-center justify-center rounded-[9px] lg:flex',
-          danger ? 'bg-red-500/20 text-red-300' : 'bg-[#7DB3E8]/[0.14] text-[#9CC0E4]',
+          'hidden h-9 w-9 shrink-0 items-center justify-center rounded-[11px] lg:flex',
+          danger ? 'bg-red-500/20 text-red-300' : 'bg-[var(--fo-tile)] text-[color:var(--fo-icon)]',
         )}
       >
         {icon}
@@ -88,7 +84,7 @@ function ArrivalsChart({ buckets, className }: { buckets: ArrivalBucket[]; class
               title={t('arrivalsBar', { time: time(b.start), count: b.persons })}
               className={clsx(
                 'flex-1 rounded-t-[3px] rounded-b-[1px]',
-                b.persons === 0 ? 'bg-white/10' : last ? 'bg-[#7DB3E8]' : 'bg-[#7DB3E8]/55',
+                b.persons === 0 ? 'bg-white/10' : last ? 'bg-[#7DB3E8] light:bg-[#5b8fc4]' : 'bg-[#7DB3E8]/55 light:bg-[#5b8fc4]/70',
               )}
               style={{ height: b.persons === 0 ? 3 : `${Math.max(14, (b.persons / max) * 100)}%` }}
             />
@@ -167,13 +163,13 @@ export function BreakfastServiceBar({
 
       <StatCard
         className="lg:w-[156px] lg:shrink-0"
-        icon={<IconUsers className="h-[19px] w-[19px]" />}
+        icon={<DuoGuests className="h-5 w-5" />}
         label={t('guestsOpen')}
         value={totals.openPersons}
       />
       <StatCard
         className="lg:w-[156px] lg:shrink-0"
-        icon={<IconDoorOpen className="h-[19px] w-[19px]" />}
+        icon={<DuoDoor className="h-5 w-5" />}
         label={t('roomsOpen')}
         value={totals.openRooms}
       />
@@ -196,8 +192,8 @@ export function BreakfastServiceBar({
           'hidden min-w-0 items-center gap-2 px-3 py-2.5 md:col-span-2 md:flex lg:w-[168px] lg:shrink-0',
         )}
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#7DB3E8]/[0.14] text-[#9CC0E4]">
-          <IconCalendarDays className="h-[19px] w-[19px]" />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[var(--fo-tile)] text-[color:var(--fo-icon)]">
+          <DuoShift className="h-5 w-5" />
         </span>
         <span className="min-w-0">
           <span className="block truncate text-xs leading-tight text-sidebar-muted">{t('tomorrow')}</span>

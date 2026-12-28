@@ -1,28 +1,37 @@
 'use client';
 
-import { FormEvent, useRef, useState } from 'react';
+import Link from 'next/link';
+import { FormEvent, useId, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import imageCompression from 'browser-image-compression';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { Avatar } from '@/components/ui/Avatar';
+import { extensionDownloadUrl } from '@/lib/extension-download';
+import { CaretRight, DuoCamera, DuoGuides, DuoPlug, DuoSignOut, IconX } from '@/components/nav/duotone-icons';
+import { UserPhoto } from '@/components/nav/UserPhoto';
 import { Button } from '@/components/ui/Button';
-import { ExtensionDownloadLink } from '@/components/profile/ExtensionDownloadLink';
 import { resolveChatTitlePrefix, userTitlePrefixLabel } from '@/lib/userTitlePrefix';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import '@/components/forms/form-dialog.css';
+import './profile-sheet.css';
 
 type Props = {
   open: boolean;
   onClose: () => void;
+  /** Missing where the sidebar has its own button for it. */
+  onSignOut?: () => void;
 };
 
 /**
- * Profile sheet: avatar, name/role, extension download, photo upload.
+ * Window with the own profile: photo, name, role, extension download and sign-out. A sheet from
+ * below on the phone, a card in the middle on larger screens.
  * Targets /users/me/* endpoints — works for every role.
  */
-export function ProfilePhotoSheet({ open, onClose }: Props) {
+export function ProfilePhotoSheet({ open, onClose, onSignOut }: Props) {
   const t = useTranslations('profile');
+  const tCommon = useTranslations('common');
+  const titleId = useId();
   const { user, refreshMe } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -76,6 +85,8 @@ export function ProfilePhotoSheet({ open, onClose }: Props) {
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0] ?? null;
+    // The same photo can be chosen again after cancelling.
+    e.target.value = '';
     setFile(f);
     setError(null);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -99,105 +110,114 @@ export function ProfilePhotoSheet({ open, onClose }: Props) {
   useOverlayKeyboard({ open: open && !!user, onClose: close, containerRef: panelRef });
 
   if (!open || !user) return null;
-  const displayUrl = previewUrl ?? user.avatarUrl ?? null;
-  const chatRoleLabel = userTitlePrefixLabel(resolveChatTitlePrefix(user));
+  const role = userTitlePrefixLabel(resolveChatTitlePrefix(user));
+  const pickPhoto = () => fileRef.current?.click();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4">
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        className="flex max-h-[min(90vh,720px)] w-full max-w-md flex-col overflow-hidden rounded-t-card border border-border bg-surface shadow-lift sm:rounded-card"
-      >
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="text-base font-semibold text-ink">{t('yourProfile')}</h2>
-          <button
-            type="button"
-            onClick={close}
-            className="rounded-md px-2 py-1 text-sm text-ink-muted hover:bg-surface-muted"
-          >
-            {t('close')}
+    <div className="fd" role="presentation" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="fd-card pf-card">
+        <div className="fd-head">
+          <h2 id={titleId} tabIndex={-1} data-autofocus>
+            {t('yourProfile')}
+          </h2>
+          <button type="button" className="fd-x" onClick={close} title={t('close')} aria-label={t('close')}>
+            <IconX />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-            <div className="flex flex-col items-center gap-3">
-              <div className="relative">
-                <Avatar name={user.name} url={displayUrl} size={120} ring />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="absolute -bottom-1 -right-1 inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface shadow-card transition hover:bg-surface-muted"
-                  aria-label={t('changePhoto')}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                    <path
-                      d="M4 7h3l2-2h6l2 2h3v12H4V7z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    />
-                    <circle cx="12" cy="13" r="3.5" stroke="currentColor" strokeWidth="1.5" />
-                  </svg>
-                </button>
-              </div>
-              <div className="text-center">
-                <p className="text-lg font-semibold text-ink">{user.name}</p>
-                <p className="text-xs text-ink-muted">
-                  {chatRoleLabel ? `${chatRoleLabel} · ` : ''}
-                  {user.email}
-                </p>
+        <form onSubmit={onSubmit} className="fd-form">
+          <div className="pf-body">
+            <div className="pf-me">
+              <button type="button" className="pf-photo" onClick={pickPhoto} title={t('changePhoto')} aria-label={t('changePhoto')}>
+                <span>
+                  <UserPhoto user={user} url={previewUrl ?? user.avatarUrl} />
+                </span>
+              </button>
+              <div>
+                <p className="pf-name">{user.name}</p>
+                {role && <p className="pf-line">{role}</p>}
+                <p className="pf-line">{user.email}</p>
               </div>
             </div>
+            <input ref={fileRef} type="file" accept="image/*" capture="user" className="sr-only" tabIndex={-1} onChange={onPick} />
 
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              capture="user"
-              className="sr-only"
-              onChange={onPick}
-            />
+            {file && <p className="pf-note">{t('newPhotoSelected')}</p>}
+            {error && (
+              <p className="pf-note is-error" role="alert">
+                {error}
+              </p>
+            )}
 
-            {file && <p className="text-center text-xs text-ink-muted">{t('newPhotoSelected')}</p>}
-            {error && <p className="text-center text-sm text-danger">{error}</p>}
-
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="action" className="flex-1" disabled={upload.isPending || !file}>
-                {upload.isPending ? t('saving') : file ? t('savePhoto') : t('choosePhoto')}
-              </Button>
-              {user.avatarUrl && !file && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="flex-1"
-                  disabled={clear.isPending}
-                  onClick={() => clear.mutate()}
-                >
-                  {clear.isPending ? t('removing') : t('removePhoto')}
-                </Button>
-              )}
-              {file && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    setFile(null);
-                    if (previewUrl) URL.revokeObjectURL(previewUrl);
-                    setPreviewUrl(null);
-                  }}
-                >
-                  {t('cancel')}
-                </Button>
-              )}
-            </div>
+            {!file && (
+              <>
+                <ul className="pf-list">
+                  <li>
+                    <button type="button" onClick={pickPhoto}>
+                      <span className="fo-tile">
+                        <DuoCamera />
+                      </span>
+                      {t('changePhoto')}
+                      <CaretRight className="fo-caret" />
+                    </button>
+                  </li>
+                  {user.avatarUrl && (
+                    <li>
+                      <button type="button" disabled={clear.isPending} onClick={() => clear.mutate()}>
+                        <span className="fo-tile">
+                          <IconX />
+                        </span>
+                        {clear.isPending ? t('removing') : t('removePhoto')}
+                      </button>
+                    </li>
+                  )}
+                  <li className="pf-on-pc">
+                    <a href={extensionDownloadUrl()} download="prize-panel-extension.zip">
+                      <span className="fo-tile">
+                        <DuoPlug />
+                      </span>
+                      {t('downloadExtension')}
+                      <CaretRight className="fo-caret" />
+                    </a>
+                  </li>
+                  <li className="pf-on-pc">
+                    <Link href="/extension-install">
+                      <span className="fo-tile">
+                        <DuoGuides />
+                      </span>
+                      {t('installInstructions')}
+                      <CaretRight className="fo-caret" />
+                    </Link>
+                  </li>
+                </ul>
+                {onSignOut && (
+                  <button type="button" className="pf-out" onClick={onSignOut}>
+                    <DuoSignOut />
+                    {tCommon('signOut')}
+                  </button>
+                )}
+              </>
+            )}
           </div>
 
-          <footer className="shrink-0 border-t border-border px-5 py-4">
-            <ExtensionDownloadLink />
-          </footer>
+          {file && (
+            <div className="fd-foot">
+              <button
+                type="button"
+                className="fd-cancel"
+                onClick={() => {
+                  setFile(null);
+                  setError(null);
+                  if (previewUrl) URL.revokeObjectURL(previewUrl);
+                  setPreviewUrl(null);
+                }}
+              >
+                {t('cancel')}
+              </button>
+              <Button type="submit" variant="action" disabled={upload.isPending}>
+                {upload.isPending ? t('saving') : t('savePhoto')}
+              </Button>
+            </div>
+          )}
         </form>
       </div>
     </div>
