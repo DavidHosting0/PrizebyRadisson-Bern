@@ -102,13 +102,14 @@ function MetricChart({
   referenceY?: number;
 }) {
   const Chart = area ? AreaChart : LineChart;
+  const t = useTranslations('reviewAnalyzer');
   const gradientId = `fill-${String(dataKey)}`;
 
   return (
     <RaSection title={title}>
       <div className={heightClass}>
         {data.length === 0 ? (
-          <p className="text-sm text-sidebar-muted">No data in this period.</p>
+          <p className="text-sm text-sidebar-muted">{t('trends.noData')}</p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <Chart data={data} margin={{ top: 12, right: 16, left: 4, bottom: 4 }}>
@@ -148,7 +149,7 @@ function MetricChart({
                   stroke="var(--chart-line)"
                   strokeDasharray="4 4"
                   label={{
-                    value: `avg ${fmtTick(referenceY, yDigits)}`,
+                    value: t('trends.average', { value: fmtTick(referenceY, yDigits) }),
                     position: 'insideTopRight',
                     fill: 'var(--chart-axis)',
                     fontSize: 10,
@@ -207,6 +208,7 @@ function MetricChart({
 
 export function TrendsPage() {
   const tNav = useTranslations('nav');
+  const t = useTranslations('reviewAnalyzer');
   const { enterMobile } = useReceptionMobileMode();
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
@@ -277,7 +279,7 @@ export function TrendsPage() {
   const applyRange = () => {
     if (!from || !to) return;
     if (from > to) {
-      setError('From date must be before to date');
+      setError(t('trends.wrongOrder'));
       return;
     }
     void load(from, to);
@@ -319,39 +321,39 @@ export function TrendsPage() {
       <AppPageBody>
         <div className="space-y-4 p-4 md:p-6">
           <RaSection
-            title="Period"
+            title={t('period.title')}
             action={
               <span className="text-xs text-sidebar-muted">
                 {appliedFrom} → {appliedTo}
-                {loading ? ' · loading…' : ''}
+                {loading ? ` · ${t('period.loading')}` : ''}
               </span>
             }
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
               <label className="block min-w-[10rem] flex-1 text-xs text-sidebar-muted">
-                From
+                {t('list.from')}
                 <div className="mt-1">
                   <DateInput size="sm" value={from} onChange={(e) => setFrom(e.target.value)} />
                 </div>
               </label>
               <label className="block min-w-[10rem] flex-1 text-xs text-sidebar-muted">
-                To
+                {t('list.to')}
                 <div className="mt-1">
                   <DateInput size="sm" value={to} onChange={(e) => setTo(e.target.value)} />
                 </div>
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" disabled={loading} onClick={applyRange}>
-                  Apply
+                  {t('trends.apply')}
                 </Button>
                 <Button variant="secondary" disabled={loading} onClick={setThisYear}>
-                  This year
+                  {t('period.year')}
                 </Button>
                 <Button variant="secondary" disabled={loading} onClick={setLast90}>
-                  90 days
+                  {t('trends.days', { count: 90 })}
                 </Button>
                 <Button variant="secondary" disabled={loading} onClick={setLast30}>
-                  30 days
+                  {t('trends.days', { count: 30 })}
                 </Button>
               </div>
             </div>
@@ -359,7 +361,7 @@ export function TrendsPage() {
           </RaSection>
 
           <MetricChart
-            title="Average score"
+            title={t('averageScore')}
             data={scoreChart}
             dataKey="averageScore"
             color="var(--chart-blue)"
@@ -370,7 +372,7 @@ export function TrendsPage() {
             referenceY={scorePeriodAvg}
           />
           <MetricChart
-            title="Positive %"
+            title={t('trends.positive')}
             data={dailyChart}
             dataKey="positivePct"
             color="var(--chart-green)"
@@ -379,7 +381,7 @@ export function TrendsPage() {
             unit="%"
           />
           <MetricChart
-            title="Negative %"
+            title={t('trends.negative')}
             data={dailyChart}
             dataKey="negativePct"
             color="var(--chart-red)"
@@ -389,10 +391,10 @@ export function TrendsPage() {
           />
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <RaSection title="Weekly">
+            <RaSection title={t('trends.weekly')}>
               <ul className="max-h-64 space-y-2 overflow-auto text-sm text-white">
                 {weekly.length === 0 ? (
-                  <li className="text-sidebar-muted">No weekly rows in this period.</li>
+                  <li className="text-sidebar-muted">{t('trends.noWeeks')}</li>
                 ) : (
                   weekly.map((w) => (
                     <li
@@ -405,17 +407,17 @@ export function TrendsPage() {
                       <span className="text-sidebar-muted">
                         {round1(Number(w.averageScore)).toFixed(1)} · +
                         {round0(Number(w.positivePct))}% / −{round0(Number(w.negativePct))}% ·{' '}
-                        {String(w.reviewCount)} reviews
+                        {t('reviewCount', { count: Number(w.reviewCount) || 0 })}
                       </span>
                     </li>
                   ))
                 )}
               </ul>
             </RaSection>
-            <RaSection title="Monthly + category scores">
+            <RaSection title={t('trends.monthly')}>
               <ul className="max-h-64 space-y-2 overflow-auto text-sm text-white">
                 {monthly.length === 0 ? (
-                  <li className="text-sidebar-muted">No monthly rows in this period.</li>
+                  <li className="text-sidebar-muted">{t('trends.noMonths')}</li>
                 ) : (
                   monthly.map((m) => (
                     <li key={`${m.year}-${m.month}`} className="border-b border-sidebar-border/30 py-1">
@@ -433,10 +435,13 @@ export function TrendsPage() {
                 )}
                 {scores.slice(-6).map((s, i) => (
                   <li key={i} className="text-xs text-sidebar-muted">
-                    Categories {String(s.year)}-{String(s.month)}:{' '}
-                    {Object.entries((s.categoryScores as Record<string, number>) ?? {})
-                      .map(([k, v]) => `${k} ${round1(Number(v)).toFixed(1)}`)
-                      .join(', ') || '—'}
+                    {t('trends.categories', {
+                      month: `${s.year}-${String(s.month).padStart(2, '0')}`,
+                      scores:
+                        Object.entries((s.categoryScores as Record<string, number>) ?? {})
+                          .map(([k, v]) => `${k} ${round1(Number(v)).toFixed(1)}`)
+                          .join(', ') || '—',
+                    })}
                   </li>
                 ))}
               </ul>

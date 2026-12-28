@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { type SupportedLocale } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { Avatar } from '@/components/ui/Avatar';
+import { useAccountTypeLabel } from '@/lib/account-type-label';
 import { formatUserWithTitlePrefix, userTitlePrefixLabel } from '@/lib/userTitlePrefix';
 import { useLocale } from '@/lib/locale-context';
 import { formatDate as formatLocaleDate, formatTime as formatLocaleTime } from '@/lib/format-locale';
@@ -114,6 +115,7 @@ export function RosterView({
   const dark = tone === 'dark';
   const t = useTranslations('schedule');
   const tCommon = useTranslations('common');
+  const accountTypeLabel = useAccountTypeLabel();
   const { locale } = useLocale();
   const ranges = useMemo(() => buildRanges((key) => t(key as 'today')), [t]);
   const [activeId, setActiveId] = useState<string>(ranges[0].id);
@@ -248,7 +250,7 @@ export function RosterView({
                     {formatUserWithTitlePrefix(entry.user.name, entry.user.titlePrefix)}
                   </p>
                   <p className={clsx('truncate text-xs', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-                    {userTitlePrefixLabel(entry.user.titlePrefix) || entry.user.role}
+                    {userTitlePrefixLabel(entry.user.titlePrefix) || accountTypeLabel(entry.user.role)}
                   </p>
                 </div>
                 <span
@@ -259,7 +261,7 @@ export function RosterView({
                       : (ROLE_COLORS[entry.user.role] ?? 'border-border bg-surface-muted text-ink-muted'))
                   }
                 >
-                  {entry.user.role}
+                  {accountTypeLabel(entry.user.role)}
                 </span>
               </div>
               <ul
@@ -302,7 +304,7 @@ export function RosterView({
                           dark ? 'text-sidebar-muted' : 'text-ink-muted',
                         )}
                       >
-                        {s.source}
+                        {s.source === 'manual' ? t('manual') : s.source}
                       </span>
                     )}
                   </li>

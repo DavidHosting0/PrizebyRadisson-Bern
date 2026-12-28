@@ -15,6 +15,7 @@ export default function HousekeeperProfilePage() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const t = useTranslations('profile');
+  const tCommon = useTranslations('common');
   const [photoOpen, setPhotoOpen] = useState(false);
   const chatRole = user ? userTitlePrefixLabel(resolveChatTitlePrefix(user)) : '';
 
@@ -57,7 +58,7 @@ export default function HousekeeperProfilePage() {
             router.replace('/login');
           }}
         >
-          Sign out
+          {tCommon('signOut')}
         </Button>
       </div>
 
