@@ -369,12 +369,10 @@ export class NotificationsService {
   }
 
   /** New damage: goes to the technicians, with the words of the person who reported it. */
-  async notifyDamageReported(report: {
-    id: string;
-    damageType: RoomDamageType;
-    description: string;
-    room: { roomNumber: string };
-  }) {
+  async notifyDamageReported(
+    report: { id: string; damageType: RoomDamageType; description: string; room: { roomNumber: string } },
+    translations: TypedText['translations'] = {},
+  ) {
     const { roomNumber } = report.room;
     return this.createForUsers({
       userIds: await this.activeUserIds([{ role: UserRole.TECHNICIAN }]),
@@ -386,7 +384,7 @@ export class NotificationsService {
         // The website translates the type again from this.
         damageTypeKey: report.damageType,
       }),
-      bodyText: this.snippet(report.description),
+      bodyText: (locale) => this.snippetOf({ text: report.description, translations }, locale),
       metadata: { damageReportId: report.id, roomNumber },
       entryId: report.id,
       pushTag: `hk-damage-${report.id}`,

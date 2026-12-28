@@ -267,6 +267,19 @@
 .scr-vp .switch.on { background: #3d9a6a; }
 .scr-vp .switch.on::after { left: 21px; }
 
+/* choices in the forms: tiles in a grid, free chips, two halves; floor bar */
+.scr-vp .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.scr-vp .picks.two { grid-template-columns: 1fr 1fr; }
+.scr-vp .picks.free { display: flex; flex-wrap: wrap; align-self: flex-start; }
+.scr-vp .picks > span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--bd); color: #fff; font-size: 13px; font-weight: 500; line-height: 1.2; text-align: center; }
+.scr-vp .picks.free > span { padding: 4px 14px; font-size: 14px; }
+.scr-vp .picks > .on { background: var(--act); border-color: var(--act); }
+.scr-vp .picks > .dash { border-style: dashed; }
+.scr-vp .floors { display: flex; align-items: center; padding: 3px 4px 3px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 14px; font-weight: 500; color: #fff; }
+.scr-vp .floors i { margin-right: 6px; font-size: 12px; font-style: normal; font-weight: 400; color: var(--mu); }
+.scr-vp .floors span { flex: 1; padding: 6px 0; border-radius: 8px; text-align: center; }
+.scr-vp .floors .on { background: var(--act); }
+
 /* ---------- surfaces */
 .scr-vp .card { border-radius: 12px; border: 1px solid var(--bd6); background: var(--pn); padding: 16px; }
 .scr-vp .card.light { background: #fafaf9; border-color: rgba(226, 232, 240, 0.8); color: #1e293b; box-shadow: 0 1px 2px rgba(26, 35, 50, 0.04), 0 4px 12px rgba(26, 35, 50, 0.04); }
