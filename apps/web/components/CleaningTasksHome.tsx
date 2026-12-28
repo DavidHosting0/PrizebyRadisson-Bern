@@ -286,7 +286,9 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
               <li key={task.id}>
                 <Card tone="dark" className={clsx(cardClass, 'flex flex-wrap items-center justify-between gap-3')}>
                   <div>
-                    <p className="font-semibold text-white">{task.publicAreaName}</p>
+                    <p className="font-semibold text-white">
+                      {task.publicAreaName ?? t('publicCleaning')}
+                    </p>
                     {task.floor != null && (
                       <p className="text-xs text-sidebar-muted">{t('floor', { floor: task.floor })}</p>
                     )}

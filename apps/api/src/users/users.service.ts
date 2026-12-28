@@ -33,6 +33,7 @@ function toUserDto(u: UserWithRoles) {
     role: u.role,
     titlePrefix: u.titlePrefix,
     chatTitlePrefix: u.chatTitlePrefix,
+    plannedAsCleaner: u.plannedAsCleaner,
     isActive: u.isActive,
     createdAt: u.createdAt,
     permissionGrants: u.permissionGrants.map((g) => ({ permission: g.permission })),
@@ -184,6 +185,7 @@ export class UsersService {
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
     if (dto.titlePrefix !== undefined) data.titlePrefix = dto.titlePrefix;
     if (dto.chatTitlePrefix !== undefined) data.chatTitlePrefix = dto.chatTitlePrefix;
+    if (dto.plannedAsCleaner !== undefined) data.plannedAsCleaner = dto.plannedAsCleaner;
     if (dto.password) {
       data.passwordHash = await bcrypt.hash(dto.password, 10);
     }

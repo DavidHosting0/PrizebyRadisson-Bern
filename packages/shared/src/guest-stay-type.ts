@@ -3,8 +3,8 @@ import { dateTimeFormat } from './date-time-format';
 /** Hotel property timezone (Prize Bern). */
 export const HOTEL_TIME_ZONE = 'Europe/Zurich';
 
-/** Nights already in house before a restant counts as thorough / extensive. */
-export const EXTENSIVE_RESTANT_MIN_NIGHTS = 5;
+/** A stayover gets the thorough clean every this many nights: after 5, 10, 15 … */
+export const EXTENSIVE_RESTANT_EVERY_NIGHTS = 5;
 
 /** Guest stay category signals (EMMA / reservation snapshot). */
 export type GuestStaySignals = {
@@ -13,8 +13,8 @@ export type GuestStaySignals = {
   /** Im Haus, heute weder Anreise noch Abreise. */
   isRestant?: boolean;
   /**
-   * Restant guest already in house for ≥ {@link EXTENSIVE_RESTANT_MIN_NIGHTS} nights
-   * — needs a thorough restant clean.
+   * Restant guest who needs the thorough clean today
+   * (every {@link EXTENSIVE_RESTANT_EVERY_NIGHTS} nights in house).
    */
   isExtensiveRestant?: boolean;
   /** Calendar nights since arrival (arrival day = 0). */
@@ -86,7 +86,8 @@ export function deriveGuestStaySignals(input: GuestStayDeriveInput): GuestStaySi
   const isRestant =
     checkIn && !checkOut && !isArrivalToday && !isDepartureToday;
   const nightsInHouse = Math.max(0, calendarDaysBetween(arrivalDate, today));
-  const isExtensiveRestant = isRestant && nightsInHouse >= EXTENSIVE_RESTANT_MIN_NIGHTS;
+  const isExtensiveRestant =
+    isRestant && nightsInHouse > 0 && nightsInHouse % EXTENSIVE_RESTANT_EVERY_NIGHTS === 0;
 
   return {
     stayover: emmaStayover,

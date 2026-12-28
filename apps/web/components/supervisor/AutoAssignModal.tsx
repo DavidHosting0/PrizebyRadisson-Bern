@@ -1,146 +1,155 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { DailyCleaningPlanResponse } from '@housekeeping/shared';
-import { api } from '@/lib/api';
-import { Button } from '@/components/ui/Button';
-import { APP_DARK_CARD } from '@/components/nav/AppPageChrome';
-import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type {
+  AutoAssignPreviewResponse,
+  DailyCleaningAssignee,
+  DailyCleaningPlanResponse,
+} from '@housekeeping/shared';
 import { useTranslations } from 'next-intl';
+import { api } from '@/lib/api';
+import { DuoGuests, DuoSetup, DuoShift, IconX } from '@/components/nav/duotone-icons';
+import { IconCheckedOut } from '@/components/reception/GuestStayTypeIcons';
+import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import {
   RoomAssignmentPaintView,
   type RoomAssignmentCrewOptions,
+  type RoomAssignmentMode,
 } from '@/components/supervisor/RoomAssignmentPaintView';
+import {
+  floorNumber,
+  isOpenRoom,
+  isSupervisor,
+  roomFloor,
+  useCrewTexts,
+} from '@/components/supervisor/room-assignment-parts';
 
-type Assignee = DailyCleaningPlanResponse['manualAssignees'][number];
+const DUTIES = ['late', 'restants', 'public', 'inspection'] as const;
+type Duty = (typeof DUTIES)[number];
+type Duties = Record<Duty, string[]>;
 
-type Tone = 'action' | 'amber' | 'emerald';
+/** What the supervisor sets for one person for this day only. */
+type DayRule = { roomDelta: number; floors: number[] };
 
-const TONE_ACTIVE: Record<Tone, string> = {
-  action: 'border-action/50 bg-action/15 text-white',
-  amber: 'border-amber-400/40 bg-amber-400/15 text-amber-50',
-  emerald: 'border-emerald-400/40 bg-emerald-400/15 text-emerald-50',
-};
+const NO_DUTIES: Duties = { late: [], restants: [], public: [], inspection: [] };
+const NO_RULE: DayRule = { roomDelta: 0, floors: [] };
+const MAX_DELTA = 15;
 
-const TONE_CHECK: Record<Tone, string> = {
-  action: 'border-action bg-action text-white',
-  amber: 'border-amber-400 bg-amber-400 text-amber-950',
-  emerald: 'border-emerald-400 bg-emerald-400 text-emerald-950',
-};
-
-function PersonPickRow({
-  label,
-  selected,
-  onToggle,
-  tone = 'action',
-  badges,
-  hint,
-  mode = 'multi',
-}: {
-  label: string;
-  selected: boolean;
-  onToggle: () => void;
-  tone?: Tone;
-  badges?: string[];
-  hint?: string;
-  mode?: 'multi' | 'single';
-}) {
+function Box() {
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={selected}
-      className={clsx(
-        'flex w-full items-center gap-3 rounded-btn border px-3 py-2.5 text-left transition',
-        selected
-          ? TONE_ACTIVE[tone]
-          : 'border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/10',
-      )}
-    >
-      <span
-        className={clsx(
-          'flex h-5 w-5 shrink-0 items-center justify-center border text-[10px] font-bold',
-          mode === 'single' ? 'rounded-full' : 'rounded-[5px]',
-          selected ? TONE_CHECK[tone] : 'border-white/25 bg-transparent text-transparent',
+    <span className="ra-box" aria-hidden>
+      <IconCheckedOut />
+    </span>
+  );
+}
+
+/** Slider for fewer or more rooms, and the floors, of one person. */
+function DayRulePanel({
+  person,
+  rule,
+  usual,
+  most,
+  usualNote,
+  floors,
+  onChange,
+}: {
+  person: DailyCleaningAssignee;
+  rule: DayRule;
+  /** Rooms this person gets without a rule; undefined until it is worked out. */
+  usual: number | undefined;
+  /** All departures of the day. */
+  most: number;
+  usualNote: string;
+  floors: number[];
+  onChange: (rule: DayRule) => void;
+}) {
+  const t = useTranslations('supervisor.autoAssignModal');
+  const tCommon = useTranslations('common');
+  const { delta: deltaText } = useCrewTexts();
+  const inRange = (n: number) =>
+    usual === undefined ? n : Math.max(-usual, Math.min(n, most - usual));
+  const delta = inRange(rule.roomDelta);
+  const onlyMore = usual === 0;
+  const rooms = usual === undefined ? null : tCommon('roomCount', { count: usual + delta });
+  const note =
+    delta === 0
+      ? usualNote
+      : delta < 0
+        ? t('fewerThanUsual', { count: -delta })
+        : t('moreThanUsual', { count: delta });
+  const sliderId = `ra-rooms-${person.id}`;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panelRef.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
+  function toggleFloor(floor: number) {
+    const next = rule.floors.includes(floor)
+      ? rule.floors.filter((f) => f !== floor)
+      : [...rule.floors, floor].sort((a, b) => a - b);
+    onChange({ ...rule, floors: next });
+  }
+
+  return (
+    <div ref={panelRef} className="ra-rules">
+      <div className="ra-rules-head">
+        <p className="ra-today">
+          <DuoShift />
+          <span>
+            <b>{t('onlyToday')}</b>
+            {t('onlyTodayHint')}
+          </span>
+        </p>
+        {(rule.roomDelta !== 0 || rule.floors.length > 0) && (
+          <button type="button" className="ra-btn" onClick={() => onChange(NO_RULE)}>
+            {tCommon('reset')}
+          </button>
         )}
-        aria-hidden
-      >
-        {mode === 'single' ? '•' : '✓'}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{label}</span>
-        {hint ? <span className="mt-0.5 block text-[11px] text-sidebar-muted">{hint}</span> : null}
-      </span>
-      {badges && badges.length > 0 ? (
-        <span className="flex shrink-0 flex-wrap justify-end gap-1">
-          {badges.map((b) => (
-            <span
-              key={b}
-              className="rounded border border-white/10 bg-black/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted"
-            >
-              {b}
-            </span>
-          ))}
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-function Section({
-  title,
-  description,
-  count,
-  actions,
-  children,
-}: {
-  title: string;
-  description?: string;
-  count?: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border border-sidebar-border/60 bg-white/[0.03] p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">{title}</h3>
-            {count ? (
-              <span className="rounded border border-sidebar-border/80 bg-sidebar px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-200">
-                {count}
-              </span>
-            ) : null}
-          </div>
-          {description ? <p className="mt-1 text-xs text-sidebar-muted">{description}</p> : null}
-        </div>
-        {actions ? <div className="flex flex-wrap gap-1.5">{actions}</div> : null}
       </div>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
-function QuickLink({
-  label,
-  onClick,
-  disabled,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="rounded-btn border border-sidebar-border/80 bg-sidebar-hover/40 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      {label}
-    </button>
+      <label htmlFor={sliderId}>{t('rooms')}</label>
+      <div className={clsx('ra-slider', onlyMore && 'is-more')}>
+        <input
+          id={sliderId}
+          type="range"
+          min={onlyMore ? 0 : -MAX_DELTA}
+          max={MAX_DELTA}
+          value={delta}
+          aria-valuetext={[rooms, delta !== 0 && deltaText(delta)].filter(Boolean).join(', ')}
+          onChange={(e) => onChange({ ...rule, roomDelta: inRange(Number(e.target.value)) })}
+        />
+        <p aria-hidden>
+          {!onlyMore && <span>{t('fewer')}</span>}
+          <span>{t('usual')}</span>
+          <span>{t('more')}</span>
+        </p>
+      </div>
+      <output htmlFor={sliderId}>
+        <b>{rooms ?? '…'}</b>
+        <small>{note}</small>
+      </output>
+      <span>{t('floors')}</span>
+      <div className="ra-floor-pick" role="group" aria-label={t('floorsFor', { name: person.name })}>
+        <button
+          type="button"
+          aria-pressed={rule.floors.length === 0}
+          onClick={() => onChange({ ...rule, floors: [] })}
+        >
+          {t('anyFloor')}
+        </button>
+        {floors.map((floor) => (
+          <button
+            key={floor}
+            type="button"
+            aria-pressed={rule.floors.includes(floor)}
+            onClick={() => toggleFloor(floor)}
+          >
+            {floorNumber(floor)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -157,443 +166,365 @@ export function AutoAssignSetupModal({
 }) {
   const t = useTranslations('supervisor.autoAssignModal');
   const tCommon = useTranslations('common');
-  const dateParam = date?.trim() ? `?date=${encodeURIComponent(date.trim())}` : '';
+  const { delta: deltaText } = useCrewTexts();
+  const day = date?.trim() || undefined;
 
   const planQ = useQuery({
     queryKey: ['assignments', 'daily-plan', date ?? 'today'],
-    queryFn: () => api<DailyCleaningPlanResponse>(`/assignments/daily-plan${dateParam}`),
+    queryFn: () =>
+      api<DailyCleaningPlanResponse>(
+        `/assignments/daily-plan${day ? `?date=${encodeURIComponent(day)}` : ''}`,
+      ),
     enabled: open,
   });
-
-  const assignees = planQ.data?.manualAssignees ?? [];
-  const allCleaners = planQ.data?.allCleaners ?? [];
-  const inspectorCandidates = planQ.data?.inspectorCandidates ?? [];
-  const workPreview = planQ.data?.workPreview;
+  const plan = planQ.data;
 
   const [workingIds, setWorkingIds] = useState<string[]>([]);
-  const [restantIds, setRestantIds] = useState<string[]>([]);
-  const [lateIds, setLateIds] = useState<string[]>([]);
-  const [publicIds, setPublicIds] = useState<string[]>([]);
-  const [inspectorIds, setInspectorIds] = useState<string[]>([]);
-  const [paintOpen, setPaintOpen] = useState(false);
+  const [duties, setDuties] = useState<Duties>(NO_DUTIES);
+  const [rules, setRules] = useState<Record<string, DayRule>>({});
+  const [openRuleId, setOpenRuleId] = useState<string | null>(null);
   const [paintCrew, setPaintCrew] = useState<RoomAssignmentCrewOptions | null>(null);
   const crewHydrated = useRef(false);
 
   useEffect(() => {
     if (!open) {
       crewHydrated.current = false;
-      setPaintOpen(false);
       setPaintCrew(null);
+      setOpenRuleId(null);
       return;
     }
-    if (!planQ.data || crewHydrated.current) return;
+    if (!plan || crewHydrated.current) return;
     crewHydrated.current = true;
-    const working = planQ.data.workingToday.map((c) => c.id);
-    setWorkingIds(working);
-    const autoLate = planQ.data.workingToday.filter((c) => c.isLateShift).map((c) => c.id);
-    setLateIds(autoLate);
-    const restantAssignees = [
+    const onTasks = (workType: 'RESTANT' | 'PUBLIC') => [
       ...new Set(
-        planQ.data.tasks
-          .filter((t) => t.workType === 'RESTANT' && t.assigneeUserId)
-          .map((t) => t.assigneeUserId!),
+        plan.tasks.flatMap((task) =>
+          task.workType === workType && task.assigneeUserId ? [task.assigneeUserId] : [],
+        ),
       ),
     ];
-    setRestantIds(restantAssignees);
-    const publicAssignees = [
-      ...new Set(
-        planQ.data.tasks
-          .filter((t) => t.workType === 'PUBLIC' && t.assigneeUserId)
-          .map((t) => t.assigneeUserId!),
+    const late = plan.workingToday.filter((c) => c.isLateShift).map((c) => c.id);
+    const restants = onTasks('RESTANT');
+    // On a new day the late shift also does the public cleaning, until someone changes it.
+    const onPublic = onTasks('PUBLIC');
+    const isPublic = onPublic.length > 0 || plan.status === 'SAVED' ? onPublic : late;
+    const known = new Set(plan.allCleaners.map((c) => c.id));
+    setWorkingIds(
+      [...new Set([...plan.workingToday.map((c) => c.id), ...restants, ...isPublic])].filter((id) =>
+        known.has(id),
       ),
-    ];
-    if (publicAssignees.length) setPublicIds(publicAssignees);
-    else if (autoLate.length) setPublicIds(autoLate);
-    else setPublicIds([]);
-    setInspectorIds(planQ.data.inspectorsToday?.map((i) => i.id) ?? []);
-  }, [open, planQ.data]);
-
-  const workingSet = useMemo(() => new Set(workingIds), [workingIds]);
-
-  const lateOptions = useMemo(
-    () => allCleaners.filter((c) => workingSet.has(c.id)),
-    [allCleaners, workingSet],
-  );
-
-  const restantOptions = useMemo(() => {
-    const map = new Map<string, Assignee>();
-    for (const a of assignees) map.set(a.id, a);
-    return [...map.values()];
-  }, [assignees]);
-
-  const onShiftIds = useMemo(
-    () => new Set(planQ.data?.onShiftCleaners.map((c) => c.id) ?? []),
-    [planQ.data?.onShiftCleaners],
-  );
-
-  const onShiftCleaners = planQ.data?.onShiftCleaners ?? [];
+    );
+    setDuties({
+      late,
+      restants,
+      public: isPublic,
+      inspection: plan.inspectorsToday.map((i) => i.id),
+    });
+    setRules(
+      Object.fromEntries(
+        plan.workingToday.map((c) => [
+          c.id,
+          { roomDelta: c.roomDelta ?? 0, floors: c.floors ?? [] },
+        ]),
+      ),
+    );
+  }, [open, plan]);
 
   const panelRef = useRef<HTMLDivElement>(null);
-  useOverlayKeyboard({ open: open && !paintOpen, onClose, containerRef: panelRef });
+  useOverlayKeyboard({ open: open && !paintCrew, onClose, containerRef: panelRef });
 
-  function toggleId(list: string[], id: string, set: (v: string[]) => void) {
-    set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-  }
+  const working = useMemo(() => new Set(workingIds), [workingIds]);
+  const inspectors = useMemo(
+    () => new Set(plan?.inspectorCandidates.map((c) => c.id) ?? []),
+    [plan],
+  );
+  const dayRules = useMemo(
+    () =>
+      workingIds.flatMap((userId) => {
+        const rule = rules[userId];
+        return rule && (rule.roomDelta !== 0 || rule.floors.length > 0)
+          ? [{ userId, ...rule }]
+          : [];
+      }),
+    [workingIds, rules],
+  );
 
-  function setWorking(next: string[]) {
-    const nextSet = new Set(next);
+  const work = useMemo(() => {
+    const rooms = (plan?.tasks ?? []).filter(isOpenRoom);
+    const departures = rooms.filter((task) => task.workType === 'DIRTY');
+    const floors = new Set(rooms.map(roomFloor));
+    return {
+      departures: departures.length,
+      stillIn: departures.filter((task) => task.isDepartureToday && !task.guestCheckedOut).length,
+      restants: rooms.length - departures.length,
+      floors: [...floors].filter((f): f is number => f !== null).sort((a, b) => a - b),
+    };
+  }, [plan]);
+
+  const crew = {
+    date: day,
+    workingTodayUserIds: workingIds,
+    restantAssigneeUserIds: duties.restants,
+    lateShiftUserIds: duties.late,
+    publicAssigneeUserIds: duties.public,
+  };
+  const usualQ = useQuery({
+    queryKey: ['assignments', 'daily-plan', 'usual', crew],
+    queryFn: () =>
+      api<AutoAssignPreviewResponse>('/assignments/daily-plan/preview', {
+        method: 'POST',
+        body: JSON.stringify(crew),
+      }),
+    enabled: open && !paintCrew && openRuleId !== null && working.has(openRuleId),
+    placeholderData: keepPreviousData,
+  });
+
+  function changeCrew(next: string[]) {
+    const stays = new Set(next);
     setWorkingIds(next);
-    setLateIds((late) => late.filter((x) => nextSet.has(x)));
+    setDuties((prev) => {
+      const out = { ...prev };
+      for (const duty of DUTIES) out[duty] = prev[duty].filter((id) => stays.has(id));
+      return out;
+    });
   }
 
   function toggleWorking(id: string) {
-    setWorking(workingIds.includes(id) ? workingIds.filter((x) => x !== id) : [...workingIds, id]);
+    changeCrew(working.has(id) ? workingIds.filter((x) => x !== id) : [...workingIds, id]);
   }
 
-  function startPaint() {
-    setPaintCrew({
-      date: date?.trim() || undefined,
-      workingTodayUserIds: workingIds,
-      restantAssigneeUserIds: restantIds,
-      lateShiftUserIds: lateIds.filter((id) => workingSet.has(id)),
-      publicAssigneeUserIds: publicIds,
-      inspectorUserIds: inspectorIds,
+  function toggleDuty(duty: Duty, id: string) {
+    const has = duties[duty].includes(id);
+    setDuties({
+      ...duties,
+      [duty]: has ? duties[duty].filter((x) => x !== id) : [...duties[duty], id],
     });
-    setPaintOpen(true);
+    // Whoever only inspects does not get rooms, so that one stays off the crew.
+    if (!has && duty !== 'inspection' && !working.has(id)) setWorkingIds([...workingIds, id]);
+  }
+
+  function startPaint(mode: RoomAssignmentMode) {
+    setPaintCrew({ ...crew, mode, inspectorUserIds: duties.inspection, dayRules });
   }
 
   if (!open) return null;
 
-  const canStart = !planQ.isLoading && workingIds.length > 0;
+  if (paintCrew) {
+    return (
+      <RoomAssignmentPaintView
+        open
+        crew={paintCrew}
+        onClose={() => setPaintCrew(null)}
+        onExit={onClose}
+        onSaved={() => {
+          onRan?.();
+          onClose();
+        }}
+      />
+    );
+  }
 
-  return (
-    <>
-      {!paintOpen ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
-          onClick={onClose}
-          role="presentation"
-        >
-          <div
-            ref={panelRef}
-            className={clsx(
-              APP_DARK_CARD,
-              'flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-card shadow-lift sm:rounded-card',
-            )}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="room-assign-setup-title"
-            onClick={(e) => e.stopPropagation()}
+  const canStart = !planQ.isLoading && workingIds.length > 0;
+  const titles: Record<Duty, string> = {
+    late: t('lateShift'),
+    restants: t('restants'),
+    public: t('public'),
+    inspection: t('inspection'),
+  };
+  const everyone = plan?.allCleaners ?? [];
+  const onShift = new Set(plan?.onShiftCleaners.map((c) => c.id) ?? []);
+  const planned = everyone.filter((c) => onShift.has(c.id));
+  const unplanned = everyone.filter((c) => !onShift.has(c.id));
+
+  function row(person: DailyCleaningAssignee, index: number) {
+    const { id, name } = person;
+    const works = working.has(id);
+    const hasDuty = DUTIES.some((duty) => duties[duty].includes(id));
+    const rule = rules[id] ?? NO_RULE;
+    const ruleOpen = works && openRuleId === id;
+    const ruleText = [
+      rule.roomDelta !== 0 && deltaText(rule.roomDelta),
+      rule.floors.length > 0 && t('floorList', { floors: rule.floors.map(floorNumber).join(', ') }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const note = !works && hasDuty ? t('onlyInspection') : isSupervisor(person) && t('badgeSupervisor');
+    const usual = usualQ.data?.people.find((p) => p.userId === id)?.dirtyRoomCount;
+    return (
+      <div key={id} className={clsx('ra-person', index % 2 === 1 && 'is-even')}>
+        <div className={clsx('ra-row', !works && !hasDuty && 'is-off')}>
+          <button
+            type="button"
+            className="ra-name"
+            aria-pressed={works}
+            onClick={() => toggleWorking(id)}
           >
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-sidebar-border/60 px-5 py-4">
-              <div className="min-w-0">
-                <h2
-                  id="room-assign-setup-title"
-                  className="text-lg font-semibold tracking-tight text-white"
-                >
-                  {t('title')}
-                </h2>
-                <p className="mt-1 text-sm text-sidebar-muted">{t('subtitle')}</p>
-              </div>
+            <Box />
+            <b className="ra-cut">{name}</b>
+            {works && ruleText ? (
+              <small className="ra-cut is-rule">{ruleText}</small>
+            ) : note ? (
+              <small className="ra-cut">{note}</small>
+            ) : null}
+          </button>
+          {DUTIES.map((duty) =>
+            duty === 'inspection' && !inspectors.has(id) ? (
+              <span key={duty} className="ra-duty" />
+            ) : (
+              <button
+                key={duty}
+                type="button"
+                className="ra-duty"
+                aria-pressed={duties[duty].includes(id)}
+                aria-label={`${name}: ${titles[duty]}`}
+                onClick={() => toggleDuty(duty, id)}
+              >
+                <Box />
+                <em>{duty === 'late' ? t('lateShiftShort') : titles[duty]}</em>
+              </button>
+            ),
+          )}
+          <span className="ra-open">
+            {works && (
               <button
                 type="button"
-                className="rounded-full p-2 text-sidebar-muted transition hover:bg-white/10 hover:text-white"
-                aria-label={tCommon('close')}
-                onClick={onClose}
+                className={clsx(ruleText && 'is-set')}
+                aria-expanded={ruleOpen}
+                aria-label={t('rulesFor', { name })}
+                title={t('rulesFor', { name })}
+                onClick={() => setOpenRuleId(ruleOpen ? null : id)}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path
-                    d="M18 6L6 18M6 6l12 12"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <DuoSetup />
+                <em>{t('rules')}</em>
               </button>
-            </div>
+            )}
+          </span>
+        </div>
+        {ruleOpen && (
+          <DayRulePanel
+            person={person}
+            rule={rule}
+            usual={usual}
+            most={usualQ.data?.dirtyRoomTotal ?? work.departures}
+            usualNote={
+              usual === 0 && duties.restants.includes(id)
+                ? t('onlyRestants')
+                : usual === 0 && duties.public.includes(id)
+                  ? t('onlyPublic')
+                  : t('asUsual')
+            }
+            floors={work.floors}
+            onChange={(next) => setRules({ ...rules, [id]: next })}
+          />
+        )}
+      </div>
+    );
+  }
 
-            <div className="sidebar-scroll min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-              {planQ.isLoading && <p className="text-sm text-sidebar-muted">{t('loadingStaff')}</p>}
+  return (
+    <div className="ra ra-veil" role="presentation" onClick={onClose}>
+      <div
+        ref={panelRef}
+        className="ra-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="room-assign-setup-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="ra-head">
+          <span className="fo-tile is-here">
+            <DuoGuests className="h-[22px] w-[22px]" />
+          </span>
+          <div>
+            <h2 id="room-assign-setup-title">{t('title')}</h2>
+            <p className="ra-sub">
+              {plan
+                ? t('daySummary', {
+                    departures: work.departures,
+                    gone: work.departures - work.stillIn,
+                    stillIn: work.stillIn,
+                    restants: work.restants,
+                  })
+                : t('loadingStaff')}
+            </p>
+          </div>
+          <button type="button" className="ra-x" aria-label={tCommon('close')} onClick={onClose}>
+            <IconX className="h-[18px] w-[18px]" />
+          </button>
+        </div>
 
-              {workPreview && (
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: t('dirtyRooms'), value: workPreview.dirtyRoomCount },
-                    { label: t('restants'), value: workPreview.restantCount },
-                    { label: t('public'), value: workPreview.publicCount },
-                  ].map((stat) => (
-                    <div
-                      key={stat.label}
-                      className="rounded-btn border border-sidebar-border/60 bg-sidebar/60 px-3 py-2.5 text-center"
-                    >
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted">
-                        {stat.label}
-                      </p>
-                      <p className="mt-1 text-xl font-semibold tabular-nums text-white">{stat.value}</p>
-                    </div>
+        <div className="ra-pick">
+          <b>{t('peopleCount', { count: workingIds.length })}</b>
+          <button
+            type="button"
+            className="ra-link"
+            disabled={planned.length === 0}
+            onClick={() => changeCrew(planned.map((c) => c.id))}
+          >
+            {t('asPlanned')}
+          </button>
+          <button
+            type="button"
+            className="ra-link"
+            disabled={everyone.length === 0}
+            onClick={() => changeCrew(everyone.map((c) => c.id))}
+          >
+            {tCommon('all')}
+          </button>
+          <button
+            type="button"
+            className="ra-link"
+            disabled={workingIds.length === 0}
+            onClick={() => changeCrew([])}
+          >
+            {t('nobody')}
+          </button>
+        </div>
+
+        <div className="ra-scroll min-h-0 flex-1">
+          <div className="ra-table-area">
+            {plan && everyone.length === 0 ? (
+              <p className="ra-sub">{t('noCleanersFound')}</p>
+            ) : everyone.length > 0 ? (
+              <div className="ra-table">
+                <div className="ra-row is-titles" aria-hidden>
+                  <span>{t('name')}</span>
+                  {DUTIES.map((duty) => (
+                    <span key={duty} className="ra-cut">
+                      {titles[duty]}
+                    </span>
                   ))}
+                  <span className="ra-cut">{t('rules')}</span>
                 </div>
-              )}
-
-              {planQ.data?.warnings?.map((w) => (
-                <p
-                  key={w}
-                  className="rounded-btn border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200"
-                >
-                  {w}
-                </p>
-              ))}
-
-              <Section
-                title={t('whoWorksToday')}
-                description={t('whoWorksTodayHint')}
-                count={t('selectedCount', { count: workingIds.length })}
-                actions={
-                  <>
-                    <QuickLink
-                      label={t('onShift')}
-                      disabled={onShiftCleaners.length === 0}
-                      onClick={() => setWorking(onShiftCleaners.map((c) => c.id))}
-                    />
-                    <QuickLink
-                      label={tCommon('all')}
-                      disabled={allCleaners.length === 0}
-                      onClick={() => setWorking(allCleaners.map((c) => c.id))}
-                    />
-                    <QuickLink
-                      label={t('clear')}
-                      disabled={workingIds.length === 0}
-                      onClick={() => setWorking([])}
-                    />
-                  </>
-                }
-              >
-                {allCleaners.length === 0 ? (
-                  <p className="text-sm text-sidebar-muted">{t('noCleanersFound')}</p>
-                ) : (
-                  <div className="grid max-h-56 gap-1.5 overflow-y-auto sidebar-scroll sm:grid-cols-2">
-                    {allCleaners.map((c) => {
-                      const isSupervisor =
-                        c.role === 'SUPERVISOR' || c.titlePrefix === 'HOUSEKEEPING_SUPERVISOR';
-                      const badges = [
-                        ...(onShiftIds.has(c.id) ? [t('badgeShift')] : []),
-                        ...(isSupervisor ? [t('badgeSupervisor')] : []),
-                      ];
-                      return (
-                        <PersonPickRow
-                          key={c.id}
-                          label={c.name}
-                          selected={workingSet.has(c.id)}
-                          onToggle={() => toggleWorking(c.id)}
-                          badges={badges.length ? badges : undefined}
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </Section>
-
-              <Section
-                title={t('restantCleaning')}
-                description={t('restantCleaningHint')}
-                count={restantIds.length ? t('selectedCount', { count: restantIds.length }) : t('auto')}
-                actions={
-                  restantOptions.length > 0 ? (
-                    <>
-                      <QuickLink
-                        label={tCommon('all')}
-                        onClick={() => setRestantIds(restantOptions.map((a) => a.id))}
-                      />
-                      <QuickLink
-                        label={t('clear')}
-                        disabled={restantIds.length === 0}
-                        onClick={() => setRestantIds([])}
-                      />
-                    </>
-                  ) : null
-                }
-              >
-                {restantOptions.length === 0 ? (
-                  <p className="text-sm text-sidebar-muted">{t('noAssignees')}</p>
-                ) : (
-                  <div className="grid max-h-48 gap-1.5 overflow-y-auto sidebar-scroll sm:grid-cols-2">
-                    {restantOptions.map((a) => (
-                      <PersonPickRow
-                        key={a.id}
-                        label={a.name}
-                        selected={restantIds.includes(a.id)}
-                        onToggle={() => toggleId(restantIds, a.id, setRestantIds)}
-                        badges={
-                          a.role === 'SUPERVISOR' || a.titlePrefix === 'HOUSEKEEPING_SUPERVISOR'
-                            ? [t('badgeSupervisor')]
-                            : undefined
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </Section>
-
-              <Section
-                title={t('lateShift')}
-                description={t('lateShiftHint')}
-                count={t('selectedCount', {
-                  count: lateIds.filter((id) => workingSet.has(id)).length,
-                })}
-                actions={
-                  lateOptions.length > 0 ? (
-                    <>
-                      <QuickLink
-                        label={t('allWorking')}
-                        onClick={() => setLateIds(lateOptions.map((c) => c.id))}
-                      />
-                      <QuickLink
-                        label={t('clear')}
-                        disabled={lateIds.length === 0}
-                        onClick={() => setLateIds([])}
-                      />
-                    </>
-                  ) : null
-                }
-              >
-                {lateOptions.length === 0 ? (
-                  <p className="text-sm text-sidebar-muted">{t('selectWhoWorksFirst')}</p>
-                ) : (
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {lateOptions.map((c) => (
-                      <PersonPickRow
-                        key={c.id}
-                        label={c.name}
-                        selected={lateIds.includes(c.id)}
-                        onToggle={() => toggleId(lateIds, c.id, setLateIds)}
-                        tone="amber"
-                      />
-                    ))}
-                  </div>
-                )}
-              </Section>
-
-              <Section
-                title={t('publicCleaning')}
-                description={t('publicCleaningHint')}
-                count={t('selectedCount', { count: publicIds.length })}
-                actions={
-                  restantOptions.length > 0 ? (
-                    <>
-                      {lateIds.length > 0 ? (
-                        <QuickLink
-                          label={t('useLateShift')}
-                          onClick={() => setPublicIds(lateIds.filter((id) => workingSet.has(id)))}
-                        />
-                      ) : null}
-                      <QuickLink
-                        label={t('clear')}
-                        disabled={publicIds.length === 0}
-                        onClick={() => setPublicIds([])}
-                      />
-                    </>
-                  ) : null
-                }
-              >
-                {restantOptions.length === 0 ? (
-                  <p className="text-sm text-sidebar-muted">{t('noAssignees')}</p>
-                ) : (
-                  <div className="grid max-h-48 gap-1.5 overflow-y-auto sidebar-scroll sm:grid-cols-2">
-                    {restantOptions.map((a) => (
-                      <PersonPickRow
-                        key={a.id}
-                        label={a.name}
-                        selected={publicIds.includes(a.id)}
-                        onToggle={() => toggleId(publicIds, a.id, setPublicIds)}
-                        badges={
-                          a.role === 'SUPERVISOR' || a.titlePrefix === 'HOUSEKEEPING_SUPERVISOR'
-                            ? [t('badgeSupervisor')]
-                            : undefined
-                        }
-                      />
-                    ))}
-                  </div>
-                )}
-              </Section>
-
-              <Section
-                title={t('whoInspectsToday')}
-                description={t('whoInspectsTodayHint')}
-                count={t('selectedCount', { count: inspectorIds.length })}
-                actions={
-                  inspectorCandidates.length > 0 ? (
-                    <>
-                      <QuickLink
-                        label={tCommon('all')}
-                        onClick={() => setInspectorIds(inspectorCandidates.map((c) => c.id))}
-                      />
-                      <QuickLink
-                        label={t('clear')}
-                        disabled={inspectorIds.length === 0}
-                        onClick={() => setInspectorIds([])}
-                      />
-                    </>
-                  ) : null
-                }
-              >
-                {inspectorCandidates.length === 0 ? (
-                  <p className="text-sm text-sidebar-muted">{t('noEligibleInspectors')}</p>
-                ) : (
-                  <div className="grid max-h-48 gap-1.5 overflow-y-auto sidebar-scroll sm:grid-cols-2">
-                    {inspectorCandidates.map((c) => (
-                      <PersonPickRow
-                        key={c.id}
-                        label={c.name}
-                        selected={inspectorIds.includes(c.id)}
-                        onToggle={() => toggleId(inspectorIds, c.id, setInspectorIds)}
-                        tone="emerald"
-                      />
-                    ))}
-                  </div>
-                )}
-              </Section>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-sidebar-border/60 bg-sidebar-hover/30 px-5 py-4">
-              <Button
-                variant="action"
-                className="min-h-[44px] flex-1 sm:flex-none"
-                disabled={!canStart}
-                onClick={startPaint}
-              >
-                {t('startRoomAssignment')}
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-[44px] border-sidebar-border bg-transparent text-white hover:bg-white/10"
-                onClick={onClose}
-              >
-                {tCommon('cancel')}
-              </Button>
-              {workingIds.length === 0 && !planQ.isLoading ? (
-                <p className="w-full text-xs text-sidebar-muted sm:w-auto">
-                  {t('selectCleanerHint')}
-                </p>
-              ) : null}
-            </div>
+                {planned.map(row)}
+                {unplanned.length > 0 && <p className="ra-group">{t('notOnShift')}</p>}
+                {unplanned.map(row)}
+              </div>
+            ) : null}
           </div>
         </div>
-      ) : null}
 
-      {paintOpen && paintCrew ? (
-        <RoomAssignmentPaintView
-          open={paintOpen}
-          crew={paintCrew}
-          onClose={() => {
-            setPaintOpen(false);
-            setPaintCrew(null);
-          }}
-          onSaved={() => {
-            onRan?.();
-            onClose();
-          }}
-        />
-      ) : null}
-    </>
+        <div className="ra-foot">
+          <p className="ra-sub">
+            {plan && workingIds.length === 0 ? t('selectCleanerHint') : t('autoHint')}
+          </p>
+          <button
+            type="button"
+            className="ra-btn"
+            disabled={!canStart}
+            onClick={() => startPaint('manual')}
+          >
+            {t('assignManual')}
+          </button>
+          <button
+            type="button"
+            className="ra-btn is-main"
+            disabled={!canStart}
+            onClick={() => startPaint('auto')}
+          >
+            {t('assignAuto')}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -15,6 +16,24 @@ export class DirtyRoomTargetDto {
   @IsInt()
   @Min(0)
   count!: number;
+}
+
+/** What the supervisor sets for one person, for this day only. */
+export class CrewDayRuleDto {
+  @IsString()
+  userId!: string;
+
+  /** Departures more (or fewer, below zero) than usual. */
+  @IsOptional()
+  @IsInt()
+  @Min(-60)
+  @Max(60)
+  roomDelta?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  floors?: number[];
 }
 
 export class DirtyRoomAssignmentDto {
@@ -67,6 +86,12 @@ export class RunAutoAssignDto {
   @IsArray()
   @IsString({ each: true })
   inspectorUserIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CrewDayRuleDto)
+  dayRules?: CrewDayRuleDto[];
 
   @IsOptional()
   @IsArray()

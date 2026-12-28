@@ -858,6 +858,8 @@ model User {
   phone        String?
   isActive     Boolean         @default(true)
   role         UserRole
+  /// Room plan: works as a cleaner although the role is supervisor. Permissions stay.
+  plannedAsCleaner Boolean     @default(false)
   titlePrefix  UserTitlePrefix @default(CLEANER)
   /// Optional chat-only display prefix; when null, chat falls back to titlePrefix (app area).
   chatTitlePrefix UserTitlePrefix?
@@ -1459,6 +1461,9 @@ model PublicArea {
   floor           Int?
   kind            PublicAreaKind
   frequencyDays   Int            @default(1)
+  timesPerDay     Int            @default(1)
+  /// Minutes for one time.
+  durationMinutes Int?
   lastCompletedOn DateTime?      @db.Date
   isActive        Boolean        @default(true)
   createdAt       DateTime       @default(now())
@@ -1517,6 +1522,10 @@ model DailyWorkingStaff {
   id        String   @id @default(cuid())
   date      DateTime @db.Date
   userId    String
+  /// Room plan, this day only: departures more (or fewer, below zero) than usual.
+  roomDelta Int      @default(0)
+  /// Room plan, this day only: gets rooms on these floors first.
+  floors    Int[]    @default([])
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 

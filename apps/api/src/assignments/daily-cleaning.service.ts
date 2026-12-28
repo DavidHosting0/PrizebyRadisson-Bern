@@ -10,6 +10,7 @@ import {
   formatHotelDateOnly,
   hotelTodayIso,
   DerivedRoomStatus,
+  type CrewDayRule,
   type DailyCleaningPlanResponse,
   type DailyCleaningTaskDto,
   type DailyCleaningAssignee,
@@ -18,6 +19,7 @@ import {
   type PublicAreaDto,
   type AutoAssignPreviewResponse,
   type AutoAssignPreviewPerson,
+  type RoomOccupancy,
 } from '@housekeeping/shared';
 import {
   AssignmentStatus,
@@ -42,7 +44,6 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { S3Service } from '../storage/s3.service';
 import { InspectionQueueService } from './inspection-queue.service';
 import {
-  LATE_ROOM_WEIGHT,
   addDaysIso,
   balanceDailyCleaningAssignments,
   dateOnlyFromIso,
@@ -50,9 +51,37 @@ import {
   daysBetweenIso,
   isLateShiftWindow,
   isPublicAreaDue,
+  splitRestants,
   type BalanceWorkItem,
   type EligibleCleaner,
 } from './assignment-balancer';
+import { mustReopenPlanRoom, settlePlanRoom } from './plan-room-sync';
+
+/**
+ * The master list of public areas is filled, but the plan does not use it yet: whoever is
+ * on public cleaning gets one task, "Public cleaning" (a PUBLIC_AREA task without area).
+ */
+const PUBLIC_AREA_LIST_IN_PLAN = false;
+
+const crewSelect = {
+  id: true,
+  name: true,
+  titlePrefix: true,
+  role: true,
+  plannedAsCleaner: true,
+} as const;
+
+/** Has the supervisor role and also works as one, so gets fewer rooms. */
+function worksAsSupervisor(u: { role: string; titlePrefix: string; plannedAsCleaner?: boolean }) {
+  const hasRole =
+    u.role === UserRole.SUPERVISOR || u.titlePrefix === UserTitlePrefix.HOUSEKEEPING_SUPERVISOR;
+  return hasRole && u.plannedAsCleaner !== true;
+}
+
+/** Leaves today, but has not checked out yet: the room cannot be cleaned now. */
+function isGuestStillIn(occ: RoomOccupancy | undefined): boolean {
+  return occ !== undefined && occ.isDepartureToday && !occ.checkOut && !occ.ocoDone;
+}
 
 type PlanWithTasks = Awaited<ReturnType<DailyCleaningService['loadPlan']>>;
 
@@ -60,7 +89,7 @@ type PlanWithTasks = Awaited<ReturnType<DailyCleaningService['loadPlan']>>;
 export class DailyCleaningService implements OnModuleInit {
   private readonly logger = new Logger(DailyCleaningService.name);
   /** Coalesce concurrent syncs for the same hotel day (preview + board poll race). */
-  private readonly syncWorkInFlight = new Map<string, Promise<PlanWithTasks>>();
+  private readonly syncWorkInFlight = new Map<string, Promise<{ openRoomIds: Set<string> }>>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -164,12 +193,18 @@ export class DailyCleaningService implements OnModuleInit {
     allCleaners: DailyCleaningAssignee[];
   }> {
     const { shiftByUser, overrideByUser } = await this.loadShiftContext(dateIso);
+    const workingRows = await this.prisma.dailyWorkingStaff.findMany({
+      where: { date: dateOnlyFromIso(dateIso) },
+      select: { userId: true, roomDelta: true, floors: true },
+    });
+    const todayByUser = new Map(workingRows.map((r) => [r.userId, r]));
 
     const toAssignee = (u: {
       id: string;
       name: string;
       titlePrefix: string;
       role: string;
+      plannedAsCleaner: boolean;
     }): DailyCleaningAssignee => {
       const shift = shiftByUser.get(u.id);
       const autoLate = shift ? isLateShiftWindow(shift.startsAt, shift.endsAt) : false;
@@ -182,6 +217,9 @@ export class DailyCleaningService implements OnModuleInit {
         role: u.role,
         isLateShift,
         lateShiftSource: ov != null ? 'override' : autoLate ? 'auto' : 'none',
+        plannedAsCleaner: u.plannedAsCleaner,
+        roomDelta: todayByUser.get(u.id)?.roomDelta ?? 0,
+        floors: todayByUser.get(u.id)?.floors ?? [],
       };
     };
 
@@ -194,18 +232,13 @@ export class DailyCleaningService implements OnModuleInit {
           { titlePrefix: UserTitlePrefix.HOUSEKEEPING_SUPERVISOR },
         ],
       },
-      select: { id: true, name: true, titlePrefix: true, role: true },
+      select: crewSelect,
       orderBy: { name: 'asc' },
     });
 
     /** Cleaners + housekeeping supervisors — selectable for “who works today”. */
     const allCleaners = crewUsers.map(toAssignee);
     const onShift = allCleaners.filter((c) => shiftByUser.has(c.id));
-
-    const workingRows = await this.prisma.dailyWorkingStaff.findMany({
-      where: { date: dateOnlyFromIso(dateIso) },
-      select: { userId: true },
-    });
 
     let eligible: DailyCleaningAssignee[];
     const warnings: string[] = [];
@@ -259,9 +292,11 @@ export class DailyCleaningService implements OnModuleInit {
     return { shiftByUser, overrideByUser };
   }
 
-  async setWorkingToday(dateIso: string, userIds: string[]) {
+  /** Who works on this day, with what the supervisor set for each of them for this day only. */
+  async setWorkingToday(dateIso: string, userIds: string[], rules: CrewDayRule[] = []) {
     const date = dateOnlyFromIso(dateIso);
     const unique = [...new Set(userIds.filter(Boolean))];
+    const ruleByUser = new Map(rules.map((r) => [r.userId, r]));
     const { allCleaners } = await this.listEligibleCleaners(dateIso);
     const allowed = new Set(allCleaners.map((c) => c.id));
     for (const id of unique) {
@@ -276,7 +311,12 @@ export class DailyCleaningService implements OnModuleInit {
       ...(unique.length
         ? [
             this.prisma.dailyWorkingStaff.createMany({
-              data: unique.map((userId) => ({ date, userId })),
+              data: unique.map((userId) => ({
+                date,
+                userId,
+                roomDelta: ruleByUser.get(userId)?.roomDelta ?? 0,
+                floors: [...new Set(ruleByUser.get(userId)?.floors ?? [])],
+              })),
             }),
           ]
         : []),
@@ -284,6 +324,12 @@ export class DailyCleaningService implements OnModuleInit {
   }
 
   private async buildDirtyRoomWork(dateIso: string) {
+    return (await this.readRoomWork(dateIso)).dirty;
+  }
+
+  /** Rooms that wait to be cleaned, and the state of every room. */
+  private async readRoomWork(dateIso: string) {
+    const statusByRoom = new Map<string, DerivedRoomStatus>();
     const rooms = await this.prisma.room.findMany({
       include: {
         checklistStates: {
@@ -310,6 +356,8 @@ export class DailyCleaningService implements OnModuleInit {
       roomNumber: string;
       floor: number | null;
       workType: 'DIRTY' | 'RESTANT';
+      isExtensive: boolean;
+      guestInRoom: boolean;
       overdueDays: number | null;
     }> = [];
 
@@ -317,6 +365,7 @@ export class DailyCleaningService implements OnModuleInit {
       const emma = readEmmaMetadata(room.metadata);
       const tasks = room.checklistStates[0]?.tasks ?? [];
       const status = this.roomStatus.derive(room, tasks, room.inspections, emma);
+      statusByRoom.set(room.id, status);
       if (status !== DerivedRoomStatus.DIRTY) continue;
 
       const deferral = activeDeferralByRoom.get(room.id);
@@ -339,11 +388,13 @@ export class DailyCleaningService implements OnModuleInit {
         roomNumber: room.roomNumber,
         floor: room.floor,
         workType,
+        isExtensive: workType === 'RESTANT' && occ?.isExtensiveRestant === true,
+        guestInRoom: workType === 'DIRTY' && isGuestStillIn(occ),
         overdueDays,
       });
     }
 
-    return items;
+    return { dirty: items, statusByRoom };
   }
 
   /**
@@ -368,6 +419,7 @@ export class DailyCleaningService implements OnModuleInit {
   }
 
   private async buildPublicWork(dateIso: string) {
+    if (!PUBLIC_AREA_LIST_IN_PLAN) return [];
     const areas = await this.prisma.publicArea.findMany({ where: { isActive: true } });
     return areas
       .filter((a) =>
@@ -401,21 +453,34 @@ export class DailyCleaningService implements OnModuleInit {
 
   private async syncWorkItemsUnlocked(dateIso: string) {
     const plan = await this.ensurePlan(dateIso);
+    const isToday = dateIso === hotelTodayIso();
+    const { dirty, statusByRoom } = await this.readRoomWork(dateIso);
     // Dedupe by id — unique(planId, roomId) otherwise races to P2002 under concurrent sync.
-    const rooms = [
-      ...new Map((await this.buildDirtyRoomWork(dateIso)).map((r) => [r.roomId, r])).values(),
-    ];
+    const rooms = [...new Map(dirty.map((r) => [r.roomId, r])).values()];
     const publics = [
       ...new Map((await this.buildPublicWork(dateIso)).map((p) => [p.publicAreaId, p])).values(),
     ];
 
     const desiredRoomIds = new Set(rooms.map((r) => r.roomId));
     const desiredPublicIds = new Set(publics.map((p) => p.publicAreaId));
+    const reopenRoomIds = new Set<string>();
 
     for (const task of plan.tasks) {
-      if (task.kind === DailyCleaningTaskKind.ROOM && task.roomId && !desiredRoomIds.has(task.roomId)) {
-        if (!task.pinned) {
-          await this.prisma.dailyCleaningTask.delete({ where: { id: task.id } }).catch(() => undefined);
+      if (task.kind === DailyCleaningTaskKind.ROOM && task.roomId) {
+        const { roomId } = task;
+        if (desiredRoomIds.has(roomId)) {
+          const work = rooms.find((r) => r.roomId === roomId)!;
+          if (mustReopenPlanRoom(task, work.workType)) reopenRoomIds.add(roomId);
+        } else {
+          const next = settlePlanRoom(task, statusByRoom.get(roomId), isToday);
+          if (next === 'delete') {
+            await this.prisma.dailyCleaningTask.delete({ where: { id: task.id } }).catch(() => undefined);
+          } else if (next === 'complete') {
+            await this.prisma.dailyCleaningTask.updateMany({
+              where: { id: task.id, completedAt: null },
+              data: { completedAt: new Date() },
+            });
+          }
         }
       }
       if (
@@ -444,6 +509,12 @@ export class DailyCleaningService implements OnModuleInit {
         update: {
           workType,
           overdueDays: r.overdueDays,
+          ...(reopenRoomIds.has(r.roomId) && {
+            completedAt: null,
+            assigneeUserId: null,
+            pinned: false,
+            source: DailyCleaningTaskSource.AUTO,
+          }),
         },
       });
     }
@@ -461,7 +532,7 @@ export class DailyCleaningService implements OnModuleInit {
       });
     }
 
-    return this.loadPlan(dateIso);
+    return { openRoomIds: desiredRoomIds };
   }
 
   private toTaskDto(
@@ -504,7 +575,7 @@ export class DailyCleaningService implements OnModuleInit {
         });
       }
     }
-    await this.syncWorkItems(dateIso);
+    const { openRoomIds } = await this.syncWorkItems(dateIso);
     await this.syncInspectReadyRooms(dateIso);
     let plan = await this.loadPlan(dateIso);
     if (!plan) throw new NotFoundException('Plan not found');
@@ -527,6 +598,7 @@ export class DailyCleaningService implements OnModuleInit {
     const occupancyByRoom = await this.occupancy.mapForRoomNumbers(roomNumbers);
     const tasks = plan.tasks.map((t) => {
       const dto = this.toTaskDto(t);
+      if (t.roomId) dto.isStarted = !openRoomIds.has(t.roomId);
       if (t.room?.roomNumber) {
         const occ = occupancyByRoom.get(t.room.roomNumber);
         dto.isDepartureToday = occ?.isDepartureToday ?? false;
@@ -557,11 +629,8 @@ export class DailyCleaningService implements OnModuleInit {
         pinned: t.pinned,
         assigneeUserId: t.assigneeUserId,
       })),
-      eligible.map((e) => ({
-        housekeeperId: e.id,
-        isLateShift: e.isLateShift,
-        roomWeight: e.isLateShift ? LATE_ROOM_WEIGHT : 1,
-      })),
+      this.toEligibleCleaners(eligible),
+      { dateIso },
     );
 
     const deferredRooms = await this.listDeferredRooms(dateIso);
@@ -584,6 +653,47 @@ export class DailyCleaningService implements OnModuleInit {
       tasks,
       summaries,
     };
+  }
+
+  private toEligibleCleaners(crew: DailyCleaningAssignee[]): EligibleCleaner[] {
+    return crew.map((c) => ({
+      housekeeperId: c.id,
+      isLateShift: c.isLateShift,
+      isSupervisor: worksAsSupervisor(c),
+      roomDelta: c.roomDelta,
+      floors: c.floors,
+    }));
+  }
+
+  /** One "Public cleaning" task per person on public duty; finished ones stay. */
+  private async setPublicDuty(planId: string, userIds: string[]) {
+    const mine = { planId, kind: DailyCleaningTaskKind.PUBLIC_AREA, publicAreaId: null };
+    const wanted = [...new Set(userIds)];
+    await this.prisma.$transaction(async (tx) => {
+      await tx.dailyCleaningTask.deleteMany({
+        where: {
+          ...mine,
+          completedAt: null,
+          OR: [{ assigneeUserId: null }, { assigneeUserId: { notIn: wanted } }],
+        },
+      });
+      const kept = await tx.dailyCleaningTask.findMany({
+        where: mine,
+        select: { assigneeUserId: true },
+      });
+      const have = new Set(kept.map((t) => t.assigneeUserId));
+      await tx.dailyCleaningTask.createMany({
+        data: wanted
+          .filter((id) => !have.has(id))
+          .map((assigneeUserId) => ({
+            planId,
+            kind: DailyCleaningTaskKind.PUBLIC_AREA,
+            workType: DailyCleaningWorkType.PUBLIC,
+            assigneeUserId,
+            pinned: true,
+          })),
+      });
+    });
   }
 
   /** Rooms skipped until a later hotel day (shown in board “Tomorrow” column). */
@@ -628,6 +738,7 @@ export class DailyCleaningService implements OnModuleInit {
       lateShiftUserIds?: string[];
       publicAssigneeUserIds?: string[];
       inspectorUserIds?: string[];
+      dayRules?: CrewDayRule[];
       dirtyRoomTargets?: Array<{ userId: string; count: number }>;
       dirtyRoomAssignments?: Array<{ roomId: string; userId: string }>;
       publicAreaAssignments?: Array<{ publicAreaId: string; userId: string }>;
@@ -635,7 +746,10 @@ export class DailyCleaningService implements OnModuleInit {
     assigner?: User,
   ): Promise<DailyCleaningPlanResponse> {
     const dateIso = this.resolveDate(date);
-    await this.syncWorkItems(dateIso);
+    const { openRoomIds } = await this.syncWorkItems(dateIso);
+    // A room that someone has started, or that is clean already, stays where it is.
+    const isSettled = (task: { roomId: string | null; completedAt: Date | null }) =>
+      task.completedAt !== null || (task.roomId !== null && !openRoomIds.has(task.roomId));
     let plan = await this.loadPlan(dateIso);
     if (!plan) throw new NotFoundException('Plan not found');
 
@@ -655,7 +769,7 @@ export class DailyCleaningService implements OnModuleInit {
           'Select at least one cleaner or HSK supervisor who works today.',
         );
       }
-      await this.setWorkingToday(dateIso, options.workingTodayUserIds);
+      await this.setWorkingToday(dateIso, options.workingTodayUserIds, options.dayRules);
     }
 
     if (options.inspectorUserIds !== undefined) {
@@ -664,7 +778,7 @@ export class DailyCleaningService implements OnModuleInit {
     }
 
     const lateIds = new Set(options.lateShiftUserIds ?? []);
-    const { eligible } = await this.listEligibleCleaners(dateIso);
+    const { eligible, allCleaners: crewPool } = await this.listEligibleCleaners(dateIso);
 
     if (eligible.length === 0) {
       throw new BadRequestException(
@@ -705,6 +819,14 @@ export class DailyCleaningService implements OnModuleInit {
       });
     }
 
+    if (options.publicAssigneeUserIds !== undefined) {
+      const known = new Set(crewPool.map((c) => c.id));
+      await this.setPublicDuty(
+        plan.id,
+        options.publicAssigneeUserIds.filter((id) => known.has(id)),
+      );
+    }
+
     // Refresh eligible with overrides applied
     const refreshed = await this.listEligibleCleaners(dateIso);
     plan = await this.loadPlan(dateIso);
@@ -713,7 +835,7 @@ export class DailyCleaningService implements OnModuleInit {
     // Reset unpinned AUTO tasks so re-run redistributes; keep MANUAL pins
     for (const task of plan.tasks) {
       if (task.pinned || task.source === DailyCleaningTaskSource.MANUAL) continue;
-      if (task.completedAt) continue;
+      if (isSettled(task)) continue;
       await this.prisma.dailyCleaningTask.update({
         where: { id: task.id },
         data: { assigneeUserId: null, source: DailyCleaningTaskSource.AUTO },
@@ -731,45 +853,41 @@ export class DailyCleaningService implements OnModuleInit {
       const openRestants = plan.tasks.filter(
         (task) =>
           task.workType === DailyCleaningWorkType.RESTANT &&
-          !task.completedAt &&
+          !isSettled(task) &&
           !(task.pinned && task.source === DailyCleaningTaskSource.MANUAL),
       );
-      openRestants.sort((a, b) => {
-        const fa = a.room?.floor ?? 9999;
-        const fb = b.room?.floor ?? 9999;
-        if (fa !== fb) return fa - fb;
-        return (a.room?.roomNumber ?? '').localeCompare(b.room?.roomNumber ?? '', undefined, {
-          numeric: true,
+      const parts = splitRestants(
+        openRestants.map((task) => ({
+          key: task.id,
+          kind: 'ROOM',
+          workType: 'RESTANT',
+          roomNumber: task.room?.roomNumber,
+          floor: task.room?.floor ?? null,
+          pinned: false,
+          assigneeUserId: null,
+        })),
+        restantIds,
+        this.toEligibleCleaners(refreshed.eligible),
+      );
+      for (const [id, assigneeUserId] of parts) {
+        await this.prisma.dailyCleaningTask.update({
+          where: { id },
+          data: { assigneeUserId, pinned: true, source: DailyCleaningTaskSource.AUTO },
         });
-      });
-      const perPerson = Math.floor(openRestants.length / restantIds.length);
-      let remainder = openRestants.length - perPerson * restantIds.length;
-      let cursor = 0;
-      const orderedRestantIds = [...restantIds].sort((a, b) => a.localeCompare(b));
-      for (const hk of orderedRestantIds) {
-        let need = perPerson + (remainder > 0 ? 1 : 0);
-        if (remainder > 0) remainder -= 1;
-        while (need > 0 && cursor < openRestants.length) {
-          const task = openRestants[cursor]!;
-          cursor += 1;
-          need -= 1;
-          await this.prisma.dailyCleaningTask.update({
-            where: { id: task.id },
-            data: {
-              assigneeUserId: hk,
-              pinned: true,
-              source: DailyCleaningTaskSource.AUTO,
-            },
-          });
-        }
       }
     }
 
-    const publicIds = options.publicAssigneeUserIds?.filter(Boolean) ?? [];
+    const publicIds =
+      options.publicAssigneeUserIds?.filter(Boolean) ??
+      plan.tasks
+        .filter((t) => t.workType === DailyCleaningWorkType.PUBLIC && !t.publicAreaId)
+        .map((t) => t.assigneeUserId)
+        .filter((id): id is string => Boolean(id));
     if (publicIds.length > 0 && !paintPublicPins) {
       let idx = 0;
       for (const task of plan.tasks) {
         if (task.workType !== DailyCleaningWorkType.PUBLIC || task.completedAt) continue;
+        if (!task.publicAreaId) continue;
         if (task.pinned && task.source === DailyCleaningTaskSource.MANUAL) continue;
         const hk = publicIds[idx % publicIds.length]!;
         idx += 1;
@@ -787,34 +905,15 @@ export class DailyCleaningService implements OnModuleInit {
     plan = await this.loadPlan(dateIso);
     if (!plan) throw new NotFoundException('Plan not found');
 
-    const items: BalanceWorkItem[] = plan.tasks
-      .filter((t) => !t.completedAt)
-      .map((t) => ({
-        key: t.id,
-        kind: t.kind === DailyCleaningTaskKind.PUBLIC_AREA ? 'PUBLIC_AREA' : 'ROOM',
-        workType: t.workType as BalanceWorkItem['workType'],
-        roomId: t.roomId ?? undefined,
-        roomNumber: t.room?.roomNumber,
-        floor: t.room?.floor ?? t.publicArea?.floor ?? null,
-        publicAreaId: t.publicAreaId ?? undefined,
-        pinned: t.pinned,
-        assigneeUserId: t.assigneeUserId,
-      }));
-    this.applyRoomPins(items, options.dirtyRoomAssignments);
-    this.applyPublicAreaPins(items, options.publicAreaAssignments);
-
-    const cleaners: EligibleCleaner[] = refreshed.eligible.map((e) => ({
-      housekeeperId: e.id,
-      isLateShift: e.isLateShift,
-      roomWeight: e.isLateShift ? LATE_ROOM_WEIGHT : 1,
-    }));
-
-    const { assignments } = balanceDailyCleaningAssignments(items, cleaners, {
-      preferredRestantIds: restantIds,
-      publicAssigneeIds: publicIds,
-      dirtyRoomTargets: this.toDirtyTargetMap(options.dirtyRoomTargets),
-    });
-    const byKey = new Map(assignments.map((a) => [a.key, a.housekeeperId]));
+    // Rooms given out by hand are saved exactly as they came, without asking the automatic
+    // assignment: whatever goes wrong there must never keep someone from saving their own plan.
+    const byKey = paintRoomPins
+      ? new Map<string, string>()
+      : await this.assignByRules(
+          plan.tasks.filter((t) => !isSettled(t)),
+          refreshed.eligible,
+          { dateIso, restantIds, publicIds, options },
+        );
     const roomPinMap = new Map(
       (options.dirtyRoomAssignments ?? [])
         .filter((p) => p.roomId && p.userId)
@@ -827,9 +926,15 @@ export class DailyCleaningService implements OnModuleInit {
     );
 
     for (const task of plan.tasks) {
-      if (task.completedAt) continue;
-      // Don't move manual pins
-      if (task.pinned && task.source === DailyCleaningTaskSource.MANUAL && task.assigneeUserId) {
+      if (isSettled(task)) continue;
+      // Don't move manual pins, unless the supervisor has just given every room to someone.
+      const setByHand = task.roomId ? paintRoomPins : paintPublicPins;
+      if (
+        !setByHand &&
+        task.pinned &&
+        task.source === DailyCleaningTaskSource.MANUAL &&
+        task.assigneeUserId
+      ) {
         continue;
       }
 
@@ -846,6 +951,8 @@ export class DailyCleaningService implements OnModuleInit {
         hk = publicPinMap.get(task.publicAreaId) ?? null;
       }
       if (hk === undefined) continue;
+      // The general "Public cleaning" task belongs to its person, see setPublicDuty.
+      if (task.workType === DailyCleaningWorkType.PUBLIC && !task.publicAreaId) continue;
 
       await this.prisma.dailyCleaningTask.update({
         where: { id: task.id },
@@ -859,7 +966,7 @@ export class DailyCleaningService implements OnModuleInit {
             task.workType === DailyCleaningWorkType.RESTANT ||
             task.workType === DailyCleaningWorkType.PUBLIC
               ? Boolean(hk)
-              : task.pinned,
+              : task.pinned && !setByHand,
         },
       });
     }
@@ -868,6 +975,60 @@ export class DailyCleaningService implements OnModuleInit {
     await this.syncRoomAssignmentsFromPlan(dateIso, assigner?.id ?? null);
 
     return this.getDailyPlan(dateIso);
+  }
+
+  /** Who gets which open task by the rules of the automatic assignment. */
+  private async assignByRules(
+    tasks: NonNullable<PlanWithTasks>['tasks'],
+    crew: Parameters<DailyCleaningService['toEligibleCleaners']>[0],
+    {
+      dateIso,
+      restantIds,
+      publicIds,
+      options,
+    }: {
+      dateIso: string;
+      restantIds: string[];
+      publicIds: string[];
+      options: {
+        dirtyRoomTargets?: Array<{ userId: string; count: number }>;
+        publicAreaAssignments?: Array<{ publicAreaId: string; userId: string }>;
+      };
+    },
+  ) {
+    const occupancyByRoom = await this.occupancy.mapForRoomNumbers(
+      tasks.map((t) => t.room?.roomNumber).filter((n): n is string => Boolean(n)),
+    );
+    const items: BalanceWorkItem[] = tasks.map((t) => ({
+      key: t.id,
+      kind: t.kind === DailyCleaningTaskKind.PUBLIC_AREA ? 'PUBLIC_AREA' : 'ROOM',
+      workType: t.workType as BalanceWorkItem['workType'],
+      roomId: t.roomId ?? undefined,
+      roomNumber: t.room?.roomNumber,
+      floor: t.room?.floor ?? t.publicArea?.floor ?? null,
+      publicAreaId: t.publicAreaId ?? undefined,
+      isExtensive:
+        t.workType === DailyCleaningWorkType.RESTANT &&
+        occupancyByRoom.get(t.room?.roomNumber ?? '')?.isExtensiveRestant === true,
+      guestInRoom:
+        t.workType === DailyCleaningWorkType.DIRTY &&
+        isGuestStillIn(occupancyByRoom.get(t.room?.roomNumber ?? '')),
+      pinned: t.pinned,
+      assigneeUserId: t.assigneeUserId,
+    }));
+    this.applyPublicAreaPins(items, options.publicAreaAssignments);
+
+    const { assignments } = balanceDailyCleaningAssignments(
+      items,
+      this.toEligibleCleaners(crew),
+      {
+        dateIso,
+        preferredRestantIds: restantIds,
+        publicAssigneeIds: publicIds,
+        dirtyRoomTargets: this.toDirtyTargetMap(options.dirtyRoomTargets),
+      },
+    );
+    return new Map(assignments.map((a) => [a.key, a.housekeeperId]));
   }
 
   /**
@@ -882,6 +1043,7 @@ export class DailyCleaningService implements OnModuleInit {
       restantAssigneeUserIds?: string[];
       lateShiftUserIds?: string[];
       publicAssigneeUserIds?: string[];
+      dayRules?: CrewDayRule[];
       dirtyRoomTargets?: Array<{ userId: string; count: number }>;
       dirtyRoomAssignments?: Array<{ roomId: string; userId: string }>;
       publicAreaAssignments?: Array<{ publicAreaId: string; userId: string }>;
@@ -892,7 +1054,7 @@ export class DailyCleaningService implements OnModuleInit {
 
     const workingIds = [...new Set((options.workingTodayUserIds ?? []).filter(Boolean))];
     if (workingIds.length === 0) {
-      return { date: dateIso, dirtyRoomTotal: 0, people: [] };
+      return { date: dateIso, dirtyRoomTotal: 0, people: [], roomAssignments: [] };
     }
 
     const lateSet = new Set(options.lateShiftUserIds ?? []);
@@ -905,12 +1067,13 @@ export class DailyCleaningService implements OnModuleInit {
       ),
     ];
     const publicIds = options.publicAssigneeUserIds?.filter(Boolean) ?? [];
+    const ruleByUser = new Map((options.dayRules ?? []).map((r) => [r.userId, r]));
 
     const users = await this.prisma.user.findMany({
       where: { id: { in: workingIds }, isActive: true },
-      select: { id: true, name: true },
+      select: crewSelect,
     });
-    const nameById = new Map(users.map((u) => [u.id, u.name]));
+    const userById = new Map(users.map((u) => [u.id, u]));
 
     const dirtyRooms = await this.buildDirtyRoomWork(dateIso);
     const publics = await this.buildPublicWork(dateIso);
@@ -923,6 +1086,8 @@ export class DailyCleaningService implements OnModuleInit {
         roomId: r.roomId,
         roomNumber: r.roomNumber,
         floor: r.floor,
+        isExtensive: r.isExtensive,
+        guestInRoom: r.guestInRoom,
         pinned: false,
         assigneeUserId: null,
       })),
@@ -939,13 +1104,16 @@ export class DailyCleaningService implements OnModuleInit {
     this.applyRoomPins(items, options.dirtyRoomAssignments);
     this.applyPublicAreaPins(items, options.publicAreaAssignments);
 
-    const cleaners: EligibleCleaner[] = workingIds.map((id) => ({
-      housekeeperId: id,
-      isLateShift: lateSet.has(id),
-      roomWeight: lateSet.has(id) ? LATE_ROOM_WEIGHT : 1,
+    const cleaners: EligibleCleaner[] = users.map((u) => ({
+      housekeeperId: u.id,
+      isLateShift: lateSet.has(u.id),
+      isSupervisor: worksAsSupervisor(u),
+      roomDelta: ruleByUser.get(u.id)?.roomDelta,
+      floors: ruleByUser.get(u.id)?.floors,
     }));
 
     const { assignments } = balanceDailyCleaningAssignments(items, cleaners, {
+      dateIso,
       preferredRestantIds: restantIds,
       publicAssigneeIds: publicIds,
       dirtyRoomTargets: this.toDirtyTargetMap(options.dirtyRoomTargets),
@@ -958,7 +1126,7 @@ export class DailyCleaningService implements OnModuleInit {
     for (const id of workingIds) {
       peopleMap.set(id, {
         userId: id,
-        name: nameById.get(id) ?? id,
+        name: userById.get(id)?.name ?? id,
         isLateShift: lateSet.has(id),
         dirtyRoomCount: 0,
         restantCount: 0,
@@ -994,8 +1162,12 @@ export class DailyCleaningService implements OnModuleInit {
 
     const people = [...peopleMap.values()].sort((a, b) => a.name.localeCompare(b.name));
     const dirtyRoomTotal = dirtyRooms.filter((r) => r.workType === 'DIRTY').length;
+    const roomAssignments = assignments.flatMap((a) => {
+      const roomId = itemByKey.get(a.key)?.roomId;
+      return roomId ? [{ roomId, userId: a.housekeeperId }] : [];
+    });
 
-    return { date: dateIso, dirtyRoomTotal, people };
+    return { date: dateIso, dirtyRoomTotal, people, roomAssignments };
   }
 
   private applyRoomPins(
@@ -1241,6 +1413,29 @@ export class DailyCleaningService implements OnModuleInit {
     return { ok: true, roomId };
   }
 
+  /**
+   * The plan only lists rooms that wait to be cleaned. A room that is being cleaned already gets
+   * its place here when it is given to a person, or the next sync would take it away again.
+   */
+  async addStartedRoom(dateIso: string, planId: string, roomId: string) {
+    const { statusByRoom } = await this.readRoomWork(dateIso);
+    if (statusByRoom.get(roomId) !== DerivedRoomStatus.IN_PROGRESS) return null;
+    const room = await this.prisma.room.findUniqueOrThrow({ where: { id: roomId } });
+    const occupancy = await this.occupancy.mapForRoomNumbers([room.roomNumber]);
+    return this.prisma.dailyCleaningTask.upsert({
+      where: { planId_roomId: { planId, roomId } },
+      create: {
+        planId,
+        kind: DailyCleaningTaskKind.ROOM,
+        workType: occupancy.get(room.roomNumber)?.isRestant
+          ? DailyCleaningWorkType.RESTANT
+          : DailyCleaningWorkType.DIRTY,
+        roomId,
+      },
+      update: {},
+    });
+  }
+
   async patchTask(
     taskId: string,
     body: { assigneeUserId?: string | null; pinned?: boolean },
@@ -1456,7 +1651,7 @@ export class DailyCleaningService implements OnModuleInit {
       throw new BadRequestException('Photo evidence is only used with no cleaning requested');
     }
 
-    if (task.kind === DailyCleaningTaskKind.PUBLIC_AREA && task.publicAreaId) {
+    if (task.kind === DailyCleaningTaskKind.PUBLIC_AREA) {
       if (reason !== 'CLEANED') {
         throw new BadRequestException('Invalid completion reason for public area');
       }
@@ -1468,10 +1663,12 @@ export class DailyCleaningService implements OnModuleInit {
           completionReason: DailyCleaningCompletionReason.CLEANED,
         },
       });
-      await this.prisma.publicArea.update({
-        where: { id: task.publicAreaId },
-        data: { lastCompletedOn: dateOnlyFromIso(dateIso) },
-      });
+      if (task.publicAreaId) {
+        await this.prisma.publicArea.update({
+          where: { id: task.publicAreaId },
+          data: { lastCompletedOn: dateOnlyFromIso(dateIso) },
+        });
+      }
       return this.getDailyPlan(dateIso);
     }
 
@@ -1589,6 +1786,8 @@ export class PublicAreasService {
       floor: a.floor,
       kind: a.kind as PublicAreaDto['kind'],
       frequencyDays: a.frequencyDays,
+      timesPerDay: a.timesPerDay,
+      durationMinutes: a.durationMinutes,
       lastCompletedOn: a.lastCompletedOn ? formatHotelDateOnly(a.lastCompletedOn) : null,
       isActive: a.isActive,
       isDueToday: isPublicAreaDue({
@@ -1604,6 +1803,8 @@ export class PublicAreasService {
     floor?: number | null;
     kind: PublicAreaKind;
     frequencyDays?: number;
+    timesPerDay?: number;
+    durationMinutes?: number | null;
     key?: string;
   }) {
     const key =
@@ -1616,6 +1817,8 @@ export class PublicAreasService {
         floor: body.floor ?? null,
         kind: body.kind,
         frequencyDays: body.frequencyDays ?? 1,
+        timesPerDay: body.timesPerDay ?? 1,
+        durationMinutes: body.durationMinutes ?? null,
       },
     });
   }
@@ -1627,6 +1830,8 @@ export class PublicAreasService {
       floor?: number | null;
       kind?: PublicAreaKind;
       frequencyDays?: number;
+      timesPerDay?: number;
+      durationMinutes?: number | null;
       isActive?: boolean;
       lastCompletedOn?: string | null;
     },
@@ -1639,6 +1844,8 @@ export class PublicAreasService {
       if (body.frequencyDays < 1) throw new BadRequestException('frequencyDays must be >= 1');
       data.frequencyDays = body.frequencyDays;
     }
+    if (body.timesPerDay != null) data.timesPerDay = body.timesPerDay;
+    if (body.durationMinutes !== undefined) data.durationMinutes = body.durationMinutes;
     if (body.isActive != null) data.isActive = body.isActive;
     if (body.lastCompletedOn !== undefined) {
       data.lastCompletedOn = body.lastCompletedOn ? dateOnlyFromIso(body.lastCompletedOn) : null;

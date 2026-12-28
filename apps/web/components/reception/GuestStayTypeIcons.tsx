@@ -76,7 +76,7 @@ function IconArrivalToday() {
   );
 }
 
-function IconRestant() {
+export function IconRestant() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-full w-full">
       <path d="M4 16h16v3H4z" stroke="currentColor" strokeWidth={STROKE} strokeLinejoin="round" />
@@ -91,7 +91,7 @@ function IconRestant() {
   );
 }
 
-function IconDeparture() {
+export function IconDeparture() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-full w-full">
       <rect x="3" y="5" width="9" height="15" rx="1.5" stroke="currentColor" strokeWidth={STROKE} />
@@ -106,7 +106,7 @@ function IconDeparture() {
   );
 }
 
-function IconCheckedOut() {
+export function IconCheckedOut() {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className="h-full w-full">
       <path

@@ -24,6 +24,11 @@ export class UpdateUserDto {
   @IsEnum(UserTitlePrefix)
   chatTitlePrefix?: UserTitlePrefix | null;
 
+  /** Room plan: has the supervisor role but works as a cleaner. */
+  @IsOptional()
+  @IsBoolean()
+  plannedAsCleaner?: boolean;
+
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;

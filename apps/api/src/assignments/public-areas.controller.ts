@@ -11,7 +11,7 @@ import {
 import { PermissionCode, PublicAreaKind } from '@prisma/client';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import { PublicAreasService } from './daily-cleaning.service';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class CreatePublicAreaDto {
@@ -31,6 +31,19 @@ class CreatePublicAreaDto {
   @IsInt()
   @Min(1)
   frequencyDays?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  timesPerDay?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  durationMinutes?: number | null;
 
   @IsOptional()
   @IsString()
@@ -56,6 +69,19 @@ class UpdatePublicAreaDto {
   @IsInt()
   @Min(1)
   frequencyDays?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  timesPerDay?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  durationMinutes?: number | null;
 
   @IsOptional()
   @IsBoolean()

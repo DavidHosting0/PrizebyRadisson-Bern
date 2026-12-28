@@ -169,7 +169,8 @@ export class ActivityTargetResolver {
           select: { room: { select: { roomNumber: true } }, publicArea: { select: { name: true } } },
         });
         if (task?.room) return roomLabel(task.room);
-        return task?.publicArea ? `Bereich „${task.publicArea.name}“` : undefined;
+        if (task?.publicArea) return `Bereich „${task.publicArea.name}“`;
+        return task ? 'Public-Reinigung' : undefined;
       }
       case 'inspectionTask': {
         const task = await p.dailyInspectionTask.findUnique({
