@@ -7,6 +7,7 @@ import { StatusBadge, roomStatusLabel } from '@/components/StatusBadge';
 import { APP_DARK_CARD } from '@/components/nav/AppPageChrome';
 import { formatAge, formatTimestamp } from '@/lib/format-age';
 import clsx from 'clsx';
+import { backupFolioSplit, backupGuestName } from './backup-row-text';
 import { EmmaUpdatePanel } from './EmmaUpdatePanel';
 import { FrontOfficeBackupPrint } from './FrontOfficeBackupPrint';
 
@@ -127,14 +128,14 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
       </div>
 
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-btn border border-sidebar-border/70 bg-sidebar p-1 sm:flex-nowrap">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-btn border border-sidebar-border/70 bg-sidebar p-1">
           {tabs.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
               className={clsx(
-                'min-h-[40px] flex-1 rounded-btn px-3 text-sm font-medium transition-colors sm:px-4',
+                'min-h-[40px] flex-1 whitespace-nowrap rounded-btn px-3 text-sm font-medium transition-colors sm:px-4',
                 tab === item.id
                   ? 'bg-action text-white'
                   : 'text-sidebar-muted hover:text-white',
@@ -222,22 +223,16 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
         </div>
       ) : null}
 
-      {tab === 'checkedIn' ? (
-        <ReservationTable
-          rows={data.checkedIn}
-          showBalance={false}
-          locale={locale}
-          t={t}
-          className="print:hidden"
-        />
-      ) : null}
-
-      {tab === 'pending' ? (
+      {tab === 'checkedIn' || tab === 'pending' ? (
         <div className="space-y-3 print:hidden">
           <p className="rounded-card border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200">
             {t('balanceHint')}
           </p>
-          <ReservationTable rows={data.pendingCheckIn} showBalance locale={locale} t={t} />
+          <ReservationTable
+            rows={tab === 'checkedIn' ? data.checkedIn : data.pendingCheckIn}
+            locale={locale}
+            t={t}
+          />
         </div>
       ) : null}
 
@@ -260,7 +255,7 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
                     {t('sharedCount', { count: group.reservations.length })}
                   </p>
                 </div>
-                <ReservationTable rows={group.reservations} showBalance locale={locale} t={t} embedded />
+                <ReservationTable rows={group.reservations} locale={locale} t={t} embedded />
               </div>
             ))
           )}
@@ -274,27 +269,19 @@ export function FrontOfficeBackupView({ data }: { data: FrontOfficeBackupOvervie
 
 function ReservationTable({
   rows,
-  showBalance,
   locale,
   t,
-  className,
   embedded,
 }: {
   rows: FrontOfficeBackupOverview['checkedIn'];
-  showBalance: boolean;
   locale: string;
   t: ReturnType<typeof useTranslations<'frontOfficeBackup'>>;
-  className?: string;
   embedded?: boolean;
 }) {
   if (rows.length === 0) {
     return (
       <p
-        className={clsx(
-          !embedded && `${APP_DARK_CARD} px-6 py-10`,
-          'text-sm text-sidebar-muted',
-          className,
-        )}
+        className={clsx(!embedded && `${APP_DARK_CARD} px-6 py-10`, 'text-sm text-sidebar-muted')}
       >
         —
       </p>
@@ -302,47 +289,36 @@ function ReservationTable({
   }
 
   return (
-    <div
-      className={clsx(
-        !embedded && `${APP_DARK_CARD} overflow-hidden`,
-        className,
-      )}
-    >
+    <div className={clsx(!embedded && `${APP_DARK_CARD} overflow-hidden`)}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-sidebar-border/60 bg-sidebar-hover/40">
             <tr>
               <Th>{t('col.guest')}</Th>
               <Th>{t('col.room')}</Th>
+              <Th>{t('col.balance')}</Th>
+              <Th>{t('col.balanceAge')}</Th>
               <Th>
                 {t('col.arrival')} / {t('col.departure')}
               </Th>
-              {showBalance ? <Th>{t('col.balance')}</Th> : null}
-              <Th>{t('col.dataAge')}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-sidebar-border/40">
             {rows.map((row) => (
               <tr key={row.id} className="transition-colors hover:bg-white/5">
-                <Td className="font-medium text-white">{row.mainGuestName ?? '—'}</Td>
+                <Td className="font-medium text-white">{backupGuestName(row)}</Td>
                 <Td className="tabular-nums text-white">{row.roomNumber ?? '—'}</Td>
+                <Td className={clsx('tabular-nums', row.balanceOpen ? 'text-rose-300' : 'text-sidebar-muted')}>
+                  <span className="font-semibold">{row.balance ?? '—'}</span>
+                  {row.balanceFolios.length > 0 ? (
+                    <span className="mt-0.5 block text-xs text-sidebar-muted">{backupFolioSplit(row)}</span>
+                  ) : null}
+                </Td>
+                <Td className="text-sidebar-muted">{formatAge(row.balanceFetchedAt, locale)}</Td>
                 <Td className="whitespace-nowrap text-sidebar-muted">
                   <span className="tabular-nums">{row.arrivalDate}</span>
                   <span className="mx-1.5 text-sidebar-muted/50">→</span>
                   <span className="tabular-nums">{row.departureDate}</span>
-                </Td>
-                {showBalance ? (
-                  <Td
-                    className={clsx(
-                      'font-semibold tabular-nums',
-                      row.balance ? 'text-rose-300' : 'text-sidebar-muted',
-                    )}
-                  >
-                    {row.balance ?? '—'}
-                  </Td>
-                ) : null}
-                <Td className="text-sidebar-muted">
-                  {formatAge(showBalance ? row.balanceFetchedAt : row.syncedAt, locale)}
                 </Td>
               </tr>
             ))}

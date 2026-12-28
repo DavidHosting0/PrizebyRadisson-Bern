@@ -207,6 +207,7 @@
     "subtitle": "Lokalne migawki PrizeBern — nie żywe EMMA.",
     "loading": "Ładowanie przeglądu kopii…",
     "loadError": "Nie udało się wczytać przeglądu kopii. Czy tryb awaryjny jest aktywny?",
+    "loadErrorStale": "Odświeżenie teraz nie działa. Widzisz stan z {time}.",
     "bannerTitle": "EMMA NIEDOSTĘPNA — SYSTEM ZAPASOWY",
     "bannerSubtitle": "Wszystkie dane pochodzą z lokalnej pamięci podręcznej. Zweryfikuj ręcznie przed działaniem.",
     "freshnessTitle": "Aktualność danych",
@@ -215,7 +216,7 @@
     "freshnessRoomsOldest": "Najstarsza migawka pokoju EMMA (bieżąca synchronizacja)",
     "freshnessGenerated": "Ten przegląd wygenerowano",
     "syncFailed": "Ostatnia synchronizacja nie powiodła się",
-    "balanceHint": "Kwoty do zapłaty pochodzą z buforowanych danych folio EMMA (kontrola przyjazdu). Bez cache folio ta kolumna pozostaje pusta.",
+    "balanceHint": "Kwoty do zapłaty pochodzą z folio EMMA i są na bieżąco odświeżane, dopóki EMMA działa. „—” oznacza, że kwota jest nieznana, a nie zero. Folio 1 płaci gość, pozostałe zwykle firma lub portal rezerwacyjny.",
     "print": "Drukuj raport kopii",
     "filterAll": "Wszystkie",
     "noSharedRooms": "Brak współdzielonych pokoi w cache.",
@@ -242,7 +243,8 @@
       "guest": "Gość",
       "arrival": "Przyjazd",
       "departure": "Wyjazd",
-      "balance": "Do zapłaty"
+      "balance": "Do zapłaty",
+      "balanceAge": "Kwota z"
     },
     "emmaUpdate": {
       "tab": "Aktualizacja EMMA",

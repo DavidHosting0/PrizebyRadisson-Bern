@@ -119,12 +119,20 @@ D: Druckt den Backup-Bericht.
 | Liste | Was du dort siehst |
 | --- | --- |
 | «Zimmer» | Jedes Zimmer mit Status. Oben kannst du nach Status filtern, zum Beispiel nur «Sauber». |
-| «Eingecheckt» | Alle Gäste im Haus mit Zimmer, Anreise und Abreise |
-| «Anreise offen» | Wer heute noch anreist, mit dem offenen Betrag aus dem Arrival Check |
+| «Eingecheckt» | Alle Gäste im Haus mit Zimmer und offenem Betrag |
+| «Anreise offen» | Wer heute noch anreist, mit dem offenen Betrag. Ab Mitternacht gilt der neue Tag |
 | «Geteilte Zimmer» | Zimmer mit mehr als einer Reservierung |
 | «EMMA-Update» | Die offenen Check-ins neu laden (siehe unten) |
 
 > **Wichtig:** Die Liste zeigt den letzten Stand vor dem Ausfall. Was seither in EMMA passiert ist, fehlt. Frag bei Unklarheit das Housekeeping oder schau im Zimmer nach.
+
+## Die offenen Beträge
+
+PrizeBern holt die Beträge laufend aus EMMA, solange EMMA läuft. Unter «Betrag von» steht, wie alt ein Betrag ist.
+
+- **Nur ein Betrag.** Das ist noch offen. Steht dort 0.00, ist alles bezahlt.
+- **Aufgeteilt nach Folio.** Folio 1 zahlt der Gast. Die anderen zahlt meist die Firma oder das Buchungsportal.
+- **Ein Strich.** PrizeBern kennt den Betrag nicht. Das heisst nicht, dass nichts offen ist.
 
 ## Den Backup-Bericht drucken
 
@@ -134,7 +142,7 @@ Der Bericht ist deine Notfallliste auf Papier. Er hilft, falls auch PrizeBern od
 2. **Drucken.** Klicke auf «Backup-Bericht drucken» (D). Das Druckfenster des Browsers öffnet sich.
 3. **Ausdrucken.** Wähle den Drucker und drucke.
 
-Der Bericht enthält alle Zimmer mit Status, alle Gäste im Haus, die offenen Anreisen mit Betrag und die geteilten Zimmer. Er ist auf Englisch.
+Der Bericht enthält alle Zimmer mit Status, alle Gäste im Haus, die offenen Anreisen und die geteilten Zimmer. Bei den Gästen steht der offene Betrag. Er ist auf Englisch.
 
 ## Offene Check-ins neu laden
 
@@ -183,8 +191,9 @@ Der rote Kasten verschwindet, und der Bereich «Backup» geht wieder weg. PrizeB
 | Problem | Was du tust |
 | --- | --- |
 | „Backup-Übersicht konnte nicht geladen werden.“ | Der Ausfall ist vielleicht schon vorbei. Lade die Seite neu. |
+| „Neu laden klappt gerade nicht.“ | Du siehst den letzten geladenen Stand. Schliess die Seite nicht und drucke den Bericht. |
 | Die Daten sind mehrere Stunden alt. | Verlass dich nicht auf den Status. Frag beim Housekeeping nach. |
-| Bei «Anreise offen» fehlt der Betrag. | Für diesen Gast lief noch kein Arrival Check. Kläre den Betrag beim Check-in. |
+| Beim offenen Betrag steht ein Strich. | PrizeBern kennt den Betrag nicht. Kläre ihn mit dem Gast. |
 | Der Knopf «Offene Check-ins aktualisieren» fehlt. | Ihn sehen nicht alle. Frag deine Vorgesetzten. |
 | Der rote Kasten bleibt, obwohl EMMA läuft. | Steht darin „Manueller Backup-Modus“, hat ein Admin ihn eingeschaltet. Sag ihm Bescheid. |
 

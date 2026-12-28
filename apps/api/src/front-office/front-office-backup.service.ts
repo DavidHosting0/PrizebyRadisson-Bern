@@ -1,16 +1,16 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
 import { canAccessFrontOffice } from './front-office-access';
-import type { FrontOfficeBackupOverview } from '@housekeeping/shared';
+import type { FrontOfficeBackupOverview, FrontOfficeBackupReservationRow } from '@housekeeping/shared';
 import {
   formatHotelDateOnly,
-  outstandingBalanceFetchedAt,
-  resolveOutstandingBalance,
+  type OpenBalance,
 } from '@housekeeping/shared';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmmaBackupModeService } from '../emma/emma-backup-mode.service';
 import { readEmmaMetadata, normalizeEmmaRoomNumber } from '../emma/emma-room-status-sync';
+import { currentGuestsWhere } from '../reservations/open-balance.service';
 import { decryptSensitivePayload } from '../reservations/reservation-sensitive';
 import { RoomStatusService } from '../rooms/room-status.service';
 import { compareRoomNumbers, floorFromRoomNumber } from '../rooms/room-layout';
@@ -28,10 +28,25 @@ const backupSnapshotSelect = {
   checkInQueue: true,
   inTodayArrivals: true,
   sensitiveEnc: true,
-  folioFetchedAt: true,
-  detailFetchedAt: true,
+  openBalance: true,
+  openBalanceCurrency: true,
+  openBalanceByFolio: true,
+  openBalanceFetchedAt: true,
   syncedAt: true,
 } as const;
+
+const GUEST_FOLIO = '01';
+
+const money = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** By name, then number; guests without a name last. */
+function byGuest(a: FrontOfficeBackupReservationRow, b: FrontOfficeBackupReservationRow): number {
+  if (!a.mainGuestName !== !b.mainGuestName) return a.mainGuestName ? -1 : 1;
+  return (
+    (a.mainGuestName ?? '').localeCompare(b.mainGuestName ?? '', 'de') ||
+    a.reservationId.localeCompare(b.reservationId)
+  );
+}
 
 @Injectable()
 export class FrontOfficeBackupService {
@@ -52,7 +67,7 @@ export class FrontOfficeBackupService {
     const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
     const generatedAt = new Date();
 
-    const [rooms, snapshots, lastOkSync, lastSyncRun, roomStatusSync] = await Promise.all([
+    const [rooms, currentGuests, lastOkSync, lastSyncRun, roomStatusSync] = await Promise.all([
       this.prisma.room.findMany({
         include: {
           checklistStates: {
@@ -65,11 +80,7 @@ export class FrontOfficeBackupService {
       // Only active / arriving guests — never load every historical snapshot + folio blobs
       // (that hits Prisma's napi string limit: "Failed to convert rust String into napi string").
       this.prisma.reservationSnapshot.findMany({
-        where: {
-          hotelId: hid,
-          checkOut: false,
-          OR: [{ checkIn: true }, { inTodayArrivals: true }, { checkInQueue: true }],
-        },
+        where: currentGuestsWhere(hid),
         select: backupSnapshotSelect,
       }),
       this.prisma.reservationSyncRun.findFirst({
@@ -79,6 +90,9 @@ export class FrontOfficeBackupService {
       this.prisma.reservationSyncRun.findFirst({ orderBy: { startedAt: 'desc' } }),
       this.settings.getEmmaRoomStatusSyncMeta(),
     ]);
+
+    const pending = currentGuests.filter((r) => !r.checkIn && (r.inTodayArrivals || r.checkInQueue));
+    const inHouse = currentGuests.filter((r) => r.checkIn);
 
     rooms.sort((a, b) => {
       const fa = a.floor ?? floorFromRoomNumber(a.roomNumber) ?? Number.POSITIVE_INFINITY;
@@ -111,22 +125,14 @@ export class FrontOfficeBackupService {
       };
     });
 
-    const toReservationRow = (row: (typeof snapshots)[number]) => {
+    const toReservationRow = (row: (typeof currentGuests)[number]): FrontOfficeBackupReservationRow => {
       const s = decryptSensitivePayload(this.cipher, row.sensitiveEnc);
-      // Balance is merged into sensitiveEnc after folio/detail fetches (see persistBalanceOnSnapshot).
-      const resolved = resolveOutstandingBalance({
-        sensitiveBalance: s?.balance,
-      });
       const roomNumber = row.roomId?.trim()
         ? normalizeEmmaRoomNumber(row.roomId.trim())
         : null;
-      // Folio/detail blobs are not loaded; use their timestamps when balance was merged from them.
-      const balanceFetchedAt = outstandingBalanceFetchedAt({
-        source: row.folioFetchedAt ? 'folio' : row.detailFetchedAt ? 'detail' : resolved.source,
-        folioFetchedAt: row.folioFetchedAt,
-        detailFetchedAt: row.detailFetchedAt,
-        syncedAt: row.syncedAt,
-      });
+      const open = row.openBalance == null ? null : Number(row.openBalance);
+      const currency = row.openBalanceCurrency ? ` ${row.openBalanceCurrency}` : '';
+      const folios = ((row.openBalanceByFolio ?? []) as OpenBalance['byFolio']).filter((f) => f.amount !== 0);
       return {
         id: row.id,
         reservationId: row.reservationId,
@@ -139,33 +145,23 @@ export class FrontOfficeBackupService {
         checkOut: row.checkOut,
         checkInQueue: row.checkInQueue,
         inTodayArrivals: row.inTodayArrivals,
-        balance: resolved.balance,
-        balanceFetchedAt,
+        balance: open == null ? null : `${money.format(open)}${currency}`,
+        balanceOpen: open != null && (open !== 0 || folios.length > 0),
+        balanceFolios: folios.some((f) => f.folio !== GUEST_FOLIO)
+          ? folios.map((f) => ({ folio: f.folio, amount: money.format(f.amount) }))
+          : [],
+        balanceFetchedAt: open == null ? null : (row.openBalanceFetchedAt?.toISOString() ?? null),
         syncedAt: row.syncedAt.toISOString(),
       };
     };
 
-    const checkedIn = snapshots
-      .filter((r) => r.checkIn && !r.checkOut)
+    const checkedIn = inHouse
       .map(toReservationRow)
-      .sort((a, b) => compareRoomNumbers(a.roomNumber ?? '', b.roomNumber ?? ''));
+      .sort((a, b) => compareRoomNumbers(a.roomNumber ?? '', b.roomNumber ?? '') || byGuest(a, b));
 
-    const pendingCheckIn = snapshots
-      .filter(
-        (r) =>
-          !r.checkIn &&
-          !r.checkOut &&
-          (r.inTodayArrivals || r.checkInQueue),
-      )
-      .map(toReservationRow)
-      .sort((a, b) => a.mainGuestName?.localeCompare(b.mainGuestName ?? '') ?? 0);
+    const pendingCheckIn = pending.map(toReservationRow).sort(byGuest);
 
-    const activeForSharing = snapshots.filter(
-      (r) =>
-        !r.checkOut &&
-        r.roomId?.trim() &&
-        (r.checkIn || r.inTodayArrivals || r.checkInQueue),
-    );
+    const activeForSharing = [...inHouse, ...pending].filter((r) => r.roomId?.trim());
 
     const byRoom = new Map<string, ReturnType<typeof toReservationRow>[]>();
     for (const row of activeForSharing) {
@@ -179,9 +175,7 @@ export class FrontOfficeBackupService {
       .filter(([, res]) => res.length > 1)
       .map(([roomNumber, reservations]) => ({
         roomNumber,
-        reservations: reservations.sort(
-          (a, b) => a.mainGuestName?.localeCompare(b.mainGuestName ?? '') ?? 0,
-        ),
+        reservations: reservations.sort(byGuest),
       }))
       .sort((a, b) => compareRoomNumbers(a.roomNumber, b.roomNumber));
 
