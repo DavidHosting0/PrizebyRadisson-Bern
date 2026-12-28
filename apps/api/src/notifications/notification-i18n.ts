@@ -24,6 +24,8 @@ export type NotificationMessageKey =
   | 'teamChatMentionBody'
   | 'teamChatPhoto'
   | 'teamChatVideo'
+  | 'teamChatPhotos'
+  | 'teamChatMedia'
   | 'requestNew'
   | 'requestNewUrgent'
   | 'requestText'
@@ -56,6 +58,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Team-Chat öffnen, um die Nachricht zu lesen',
     teamChatPhoto: 'Foto',
     teamChatVideo: 'Video',
+    teamChatPhotos: '{count} Fotos',
+    teamChatMedia: '{count} Fotos und Videos',
     requestNew: 'Neue Anfrage · Zimmer {roomNumber}',
     requestNewUrgent: 'Dringend · Zimmer {roomNumber}',
     requestText: '{typeLabel}',
@@ -99,6 +103,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Open team chat to read the message',
     teamChatPhoto: 'Photo',
     teamChatVideo: 'Video',
+    teamChatPhotos: '{count} photos',
+    teamChatMedia: '{count} photos and videos',
     requestNew: 'New request · Room {roomNumber}',
     requestNewUrgent: 'Urgent · Room {roomNumber}',
     requestText: '{typeLabel}',
@@ -142,6 +148,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Abre el chat del equipo para leer el mensaje',
     teamChatPhoto: 'Foto',
     teamChatVideo: 'Vídeo',
+    teamChatPhotos: '{count} fotos',
+    teamChatMedia: '{count} fotos y vídeos',
     requestNew: 'Nueva solicitud · Hab. {roomNumber}',
     requestNewUrgent: 'Urgente · Hab. {roomNumber}',
     requestText: '{typeLabel}',
@@ -185,6 +193,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Abrir o chat da equipa para ler a mensagem',
     teamChatPhoto: 'Foto',
     teamChatVideo: 'Vídeo',
+    teamChatPhotos: '{count} fotos',
+    teamChatMedia: '{count} fotos e vídeos',
     requestNew: 'Novo pedido · Quarto {roomNumber}',
     requestNewUrgent: 'Urgente · Quarto {roomNumber}',
     requestText: '{typeLabel}',
@@ -228,6 +238,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Mesajı okumak için ekip sohbetini açın',
     teamChatPhoto: 'Fotoğraf',
     teamChatVideo: 'Video',
+    teamChatPhotos: '{count} fotoğraf',
+    teamChatMedia: '{count} fotoğraf ve video',
     requestNew: 'Yeni talep · Oda {roomNumber}',
     requestNewUrgent: 'Acil · Oda {roomNumber}',
     requestText: '{typeLabel}',
@@ -271,6 +283,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Відкрийте командний чат, щоб прочитати повідомлення',
     teamChatPhoto: 'Фото',
     teamChatVideo: 'Відео',
+    teamChatPhotos: '{count} фото',
+    teamChatMedia: '{count} фото й відео',
     requestNew: 'Новий запит · Номер {roomNumber}',
     requestNewUrgent: 'Терміново · Номер {roomNumber}',
     requestText: '{typeLabel}',
@@ -314,6 +328,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMentionBody: 'Otwórz czat zespołu, aby przeczytać wiadomość',
     teamChatPhoto: 'Zdjęcie',
     teamChatVideo: 'Wideo',
+    teamChatPhotos: 'Zdjęcia: {count}',
+    teamChatMedia: 'Zdjęcia i wideo: {count}',
     requestNew: 'Nowe zlecenie · Pokój {roomNumber}',
     requestNewUrgent: 'Pilne · Pokój {roomNumber}',
     requestText: '{typeLabel}',

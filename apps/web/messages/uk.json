@@ -844,6 +844,8 @@
     "teamChatMessage": "{authorName} · Командний чат",
     "teamChatPhoto": "Фото",
     "teamChatVideo": "Відео",
+    "teamChatPhotos": "{count} фото",
+    "teamChatMedia": "{count} фото й відео",
     "requestNew": "Новий запит · Номер {roomNumber}",
     "requestNewUrgent": "Терміново · Номер {roomNumber}",
     "requestText": "{typeLabel}",

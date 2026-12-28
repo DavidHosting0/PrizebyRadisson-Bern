@@ -91,7 +91,7 @@ const chat = (id: string, text: string, more: Partial<ChatMessageInfo> = {}): Ch
   text,
   translations: {},
   authorAvatarKey: null,
-  mediaKey: null,
+  mediaKeys: [],
   ...more,
 });
 
@@ -163,7 +163,7 @@ test('a kind of request the app does not know keeps its name', async () => {
 test('the preview of a chat message is in the language of the reader and leads to the message', async () => {
   const { service, rows } = notifications();
   await service.notifyTeamChatMessage(chat('m1', 'Wäsche ist da', { translations: { pt: 'A roupa chegou' } }), ['maria', 'olena']);
-  await service.notifyTeamChatMessage(chat('m2', '', { mediaKey: 'team-chat/p.jpg' }), ['maria']);
+  await service.notifyTeamChatMessage(chat('m2', '', { mediaKeys: ['team-chat/p.jpg'] }), ['maria']);
   assert.deepEqual(
     rows.map((r) => [r.body, r.linkPath]),
     [
@@ -227,7 +227,7 @@ test('every push brings the picture of its kind, and there is a file for each', 
 });
 
 test('a mention shows the person, a photo comes along, and the text says so for phones and watches without pictures', async () => {
-  const photo = { authorAvatarKey: 'avatars/anna.jpg', mediaKey: 'team-chat/p.jpg' };
+  const photo = { authorAvatarKey: 'avatars/anna.jpg', mediaKeys: ['team-chat/p.jpg'] };
   const mention = (await pushes((s) => s.notifyTeamChatMention(chat('m1', '@Maria schau', photo), ['maria']))).get('maria')!;
   assert.deepEqual([mention.title, mention.body, mention.unread], ['Anna mencionou-te', '📷 @Maria schau', 3]);
   assert.deepEqual([mention.person?.mention, mention.person?.initials], [true, 'AN']);
@@ -235,7 +235,7 @@ test('a mention shows the person, a photo comes along, and the text says so for 
   assert.equal(mention.photo, '/push/picture?key=team-chat%2Fp.jpg');
   assert.equal(mention.group, undefined, 'a mention stands on its own');
 
-  const video = (await pushes((s) => s.notifyTeamChatMessage(chat('m2', '', { mediaKey: 'team-chat/v.mp4' }), ['bea']))).get('bea')!;
+  const video = (await pushes((s) => s.notifyTeamChatMessage(chat('m2', '', { mediaKeys: ['team-chat/v.mp4'] }), ['bea']))).get('bea')!;
   assert.deepEqual([video.body, video.photo, video.person?.mention], ['🎥 Video', undefined, false]);
   assert.deepEqual(video.group, { title: 'Team-Chat · {count} neue Nachrichten', author: 'Anna' });
 
@@ -243,9 +243,49 @@ test('a mention shows the person, a photo comes along, and the text says so for 
   assert.deepEqual([report.body, report.photo], ['📷 Łazienka: Dusche tropft', '/push/picture?key=damage-reports%2Fd.jpg']);
 });
 
+test('ten photos are one message that says how many there are', async () => {
+  const keys = Array.from({ length: 10 }, (_, i) => `team-chat/${i}.jpg`);
+  const sent = await pushes((s) => s.notifyTeamChatMessage(chat('m1', '', { mediaKeys: keys }), ['bea', 'maria']));
+  assert.equal(sent.get('bea')!.body, '📷 10 Fotos');
+  const mixed = await pushes((s) => s.notifyTeamChatMessage(chat('m1', '', { mediaKeys: [...keys, 'team-chat/v.mp4'] }), ['bea']));
+  assert.equal(mixed.get('bea')!.body, '📷 11 Fotos und Videos');
+});
+
+test('more photos for the same album change the text under the bell, without a new message', async () => {
+  const updates: { data: { body: string; metadata: unknown } }[] = [];
+  const events: string[][] = [];
+  const stored = { metadata: { messageId: 'm1', messageKey: 'teamChatMessage', bodyKey: 'teamChatPhoto' } };
+  const service = new NotificationsService(
+    {
+      notification: {
+        findMany: async () => [
+          { ...stored, id: 'n1', userId: 'bea', user: { preferredLocale: 'de' } },
+          { ...stored, id: 'n2', userId: 'olena', user: { preferredLocale: 'uk' } },
+        ],
+        update: async (args: (typeof updates)[number]) => updates.push(args),
+      },
+    } as never,
+    { emitToUser: (...args: string[]) => events.push(args) } as never,
+    {} as never,
+    {} as never,
+  );
+  await service.updateAlbum('m1', ['team-chat/a.jpg', 'team-chat/b.jpg']);
+  assert.deepEqual(updates.map((u) => u.data.body), ['2 Fotos', '2 фото']);
+  assert.deepEqual(updates[0]!.data.metadata, {
+    messageId: 'm1',
+    messageKey: 'teamChatMessage',
+    bodyKey: 'teamChatPhotos',
+    bodyParams: { count: '2' },
+  });
+  assert.deepEqual(events.map(([user, event]) => [user, event]), [
+    ['bea', 'notification.updated'],
+    ['olena', 'notification.updated'],
+  ]);
+});
+
 test('the card on the screen gets the pictures too, but nothing about them is stored', async () => {
   const { service, rows, cards } = notifications();
-  await service.notifyTeamChatMessage(chat('m1', 'Hallo', { authorAvatarKey: 'avatars/a.jpg', mediaKey: 'team-chat/p.jpg' }), ['maria']);
+  await service.notifyTeamChatMessage(chat('m1', 'Hallo', { authorAvatarKey: 'avatars/a.jpg', mediaKeys: ['team-chat/p.jpg'] }), ['maria']);
   assert.deepEqual([cards[0]!.authorAvatarUrl, cards[0]!.photoUrl], ['https://files/avatars/a.jpg', 'https://files/team-chat/p.jpg']);
   assert.ok(!JSON.stringify(rows).includes('.jpg'));
 });
@@ -340,7 +380,7 @@ test('even the longest message fits into a push (4096 bytes, of which the encryp
   const name = 'Олександра Коваленко-Шевченко';
   const id = 'c'.repeat(25);
   const key = `team-chat/${'0'.repeat(36)}.jpg`;
-  const message = chat(id, long, { authorName: name, authorAvatarKey: `avatars/${id}/${'0'.repeat(36)}.jpg`, mediaKey: key });
+  const message = chat(id, long, { authorName: name, authorAvatarKey: `avatars/${id}/${'0'.repeat(36)}.jpg`, mediaKeys: [key] });
   const { tokens: t } = tokens();
   const bodies: string[] = [];
   const service = Object.assign(Object.create(PushService.prototype), {

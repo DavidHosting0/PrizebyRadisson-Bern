@@ -56,6 +56,8 @@ export const WS_EVENTS = {
   ROOM_STATUS_UPDATED: 'room.status_updated',
   CHECKLIST_TASK_UPDATED: 'checklist.task_updated',
   NOTIFICATION_CREATED: 'notification.created',
+  /** Its text has changed; nobody has to be told. */
+  NOTIFICATION_UPDATED: 'notification.updated',
   TEAM_CHAT_MESSAGE: 'team_chat.message',
 } as const;
 

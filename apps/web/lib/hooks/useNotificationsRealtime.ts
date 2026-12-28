@@ -83,12 +83,14 @@ export function useNotificationsRealtime() {
     };
 
     socket.on(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
+    socket.on(WS_EVENTS.NOTIFICATION_UPDATED, refresh);
     // The server removes the notification of a deleted chat message or an ended announcement,
     // and marks it as read when the person closes the announcement.
     socket.on('team_chat.deleted', refresh);
     socket.on('team_chat.announcement', refresh);
     return () => {
       socket.off(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
+      socket.off(WS_EVENTS.NOTIFICATION_UPDATED, refresh);
       socket.off('team_chat.deleted', refresh);
       socket.off('team_chat.announcement', refresh);
     };

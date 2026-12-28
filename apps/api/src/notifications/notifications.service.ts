@@ -58,9 +58,16 @@ export type ChatMessageInfo = TypedText & {
   authorId: string;
   authorName: string;
   authorAvatarKey: string | null;
-  /** The first photo or video of the message. */
-  mediaKey: string | null;
+  /** Photos and videos of the message. */
+  mediaKeys: string[];
 };
+
+/** Text of a message that brings photos or videos without any words. */
+function mediaText(mediaKeys: string[]): { bodyKey: NotificationMessageKey; bodyParams?: Record<string, string> } {
+  const videos = mediaKeys.filter(isTeamChatVideoUrl).length;
+  if (mediaKeys.length === 1) return { bodyKey: videos ? 'teamChatVideo' : 'teamChatPhoto' };
+  return { bodyKey: videos ? 'teamChatMedia' : 'teamChatPhotos', bodyParams: { count: String(mediaKeys.length) } };
+}
 
 /** A value for everyone, or one that depends on the language, e.g. a list of names. */
 type ByLocale<T> = T | ((locale: string) => T);
@@ -238,6 +245,33 @@ export class NotificationsService {
         metadata: { path: ['messageId'], equals: messageId },
       },
     });
+  }
+
+  /**
+   * More photos for an album that everybody has heard of: the notification under the bell counts
+   * them, but nobody is told again.
+   */
+  async updateAlbum(messageId: string, mediaKeys: string[]) {
+    const rows = await this.prisma.notification.findMany({
+      where: {
+        type: NotificationType.TEAM_CHAT_MENTION,
+        metadata: { path: ['messageId'], equals: messageId },
+      },
+      include: { user: { select: { preferredLocale: true } } },
+    });
+    const { bodyKey, bodyParams = {} } = mediaText(mediaKeys);
+    await Promise.all(
+      rows.map(async ({ id, userId, metadata, user }) => {
+        await this.prisma.notification.update({
+          where: { id },
+          data: {
+            body: t(notificationLocale(user.preferredLocale), bodyKey, bodyParams),
+            metadata: { ...(metadata as Prisma.JsonObject), bodyKey, bodyParams },
+          },
+        });
+        this.realtime.emitToUser(userId, WS_EVENTS.NOTIFICATION_UPDATED, { id });
+      }),
+    );
   }
 
   /** Whoever closed the big window of an announcement has read it. */
@@ -610,21 +644,17 @@ export class NotificationsService {
 
   /** What all notifications about a chat message have in common. */
   private chatMessage(message: ChatMessageInfo) {
-    const { id, authorId, authorName, mediaKey } = message;
-    const withoutText = !mediaKey
-      ? ('teamChatMentionBody' as const)
-      : isTeamChatVideoUrl(mediaKey)
-        ? ('teamChatVideo' as const)
-        : ('teamChatPhoto' as const);
+    const { id, authorId, authorName, mediaKeys } = message;
+    const withoutText = mediaKeys.length > 0 ? mediaText(mediaKeys) : { bodyKey: 'teamChatMentionBody' as const };
     return {
       type: NotificationType.TEAM_CHAT_MENTION,
       ...(this.snippet(message.text)
         ? { bodyText: (locale: string) => this.snippetOf(message, locale) }
-        : { bodyKey: withoutText }),
+        : withoutText),
       metadata: { messageId: id, authorId, authorName },
       entryId: id,
       author: { id: authorId, name: authorName, avatarKey: message.authorAvatarKey },
-      mediaKey,
+      mediaKey: mediaKeys[0],
     };
   }
 

@@ -844,6 +844,8 @@
     "teamChatMessage": "{authorName} · Chat del equipo",
     "teamChatPhoto": "Foto",
     "teamChatVideo": "Vídeo",
+    "teamChatPhotos": "{count} fotos",
+    "teamChatMedia": "{count} fotos y vídeos",
     "requestNew": "Nueva solicitud · Hab. {roomNumber}",
     "requestNewUrgent": "Urgente · Hab. {roomNumber}",
     "requestText": "{typeLabel}",

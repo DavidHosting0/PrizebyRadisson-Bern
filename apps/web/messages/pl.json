@@ -844,6 +844,8 @@
     "teamChatMessage": "{authorName} · Czat zespołu",
     "teamChatPhoto": "Zdjęcie",
     "teamChatVideo": "Wideo",
+    "teamChatPhotos": "Zdjęcia: {count}",
+    "teamChatMedia": "Zdjęcia i wideo: {count}",
     "requestNew": "Nowe zlecenie · Pokój {roomNumber}",
     "requestNewUrgent": "Pilne · Pokój {roomNumber}",
     "requestText": "{typeLabel}",

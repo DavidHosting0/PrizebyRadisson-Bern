@@ -844,6 +844,8 @@
     "teamChatMessage": "{authorName} · Ekip sohbeti",
     "teamChatPhoto": "Fotoğraf",
     "teamChatVideo": "Video",
+    "teamChatPhotos": "{count} fotoğraf",
+    "teamChatMedia": "{count} fotoğraf ve video",
     "requestNew": "Yeni talep · Oda {roomNumber}",
     "requestNewUrgent": "Acil · Oda {roomNumber}",
     "requestText": "{typeLabel}",

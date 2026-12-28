@@ -881,6 +881,8 @@
     "teamChatMessage": "{authorName} · Team-Chat",
     "teamChatPhoto": "Foto",
     "teamChatVideo": "Video",
+    "teamChatPhotos": "{count} Fotos",
+    "teamChatMedia": "{count} Fotos und Videos",
     "requestNew": "Neue Anfrage · Zimmer {roomNumber}",
     "requestNewUrgent": "Dringend · Zimmer {roomNumber}",
     "requestText": "{typeLabel}",
