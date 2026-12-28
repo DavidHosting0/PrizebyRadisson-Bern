@@ -67,10 +67,11 @@ html[data-theme='light'] .dm-switch::before { background: var(--fo-surface); }
 /* Chat */
 .dm-talk { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--fo-canvas); }
 .dm-talk.is-over { position: absolute; inset: 0; z-index: 6; animation: dm-in 0.22s cubic-bezier(0.2, 0.8, 0.25, 1); }
-.fo-phone .dm-talk.is-over { position: fixed; z-index: 50; }
+/* With the on-screen keyboard it takes the whole free part of the screen, also below the head of the reception and the supervisors */
+:is(.fo-phone, html[data-chat-keyboard='1']) .dm-talk.is-over { position: fixed; z-index: 50; }
 @keyframes dm-in { from { transform: translateX(48px); opacity: 0; } }
 .dm-top { flex: none; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 14px; border-bottom: 1px solid var(--fo-line); }
-.fo-phone .dm-talk.is-over .dm-top { padding-top: calc(10px + env(safe-area-inset-top)); }
+:is(.fo-phone, html[data-chat-keyboard='1']) .dm-talk.is-over .dm-top { padding-top: calc(10px + env(safe-area-inset-top)); }
 .dm-top .fo-tool { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--fo-line); border-radius: 14px; background: var(--fo-surface); color: var(--fo-icon); }
 .dm-top .fo-tool svg { width: 21px; height: 21px; }
 .dm-top .fo-tool:hover { background: var(--fo-hover); }
