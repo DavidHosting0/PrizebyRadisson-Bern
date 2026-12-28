@@ -301,6 +301,8 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                   {data.loadError != null && <Banner tone="warn">{apiErrorText(data.loadError, t('actionFailed'))}</Banner>}
                   {data.analyzeError != null && <Banner tone="warn">{apiErrorText(data.analyzeError, t('actionFailed'))}</Banner>}
 
+                  {ticket.waitsForEmma && !preparing && !draft && <Banner tone="warn">{t('review.waitsForEmma')}</Banner>}
+
                   <WishCard ticket={ticket} />
                   <ReservationCheck
                     ticket={ticket}
@@ -401,7 +403,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                             ))}
                           </select>
                         </label>
-                        {canEdit && (draft || closedDraft) && (
+                        {canEdit && (draft || closedDraft || (!another && (ticket.forward?.suggested || ticket.waitsForEmma))) && (
                           <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
                             {draft && !preparing && text.trim() !== draft.aiText.trim() && (
                               <button
@@ -524,6 +526,7 @@ function stepsOf({
     if (auto.deciding && !results.every((r) => r.status === 'found' && r.sender?.fits !== false)) return { tone: 'busy', text: t('decide.confirming') };
     // Another hotel's EMMA gave no answer: that is not "not found".
     if (!details?.reservationSearch) return { tone: 'warn', text: t('search.notYet') };
+    if (ticket.waitsForEmma && results.some((r) => r.status === 'not_found')) return { tone: 'warn', text: t('search.noAnswer') };
     if (!results.length) return { tone: 'warn', text: t('search.notFound') };
     if (results.some((r) => r.status === 'choose')) return { tone: 'warn', text: t('filter.reservationLong.choose') };
     if (results.some((r) => r.status === 'not_found')) return { tone: 'warn', text: t('filter.reservationLong.not_found') };
@@ -550,7 +553,7 @@ function stepsOf({
     if (reading || auto.searching) return waiting;
     if (writing || auto.deciding) return { tone: 'busy', text: t('review.writing') };
     if (draft?.state === 'outdated') return { tone: 'warn', text: t('draft.state.outdated') };
-    if (!text.trim()) return { tone: 'warn', text: t('review.stop.no_text') };
+    if (!text.trim()) return { tone: 'warn', text: t(ticket.waitsForEmma ? 'review.waitingEmma' : 'review.stop.no_text') };
     return { tone: 'ok', text: draft ? t('review.ready') : t('review.manual') };
   };
 
@@ -584,7 +587,8 @@ function WishCard({ ticket }: { ticket: PuzzelTicketDetail }) {
   if (!a) return null;
   const requests = a.details?.requests ?? [];
   const missing = a.details?.missingInfo ?? [];
-  const changes = requests.flatMap((r) => r.changes);
+  // The same wish for several reservations is listed once.
+  const changes = [...new Map(requests.flatMap((r) => r.changes).map((c) => [`${c.field}|${c.value ?? ''}`, c] as const).reverse()).values()].reverse();
   return (
     <SideCard title={t('editor.wishes')}>
       <div className="text-sm">
@@ -603,8 +607,8 @@ function WishCard({ ticket }: { ticket: PuzzelTicketDetail }) {
               <div key={i} className="contents">
                 <dt className="text-sidebar-muted">{t(`change.${c.field}`)}</dt>
                 <dd className="break-words text-slate-100">
-                  {c.value ?? '–'}
-                  {c.note && <span className="block text-xs text-sidebar-muted">{c.note}</span>}
+                  {c.value ?? c.note ?? '–'}
+                  {c.value && c.note && <span className="block text-xs text-sidebar-muted">{c.note}</span>}
                 </dd>
               </div>
             ))}

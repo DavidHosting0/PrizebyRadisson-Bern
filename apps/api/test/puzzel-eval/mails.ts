@@ -730,6 +730,42 @@ export const TEST_MAILS: TestMail[] = [
     ],
   },
   {
+    id: 'one-invoice-for-several-codes',
+    about: 'One invoice for several rooms, each named only by a code; EMMA shows the codes on the single reservation and has one of them not at all',
+    subject: 'Invoice for our booking',
+    from: guest('Selina Imboden', 'selina.imboden'),
+    mails: [
+      {
+        sent: '2026-12-02',
+        body: 'Hello,\n\ncould you please send me one invoice for the whole booking? The confirmation codes are:\n\n1X23Y4ZQ\n5X67Y8ZQ\n9T45P6NV\n\nKind regards\nSelina Imboden',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { bookingReference: '1X23Y4ZQ' }, goal: { found: 'codes1' }, sender: 'name', later: 'EMMA' },
+      // The analysis may take such a code for the hotel's own number.
+      { action: 'resend_only', reservation: { reservationNumber: '5X67Y8ZQ' }, goal: { found: 'codes2' }, sender: 'name', later: 'EMMA' },
+      { action: 'resend_only', reservation: { reservationNumber: '9T45P6NV' }, goal: 'nothing' },
+    ],
+  },
+  {
+    id: 'booking-codes-of-others',
+    about: 'Somebody writes for a whole team and names only the codes',
+    subject: 'Invoice for our team',
+    from: guest('Noemi Kalbermatten', 'noemi.kalbermatten'),
+    mails: [
+      {
+        sent: '2026-11-20',
+        body: 'Hello,\n\nwe need one invoice for our team. The confirmation codes are:\n\n3B64H7TX\n8D20R5LK\n\nKind regards\nNoemi Kalbermatten',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      { action: 'resend_only', reservation: { bookingReference: '3B64H7TX' }, goal: { found: 'team1' }, sender: 'code', later: 'EMMA' },
+      { action: 'resend_only', reservation: { bookingReference: '8D20R5LK' }, goal: { found: 'team2' }, sender: 'code', later: 'EMMA' },
+    ],
+  },
+  {
     id: 'invoice-number-only',
     about: 'Only the invoice number',
     subject: 'Rechnung 880412',
@@ -873,6 +909,20 @@ export const TEST_MAILS: TestMail[] = [
     mails: [{ sent: '2026-12-10', body: 'Guten Tag\n\nHaben Sie Parkplätze für Elektroautos und was kosten sie?\n\nDanke' }],
     topic: 'information',
     requests: [{ action: 'general_question', reservation: {}, goal: 'nothing' }],
+  },
+  {
+    id: 'agency-reconfirmation',
+    about: 'An agency wants a coming reservation confirmed, sent automatically: forwarded, nothing to search',
+    subject: 'Reminder: hotel reconfirmation wxyz12ab',
+    from: { name: 'Reconfirmation Team', address: 'reconfirmation@sample-travel.example.com' },
+    mails: [
+      {
+        sent: '2026-12-14',
+        body: 'Dear Reservations Team,\n\nWe kindly remind you of the reconfirmation request we sent for the reservation below. Please confirm in writing that all details are recorded correctly in your system.\n\nPNR\twxyz12ab\nGuest Name\tTestgast Muster\nCheck-in\t15 Feb 2027\nCheck-out\t17 Feb 2027 (2 nights)\nRoom Type\tDesign Room\nBoard\tRoom Only (RO)\nBooked via\tSample Portal\n\nPlease send us:\n1. That the reservation is active\n2. Your own confirmation number\n3. The payment status and the payment method\n4. Any arrival information the guest should know\n\nIf there are local taxes or deposits to be paid at the hotel, please state them separately.\n\nThis email was generated and sent by our automated reconfirmation team.',
+      },
+    ],
+    topic: 'reconfirmation',
+    requests: [],
   },
   {
     id: 'newsletter',

@@ -144,6 +144,7 @@ export const TICKET_TOPICS = [
   'complaint',
   'cancellation',
   'booking',
+  'reconfirmation',
   'lost_and_found',
   'tax',
   'information',
@@ -211,7 +212,7 @@ export type SearchStepRun = {
 };
 
 /** Why the sender of the mail fits the reservation that was found, or why not (API: puzzel-sender-check.ts). */
-export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
+export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'code' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
 
 /** reason: null when the person may not see reservations. */
 export type SenderCheck = { fits: boolean; reason: SenderReason | null };
@@ -372,6 +373,8 @@ export type PuzzelTicketRow = {
     details: Pick<PuzzelAnalysisDetails, 'topics' | 'urgency'> | null;
     /** What is left to do about the reservations; null when none was searched (missing from an older API). */
     reservationStatus?: ListReservationStatus | null;
+    /** Not for billing: to be forwarded, not answered (missing from an older API). */
+    forward?: boolean;
     updatedAt: string;
   } | null;
   _count: { messages: number };
@@ -548,6 +551,8 @@ export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | '
   messagesStale: boolean;
   /** No analysis yet, or not for these emails: opening the ticket asks for one. */
   analysisDue?: boolean;
+  /** EMMA has not answered yet, so "not found" does not count and there is no prepared reply. */
+  waitsForEmma?: boolean;
   /** available: the reservation search runs for this ticket's hotel; detailsHidden: no right to see reservations. */
   reservationSearch?: {
     available: boolean;
@@ -559,6 +564,8 @@ export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | '
     confirmed?: ReservationDecisionInfo[];
     rejected?: ReservationDecisionInfo[];
   };
+  /** Where the newest mail can be forwarded; suggested: it is not for billing. Null when it cannot be forwarded (again). */
+  forward?: { to: string; suggested: boolean } | null;
   ticketUrl: string;
   messages: PuzzelMessage[];
   analysis: {

@@ -2635,11 +2635,25 @@
       "reference": "Referência / n.º de encomenda",
       "billing_email": "E-mail de faturação",
       "split": "Dividir",
+      "combined": "Fatura única para tudo",
       "remove_charge": "Remover item",
       "amount": "Valor",
       "payment": "Pagamento",
       "stay_dates": "Datas da estadia",
       "other": "Outro"
+    },
+    "forward": {
+      "chip": "Reencaminhar",
+      "title": "Não é para a faturação: uma agência de viagens quer que uma reserva seja confirmada.",
+      "text": "O Puzzel reencaminha o e-mail para {to} e põe o ticket em «{status}».",
+      "send": "Reencaminhar e resolver",
+      "sending": "A reencaminhar …",
+      "sent": "Reencaminhado. O ticket está resolvido.",
+      "failed": "Não reencaminhado.",
+      "unclear": "Verifica no Puzzel.",
+      "answerInstead": "Responder tu mesmo",
+      "byHand": "Reencaminhar para {to} e pôr em «{status}»",
+      "confirm": "Reencaminhar o e-mail mais recente deste ticket para {to} e pôr o ticket em «{status}»?"
     },
     "topic": {
       "invoice": "Fatura",
@@ -2648,6 +2662,7 @@
       "complaint": "Reclamação",
       "cancellation": "Cancelamento",
       "booking": "Reserva",
+      "reconfirmation": "Confirmação para agência",
       "lost_and_found": "Perdidos e achados",
       "tax": "Impostos",
       "information": "Informação",
@@ -2666,6 +2681,7 @@
       },
       "unavailable": "Não há acesso ao EMMA para este hotel, por isso não são procuradas reservas.",
       "notYet": "Ainda não procurada",
+      "noAnswer": "O EMMA ainda não respondeu",
       "foundHidden": "Reserva encontrada (só quem tem acesso às reservas vê qual)",
       "choose": "{count, plural, one {Uma reserva pode ser, verifique} other {# reservas podem ser, escolha, por favor}}",
       "chooseHidden": "Não está claro: alguém com acesso às reservas tem de escolher",
@@ -2702,6 +2718,7 @@
         "colleague": "Remetente: mesma empresa que o hóspede (endereço de e-mail)",
         "company": "Remetente: escreve em nome da empresa da reserva",
         "name": "Remetente: nome da reserva, os dados da estadia coincidem",
+        "code": "Remetente: indicou o código desta reserva",
         "name_only": "Verificar o remetente: só o nome coincide. O e-mail não indica um dia exato nem um número.",
         "other_email": "Verificar o remetente: mesmo nome, mas a reserva tem outro endereço de e-mail.",
         "last_name": "Verificar o remetente: só o apelido coincide.",
@@ -2791,7 +2808,9 @@
       "waiting": "A seguir",
       "fetching": "A obter e adaptar …",
       "writing": "A escrever …",
-      "ready": "Pronta para verificar",
+      "ready": "Pronta para enviar",
+      "waitingEmma": "À espera do EMMA",
+      "waitsForEmma": "O EMMA não está a responder. A resposta é escrita automaticamente assim que o EMMA tiver verificado a reserva.",
       "notNeeded": "Não é necessária",
       "confirmIt": "Confirmar, por favor",
       "pdfs": "{count, plural, one {# PDF anexado} other {# PDF anexados}}",
@@ -3008,7 +3027,8 @@
       "type": {
         "ASSIGN": "Assumir",
         "STATUS": "Estado: {status}",
-        "REPLY": "Resposta · depois {status}"
+        "REPLY": "Resposta · depois {status}",
+        "FORWARD": "Reencaminhado para {to} · depois {status}"
       },
       "state": {
         "QUEUED": "Em espera",

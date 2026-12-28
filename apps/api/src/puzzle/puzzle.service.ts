@@ -23,6 +23,7 @@ import { PuzzelTicketFinderService } from './puzzel-ticket-finder.service';
 import { RELATED_REASONS, listReservationStatus, relatedKeys, searchWords } from './puzzel-ticket-search';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
+import { FORWARD_TO, isForForwarding, isForwardDue, isForwardable } from './puzzel-forward';
 import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 
 /** Formatted bodies kept between polls of an open ticket page. */
@@ -203,6 +204,7 @@ export class PuzzleService {
       },
     });
     const drafts = await this.drafts.statesFor(rows.map((r) => r.id));
+    const forwards = await this.forwardsDue(rows);
     // The summary retells the emails, so it is for people who may open them.
     const mayOpen = may(user, PermissionCode.PUZZEL_TICKETS_READ);
     return rows.map((r) => {
@@ -218,11 +220,29 @@ export class PuzzleService {
                 summary: mayOpen ? r.analysis.summary : null,
                 details: { topics: details.topics, urgency: details.urgency },
                 reservationStatus: listReservationStatus(details.reservationSearch),
+                /** Not for billing: to be forwarded, not answered. */
+                forward: forwards.has(r.id),
               }
             : null,
         draftState: drafts.get(r.id) ?? null,
       };
     });
+  }
+
+  /** Which tickets of the list are to be forwarded. Only the few that may be need their mails and actions. */
+  private async forwardsDue(rows: { id: string; status: PuzzelTicketStatus; analysis: { category: PuzzelTicketCategory; details: Prisma.JsonValue } | null }[]): Promise<Set<string>> {
+    const maybe = rows.flatMap((r) => {
+      const details = r.analysis && ACTIVE_TICKET_STATUSES.includes(r.status) ? normalizeAnalysisDetails(r.analysis.details) : null;
+      return r.analysis && details && isForForwarding(r.analysis.category, details) ? [{ id: r.id, category: r.analysis.category, details }] : [];
+    });
+    if (!maybe.length) return new Set();
+    const where = { ticketId: { in: maybe.map((m) => m.id) } };
+    const [mails, actions] = await Promise.all([
+      this.prisma.puzzelTicketMessage.findMany({ where, select: { ticketId: true, puzzelEmailId: true, direction: true, sentAt: true } }),
+      this.prisma.puzzelAction.findMany({ where, select: { ticketId: true, status: true, payload: true } }),
+    ]);
+    const of = <T extends { ticketId: string }>(all: T[], id: string) => all.filter((x) => x.ticketId === id);
+    return new Set(maybe.filter((m) => isForwardDue(m.category, m.details, of(mails, m.id), of(actions, m.id))).map((m) => m.id));
   }
 
   /**
@@ -314,6 +334,9 @@ export class PuzzleService {
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     const details = ticket.analysis ? normalizeAnalysisDetails(ticket.analysis.details) : null;
     const draft = await this.drafts.view(id, ticket.analysis?.messagesHash ?? null);
+    const waitsForEmma = await this.replies.waitsForEmma(ticket);
+    const actions = await this.listActions(id);
+    const forwardable = ACTIVE_TICKET_STATUSES.includes(ticket.status) && isForwardable(ticket.messages, actions);
     return {
       ...ticket,
       analysis: ticket.analysis && details
@@ -323,8 +346,10 @@ export class PuzzleService {
               ...details,
               // Only for writing the reply; it names reservations.
               platformInvoices: undefined,
+              invoiceGaps: undefined,
               // Changes with the search: what is found need not be asked for.
-              missingInfo: openQuestions(details),
+              // Nor what EMMA may still find.
+              missingInfo: waitsForEmma && !draft ? details.missingInfo : openQuestions(details),
               // How to find each reservation, best first (the page lists them; EMMA will use them).
               requests: details.requests.map((r) => ({ ...r, lookup: reservationLookup(r.reservation) })),
               reservationSearch:
@@ -348,9 +373,13 @@ export class PuzzleService {
       },
       /** No analysis yet, not for these emails, or its reply is missing: the page asks for it when it opens the ticket. */
       analysisDue: analysisDue(ticket.analysis, ticket.messages) || (await this.replies.isDue(id)),
+      /** EMMA has not said yet whether it knows the reservations; the reply is written after that. */
+      waitsForEmma,
       // The raw HTML stays on the server; the page gets it only for "show original".
       messages: ticket.messages.map(({ bodyHtml, ...m }) => ({ ...m, body: this.formattedBody(m.id, m.updatedAt, bodyHtml, m.bodyText) })),
-      actions: await this.listActions(id),
+      actions,
+      /** Forward the newest mail and resolve the ticket. suggested: it is not for billing. Null when it cannot be forwarded (again). */
+      forward: forwardable ? { to: FORWARD_TO, suggested: !!ticket.analysis && !!details && isForwardDue(ticket.analysis.category, details, ticket.messages, actions) } : null,
       ticketUrl: `${this.config.baseUrl}/tickets/${encodeURIComponent(ticket.reference)}`,
       /** Puzzel shows newer activity than the stored emails. */
       messagesStale: ticket.messagesFingerprint !== ticket.listFingerprint,

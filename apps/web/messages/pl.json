@@ -2635,11 +2635,25 @@
       "reference": "Referencja / nr zamówienia",
       "billing_email": "E-mail do faktur",
       "split": "Podział",
+      "combined": "Jedna faktura zbiorcza",
       "remove_charge": "Usuń pozycję",
       "amount": "Kwota",
       "payment": "Płatność",
       "stay_dates": "Daty pobytu",
       "other": "Inne"
+    },
+    "forward": {
+      "chip": "Przekaż",
+      "title": "To nie dla księgowości: biuro podróży prosi o potwierdzenie rezerwacji.",
+      "text": "Puzzel przekaże e-mail na adres {to} i ustawi zgłoszenie na „{status}”.",
+      "send": "Przekaż i zakończ",
+      "sending": "Przekazywanie …",
+      "sent": "Przekazano. Zgłoszenie jest rozwiązane.",
+      "failed": "Nie przekazano.",
+      "unclear": "Sprawdź w Puzzel.",
+      "answerInstead": "Odpowiedz samodzielnie",
+      "byHand": "Przekaż na adres {to} i ustaw na „{status}”",
+      "confirm": "Przekazać najnowszy e-mail z tego zgłoszenia na adres {to} i ustawić zgłoszenie na „{status}”?"
     },
     "topic": {
       "invoice": "Faktura",
@@ -2648,6 +2662,7 @@
       "complaint": "Reklamacja",
       "cancellation": "Anulowanie",
       "booking": "Rezerwacja",
+      "reconfirmation": "Potwierdzenie dla biura podróży",
       "lost_and_found": "Rzeczy znalezione",
       "tax": "Podatki",
       "information": "Informacja",
@@ -2666,6 +2681,7 @@
       },
       "unavailable": "Dla tego hotelu nie ustawiono dostępu do EMMA, dlatego rezerwacje nie są wyszukiwane.",
       "notYet": "Jeszcze nie wyszukano",
+      "noAnswer": "EMMA jeszcze nie odpowiedziała",
       "foundHidden": "Znaleziono rezerwację (którą, widzą tylko osoby z dostępem do rezerwacji)",
       "choose": "{count, plural, one {Pasuje jedna rezerwacja, sprawdź ją} few {Pasują # rezerwacje, proszę wybrać} many {Pasuje # rezerwacji, proszę wybrać} other {Pasuje # rezerwacji, proszę wybrać}}",
       "chooseHidden": "Niejednoznacznie: wybrać musi osoba z dostępem do rezerwacji",
@@ -2702,6 +2718,7 @@
         "colleague": "Nadawca: ta sama firma co gość (adres e-mail)",
         "company": "Nadawca: pisze w imieniu firmy z rezerwacji",
         "name": "Nadawca: imię i nazwisko z rezerwacji, dane pobytu się zgadzają",
+        "code": "Nadawca: podał kod tej rezerwacji",
         "name_only": "Sprawdź nadawcę: zgadza się tylko imię i nazwisko. E-mail nie podaje dokładnego dnia ani numeru.",
         "other_email": "Sprawdź nadawcę: to samo imię i nazwisko, ale w rezerwacji jest inny adres e-mail.",
         "last_name": "Sprawdź nadawcę: zgadza się tylko nazwisko, imię jest inne.",
@@ -2791,7 +2808,9 @@
       "waiting": "Następnie",
       "fetching": "Pobieranie i dostosowywanie …",
       "writing": "Pisanie odpowiedzi …",
-      "ready": "Gotowa do sprawdzenia",
+      "ready": "Gotowa do wysłania",
+      "waitingEmma": "Czeka na EMMA",
+      "waitsForEmma": "EMMA teraz nie odpowiada. Odpowiedź napisze się sama, gdy tylko EMMA sprawdzi rezerwację.",
       "notNeeded": "Niepotrzebna",
       "confirmIt": "Proszę potwierdzić",
       "pdfs": "{count, plural, one {# załączony PDF} few {# załączone pliki PDF} many {# załączonych plików PDF} other {# załączonego pliku PDF}}",
@@ -3008,7 +3027,8 @@
       "type": {
         "ASSIGN": "Przejęcie",
         "STATUS": "Status: {status}",
-        "REPLY": "Odpowiedź · potem {status}"
+        "REPLY": "Odpowiedź · potem {status}",
+        "FORWARD": "Przekazano do {to} · potem {status}"
       },
       "state": {
         "QUEUED": "Oczekuje",

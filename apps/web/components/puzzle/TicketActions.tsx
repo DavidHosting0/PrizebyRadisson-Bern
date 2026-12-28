@@ -27,13 +27,14 @@ import {
   type PuzzelSettableStatus,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
+import { ForwardLink, type Forwarding } from '@/components/puzzle/Forwarding';
 import { SideCard } from '@/components/puzzle/TicketSidebar';
 import { BTN } from '@/components/puzzle/ui';
 
 const isSettable = (s: string): s is PuzzelSettableStatus => (SETTABLE_STATUSES as readonly string[]).includes(s);
 
 /** Ticket view: the "In Puzzel" section of the sidebar. */
-export function TicketActionPanel({ ticket, loc }: { ticket: PuzzelTicketDetail; loc: string }) {
+export function TicketActionPanel({ ticket, forwarding, loc }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; loc: string }) {
   const t = useTranslations('puzzle.actions');
   const tp = useTranslations('puzzle');
   const queryClient = useQueryClient();
@@ -98,6 +99,7 @@ export function TicketActionPanel({ ticket, loc }: { ticket: PuzzelTicketDetail;
               {t('statusApply')}
             </button>
           </div>
+          <ForwardLink ticket={ticket} forwarding={forwarding} disabled={busy || request.isPending} />
           {request.isError && <p className="text-[#E08A8A]">{apiErrorText(request.error, tp('actionFailed'))}</p>}
         </div>
       )}
@@ -116,6 +118,7 @@ function ActionHistory({ actions, loc }: { actions: PuzzelAction[]; loc: string 
     const target = String((a.type === 'STATUS' ? a.payload?.status : a.payload?.newStatus) ?? '');
     const statusText = isSettable(target) ? tp(`status.${target}`) : target;
     if (a.type === 'STATUS') return t('type.STATUS', { status: statusText });
+    if (a.payload?.forward === true) return t('type.FORWARD', { to: Array.isArray(a.payload.to) ? a.payload.to.join(', ') : '', status: statusText });
     const files = Array.isArray(a.payload?.attachmentIds) ? a.payload.attachmentIds.length : 0;
     const reply = t('type.REPLY', { status: statusText });
     return files ? `${reply} · ${t('attachments.count', { count: files })}` : reply;
@@ -164,7 +167,7 @@ export function assignedByName(ticket: PuzzelTicketDetail): string | null {
  * used for the next try.
  */
 export function replyRecipients(ticket: PuzzelTicketDetail): { to: string[]; cc: string[]; fromPuzzel: boolean } {
-  const lastReply = ticket.actions.find((a) => a.type === 'REPLY');
+  const lastReply = ticket.actions.find((a) => a.type === 'REPLY' && a.payload?.forward !== true);
   const r = lastReply?.status === 'FAILED' ? lastReply.result : null;
   if (r?.recipientMismatch && Array.isArray(r.puzzelTo) && !(Array.isArray(r.puzzelBcc) && r.puzzelBcc.length)) {
     return { to: r.puzzelTo.map(String), cc: Array.isArray(r.puzzelCc) ? r.puzzelCc.map(String) : [], fromPuzzel: true };

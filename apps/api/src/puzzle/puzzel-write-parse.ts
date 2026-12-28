@@ -169,6 +169,29 @@ export function replyChannelIds(html: string, ref: string): string[] {
   return [...ids];
 }
 
+/**
+ * Where a forward draft of this ticket is opened: Puzzel's forward buttons,
+ * else its reply buttons with `forward=true` instead of `forward=false`.
+ */
+export function forwardDraftUrls(html: string, ref: string): string[] {
+  const base = `/tickets/${ref}/draft_emails/new`;
+  const urls = new Set<string>();
+  for (const el of findAll(parseHtml(html), (e) => e.tag !== 'form')) {
+    for (const name of ['data-url', 'href']) {
+      const [path, query] = (attr(el, name) ?? '').split('?');
+      if (path === base && new URLSearchParams(query ?? '').get('forward') === 'true') urls.add(`${base}?${query}`);
+    }
+  }
+  return urls.size ? [...urls] : replyChannelIds(html, ref).map((id) => `${base}?channel_id=${id}&forward=true`);
+}
+
+/** The one that names this mail; else the only one there is. Null when it is not clear. */
+export function pickForwardUrl(urls: string[], emailId: number): string | null {
+  const own = urls.filter((url) => [...new URLSearchParams(url.split('?')[1] ?? '').values()].includes(String(emailId)));
+  if (own.length) return own[0];
+  return urls.length === 1 ? urls[0] : null;
+}
+
 // ---------------------------------------------------------------------------
 // Reply: GET /tickets/{ref}/draft_emails/new → { draft: "<form …>" }
 // ---------------------------------------------------------------------------
@@ -399,7 +422,7 @@ export function buildReplySend(
   return encodePairs(pairs);
 }
 
-const escapeHtml = (s: string) =>
+export const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Plain reply text to simple HTML: paragraphs on blank lines, <br> on single line breaks. */

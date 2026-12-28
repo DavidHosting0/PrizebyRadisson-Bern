@@ -744,6 +744,10 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     targets: { ticket },
     keep: 'all',
   }),
+  'POST /puzzle/tickets/:id/forward': ev('puzzle.ticket.forward', INTEGRATIONS, IMPORTANT, 'hat {ticket} weitergeleitet und erledigt', {
+    targets: { ticket },
+    keep: 'all',
+  }),
   'POST /puzzle/tickets/:id/attachments': ev(
     'puzzle.ticket.attachment.upload',
     INTEGRATIONS,

@@ -376,7 +376,7 @@ test('forgetReservations: decisions and search go, then the invoices of the draf
   };
   await new PuzzelDraftService(prisma as never, {} as never).forgetReservations(['t1', 't2']);
   assert.equal(done[0], '{"ticketId":{"in":["t1","t2"]}}');
-  assert.match(done[1], /^UPDATE "PuzzelTicketAnalysis" SET "details" = "details" - 'reservationSearch' - 'platformInvoices' WHERE "ticketId" = ANY \(\?\)/);
+  assert.match(done[1], /^UPDATE "PuzzelTicketAnalysis" SET "details" = "details" - 'reservationSearch' - 'platformInvoices' - 'invoiceGaps' WHERE "ticketId" = ANY \(\?\)/);
   assert.deepEqual(done.slice(2), ['draft t1', 'draft t2']);
 });
 

@@ -2672,11 +2672,25 @@
       "reference": "Referenz / Bestellnr.",
       "billing_email": "Rechnungs-E-Mail",
       "split": "Aufteilen",
+      "combined": "Gesamtrechnung",
       "remove_charge": "Position entfernen",
       "amount": "Betrag",
       "payment": "Zahlung",
       "stay_dates": "Aufenthaltsdaten",
       "other": "Sonstiges"
+    },
+    "forward": {
+      "chip": "Weiterleiten",
+      "title": "Nichts für die Buchhaltung: Ein Reisebüro möchte eine Reservierung bestätigt haben.",
+      "text": "Puzzel leitet die E-Mail an {to} weiter und setzt das Ticket auf „{status}“.",
+      "send": "Weiterleiten & erledigen",
+      "sending": "Leitet weiter …",
+      "sent": "Weitergeleitet. Das Ticket ist erledigt.",
+      "failed": "Nicht weitergeleitet.",
+      "unclear": "Bitte in Puzzel prüfen.",
+      "answerInstead": "Stattdessen selbst beantworten",
+      "byHand": "An {to} weiterleiten und auf „{status}“ setzen",
+      "confirm": "Die neueste E-Mail dieses Tickets an {to} weiterleiten und das Ticket auf „{status}“ setzen?"
     },
     "topic": {
       "invoice": "Rechnung",
@@ -2685,6 +2699,7 @@
       "complaint": "Beschwerde",
       "cancellation": "Stornierung",
       "booking": "Buchung",
+      "reconfirmation": "Bestätigung für Reisebüro",
       "lost_and_found": "Fundsache",
       "tax": "Steuern",
       "information": "Auskunft",
@@ -2703,6 +2718,7 @@
       },
       "unavailable": "Für dieses Hotel ist kein EMMA-Zugang eingetragen, deshalb werden keine Reservierungen gesucht.",
       "notYet": "Noch nicht gesucht",
+      "noAnswer": "EMMA hat noch nicht geantwortet",
       "foundHidden": "Reservierung gefunden (welche, sehen nur Personen mit Zugriff auf Reservierungen)",
       "choose": "{count, plural, one {Eine Reservierung kommt in Frage, bitte prüfen} other {# Reservierungen kommen in Frage, bitte wählen}}",
       "chooseHidden": "Nicht eindeutig: Eine Person mit Zugriff auf Reservierungen muss wählen",
@@ -2739,6 +2755,7 @@
         "colleague": "Absender: gleiche Firma wie der Gast (E-Mail-Adresse)",
         "company": "Absender: schreibt für die Firma der Reservierung",
         "name": "Absender: Name aus der Reservierung, Angaben zum Aufenthalt passen",
+        "code": "Absender: hat den Buchungscode dieser Reservierung selbst genannt",
         "name_only": "Absender prüfen: Nur der Name stimmt überein. Die E-Mail nennt keinen genauen Tag und keine Nummer.",
         "other_email": "Absender prüfen: gleicher Name, aber in der Reservierung steht eine andere E-Mail-Adresse.",
         "last_name": "Absender prüfen: Nur der Nachname stimmt überein.",
@@ -2828,7 +2845,9 @@
       "waiting": "Folgt",
       "fetching": "Wird geholt und angepasst …",
       "writing": "Wird geschrieben …",
-      "ready": "Bereit zum Prüfen",
+      "ready": "Bereit zum Senden",
+      "waitingEmma": "Wartet auf EMMA",
+      "waitsForEmma": "EMMA antwortet gerade nicht. Die Antwort wird von selbst geschrieben, sobald EMMA die Reservierung geprüft hat.",
       "notNeeded": "Nicht nötig",
       "confirmIt": "Bitte bestätigen",
       "pdfs": "{count, plural, one {# PDF angehängt} other {# PDFs angehängt}}",
@@ -3045,7 +3064,8 @@
       "type": {
         "ASSIGN": "Übernehmen",
         "STATUS": "Status: {status}",
-        "REPLY": "Antwort · danach {status}"
+        "REPLY": "Antwort · danach {status}",
+        "FORWARD": "Weiterleitung an {to} · danach {status}"
       },
       "state": {
         "QUEUED": "Wartet",

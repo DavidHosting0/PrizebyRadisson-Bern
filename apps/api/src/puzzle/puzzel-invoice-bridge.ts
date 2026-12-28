@@ -1,6 +1,6 @@
 import { MAX_REQUESTS, requestsNeedingInvoice, type GuestRequest, type SearchHit, type StoredSearchResult } from './puzzel-guest-request';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_REPLY, detectAttachmentType, safeFileName, type checkUpload } from './puzzel-attachments';
-import { applyWishes, inEmma } from './puzzel-invoice-changes';
+import { applyWishes, leftWishes } from './puzzel-invoice-changes';
 import { leftOutNote } from './puzzel-platform-invoices';
 import { confirmedStays, isConfirmed } from './puzzel-reservation-decision';
 import { readEach, safeErrorText } from './puzzel-sync-logic';
@@ -10,7 +10,8 @@ import { readEach, safeErrorText } from './puzzel-sync-logic';
  * the ticket's reservation (one click on the ticket page): the invoices of
  * that reservation are fetched from the hotel system as PDF, the recipient the
  * guest asks for is written into them (puzzel-invoice-changes), and they are
- * attached to the draft, so the person only has to check and send.
+ * attached to the draft: the reply is complete, and whoever sends it can look
+ * at the PDFs there but does not have to do anything first.
  *
  * The hotel system (EMMA) is asked through a PuzzelInvoiceBridge. A bridge
  * only reads: it never changes an invoice in the hotel system, and never sends
@@ -85,11 +86,14 @@ export function readOnce(bridge: PuzzelInvoiceBridge): PuzzelInvoiceBridge {
 
 export const NOT_CONNECTED_NOTE = 'Die Rechnung kommt nicht automatisch (EMMA ist nicht verbunden). Bitte das PDF von Hand anhängen.';
 export const CONFIRM_NOTE = 'Bitte zuerst die Reservierung bestätigen, dann wird die Rechnung aus EMMA geholt.';
-const CHANGES_FIRST = 'Bitte zuerst in EMMA ändern';
-export const changesNote = (what: string[]) => `${CHANGES_FIRST} (${what.join(', ')}) und danach die Rechnung holen.`;
-export const EDITOR_NOTE = 'Bitte im Rechnungs-Editor prüfen';
+/** What the guest wants and the PDF cannot show. The invoice is attached anyway. */
+export const leftWishesNote = (wishes: string[]) => `Nicht geändert, das geht nur in EMMA: ${wishes.join(', ')}.`;
+/** The new recipient could not be written into the PDF, and the reply says it was. */
+export const EDITOR_NOTE = 'Der Empfänger konnte nicht von selbst geändert werden';
 /** Does this note ask a person to look at the guest's wishes? Only who has seen it can say "fetch the invoice as it is". */
-export const asksAboutWishes = (note: string | null | undefined): boolean => !!note && (note.includes(CHANGES_FIRST) || note.includes(EDITOR_NOTE));
+export const asksAboutWishes = (note: string | null | undefined): boolean => !!note && note.includes(EDITOR_NOTE);
+/** Until 2026-12-26 the invoice waited for a person because of such a wish. Drafts from then are treated like new ones. */
+export const waitedForWishes = (note: string | null | undefined): boolean => !!note && /^Bitte zuerst in EMMA ändern|Bitte im Rechnungs-Editor prüfen: /.test(note);
 export const NOT_IN_EMMA_NOTE = 'In EMMA bleibt der bisherige Empfänger stehen.';
 
 /** The mail names more reservations than the system takes: the invoices of the others are missing. */
@@ -131,32 +135,38 @@ export function staysToInvoice(results: StoredSearchResult[], targets: number[])
   return stays.filter((s, i) => stays.findIndex((x) => x.reservationId === s.reservationId) === i);
 }
 
+/** What is wanted on the invoices of this stay. A mail that names both of them can give two requests: their wishes count for both. */
+export const wishesFor = (reservationId: string, requests: GuestRequest[], results: StoredSearchResult[], targets: number[]): Pick<GuestRequest, 'changes'> => ({
+  changes: targets.filter((i) => confirmedStays(results.find((r) => r.requestIndex === i)).some((s) => s.reservationId === reservationId)).flatMap((i) => requests[i].changes),
+});
+
 /** The invoices of these stays, in this order. After one that cannot be read, no more are asked for. */
 export const readInvoicesOf = (bridge: PuzzelInvoiceBridge, stays: StayToInvoice[]): Promise<PromiseSettledResult<StayInvoices>[]> =>
   readEach(stays, ({ reservationId, label }) => bridge.invoicesOf({ reservationId, label }));
 
 /**
  * Fetch the invoices for the requests of one ticket. Only for reservations a
- * person has confirmed, so nobody gets an invoice because of a guess. Either
- * all of them come or none is attached; the same when a wish of the guest is
- * not clear enough to write it into the PDF without a person. What the
- * guest wants goes onto every invoice of the stay that the hotel sends (the
- * user's rule). What a platform like Expedia invoices itself is left out.
+ * person has confirmed, so nobody gets an invoice because of a guess. When one
+ * cannot be read, none is attached; a stay that has no invoice yet does not
+ * hold the others back, the reply says so. What the guest wants goes onto every
+ * invoice of the stay that the hotel sends (the user's rule); a wish that only
+ * EMMA can fulfil does not hold them back, the note names it. Only when the
+ * new recipient cannot be written into the PDF a person has to look: the reply
+ * would promise something else than what is attached. What a platform like
+ * Expedia invoices itself is left out.
  */
 export async function runInvoiceStep(
   bridge: PuzzelInvoiceBridge,
   requests: GuestRequest[],
   results: StoredSearchResult[],
-  /** A person says the hotel system is up to date: unclear wishes no longer hold the invoice back. */
-  opts: { changesDone?: boolean } = {},
+  /** A person has seen that the recipient cannot be changed and wants the invoice as it is. */
+  opts: { asItIs?: boolean } = {},
 ): Promise<InvoiceStepOutcome> {
   const targets = invoiceTargets(requests);
   if (!targets.length) return { step: 'TODO', note: 'Die Anfrage nennt keine Rechnung. Bitte das PDF von Hand anhängen.' };
   if (!(await bridge.isConnected())) return { step: 'TODO', note: NOT_CONNECTED_NOTE };
   const resultOf = (i: number) => results.find((r) => r.requestIndex === i);
   if (!targets.every((i) => isConfirmed(resultOf(i)))) return { step: 'TODO', note: CONFIRM_NOTE };
-  const first = [...new Set(targets.flatMap((i) => inEmma(requests[i])))];
-  if (!opts.changesDone && first.length) return { step: 'TODO', note: changesNote(first) };
 
   const files: InvoiceFile[] = [];
   const found: FoundReservation[] = [];
@@ -164,6 +174,8 @@ export async function runInvoiceStep(
   const notes = new Map<string, string[]>();
   /** What is left out, and of which stays. */
   const leftOut = new Map<string, string[]>();
+  /** Stays without an invoice. */
+  const without = new Map<string, string[]>();
   const remember = (to: Map<string, string[]>, note: string, which: string) => to.set(note, [...(to.get(note) ?? []), ...(which ? [which] : [])]);
   const texts = (of: Map<string, string[]>) => [...of].map(([note, which]) => (which.length ? `${which.join(', ')}: ${note}` : note));
   let edited = false;
@@ -178,16 +190,14 @@ export async function runInvoiceStep(
       if (answer.status === 'rejected') throw answer.reason;
       const { invoices: pdfs, platform } = answer.value;
       if (platform) remember(leftOut, leftOutNote(platform), nr);
-      else if (!pdfs.length) throw new Error(`Zu dieser Reservierung gibt es in ${bridge.name} keine Rechnung.`);
-      const sameStay = targets.filter((i) => confirmedStays(resultOf(i)).some((s) => s.reservationId === reservationId));
-      // A mail that names both invoices of a stay can give two requests: their wishes count for both invoices.
-      const wishes = { changes: sameStay.flatMap((i) => requests[i].changes) };
+      else if (!pdfs.length) remember(without, `In ${bridge.name} gibt es noch keine Rechnung.`, nr);
+      const wanted = wishesFor(reservationId, requests, results, targets);
       for (const invoice of pdfs) {
         invoiceFileFrom(invoice);
-        const done = await applyWishes(invoice.pdf, wishes, { holder: invoice.holder, invoiceNumber: invoice.invoiceNumber });
+        const done = await applyWishes(invoice.pdf, wanted, { holder: invoice.holder, invoiceNumber: invoice.invoiceNumber });
         const which = targets.length > 1 || stays.length > 1 || pdfs.length > 1 ? (invoice.invoiceNumber ?? '') : '';
         if (!done.ok) {
-          if (!opts.changesDone) return { step: 'TODO', note: `${which && `${which}: `}${EDITOR_NOTE}: ${done.why}.` };
+          if (!opts.asItIs) return { step: 'TODO', note: `${which && `${which}: `}${EDITOR_NOTE}: ${done.why}. Bitte im Rechnungs-Editor eintragen.` };
           remember(notes, `Der Empfänger wurde nicht geändert (${done.why}).`, which);
         } else if (done.note) {
           edited = true;
@@ -203,7 +213,8 @@ export async function runInvoiceStep(
     return { step: 'FAILED', note: `Es sind ${files.length} Rechnungen, eine Antwort kann höchstens ${MAX_ATTACHMENTS_PER_REPLY} Dateien haben. Bitte von Hand anhängen.`, reservations: found };
   }
   // Nothing to attach, and the text still says so: the person has to change it (or have it written again).
-  if (!files.length) return { step: 'TODO', note: `${texts(leftOut).join(' ')} Bitte prüfen, ob der Text dazu passt.` };
-  const all = [...texts(notes), ...(edited ? [NOT_IN_EMMA_NOTE] : []), ...texts(leftOut)];
+  if (!files.length) return { step: 'TODO', note: `${[...texts(without), ...texts(leftOut)].join(' ')} Bitte prüfen, ob der Text dazu passt.` };
+  const wishes = [...new Set(targets.flatMap((i) => leftWishes(requests[i])))];
+  const all = [...texts(notes), ...(edited ? [NOT_IN_EMMA_NOTE] : []), ...(wishes.length ? [leftWishesNote(wishes)] : []), ...texts(without), ...texts(leftOut)];
   return { step: 'DONE', files, reservations: found, note: all.length ? all.join(' ') : null };
 }
