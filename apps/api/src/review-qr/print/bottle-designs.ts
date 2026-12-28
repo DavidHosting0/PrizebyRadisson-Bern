@@ -92,7 +92,7 @@ const drip: Draw = (doc, c, job, bleed) => {
   }
   drawAt(doc, 74, 49.2, () => melted.behind(doc, c));
   english(doc, en, FRONT.x, 42, c.ink);
-  drawLogo(doc, c.white, 11.8, 50.2, 11.6);
+  drawLogo(doc, c.white, 11.8, 49.9, 11);
   code(doc, c, job, { question: c.ink, english: c.muted, ask: c.ink });
 };
 
@@ -141,7 +141,7 @@ const oldTown: Draw = (doc, c, job, bleed) => {
   const { de, en } = BOTTLES.BOTTLE_TEARS;
   de.split('\n').forEach((value, i) => line(doc, value, FRONT.x, 11 + i * 8.6, fit(doc, value, 8.4, 56), c.ink));
   text(doc, en, FRONT.x + 0.3, 22.4, { size: 3.4, colour: c.muted, width: 60 });
-  drawLogo(doc, c.white, 11.8, 49.8, 12);
+  drawLogo(doc, c.white, 11.8, 49.3, 12);
   code(doc, c, job, { question: c.ink, english: c.muted, ask: c.ink });
 };
 
@@ -250,8 +250,8 @@ const desert: Draw = (doc, c, job, bleed) => {
 
   const { de, en } = BOTTLES.BOTTLE_THIRST;
   de.split('\n').forEach((value, i) => line(doc, value, FRONT.x, 13.4 + i * 9, 9.2, c.ink));
-  english(doc, en, 29, 54, c.white, 44);
-  drawLogo(doc, c.white, 11.8, 49.6, 12);
+  english(doc, en, 29, 52.5, c.white, 44);
+  drawLogo(doc, c.white, 11.8, 49.3, 12);
   code(doc, c, job, { question: c.ink, english: c.muted, ask: c.ink });
 };
 

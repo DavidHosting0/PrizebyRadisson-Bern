@@ -60,7 +60,7 @@ const bern: Draw = (doc, c, job, bleed) => {
   doc.path(band(ground, CUP.wrap + bleed, START - bleed, END + bleed)).fill(c.pink);
   headline(doc, c, CUPS.classic, c.ink, c.muted);
   code(doc, c, job, 6, false);
-  at(doc, CODE + 34, 66, () => drawLogo(doc, c.white, -34, 0, 14));
+  at(doc, CODE + 34, 66, () => drawLogo(doc, c.white, -34, 0, 12));
   hot(doc, c.white, SAYING, 69);
 };
 
