@@ -75,6 +75,10 @@ export const PANEL_MESSAGE = {
   chatClosed: 'prize-panel:chat-closed',
   /** Content script → background: fetch latest chat without the page Origin. */
   latestChat: 'prize-panel:latest-chat',
+  /** Content script → panel of the same tab: open the private chat with a person. */
+  openDirect: 'prize-panel:open-direct',
+  /** Panel → content script of the same tab: which private chat is in view. */
+  directShown: 'prize-panel:direct-shown',
   /** Content script (admin.booking.com) → background: signed in, and may suggest replies? */
   reviewReplyAccess: 'prize-panel:review-reply-access',
   /** Content script (admin.booking.com) → background: ask the API for a reply suggestion. */

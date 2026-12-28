@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { onOpenDirect, tellDirectShown } from '@/lib/direct-messages';
+import { usePanelSeen } from '@/lib/panel-seen';
 import { PANEL_MESSAGE } from '@/lib/storage';
 import { useI18n } from '@/i18n';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -11,7 +13,7 @@ import { ShiftNotesBoard } from '@/components/ShiftNotesBoard';
 import { ComplaintsBoard } from '@/components/ComplaintsBoard';
 import { BreakfastWishesBoard } from '@/components/BreakfastWishesBoard';
 import { LoansBoard } from '@/components/LoansBoard';
-import { TeamChatBoard } from '@/components/TeamChatBoard';
+import { ChatArea, type ChatPlace } from '@/components/private-chat/ChatArea';
 import { AnnouncementGate } from '@/components/team-chat/Announcements';
 import { BernTicketBoard } from '@/components/BernTicketBoard';
 import { EmmaDisplayView } from '@/components/home/EmmaDisplayView';
@@ -40,7 +42,17 @@ function BrandBar() {
   );
 }
 
-function PanelBody({ view, onOpen }: { view: PanelView; onOpen: (v: AreaView) => void }) {
+function PanelBody({
+  view,
+  chat,
+  onOpen,
+  onChat,
+}: {
+  view: PanelView;
+  chat: ChatPlace;
+  onOpen: (v: AreaView) => void;
+  onChat: (place: ChatPlace) => void;
+}) {
   const { user, loading } = useAuth();
   const { m } = useI18n();
 
@@ -62,9 +74,9 @@ function PanelBody({ view, onOpen }: { view: PanelView; onOpen: (v: AreaView) =>
     );
   }
 
-  if (view === 'home') return <HomeView onOpen={onOpen} />;
+  if (view === 'home') return <HomeView onOpen={onOpen} onChat={onChat} />;
   if (view === 'bernticket') return <BernTicketBoard />;
-  if (view === 'chat') return <TeamChatBoard />;
+  if (view === 'chat') return <ChatArea place={chat} onPlace={onChat} />;
   if (view === 'todo') return <ShiftHandoverBoard />;
   if (view === 'notes') return <ShiftNotesBoard />;
   if (view === 'complaints') return <ComplaintsBoard />;
@@ -76,12 +88,24 @@ function PanelBody({ view, onOpen }: { view: PanelView; onOpen: (v: AreaView) =>
 function AppInner() {
   const { user, loading } = useAuth();
   const [view, setView] = useState<PanelView>('home');
+  const [chat, setChat] = useState<ChatPlace>({ side: 'team', personId: null });
   const isLogin = !loading && !user;
+  const openChat = useCallback((place: ChatPlace) => {
+    setChat(place);
+    setView('chat');
+  }, []);
 
+  const inTeamChat = view === 'chat' && chat.side === 'team';
   useEffect(() => {
-    const type = view === 'chat' ? PANEL_MESSAGE.chatOpen : PANEL_MESSAGE.chatClosed;
-    window.parent.postMessage({ type }, '*');
-  }, [view]);
+    window.parent.postMessage({ type: inTeamChat ? PANEL_MESSAGE.chatOpen : PANEL_MESSAGE.chatClosed }, '*');
+  }, [inTeamChat]);
+
+  const seen = usePanelSeen();
+  const inPrivate = seen && !!user && view === 'chat' && chat.side === 'private';
+  const { personId } = chat;
+  useEffect(() => tellDirectShown(inPrivate ? { personId } : null), [inPrivate, personId]);
+  // A click on the message in the corner of the page.
+  useEffect(() => onOpenDirect((id) => openChat({ side: 'private', personId: id })), [openChat]);
 
   const nav = useMemo(
     () => ({
@@ -95,7 +119,7 @@ function AppInner() {
     <PanelNavProvider value={nav}>
       <div className="flex h-full flex-col overflow-hidden bg-sidebar text-[13px] text-slate-100">
         <main className={clsx('min-h-0 flex-1 bg-sidebar', isLogin ? 'overflow-y-auto' : 'overflow-hidden')}>
-          <PanelBody view={user ? view : 'home'} onOpen={setView} />
+          <PanelBody view={user ? view : 'home'} chat={chat} onOpen={setView} onChat={openChat} />
         </main>
         {user && <AnnouncementGate />}
       </div>

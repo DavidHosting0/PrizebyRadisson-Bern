@@ -9,7 +9,7 @@ device: Computer, Tablet, Phone
 version: 1.0
 updated: 2026-12-28
 keywords: chat, team chat, message, write, send, mention, mentions, @, photo, video, attachment, enlarge photo, reply, reaction, react, emoji, delete, translation, translated by AI, show original, service request, damage report, maintenance report, wrench, claim, acknowledge, mark done, open requests, announcement, red bar, poll, vote, got it, notification, pop-up, iPhone, profile photo
-related: GRU-01, SRV-01, SRV-03, GST-03
+related: GRU-05, GRU-01, SRV-01, SRV-03, GST-03
 ---
 
 Reception, housekeeping, kitchen and maintenance all write in the same chat. Service requests and damage reports are there too, as cards, and announcements appear in red at the very top. Every message is translated into the language you have set in PrizeBern.

@@ -40,6 +40,7 @@ const TITLE_LABELS: Record<string, string> = {
   HTC: 'HTC',
   ADMIN: 'Admin',
   TECHNICIAN: 'Technician',
+  KITCHEN: 'Kitchen',
 };
 
 export function titleLabel(titlePrefix?: string | null): string {
@@ -157,7 +158,7 @@ export function AuthorLine({
   const dept = titleLabel(titlePrefix);
   return (
     <div className="mb-[3px] flex min-w-0 items-center gap-1.5">
-      <Avatar name={name} url={avatarUrl} size={22} className="!ring-0" />
+      <Avatar name={name} url={avatarUrl} size={22} />
       <span className={clsx('max-w-[60%] shrink-0 truncate text-[12px] font-medium', nameColorFor(name))}>
         {name}
       </span>

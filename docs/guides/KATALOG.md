@@ -8,6 +8,7 @@ Jede Anleitung erklärt **eine Funktion** für alle Rollen, die sie benutzen. Di
 | GRU-01 | Anmelden und zurechtfinden | alle | GRU-01, REZ-01, HSV-01, HKR-01, KUE-01, TEC-01 |
 | GRU-02 | Zimmerstatus und Belegung | alle | GRU-03 |
 | GRU-03 | Team-Chat | alle | GRU-02 |
+| GRU-05 | Private Chats | alle | neu |
 | **GST** | **Gäste & Anreise** | | |
 | GST-01 | Anreisen, Im Haus und Reservierungen | Rezeption | REZ-02 |
 | GST-02 | Arrival Check | Rezeption, Admin | REZ-03, ADM-05 |

@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { IconCopy } from '@/components/nav/duotone-icons';
 
 /** Quick reactions shown in the WhatsApp-style bar. */
 export const QUICK_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
@@ -40,6 +41,7 @@ export type MessageMenuLabels = {
   react: string;
   moreEmojis: string;
   close: string;
+  copy?: string;
 };
 
 type Props = {
@@ -48,9 +50,12 @@ type Props = {
   y: number;
   canReact: boolean;
   canDelete: boolean;
+  canReply?: boolean;
   labels: MessageMenuLabels;
   onReact: (emoji: string) => void;
   onReply: () => void;
+  /** Only shown when given. */
+  onCopy?: () => void;
   onDelete: () => void;
   onClose: () => void;
 };
@@ -65,9 +70,11 @@ export function MessageContextMenu({
   y,
   canReact,
   canDelete,
+  canReply = true,
   labels,
   onReact,
   onReply,
+  onCopy,
   onDelete,
   onClose,
 }: Props) {
@@ -193,22 +200,31 @@ export function MessageContextMenu({
         )}
 
         <div className="py-1">
-          <button
-            type="button"
-            role="menuitem"
-            className="ch-item"
-            onClick={onReply}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path
-                d="M10 9V5L3 12l7 7v-4.1c5 0 8.5 1.6 11 5.1-1-6-4.5-12-11-13z"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {labels.reply}
-          </button>
+          {canReply && (
+            <button
+              type="button"
+              role="menuitem"
+              className="ch-item"
+              onClick={onReply}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path
+                  d="M10 9V5L3 12l7 7v-4.1c5 0 8.5 1.6 11 5.1-1-6-4.5-12-11-13z"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {labels.reply}
+            </button>
+          )}
+
+          {onCopy && (
+            <button type="button" role="menuitem" className="ch-item" onClick={onCopy}>
+              <IconCopy />
+              {labels.copy}
+            </button>
+          )}
 
           {canDelete && (
             <button

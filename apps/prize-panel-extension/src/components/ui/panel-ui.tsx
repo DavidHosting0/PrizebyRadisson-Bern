@@ -59,15 +59,17 @@ export function AddButton({ label, onClick }: { label: string; onClick: () => vo
   );
 }
 
-/** 46px header of an area: back · title + subline · actions · collapse. */
+/** 46px header of an area: back · picture · title + subline · actions · collapse. */
 export function AreaHeader({
   title,
   sub,
+  lead,
   actions,
   onBack,
 }: {
   title: string;
   sub?: ReactNode;
+  lead?: ReactNode;
   actions?: ReactNode;
   onBack?: () => void;
 }) {
@@ -78,7 +80,8 @@ export function AreaHeader({
       <HeaderButton label={m.nav.back} onClick={onBack ?? nav.back}>
         <Icon name="back" size={16} />
       </HeaderButton>
-      <div className="min-w-0 flex-1 pl-0.5">
+      {lead}
+      <div className={clsx('min-w-0 flex-1', lead ? 'pl-2' : 'pl-0.5')}>
         <h2 className="truncate text-[13px] font-semibold leading-4 text-[#E8EDF4]">{title}</h2>
         {sub ? <p className="truncate text-[10.5px] leading-[14px] text-sidebar-muted">{sub}</p> : null}
       </div>
@@ -110,6 +113,19 @@ export function Pill({ tone = 'neutral', children, className }: { tone?: PillTon
       )}
     >
       {children}
+    </span>
+  );
+}
+
+/** Number of unread messages. */
+export function CountBadge({ count, label }: { count: number; label?: string }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      title={label}
+      className="inline-flex h-[17px] min-w-[17px] shrink-0 items-center justify-center rounded-full bg-action px-[5px] text-[10.5px] font-semibold tabular-nums text-white"
+    >
+      {count > 99 ? '99+' : count}
     </span>
   );
 }
@@ -152,12 +168,22 @@ export function LoadingRows({ rows = 4 }: { rows?: number }) {
 }
 
 /** Short message at the bottom of the panel (success or warning). */
-export function Notice({ kind = 'success', children }: { kind?: 'success' | 'warning'; children: ReactNode }) {
+export function Notice({
+  kind = 'success',
+  raised,
+  children,
+}: {
+  kind?: 'success' | 'warning';
+  /** On top of the element around it, for a message field at the bottom. */
+  raised?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div
       role="status"
       className={clsx(
-        'pointer-events-none fixed inset-x-3 bottom-3 z-40 flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] shadow-lift',
+        'pointer-events-none inset-x-3 z-40 flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] shadow-lift',
+        raised ? 'absolute bottom-full mb-2' : 'fixed bottom-3',
         kind === 'success'
           ? 'border-[#2F5443] bg-[#1F332B] text-[#CDEBDA]'
           : 'border-[#5A4A2C] bg-[#33291B] text-[#F2D49B]',
@@ -176,7 +202,7 @@ export function Segmented<T extends string>({
   className,
 }: {
   value: T;
-  options: readonly (readonly [T, string])[];
+  options: readonly (readonly [T, ReactNode])[];
   onChange: (v: T) => void;
   className?: string;
 }) {

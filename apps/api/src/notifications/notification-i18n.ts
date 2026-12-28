@@ -23,6 +23,9 @@ export type NotificationMessageKey =
   | 'teamChatMessage'
   | 'teamChatMentionBody'
   | 'teamChatPhoto'
+  | 'directMessage'
+  | 'directFile'
+  | 'directVideo'
   | 'requestNew'
   | 'requestNewUrgent'
   | 'requestText'
@@ -54,6 +57,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Team-Chat',
     teamChatMentionBody: 'Team-Chat öffnen, um die Nachricht zu lesen',
     teamChatPhoto: 'Foto',
+    directMessage: '{authorName} · Privat',
+    directFile: 'Datei: {name}',
+    directVideo: 'Video',
     requestNew: 'Neue Anfrage · Zimmer {roomNumber}',
     requestNewUrgent: 'Dringende Anfrage · Zimmer {roomNumber}',
     requestText: '{typeLabel}',
@@ -96,6 +102,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Team chat',
     teamChatMentionBody: 'Open team chat to read the message',
     teamChatPhoto: 'Photo',
+    directMessage: '{authorName} · Private',
+    directFile: 'File: {name}',
+    directVideo: 'Video',
     requestNew: 'New request · Room {roomNumber}',
     requestNewUrgent: 'Urgent request · Room {roomNumber}',
     requestText: '{typeLabel}',
@@ -138,6 +147,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Chat del equipo',
     teamChatMentionBody: 'Abre el chat del equipo para leer el mensaje',
     teamChatPhoto: 'Foto',
+    directMessage: '{authorName} · Privado',
+    directFile: 'Archivo: {name}',
+    directVideo: 'Vídeo',
     requestNew: 'Nueva solicitud · Hab. {roomNumber}',
     requestNewUrgent: 'Solicitud urgente · Hab. {roomNumber}',
     requestText: '{typeLabel}',
@@ -180,6 +192,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Chat da equipa',
     teamChatMentionBody: 'Abrir o chat da equipa para ler a mensagem',
     teamChatPhoto: 'Foto',
+    directMessage: '{authorName} · Privado',
+    directFile: 'Ficheiro: {name}',
+    directVideo: 'Vídeo',
     requestNew: 'Novo pedido · Quarto {roomNumber}',
     requestNewUrgent: 'Pedido urgente · Quarto {roomNumber}',
     requestText: '{typeLabel}',
@@ -222,6 +237,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Ekip sohbeti',
     teamChatMentionBody: 'Mesajı okumak için ekip sohbetini açın',
     teamChatPhoto: 'Fotoğraf',
+    directMessage: '{authorName} · Özel',
+    directFile: 'Dosya: {name}',
+    directVideo: 'Video',
     requestNew: 'Yeni talep · Oda {roomNumber}',
     requestNewUrgent: 'Acil talep · Oda {roomNumber}',
     requestText: '{typeLabel}',
@@ -264,6 +282,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Командний чат',
     teamChatMentionBody: 'Відкрийте командний чат, щоб прочитати повідомлення',
     teamChatPhoto: 'Фото',
+    directMessage: '{authorName} · Приватно',
+    directFile: 'Файл: {name}',
+    directVideo: 'Відео',
     requestNew: 'Новий запит · Номер {roomNumber}',
     requestNewUrgent: 'Терміновий запит · Номер {roomNumber}',
     requestText: '{typeLabel}',
@@ -306,6 +327,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Czat zespołu',
     teamChatMentionBody: 'Otwórz czat zespołu, aby przeczytać wiadomość',
     teamChatPhoto: 'Zdjęcie',
+    directMessage: '{authorName} · Prywatnie',
+    directFile: 'Plik: {name}',
+    directVideo: 'Wideo',
     requestNew: 'Nowe zlecenie · Pokój {roomNumber}',
     requestNewUrgent: 'Pilne zlecenie · Pokój {roomNumber}',
     requestText: '{typeLabel}',

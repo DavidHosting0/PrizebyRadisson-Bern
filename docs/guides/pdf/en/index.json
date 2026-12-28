@@ -199,6 +199,7 @@
         "profile photo"
       ],
       "related": [
+        "GRU-05",
         "GRU-01",
         "SRV-01",
         "SRV-03",
@@ -279,6 +280,57 @@
       "source": "content-en/01-grundlagen/GRU-04-signing-in-to-horeca-hero.md",
       "pdf": "pdf/en/01 Basics/GRU-04 Signing in to Horeca HERO.pdf",
       "text": "Horeca HERO is our online training platform. There you watch short videos about hygiene, safety at work, fire safety and data protection. These trainings are required by law, and everyone in the team does them.\nIn short\nYour sign-in link is in hotelkit, in a handover from Horeca Hero.\nThe link works for 3 days. If it has expired, tap it anyway and you get a new one.\nWatch each video carefully. Your training is saved automatically.\nBefore you start\nYou need your Radisson account to sign in to hotelkit. If you do not know your sign-in details, ask your supervisor. You can do the trainings on your phone or on a computer.\nFinding your sign-in link\nOpen hotelkit. Open the hotelkit app on your phone, or hotelkit on the computer. Sign in with your Radisson account.\nOpen your handovers. Go to \"Handovers\". In German this is called \"Übergaben\".\nFind the message from Horeca Hero. Its title starts with \"Horeca HERO Login\" (A). Open the newest one.\nTap the sign-in link. Under \"Anmelden\", tap the link (B). Horeca HERO opens, and you are signed in. You do not need a password.\nFigure: The handover from Horeca Hero in hotelkit (simplified)\nA: The title of the message. It also shows how many trainings you have done.\nB: The sign-in link. Tap it.\nC: The date until which the link works.\nThe message is in German. These words help you read it:\nGerman English\n\"Anmelden\" Sign in\n\"Anmeldelink\" Sign-in link\n\"Schulungsfortschritt\" Training progress, for example 21 of 28 trainings done\n“Der Link gilt nur 3 Tage” The link only works for 3 days\nWhen the link has expired\nThe link only works for 3 days. The last day is in the message, next to \"WICHTIG\" (C).\nTap the old link anyway. You get a new sign-in link.\nUse the new link. Open the newest handover from Horeca Hero in hotelkit and tap the link there.\nTip: Always use the newest handover from Horeca Hero. Older links may no longer work.\nDoing your trainings\nAfter you sign in, Horeca HERO shows you the trainings you still have to do. The videos are short, in simple language, and available in many languages.\nOpen a training. Start with one you have not done yet.\nWatch the video. Watch it carefully, right to the end.\nFinish the training. Follow the steps on the screen. Some trainings end with a few short questions.\nGo on to the next one. Continue until all trainings are done.\nResult: Your training is saved automatically. For each training you get a certificate with a digital signature. It is filed for you, so you do not need to print or keep anything.\nAs long as trainings are open, Horeca Hero sends you new handovers in hotelkit. When new trainings are added, you get a new handover too. Sign in again with the link in the newest one.\nIf something goes wrong\nProblem What you do\nYou cannot find a handover from Horeca Hero. Ask your supervisor. You may not be added to Horeca HERO yet.\nYou cannot sign in to hotelkit. Ask your supervisor for help with your Radisson account.\nThe link says it has expired. Tap it anyway. You get a new sign-in link.\nThe video does not start or keeps stopping. Check the internet connection, for example the Wi-Fi, and reload the page.\nThe training is not in your language. Look for a language choice on the screen. If there is none, tell your supervisor.\nFrequently asked questions\nDo I have to do the trainings?\nYes. They are required by law and are for everyone in the team. They help you work safely.\nCan I stop and continue later?\nYes. Trainings you have finished stay saved. Later, sign in again with the link in the newest handover. Watch each video to the end in one go, so you do not have to start it again.\nCan I send my link to a colleague?\nNo. The link signs you in as yourself. Your colleague's training would be saved under your name. Everyone uses their own link from hotelkit.\nDo I need to print my certificate?\nNo. Your certificates are filed automatically."
+    },
+    {
+      "code": "GRU-05",
+      "lang": "en",
+      "title": "Private chats",
+      "subtitle": "Write to a colleague directly. Only the two of you can read it.",
+      "topic": "grundlagen",
+      "topicName": "Basics",
+      "color": "#334155",
+      "topicOrder": 1,
+      "audience": "All staff",
+      "where": "Phone and tablet › Chat › Private · Computer › Chat",
+      "permission": null,
+      "keywords": [
+        "private message",
+        "private",
+        "direct message",
+        "chat",
+        "write",
+        "colleague",
+        "pin",
+        "mute",
+        "unread",
+        "photo",
+        "video",
+        "file",
+        "PDF",
+        "ticks",
+        "read",
+        "translation",
+        "panel"
+      ],
+      "related": [
+        "GRU-03",
+        "GRU-01",
+        "GST-03"
+      ],
+      "version": "1.0",
+      "updated": "2026-12-28",
+      "sections": [
+        "Opening a private chat",
+        "Writing and sending",
+        "Sorting your chats",
+        "In the PrizeBern panel",
+        "If something goes wrong",
+        "Frequently asked questions"
+      ],
+      "pages": 5,
+      "source": "content-en/01-grundlagen/GRU-05-private-chats.md",
+      "pdf": "pdf/en/01 Basics/GRU-05 Private chats.pdf",
+      "text": "The whole house reads the team chat. If something is only for one person, write to them privately. You can also send photos, videos and files.\nIn short\nAt the top of the chat you change between \"Team\" and \"Private\".\nIn PrizeBern, only you and the other person can see private messages. Not even an admin can.\nWrite in your own language. The other person reads the message in theirs.\nOpening a private chat\nOpen the chat. Tap \"Chat\" at the bottom.\nChange to \"Private\". Tap \"Private\" at the top (A).\nTap a person. Your pinned chats are at the top, the newest ones below (B). People you have never written to are at the bottom (C).\nThe chat icon at the bottom is even faster (D): hold it, or swipe left or right on it, and you are on the other side. On a computer, the list and the chat are side by side. The team chat is the first entry there.\nFigure: The list of your private chats on the phone\nA: Change here. The number shows how much is still unread.\nB: The newest chat is at the top.\nC: Everyone else in the house. Tap and start writing.\nD: Hold it or swipe on it to change between \"Team\" and \"Private\".\nWriting and sending\nType your message at the bottom and send it with the arrow. On a computer, just press Enter.\nPhoto, video or file. Tap the plus (D) and choose \"Photo or video\" or \"File\". A file can be 25 MB at most. On a computer you can also drag it into the chat.\nReply, react, copy, delete. Hold your finger on a message. On a computer, right-click it. You can only delete your own messages. They then disappear for both of you.\nFigure: A private chat on the phone\nA: Pin the chat, mute it or mark it as unread.\nB: One tick: sent. Two blue ticks: read.\nC: Shows the text the way it was written.\nD: Send photos, videos and files.\nSorting your chats\nHold your finger on a chat in the list. On a computer, right-click it.\n\"Pin\". The chat always stays at the top.\n\"Mute\". You no longer get a notification from this chat. In the list you still see what is new.\n\"Mark as unread\". So you do not forget to answer later.\nIn the PrizeBern panel\nAt the reception you can also write right next to EMMA. Click \"Private\" in the panel. When something new arrives, a note with the name appears at the bottom left. It does not show the text, so nobody at the desk can read it. Click it to open the chat.\nIf something goes wrong\nProblem What to do\n\"This kind of file cannot be sent here.\" Programs do not work. Send a photo, a PDF or a document.\n\"The file is too large …\" Send a smaller file or a shorter video.\nThere is no field to write in for one person. They no longer work with PrizeBern. You can still read the chat.\n\"Private\" is missing in the panel. Your panel is too old. Install the new version.\nFrequently asked questions\nCan the admin read my private chats?\nNo. PrizeBern shows them only to you and the other person.\nCan the other person see when I was online?\nNo. The ticks only show them whether you have read their message.\nCan I change a message later?\nNo. Delete it and write it again."
     },
     {
       "code": "ZIM-01",
