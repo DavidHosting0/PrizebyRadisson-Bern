@@ -5,6 +5,7 @@ import {
   DEFAULT_REVIEW_QR_SETTINGS,
   designsFor,
   REVIEW_CARD_DESIGNS,
+  REVIEW_BOTTLE_DESIGNS,
   REVIEW_CUP_DESIGNS,
   REVIEW_QR_MATERIALS,
   REVIEW_QR_PLACEMENTS,
@@ -31,7 +32,7 @@ import { LUGGAGE, luggageNumber } from './print/luggage';
 import { renderGuestCard, renderReviewPrint } from './print/review-print';
 import { TENT, TENT_FOLDS, TENT_HEIGHT, TENT_SLITS } from './print/tent-net';
 import {
-  BOTTLE as BOTTLE_TITLE,
+  BOTTLES,
   CHECKOUT_CARDS,
   CUPS,
   GUEST_CARD,
@@ -88,7 +89,7 @@ test('the voucher never ties the drink to a review (Booking.com forbids it)', ()
 });
 
 test('cards and sayings ask neutrally: no reward, no wish for a good review, no address of ours', () => {
-  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS, LUGGAGE_TEXTS, CUPS, BOTTLE_TITLE, ON_THE_WAY]);
+  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS, LUGGAGE_TEXTS, CUPS, BOTTLES, ON_THE_WAY]);
   assert.doesNotMatch(texts, /Getränk|drink|Rabatt|discount|Voucher|gute Bewertung|good review|Sterne|stars|prizebern/i);
 });
 
@@ -97,6 +98,7 @@ test('each kind only offers the designs that are drawn for it', () => {
   assert.deepEqual(designsFor('CARD_A7', 'ROOM'), ['CLASSIC']);
   assert.deepEqual(designsFor('VOUCHER', 'CHECKIN'), ['CLASSIC']);
   assert.deepEqual(designsFor('CUP', 'CHECKOUT'), ['CLASSIC', ...Object.keys(REVIEW_CUP_DESIGNS)]);
+  assert.deepEqual(designsFor('BOTTLE', 'CHECKOUT'), ['CLASSIC', ...Object.keys(REVIEW_BOTTLE_DESIGNS)]);
   for (const material of ['TENT', 'POSTER'] as const) {
     assert.deepEqual(designsFor(material, 'BAR'), ['CLASSIC', ...Object.keys(REVIEW_SAYINGS)]);
   }

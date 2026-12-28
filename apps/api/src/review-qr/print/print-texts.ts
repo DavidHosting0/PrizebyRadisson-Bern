@@ -1,4 +1,4 @@
-import type { ReviewQrPlacement, ReviewSaying } from '@housekeeping/shared';
+import type { ReviewBottleDesign, ReviewQrPlacement, ReviewSaying } from '@housekeeping/shared';
 
 /** One text in German (Swiss spelling) and English; every printed piece carries both. */
 export type PrintText = { de: string; en: string };
@@ -123,6 +123,9 @@ export const CUPS = {
   classic: { de: 'Noch ein\nSchluck Bern.', en: 'One more sip of Bern.' },
   open: { de: 'Koffer zu.\nBecher auf.', en: 'Bag closed. Cup open.' },
   route: { de: 'Wach bis\nzur Haustür.', en: 'Awake all the way home.' },
+  bear: { de: 'Bärenstark.', en: 'Strong as a bear.' },
+  warm: { de: 'Ein warmer\nAbschied.', en: 'A warm goodbye.' },
+  luggage: { de: 'Handgepäck.', en: 'Hand luggage.' },
   /** Stops on the line around the cup. */
   stops: [
     { de: 'Check-out', en: 'Here we go' },
@@ -132,7 +135,9 @@ export const CUPS = {
     { de: 'Haustür', en: 'Front door' },
   ],
   hot: { de: 'Vorsicht, heiss', en: 'Caution, hot' },
-} satisfies Record<string, PrintText | PrintText[]>;
+  /** Goodbye in Bernese, on one of the suitcase stickers. */
+  goodbye: 'Uf Widerluege!',
+} satisfies Record<string, PrintText | PrintText[] | string>;
 
 /** For guests whose stay is not going well: a sign of care, never a request for a review. */
 export const GUEST_CARD = {
@@ -144,7 +149,15 @@ export const GUEST_CARD = {
   field: 'Text für den Gast',
 };
 
-export const BOTTLE: PrintText = { de: 'Keine trockene\nHeimreise.', en: 'No dry trip home.' };
+/** Water to go, for everyone like the coffee. The first line stays dry, the second one gets its feet wet. */
+export const BOTTLES: Record<'CLASSIC' | ReviewBottleDesign, PrintText> = {
+  CLASSIC: { de: 'Keine trockene\nHeimreise.', en: 'No dry trip home.' },
+  BOTTLE_LIQUID: { de: 'Bleiben Sie\nflüssig.', en: 'Stay liquid.' },
+  BOTTLE_TEARS: { de: 'Wir sind nah am\nWasser gebaut.', en: 'We always cry at goodbyes.' },
+  BOTTLE_GIN: { de: 'Leider kein\nGin drin.', en: 'Sadly, no gin in here.' },
+  BOTTLE_THIRST: { de: 'Durst ist\nschlimmer als\nHeimweh.', en: 'Thirst is worse than homesickness.' },
+  BOTTLE_DIVE: { de: 'Kurz mal\nabgetaucht.', en: 'Gone for a little dive.' },
+};
 
 export const VOUCHER: {
   title: PrintText;
