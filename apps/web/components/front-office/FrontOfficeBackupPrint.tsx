@@ -8,17 +8,41 @@ type Props = {
   locale: string;
 };
 
+/**
+ * The page layout is dark, as high as the screen and scrolls inside. On paper only the report
+ * and the elements around it stay, and those lose their height limit, background and spacing.
+ */
+const PRINT_CSS = `
+  @media print {
+    @page { margin: 14mm; }
+    :root { color-scheme: light !important; }
+    body *:not(:has([data-backup-print]), [data-backup-print], [data-backup-print] *) {
+      display: none !important;
+    }
+    :is(html, body, body *):has([data-backup-print]) {
+      display: block !important;
+      position: static !important;
+      width: auto !important;
+      max-width: none !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: visible !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #fff !important;
+    }
+    [data-backup-print] { margin: 0 !important; color: #000; }
+    [data-backup-print] .border-black { border-color: #000; }
+    [data-backup-print] h2 { break-after: avoid; }
+    [data-backup-print] tr { break-inside: avoid; }
+  }
+`;
+
 export function FrontOfficeBackupPrint({ data, locale }: Props) {
   return (
-    <div className="hidden print:block">
-      <style>{`
-        @media print {
-          @page { margin: 14mm; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          aside, nav, header, [data-app-sidebar], .print\\:hidden { display: none !important; }
-          main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
-        }
-      `}</style>
+    <div data-backup-print className="hidden print:block">
+      <style>{PRINT_CSS}</style>
 
       <header className="mb-8 border-b-4 border-black pb-4">
         <h1 className="text-2xl font-black uppercase tracking-wide text-black">
@@ -43,7 +67,7 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
         </p>
       </header>
 
-      <section className="mb-8 break-inside-avoid">
+      <section className="mb-8">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">Room cleanliness</h2>
         <table className="w-full border-collapse text-xs">
           <thead>
@@ -67,25 +91,25 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
         </table>
       </section>
 
-      <section className="mb-8 break-inside-avoid">
+      <section className="mb-8">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">Checked in (in house)</h2>
         <PrintReservationTable rows={data.checkedIn} locale={locale} />
       </section>
 
-      <section className="mb-8 break-inside-avoid">
+      <section className="mb-8">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">
           Pending check-in — outstanding balance
         </h2>
         <PrintReservationTable rows={data.pendingCheckIn} locale={locale} showBalance />
       </section>
 
-      <section className="break-inside-avoid">
+      <section>
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">Shared rooms</h2>
         {data.sharedRooms.length === 0 ? (
           <p className="text-xs text-gray-600">No shared rooms detected in cache.</p>
         ) : (
           data.sharedRooms.map((group) => (
-            <div key={group.roomNumber} className="mb-4">
+            <div key={group.roomNumber} className="mb-4 break-inside-avoid">
               <p className="text-xs font-bold">Room {group.roomNumber}</p>
               <PrintReservationTable rows={group.reservations} locale={locale} showBalance embedded />
             </div>
