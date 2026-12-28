@@ -1,0 +1,15 @@
+[Unit]
+Description=PrizeBern print computer: first start
+Wants=network-online.target
+After=network-online.target getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/prizebern-setup/setup.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

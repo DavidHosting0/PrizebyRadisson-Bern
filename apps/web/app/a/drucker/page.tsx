@@ -22,6 +22,9 @@ const STATIONS = ['print', 'stations'] as const;
 const JOBS = ['print', 'jobs'] as const;
 const AUTOMATIC = ['print', 'automatic'] as const;
 
+/** The setup on the stick looks for this name. */
+const STICK_FILE = 'druck-pc.json';
+
 const SMALL_BUTTON = '!min-h-[36px] border border-sidebar-border bg-transparent px-3 !py-1.5 text-white shadow-none hover:bg-white/10';
 
 const KIND: Record<PrintJobLogDto['kind'], string> = {
@@ -71,10 +74,81 @@ function StatusDot({ tone, children }: { tone: 'good' | 'warn' | 'off'; children
   );
 }
 
-/** The command that sets up the computer. The code in it works once. */
-function SetupSteps({ pairing, onClose }: { pairing: PrintPairingCodeDto; onClose: () => void }) {
+const apiAddress = () => new URL(API_BASE, window.location.href).href;
+
+/** The file the USB stick needs so that the new computer connects by itself. */
+function downloadStickFile({ code }: PrintPairingCodeDto) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ server: apiAddress(), code }, null, 2)], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: STICK_FILE });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Two ways to set up the computer: with the USB stick, or with a command. The code works once. */
+function SetupSteps({
+  pairing,
+  onPair,
+  onClose,
+}: {
+  pairing: PrintPairingCodeDto;
+  onPair: (code: PrintPairingCodeDto) => void;
+  onClose: () => void;
+}) {
+  const [byHand, setByHand] = useState(false);
+  return (
+    <section className={clsx(APP_DARK_CARD, 'space-y-4 border-sky-400/40 p-5')}>
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-base font-semibold text-white">Druck-PC einrichten</h2>
+        <Button variant="ghostOnDark" className="!min-h-[36px] px-3 !py-1.5" onClick={onClose}>
+          Schliessen
+        </Button>
+      </div>
+      {byHand ? <CommandSteps pairing={pairing} /> : <StickSteps stationId={pairing.stationId} onPair={onPair} />}
+      <button
+        type="button"
+        className="block rounded text-sm text-sidebar-muted underline underline-offset-2 hover:text-white"
+        onClick={() => setByHand(!byHand)}
+      >
+        {byHand ? 'Mit dem USB-Stick einrichten' : 'Ohne USB-Stick einrichten'}
+      </button>
+    </section>
+  );
+}
+
+function StickSteps({ stationId, onPair }: { stationId: string; onPair: (code: PrintPairingCodeDto) => void }) {
   const toast = useToast();
-  const server = new URL(API_BASE, window.location.href).href;
+  const [validUntil, setValidUntil] = useState<string | null>(null);
+  const file = useMutation({
+    mutationFn: () => api<PrintPairingCodeDto>(`/print/stations/${stationId}/stick-code`, { method: 'POST' }),
+    onSuccess: (code) => {
+      downloadStickFile(code);
+      setValidUntil(code.expiresAt);
+      onPair(code);
+    },
+    onError: (error) => toast.push(errorText(error), 'warning'),
+  });
+  return (
+    <>
+      <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-200">
+        <li>Die Verbindungsdatei herunterladen und auf den USB-Stick kopieren, nicht in einen Ordner.</li>
+        <li>Netzwerkkabel und Drucker am Druck-PC anschliessen, die Drucker einschalten.</li>
+        <li>Den PC vom Stick starten. Alles auf diesem PC wird dabei gelöscht. Danach verbindet er sich von selbst.</li>
+      </ol>
+      <Button variant="action" className="!min-h-[40px]" disabled={file.isPending} onClick={() => file.mutate()}>
+        {validUntil ? 'Neue Verbindungsdatei' : 'Verbindungsdatei herunterladen'}
+      </Button>
+      {validUntil && (
+        <p className="text-sm text-sidebar-muted">
+          «{STICK_FILE}» ist bei deinen Downloads. Die Datei gilt für einen PC und bis {dateTime(validUntil)} Uhr.
+        </p>
+      )}
+    </>
+  );
+}
+
+function CommandSteps({ pairing }: { pairing: PrintPairingCodeDto }) {
+  const toast = useToast();
+  const server = apiAddress();
   const command = `wget -qO- ${server}/print/station/install.sh | sudo bash -s -- ${server} ${pairing.code}`;
   const copy = async () => {
     try {
@@ -85,13 +159,7 @@ function SetupSteps({ pairing, onClose }: { pairing: PrintPairingCodeDto; onClos
     }
   };
   return (
-    <section className={clsx(APP_DARK_CARD, 'space-y-4 border-sky-400/40 p-5')}>
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="text-base font-semibold text-white">Druck-PC einrichten</h2>
-        <Button variant="ghostOnDark" className="!min-h-[36px] px-3 !py-1.5" onClick={onClose}>
-          Schliessen
-        </Button>
-      </div>
+    <>
       <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-200">
         <li>Debian 13 auf dem PC installieren. Das Root-Passwort dabei leer lassen.</li>
         <li>Die Drucker per USB anschliessen und einschalten.</li>
@@ -109,10 +177,10 @@ function SetupSteps({ pairing, onClose }: { pairing: PrintPairingCodeDto; onClos
         </Button>
       </div>
       <p className="text-sm text-sidebar-muted">
-        Der Code im Befehl gilt einmal und bis{' '}
-        {new Date(pairing.expiresAt).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })} Uhr.
+        Der Code {pairing.code} gilt einmal und bis {dateTime(pairing.expiresAt)} Uhr. Läuft auf dem PC das Druckprogramm schon, kann man
+        ihn auch dort am Bildschirm eingeben.
       </p>
-    </section>
+    </>
   );
 }
 
@@ -378,7 +446,7 @@ export default function AdminPrintersPage() {
       />
       <AppPageBody>
         <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-6">
-          {showSetup && <SetupSteps pairing={pairing} onClose={() => setPairing(null)} />}
+          {showSetup && <SetupSteps key={pairing.stationId} pairing={pairing} onPair={setPairing} onClose={() => setPairing(null)} />}
 
           {stations.isLoading && <p className="text-sm text-sidebar-muted">Lädt…</p>}
           {stations.isError && <p className="text-sm text-red-300">Die Drucker konnten nicht geladen werden.</p>}

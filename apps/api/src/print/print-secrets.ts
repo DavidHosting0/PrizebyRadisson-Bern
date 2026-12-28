@@ -7,10 +7,10 @@ export const sha256 = (value: string) => createHash('sha256').update(value).dige
 
 export const newStationKey = () => randomBytes(32).toString('base64url');
 
-/** "K7QM-2XPD" */
-export function newPairingCode(): string {
-  const letters = Array.from({ length: 8 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
-  return `${letters.slice(0, 4)}-${letters.slice(4)}`;
+/** "K7QM-2XPD"; more groups for a code nobody has to type. */
+export function newPairingCode(groups = 2): string {
+  const group = () => Array.from({ length: 4 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+  return Array.from({ length: groups }, group).join('-');
 }
 
 /** Same hash however the code was typed. */

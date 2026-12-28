@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de" translate="no">
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Druck-PC</title>
+<style>
+  :root { color-scheme: dark; --page: #121a26; --card: #1a2332; --line: #2a374b; --text: #e6ecf3; --soft: #9fb0c3; --good: #34d399; --warn: #fcd34d; --bad: #fca5a5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--page); color: var(--text); font: 17px/1.5 Inter, "DejaVu Sans", system-ui, sans-serif; }
+  body.idle { cursor: none; }
+  main { max-width: 1080px; min-height: 100vh; margin: 0 auto; padding: 36px 32px 28px; display: flex; flex-direction: column; gap: 20px; }
+  header, li, footer { display: flex; align-items: center; gap: 16px; }
+  header { justify-content: space-between; }
+  h1 { margin: 0; font-size: 28px; font-weight: 600; }
+  h2 { margin: 0; padding: 16px 22px 12px; font-size: 17px; font-weight: 600; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { min-height: 62px; padding: 10px 22px; border-top: 1px solid var(--line); }
+  li > :first-child { flex: 1; min-width: 0; }
+  li > .state { width: 270px; }
+  li > .side { width: 132px; text-align: right; }
+  small, .soft { color: var(--soft); font-size: 14px; }
+  small { display: block; }
+  .state { display: flex; align-items: baseline; gap: 10px; }
+  .state::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--soft); }
+  .good::before { background: var(--good); }
+  .warn::before { background: var(--warn); }
+  .bad::before { background: var(--bad); }
+  p { margin: 0; }
+  .note { padding: 16px 22px; border-top: 1px solid var(--line); color: var(--soft); }
+  button { min-height: 42px; padding: 0 18px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 15px; cursor: inherit; }
+  button:hover { background: #ffffff12; }
+  button.main { border-color: transparent; background: #2f6ea8; }
+  :focus-visible { outline: 2px solid #8fc1ee; outline-offset: 2px; }
+  form { display: flex; gap: 12px; padding: 0 22px 20px; }
+  input { width: 260px; min-height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: #0e1520; color: var(--text); font: inherit; letter-spacing: 1px; text-transform: uppercase; }
+  footer { margin-top: auto; flex-wrap: wrap; }
+  footer .soft { flex: 1; }
+  #buttons, #ask { display: flex; align-items: center; gap: 10px; }
+  #hint { min-height: 24px; color: var(--warn); }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <header><h1 id="name">Druck-PC</h1><span id="connection" class="state">Startet</span></header>
+  <section id="pairing" hidden>
+    <h2>Mit prizebern.com verbinden</h2>
+    <p class="note" id="pairingText"></p>
+    <form id="pairForm">
+      <input id="code" aria-label="Code von der Website" placeholder="Code" maxlength="40" autocomplete="off" spellcheck="false">
+      <button class="main">Verbinden</button>
+      <button type="button" id="pairClose">Schliessen</button>
+    </form>
+  </section>
+  <section><h2>Drucker</h2><ul id="printers"></ul><p class="note" id="noPrinters" hidden></p><p class="note" id="noDriver" hidden></p></section>
+  <section><h2>Zuletzt gedruckt</h2><ul id="jobs"></ul><p class="note" id="noJobs">Seit dem Start wurde nichts gedruckt.</p></section>
+  <p id="hint" role="status"></p>
+  <footer>
+    <span class="soft" id="info"></span>
+    <span id="buttons">
+      <button data-do="findPrinters" data-done="Sucht nach Druckern. Das dauert etwa eine halbe Minute.">Drucker suchen</button>
+      <button id="pairOpen">Neu verbinden</button>
+      <button data-ask="Den Druck-PC neu starten?" data-do="reboot" data-done="Startet neu …">Neu starten</button>
+      <button data-ask="Den Druck-PC ausschalten? Danach wird nichts mehr gedruckt." data-do="powerOff" data-done="Schaltet aus …">Ausschalten</button>
+    </span>
+    <span id="ask" hidden><span id="askText"></span> <button class="main" id="askYes">Ja</button> <button id="askNo">Nein</button></span>
+  </footer>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+  const time = (iso) => new Date(iso).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+  const CONNECTION = {
+    ONLINE: ['good', 'Online'],
+    CONNECTING: ['', 'Verbindet'],
+    OFFLINE: ['bad', 'Keine Verbindung zu prizebern.com'],
+    UNPAIRED: ['warn', 'Noch nicht verbunden'],
+    REMOVED: ['bad', 'Auf der Website entfernt'],
+  };
+  const JOB = { PRINTING: ['warn', 'Druckt'], PRINTED: ['good', 'Gedruckt'], FAILED: ['bad', 'Nicht gedruckt'] };
+  let pairingOpen = false;
+  let hintTimer;
+
+  function hint(text) {
+    clearTimeout(hintTimer);
+    $('hint').textContent = text;
+    hintTimer = setTimeout(() => ($('hint').textContent = ''), 15000);
+  }
+
+  async function act(name, body = {}) {
+    const res = await fetch(`/do/${name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error((await res.json()).message);
+    refresh();
+  }
+  const actOrSay = (name, body, done) => act(name, body).then(() => done && hint(done), (error) => hint(error.message));
+
+  /** Rows are only rebuilt when they changed, so a button keeps the focus. */
+  function rows(list, items, build) {
+    const now = JSON.stringify(items);
+    if (list.dataset.now === now) return;
+    list.dataset.now = now;
+    list.replaceChildren(...items.map(build));
+  }
+
+  function button(text, onClick) {
+    const node = el('button', '', text);
+    node.onclick = onClick;
+    return node;
+  }
+
+  function row(title, detail, [tone, text], side) {
+    const item = document.createElement('li');
+    const name = el('div', '', title);
+    if (detail) name.append(el('small', '', detail));
+    const sideBox = el('div', 'side', '');
+    if (side) sideBox.append(side);
+    item.append(name, el('span', `state ${tone}`, text), sideBox);
+    return item;
+  }
+
+  function show(status) {
+    const [tone, text] = CONNECTION[status.connection] ?? ['', status.connection];
+    $('connection').className = `state ${tone}`;
+    $('connection').textContent = text;
+    $('name').textContent = status.name ? `Druck-PC ${status.name}` : 'Druck-PC';
+    const needsCode = status.connection === 'UNPAIRED' || status.connection === 'REMOVED';
+    $('pairing').hidden = !needsCode && !pairingOpen;
+    // With the code from the USB stick there is nothing to type.
+    const connectsItself = needsCode && status.connectsItself && !pairingOpen;
+    $('pairForm').hidden = connectsItself;
+    $('pairClose').hidden = needsCode && !status.connectsItself;
+    $('pairOpen').hidden = needsCode && !connectsItself;
+    $('pairingText').textContent =
+      (needsCode && status.message ? `${status.message} ` : '') +
+      (connectsItself ? '' : 'Den Code gibt es auf der Website unter Admin, Drucker, «Einrichten».');
+
+    const names = new Map(status.printers.map((p) => [p.queue, p.name]));
+    rows($('printers'), status.printers, (p) =>
+      row(p.name, p.model, p.problem ? ['warn', p.problem] : ['good', 'Bereit'], button('Testseite', () => actOrSay('testPage', { queue: p.queue }))),
+    );
+    $('noPrinters').hidden = status.printers.length > 0;
+    $('noPrinters').textContent = status.cupsProblem ?? 'Kein Drucker gefunden. Ist er eingeschaltet und per USB eingesteckt?';
+    $('noDriver').hidden = !status.noDriver.length;
+    $('noDriver').textContent = `Eingesteckt, aber ohne passenden Treiber: ${status.noDriver.join(', ')}`;
+    rows($('jobs'), status.jobs, (job) => {
+      const [jobTone, jobText] = JOB[job.state];
+      const node = row(job.title, `${names.get(job.queue) ?? job.queue}, ${time(job.at)}`, [jobTone, job.message ?? jobText],
+        job.state === 'PRINTING' ? button('Abbrechen', () => actOrSay('cancel', { id: job.id })) : null);
+      return node;
+    });
+    $('noJobs').hidden = status.jobs.length > 0;
+    $('info').textContent = `${status.address ? `Netzwerk ${status.address}` : 'Kein Netzwerk'}, Version ${status.version}`;
+  }
+
+  async function refresh() {
+    try {
+      show(await (await fetch('/status')).json());
+    } catch {
+      $('connection').className = 'state bad';
+      $('connection').textContent = 'Das Druckprogramm startet neu';
+    }
+  }
+
+  $('pairForm').onsubmit = async (event) => {
+    event.preventDefault();
+    try {
+      await act('pair', { code: $('code').value });
+      $('code').value = '';
+      pairingOpen = false;
+      hint('Verbunden.');
+    } catch (error) {
+      hint(error.message);
+    }
+  };
+  $('pairOpen').onclick = () => {
+    pairingOpen = true;
+    refresh().then(() => $('code').focus());
+  };
+  $('pairClose').onclick = () => {
+    pairingOpen = false;
+    refresh();
+  };
+
+  const closeAsk = () => {
+    $('ask').hidden = true;
+    $('buttons').hidden = false;
+  };
+  for (const node of document.querySelectorAll('[data-do]')) {
+    const go = () => actOrSay(node.dataset.do, {}, node.dataset.done);
+    node.onclick = () => {
+      if (!node.dataset.ask) return go();
+      $('askText').textContent = node.dataset.ask;
+      $('ask').hidden = false;
+      $('buttons').hidden = true;
+      $('askNo').focus();
+      $('askYes').onclick = () => {
+        closeAsk();
+        go();
+      };
+    };
+  }
+  $('askNo').onclick = closeAsk;
+
+  let idle;
+  const awake = () => {
+    document.body.classList.remove('idle');
+    clearTimeout(idle);
+    idle = setTimeout(() => document.body.classList.add('idle'), 8000);
+  };
+  addEventListener('mousemove', awake);
+  awake();
+  refresh();
+  setInterval(refresh, 1500);
+</script>
+</html>

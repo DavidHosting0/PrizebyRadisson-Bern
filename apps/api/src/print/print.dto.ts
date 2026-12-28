@@ -54,7 +54,7 @@ export class PrintRegistrationCardDto {
 
 export class PairStationDto {
   @IsString()
-  @MaxLength(20)
+  @MaxLength(40)
   code!: string;
 
   @IsOptional()
