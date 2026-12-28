@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import type { PushHint } from '@/lib/push-hint';
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -26,6 +27,12 @@ function isStandaloneDisplay(): boolean {
     window.matchMedia('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );
+}
+
+/** Where blocked notifications can be allowed again: an installed app has no address bar. */
+function blockedPlace(): 'ios' | 'android' | 'browser' {
+  if (isIosDevice()) return 'ios';
+  return isStandaloneDisplay() && /Android/.test(navigator.userAgent) ? 'android' : 'browser';
 }
 
 function pushSupported(): boolean {
@@ -166,12 +173,17 @@ export function usePushNotifications() {
   }, []);
 
   const canEnable = !!user && supported && !iosNeedsInstall && permission === 'default';
-  const showBanner =
-    !!user &&
-    (iosNeedsInstall ||
-      canEnable ||
-      permission === 'denied' ||
-      (permission === 'granted' && error === 'vapid'));
+  const hint: PushHint | null = !user
+    ? null
+    : iosNeedsInstall
+      ? 'install'
+      : canEnable
+        ? 'enable'
+        : permission === 'denied'
+          ? 'blocked'
+          : permission === 'granted' && error === 'vapid'
+            ? 'server'
+            : null;
 
   return {
     permission,
@@ -183,7 +195,9 @@ export function usePushNotifications() {
     /** @deprecated use canEnable — kept for older call sites */
     canPrompt: canEnable || iosNeedsInstall,
     canEnable,
-    showBanner,
+    /** What the person should know when this device gets no notifications. */
+    hint,
+    blockedOn: hint === 'blocked' ? blockedPlace() : null,
     subscribe,
     unsubscribe,
     ensureSubscription,

@@ -7,7 +7,7 @@ audience: Room attendants, Maintenance, Reception, Housekeeping
 where: Phone, in the room › «Report damage»; Maintenance: «Maintenance»; Reception: Left sidebar › «Rooms» › «Damage reports»
 device: Phone for room attendants and maintenance, Computer for reception
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: damage, damage report, report damage, broken, defect, faulty, repair, maintenance, maintenance report, technician, furniture, curtains, bathroom, electrical, window, door, floor, wall, photo, Reported, Acknowledged, Resolved, team chat
 related: SRV-02, ZIM-03, ZIM-08, GRU-03
 ---
@@ -28,7 +28,7 @@ If something in a room is broken, you report the damage with a photo. Maintenanc
 | Acknowledged | Maintenance has seen it and is taking care of it. |
 | Resolved | The damage is fixed. The report disappears from the list of open reports. |
 
-> **Note:** A report appears for maintenance, at reception and in the team chat. There is no phone notification for it.
+> **Note:** Maintenance gets every new report as a message on the phone right away. It also appears at reception and in the team chat, but without a message.
 
 ## Reporting damage on the phone
 

@@ -193,3 +193,10 @@ body {
   outline: none;
 }
 
+
+/* The entry a notification leads to. Drawn inside, so scrolling lists do not cut it off. */
+.is-shown-entry {
+  border-radius: theme('borderRadius.card');
+  outline: 2px solid #5b9bd5;
+  outline-offset: -2px;
+}

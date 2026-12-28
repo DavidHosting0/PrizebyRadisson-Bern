@@ -4,33 +4,29 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useShownEntry } from '@/lib/hooks/useShownEntry';
+import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
 import { PriorityBadge } from '@/components/PriorityBadge';
+import { RequestNote } from '@/components/RequestNote';
+import { UnlistedRequest } from '@/components/UnlistedRequest';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/toast/ToastProvider';
-
-type Req = {
-  id: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
 
 export default function HousekeeperRequestsPage() {
   const t = useTranslations('housekeeper');
   const { user } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const { data, isLoading } = useQuery({
+  const typeLabel = useRequestTypeLabel();
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ['service-requests'],
-    queryFn: () => api<Req[]>('/service-requests'),
+    queryFn: () => api<ServiceRequestRow[]>('/service-requests'),
   });
 
   const resolve = useMutation({
     mutationFn: (id: string) =>
-      api<Req>(`/service-requests/${id}`, {
+      api<ServiceRequestRow>(`/service-requests/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'RESOLVED' }),
       }),
@@ -47,7 +43,7 @@ export default function HousekeeperRequestsPage() {
   });
 
   const claim = useMutation({
-    mutationFn: (id: string) => api<Req>(`/service-requests/${id}/claim`, { method: 'POST' }),
+    mutationFn: (id: string) => api<ServiceRequestRow>(`/service-requests/${id}/claim`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['service-requests'] }),
     onError: (e: Error) => {
       try {
@@ -60,6 +56,15 @@ export default function HousekeeperRequestsPage() {
     },
   });
 
+  const rows = data ?? [];
+  const open = rows.filter((r) => r.status === 'OPEN' || r.status === 'CREATED');
+  const mine = rows.filter(
+    (r) =>
+      r.claimedBy?.id === user?.id &&
+      (r.status === 'CLAIMED' || r.status === 'IN_PROGRESS'),
+  );
+  const { mark, unlisted, closeUnlisted } = useShownEntry(rows, !isFetching, [...open, ...mine]);
+
   if (isLoading) {
     return (
       <div className="p-4">
@@ -68,14 +73,6 @@ export default function HousekeeperRequestsPage() {
     );
   }
 
-  const rows = data ?? [];
-  const open = rows.filter((r) => r.status === 'OPEN' || r.status === 'CREATED');
-  const mine = rows.filter(
-    (r) =>
-      r.claimedBy?.id === user?.id &&
-      (r.status === 'CLAIMED' || r.status === 'IN_PROGRESS'),
-  );
-
   return (
     <div className="space-y-8 p-4">
       <div>
@@ -83,21 +80,28 @@ export default function HousekeeperRequestsPage() {
         <p className="mt-1 text-sm text-sidebar-muted">{t('requestsSubtitle')}</p>
       </div>
 
+      {unlisted && (
+        <div {...mark(unlisted.id)}>
+          <UnlistedRequest req={unlisted} onClose={closeUnlisted} />
+        </div>
+      )}
+
       <section>
         <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">{t('open')}</h2>
         <ul className="mt-3 space-y-3">
           {open.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} {...mark(r.id)}>
               <Card tone="dark">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
                     <p className="text-lg font-semibold text-white">
                       {t('room', { number: r.room.roomNumber })}
                     </p>
-                    <p className="mt-1 text-sm text-sidebar-muted">{r.type.label}</p>
+                    <p className="mt-1 text-sm text-sidebar-muted">{typeLabel(r.type)}</p>
                     <div className="mt-2">
                       <PriorityBadge priority={r.priority} tone="dark" />
                     </div>
+                    <RequestNote req={r} className="mt-3" />
                   </div>
                   <Button
                     variant="action"
@@ -123,14 +127,15 @@ export default function HousekeeperRequestsPage() {
         </h2>
         <ul className="mt-3 space-y-3">
           {mine.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} {...mark(r.id)}>
               <Card tone="dark">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
                     <p className="text-lg font-semibold text-white">
                       {t('room', { number: r.room.roomNumber })}
                     </p>
-                    <p className="mt-1 text-sm text-sidebar-muted">{r.type.label}</p>
+                    <p className="mt-1 text-sm text-sidebar-muted">{typeLabel(r.type)}</p>
+                    <RequestNote req={r} className="mt-3" />
                   </div>
                   <Button
                     variant="ghostOnDark"

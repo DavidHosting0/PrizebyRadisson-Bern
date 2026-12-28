@@ -7,7 +7,7 @@ audience: Reception, Housekeeping, Kitchen, Maintenance
 where: prizebern.com
 device: Computer, Tablet, Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: sign in, log in, login, password, username, e-mail, sign out, log out, sidebar, areas, navigation, search, Ctrl+K, language, English, notifications, bell, profile photo, Profile & settings, Mobile view, Desktop view, install app, home screen, push
 related: GRU-03, GST-01, GST-03
 ---
@@ -178,7 +178,7 @@ C: Shows PrizeBern like on the phone.
 
 At the bottom left of the bar there are two more buttons:
 
-- **Bell.** Your notifications, for example new requests or mentions in the chat.
+- **Bell.** Your notifications, for example new requests or messages in the chat.
 - **Gear.** Opens «Profile & settings» for your profile photo and the Chrome extension (see GST-03).
 
 ## On the phone and the tablet
@@ -225,6 +225,15 @@ Which buttons you see at the bottom depends on your work:
 | Kitchen | «Breakfast», «Forecast», «Chat». The bar is in the middle because the kitchen works with the tablet. |
 | Reception with «Mobile view» | «Requests», «Rooms», «Chat», «Lost & found». «Desktop view» is at the top. |
 
+## The bell
+
+The number on the bell shows how many notifications you have not read yet. Click the bell to open the list.
+
+- **«Tasks».** Requests, damage reports, found items and announcements.
+- **«Chat».** Messages from the team chat.
+
+Click a notification and PrizeBern jumps straight to the entry and highlights it for a moment. After 30 days, a notification disappears from the bell by itself.
+
 ## Getting the app on your phone
 
 On the phone you can put PrizeBern on the home screen like an app. Then it opens without the browser bar, and you get notifications with sound.
@@ -232,7 +241,7 @@ On the phone you can put PrizeBern on the home screen like an app. Then it opens
 - **iPhone.** Open prizebern.com in Safari and sign in. Tap «Share» (square with an arrow) and then «Add to Home Screen».
 - **Android.** Open prizebern.com in Chrome. Tap «Install now» in the banner, or «Install app» in the ⋮ menu.
 
-After that, a banner with «Enable notifications» appears at the top. Tap it and allow the notifications.
+After that, a banner with «Enable notifications» appears at the top. Tap it and allow the notifications. Use ✕ to close the banner. If notifications are still off after a week, it comes back.
 
 > **Note:** On the iPhone, sounds only come if you open PrizeBern from the home screen and allow the notifications there.
 
@@ -246,7 +255,7 @@ You can also find these steps on the sign-in page under «App auf dem Handy inst
 | A message that the API cannot be reached. | Check the internet connection and reload the page. If the message stays, tell an admin. |
 | The page shows only “Loading…” for a long time. | Reload the page. If that does not help, close the browser and open prizebern.com again. |
 | An area or a page is missing. | You only see what you need for your work. If something is missing, ask your manager or an admin. |
-| You get no notifications on the phone. | Put PrizeBern on the home screen as an app and allow the notifications there. |
+| You get no notifications on the phone. | Put PrizeBern on the home screen as an app and allow the notifications there. If they are blocked, the banner at the top tells you where to allow them. |
 
 ## Frequently asked questions
 

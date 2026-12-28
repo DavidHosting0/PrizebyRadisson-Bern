@@ -2,11 +2,15 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, User, UserRole } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
+import { sendSafely } from '../notifications/send-safely';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { TeamChatService } from './team-chat.service';
 import { CreateTeamChatAnnouncementDto } from './dto/team-chat-announcement.dto';
 
 const MIN_DURATION_MS = 5 * 60 * 1000;
@@ -45,9 +49,13 @@ export type TeamChatAnnouncementDto = {
 
 @Injectable()
 export class TeamChatAnnouncementsService {
+  private readonly log = new Logger(TeamChatAnnouncementsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
+    private readonly teamChat: TeamChatService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private activeWhere(): Prisma.TeamChatAnnouncementWhereInput {
@@ -151,6 +159,10 @@ export class TeamChatAnnouncementsService {
       include: { ...announcementInclude, seenBy: { where: { userId: user.id }, select: { userId: true } } },
     });
     this.broadcast(row.id);
+    await sendSafely(this.log, `announcement ${row.id}`, async () => {
+      const readers = await this.teamChat.listChatReaders(user.id);
+      await this.notifications.notifyAnnouncement(row, user.name, readers.map((r) => r.id));
+    });
     return this.toDto(row, user);
   }
 
@@ -181,6 +193,7 @@ export class TeamChatAnnouncementsService {
       create: { announcementId: id, userId: user.id },
       update: {},
     });
+    await this.notifications.markAnnouncementRead(id, user.id);
     // The user's other devices hide the popup too.
     this.realtime.emitToUser(user.id, 'team_chat.announcement', { id });
     return { ok: true };
@@ -190,6 +203,7 @@ export class TeamChatAnnouncementsService {
     this.requireAdmin(user);
     await this.findActive(id, user);
     await this.prisma.teamChatAnnouncement.update({ where: { id }, data: { endedAt: new Date() } });
+    await this.notifications.removeForAnnouncement(id);
     this.broadcast(id);
     return { ok: true };
   }

@@ -14,8 +14,12 @@ export class PushController {
   }
 
   @Post('subscriptions')
-  subscribe(@CurrentUser('id') userId: string, @Body() dto: PushSubscriptionDto) {
-    return this.push.upsertSubscription(userId, dto);
+  subscribe(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('sessionId') sessionId: string | undefined,
+    @Body() dto: PushSubscriptionDto,
+  ) {
+    return this.push.upsertSubscription(userId, dto, sessionId);
   }
 
   @Delete('subscriptions')

@@ -31,6 +31,7 @@ import { NewRequestModal } from '@/components/reception/NewRequestModal';
 import { ReceptionRoomDetailPanel } from '@/components/reception/ReceptionRoomDetailPanel';
 import { ReceptionMobileShell } from '@/components/reception/ReceptionMobileShell';
 import { useReceptionRealtime } from '@/lib/hooks/useReceptionRealtime';
+import { useServiceRequestsRealtime } from '@/lib/hooks/useServiceRequestsRealtime';
 import { useNavCounts } from '@/lib/hooks/useNavCounts';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { NotificationsRuntime } from '@/components/notifications/NotificationsRuntime';
@@ -73,6 +74,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const pageBar = useMemo(() => ({ icon: iconForPath(path), onEnterMobile: enterMobile }), [path, enterMobile]);
   useReceptionRealtime();
+  useServiceRequestsRealtime();
 
   useEffect(() => {
     return subscribeCommandBus((e) => {

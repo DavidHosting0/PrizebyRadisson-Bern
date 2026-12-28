@@ -7,12 +7,12 @@ audience: Rezeption, Reinigung, Housekeeping
 where: Linke Leiste › «Service» › «Serviceanfragen»
 device: Computer, Handy für die Reinigung
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Serviceanfrage, Anfrage, Gästewunsch, Extra Kissen, Extra Handtücher, Decke, Babybett, Zimmerreinigung, Priorität, Dringend, Eskalieren, Abbrechen, Übernehmen, Als erledigt markieren, Reinigung, Handy, Benachrichtigung
 related: GRU-01, ZIM-03, SRV-05
 ---
 
-Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Die Reinigungskräfte, die heute eingeteilt sind, bekommen sie sofort aufs Handy. In der Liste siehst du, wer sie übernommen hat und ob sie schon erledigt ist.
+Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Alle Reinigungskräfte und die Housekeeping-Leitung bekommen sie sofort aufs Handy. In der Liste siehst du, wer sie übernommen hat und ob sie schon erledigt ist.
 
 ## In Kürze
 
@@ -23,9 +23,9 @@ Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Die Reini
 ## So läuft eine Anfrage
 
 - **Du legst sie an.** Zimmer, Wunsch und Priorität, mehr braucht es nicht.
-- **Die Reinigung wird benachrichtigt.** Alle Reinigungskräfte, die heute eingeteilt sind, bekommen eine Nachricht aufs Handy.
-- **Jemand übernimmt.** Ab dann siehst du in der Liste, wer sich kümmert.
-- **Sie wird erledigt.** Die Reinigungskraft markiert sie als erledigt, und sie verschwindet aus deiner Liste.
+- **Die Reinigung wird benachrichtigt.** Alle Reinigungskräfte und die Housekeeping-Leitung bekommen eine Nachricht aufs Handy, auch wer heute frei hat.
+- **Jemand übernimmt.** Ab dann siehst du in der Liste, wer sich kümmert. Übernimmt bei «Dringend» niemand, wird die Housekeeping-Leitung nach fünf Minuten erinnert.
+- **Sie wird erledigt.** Die Reinigungskraft markiert sie als erledigt. Du bekommst eine Nachricht, und die Anfrage verschwindet aus deiner Liste.
 
 ## Eine Anfrage anlegen
 
@@ -74,7 +74,7 @@ height: 610
       <div class="mh"><div class="mh-t">Neue Serviceanfrage</div><div class="mh-s">Zimmer, Anfragetyp und Priorität.</div></div>
       <div class="mb">
         <div class="field"><div class="lbl">Zimmer</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="inp sel">208</div></div>
-        <div class="field"><div class="lbl">Anfragetyp</div><div class="inp sel" data-pin="B" data-at="r">Extra Pillow</div></div>
+        <div class="field"><div class="lbl">Anfragetyp</div><div class="inp sel" data-pin="B" data-at="r">Extra Kissen</div></div>
         <div class="field"><div class="lbl">Priorität</div><div class="row g16"><span class="radio on">Normal</span><span class="radio" data-pin="C" data-at="r">Dringend</span></div></div>
         <div class="field"><div class="lbl">Notizen (optional)</div><div class="inp ta">Zwei Kissen, bitte bis 18 Uhr</div></div>
       </div>
@@ -91,7 +91,7 @@ D: Legt die Anfrage an.
 
 > **Wichtig:** Beim Öffnen steht schon ein Zimmer im Feld, das erste der Liste. Prüfe vor dem Erstellen, ob es das richtige ist.
 
-Danach erscheint „Anfrage erstellt“, und die Reinigungskräfte, die heute eingeteilt sind, bekommen eine Benachrichtigung.
+Danach erscheint „Anfrage erstellt“, und alle Reinigungskräfte bekommen eine Benachrichtigung. Deine Notiz steht gleich mit drin. PrizeBern übersetzt sie, so liest sie jeder in der eigenen Sprache.
 
 ## Anfragen verfolgen
 
@@ -135,9 +135,9 @@ height: 440
         <table class="tbl">
           <thead><tr><th>Zimmer</th><th>Typ</th><th>Priorität</th><th>Status</th><th>Zugewiesen</th><th class="r">Aktionen</th></tr></thead>
           <tbody>
-            <tr><td>Zimmer 412</td><td>Extra Towels</td><td><span class="bdg urgent dk">Dringend</span></td><td>Übernommen</td><td data-pin="B" data-at="in">Maria L.</td><td class="r"><span class="btn txt" data-pin="D" data-at="l">Abbrechen</span></td></tr>
-            <tr><td>Zimmer 208</td><td>Extra Pillow</td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Offen</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Eskalieren</span><span class="btn txt">Abbrechen</span></span></td></tr>
-            <tr><td>Zimmer 315</td><td>Room Cleaning</td><td><span class="bdg normal dk">Normal</span></td><td>In Bearbeitung</td><td>Ana P.</td><td class="r"><span class="btn txt">Abbrechen</span></td></tr>
+            <tr><td>Zimmer 412</td><td>Extra Handtücher</td><td><span class="bdg urgent dk">Dringend</span></td><td>Übernommen</td><td data-pin="B" data-at="in">Maria L.</td><td class="r"><span class="btn txt" data-pin="D" data-at="l">Abbrechen</span></td></tr>
+            <tr><td>Zimmer 208</td><td>Extra Kissen<div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:12px">Zwei Kissen, bitte bis 18 Uhr</div></td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Offen</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Eskalieren</span><span class="btn txt">Abbrechen</span></span></td></tr>
+            <tr><td>Zimmer 315</td><td>Zimmerreinigung</td><td><span class="bdg normal dk">Normal</span></td><td>In Bearbeitung</td><td>Ana P.</td><td class="r"><span class="btn txt">Abbrechen</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -157,13 +157,13 @@ D: Bricht die Anfrage ab.
 | Übernommen | Eine Reinigungskraft kümmert sich darum. |
 | In Bearbeitung | Die Housekeeping-Leitung hat sie als begonnen markiert. |
 
-> **Wichtig:** «Abbrechen» fragt nicht nach. Die Anfrage verschwindet sofort aus der Liste und vom Handy der Reinigung.
+> **Wichtig:** «Abbrechen» fragt nicht nach. Die Anfrage verschwindet sofort aus der Liste und vom Handy der Reinigung. Wer sie schon übernommen hatte, bekommt eine Nachricht.
 
 ## Eine Anfrage auf dem Handy erledigen
 
-Für die Reinigung: Neue Anfragen kommen als Benachrichtigung aufs Handy und stehen unter «Anfragen».
+Für die Reinigung: Neue Anfragen kommen als Benachrichtigung aufs Handy und stehen unter «Anfragen». Tippst du auf die Benachrichtigung, springt PrizeBern direkt zur Anfrage und umrandet sie kurz.
 
-1. **Anfragen öffnen.** Tippe unten auf «Anfragen».
+1. **Anfrage öffnen.** Tippe auf die Benachrichtigung oder unten auf «Anfragen».
 2. **Übernehmen.** Tippe bei der Anfrage auf «Übernehmen» (A). Sie steht jetzt unter «Meine aktiven Aufgaben».
 3. **Erledigen.** Bring dem Gast, was er wünscht, und tippe dann auf «Als erledigt markieren» (B).
 
@@ -178,11 +178,11 @@ url: /h/requests
     <div><div class="t20 b">Anfragen</div><div class="t14 mut mt4">Offene Arbeit übernehmen oder begonnene erledigen.</div></div>
     <div class="sh mt8">Offen</div>
     <div class="card">
-      <div class="row between"><div><div class="t18 b">Zimmer 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span></div><span class="btn xl" data-pin="A" data-at="l">Übernehmen</span></div>
+      <div class="row between"><div><div class="t18 b">Zimmer 208</div><div class="t14 mut mt4">Extra Kissen</div><span class="bdg normal dk mt8">Normal</span><div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:13px">Zwei Kissen, bitte bis 18 Uhr</div></div><span class="btn xl" data-pin="A" data-at="l">Übernehmen</span></div>
     </div>
     <div class="sh mt8">Meine aktiven Aufgaben</div>
     <div class="card">
-      <div class="t18 b">Zimmer 412</div><div class="t14 mut mt4">Extra Towels</div>
+      <div class="t18 b">Zimmer 412</div><div class="t14 mut mt4">Extra Handtücher</div>
       <div class="row mt12"><span class="btn out" data-pin="B" data-at="r">Als erledigt markieren</span></div>
     </div>
   </div>
@@ -202,7 +202,7 @@ B: Meldet der Rezeption, dass alles erledigt ist.
 | «Anfrage erstellen» ist grau. | Wähle ein Zimmer und einen Anfragetyp. |
 | Im Feld «Anfragetyp» steht „Keine Anfragetypen“. | Sag einem Admin Bescheid. Er legt die Anfragetypen an. |
 | Beim Übernehmen erscheint eine Warnung. | Eine Kollegin war schneller. Lade die Seite neu. |
-| Die Reinigung hat keine Benachrichtigung bekommen. | Benachrichtigt werden nur die Reinigungskräfte, die heute eingeteilt sind. Sag der Person direkt Bescheid. |
+| Die Reinigung hat keine Benachrichtigung bekommen. | Sag der Person direkt Bescheid. Auf ihrem Handy müssen die Benachrichtigungen erlaubt sein (siehe GRU-01). |
 | Die Anfrage hat das falsche Zimmer. | Klicke auf «Abbrechen» und lege sie neu an. |
 
 ## Häufige Fragen

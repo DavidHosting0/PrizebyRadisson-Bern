@@ -2,10 +2,13 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AssignmentStatus, LostFoundStatus, Prisma, User, UserRole } from '@prisma/client';
 import { userPublicSelect } from '../common/user-public.select';
+import { NotificationsService } from '../notifications/notifications.service';
+import { sendSafely } from '../notifications/send-safely';
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../storage/s3.service';
 import { CreateLostFoundDto } from './dto/create-lost-found.dto';
@@ -13,9 +16,12 @@ import { UpdateLostFoundDto } from './dto/update-lost-found.dto';
 
 @Injectable()
 export class LostFoundService {
+  private readonly log = new Logger(LostFoundService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
+    private readonly notifications: NotificationsService,
   ) {}
 
   private async assertHousekeeperRoom(user: User, roomId: string) {
@@ -86,7 +92,7 @@ export class LostFoundService {
       await this.assertHousekeeperRoom(user, dto.roomId);
     }
     const status = dto.status ?? LostFoundStatus.FOUND;
-    return this.prisma.lostFoundItem.create({
+    const item = await this.prisma.lostFoundItem.create({
       data: {
         roomId: dto.roomId ?? undefined,
         description: dto.description,
@@ -101,6 +107,11 @@ export class LostFoundService {
         room: { select: { id: true, roomNumber: true } },
       },
     });
+    // Reception has nothing to do for its own entries, nor for items that are in a box already.
+    if (status === LostFoundStatus.FOUND && user.role !== UserRole.RECEPTION) {
+      await sendSafely(this.log, `found item ${item.id}`, () => this.notifications.notifyItemFound(item));
+    }
+    return item;
   }
 
   async update(id: string, dto: UpdateLostFoundDto, user: User) {

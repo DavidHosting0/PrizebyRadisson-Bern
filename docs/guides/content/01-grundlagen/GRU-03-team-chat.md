@@ -7,7 +7,7 @@ audience: alle Mitarbeitenden
 where: Linke Leiste › «Postfach» › «Chat» · Handy und Tablet › «Chat»
 device: Computer, Tablet, Handy
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Chat, Team-Chat, Nachricht, schreiben, senden, erwähnen, Erwähnung, @, Foto, Video, Anhang, Antworten, Reaktion, Emoji, Löschen, Übersetzung, übersetzt, Original anzeigen, Serviceanfrage, Schadensmeldung, Wartungsmeldung, Übernehmen, Erledigt markieren, offene Anfragen, Ankündigung, roter Balken, Abstimmung, Umfrage, Verstanden, Benachrichtigung, Profilfoto
 related: GRU-01, SRV-01, SRV-03, GST-03
 ---
@@ -184,7 +184,7 @@ Eine neue Anfrage oder Meldung legst du direkt im Chat an, mit «Neue Serviceanf
 
 ## Ankündigungen lesen
 
-Wichtige Mitteilungen für alle kommen als Ankündigung. Beim nächsten Öffnen von PrizeBern erscheint sie einmal als Fenster. Danach steht sie als roter Balken oben im Chat, bis sie abläuft.
+Wichtige Mitteilungen für alle kommen als Ankündigung. Du bekommst dazu eine Nachricht aufs Handy. Beim nächsten Öffnen von PrizeBern erscheint sie einmal als Fenster. Danach steht sie als roter Balken oben im Chat, bis sie abläuft.
 
 ```screen
 title: Eine neue Ankündigung mit Abstimmung erscheint beim Öffnen
@@ -239,7 +239,11 @@ Nein. Bitte jemanden, der löschen darf, die Nachricht zu löschen, und schreib 
 
 ### Wer bekommt eine Benachrichtigung?
 
-Bei jeder neuen Nachricht bekommen alle anderen „… hat geschrieben“. Wer erwähnt wird, bekommt „Du wurdest von … erwähnt“, die anderen „… hat … erwähnt“. Die Benachrichtigungen findest du in der Glocke (siehe GRU-01).
+Bei jeder neuen Nachricht bekommen alle anderen „… hat geschrieben“. Wer erwähnt wird, bekommt „Du wurdest von … erwähnt“, die anderen „… hat … erwähnt“. Den Anfang der Nachricht liest du in deiner Sprache.
+
+Die Benachrichtigungen findest du in der Glocke unter «Chat» (siehe GRU-01). Ein Klick darauf springt zur Nachricht und hebt sie kurz hervor.
+
+Ist dir das zu viel, tippe auf die Glocke. Unten bei «Meldungen aus dem Chat» wählst du «Alle», «Nur @» oder «Aus». Bei «Nur @» hörst du nur noch von Nachrichten, in denen du erwähnt wirst. Ankündigungen kommen immer an.
 
 ### Sehen andere, wie ich abgestimmt habe?
 

@@ -3,32 +3,54 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
   forwardRef,
 } from '@nestjs/common';
 import {
   ChecklistTaskStatus,
+  Prisma,
   ServiceRequestPriority,
   ServiceRequestStatus,
   User,
   UserRole,
 } from '@prisma/client';
 import { userPublicSelect } from '../common/user-public.select';
+import { waitAtMost } from '../common/wait-at-most';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoomsService } from '../rooms/rooms.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { EmmaService } from '../emma/emma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { sendSafely } from '../notifications/send-safely';
+import { TranslationService } from '../translation/translation.service';
+
+/** How long an urgent request may wait before the supervisors are reminded. */
+export const URGENT_REMINDER_AFTER_MS = 5 * 60_000;
+
+/** How long a new request with a note may wait for the translation before housekeeping hears of it. */
+const NOTE_TRANSLATION_WAIT_MS = 5_000;
+
+type NewRequest = Parameters<NotificationsService['notifyServiceRequestCreated']>[0] & { description: string | null };
+
+const UNCLAIMED_URGENT = {
+  priority: ServiceRequestPriority.URGENT,
+  status: { in: [ServiceRequestStatus.OPEN, ServiceRequestStatus.CREATED] },
+  urgentReminderAt: null,
+} satisfies Prisma.ServiceRequestWhereInput;
 
 @Injectable()
 export class ServiceRequestsService {
+  private readonly log = new Logger(ServiceRequestsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly rooms: RoomsService,
     private readonly realtime: RealtimeGateway,
     private readonly notifications: NotificationsService,
+    private readonly translation: TranslationService,
     @Optional()
     @Inject(forwardRef(() => EmmaService))
     private readonly emma?: EmmaService,
@@ -63,9 +85,10 @@ export class ServiceRequestsService {
           roomId: dto.roomId,
           typeId: dto.typeId,
           priority: dto.priority,
-          description: dto.description,
+          description: dto.description?.trim() || null,
           status: ServiceRequestStatus.OPEN,
           createdByUserId: user.id,
+          urgentSince: dto.priority === ServiceRequestPriority.URGENT ? new Date() : null,
         },
         include: {
           room: { select: { id: true, roomNumber: true } },
@@ -100,10 +123,38 @@ export class ServiceRequestsService {
     const room = await this.rooms.findOne(dto.roomId);
     this.realtime.emitRoomStatus(room);
     this.realtime.emitServiceRequest('service_request.created', req);
-    // Persist + deliver (socket/push) before responding so notifications are reliable.
-    await this.notifications.notifyServiceRequestCreated(req, user.id);
+    // Whoever created the request does not wait for the translation of the note.
+    void sendSafely(this.log, `request ${req.id}`, () => this.announce(req, user.id));
     this.emma?.scheduleRoomStatusSync('serviceRequests.create');
     return req;
+  }
+
+  /** Tells housekeeping about a new request, with the note in the language of each reader. */
+  async announce(req: NewRequest, createdByUserId: string) {
+    const text = req.description;
+    if (!text) return this.notifications.notifyServiceRequestCreated(req, createdByUserId);
+
+    const translations = await waitAtMost(NOTE_TRANSLATION_WAIT_MS, this.translateNote(req.id, text), {});
+    const now = await this.prisma.serviceRequest.findUnique({ where: { id: req.id }, select: { status: true } });
+    if (!now || now.status === ServiceRequestStatus.CANCELLED) return [];
+    return this.notifications.notifyServiceRequestCreated(req, createdByUserId, { text, translations });
+  }
+
+  /** Stores the note in the other languages. Never rejects: without a translation people read it as written. */
+  private async translateNote(id: string, note: string): Promise<Record<string, string>> {
+    try {
+      const { byLocale } = await this.translation.translateChatBodyToAllLocales(note, []);
+      const descriptionTranslations = Object.fromEntries(byLocale);
+      if (byLocale.size > 0) {
+        await this.prisma.serviceRequest.update({ where: { id }, data: { descriptionTranslations } });
+        // The lists on the phones show the request already, with the note as it was written.
+        this.realtime.emitServiceRequest('service_request.updated', { id });
+      }
+      return descriptionTranslations;
+    } catch (e) {
+      this.log.warn(`Note of request ${id} not translated: ${e instanceof Error ? e.message : String(e)}`);
+      return {};
+    }
   }
 
   async claim(id: string, user: User) {
@@ -162,9 +213,7 @@ export class ServiceRequestsService {
 
     const updated = await this.prisma.serviceRequest.update({
       where: { id },
-      data: {
-        priority: dto.priority,
-      },
+      data: this.priorityChange(row, dto.priority),
       include: {
         room: { select: { id: true, roomNumber: true } },
         type: true,
@@ -223,7 +272,7 @@ export class ServiceRequestsService {
       where: { id },
       data: {
         status,
-        ...(priority !== undefined ? { priority } : {}),
+        ...this.priorityChange(row, priority),
         ...(claimNow
           ? { claimedByUserId: user.id, claimedAt: new Date() }
           : {}),
@@ -242,6 +291,11 @@ export class ServiceRequestsService {
     } else {
       this.realtime.emitServiceRequest('service_request.updated', updated);
     }
+    if (status === ServiceRequestStatus.RESOLVED && row.status !== ServiceRequestStatus.RESOLVED) {
+      await sendSafely(this.log, `finished request ${id}`, () =>
+        this.notifications.notifyServiceRequestResolved(updated, user),
+      );
+    }
     this.emma?.scheduleRoomStatusSync('serviceRequests.updateStatus');
     return updated;
   }
@@ -250,12 +304,69 @@ export class ServiceRequestsService {
     if (user.role !== UserRole.RECEPTION && user.role !== UserRole.SUPERVISOR && user.role !== UserRole.ADMIN) {
       throw new ForbiddenException();
     }
+    const before = await this.prisma.serviceRequest.findUnique({
+      where: { id },
+      include: { room: { select: { roomNumber: true } }, type: { select: { code: true, label: true } } },
+    });
+    if (!before) throw new NotFoundException();
     const updated = await this.prisma.serviceRequest.update({
       where: { id },
       data: { status: ServiceRequestStatus.CANCELLED },
     });
+    // The lists on the phones drop the request at once.
+    this.realtime.emitServiceRequest('service_request.updated', updated);
+    const claimedBy = before.claimedByUserId;
+    const inWork: ServiceRequestStatus[] = [ServiceRequestStatus.CLAIMED, ServiceRequestStatus.IN_PROGRESS];
+    if (claimedBy && claimedBy !== user.id && inWork.includes(before.status)) {
+      await sendSafely(this.log, `cancelled request ${id}`, () =>
+        this.notifications.notifyServiceRequestCancelled(before, claimedBy),
+      );
+    }
     this.emma?.scheduleRoomStatusSync('serviceRequests.cancel');
     return updated;
+  }
+
+  /**
+   * Reminds the supervisors of urgent requests nobody has claimed for some minutes.
+   * Once per escalation; called every half minute.
+   */
+  async remindUnclaimedUrgent(now = new Date()): Promise<number> {
+    const waiting = await this.prisma.serviceRequest.findMany({
+      where: {
+        ...UNCLAIMED_URGENT,
+        urgentSince: { lte: new Date(now.getTime() - URGENT_REMINDER_AFTER_MS) },
+      },
+      include: { room: { select: { roomNumber: true } }, type: { select: { code: true, label: true } } },
+    });
+    let reminded = 0;
+    for (const req of waiting) {
+      // Checked again while marking: somebody may have claimed it in this second.
+      const marked = await this.prisma.serviceRequest.updateMany({
+        where: { id: req.id, ...UNCLAIMED_URGENT },
+        data: { urgentReminderAt: now },
+      });
+      if (marked.count === 0) continue;
+      reminded++;
+      const minutes = Math.floor((now.getTime() - req.urgentSince!.getTime()) / 60_000);
+      await sendSafely(this.log, `reminder for request ${req.id}`, () =>
+        this.notifications.notifyServiceRequestUrgentOpen(req, minutes),
+      );
+    }
+    return reminded;
+  }
+
+  /** The time of waiting starts when a request becomes urgent, also by "Escalate" later on. */
+  private priorityChange(
+    row: { priority: ServiceRequestPriority },
+    priority?: ServiceRequestPriority,
+  ): Prisma.ServiceRequestUncheckedUpdateInput {
+    if (priority === undefined) return {};
+    if (priority === row.priority) return { priority };
+    return {
+      priority,
+      urgentSince: priority === ServiceRequestPriority.URGENT ? new Date() : null,
+      urgentReminderAt: null,
+    };
   }
 
   types() {

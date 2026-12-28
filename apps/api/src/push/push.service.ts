@@ -1,14 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { type PushSubscription, UserSessionEndReason } from '@prisma/client';
 import * as webpush from 'web-push';
 import { PrismaService } from '../prisma/prisma.service';
+import { SessionsService } from '../sessions/sessions.service';
 
 type PushPayload = {
   title: string;
   body: string;
   linkPath: string;
-  tag?: string;
+  tag: string;
 };
+
+/** A push server that does not answer must not hold up the sending for minutes. */
+const SEND_TIMEOUT_MS = 10_000;
 
 @Injectable()
 export class PushService {
@@ -18,8 +23,28 @@ export class PushService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    sessions: SessionsService,
   ) {
     this.initVapid();
+    sessions.onEnded((sessionId) => void this.removeForSession(sessionId));
+  }
+
+  /**
+   * After a logout, or when an admin ends a session, the device must not show messages of
+   * that person any more. A login that merely ran out (days without opening the app) keeps
+   * its push: the person did not leave, and notifications should always arrive.
+   */
+  private async removeForSession(sessionId: string) {
+    try {
+      const session = await this.prisma.userSession.findUnique({
+        where: { id: sessionId },
+        select: { endReason: true },
+      });
+      if (!session?.endReason || session.endReason === UserSessionEndReason.EXPIRED) return;
+      await this.prisma.pushSubscription.deleteMany({ where: { sessionId } });
+    } catch (e) {
+      this.log.warn(`Could not stop push for an ended session: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   private initVapid() {
@@ -42,6 +67,7 @@ export class PushService {
   async upsertSubscription(
     userId: string,
     sub: { endpoint: string; p256dh: string; auth: string; userAgent?: string },
+    sessionId?: string,
   ) {
     await this.prisma.pushSubscription.upsert({
       where: { endpoint: sub.endpoint },
@@ -51,12 +77,14 @@ export class PushService {
         p256dh: sub.p256dh,
         auth: sub.auth,
         userAgent: sub.userAgent ?? null,
+        sessionId: sessionId ?? null,
       },
       update: {
         userId,
         p256dh: sub.p256dh,
         auth: sub.auth,
         userAgent: sub.userAgent ?? null,
+        sessionId: sessionId ?? null,
       },
     });
     return { ok: true };
@@ -86,47 +114,41 @@ export class PushService {
         // Wake devices promptly; keep payload for a day if offline briefly.
         TTL: 60 * 60 * 24,
         urgency: 'high',
+        timeout: SEND_TIMEOUT_MS,
       },
     );
   }
 
-  async sendToUser(userId: string, payload: PushPayload) {
-    if (!this.configured) return;
+  /** To all devices of these people, at the same time. */
+  async sendToUsers(messages: { userId: string; payload: PushPayload }[]) {
+    if (!this.configured || messages.length === 0) return;
+    const payloadOf = new Map(messages.map((m) => [m.userId, JSON.stringify(m.payload)]));
     const subs = await this.prisma.pushSubscription.findMany({
-      where: { userId },
+      where: { userId: { in: [...payloadOf.keys()] } },
     });
-    if (subs.length === 0) return;
+    await Promise.all(subs.map((sub) => this.sendWithRetry(sub, payloadOf.get(sub.userId)!)));
+  }
 
-    const body = JSON.stringify({
-      title: payload.title,
-      body: payload.body,
-      linkPath: payload.linkPath,
-      tag: payload.tag ?? `hk-${payload.linkPath || 'alert'}`,
-    });
-
+  private async sendWithRetry(sub: PushSubscription, body: string) {
     const maxAttempts = 3;
-    await Promise.all(
-      subs.map(async (sub) => {
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          try {
-            await this.sendOnce(sub, body);
-            return;
-          } catch (e: unknown) {
-            const status = (e as { statusCode?: number })?.statusCode;
-            if (status === 404 || status === 410) {
-              await this.prisma.pushSubscription.delete({ where: { id: sub.id } });
-              return;
-            }
-            const msg = e instanceof Error ? e.message : String(e);
-            if (attempt >= maxAttempts) {
-              this.log.warn(`push failed for ${sub.endpoint} after ${attempt} attempts: ${msg}`);
-              return;
-            }
-            this.log.debug(`push retry ${attempt}/${maxAttempts} for ${sub.endpoint}: ${msg}`);
-            await new Promise((r) => setTimeout(r, 200 * attempt));
-          }
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        await this.sendOnce(sub, body);
+        return;
+      } catch (e: unknown) {
+        const status = (e as { statusCode?: number })?.statusCode;
+        if (status === 404 || status === 410) {
+          await this.prisma.pushSubscription.deleteMany({ where: { id: sub.id } });
+          return;
         }
-      }),
-    );
+        const msg = e instanceof Error ? e.message : String(e);
+        if (attempt >= maxAttempts) {
+          this.log.warn(`push failed for ${sub.endpoint} after ${attempt} attempts: ${msg}`);
+          return;
+        }
+        this.log.debug(`push retry ${attempt}/${maxAttempts} for ${sub.endpoint}: ${msg}`);
+        await new Promise((r) => setTimeout(r, 200 * attempt));
+      }
+    }
   }
 }

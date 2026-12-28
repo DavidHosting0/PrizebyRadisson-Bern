@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormEvent, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import imageCompression from 'browser-image-compression';
 import { useTranslations } from 'next-intl';
@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { LOST_FOUND_BOXES } from '@/lib/lostFoundBoxes';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import { useAskedEntry } from '@/lib/hooks/useShownEntry';
 import { useDebouncedValue } from '@/lib/command-registry';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
@@ -29,6 +30,13 @@ type Lf = {
 };
 
 type Tab = 'unsorted' | 'stored' | 'archive';
+
+const TAB_OF: Record<Lf['status'], Tab> = {
+  FOUND: 'unsorted',
+  STORED: 'stored',
+  CLAIMED: 'archive',
+  CLOSED: 'archive',
+};
 
 const STATUSES = ['FOUND', 'STORED', 'CLAIMED', 'CLOSED'] as const;
 
@@ -76,7 +84,7 @@ export function LostFoundManager({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
-  const { data: raw = [], isLoading } = useQuery({
+  const { data: raw = [], isLoading, isFetching } = useQuery({
     queryKey: ['lost-found', debouncedQ],
     queryFn: () => {
       const params = new URLSearchParams();
@@ -85,6 +93,22 @@ export function LostFoundManager({
       return api<Lf[]>(`/lost-found${s ? `?${s}` : ''}`);
     },
   });
+
+  // A notification about a found item opens it.
+  const [asked, done] = useAskedEntry();
+  useEffect(() => {
+    if (!asked || isFetching) return;
+    const item = raw.find((i) => i.id === asked);
+    if (item) {
+      setTab(TAB_OF[item.status]);
+      setSelectedId(item.id);
+      done();
+    } else if (debouncedQ) {
+      setQ('');
+    } else {
+      done();
+    }
+  }, [asked, debouncedQ, done, isFetching, raw]);
 
   const items = useMemo(() => {
     const sorted = [...raw].sort(
