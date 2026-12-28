@@ -7,7 +7,7 @@ audience: all staff
 where: Left sidebar › «Chat» · Phone and tablet › «Chat»
 device: Computer, Tablet, Phone
 version: 1.0
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: chat, team chat, message, write, send, mention, mentions, @, photo, video, attachment, enlarge photo, reply, reaction, react, emoji, delete, translation, translated by AI, show original, service request, damage report, maintenance report, wrench, claim, acknowledge, mark done, open requests, announcement, red bar, poll, vote, got it, notification, pop-up, iPhone, profile photo
 related: GRU-05, GRU-01, SRV-01, SRV-03, GST-03
 ---
@@ -120,11 +120,12 @@ Click the camera in the message field. On the computer and the tablet it is on t
 title: On the phone, the plus opens more actions
 device: phone
 url: /h/chat
-height: 640
+height: 700
 ---
 <div class="ph-app">
-  <div class="fo-top"><span class="fo-logo"></span><div class="fo-top-user">Rita Sousa<small>Cleaner</small></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">RS</span><div>Rita Sousa<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
   <div class="ch" style="width:auto;flex:1;margin:0;padding:6px 14px 0">
+    <div class="row g0" style="padding:3px;border-radius:14px;background:#212c3d;font-size:14px;line-height:20px;text-align:center"><span class="grow b" style="padding:11px 0;border-radius:11px;background:#3a4a63">Team</span><span class="grow mut" style="padding:11px 0">Private</span></div>
     <div class="ch-strip"><span class="ch-tile"><i data-i="DuoService"></i></span><span class="grow">2 open requests</span><i data-i="CaretRight" class="fo-caret"></i></div>
     <div class="ch-day">Today</div>
     <div class="ch-msg"><span class="av" style="background:#a7f3d0;color:#064e3b">LB</span><div class="ch-bubble">
@@ -258,7 +259,7 @@ url: /h
 height: 610
 ---
 <div style="display:flex;flex-direction:column;background:#070b11">
-  <div class="fo-top" style="opacity:.35"><span class="fo-logo"></span><div class="fo-top-user">Rita Sousa<small>Cleaner</small></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="fo-top" style="opacity:.35"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">RS</span><div>Rita Sousa<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
   <div style="margin:auto 12px 12px;border:1px solid #8a2a36;border-radius:18px;background:#1e2836;overflow:hidden">
     <div class="row g8" style="background:#7a1f2b;color:#ffe4e6;padding:10px 16px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3.5 10.5v3a1 1 0 001 1h2.2L14 18.5v-13L6.7 9.5H4.5a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 14.5l1.4 4.5h2.3l-1-3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M17.5 9.2a3.5 3.5 0 010 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span style="font-size:13px;font-weight:600">Announcement</span><span style="margin-left:auto;font-size:12px;color:#fecdd3" data-pin="A" data-at="l">5 days left</span></div>
     <div style="padding:14px 16px 16px">

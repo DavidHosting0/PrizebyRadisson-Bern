@@ -7,7 +7,7 @@ audience: Housekeeping, Reinigung
 where: Handy › «Zimmer» › «Inspektionen»
 device: Handy
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-29
 keywords: Inspektion, inspizieren, Kontrolle, Zimmer kontrollieren, Inspektionen, übernehmen, freigeben, Inspektionsfoto, Foto, bestanden, nicht bestanden, Inspeziert, Sauber, Bekannte Mängel, Schaden, nachreinigen, Inspektionsdienst, Handy
 related: ZIM-03, ZIM-02, SRV-03, ZIM-01
 ---
@@ -32,31 +32,28 @@ Den Abschnitt «Inspektionen» siehst du nur an Tagen, an denen du für die Kont
 title: Die Liste «Inspektionen» mit drei sauberen Zimmern
 device: phone
 url: /h
-height: 760
+height: 560
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
-  <div class="ph-bd" style="overflow:hidden;min-height:0">
-    <div><div class="sh" style="display:inline-block" data-pin="A" data-at="r">Inspektionen</div><div class="t12 mut" style="margin-top:12px">Sauberes Zimmer übernehmen, dann inspizieren. Geteilt mit den anderen Inspektoren von heute.</div></div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b">Zimmer 214</div><div class="t12 mut">Etage 2</div></div><span class="bdg s-clean">Sauber</span></div>
-      <div class="row mt12"><span class="btn xl" data-pin="B" data-at="r">Übernehmen</span></div>
-    </div>
-    <div class="card" style="padding-bottom:44px">
-      <div class="row between top"><div><div class="t18 b">Zimmer 302</div><div class="t12 mut">Etage 3</div><div class="t12 mut mt4">Übernommen von Ana Pereira</div></div><span class="bdg s-clean">Sauber</span></div>
-      <div class="row g8 mt12"><span class="btn xl" data-pin="C" data-at="b">Inspizieren</span><span class="btn ghost xl" data-pin="D" data-at="b">Freigeben</span></div>
-    </div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b">Zimmer 305</div><div class="t12 mut">Etage 3</div><div class="t12 mut mt4" style="display:inline-block" data-pin="E" data-at="r">Übernommen von Luca Moser</div></div><span class="bdg s-clean">Sauber</span></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
+    <div>
+      <div class="hk-h">Inspektionen<span class="hk-count">3</span><span data-pin="A" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-hint">Sauberes Zimmer übernehmen, dann inspizieren. Geteilt mit den anderen Inspektoren von heute.</div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCheck"></i></span><div><div class="hk-title">Zimmer 214</div><div class="hk-line">Etage 2</div></div><span class="hk-button is-main" data-pin="B" data-at="l">Übernehmen</span></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCheck"></i></span><div><div class="hk-title">Zimmer 302</div><div class="hk-line">Etage 3 · Übernommen von Ana Pereira</div></div><div class="hk-actions"><span class="hk-button" data-pin="C" data-at="bl">Freigeben</span><span class="hk-button is-main" data-pin="D" data-at="br">Inspizieren</span></div></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCheck"></i></span><div><div class="hk-title">Zimmer 305<span data-pin="E" data-at="r" style="top:-11px"></span></div><div class="hk-line"><span class="nowrap">Etage 3 · Übernommen von Luca Moser</span></div></div></div>
+      </div>
     </div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Zimmer</div><div class="tb"><i data-i="IconRequests"></i>Anfragen</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab on"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: Alle sauberen Zimmer, die auf eine Kontrolle warten.
 B: Nimmt das Zimmer für dich.
-C: Öffnet die Inspektion für dein Zimmer.
-D: Gibt das Zimmer an die anderen zurück.
+C: Gibt das Zimmer an die anderen zurück.
+D: Öffnet die Inspektion für dein Zimmer.
 E: Dieses Zimmer kontrolliert schon jemand anderes.
 ```
 
@@ -64,7 +61,7 @@ Kannst du ein übernommenes Zimmer doch nicht kontrollieren, tippe auf «Freigeb
 
 ## Ein Zimmer inspizieren
 
-1. **Übernehmen.** Tippe beim Zimmer auf «Übernehmen». Jetzt steht dein Name auf der Karte.
+1. **Übernehmen.** Tippe beim Zimmer auf «Übernehmen». Jetzt steht dein Name beim Zimmer.
 2. **Inspektion öffnen.** Tippe auf «Inspizieren» und dann unten auf «Inspektion öffnen».
 3. **Mängel prüfen.** Siehst du oben «Bekannte Mängel» (A), melde diese Schäden nicht noch einmal.
 4. **Foto machen.** Tippe auf «Inspektionsfoto aufnehmen» (E) und fotografiere das Zimmer (B). Notizen sind freiwillig (C).
@@ -77,8 +74,8 @@ url: /h/inspect/…
 height: 800
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
-  <div class="ph-bd" style="opacity:.35"><div class="t20 b">Inspektion 302</div></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="ph-bd"><div class="row g8"><span class="back"><i data-i="chevron-left"></i></span><div><div class="t20 b">Inspektion 302</div><div class="t12 mut">Etage 3</div></div></div></div>
   <div class="overlay sheet-o">
     <div class="modal sheet">
       <div class="mh row between top"><div><div class="mh-t">Zimmer inspizieren</div><div class="mh-s">Zimmer 302</div></div><span class="x" style="border:0"><i data-i="x"></i></span></div>

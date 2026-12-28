@@ -7,7 +7,7 @@ audience: alle Mitarbeitenden
 where: Linke Leiste › «Chat» · Handy und Tablet › «Chat»
 device: Computer, Tablet, Handy
 version: 1.0
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: Chat, Team-Chat, Nachricht, schreiben, senden, erwähnen, Erwähnung, @, Foto, Video, Anhang, Foto vergrössern, Antworten, Reaktion, reagieren, Emoji, Löschen, Übersetzung, Von KI übersetzt, Original anzeigen, Serviceanfrage, Schadensmeldung, Wartungsmeldung, Schraubenschlüssel, Übernehmen, Bestätigen, Erledigt markieren, offene Anfragen, Ankündigung, roter Balken, Abstimmung, Umfrage, Verstanden, Benachrichtigung, Pop-up, Mitteilung, iPhone, Profilfoto
 related: GRU-05, GRU-01, SRV-01, SRV-03, GST-03
 ---
@@ -120,11 +120,12 @@ Klicke auf die Kamera im Eingabefeld. Am Computer und auf dem Tablet steht sie l
 title: Auf dem Handy öffnet das Plus die weiteren Aktionen
 device: phone
 url: /h/chat
-height: 640
+height: 700
 ---
 <div class="ph-app">
-  <div class="fo-top"><span class="fo-logo"></span><div class="fo-top-user">Rita Sousa<small>Cleaner</small></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">RS</span><div>Rita Sousa<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
   <div class="ch" style="width:auto;flex:1;margin:0;padding:6px 14px 0">
+    <div class="row g0" style="padding:3px;border-radius:14px;background:#212c3d;font-size:14px;line-height:20px;text-align:center"><span class="grow b" style="padding:11px 0;border-radius:11px;background:#3a4a63">Team</span><span class="grow mut" style="padding:11px 0">Privat</span></div>
     <div class="ch-strip"><span class="ch-tile"><i data-i="DuoService"></i></span><span class="grow">2 offene Anfragen</span><i data-i="CaretRight" class="fo-caret"></i></div>
     <div class="ch-day">Heute</div>
     <div class="ch-msg"><span class="av" style="background:#a7f3d0;color:#064e3b">LB</span><div class="ch-bubble">
@@ -258,7 +259,7 @@ url: /h
 height: 610
 ---
 <div style="display:flex;flex-direction:column;background:#070b11">
-  <div class="fo-top" style="opacity:.35"><span class="fo-logo"></span><div class="fo-top-user">Rita Sousa<small>Cleaner</small></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="fo-top" style="opacity:.35"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">RS</span><div>Rita Sousa<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
   <div style="margin:auto 12px 12px;border:1px solid #8a2a36;border-radius:18px;background:#1e2836;overflow:hidden">
     <div class="row g8" style="background:#7a1f2b;color:#ffe4e6;padding:10px 16px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3.5 10.5v3a1 1 0 001 1h2.2L14 18.5v-13L6.7 9.5H4.5a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 14.5l1.4 4.5h2.3l-1-3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M17.5 9.2a3.5 3.5 0 010 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span style="font-size:13px;font-weight:600">Ankündigung</span><span style="margin-left:auto;font-size:12px;color:#fecdd3" data-pin="A" data-at="l">noch 5 Tage</span></div>
     <div style="padding:14px 16px 16px">
