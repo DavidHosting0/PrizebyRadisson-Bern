@@ -10,7 +10,7 @@ import { S3Service } from '../storage/s3.service';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { assertTrustedServer } from '../common/trusted-server';
 import { MapMirusUserDto, UpdateMirusConfigDto } from './dto/mirus.dto';
-import { syncMirusShifts } from './mirus-shift-sync';
+import { mirusLoginAccountId, syncMirusShifts, type MirusSelfPerson } from './mirus-shift-sync';
 import type { MirusSessionStored } from './mirus-http-auth';
 import type { MirusShift } from './mirus-shift.types';
 
@@ -77,6 +77,8 @@ export class MirusService {
 
   async listUsers() {
     await this.purgeLegacyEmployees();
+    const { mirusUsername } = await this.ensureRow();
+    const loginAccountId = mirusUsername ? mirusLoginAccountId(mirusUsername) : null;
     const rows = await this.prisma.favurUserMap.findMany({
       orderBy: [{ favurDisplayName: 'asc' }],
       include: {
@@ -93,7 +95,14 @@ export class MirusService {
         },
       },
     });
-    return Promise.all(rows.map((r) => this.serializeMap(r)));
+    const list = await Promise.all(
+      rows.map(async (r) => ({
+        ...(await this.serializeMap(r)),
+        /** The account the sync logs in with; its own shifts come from a separate card in Mirus. */
+        isLoginAccount: r.favurUserId === loginAccountId,
+      })),
+    );
+    return list.sort((a, b) => Number(b.isLoginAccount) - Number(a.isLoginAccount));
   }
 
   async setUserMapping(mapId: string, userId: string | null) {
@@ -224,7 +233,7 @@ export class MirusService {
       });
 
       const scraped = result.shifts.length;
-      const { persisted, unmapped, written } = await this.persistShifts(
+      const { persisted, unmapped, written, own } = await this.persistShifts(
         result.shifts,
         from,
         to,
@@ -245,6 +254,14 @@ export class MirusService {
       } else {
         status = 'ok';
         error = null;
+      }
+      if (scraped > 0 && own) {
+        const note = !own.linked
+          ? 'Dein eigenes Mirus-Konto ist noch nicht verknüpft'
+          : own.shifts === 0
+            ? 'Für das eigene Mirus-Konto wurde keine Schicht gefunden'
+            : `Eigenes Mirus-Konto: ${own.shifts} ${own.shifts === 1 ? 'Schicht' : 'Schichten'}`;
+        error = error ? `${error} · ${note}` : note;
       }
 
       await this.prisma.favurIntegration.update({
@@ -321,8 +338,14 @@ export class MirusService {
     shifts: MirusShift[],
     from: Date,
     to: Date,
-    selfPerson?: { externalUserId: string; displayName: string } | null,
-  ): Promise<{ persisted: number; unmapped: number; written: number }> {
+    selfPerson?: MirusSelfPerson | null,
+  ): Promise<{
+    persisted: number;
+    unmapped: number;
+    written: number;
+    /** The login account's own shifts, for the status line; null when Mirus did not name it. */
+    own: { linked: boolean; shifts: number } | null;
+  }> {
     await this.purgeLegacyEmployees();
 
     const seen = new Map<string, string>();
@@ -340,6 +363,8 @@ export class MirusService {
         create: { favurUserId: externalUserId, favurDisplayName: displayName },
       });
     }
+
+    if (selfPerson) await this.adoptLoginAccountMapping(selfPerson, shifts);
 
     // Copy local userId onto new external ids when the display name already has a mapping
     // (e.g. mapped under lowercase name, later scraped with Person UUID).
@@ -381,10 +406,22 @@ export class MirusService {
         seen.has(s.externalUserId),
     );
 
+    const own = selfPerson
+      ? {
+          linked: !!resolveUserId(selfPerson.externalUserId, selfPerson.displayName),
+          shifts: cleanShifts.filter((s) => s.externalUserId === selfPerson.externalUserId).length,
+        }
+      : null;
+
+    const taken = new Set<string>();
     const toCreate = cleanShifts
       .map((s) => {
         const userId = resolveUserId(s.externalUserId, s.displayName);
         if (!userId) return null;
+        // Two Mirus entries can be the same person (own card and team list).
+        const key = `${userId}|${s.startsAt.getTime()}|${s.endsAt.getTime()}`;
+        if (taken.has(key)) return null;
+        taken.add(key);
         return {
           userId,
           startsAt: s.startsAt,
@@ -401,7 +438,7 @@ export class MirusService {
       const persisted = await this.prisma.shift.count({
         where: { source: SHIFT_SOURCE, startsAt: { gte: from, lt: to } },
       });
-      return { persisted, unmapped, written: 0 };
+      return { persisted, unmapped, written: 0, own };
     }
 
     await this.prisma.$transaction(async (tx) => {
@@ -417,7 +454,37 @@ export class MirusService {
     const persisted = await this.prisma.shift.count({
       where: { source: SHIFT_SOURCE, startsAt: { gte: from, lt: to } },
     });
-    return { persisted, unmapped, written: toCreate.length };
+    return { persisted, unmapped, written: toCreate.length, own };
+  }
+
+  /**
+   * Earlier syncs stored the login account under its e-mail or photo id, whichever Mirus showed
+   * that time. Move such a mapping to the fixed id and drop the old rows, so the account is
+   * listed once. Rows of people from the team list stay.
+   */
+  private async adoptLoginAccountMapping(
+    selfPerson: MirusSelfPerson,
+    shifts: MirusShift[],
+  ): Promise<void> {
+    const inTeamList = new Set(shifts.map((s) => s.externalUserId));
+    const oldIds = selfPerson.aliases.filter(
+      (id) => id !== selfPerson.externalUserId && !inTeamList.has(id),
+    );
+    if (oldIds.length === 0) return;
+    const old = await this.prisma.favurUserMap.findMany({
+      where: { favurUserId: { in: oldIds } },
+      orderBy: { lastSeenAt: 'desc' },
+      select: { id: true, userId: true },
+    });
+    if (old.length === 0) return;
+    const userId = old.find((r) => r.userId)?.userId;
+    if (userId) {
+      await this.prisma.favurUserMap.updateMany({
+        where: { favurUserId: selfPerson.externalUserId, userId: null },
+        data: { userId },
+      });
+    }
+    await this.prisma.favurUserMap.deleteMany({ where: { id: { in: old.map((r) => r.id) } } });
   }
 
   private async toDto(row: FavurIntegration): Promise<MirusConfigDto> {

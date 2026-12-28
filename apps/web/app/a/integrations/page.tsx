@@ -30,6 +30,8 @@ type ExternalUserMap = {
   externalUserId: string;
   displayName: string | null;
   lastSeenAt: string;
+  /** The Mirus account the sync logs in with. */
+  isLoginAccount: boolean;
   user: {
     id: string;
     name: string;
@@ -338,12 +340,23 @@ export default function IntegrationsPage() {
             {usersQuery.data!.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-white">
-                    {row.displayName || row.externalUserId}
+                  <p className="flex items-center gap-2 font-medium text-white">
+                    <span className="truncate">{row.displayName || row.externalUserId}</span>
+                    {row.isLoginAccount && (
+                      <span className="shrink-0 rounded-full bg-action/20 px-2 py-0.5 text-xs font-medium text-white">
+                        Mirus-Login
+                      </span>
+                    )}
                   </p>
                   <p className="truncate text-xs text-sidebar-muted">
                     Mirus-ID: {row.externalUserId} · zuletzt {formatDateTime(row.lastSeenAt)}
                   </p>
+                  {row.isLoginAccount && !row.user && (
+                    <p className="mt-1 text-xs text-amber-200">
+                      Mit diesem Konto holt der Server den Schichtplan. Verknüpfe es mit der Person,
+                      der es gehört, sonst fehlt sie im Schichtplan.
+                    </p>
+                  )}
                 </div>
                 {row.user && (
                   <div className="flex items-center gap-2">

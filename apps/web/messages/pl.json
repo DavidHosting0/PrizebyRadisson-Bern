@@ -1328,7 +1328,23 @@
       "morningBriefDownload": "Pobierz obraz",
       "morningBriefCopyFailed": "Kopiowanie nie powiodło się. Pobierz obraz i wklej go w hotelkit.",
       "morningBriefToRun": "Do przebiegu",
-      "morningBriefLoadFailed": "Nie udało się wczytać tekstu porannego."
+      "morningBriefLoadFailed": "Nie udało się wczytać tekstu porannego.",
+      "morningBriefEdit": "Edytuj",
+      "morningBriefEditDone": "Gotowe",
+      "morningBriefEdited": "Zmieniono ręcznie. Dotyczy dzisiejszego dnia i tylko tego urządzenia.",
+      "morningBriefReset": "Odrzuć zmiany",
+      "morningBriefResetConfirm": "Odrzucić wszystkie zmiany i znów pokazać dane z EMMA i grafiku?",
+      "morningBriefAddRow": "Dodaj wiersz",
+      "morningBriefRowLabel": "Zmiana lub zespół",
+      "morningBriefFrom": "Od",
+      "morningBriefTo": "Do",
+      "morningBriefNames": "Osoby, oddzielone przecinkami",
+      "morningBriefLineLabel": "Tytuł",
+      "morningBriefLineText": "Tekst",
+      "morningBriefFigures": "Liczby",
+      "morningBriefMoveUp": "W górę",
+      "morningBriefMoveDown": "W dół",
+      "morningBriefRemoveRow": "Usuń wiersz"
     }
   },
   "schedule": {

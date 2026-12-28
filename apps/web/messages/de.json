@@ -1365,7 +1365,23 @@
       "morningBriefDownload": "Bild herunterladen",
       "morningBriefCopyFailed": "Kopieren hat nicht geklappt. Lade das Bild herunter und füge es in hotelkit ein.",
       "morningBriefToRun": "Zum Lauf",
-      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden."
+      "morningBriefLoadFailed": "Der Morgentext konnte nicht geladen werden.",
+      "morningBriefEdit": "Bearbeiten",
+      "morningBriefEditDone": "Fertig",
+      "morningBriefEdited": "Von Hand angepasst. Gilt für heute und nur auf diesem Gerät.",
+      "morningBriefReset": "Änderungen verwerfen",
+      "morningBriefResetConfirm": "Alle Änderungen verwerfen und wieder die Angaben aus EMMA und dem Schichtplan zeigen?",
+      "morningBriefAddRow": "Zeile hinzufügen",
+      "morningBriefRowLabel": "Schicht oder Team",
+      "morningBriefFrom": "Von",
+      "morningBriefTo": "Bis",
+      "morningBriefNames": "Personen, mit Komma getrennt",
+      "morningBriefLineLabel": "Titel",
+      "morningBriefLineText": "Text",
+      "morningBriefFigures": "Zahlen",
+      "morningBriefMoveUp": "Nach oben",
+      "morningBriefMoveDown": "Nach unten",
+      "morningBriefRemoveRow": "Zeile entfernen"
     }
   },
   "schedule": {

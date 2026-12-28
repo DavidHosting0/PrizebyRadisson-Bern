@@ -1328,7 +1328,23 @@
       "morningBriefDownload": "Descargar imagen",
       "morningBriefCopyFailed": "No se pudo copiar. Descarga la imagen y pégala en hotelkit.",
       "morningBriefToRun": "Ir a la ejecución",
-      "morningBriefLoadFailed": "No se pudo cargar el texto de la mañana."
+      "morningBriefLoadFailed": "No se pudo cargar el texto de la mañana.",
+      "morningBriefEdit": "Editar",
+      "morningBriefEditDone": "Listo",
+      "morningBriefEdited": "Modificado a mano. Vale para hoy y solo en este dispositivo.",
+      "morningBriefReset": "Descartar cambios",
+      "morningBriefResetConfirm": "¿Descartar todos los cambios y volver a mostrar los datos de EMMA y del plan de turnos?",
+      "morningBriefAddRow": "Añadir fila",
+      "morningBriefRowLabel": "Turno o equipo",
+      "morningBriefFrom": "Desde",
+      "morningBriefTo": "Hasta",
+      "morningBriefNames": "Personas, separadas por comas",
+      "morningBriefLineLabel": "Título",
+      "morningBriefLineText": "Texto",
+      "morningBriefFigures": "Cifras",
+      "morningBriefMoveUp": "Subir",
+      "morningBriefMoveDown": "Bajar",
+      "morningBriefRemoveRow": "Quitar fila"
     }
   },
   "schedule": {

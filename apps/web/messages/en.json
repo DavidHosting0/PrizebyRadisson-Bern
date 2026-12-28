@@ -1365,7 +1365,23 @@
       "morningBriefDownload": "Download image",
       "morningBriefCopyFailed": "Copying didn't work. Download the image and paste it into hotelkit.",
       "morningBriefToRun": "Go to run",
-      "morningBriefLoadFailed": "The morning post couldn't be loaded."
+      "morningBriefLoadFailed": "The morning post couldn't be loaded.",
+      "morningBriefEdit": "Edit",
+      "morningBriefEditDone": "Done",
+      "morningBriefEdited": "Changed by hand. Applies to today and only on this device.",
+      "morningBriefReset": "Discard changes",
+      "morningBriefResetConfirm": "Discard all changes and show the details from EMMA and the shift plan again?",
+      "morningBriefAddRow": "Add row",
+      "morningBriefRowLabel": "Shift or team",
+      "morningBriefFrom": "From",
+      "morningBriefTo": "To",
+      "morningBriefNames": "People, separated by commas",
+      "morningBriefLineLabel": "Title",
+      "morningBriefLineText": "Text",
+      "morningBriefFigures": "Figures",
+      "morningBriefMoveUp": "Move up",
+      "morningBriefMoveDown": "Move down",
+      "morningBriefRemoveRow": "Remove row"
     }
   },
   "schedule": {
