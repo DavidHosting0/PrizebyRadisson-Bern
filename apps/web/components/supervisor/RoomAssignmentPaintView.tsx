@@ -1,707 +1,645 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import type { DailyCleaningPlanResponse, DailyCleaningTaskDto } from '@housekeeping/shared';
-import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
-import { api } from '@/lib/api';
-import { Button } from '@/components/ui/Button';
-import { GuestStayTypeIcons } from '@/components/reception/GuestStayTypeIcons';
-import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import type {
+  AutoAssignPreviewResponse,
+  AutoAssignRunOptions,
+  CrewDayRule,
+  DailyCleaningPlanResponse,
+  DailyCleaningTaskDto,
+} from '@housekeeping/shared';
 import { useTranslations } from 'next-intl';
+import { api } from '@/lib/api';
+import { CaretRight, DuoBoard, IconX } from '@/components/nav/duotone-icons';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
+import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import {
+  AskDialog,
+  PersonPhoto,
+  RoomPopover,
+  StayChip,
+  compareCrew,
+  countKinds,
+  groupByFloor,
+  isOpenRoom,
+  isSupervisor,
+  roomFloor,
+  stayKind,
+  useCrewTexts,
+  type CrewMember,
+  type StayKind,
+} from '@/components/supervisor/room-assignment-parts';
+
+/** `manual`: the supervisor hands out the departures; `auto`: the app suggests who cleans what. */
+export type RoomAssignmentMode = 'manual' | 'auto';
 
 export type RoomAssignmentCrewOptions = {
+  mode: RoomAssignmentMode;
   date?: string;
   workingTodayUserIds: string[];
   restantAssigneeUserIds: string[];
   lateShiftUserIds: string[];
   publicAssigneeUserIds: string[];
   inspectorUserIds: string[];
+  /** What the supervisor set for single people, for this day only. */
+  dayRules: CrewDayRule[];
 };
 
-const PAINT_COLORS = [
-  '#3B6FA0',
-  '#C45C26',
-  '#2A9D8F',
-  '#9B5DE5',
-  '#D4A017',
-  '#E76F51',
-  '#457B9D',
-  '#2A9D4F',
-  '#F4A261',
-  '#6D597A',
-  '#118AB2',
-  '#EF476F',
+/** One colour per person; white text is readable on all of them. */
+const PERSON_COLORS = [
+  '#2f6fb3',
+  '#ad5220',
+  '#7455b8',
+  '#43793a',
+  '#0f7a72',
+  '#5b6b80',
+  '#86690f',
+  '#b03c68',
+  '#80543f',
+  '#9c3f3f',
+  '#4f5fb8',
 ];
 
-function colorForIndex(i: number): string {
-  return PAINT_COLORS[i % PAINT_COLORS.length]!;
+const WAIT_SECONDS = 5;
+
+/** Splits the rooms evenly between the people. */
+function seedEvenSplit(roomIds: string[], userIds: string[]): Record<string, string> {
+  if (userIds.length === 0) return {};
+  const ids = [...userIds].sort((a, b) => a.localeCompare(b));
+  return Object.fromEntries(roomIds.map((roomId, i) => [roomId, ids[i % ids.length]!]));
 }
 
-function seedEvenSplit(ids: string[], userIds: string[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (userIds.length === 0) return out;
-  const ordered = [...userIds].sort((a, b) => a.localeCompare(b));
-  ids.forEach((id, idx) => {
-    out[id] = ordered[idx % ordered.length]!;
+function kindOf(task: DailyCleaningTaskDto): StayKind {
+  return stayKind({
+    isRestant: task.workType === 'RESTANT',
+    isExtensiveRestant: task.isExtensiveRestant,
+    isDepartureToday: task.isDepartureToday,
+    checkedOut: task.guestCheckedOut,
   });
-  return out;
 }
 
-type CleanerChip = {
-  id: string;
-  name: string;
-  color: string;
-  isLate: boolean;
-  isRestant: boolean;
-  isInspect: boolean;
-};
+type Question = 'incomplete' | 'suggest' | 'clear' | 'discard' | 'exit';
 
 export function RoomAssignmentPaintView({
   open,
   onClose,
+  onExit,
   onSaved,
   crew,
 }: {
   open: boolean;
+  /** Back to the question who works today. */
   onClose: () => void;
+  /** Out of the room assignment altogether. */
+  onExit: () => void;
   onSaved?: () => void;
   crew: RoomAssignmentCrewOptions;
 }) {
   const t = useTranslations('supervisor.autoAssignModal');
   const tCommon = useTranslations('common');
+  const texts = useCrewTexts();
   const floorLabel = useFloorLabel();
   const qc = useQueryClient();
-  const dateParam = crew.date?.trim()
-    ? `?date=${encodeURIComponent(crew.date.trim())}`
-    : '';
+  const date = crew.date?.trim() || undefined;
 
   const planQ = useQuery({
-    queryKey: ['assignments', 'daily-plan', 'paint', crew.date ?? 'today'],
-    queryFn: () => api<DailyCleaningPlanResponse>(`/assignments/daily-plan${dateParam}`),
+    queryKey: ['assignments', 'daily-plan', 'paint', date ?? 'today'],
+    queryFn: () =>
+      api<DailyCleaningPlanResponse>(
+        `/assignments/daily-plan${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+      ),
     enabled: open,
   });
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [roomAssign, setRoomAssign] = useState<Record<string, string>>({});
-  const [publicAssign, setPublicAssign] = useState<Record<string, string>>({});
   const [seeded, setSeeded] = useState(false);
-  const [warnOpen, setWarnOpen] = useState(false);
-  const [warnSeconds, setWarnSeconds] = useState(5);
-  const [dirtyLocal, setDirtyLocal] = useState(false);
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [waitSeconds, setWaitSeconds] = useState(WAIT_SECONDS);
+  const [changed, setChanged] = useState(false);
+  const [suggested, setSuggested] = useState(false);
+  const [dropUserId, setDropUserId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ task: DailyCleaningTaskDto; anchor: DOMRect } | null>(null);
+  const draggedRoomId = useRef<string | null>(null);
 
-  const workingSet = useMemo(() => new Set(crew.workingTodayUserIds), [crew.workingTodayUserIds]);
-  const lateSet = useMemo(() => new Set(crew.lateShiftUserIds), [crew.lateShiftUserIds]);
-  const restantSet = useMemo(
-    () => new Set(crew.restantAssigneeUserIds),
-    [crew.restantAssigneeUserIds],
-  );
-  const inspectSet = useMemo(() => new Set(crew.inspectorUserIds), [crew.inspectorUserIds]);
+  const { departures, restants } = useMemo(() => {
+    const rooms = (planQ.data?.tasks ?? []).filter(isOpenRoom);
+    return {
+      departures: rooms.filter((task) => task.workType === 'DIRTY'),
+      restants: rooms.filter((task) => task.workType === 'RESTANT'),
+    };
+  }, [planQ.data]);
+  const allRooms = useMemo(() => [...departures, ...restants], [departures, restants]);
 
-  const cleaners: CleanerChip[] = useMemo(() => {
-    const byId = new Map(
-      [...(planQ.data?.allCleaners ?? []), ...(planQ.data?.workingToday ?? [])].map((c) => [
-        c.id,
-        c,
-      ]),
-    );
-    return [...crew.workingTodayUserIds]
-      .sort((a, b) => a.localeCompare(b))
-      .map((id, i) => {
-        const c = byId.get(id);
-        return {
-          id,
-          name: c?.name ?? id,
-          color: colorForIndex(i),
-          isLate: lateSet.has(id),
-          isRestant: restantSet.has(id),
-          isInspect: inspectSet.has(id),
-        };
-      });
-  }, [crew.workingTodayUserIds, planQ.data, lateSet, restantSet, inspectSet]);
-
-  const colorByUser = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const c of cleaners) m.set(c.id, c.color);
-    return m;
-  }, [cleaners]);
-
-  const roomCountByUser = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const c of cleaners) counts[c.id] = 0;
-    for (const userId of Object.values(roomAssign)) {
-      counts[userId] = (counts[userId] ?? 0) + 1;
-    }
-    return counts;
-  }, [cleaners, roomAssign]);
-
-  const openTasks = useMemo(
-    () => (planQ.data?.tasks ?? []).filter((t) => !t.completedAt),
-    [planQ.data?.tasks],
-  );
-
-  const dirtyTasks = useMemo(
-    () =>
-      openTasks
-        .filter((t) => t.workType === 'DIRTY' && t.roomId)
-        .sort((a, b) =>
-          (a.roomNumber ?? '').localeCompare(b.roomNumber ?? '', undefined, { numeric: true }),
-        ),
-    [openTasks],
-  );
-
-  const restantTasks = useMemo(
-    () =>
-      openTasks
-        .filter((t) => t.workType === 'RESTANT' && t.roomId)
-        .sort((a, b) => {
-          const aExt = a.isExtensiveRestant ? 1 : 0;
-          const bExt = b.isExtensiveRestant ? 1 : 0;
-          if (aExt !== bExt) return bExt - aExt;
-          return (a.roomNumber ?? '').localeCompare(b.roomNumber ?? '', undefined, {
-            numeric: true,
-          });
-        }),
-    [openTasks],
-  );
-
-  const publicTasks = useMemo(
-    () =>
-      openTasks
-        .filter((t) => t.workType === 'PUBLIC' && t.publicAreaId)
-        .sort((a, b) => (a.publicAreaName ?? '').localeCompare(b.publicAreaName ?? '')),
-    [openTasks],
-  );
-
-  const dirtyByFloor = useMemo(() => {
-    const map = new Map<number | 'none', DailyCleaningTaskDto[]>();
-    for (const task of dirtyTasks) {
-      const key = task.floor ?? 'none';
-      const list = map.get(key) ?? [];
-      list.push(task);
-      map.set(key, list);
-    }
-    return [...map.entries()].sort((a, b) => {
-      if (a[0] === 'none') return 1;
-      if (b[0] === 'none') return -1;
-      return (a[0] as number) - (b[0] as number);
+  /** Colours go by the order here, so a person keeps theirs while the rooms move. */
+  const people = useMemo(() => {
+    const byId = new Map(planQ.data?.allCleaners.map((c) => [c.id, c]) ?? []);
+    const deltas = new Map(crew.dayRules.map((r) => [r.userId, r.roomDelta ?? 0]));
+    const ids = new Set([
+      ...[...crew.workingTodayUserIds].sort((a, b) => a.localeCompare(b)),
+      ...Object.values(roomAssign),
+    ]);
+    return [...ids].map((id, i) => {
+      const person = byId.get(id);
+      return {
+        id,
+        name: person?.name ?? '…',
+        isSupervisor: person ? isSupervisor(person) : false,
+        isLate: crew.lateShiftUserIds.includes(id),
+        isPublic: crew.publicAssigneeUserIds.includes(id),
+        isInspector: crew.inspectorUserIds.includes(id),
+        roomDelta: deltas.get(id) ?? 0,
+        color: PERSON_COLORS[i % PERSON_COLORS.length]!,
+      } satisfies CrewMember & { color: string };
     });
-  }, [dirtyTasks]);
+  }, [planQ.data, crew, roomAssign]);
+  const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const team = useMemo(() => [...people].sort(compareCrew), [people]);
+  const kindsByUser = useMemo(() => {
+    const map = new Map<string, StayKind[]>();
+    for (const task of allRooms) {
+      const userId = roomAssign[task.roomId!];
+      if (userId) map.set(userId, [...(map.get(userId) ?? []), kindOf(task)]);
+    }
+    return map;
+  }, [allRooms, roomAssign]);
+
+  const options: AutoAssignRunOptions = {
+    date,
+    workingTodayUserIds: crew.workingTodayUserIds,
+    restantAssigneeUserIds: crew.restantAssigneeUserIds,
+    lateShiftUserIds: crew.lateShiftUserIds,
+    publicAssigneeUserIds: crew.publicAssigneeUserIds,
+    dayRules: crew.dayRules,
+  };
+  const suggestion = useMutation({
+    mutationFn: () =>
+      api<AutoAssignPreviewResponse>('/assignments/daily-plan/preview', {
+        method: 'POST',
+        body: JSON.stringify(options),
+      }),
+    onSuccess: (res) => {
+      setRoomAssign(Object.fromEntries(res.roomAssignments.map((a) => [a.roomId, a.userId])));
+      setSuggested(true);
+      setChanged(false);
+      setSelectedUserId(null);
+      // The suggestion follows the checkouts of this moment, so the rooms have to show them too.
+      void qc.invalidateQueries({ queryKey: ['assignments', 'daily-plan', 'paint'] });
+    },
+  });
+  const requestSuggestion = suggestion.mutate;
+
+  /** Who starts when rooms are handed out by hand. */
+  const firstToPaint = useMemo(() => {
+    const cleans = team.filter((p) => !p.isPublic && !crew.restantAssigneeUserIds.includes(p.id));
+    return (cleans[0] ?? team[0])?.id ?? null;
+  }, [team, crew.restantAssigneeUserIds]);
 
   useEffect(() => {
-    if (!open) {
-      setSeeded(false);
-      setSelectedUserId(null);
-      setRoomAssign({});
-      setPublicAssign({});
-      setWarnOpen(false);
-      setDirtyLocal(false);
+    if (!open || !planQ.data || planQ.isFetching || seeded) return;
+    setSeeded(true);
+    if (crew.mode === 'auto') {
+      requestSuggestion();
       return;
     }
-    if (!planQ.data || seeded) return;
-    const restantIds = restantTasks.map((t) => t.roomId!).filter(Boolean);
-    const publicIds = publicTasks.map((t) => t.publicAreaId!).filter(Boolean);
-    setRoomAssign(seedEvenSplit(restantIds, crew.restantAssigneeUserIds));
-    setPublicAssign(seedEvenSplit(publicIds, crew.publicAssigneeUserIds));
-    setSelectedUserId(crew.workingTodayUserIds.slice().sort()[0] ?? null);
-    setSeeded(true);
-    setDirtyLocal(false);
+    // A saved day opens as it was saved, without people who are no longer in today's crew.
+    // A new day starts empty, only the restants are already with the people chosen for them.
+    const crewIds = new Set(crew.workingTodayUserIds);
+    const saved = Object.fromEntries(
+      allRooms.flatMap((task) =>
+        task.assigneeUserId && crewIds.has(task.assigneeUserId)
+          ? [[task.roomId!, task.assigneeUserId]]
+          : [],
+      ),
+    );
+    const isSaved = planQ.data.status === 'SAVED' && Object.keys(saved).length > 0;
+    setRoomAssign(
+      isSaved
+        ? saved
+        : seedEvenSplit(
+            groupByFloor(restants).flatMap(([, rooms]) => rooms.map((task) => task.roomId!)),
+            crew.restantAssigneeUserIds,
+          ),
+    );
+    setSelectedUserId(firstToPaint);
   }, [
     open,
     planQ.data,
+    planQ.isFetching,
     seeded,
-    restantTasks,
-    publicTasks,
-    crew.restantAssigneeUserIds,
-    crew.publicAssigneeUserIds,
-    crew.workingTodayUserIds,
+    allRooms,
+    restants,
+    requestSuggestion,
+    crew,
+    firstToPaint,
   ]);
 
+  // Saving with open rooms: the button waits a moment, so nobody clicks it by habit.
   useEffect(() => {
-    if (!warnOpen) return;
-    setWarnSeconds(5);
-    const id = window.setInterval(() => {
-      setWarnSeconds((s) => {
-        if (s <= 1) {
-          window.clearInterval(id);
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+    if (question !== 'incomplete') return;
+    setWaitSeconds(WAIT_SECONDS);
+    const id = window.setInterval(() => setWaitSeconds((s) => Math.max(0, s - 1)), 1000);
     return () => window.clearInterval(id);
-  }, [warnOpen]);
+  }, [question]);
 
-  const unassignedRooms = useMemo(() => {
-    const rooms = [...dirtyTasks, ...restantTasks];
-    return rooms.filter((t) => t.roomId && !roomAssign[t.roomId]);
-  }, [dirtyTasks, restantTasks, roomAssign]);
-
-  const unassignedPublics = useMemo(
-    () => publicTasks.filter((t) => t.publicAreaId && !publicAssign[t.publicAreaId]),
-    [publicTasks, publicAssign],
-  );
-
-  const totalRooms = dirtyTasks.length + restantTasks.length;
-  const assignedRooms = totalRooms - unassignedRooms.length;
-  const progressPct = totalRooms > 0 ? Math.round((assignedRooms / totalRooms) * 100) : 100;
+  const openCount = allRooms.filter((task) => !roomAssign[task.roomId!]).length;
+  const givenCount = allRooms.length - openCount;
 
   const save = useMutation({
     mutationFn: async () => {
-      const date = crew.date?.trim() || undefined;
       await api<DailyCleaningPlanResponse>('/assignments/daily-plan/run', {
         method: 'POST',
         body: JSON.stringify({
-          date,
-          workingTodayUserIds: crew.workingTodayUserIds,
-          restantAssigneeUserIds: crew.restantAssigneeUserIds,
-          lateShiftUserIds: crew.lateShiftUserIds.filter((id) => workingSet.has(id)),
-          publicAssigneeUserIds: crew.publicAssigneeUserIds,
+          ...options,
           inspectorUserIds: crew.inspectorUserIds,
           dirtyRoomAssignments: Object.entries(roomAssign).map(([roomId, userId]) => ({
             roomId,
             userId,
           })),
-          publicAreaAssignments: Object.entries(publicAssign).map(([publicAreaId, userId]) => ({
-            publicAreaId,
-            userId,
-          })),
-        }),
+        } satisfies AutoAssignRunOptions),
       });
-      const saveQs = date ? `?date=${encodeURIComponent(date)}` : '';
-      return api<DailyCleaningPlanResponse>(`/assignments/daily-plan/save${saveQs}`, {
-        method: 'POST',
-      });
+      return api<DailyCleaningPlanResponse>(
+        `/assignments/daily-plan/save${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+        { method: 'POST' },
+      );
     },
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['assignments'] });
       await qc.invalidateQueries({ queryKey: ['rooms'] });
-      setWarnOpen(false);
       onSaved?.();
-      onClose();
     },
   });
 
-  function requestSave() {
-    if (unassignedRooms.length > 0 || unassignedPublics.length > 0) {
-      setWarnOpen(true);
-      return;
-    }
-    save.mutate();
-  }
-
-  function paintRoom(roomId: string) {
-    if (!selectedUserId) return;
-    setDirtyLocal(true);
+  function give(roomId: string, userId: string | null) {
+    setChanged(true);
     setRoomAssign((prev) => {
       const next = { ...prev };
-      if (next[roomId] === selectedUserId) delete next[roomId];
-      else next[roomId] = selectedUserId;
+      if (userId) next[roomId] = userId;
+      else delete next[roomId];
       return next;
     });
   }
 
-  function paintPublic(publicAreaId: string) {
-    if (!selectedUserId) return;
-    setDirtyLocal(true);
-    setPublicAssign((prev) => {
-      const next = { ...prev };
-      if (next[publicAreaId] === selectedUserId) delete next[publicAreaId];
-      else next[publicAreaId] = selectedUserId;
-      return next;
-    });
+  function tapRoom(task: DailyCleaningTaskDto, anchor: DOMRect) {
+    if (!selectedUserId) setMenu({ task, anchor });
+    else give(task.roomId!, roomAssign[task.roomId!] === selectedUserId ? null : selectedUserId);
   }
 
-  function handleClose() {
-    if (dirtyLocal && !window.confirm(t('discardPaintConfirm'))) return;
-    onClose();
+  function allowDrop(e: DragEvent, userId: string) {
+    if (!draggedRoomId.current) return;
+    e.preventDefault();
+    setDropUserId(userId);
   }
+
+  function clearAll() {
+    setChanged(true);
+    setSuggested(false);
+    setRoomAssign({});
+    setSelectedUserId((id) => id ?? firstToPaint);
+  }
+
+  const leave = (how: 'discard' | 'exit') => {
+    if (changed) setQuestion(how);
+    else if (how === 'exit') onExit();
+    else onClose();
+  };
 
   const rootRef = useRef<HTMLDivElement>(null);
-  useOverlayKeyboard({ open, onClose: handleClose, containerRef: rootRef });
-
-  const selectedColor = selectedUserId ? colorByUser.get(selectedUserId) : undefined;
+  useOverlayKeyboard({
+    open,
+    containerRef: rootRef,
+    initialFocus: false,
+    // Escape takes one step back at a time.
+    onClose: () => {
+      if (question) setQuestion(null);
+      else if (menu) setMenu(null);
+      else if (selectedUserId) setSelectedUserId(null);
+      else leave('discard');
+    },
+  });
 
   if (!open) return null;
 
-  return (
-    <div
-      ref={rootRef}
-      className="fixed inset-0 z-[60] flex flex-col text-white"
-      style={{
-        background:
-          'radial-gradient(1200px 500px at 10% -10%, rgba(59,111,160,0.22), transparent 55%), radial-gradient(900px 420px at 90% 0%, rgba(42,157,143,0.12), transparent 50%), #0c121a',
-      }}
-    >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#111923]/80 px-4 py-3.5 backdrop-blur-md sm:px-6">
-        <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-muted">
-            {t('paintEyebrow')}
-          </p>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight sm:text-xl">{t('paintTitle')}</h2>
-          <p className="mt-0.5 text-xs text-sidebar-muted">{t('selectCleanerHint')}</p>
-        </div>
-        <button
-          type="button"
-          className="rounded-full border border-white/10 bg-white/5 p-2 text-sidebar-muted transition hover:bg-white/10 hover:text-white"
-          aria-label={tCommon('close')}
-          onClick={handleClose}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <path
-              d="M18 6L6 18M6 6l12 12"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      </header>
+  const isSuggestion = crew.mode === 'auto' || suggested;
+  const busy = !seeded || suggestion.isPending;
+  const stillIn = departures.filter((task) => kindOf(task) === 'guest').length;
+  const extensive = restants.filter((task) => task.isExtensiveRestant).length;
+  const selected = selectedUserId ? personById.get(selectedUserId) : undefined;
+  const suggestLabel = t(isSuggestion ? 'suggestAgain' : 'assignAuto');
+  const summary =
+    openCount > 0
+      ? t('openRooms', { open: openCount, total: allRooms.length })
+      : t('allGiven', { total: allRooms.length });
 
-      <div className="shrink-0 border-b border-white/10 bg-[#141c28]/75 px-4 py-3 backdrop-blur-sm sm:px-6">
-        <div className="flex gap-2.5 overflow-x-auto pb-1 sidebar-scroll">
-          {cleaners.map((c) => {
-            const selected = selectedUserId === c.id;
-            const roomCount = roomCountByUser[c.id] ?? 0;
+  const questions: Record<
+    Question,
+    { title: string; text: string; confirm: string; disabled?: boolean; run: () => void }
+  > = {
+    incomplete: {
+      title: t('incompleteTitle', { count: openCount }),
+      text: t('incompleteText'),
+      confirm: waitSeconds > 0 ? `${t('saveAnyway')} (${waitSeconds})` : t('saveAnyway'),
+      disabled: waitSeconds > 0,
+      run: () => save.mutate(),
+    },
+    suggest: {
+      title: t('suggestTitle'),
+      text: t('changesLost'),
+      confirm: suggestLabel,
+      run: () => requestSuggestion(),
+    },
+    clear: {
+      title: t('clearTitle'),
+      text: t('clearText'),
+      confirm: t('clearConfirm'),
+      run: clearAll,
+    },
+    discard: {
+      title: t('discardTitle'),
+      text: t('changesLost'),
+      confirm: t('discardConfirm'),
+      run: onClose,
+    },
+    exit: {
+      title: t('discardTitle'),
+      text: t('changesLost'),
+      confirm: t('discardConfirm'),
+      run: onExit,
+    },
+  };
+  const asked = question ? questions[question] : null;
+
+  function tile(task: DailyCleaningTaskDto) {
+    const owner = personById.get(roomAssign[task.roomId!] ?? '');
+    const kind = kindOf(task);
+    const state = texts.stay(kind, task.isDepartureToday);
+    const ownerName = owner?.name ?? t('open');
+    return (
+      <button
+        key={task.id}
+        type="button"
+        draggable
+        className={clsx(
+          'ra-paint-tile',
+          selected && owner && owner.id !== selected.id && 'is-faded',
+        )}
+        style={owner ? { background: owner.color } : undefined}
+        title={state}
+        aria-label={`${t('roomTitle', { room: task.roomNumber ?? '' })}, ${state}, ${ownerName}`}
+        onClick={(e) => tapRoom(task, e.currentTarget.getBoundingClientRect())}
+        onDragStart={(e) => {
+          e.dataTransfer.setData('text/plain', task.roomNumber ?? '');
+          e.dataTransfer.effectAllowed = 'move';
+          draggedRoomId.current = task.roomId;
+        }}
+        onDragEnd={() => {
+          draggedRoomId.current = null;
+          setDropUserId(null);
+        }}
+      >
+        {task.roomNumber ?? '–'}
+        <StayChip kind={kind} />
+        <small>{ownerName}</small>
+      </button>
+    );
+  }
+
+  function section(title: string, detail: string, rooms: DailyCleaningTaskDto[], empty: string) {
+    return (
+      <section className="ra-card ra-section">
+        <h2>
+          {title}
+          {rooms.length > 0 && <span>{detail}</span>}
+        </h2>
+        {rooms.length === 0 ? (
+          <p className="ra-sub">{empty}</p>
+        ) : (
+          <div className="ra-floors">
+            {groupByFloor(rooms).map(([floor, list]) => (
+              <div key={floor} className="ra-floor">
+                <span>{floorLabel(floor)}</span>
+                <div className="ra-tiles">{list.map(tile)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <div ref={rootRef} className="ra ra-paint" role="dialog" aria-modal="true" aria-label={t('title')}>
+      <aside className="ra-team">
+        <h2>{t('team')}</h2>
+        <div className="ra-team-list ra-scroll" role="group" aria-label={t('team')}>
+          {team.map((p) => {
+            const kinds = kindsByUser.get(p.id) ?? [];
+            const tags = texts.tags(p);
             return (
               <button
-                key={c.id}
+                key={p.id}
                 type="button"
-                onClick={() => setSelectedUserId(c.id)}
-                className={clsx(
-                  'group relative flex min-w-[168px] shrink-0 overflow-hidden rounded-xl border text-left transition',
-                  selected
-                    ? 'border-white/30 bg-[#1A2332] shadow-[0_0_0_2px_rgba(255,255,255,0.18)]'
-                    : 'border-white/10 bg-[#1A2332]/80 hover:border-white/20 hover:bg-[#1e2a3a]',
-                )}
+                className={clsx('ra-mate', dropUserId === p.id && 'is-over')}
+                aria-pressed={selectedUserId === p.id}
+                onClick={() => setSelectedUserId(selectedUserId === p.id ? null : p.id)}
+                onDragEnter={(e) => allowDrop(e, p.id)}
+                onDragOver={(e) => allowDrop(e, p.id)}
+                onDragLeave={() => setDropUserId(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDropUserId(null);
+                  if (draggedRoomId.current) give(draggedRoomId.current, p.id);
+                  draggedRoomId.current = null;
+                }}
               >
-                <span
-                  className="w-1.5 shrink-0 self-stretch"
-                  style={{ backgroundColor: c.color }}
-                  aria-hidden
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5">
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="truncate text-sm font-semibold text-white">{c.name}</span>
-                    <span
-                      className={clsx(
-                        'mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-[#1A2332]',
-                        selected ? 'scale-110' : 'opacity-80',
-                      )}
-                      style={{ backgroundColor: c.color }}
-                      aria-hidden
-                    />
+                <PersonPhoto name={p.name} color={p.color} />
+                <span>
+                  <span className="ra-cut block">
+                    <b>{p.name}</b> {tags && <small>{tags}</small>}
                   </span>
-                  <span className="text-[11px] font-medium tabular-nums text-slate-300">
-                    {t('paintRoomCount', { count: roomCount })}
-                  </span>
-                  {(c.isLate || c.isRestant || c.isInspect) && (
-                    <span className="flex flex-wrap gap-1">
-                      {c.isLate ? (
-                        <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-200">
-                          {t('badgeLate')}
-                        </span>
-                      ) : null}
-                      {c.isRestant ? (
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-300">
-                          {t('restants')}
-                        </span>
-                      ) : null}
-                      {c.isInspect ? (
-                        <span className="rounded bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-200">
-                          {t('badgeInspect')}
-                        </span>
-                      ) : null}
-                    </span>
-                  )}
+                  <small className="ra-cut is-note">{texts.rooms(countKinds(kinds))}</small>
                 </span>
+                <span className="ra-count">{kinds.length}</span>
               </button>
             );
           })}
         </div>
-      </div>
-
-      <div className="sidebar-scroll min-h-0 flex-1 space-y-7 overflow-y-auto px-4 py-5 sm:px-6">
-        {planQ.isLoading ? (
-          <p className="text-sm text-sidebar-muted">{t('loadingStaff')}</p>
-        ) : (
-          <>
-            <PaintSection
-              title={t('sectionDirty')}
-              count={dirtyTasks.length}
-              empty={dirtyByFloor.length === 0 ? t('noDirtyForPreview') : null}
-            >
-              <div className="space-y-5">
-                {dirtyByFloor.map(([floor, tasks]) => (
-                  <div key={String(floor)}>
-                    <div className="mb-2.5 flex items-center gap-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                        {floor === 'none' ? '—' : floorLabel(floor)}
-                      </p>
-                      <span className="h-px flex-1 bg-white/8" />
-                      <span className="text-[10px] tabular-nums text-sidebar-muted">{tasks.length}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {tasks.map((task) => (
-                        <PaintTile
-                          key={task.id}
-                          label={task.roomNumber ?? '—'}
-                          color={
-                            task.roomId && roomAssign[task.roomId]
-                              ? colorByUser.get(roomAssign[task.roomId]!)
-                              : undefined
-                          }
-                          brushColor={selectedColor}
-                          onClick={() => task.roomId && paintRoom(task.roomId)}
-                          disabled={!selectedUserId}
-                          isDepartureToday={task.isDepartureToday === true}
-                          guestCheckedOut={task.guestCheckedOut === true}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </PaintSection>
-
-            <PaintSection
-              title={t('sectionRestants')}
-              count={restantTasks.length}
-              empty={restantTasks.length === 0 ? t('noRestantsPaint') : null}
-            >
-              <div className="flex flex-wrap gap-2">
-                {restantTasks.map((task) => (
-                  <PaintTile
-                    key={task.id}
-                    label={task.roomNumber ?? '—'}
-                    sub={task.isExtensiveRestant ? t('extensiveRestantShort') : undefined}
-                    highlight={task.isExtensiveRestant === true}
-                    color={
-                      task.roomId && roomAssign[task.roomId]
-                        ? colorByUser.get(roomAssign[task.roomId]!)
-                        : undefined
-                    }
-                    brushColor={selectedColor}
-                    onClick={() => task.roomId && paintRoom(task.roomId)}
-                    disabled={!selectedUserId}
-                    isDepartureToday={task.isDepartureToday === true}
-                    guestCheckedOut={task.guestCheckedOut === true}
-                  />
-                ))}
-              </div>
-            </PaintSection>
-
-            <PaintSection
-              title={t('sectionPublic')}
-              count={publicTasks.length}
-              empty={publicTasks.length === 0 ? t('noPublicPaint') : null}
-            >
-              <div className="flex flex-wrap gap-2">
-                {publicTasks.map((task) => (
-                  <PaintTile
-                    key={task.id}
-                    label={task.publicAreaName ?? '—'}
-                    sub={task.floor != null ? floorLabel(task.floor) : undefined}
-                    color={
-                      task.publicAreaId && publicAssign[task.publicAreaId]
-                        ? colorByUser.get(publicAssign[task.publicAreaId]!)
-                        : undefined
-                    }
-                    brushColor={selectedColor}
-                    onClick={() => task.publicAreaId && paintPublic(task.publicAreaId)}
-                    disabled={!selectedUserId}
-                    wide
-                  />
-                ))}
-              </div>
-            </PaintSection>
-          </>
-        )}
-      </div>
-
-      <footer className="flex shrink-0 flex-col gap-3 border-t border-white/10 bg-[#111923]/95 px-4 py-3.5 backdrop-blur-md sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-action transition-[width] duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-          <p className="shrink-0 text-xs tabular-nums text-sidebar-muted">
-            {t('paintProgress', { assigned: assignedRooms, total: totalRooms })}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-sidebar-muted">
-            {t('unassignedSummary', {
-              rooms: unassignedRooms.length,
-              publics: unassignedPublics.length,
-            })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              className="min-h-[44px] border-sidebar-border bg-transparent text-white hover:bg-white/10"
-              onClick={handleClose}
-            >
-              {tCommon('cancel')}
-            </Button>
-            <Button
-              variant="action"
-              className="min-h-[44px]"
-              disabled={save.isPending || planQ.isLoading || cleaners.length === 0}
-              onClick={requestSave}
-            >
-              {save.isPending ? t('saving') : t('saveAssignment')}
-            </Button>
-          </div>
-        </div>
-        {save.isError ? (
-          <p className="text-sm text-rose-400">
-            {(save.error as Error)?.message || t('runError')}
-          </p>
-        ) : null}
-      </footer>
-
-      {warnOpen ? (
-        <div
-          className="absolute inset-0 z-10 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
-          role="presentation"
-        >
-          <div
-            className="w-full max-w-md rounded-card border border-amber-400/40 bg-[#1A2332] p-5 shadow-lift"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="paint-incomplete-title"
-          >
-            <h3 id="paint-incomplete-title" className="text-base font-semibold text-amber-100">
-              {t('incompleteTitle')}
-            </h3>
-            <ul className="mt-3 space-y-2 text-sm text-slate-200">
-              {unassignedRooms.length > 0 ? (
-                <li className="font-medium text-amber-50">
-                  {t('incompleteRooms', { count: unassignedRooms.length })}
-                </li>
-              ) : null}
-              {unassignedPublics.length > 0 ? (
-                <li>{t('incompletePublic', { count: unassignedPublics.length })}</li>
-              ) : null}
-            </ul>
-            <p className="mt-3 text-xs text-sidebar-muted">
-              {warnSeconds > 0 ? t('incompleteWait', { seconds: warnSeconds }) : null}
-            </p>
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <Button
-                variant="secondary"
-                className="border-sidebar-border bg-transparent text-white hover:bg-white/10"
-                onClick={() => setWarnOpen(false)}
-              >
-                {tCommon('cancel')}
-              </Button>
-              <Button
-                variant="action"
-                disabled={warnSeconds > 0 || save.isPending}
-                onClick={() => save.mutate()}
-              >
-                {save.isPending ? t('saving') : t('confirmSaveAnyway')}
-              </Button>
+        <div className="ra-team-foot">
+          <div className="fo-desk">
+            <div>
+              <span>
+                <b>{departures.length - stillIn}</b>
+                {t('statGone')}
+              </span>
+              <span>
+                <b>{stillIn}</b>
+                {t('statStillIn')}
+              </span>
+              <span>
+                <b>{restants.length}</b>
+                {t('restants')}
+              </span>
             </div>
+            <div className="fo-done" aria-hidden>
+              <i style={{ width: `${(givenCount / Math.max(1, allRooms.length)) * 100}%` }} />
+            </div>
+            <p>{summary}</p>
           </div>
         </div>
-      ) : null}
-    </div>
-  );
-}
+      </aside>
 
-function PaintSection({
-  title,
-  count,
-  empty,
-  children,
-}: {
-  title: string;
-  count: number;
-  empty: string | null;
-  children: ReactNode;
-}) {
-  return (
-    <section className="rounded-2xl border border-white/10 bg-[#1A2332]/55 p-4 sm:p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-sidebar-muted">
-          {title}
-        </h3>
-        <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-slate-300">
-          {count}
-        </span>
-      </div>
-      {empty ? <p className="text-sm text-sidebar-muted">{empty}</p> : children}
-    </section>
-  );
-}
+      <main className="ra-main">
+        <header className="ra-bar">
+          <span className="fo-tile is-here ra-desktop">
+            <DuoBoard className="h-6 w-6" />
+          </span>
+          <button
+            type="button"
+            className="fo-tile ra-phone"
+            aria-label={tCommon('back')}
+            onClick={() => leave('discard')}
+          >
+            <CaretRight className="h-4 w-4 rotate-180" />
+          </button>
+          <div>
+            <h1 className="ra-cut">{t(isSuggestion ? 'suggestionTitle' : 'assignManual')}</h1>
+            <p className="ra-sub">
+              {selected ? (
+                t('tapFor', { name: selected.name })
+              ) : (
+                <>
+                  <span className="ra-desktop">{t('dragOrTap')}</span>
+                  <span className="ra-phone">{t('tapAndChoose')}</span>
+                </>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ra-x ra-phone"
+            aria-label={tCommon('close')}
+            onClick={() => leave('exit')}
+          >
+            <IconX className="h-[18px] w-[18px]" />
+          </button>
+        </header>
+        <div className="ra-actions">
+          <p className="ra-sub">{summary}</p>
+          <button type="button" className="ra-btn ra-desktop" onClick={() => leave('discard')}>
+            {tCommon('back')}
+          </button>
+          <button
+            type="button"
+            className="ra-btn"
+            disabled={busy || save.isPending || givenCount === 0}
+            onClick={() => setQuestion('clear')}
+          >
+            {t('clearAll')}
+          </button>
+          <button
+            type="button"
+            className="ra-btn"
+            disabled={busy || save.isPending}
+            onClick={() => (changed ? setQuestion('suggest') : requestSuggestion())}
+          >
+            {suggestLabel}
+          </button>
+          <button
+            type="button"
+            className="ra-btn is-main"
+            disabled={busy || save.isPending || people.length === 0}
+            onClick={() => (openCount > 0 ? setQuestion('incomplete') : save.mutate())}
+          >
+            {tCommon(save.isPending ? 'saving' : 'save')}
+          </button>
+        </div>
+        <div className="ra-rooms ra-scroll">
+          {save.isError && (
+            <p className="ra-note" role="alert">
+              {t('runError')}
+            </p>
+          )}
+          {suggestion.isError && (
+            <p className="ra-note" role="alert">
+              {t('suggestError')}
+            </p>
+          )}
+          {planQ.isError ? (
+            <p className="ra-note" role="alert">
+              {t('loadError')}
+            </p>
+          ) : busy ? (
+            <p className="ra-sub" role="status">
+              {suggestion.isPending ? t('suggesting') : tCommon('loading')}
+            </p>
+          ) : (
+            <>
+              {section(
+                t('departures'),
+                `${t('guestsGone', { count: departures.length - stillIn })}, ${t('guestsStillIn', { count: stillIn })}`,
+                departures,
+                t('noDepartures'),
+              )}
+              {section(
+                t('restants'),
+                t('restantsDetail', { normal: restants.length - extensive, extensive }),
+                restants,
+                t('noRestants'),
+              )}
+            </>
+          )}
+        </div>
+      </main>
 
-function PaintTile({
-  label,
-  sub,
-  color,
-  brushColor,
-  onClick,
-  disabled,
-  wide,
-  highlight,
-  isDepartureToday,
-  guestCheckedOut,
-}: {
-  label: string;
-  sub?: string;
-  color?: string;
-  brushColor?: string;
-  onClick: () => void;
-  disabled?: boolean;
-  wide?: boolean;
-  highlight?: boolean;
-  isDepartureToday?: boolean;
-  guestCheckedOut?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={clsx(
-        'relative rounded-lg border px-2.5 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-40',
-        wide ? 'min-w-[148px]' : 'min-w-[56px]',
-        color
-          ? 'border-transparent text-white shadow-[0_1px_0_rgba(0,0,0,0.25)]'
-          : 'border-dashed border-white/20 bg-white/[0.03] text-slate-200 hover:border-white/35 hover:bg-white/[0.07]',
-        highlight && !color && 'ring-2 ring-orange-400/80 border-orange-400/50 bg-orange-500/15',
-        highlight && color && 'ring-2 ring-orange-200/90',
+      {menu && (
+        <RoomPopover
+          anchor={menu.anchor}
+          roomNumber={menu.task.roomNumber ?? ''}
+          subtitle={[
+            floorLabel(roomFloor(menu.task)),
+            menu.task.workType === 'RESTANT'
+              ? t('restant')
+              : menu.task.isDepartureToday && t('departure'),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          state={
+            <>
+              <StayChip kind={kindOf(menu.task)} />
+              {texts.stay(kindOf(menu.task), menu.task.isDepartureToday)}
+            </>
+          }
+          people={team.map((p) => ({
+            id: p.id,
+            name: p.name,
+            color: p.color,
+            rooms: kindsByUser.get(p.id)?.length ?? 0,
+          }))}
+          currentId={roomAssign[menu.task.roomId!] ?? null}
+          noneLabel={t('noPerson')}
+          noneDisabled={!roomAssign[menu.task.roomId!]}
+          onAssign={(userId) => {
+            give(menu.task.roomId!, userId);
+            setMenu(null);
+          }}
+          onClose={() => setMenu(null)}
+        />
       )}
-      style={
-        color
-          ? { backgroundColor: color }
-          : brushColor
-            ? { boxShadow: `inset 0 0 0 1px ${brushColor}55` }
-            : undefined
-      }
-    >
-      <span className="flex items-start justify-between gap-1.5">
-        <span className="block text-sm font-semibold tabular-nums leading-none tracking-tight">
-          {label}
-        </span>
-        {isDepartureToday ? (
-          <GuestStayTypeIcons
-            stay={{
-              isDepartureToday: true,
-              checkOut: guestCheckedOut === true,
-              ocoDone: guestCheckedOut === true,
-            }}
-            size="xs"
-            onColor={Boolean(color)}
-          />
-        ) : null}
-      </span>
-      {sub ? <span className="mt-1 block text-[10px] opacity-80">{sub}</span> : null}
-    </button>
+      {asked && (
+        <AskDialog
+          title={asked.title}
+          text={asked.text}
+          confirm={asked.confirm}
+          disabled={asked.disabled}
+          onCancel={() => setQuestion(null)}
+          onConfirm={() => {
+            setQuestion(null);
+            asked.run();
+          }}
+        />
+      )}
+    </div>
   );
 }

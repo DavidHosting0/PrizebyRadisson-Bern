@@ -215,7 +215,7 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
               <TaskRow
                 key={task.id}
                 icon={DuoBuildings}
-                title={task.publicAreaName ?? '—'}
+                title={task.publicAreaName ?? t('publicCleaning')}
                 details={[floor(task)]}
                 side={
                   <button

@@ -14,7 +14,8 @@ import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
 const KINDS: PublicAreaKind[] = ['corridor', 'glass', 'elevator', 'staff', 'custom'];
 
 /** Offered cleaning intervals in days. */
-const FREQUENCY_DAYS = [1, 2, 3, 7];
+const FREQUENCY_DAYS = [1, 2, 3, 7, 14, 30, 90];
+const TIMES_PER_DAY = [1, 2, 3, 4];
 
 export default function PublicAreasPage() {
   const qc = useQueryClient();
@@ -33,6 +34,8 @@ export default function PublicAreasPage() {
   const [kind, setKind] = useState<PublicAreaKind>('corridor');
   const [floor, setFloor] = useState('');
   const [frequencyDays, setFrequencyDays] = useState(1);
+  const [timesPerDay, setTimesPerDay] = useState(1);
+  const [minutes, setMinutes] = useState('');
 
   const sync = useMutation({
     mutationFn: () =>
@@ -51,10 +54,14 @@ export default function PublicAreasPage() {
           kind,
           floor: floor.trim() ? Number(floor) : null,
           frequencyDays,
+          timesPerDay: frequencyDays === 1 ? timesPerDay : 1,
+          durationMinutes: Number(minutes) > 0 ? Math.round(Number(minutes)) : undefined,
         }),
       }),
     onSuccess: () => {
       setName('');
+      setMinutes('');
+      setTimesPerDay(1);
       qc.invalidateQueries({ queryKey: ['public-areas'] });
     },
   });
@@ -136,6 +143,29 @@ export default function PublicAreasPage() {
                   </option>
                 ))}
               </select>
+              {frequencyDays === 1 && (
+                <select
+                  className={APP_DARK_INPUT + ' min-h-[44px]'}
+                  aria-label={t('times')}
+                  value={timesPerDay}
+                  onChange={(e) => setTimesPerDay(Number(e.target.value))}
+                >
+                  {TIMES_PER_DAY.map((count) => (
+                    <option key={count} value={count}>
+                      {t('perDay', { count })}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                className={APP_DARK_INPUT + ' min-h-[44px] w-28'}
+                type="number"
+                min={1}
+                placeholder={t('minutes')}
+                aria-label={t('minutes')}
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+              />
               <Button
                 variant="action"
                 disabled={!name.trim() || create.isPending}
@@ -153,12 +183,11 @@ export default function PublicAreasPage() {
             {areas.map((a) => (
               <li key={a.id}>
                 <div className={APP_DARK_CARD + ' flex flex-wrap items-center gap-3 p-4'}>
-                  <div className="min-w-[140px] flex-1">
+                  <div className="w-full">
                     <p className="font-semibold text-white">{a.name}</p>
                     <p className="text-xs text-sidebar-muted">
                       {kindLabel(a.kind)}
                       {a.floor != null ? ` · ${floorLabel(a.floor)}` : ''}
-                      {a.isDueToday ? ` · ${t('dueToday')}` : ''}
                       {!a.isActive ? ` · ${t('inactive')}` : ''}
                     </p>
                   </div>
@@ -166,7 +195,13 @@ export default function PublicAreasPage() {
                     className={APP_DARK_INPUT + ' min-h-[44px]'}
                     value={a.frequencyDays}
                     onChange={(e) =>
-                      patch.mutate({ id: a.id, body: { frequencyDays: Number(e.target.value) } })
+                      patch.mutate({
+                        id: a.id,
+                        body: {
+                          frequencyDays: Number(e.target.value),
+                          ...(Number(e.target.value) > 1 ? { timesPerDay: 1 } : {}),
+                        },
+                      })
                     }
                   >
                     {FREQUENCY_DAYS.map((days) => (
@@ -178,20 +213,54 @@ export default function PublicAreasPage() {
                       <option value={a.frequencyDays}>{t('frequency', { days: a.frequencyDays })}</option>
                     )}
                   </select>
-                  <Button
-                    variant="ghost"
-                    className="text-sidebar-muted hover:bg-white/10 hover:text-white"
-                    onClick={() => patch.mutate({ id: a.id, body: { isActive: !a.isActive } })}
-                  >
-                    {a.isActive ? t('deactivate') : t('activate')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="text-sidebar-muted hover:bg-white/10 hover:text-white"
-                    onClick={() => remove.mutate(a.id)}
-                  >
-                    {tCommon('delete')}
-                  </Button>
+                  {(a.frequencyDays === 1 || a.timesPerDay > 1) && (
+                    <select
+                      className={APP_DARK_INPUT + ' min-h-[44px]'}
+                      aria-label={t('times')}
+                      value={a.timesPerDay}
+                      onChange={(e) =>
+                        patch.mutate({ id: a.id, body: { timesPerDay: Number(e.target.value) } })
+                      }
+                    >
+                      {[...new Set([...TIMES_PER_DAY, a.timesPerDay])].map((count) => (
+                        <option key={count} value={count}>
+                          {t('perDay', { count })}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <label className="flex items-center gap-2 text-xs text-sidebar-muted">
+                    <input
+                      key={a.durationMinutes ?? 'none'}
+                      className={APP_DARK_INPUT + ' min-h-[44px] w-20'}
+                      type="number"
+                      min={1}
+                      defaultValue={a.durationMinutes ?? ''}
+                      onBlur={(e) => {
+                        const next = Math.round(Number(e.target.value)) || null;
+                        if (next !== a.durationMinutes && (next === null || next > 0)) {
+                          patch.mutate({ id: a.id, body: { durationMinutes: next } });
+                        }
+                      }}
+                    />
+                    {t('minutes')}
+                  </label>
+                  <div className="ml-auto flex">
+                    <Button
+                      variant="ghost"
+                      className="text-sidebar-muted hover:bg-white/10 hover:text-white"
+                      onClick={() => patch.mutate({ id: a.id, body: { isActive: !a.isActive } })}
+                    >
+                      {a.isActive ? t('deactivate') : t('activate')}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="text-sidebar-muted hover:bg-white/10 hover:text-white"
+                      onClick={() => remove.mutate(a.id)}
+                    >
+                      {tCommon('delete')}
+                    </Button>
+                  </div>
                 </div>
               </li>
             ))}

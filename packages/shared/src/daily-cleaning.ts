@@ -12,6 +12,12 @@ export type DailyCleaningAssignee = {
   role: string;
   isLateShift: boolean;
   lateShiftSource: 'auto' | 'override' | 'none';
+  /** Room plan: has the supervisor role but works as a cleaner. */
+  plannedAsCleaner?: boolean;
+  /** Room plan, this day only: departures more (or fewer, below zero) than usual. */
+  roomDelta?: number;
+  /** Room plan, this day only: gets rooms on these floors first. */
+  floors?: number[];
 };
 
 export type DailyCleaningTaskDto = {
@@ -30,7 +36,9 @@ export type DailyCleaningTaskDto = {
   overdueDays: number | null;
   completedAt: string | null;
   completionReason?: DailyCleaningCompletionReason | null;
-  /** RESTANT only: guest already ≥5 nights in house — thorough clean. */
+  /** Room tasks only: someone is cleaning the room, or it is clean; it is not handed out again. */
+  isStarted?: boolean;
+  /** RESTANT only: thorough clean, due every 5 nights in house. */
   isExtensiveRestant?: boolean;
   /** Departure today from EMMA occupancy (room tasks only). */
   isDepartureToday?: boolean;
@@ -90,6 +98,15 @@ export type DailyCleaningPlanResponse = {
   summaries: DailyCleaningSummary[];
 };
 
+/** What the supervisor sets for one person, for one day only. */
+export type CrewDayRule = {
+  userId: string;
+  /** Departures more (or fewer, below zero) than usual. */
+  roomDelta?: number;
+  /** Rooms on these floors first; empty = any floor. */
+  floors?: number[];
+};
+
 /** Options chosen in the board auto-assign setup dialog. */
 export type AutoAssignRunOptions = {
   date?: string;
@@ -105,6 +122,8 @@ export type AutoAssignRunOptions = {
   publicAssigneeUserIds?: string[];
   /** Who inspects cleaned rooms today (CLEANER + supervisors; not HTC). */
   inspectorUserIds?: string[];
+  /** Rules for single people, for this day only. */
+  dayRules?: CrewDayRule[];
   /** Optional exact dirty-room counts per user (supervisor override in preview). */
   dirtyRoomTargets?: Array<{ userId: string; count: number }>;
   /** Optional exact dirty-room placements (drag/move in the setup dialog). */
@@ -135,6 +154,8 @@ export type AutoAssignPreviewResponse = {
   date: string;
   dirtyRoomTotal: number;
   people: AutoAssignPreviewPerson[];
+  /** The suggestion itself: every departure and stayover room with its person. */
+  roomAssignments: Array<{ roomId: string; userId: string }>;
 };
 
 export type DailyInspectionTaskStatus = 'PENDING' | 'CLAIMED' | 'DONE' | 'CANCELLED';
@@ -166,6 +187,9 @@ export type PublicAreaDto = {
   floor: number | null;
   kind: PublicAreaKind;
   frequencyDays: number;
+  timesPerDay: number;
+  /** Minutes for one time; null when unknown. */
+  durationMinutes: number | null;
   lastCompletedOn: string | null;
   isActive: boolean;
   isDueToday: boolean;
@@ -188,6 +212,6 @@ export type MyDailyTaskDto = {
   /** Guest has checked out (or OCO done) — relevant when isDepartureToday. */
   guestCheckedOut?: boolean;
   guestName?: string | null;
-  /** RESTANT only: guest already ≥5 nights in house — thorough clean. */
+  /** RESTANT only: thorough clean, due every 5 nights in house. */
   isExtensiveRestant?: boolean;
 };

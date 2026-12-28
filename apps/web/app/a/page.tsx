@@ -32,6 +32,8 @@ type UserRow = {
   titlePrefix: string;
   chatTitlePrefix?: string | null;
   isActive: boolean;
+  /** Supervisors only: gets as many rooms as a cleaner. */
+  plannedAsCleaner?: boolean;
   createdAt: string;
   permissionGrants?: { permission: string }[];
   roles?: CustomRole[];
@@ -120,6 +122,7 @@ export default function AdminUserManagementPage() {
         titlePrefix?: string;
         chatTitlePrefix?: string | null;
         isActive?: boolean;
+        plannedAsCleaner?: boolean;
         password?: string;
         permissionGrants?: string[];
         roleIds?: string[];
@@ -306,6 +309,7 @@ function UserUpsertModal({
     titlePrefix: string;
     chatTitlePrefix: string | null;
     isActive: boolean;
+    plannedAsCleaner: boolean;
     password?: string;
     permissionGrants: string[];
     roleIds: string[];
@@ -327,6 +331,7 @@ function UserUpsertModal({
   // derived from the chosen title prefix; admins don't pick it explicitly.
   const role = accountTypeForTitlePrefix(titlePrefix);
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
+  const [plannedAsCleaner, setPlannedAsCleaner] = useState(initial?.plannedAsCleaner ?? false);
   const [extraGrantCodes, setExtraGrantCodes] = useState<string[]>(() =>
     initial?.permissionGrants?.map((g) => g.permission) ?? [],
   );
@@ -388,6 +393,7 @@ function UserUpsertModal({
       titlePrefix: string;
       chatTitlePrefix: string | null;
       isActive: boolean;
+      plannedAsCleaner: boolean;
       password?: string;
       permissionGrants: string[];
       roleIds: string[];
@@ -398,6 +404,7 @@ function UserUpsertModal({
       titlePrefix,
       chatTitlePrefix: chatTitlePrefix === '' ? null : chatTitlePrefix,
       isActive,
+      plannedAsCleaner: role === 'SUPERVISOR' && plannedAsCleaner,
       permissionGrants: extraGrantCodes,
       roleIds,
     };
@@ -508,6 +515,20 @@ function UserUpsertModal({
               ))}
             </select>
           </label>
+          {mode === 'edit' && role === 'SUPERVISOR' && (
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-border text-action focus:ring-action/30"
+                checked={plannedAsCleaner}
+                onChange={(e) => setPlannedAsCleaner(e.target.checked)}
+              />
+              <span>
+                <span className="font-medium text-ink">{t('plannedAsCleaner')}</span>
+                <span className="mt-0.5 block text-xs text-ink-muted">{t('plannedAsCleanerHint')}</span>
+              </span>
+            </label>
+          )}
           {mode === 'edit' && (
             <label className="flex cursor-pointer items-center gap-3 text-sm">
               <input

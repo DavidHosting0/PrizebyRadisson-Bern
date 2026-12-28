@@ -88,7 +88,9 @@ export class AssignmentsService {
         where: { date: new Date(`${dateIso}T00:00:00.000Z`) },
         include: { tasks: true },
       });
-      const task = plan?.tasks.find((t) => t.roomId === roomId);
+      const task =
+        plan?.tasks.find((t) => t.roomId === roomId) ??
+        (plan && (await this.daily.addStartedRoom(dateIso, plan.id, roomId)));
       if (task) {
         await this.daily.patchTask(
           task.id,

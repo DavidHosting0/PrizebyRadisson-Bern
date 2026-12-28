@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  EXTENSIVE_RESTANT_MIN_NIGHTS,
+  EXTENSIVE_RESTANT_EVERY_NIGHTS,
   calendarDaysBetween,
   deriveGuestStaySignals,
 } from '@housekeeping/shared';
@@ -32,11 +32,21 @@ describe('deriveGuestStaySignals extensive restant', () => {
     assert.equal(s.isExtensiveRestant, false);
   });
 
-  it('is extensive from 5 nights in house', () => {
+  it('is extensive after 5 nights in house', () => {
     const s = deriveGuestStaySignals({ ...base, today: '2026-09-06' });
     assert.equal(s.isRestant, true);
-    assert.equal(s.nightsInHouse, EXTENSIVE_RESTANT_MIN_NIGHTS);
+    assert.equal(s.nightsInHouse, EXTENSIVE_RESTANT_EVERY_NIGHTS);
     assert.equal(s.isExtensiveRestant, true);
+  });
+
+  it('comes back every 5 nights, not every day after the first 5', () => {
+    const extensive = (today: string) =>
+      deriveGuestStaySignals({ ...base, today }).isExtensiveRestant;
+    assert.equal(extensive('2026-09-07'), false);
+    assert.equal(extensive('2026-09-10'), false);
+    assert.equal(extensive('2026-09-11'), true);
+    assert.equal(extensive('2026-09-12'), false);
+    assert.equal(extensive('2026-09-16'), true);
   });
 
   it('is not extensive on departure day even after 5+ nights', () => {
