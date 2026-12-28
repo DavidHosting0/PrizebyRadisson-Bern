@@ -1,6 +1,12 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
 import { Readable } from 'stream';
@@ -75,6 +81,45 @@ export class S3Service {
       this.log.debug(`headObject failed: ${e instanceof Error ? e.message : String(e)}`);
       return null;
     }
+  }
+
+  /** Size of an uploaded file; 'missing' when it never arrived, 'unknown' when the storage does not answer. */
+  async objectSize(key: string): Promise<number | 'missing' | 'unknown'> {
+    if (!this.configured) return 'unknown';
+    try {
+      const res = await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return res.ContentLength ?? 'unknown';
+    } catch (e) {
+      const status = (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+      if (status === 404) return 'missing';
+      this.log.warn(`objectSize failed: ${e instanceof Error ? e.message : String(e)}`);
+      return 'unknown';
+    }
+  }
+
+  /** Throws when the storage refuses, so the caller can log what stays behind. */
+  async deleteObject(key: string): Promise<void> {
+    if (!this.configured) return;
+    this.getUrlCache.delete(key);
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+
+  /**
+   * Link to a file somebody sent. The browser saves it under its name; only a PDF opens
+   * directly. The type is set here, so an uploaded page can never run as one.
+   */
+  async presignDownload(key: string, name: string, expiresSec = 3600): Promise<string | null> {
+    if (!this.configured) return null;
+    const pdf = /\.pdf$/i.test(name);
+    const plain = name.replace(/[^\x20-\x7e]|["\\%;]/g, '_');
+    const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    const cmd = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ResponseContentType: pdf ? 'application/pdf' : 'application/octet-stream',
+      ResponseContentDisposition: `${pdf ? 'inline' : 'attachment'}; filename="${plain}"; filename*=UTF-8''${encoded}`,
+    });
+    return getSignedUrl(this.client, cmd, { expiresIn: expiresSec });
   }
 
   /** First bytes only — used to reject MP4/MOV that were uploaded with an image Content-Type. */
@@ -159,5 +204,14 @@ export class S3Service {
 
   buildTeamChatKey(ext = 'jpg') {
     return `team-chat/${randomUUID()}.${ext}`;
+  }
+
+  /** Files of a private chat lie in its own folder; `isDirectChatKey` checks it when they are sent. */
+  buildDirectChatKey(conversationId: string, ext: string) {
+    return `direct-chat/${conversationId}/${randomUUID()}${ext ? `.${ext}` : ''}`;
+  }
+
+  isDirectChatKey(key: string, conversationId: string) {
+    return key.startsWith(`direct-chat/${conversationId}/`) && !key.includes('..');
   }
 }

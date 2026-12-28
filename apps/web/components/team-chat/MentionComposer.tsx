@@ -27,8 +27,9 @@ type Mentionable = {
 type Props = {
   value: string;
   onChange: (value: string) => void;
-  mentionUserIds: string[];
-  onMentionUserIdsChange: (ids: string[]) => void;
+  /** Both missing in the private chats, where nobody else can be mentioned. */
+  mentionUserIds?: string[];
+  onMentionUserIdsChange?: (ids: string[]) => void;
   placeholder?: string;
   maxLength?: number;
   className?: string;
@@ -40,6 +41,8 @@ type Props = {
   onFocus?: () => void;
   onBlur?: (e?: FocusEvent<HTMLTextAreaElement>) => void;
 };
+
+const NOBODY: string[] = [];
 
 function preferNewlineOnEnter(): boolean {
   if (typeof window === 'undefined') return false;
@@ -53,7 +56,7 @@ function preferNewlineOnEnter(): boolean {
 export function MentionComposer({
   value,
   onChange,
-  mentionUserIds,
+  mentionUserIds = NOBODY,
   onMentionUserIdsChange,
   placeholder,
   maxLength = 2000,
@@ -133,7 +136,7 @@ export function MentionComposer({
       const next = before + insert + afterQuery;
       onChange(next.slice(0, maxLength));
       if (!mentionUserIds.includes(user.id)) {
-        onMentionUserIdsChange([...mentionUserIds, user.id]);
+        onMentionUserIdsChange?.([...mentionUserIds, user.id]);
       }
       closeMentions();
       requestAnimationFrame(() => {
@@ -162,7 +165,7 @@ export function MentionComposer({
 
     const pos = el.selectionStart ?? next.length;
     const before = next.slice(0, pos);
-    const atMatch = before.match(/@([^\s@]*)$/);
+    const atMatch = onMentionUserIdsChange ? before.match(/@([^\s@]*)$/) : null;
     if (atMatch) {
       setMentionStart(pos - atMatch[0].length);
       setMentionQuery(atMatch[1]);

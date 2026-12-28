@@ -131,7 +131,7 @@ export function HomeHeader({ onEmmaDisplay }: { onEmmaDisplay: () => void }) {
         title={user.name}
         className="shrink-0 rounded-full transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400/50"
       >
-        <Avatar name={user.name} url={user.avatarUrl} size={30} className="!ring-0" />
+        <Avatar name={user.name} url={user.avatarUrl} size={30} />
       </button>
       <HeaderButton label={m.nav.collapse} onClick={nav.collapse}>
         <Icon name="chevronRight" size={16} />

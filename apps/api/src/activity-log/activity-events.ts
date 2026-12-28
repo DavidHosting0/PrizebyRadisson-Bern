@@ -568,6 +568,13 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   'DELETE /team-chat/messages/:messageId': ev('team_chat.message.delete', TEAM, NORMAL, 'hat {msg} gelöscht', {
     targets: { msg: param('chatMessage', 'messageId') },
   }),
+  // Private chats: who writes to whom is nobody else's business, so nothing of it is logged.
+  'POST /direct-chats/:userId/presign': skip('direct_chat.presign', TEAM),
+  'POST /direct-chats/:userId/messages': skip('direct_chat.message', TEAM),
+  'POST /direct-chats/:userId/messages/:messageId/reactions': skip('direct_chat.reaction', TEAM),
+  'DELETE /direct-chats/:userId/messages/:messageId': skip('direct_chat.delete', TEAM),
+  'POST /direct-chats/:userId/read': skip('direct_chat.read', TEAM),
+  'PATCH /direct-chats/:userId': skip('direct_chat.settings', TEAM),
   'POST /team-chat/announcements': ev(
     'team_chat.announcement.create',
     TEAM,

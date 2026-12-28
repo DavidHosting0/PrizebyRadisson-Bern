@@ -1,4 +1,4 @@
-import type { TeamChatAlbumPart } from '@housekeeping/shared';
+import type { DirectChatUnreadDto, TeamChatAlbumPart } from '@housekeeping/shared';
 import { albumPart, messagePhotoUrls } from '@web/lib/photo-albums';
 import {
   DEFAULT_API_BASE,
@@ -34,11 +34,22 @@ export type LatestChatResult = {
   ok: boolean;
   meId?: string | null;
   msg?: ChatMsg | null;
+  /** Private messages; missing when they could not be asked for. */
+  direct?: DirectChatUnreadDto;
 };
 
 const CACHE_MS = 8_000;
 let cache: { at: number; result: LatestChatResult } | null = null;
 let inFlight: Promise<LatestChatResult> | null = null;
+
+async function fetchDirectUnread(apiBase: string, headers: HeadersInit): Promise<DirectChatUnreadDto | undefined> {
+  try {
+    const res = await fetch(`${apiBase}/direct-chats/unread`, { headers });
+    return res.ok ? ((await res.json()) as DirectChatUnreadDto) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function fetchLatestChat(): Promise<LatestChatResult> {
   const stored = await storageGet([
@@ -65,17 +76,18 @@ async function fetchLatestChat(): Promise<LatestChatResult> {
   }
 
   try {
-    const chatRes = await fetch(`${apiBase}/team-chat/messages?limit=1&order=desc`, {
-      headers,
-    });
+    const [chatRes, direct] = await Promise.all([
+      fetch(`${apiBase}/team-chat/messages?limit=1&order=desc`, { headers }),
+      fetchDirectUnread(apiBase, headers),
+    ]);
     if (!chatRes.ok) return { ok: false };
     const list = (await chatRes.json()) as Parameters<typeof albumPart>[0][];
     const msg = Array.isArray(list) ? list[0] : null;
-    if (!msg) return { ok: true, meId, msg: null };
+    if (!msg) return { ok: true, meId, msg: null, direct };
     const photos = messagePhotoUrls(msg);
     const text = msg.body.trim() || (photos.length > 0 ? chatUi(await loadExtensionLocale()).photoCount(photos) : '');
     const body = photos.length > 0 ? `📷 ${text}` : text;
-    return { ok: true, meId, msg: { id: msg.id, author: msg.author, body, part: albumPart(msg) } };
+    return { ok: true, meId, msg: { id: msg.id, author: msg.author, body, part: albumPart(msg) }, direct };
   } catch {
     return { ok: false };
   }

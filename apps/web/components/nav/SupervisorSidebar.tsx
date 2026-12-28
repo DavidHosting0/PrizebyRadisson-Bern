@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { NavCountsDto, NavRoomStatusCounts, ReservationOverview } from '@housekeeping/shared';
+import { useDirectChatBadge } from '@/lib/hooks/useDirectChatBadge';
 import { api, type Me } from '@/lib/api';
 import { useMinuteClock } from '@/lib/hooks/useMinuteClock';
 import { useLocale } from '@/lib/locale-context';
@@ -73,6 +74,7 @@ type SupervisorMenuSource = {
 /** Areas with their pages and counters, for the sidebar and the phone menu. */
 export function useSupervisorAreas({ nav, counts, canReadReservations }: SupervisorMenuSource) {
   const tNav = useTranslations('nav');
+  const chatBadge = useDirectChatBadge();
 
   const { data: overview } = useQuery({
     queryKey: ['reservations', 'overview'],
@@ -94,6 +96,8 @@ export function useSupervisorAreas({ nav, counts, canReadReservations }: Supervi
 
     const badge = (href: string): NavBadge | null => {
       switch (href) {
+        case '/s/chat':
+          return chatBadge;
         case '/s/board': {
           const n = counts?.roomsUnassigned ?? 0;
           return n ? { count: n, tone: 'attention', title: tNav('counts.unassigned', { count: n }) } : null;
@@ -132,7 +136,7 @@ export function useSupervisorAreas({ nav, counts, canReadReservations }: Supervi
       startsGroup: GROUP_STARTS.has(def.id),
       wide: def.id === 'board',
     }));
-  }, [nav, counts, overview, tNav]);
+  }, [nav, counts, overview, chatBadge, tNav]);
 }
 
 export function SupervisorSidebar({

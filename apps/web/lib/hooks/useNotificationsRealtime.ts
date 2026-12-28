@@ -7,6 +7,7 @@ import { WS_EVENTS, type NotificationDto, type NotificationType } from '@houseke
 import { NotificationToast } from '@/components/notifications/NotificationToast';
 import { useToast } from '@/components/toast/ToastProvider';
 import { api } from '@/lib/api';
+import { useChatView } from '@/lib/chat-view';
 import { closeChatOnDevice } from '@/lib/device-notifications';
 import { useMarkNotificationRead, useRefreshNotifications } from '@/lib/hooks/useNotifications';
 import { useNotificationText } from '@/lib/hooks/useNotificationText';
@@ -34,9 +35,11 @@ export function useNotificationsRealtime() {
   const markRead = useMarkNotificationRead();
   const textOf = useNotificationText();
   const qc = useQueryClient();
-  const inChat = isChatPath(path);
+  const { side, personId } = useChatView();
+  const inChat = isChatPath(path) && side === 'team';
+  const inDirectChat = isChatPath(path) ? personId : null;
 
-  /** Whoever has the chat in front of them has read its messages. */
+  /** Whoever has the team chat in front of them has read its messages. */
   const readChat = useCallback(async () => {
     if (document.visibilityState !== 'visible') return;
     void closeChatOnDevice();
@@ -65,14 +68,24 @@ export function useNotificationsRealtime() {
         void readChat();
         return;
       }
+      if (n.type === 'DIRECT_MESSAGE' && n.metadata?.authorId === inDirectChat && document.visibilityState === 'visible') {
+        void markRead(n.id);
+        return;
+      }
       refresh();
       const list = LISTS[n.type];
       if (list) void qc.invalidateQueries({ queryKey: [list] });
-      if (isShownOnPage(n, path)) return;
+      if (isShownOnPage(n, path, { side, personId })) return;
       const { title, body } = textOf(n);
       if (!title) return;
-      // Ordinary chat messages share one card, like on the phone; everything else gets its own.
-      const id = n.metadata?.messageKey === 'teamChatMessage' ? 'chat' : n.id;
+      // Ordinary chat messages share one card, like on the phone, private ones have one per person;
+      // everything else gets its own.
+      const id =
+        n.type === 'DIRECT_MESSAGE'
+          ? `direct-${n.metadata?.authorId}`
+          : n.metadata?.messageKey === 'teamChatMessage'
+            ? 'chat'
+            : n.id;
       const close = () => toast.dismiss(id);
       const open = () => {
         close();
@@ -94,5 +107,5 @@ export function useNotificationsRealtime() {
       socket.off('team_chat.deleted', refresh);
       socket.off('team_chat.announcement', refresh);
     };
-  }, [inChat, markRead, path, qc, readChat, refresh, router, textOf, toast]);
+  }, [inChat, inDirectChat, markRead, path, personId, qc, readChat, refresh, router, side, textOf, toast]);
 }

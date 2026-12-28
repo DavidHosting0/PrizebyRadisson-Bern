@@ -19,6 +19,7 @@ async function close(isRead: (n: Notification, data: Shown) => boolean) {
 export const closeOnDevice = (notificationId: string) => close((_, { id }) => id === notificationId);
 export const closeAllOnDevice = () => close(() => true);
 export const closeChatOnDevice = () => close((n) => n.tag.startsWith('hk-chat'));
+export const closeDirectOnDevice = (personId: string) => close((n) => n.tag === `hk-direct-${personId}`);
 
 /** The number on the icon of the app on the home screen. */
 export function showUnreadOnIcon(count: number) {

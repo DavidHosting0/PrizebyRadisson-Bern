@@ -10,7 +10,7 @@ import {
 } from '@nestjs/websockets';
 import { PermissionCode, UserRole } from '@prisma/client';
 import type { Namespace, Socket } from 'socket.io';
-import { WS_EVENTS } from '@housekeeping/shared';
+import { type DirectChatEvent, WS_EVENTS } from '@housekeeping/shared';
 import { AUTHENTICATED_USER_INCLUDE, toAuthenticatedUser } from '../auth/authenticated-user';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
@@ -212,6 +212,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
 
   emitTeamChatAnnouncement(payload: { id: string }) {
     this.emitTo(permissionRoom(PermissionCode.TEAM_CHAT_READ), 'team_chat.announcement', payload);
+  }
+
+  /** Only to one of the two people of a private chat, and without any text. */
+  emitDirectChat(receiverId: string, event: DirectChatEvent) {
+    this.emitToUser(receiverId, WS_EVENTS.DIRECT_CHAT, event);
   }
 
   /** Same people as GET /emma/integration-status. */

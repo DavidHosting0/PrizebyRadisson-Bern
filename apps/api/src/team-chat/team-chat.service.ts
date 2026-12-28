@@ -14,6 +14,8 @@ import {
 } from '@housekeeping/shared';
 import { userPublicSelect } from '../common/user-public.select';
 import { waitAtMost } from '../common/wait-at-most';
+import { chatPermissionInclude, type ChatPermissionUser, hasChatPermission } from './chat-permission';
+import { normalizeEmoji } from './normalize-emoji';
 import { resolveChatTitlePrefix } from '../common/resolve-chat-title-prefix';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -111,15 +113,6 @@ const albumPart = (row: {
 
 type TranslateMode = 'none' | 'cache';
 
-const mentionableUserInclude = {
-  permissionGrants: { select: { permission: true } },
-  roleAssignments: {
-    include: {
-      role: { include: { permissions: { select: { permission: true } } } },
-    },
-  },
-} as const;
-
 @Injectable()
 export class TeamChatService {
   private readonly log = new Logger(TeamChatService.name);
@@ -135,29 +128,8 @@ export class TeamChatService {
     private readonly translation: TranslationService,
   ) {}
 
-  private userHasTeamChatRead(
-    user: {
-      role: User['role'];
-      titlePrefix: User['titlePrefix'];
-      permissionGrants: { permission: PermissionCode }[];
-      roleAssignments: {
-        role: { permissions: { permission: PermissionCode }[] };
-      }[];
-    },
-  ): boolean {
-    const grants = user.permissionGrants.map((g) => g.permission);
-    const rolePerms = Array.from(
-      new Set(
-        user.roleAssignments.flatMap((a) => a.role.permissions.map((p) => p.permission)),
-      ),
-    );
-    const effective = this.permissions.effectiveFor(
-      user.role,
-      user.titlePrefix,
-      grants,
-      rolePerms,
-    );
-    return this.permissions.has(effective, PermissionCode.TEAM_CHAT_READ);
+  private userHasTeamChatRead(user: ChatPermissionUser): boolean {
+    return hasChatPermission(this.permissions, user, PermissionCode.TEAM_CHAT_READ);
   }
 
   private summarizeReactions(
@@ -203,18 +175,6 @@ export class TeamChatService {
         users: s.users.sort((a, b) => a.name.localeCompare(b.name)),
       }))
       .sort((a, b) => b.count - a.count || a.emoji.localeCompare(b.emoji));
-  }
-
-  private normalizeEmoji(raw: string): string {
-    const emoji = raw.trim();
-    if (!emoji || emoji.length > 32) {
-      throw new BadRequestException('Invalid emoji');
-    }
-    // Block obvious non-emoji payloads (urls, long ascii words).
-    if (/https?:\/\//i.test(emoji) || /^[a-zA-Z0-9_\-.]{3,}$/.test(emoji)) {
-      throw new BadRequestException('Invalid emoji');
-    }
-    return emoji;
   }
 
   private async shouldSkipChatPhoto(key: string): Promise<boolean> {
@@ -620,7 +580,7 @@ export class TeamChatService {
   async listChatReaders(excludeUserId: string): Promise<ChatReader[]> {
     const users = await this.prisma.user.findMany({
       where: { isActive: true, id: { not: excludeUserId } },
-      include: mentionableUserInclude,
+      include: chatPermissionInclude,
     });
     return users.filter((u) => this.userHasTeamChatRead(u));
   }
@@ -631,7 +591,7 @@ export class TeamChatService {
 
     const users = await this.prisma.user.findMany({
       where: { id: { in: unique }, isActive: true },
-      include: mentionableUserInclude,
+      include: chatPermissionInclude,
     });
 
     const validIds: string[] = [];
@@ -907,7 +867,7 @@ export class TeamChatService {
   }
 
   async toggleReaction(messageId: string, emojiRaw: string, user: User, keep = false) {
-    const emoji = this.normalizeEmoji(emojiRaw);
+    const emoji = normalizeEmoji(emojiRaw);
     const msg = await this.prisma.teamChatMessage.findFirst({
       where: { id: messageId, deletedAt: null },
     });
