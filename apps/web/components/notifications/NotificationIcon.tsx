@@ -28,10 +28,17 @@ const LOOKS: Record<NotificationKind, [ComponentType<{ className?: string }>, st
 };
 
 /** Shows at a glance what a notification is about: the kind, or the person who wrote in the chat. */
-export function NotificationIcon({ n }: { n: Pick<NotificationDto, 'type' | 'metadata'> }) {
+export function NotificationIcon({ n }: { n: Pick<NotificationDto, 'type' | 'metadata' | 'authorAvatarUrl'> }) {
   const { authorName, messageKey } = n.metadata ?? {};
   const kind = notificationKind(n.type, messageKey);
-  if (kind === 'chat' && typeof authorName === 'string' && authorName) return <Avatar name={authorName} size={40} />;
+  if (kind === 'chat' && typeof authorName === 'string' && authorName) {
+    return (
+      <span className="nt-person">
+        <Avatar name={authorName} url={n.authorAvatarUrl} size={40} />
+        {messageKey === 'teamChatMention' && <i aria-hidden>@</i>}
+      </span>
+    );
+  }
   const [Icon, tone] = LOOKS[kind];
   return (
     <span className={clsx('nt-tile', tone)}>

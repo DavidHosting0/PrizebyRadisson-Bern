@@ -784,9 +784,10 @@ export class TeamChatService {
           id: row.id,
           authorId: user.id,
           authorName: user.name,
+          authorAvatarKey: row.author.avatarS3Key,
           text: row.body,
           translations,
-          hasPhoto: messagePhotoKeys(row).length > 0,
+          mediaKey: messagePhotoKeys(row)[0] ?? null,
         };
 
         let mentionedNames: string[] = [];
@@ -866,7 +867,7 @@ export class TeamChatService {
     return translationsByLocale;
   }
 
-  async toggleReaction(messageId: string, emojiRaw: string, user: User) {
+  async toggleReaction(messageId: string, emojiRaw: string, user: User, keep = false) {
     const emoji = this.normalizeEmoji(emojiRaw);
     const msg = await this.prisma.teamChatMessage.findFirst({
       where: { id: messageId, deletedAt: null },
@@ -880,7 +881,7 @@ export class TeamChatService {
     });
 
     if (existing) {
-      await this.prisma.teamChatMessageReaction.delete({ where: { id: existing.id } });
+      if (!keep) await this.prisma.teamChatMessageReaction.delete({ where: { id: existing.id } });
     } else {
       await this.prisma.teamChatMessageReaction.create({
         data: { messageId, userId: user.id, emoji },

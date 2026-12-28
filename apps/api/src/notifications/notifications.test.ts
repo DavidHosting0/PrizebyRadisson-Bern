@@ -12,14 +12,15 @@ import {
   ServiceRequestStatus,
   UserRole,
 } from '@prisma/client';
-import { NOTIFICATION_KINDS, SUPPORTED_LOCALES } from '@housekeeping/shared';
+import { NOTIFICATION_KINDS, type NotificationDto, SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { DamageReportsService } from '../damage-reports/damage-reports.service';
 import { EmmaOutageNotifierService } from '../emma/emma-outage-notifier.service';
 import { LostFoundService } from '../lost-found/lost-found.service';
-import { PushService } from '../push/push.service';
+import { type PushPayload, PushService } from '../push/push.service';
+import { PushTokens } from '../push/push-tokens';
 import { ServiceRequestsService, URGENT_REMINDER_AFTER_MS } from '../service-requests/service-requests.service';
 import { splitChatRecipients } from './chat-recipients';
-import { CATALOG } from './notification-i18n';
+import { CATALOG, PUSH_TEXTS } from './notification-i18n';
 import { type ChatMessageInfo, KEEP_DAYS, NotificationsService } from './notifications.service';
 
 const people = [
@@ -35,15 +36,17 @@ const damage = {
   id: 'd1',
   damageType: RoomDamageType.BATHROOM,
   description: 'Dusche\n\ntropft',
+  photoS3Key: null,
   room: { roomNumber: '204' },
 };
 
 type Row = { userId: string; type: NotificationType; title: string; body: string; linkPath: string; metadata: Record<string, unknown> };
 
 /** The notifications service, with `people` as the staff. */
-function notifications(sendToUsers: (m: { userId: string; payload: { tag: string; icon: string } }[]) => Promise<void> = async () => {}) {
+function notifications(sendToUsers: (m: { userId: string; payload: PushPayload }[]) => Promise<void> = async () => {}) {
   const rows: Row[] = [];
   const live: string[] = [];
+  const cards: NotificationDto[] = [];
   const prisma = {
     user: {
       findMany: async ({ where }: { where: { id?: { in: string[] }; OR?: { role?: UserRole | { in: UserRole[] } }[] } }) =>
@@ -58,14 +61,25 @@ function notifications(sendToUsers: (m: { userId: string; payload: { tag: string
         rows.push(...data);
         return data.map((d, i) => ({ ...d, id: `n${i}`, readAt: null, createdAt: new Date() }));
       },
+      groupBy: async () => [{ userId: 'maria', _count: 3 }],
     },
   };
   const service = new NotificationsService(
     prisma as never,
-    { emitToUser: (userId: string) => live.push(userId) } as never,
+    { emitToUser: (userId: string, _: string, dto: NotificationDto) => (live.push(userId), cards.push(dto)) } as never,
     { sendToUsers } as never,
+    { presignGet: async (key: string) => ({ url: `https://files/${key}` }) } as never,
   );
-  return { service, rows, live };
+  return { service, rows, live, cards };
+}
+
+/** What goes to the phones, by person. */
+async function pushes(send: (service: NotificationsService) => Promise<unknown>) {
+  const sent = new Map<string, PushPayload>();
+  const { service } = notifications(async (messages) => messages.forEach((m) => sent.set(m.userId, m.payload)));
+  await send(service);
+  await new Promise(setImmediate);
+  return sent;
 }
 
 const towels = { code: 'towels', label: 'Extra Towels' };
@@ -76,7 +90,8 @@ const chat = (id: string, text: string, more: Partial<ChatMessageInfo> = {}): Ch
   authorName: 'Anna',
   text,
   translations: {},
-  hasPhoto: false,
+  authorAvatarKey: null,
+  mediaKey: null,
   ...more,
 });
 
@@ -104,9 +119,9 @@ test('a new request reaches all of housekeeping, each in their language and on t
   assert.deepEqual(
     rows.map((r) => [r.title, r.body]),
     [
-      ['Pedido urgente · Quarto 204', 'Toalhas extra'],
-      ['Терміновий запит · Номер 204', 'Додаткові рушники'],
-      ['Dringende Anfrage · Zimmer 204', 'Extra Handtücher'],
+      ['Urgente · Quarto 204', 'Toalhas extra'],
+      ['Терміново · Номер 204', 'Додаткові рушники'],
+      ['Dringend · Zimmer 204', 'Extra Handtücher'],
     ],
   );
   assert.equal(rows[0]!.metadata.messageKey, 'requestNewUrgent');
@@ -148,7 +163,7 @@ test('a kind of request the app does not know keeps its name', async () => {
 test('the preview of a chat message is in the language of the reader and leads to the message', async () => {
   const { service, rows } = notifications();
   await service.notifyTeamChatMessage(chat('m1', 'Wäsche ist da', { translations: { pt: 'A roupa chegou' } }), ['maria', 'olena']);
-  await service.notifyTeamChatMessage(chat('m2', '', { hasPhoto: true }), ['maria']);
+  await service.notifyTeamChatMessage(chat('m2', '', { mediaKey: 'team-chat/p.jpg' }), ['maria']);
   assert.deepEqual(
     rows.map((r) => [r.body, r.linkPath]),
     [
@@ -173,6 +188,7 @@ test('the bell counts tasks and chat separately, and old entries are removed', a
     } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   assert.deepEqual(await service.unreadCount('maria'), { count: 3, tasks: 2, chat: 1 });
   assert.equal(await service.removeOld(new Date('2026-12-31T03:50:00Z')), 4);
@@ -189,6 +205,7 @@ test('two requests stay side by side on the phone, ordinary chat messages share 
   await service.notifyTeamChatMessage(chat('m1', 'Hallo'), ['maria']);
   await service.notifyTeamChatMessage(chat('m2', 'Noch etwas'), ['maria']);
   await service.notifyTeamChatMention(chat('m3', '@Maria'), ['maria']);
+  await new Promise(setImmediate);
   assert.deepEqual(tags, ['hk-request-r1', 'hk-request-r2', 'hk-request-r1', 'hk-chat', 'hk-chat', 'hk-chat-m3']);
 });
 
@@ -199,12 +216,151 @@ test('every push brings the picture of its kind, and there is a file for each', 
   await service.notifyServiceRequestCreated({ ...req, priority: 'URGENT' });
   await service.notifyDamageReported(damage);
   await service.notifyTeamChatMessage(chat('m1', 'Hallo'), ['maria']);
+  await new Promise(setImmediate);
   assert.deepEqual(
     icons,
     ['request', 'urgent', 'damage', 'chat'].map((kind) => `/icons/notifications/${kind}.png`),
   );
   for (const kind of [...NOTIFICATION_KINDS, 'badge']) {
     assert.ok(existsSync(join(__dirname, `../../../web/public/icons/notifications/${kind}.png`)), kind);
+  }
+});
+
+test('a mention shows the person, a photo comes along, and the text says so for phones and watches without pictures', async () => {
+  const photo = { authorAvatarKey: 'avatars/anna.jpg', mediaKey: 'team-chat/p.jpg' };
+  const mention = (await pushes((s) => s.notifyTeamChatMention(chat('m1', '@Maria schau', photo), ['maria']))).get('maria')!;
+  assert.deepEqual([mention.title, mention.body, mention.unread], ['Anna mencionou-te', '📷 @Maria schau', 3]);
+  assert.deepEqual([mention.person?.mention, mention.person?.initials], [true, 'AN']);
+  assert.equal(mention.person?.picture, '/push/picture?key=avatars%2Fanna.jpg');
+  assert.equal(mention.photo, '/push/picture?key=team-chat%2Fp.jpg');
+  assert.equal(mention.group, undefined, 'a mention stands on its own');
+
+  const video = (await pushes((s) => s.notifyTeamChatMessage(chat('m2', '', { mediaKey: 'team-chat/v.mp4' }), ['bea']))).get('bea')!;
+  assert.deepEqual([video.body, video.photo, video.person?.mention], ['🎥 Video', undefined, false]);
+  assert.deepEqual(video.group, { title: 'Team-Chat · {count} neue Nachrichten', author: 'Anna' });
+
+  const report = (await pushes((s) => s.notifyDamageReported({ ...damage, photoS3Key: 'damage-reports/d.jpg' }))).get('tom')!;
+  assert.deepEqual([report.body, report.photo], ['📷 Łazienka: Dusche tropft', '/push/picture?key=damage-reports%2Fd.jpg']);
+});
+
+test('the card on the screen gets the pictures too, but nothing about them is stored', async () => {
+  const { service, rows, cards } = notifications();
+  await service.notifyTeamChatMessage(chat('m1', 'Hallo', { authorAvatarKey: 'avatars/a.jpg', mediaKey: 'team-chat/p.jpg' }), ['maria']);
+  assert.deepEqual([cards[0]!.authorAvatarUrl, cards[0]!.photoUrl], ['https://files/avatars/a.jpg', 'https://files/team-chat/p.jpg']);
+  assert.ok(!JSON.stringify(rows).includes('.jpg'));
+});
+
+test('the push of a found item never brings its photo: it may be an ID card', async () => {
+  const item = { id: 'l1', description: 'Ausweis', photoS3Key: 'lost-found/x.jpg', room: { roomNumber: '204' } };
+  const push = (await pushes((s) => s.notifyItemFound(item))).get('rita')!;
+  assert.equal(push.body, 'Ausweis');
+  assert.ok(!JSON.stringify(push).includes('x.jpg'));
+});
+
+test('buttons: housekeeping can take an open request, a chat message can be answered', async () => {
+  const actions = (p?: PushPayload) => p?.buttons?.map((b) => [b.title, b.path]);
+  const urgent = await pushes((s) => s.notifyServiceRequestCreated({ ...req, priority: 'URGENT' }));
+  assert.deepEqual(actions(urgent.get('bea')), [['Übernehmen', '/service-requests/r1/claim']]);
+  assert.equal(urgent.get('bea')!.buttons![0]!.done, 'Übernommen · Zimmer\u00a0204');
+  assert.equal(urgent.get('bea')!.title, 'Dringend · Zimmer\u00a0204', 'a narrow watch must not tear the room apart');
+  const cancelled = await pushes((s) => s.notifyServiceRequestCancelled(req, 'maria'));
+  assert.equal(actions(cancelled.get('maria')), undefined);
+  const message = await pushes((s) => s.notifyTeamChatMessage(chat('m1', 'Hallo'), ['bea']));
+  assert.deepEqual(actions(message.get('bea')), [
+    ['Antworten', '/team-chat/messages'],
+    ['👍', '/team-chat/messages/m1/reactions'],
+  ]);
+});
+
+test('the title fits on a watch, in every language: two short lines, and the room is never cut off', () => {
+  for (const locale of SUPPORTED_LOCALES) {
+    for (const [key, text] of Object.entries(CATALOG[locale])) {
+      if (!text.includes(' · ') || !text.includes('{roomNumber}')) continue;
+      const parts = text.replace('{roomNumber}', '1204').split(' · ');
+      assert.ok(parts.every((p) => p.length <= 18), `${locale} ${key}: ${text}`);
+    }
+    assert.ok(PUSH_TEXTS[locale].chatGroup.includes('{count}'));
+  }
+});
+
+// ─── The token of a push ──────────────────────────────────────────────────────
+
+function tokens() {
+  const read: string[] = [];
+  const devices = [{ id: 'phone', userId: 'maria', sessionId: 'login-1' }];
+  const prisma = {
+    pushSubscription: {
+      findFirst: async ({ where }: { where: { id: string; userId: string } }) => {
+        const device = devices.find((d) => d.id === where.id && d.userId === where.userId);
+        return device ? { ...device, user: { id: device.userId, permissionGrants: [], roleAssignments: [] } } : null;
+      },
+    },
+    notification: { updateMany: async ({ where }: { where: { id: string } }) => void read.push(where.id) },
+  };
+  const permissions = { effectiveFor: () => ['SERVICE_REQUEST_CLAIM'] };
+  const make = (secret: string) => new PushTokens(prisma as never, permissions as never, { getOrThrow: () => secret } as never);
+  return { tokens: make('secret'), other: make('other secret'), devices, read };
+}
+
+test('the token of a push is good for its own buttons and pictures only', async () => {
+  const { tokens: t, other, read } = tokens();
+  const claim = 'POST /service-requests/r1/claim';
+  const picture = 'GET /push/picture?key=a';
+  const token = t.create({ id: 'phone', userId: 'maria' }, 'n1', [claim, picture]);
+
+  await t.userFor(token, picture);
+  assert.deepEqual(read, [], 'loading a picture is not reading');
+  const user = await t.userFor(token, claim);
+  assert.deepEqual([user.id, user.sessionId, user.effectivePermissions], ['maria', 'login-1', ['SERVICE_REQUEST_CLAIM']]);
+  assert.deepEqual(read, ['n1']);
+
+  for (const request of ['POST /service-requests/r2/claim', 'GET /push/picture?key=b', 'GET /users', `${claim}?x=1`]) {
+    await assert.rejects(t.userFor(token, request), request);
+  }
+  const [text, signature] = token.split('.') as [string, string];
+  const forged = Buffer.from(Buffer.from(text, 'base64url').toString().replace('r1', 'r2')).toString('base64url');
+  await assert.rejects(t.userFor(`${forged}.${signature}`, 'POST /service-requests/r2/claim'));
+  await assert.rejects(other.userFor(token, claim), 'signed with another key');
+  await assert.rejects(t.userFor(token, claim, Date.now() + 49 * 3_600_000), 'too old');
+  for (const broken of ['', '.', 'a.b', text, `${text}.`]) await assert.rejects(t.userFor(broken, claim));
+});
+
+test('after a logout, or when somebody else signs in on the phone, its old messages can do nothing more', async () => {
+  const { tokens: t, devices } = tokens();
+  const claim = 'POST /service-requests/r1/claim';
+  const token = t.create({ id: 'phone', userId: 'maria' }, 'n1', [claim]);
+  devices[0]!.userId = 'olena';
+  await assert.rejects(t.userFor(token, claim));
+  devices.length = 0;
+  await assert.rejects(t.userFor(token, claim));
+});
+
+test('even the longest message fits into a push (4096 bytes, of which the encryption takes about 100)', async () => {
+  const long = 'Щ'.repeat(400);
+  const name = 'Олександра Коваленко-Шевченко';
+  const id = 'c'.repeat(25);
+  const key = `team-chat/${'0'.repeat(36)}.jpg`;
+  const message = chat(id, long, { authorName: name, authorAvatarKey: `avatars/${id}/${'0'.repeat(36)}.jpg`, mediaKey: key });
+  const { tokens: t } = tokens();
+  const bodies: string[] = [];
+  const service = Object.assign(Object.create(PushService.prototype), {
+    configured: true,
+    tokens: t,
+    prisma: { pushSubscription: { findMany: async () => [{ id, userId: 'olena' }] } },
+    sendOnce: async (_: unknown, body: string) => void bodies.push(body),
+  }) as PushService;
+  for (const send of [
+    (s: NotificationsService) => s.notifyTeamChatMessage(message, ['olena']),
+    (s: NotificationsService) => s.notifyTeamChatMention(message, ['olena']),
+    (s: NotificationsService) => s.notifyServiceRequestCreated({ ...req, id, priority: 'URGENT' }, undefined, { text: long, translations: {} }),
+  ]) {
+    const [payload] = [(await pushes(send)).get('olena')!];
+    await service.sendToUsers([{ userId: 'olena', payload: { ...payload, id } }]);
+  }
+  assert.equal(bodies.length, 3);
+  for (const body of bodies) {
+    assert.match(body, /"token":"/);
+    assert.ok(Buffer.byteLength(body) < 3500, `${Buffer.byteLength(body)} bytes`);
   }
 });
 
@@ -225,7 +381,7 @@ test('a finished request goes to whoever created it, unless they finished it the
   await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'rita' }, { id: 'maria', name: 'Maria' });
   assert.deepEqual(
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
-    [['rita', 'Anfrage erledigt · Zimmer 204', 'Extra Handtücher\nErledigt von Maria', '/r/requests?show=r1']],
+    [['rita', 'Erledigt · Zimmer 204', 'Extra Handtücher\nErledigt von Maria', '/r/requests?show=r1']],
   );
   await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'bea' }, { id: 'bea', name: 'Bea' });
   assert.equal(rows.length, 1);
@@ -239,7 +395,7 @@ test('damage goes to the technicians, with the kind of damage and the descriptio
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
     ['Dusche tropft', 'Prysznic cieknie'].map((text) => [
       'tom',
-      'Nowe uszkodzenie · Pokój 204',
+      'Uszkodzenie · Pokój 204',
       `Łazienka: ${text}`,
       '/t/maintenance?show=d1',
     ]),
@@ -556,6 +712,7 @@ test('push stops after logout or when an admin ends the login, but not when it r
       pushSubscription: { deleteMany: async ({ where }: { where: { sessionId: string } }) => removed.push(where.sessionId) },
     } as never,
     { get: () => '' } as never,
+    {} as never,
     { onEnded: (listener: typeof ended) => (ended = listener) } as never,
   );
   for (const id of Object.keys(reasons)) ended(id);

@@ -65,7 +65,7 @@ export class TeamChatController {
     @Body() dto: ToggleReactionDto,
     @CurrentUser() user: User,
   ) {
-    return this.svc.toggleReaction(messageId, dto.emoji, user);
+    return this.svc.toggleReaction(messageId, dto.emoji, user, dto.keep);
   }
 
   @Delete('messages/:messageId')

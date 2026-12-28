@@ -122,6 +122,10 @@ export type NotificationDto = {
   readAt: string | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
+  /** Profile picture of whoever wrote the chat message. */
+  authorAvatarUrl?: string | null;
+  /** Only on the live event, for the card on the screen: photo of the chat message or the damage. */
+  photoUrl?: string | null;
 };
 export * from './nav-counts';
 export * from './data-keys';
@@ -131,3 +135,4 @@ export * from './morning-brief';
 export * from './monitor-map-vehicles';
 export * from './monitor-map-stations';
 export * from './monitor-map-traffic';
+export * from './avatar';

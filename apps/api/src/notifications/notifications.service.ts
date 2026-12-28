@@ -9,20 +9,28 @@ import {
   UserTitlePrefix,
 } from '@prisma/client';
 import {
+  AVATAR_COLORS,
+  avatarColorIndex,
+  avatarInitials,
+  isTeamChatVideoUrl,
+  type NotificationDto,
   type NotificationGroup,
   type NotificationSettingsDto,
   type NotificationUnreadDto,
   notificationKind,
+  type SupportedLocale,
   WS_EVENTS,
 } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { PushService } from '../push/push.service';
+import { type PushButton, type PushPayload, pushPicturePath, PushService } from '../push/push.service';
+import { S3Service } from '../storage/s3.service';
 import { notificationLinkPath } from './notification-link-path';
 import {
   formatNameList,
   isKnownRequestType,
   notificationLocale,
+  PUSH_TEXTS,
   t,
   type NotificationMessageKey,
 } from './notification-i18n';
@@ -43,11 +51,15 @@ const ofGroup = (group: NotificationGroup): Prisma.NotificationWhereInput => ({
 /** What somebody typed, with its translations by language code. */
 export type TypedText = { text: string; translations: Record<string, string> };
 
+type Person = { id: string; name: string; avatarKey: string | null };
+
 export type ChatMessageInfo = TypedText & {
   id: string;
   authorId: string;
   authorName: string;
-  hasPhoto: boolean;
+  authorAvatarKey: string | null;
+  /** The first photo or video of the message. */
+  mediaKey: string | null;
 };
 
 /** A value for everyone, or one that depends on the language, e.g. a list of names. */
@@ -73,6 +85,11 @@ type CreateNotificationInput = {
   metadata?: Record<string, Prisma.InputJsonValue>;
   /** On a phone, a push replaces an earlier one with the same tag. */
   pushTag: string;
+  /** Whoever wrote the chat message; shown instead of the kind. */
+  author?: Person;
+  mediaKey?: string | null;
+  /** What a phone, a watch or a computer offers in the push itself. */
+  pushExtras?: (locale: SupportedLocale, role: UserRole) => Pick<PushPayload, 'group' | 'buttons'>;
 };
 
 /** The parts of a service request that a notification mentions. */
@@ -81,6 +98,9 @@ type RequestInfo = {
   room: { roomNumber: string };
   type: { code: string; label: string };
 };
+
+/** On a watch most titles need two lines; the number of a room must not stand alone on the second one. */
+const keepTogether = (title: string) => title.replace(/ (?=\d)/g, '\u00a0');
 
 /** A reminder or a cancellation takes the place of the first message about the same request. */
 const requestTag = (requestId: string) => `hk-request-${requestId}`;
@@ -97,9 +117,10 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
     private readonly push: PushService,
+    private readonly s3: S3Service,
   ) {}
 
-  private toDto(row: Notification) {
+  private toDto(row: Notification): NotificationDto {
     return {
       id: row.id,
       type: row.type,
@@ -123,7 +144,29 @@ export class NotificationsService {
       orderBy: { createdAt: 'desc' },
       take,
     });
-    return rows.map((r) => this.toDto(r));
+    const authorOf = (row: Notification) => (row.metadata as { authorId?: string } | null)?.authorId;
+    const pictures = await this.profilePictures(rows.flatMap((r) => authorOf(r) ?? []));
+    return rows.map((r) => ({ ...this.toDto(r), authorAvatarUrl: pictures.get(authorOf(r) ?? '') ?? null }));
+  }
+
+  /** Links to the profile pictures, for those who have one. */
+  private async profilePictures(userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(userIds)] }, avatarS3Key: { not: null } },
+      select: { id: true, avatarS3Key: true },
+    });
+    const links = await Promise.all(users.map(async (u) => [u.id, await this.pictureUrl(u.avatarS3Key)] as const));
+    return new Map(links.flatMap(([id, url]) => (url ? [[id, url]] : [])));
+  }
+
+  /** Never rejects: a notification without its picture is better than none. */
+  private async pictureUrl(key: string | null | undefined): Promise<string | null> {
+    if (!key) return null;
+    return this.s3.presignGet(key).then(
+      ({ url }) => url,
+      () => null,
+    );
   }
 
   async unreadCount(userId: string): Promise<NotificationUnreadDto> {
@@ -281,30 +324,110 @@ export class NotificationsService {
       }),
     });
 
+    const { author, mediaKey } = input;
+    const isVideo = isTeamChatVideoUrl(mediaKey);
+    const photoKey = isVideo ? null : mediaKey;
+    const [authorAvatarUrl, photoUrl] = await Promise.all([this.pictureUrl(author?.avatarKey), this.pictureUrl(photoKey)]);
+
     for (const row of rows) {
       try {
-        this.realtime.emitToUser(row.userId, WS_EVENTS.NOTIFICATION_CREATED, this.toDto(row));
+        const dto: NotificationDto = { ...this.toDto(row), authorAvatarUrl, photoUrl };
+        this.realtime.emitToUser(row.userId, WS_EVENTS.NOTIFICATION_CREATED, dto);
       } catch (e) {
         this.log.warn(
           `notification socket failed for ${row.userId}: ${e instanceof Error ? e.message : String(e)}`,
         );
       }
     }
-    void this.push
-      .sendToUsers(
-        rows.map(({ userId, title, body, linkPath }) => ({
+    void this.sendPush(input, rows, users, { isVideo, photoKey }).catch((e) =>
+      this.log.warn(`notification push failed: ${e instanceof Error ? e.message : String(e)}`),
+    );
+    return rows.map((r) => this.toDto(r));
+  }
+
+  private async sendPush(
+    { type, titleKey, pushTag, author, mediaKey, pushExtras }: CreateNotificationInput,
+    rows: Notification[],
+    users: { id: string; role: UserRole; preferredLocale: string }[],
+    { isVideo, photoKey }: { isVideo: boolean; photoKey?: string | null },
+  ) {
+    const unread = await this.prisma.notification.groupBy({
+      by: ['userId'],
+      where: { userId: { in: rows.map((r) => r.userId) }, readAt: null },
+      _count: true,
+    });
+    const unreadOf = new Map(unread.map((u) => [u.userId, u._count]));
+    const userOf = new Map(users.map((u) => [u.id, u]));
+    const person = author && {
+      initials: avatarInitials(author.name),
+      ...AVATAR_COLORS[avatarColorIndex(author.name)]!,
+      ...(author.avatarKey ? { picture: pushPicturePath(author.avatarKey) } : {}),
+      mention: titleKey === 'teamChatMention',
+    };
+    // The iPhone and most watches show no picture, so the text has to say that there is one.
+    const sign = !mediaKey ? '' : isVideo ? '🎥 ' : '📷 ';
+
+    await this.push.sendToUsers(
+      rows.map(({ id, userId, title, body, linkPath }) => {
+        const { role, preferredLocale } = userOf.get(userId)!;
+        return {
           userId,
           payload: {
-            title,
-            body,
+            id,
+            title: keepTogether(title),
+            body: sign + body,
             linkPath,
-            tag: input.pushTag,
-            icon: `/icons/notifications/${notificationKind(input.type, input.titleKey)}.png`,
+            tag: pushTag,
+            icon: `/icons/notifications/${notificationKind(type, titleKey)}.png`,
+            unread: unreadOf.get(userId) ?? 0,
+            person,
+            ...(photoKey ? { photo: pushPicturePath(photoKey) } : {}),
+            ...pushExtras?.(notificationLocale(preferredLocale), role),
           },
-        })),
-      )
-      .catch((e) => this.log.warn(`notification push failed: ${e instanceof Error ? e.message : String(e)}`));
-    return rows.map((r) => this.toDto(r));
+        };
+      }),
+    );
+  }
+
+  /** Lets housekeeping take a request from the message, also on the wrist. */
+  private claimButton(req: RequestInfo): CreateNotificationInput['pushExtras'] {
+    return (locale, role) => {
+      if (role !== UserRole.HOUSEKEEPER && role !== UserRole.SUPERVISOR) return {};
+      const texts = PUSH_TEXTS[locale];
+      return {
+        buttons: [
+          {
+            action: 'claim',
+            title: texts.claim,
+            path: `/service-requests/${req.id}/claim`,
+            done: keepTogether(texts.claimed.replace('{roomNumber}', req.room.roomNumber)),
+            gone: texts.gone,
+            failed: texts.failed,
+          },
+        ],
+      };
+    };
+  }
+
+  private chatButtons(messageId: string, locale: SupportedLocale): PushButton[] {
+    const texts = PUSH_TEXTS[locale];
+    return [
+      {
+        action: 'reply',
+        title: texts.reply,
+        placeholder: texts.replyHint,
+        path: '/team-chat/messages',
+        body: { replyToId: messageId },
+        failed: texts.notSent,
+      },
+      {
+        action: 'like',
+        title: '👍',
+        path: `/team-chat/messages/${messageId}/reactions`,
+        body: { emoji: '👍', keep: true },
+        failed: texts.failed,
+      },
+    ];
   }
 
   /** New request: goes to all of housekeeping, whether on duty or not. */
@@ -319,6 +442,7 @@ export class NotificationsService {
       ...this.requestMessage(req, note && ((locale) => ({ note: this.snippetOf(note, locale) }))),
       titleKey: req.priority === 'URGENT' ? 'requestNewUrgent' : 'requestNew',
       bodyKey: note ? 'requestTextNote' : 'requestText',
+      pushExtras: this.claimButton(req),
     });
   }
 
@@ -330,6 +454,7 @@ export class NotificationsService {
       ...this.requestMessage(req, () => ({ minutes: String(minutes) })),
       titleKey: 'requestOpen',
       bodyKey: 'requestOpenText',
+      pushExtras: this.claimButton(req),
     });
   }
 
@@ -361,7 +486,13 @@ export class NotificationsService {
 
   /** New damage: goes to the technicians, with the words of the person who reported it. */
   async notifyDamageReported(
-    report: { id: string; damageType: RoomDamageType; description: string; room: { roomNumber: string } },
+    report: {
+      id: string;
+      damageType: RoomDamageType;
+      description: string;
+      photoS3Key: string | null;
+      room: { roomNumber: string };
+    },
     translations: TypedText['translations'] = {},
   ) {
     const { roomNumber } = report.room;
@@ -380,10 +511,11 @@ export class NotificationsService {
       metadata: { damageReportId: report.id, roomNumber },
       entryId: report.id,
       pushTag: `hk-damage-${report.id}`,
+      mediaKey: report.photoS3Key,
     });
   }
 
-  /** A found item waits to be put away: goes to reception. */
+  /** A found item waits to be put away: goes to reception. Never with its photo, which may show an ID card. */
   async notifyItemFound(item: { id: string; description: string; room: { roomNumber: string } | null }) {
     return this.createForUsers({
       userIds: await this.activeUserIds([{ role: UserRole.RECEPTION }]),
@@ -478,14 +610,33 @@ export class NotificationsService {
 
   /** What all notifications about a chat message have in common. */
   private chatMessage(message: ChatMessageInfo) {
-    const body = this.snippet(message.text)
-      ? { bodyText: (locale: string) => this.snippetOf(message, locale) }
-      : { bodyKey: message.hasPhoto ? ('teamChatPhoto' as const) : ('teamChatMentionBody' as const) };
+    const { id, authorId, authorName, mediaKey } = message;
+    const withoutText = !mediaKey
+      ? ('teamChatMentionBody' as const)
+      : isTeamChatVideoUrl(mediaKey)
+        ? ('teamChatVideo' as const)
+        : ('teamChatPhoto' as const);
     return {
       type: NotificationType.TEAM_CHAT_MENTION,
-      ...body,
-      metadata: { messageId: message.id, authorName: message.authorName },
-      entryId: message.id,
+      ...(this.snippet(message.text)
+        ? { bodyText: (locale: string) => this.snippetOf(message, locale) }
+        : { bodyKey: withoutText }),
+      metadata: { messageId: id, authorId, authorName },
+      entryId: id,
+      author: { id: authorId, name: authorName, avatarKey: message.authorAvatarKey },
+      mediaKey,
+    };
+  }
+
+  /** A message to everyone: on the phone, several of them become one. */
+  private ordinaryChatMessage(message: ChatMessageInfo) {
+    return {
+      ...this.chatMessage(message),
+      pushTag: CHAT_TAG,
+      pushExtras: (locale: SupportedLocale) => ({
+        group: { title: PUSH_TEXTS[locale].chatGroup, author: message.authorName },
+        buttons: this.chatButtons(message.id, locale),
+      }),
     };
   }
 
@@ -497,6 +648,7 @@ export class NotificationsService {
       titleKey: 'teamChatMention',
       titleParams: { authorName: message.authorName },
       pushTag: `${CHAT_TAG}-${message.id}`,
+      pushExtras: (locale) => ({ buttons: this.chatButtons(message.id, locale) }),
     });
   }
 
@@ -507,25 +659,23 @@ export class NotificationsService {
   async notifyTeamChatMentionOther(message: ChatMessageInfo, mentionedNames: string[], recipientUserIds: string[]) {
     if (mentionedNames.length === 0) return [];
     const { authorName } = message;
-    const common = this.chatMessage(message);
+    const common = this.ordinaryChatMessage(message);
     return this.createForUsers({
       ...common,
       userIds: recipientUserIds.filter((id) => id !== message.authorId),
       titleKey: 'teamChatMentionOther',
       titleParams: (locale) => ({ authorName, mentionedNames: formatNameList(locale, mentionedNames) }),
       metadata: { ...common.metadata, mentionedNameList: mentionedNames },
-      pushTag: CHAT_TAG,
     });
   }
 
   /** Broadcast chat message without mentions — "{author} wrote". */
   async notifyTeamChatMessage(message: ChatMessageInfo, recipientUserIds: string[]) {
     return this.createForUsers({
-      ...this.chatMessage(message),
+      ...this.ordinaryChatMessage(message),
       userIds: recipientUserIds.filter((id) => id !== message.authorId),
       titleKey: 'teamChatMessage',
       titleParams: { authorName: message.authorName },
-      pushTag: CHAT_TAG,
     });
   }
 }
