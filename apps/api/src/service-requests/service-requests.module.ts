@@ -5,9 +5,10 @@ import { ServiceRequestsController } from './service-requests.controller';
 import { RoomsModule } from '../rooms/rooms.module';
 import { EmmaModule } from '../emma/emma.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { TranslationModule } from '../translation/translation.module';
 
 @Module({
-  imports: [RoomsModule, forwardRef(() => EmmaModule), NotificationsModule],
+  imports: [RoomsModule, forwardRef(() => EmmaModule), NotificationsModule, TranslationModule],
   controllers: [ServiceRequestsController],
   providers: [ServiceRequestsService, ServiceRequestsScheduler],
 })

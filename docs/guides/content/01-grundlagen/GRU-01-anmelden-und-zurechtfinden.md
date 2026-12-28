@@ -7,7 +7,7 @@ audience: Rezeption, Housekeeping, Küche, Technik
 where: prizebern.com
 device: Computer, Tablet, Handy
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Anmelden, Login, Passwort, Benutzername, E-Mail, Abmelden, Seitenleiste, Bereiche, Navigation, Suche, Strg+K, Sprache, Benachrichtigungen, Glocke, Profilfoto, Profil & Einstellungen, Mobile view, Desktop-Ansicht, App installieren, Home-Bildschirm, Push
 related: GRU-03, GST-01, GST-03
 ---
@@ -178,7 +178,7 @@ C: Zeigt PrizeBern wie auf dem Handy.
 
 Unten links in der Leiste stehen zwei weitere Knöpfe:
 
-- **Glocke.** Deine Benachrichtigungen, zum Beispiel neue Anfragen oder Erwähnungen im Chat.
+- **Glocke.** Deine Benachrichtigungen, zum Beispiel neue Anfragen oder Nachrichten im Chat.
 - **Zahnrad.** Öffnet «Profil & Einstellungen» für dein Profilfoto und die Chrome-Erweiterung (siehe GST-03).
 
 ## Auf Handy und Tablet
@@ -225,6 +225,15 @@ Welche Knöpfe unten stehen, hängt von deiner Arbeit ab:
 | Küche | «Frühstück», «Forecast», «Chat». Die Leiste steht in der Mitte, weil die Küche mit dem Tablet arbeitet. |
 | Rezeption mit «Mobile view» | «Anfragen», «Zimmer», «Chat», «Fundsachen». Oben steht «Desktop-Ansicht». |
 
+## Die Glocke
+
+Die Zahl an der Glocke zeigt, wie viele Benachrichtigungen du noch nicht gelesen hast. Ein Klick auf die Glocke öffnet die Liste.
+
+- **«Aufgaben».** Anfragen, Schäden, Fundsachen und Ankündigungen.
+- **«Chat».** Nachrichten aus dem Team-Chat.
+
+Klickst du auf eine Benachrichtigung, springt PrizeBern direkt zum Eintrag und hebt ihn kurz hervor. Nach 30 Tagen verschwindet sie von selbst aus der Glocke.
+
 ## Als App aufs Handy holen
 
 Auf dem Handy kannst du PrizeBern wie eine App auf den Startbildschirm legen. Dann öffnet es sich ohne Browserleiste, und du bekommst Benachrichtigungen mit Ton.
@@ -232,7 +241,7 @@ Auf dem Handy kannst du PrizeBern wie eine App auf den Startbildschirm legen. Da
 - **iPhone.** Öffne prizebern.com in Safari und melde dich an. Tippe auf «Teilen» (Quadrat mit Pfeil) und dann auf «Zum Home-Bildschirm».
 - **Android.** Öffne prizebern.com in Chrome. Tippe im Banner auf «Jetzt installieren» oder im Menü ⋮ auf «App installieren».
 
-Danach erscheint oben ein Banner mit «Benachrichtigungen aktivieren». Tippe darauf und erlaube die Benachrichtigungen.
+Danach erscheint oben ein Banner mit «Benachrichtigungen aktivieren». Tippe darauf und erlaube die Benachrichtigungen. Mit ✕ schliesst du das Banner. Sind die Benachrichtigungen nach einer Woche noch aus, kommt es wieder.
 
 > **Hinweis:** Auf dem iPhone kommen Töne nur, wenn du PrizeBern vom Home-Bildschirm aus öffnest und dort die Benachrichtigungen erlaubst.
 
@@ -246,7 +255,7 @@ Die Anleitung dazu findest du auch auf der Anmeldeseite unter «App auf dem Hand
 | Eine Meldung, dass die API nicht erreichbar ist. | Prüfe die Internetverbindung und lade die Seite neu. Bleibt die Meldung, sag einem Admin Bescheid. |
 | Die Seite zeigt lange nur „Laden…“. | Lade die Seite neu. Hilft das nicht, schliesse den Browser und öffne prizebern.com noch einmal. |
 | Ein Bereich oder eine Seite fehlt. | Du siehst nur, was du für deine Arbeit brauchst. Fehlt dir etwas, frag deine Vorgesetzten oder einen Admin. |
-| Auf dem Handy kommen keine Benachrichtigungen. | Lege PrizeBern als App auf den Startbildschirm und erlaube dort die Benachrichtigungen. |
+| Auf dem Handy kommen keine Benachrichtigungen. | Lege PrizeBern als App auf den Startbildschirm und erlaube dort die Benachrichtigungen. Sind sie blockiert, steht oben im Banner, wo du sie erlaubst. |
 
 ## Häufige Fragen
 

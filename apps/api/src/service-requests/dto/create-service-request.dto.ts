@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { ServiceRequestPriority } from '@prisma/client';
 
 export class CreateServiceRequestDto {
@@ -16,5 +16,6 @@ export class CreateServiceRequestDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   description?: string;
 }

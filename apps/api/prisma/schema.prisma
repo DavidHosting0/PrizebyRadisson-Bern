@@ -1220,6 +1220,8 @@ model ServiceRequest {
   type              ServiceRequestType     @relation(fields: [typeId], references: [id])
   priority          ServiceRequestPriority @default(NORMAL)
   description       String?
+  /// The description in the other languages of the app, by language code. Null until it is translated.
+  descriptionTranslations Json?
   status            ServiceRequestStatus   @default(OPEN)
   createdByUserId   String
   createdBy         User                   @relation("CreatedBy", fields: [createdByUserId], references: [id])

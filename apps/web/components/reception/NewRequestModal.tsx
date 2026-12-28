@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { roomsListQueryOptions } from '@/lib/rooms-query';
+import { useRequestTypeLabel } from '@/lib/service-requests';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/toast/ToastProvider';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
@@ -38,6 +39,7 @@ export function NewRequestModal({ open, onClose }: { open: boolean; onClose: () 
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
   const toast = useToast();
+  const typeLabel = useRequestTypeLabel();
   const { data: rooms = [] } = useQuery({
     ...roomsListQueryOptions<RoomOpt>(),
     enabled: open,
@@ -199,7 +201,7 @@ export function NewRequestModal({ open, onClose }: { open: boolean; onClose: () 
                 ) : (
                   types.map((typeOpt) => (
                     <option key={typeOpt.id} value={typeOpt.id}>
-                      {typeOpt.label}
+                      {typeLabel(typeOpt)}
                     </option>
                   ))
                 )}
@@ -237,6 +239,7 @@ export function NewRequestModal({ open, onClose }: { open: boolean; onClose: () 
             <textarea
               className={`${fieldClass} min-h-[80px] resize-y`}
               rows={2}
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />

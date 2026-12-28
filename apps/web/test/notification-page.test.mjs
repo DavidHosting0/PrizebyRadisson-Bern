@@ -30,13 +30,14 @@ test('the chat of every area counts as the chat', () => {
 });
 
 test('no message for what the open page shows by itself', () => {
-  const chat = { type: 'TEAM_CHAT_MENTION', linkPath: '/r/chat' };
+  const chat = { type: 'TEAM_CHAT_MENTION', linkPath: '/r/chat?show=m1' };
   assert.ok(isShownOnPage(chat, '/r/m/chat'));
   assert.ok(!isShownOnPage(chat, '/r'));
-  const request = { type: 'SERVICE_REQUEST_CREATED', linkPath: '/s/requests' };
+  const request = { type: 'SERVICE_REQUEST_CREATED', linkPath: '/s/requests?show=r1' };
   assert.ok(isShownOnPage(request, '/s/requests'));
   assert.ok(isShownOnPage(request, '/s/m/requests'));
   assert.ok(!isShownOnPage(request, '/s'));
+  assert.ok(isShownOnPage({ ...request, linkPath: '/s/requests' }, '/s/requests'), 'saved before this version');
 });
 
 test('reminders, cancellations and finished requests are always announced', () => {

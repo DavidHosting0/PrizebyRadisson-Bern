@@ -91,7 +91,7 @@ D: Creates the request.
 
 > **Important:** When the form opens, a room is already in the field: the first one in the list. Check that it is the right room before you create the request.
 
-Then “Request created” appears, and all room attendants get a notification.
+Then “Request created” appears, and all room attendants get a notification. Your note is part of it. PrizeBern translates it, so everyone reads it in their own language.
 
 ## Following up on requests
 
@@ -136,7 +136,7 @@ height: 440
           <thead><tr><th>Room</th><th>Type</th><th>Priority</th><th>Status</th><th>Assigned</th><th class="r">Actions</th></tr></thead>
           <tbody>
             <tr><td>Room 412</td><td>Extra Towels</td><td><span class="bdg urgent dk">Urgent</span></td><td>Claimed</td><td data-pin="B" data-at="in">Maria L.</td><td class="r"><span class="btn txt" data-pin="D" data-at="l">Cancel</span></td></tr>
-            <tr><td>Room 208</td><td>Extra Pillow</td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Open</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Escalate</span><span class="btn txt">Cancel</span></span></td></tr>
+            <tr><td>Room 208</td><td>Extra Pillow<div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:12px">Two pillows, please, by 6 pm</div></td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Open</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Escalate</span><span class="btn txt">Cancel</span></span></td></tr>
             <tr><td>Room 315</td><td>Room Cleaning</td><td><span class="bdg normal dk">Normal</span></td><td>In progress</td><td>Ana P.</td><td class="r"><span class="btn txt">Cancel</span></td></tr>
           </tbody>
         </table>
@@ -161,9 +161,9 @@ D: Cancels the request.
 
 ## Completing a request on the phone
 
-For room attendants: new requests arrive as a notification on your phone and are listed under «Requests».
+For room attendants: new requests arrive as a notification on your phone and are listed under «Requests». If you tap the notification, PrizeBern jumps straight to the request and outlines it for a moment.
 
-1. **Open the requests.** Tap «Requests» at the bottom.
+1. **Open the request.** Tap the notification or «Requests» at the bottom.
 2. **Claim.** Tap «Claim» next to the request (A). It is now under «My active tasks».
 3. **Complete.** Bring the guest what they asked for, then tap «Mark as done» (B).
 
@@ -178,7 +178,7 @@ url: /h/requests
     <div><div class="t20 b">Requests</div><div class="t14 mut mt4">Claim open work or complete what you started.</div></div>
     <div class="sh mt8">Open</div>
     <div class="card">
-      <div class="row between"><div><div class="t18 b">Room 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span></div><span class="btn xl" data-pin="A" data-at="l">Claim</span></div>
+      <div class="row between"><div><div class="t18 b">Room 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span><div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:13px">Two pillows, please, by 6 pm</div></div><span class="btn xl" data-pin="A" data-at="l">Claim</span></div>
     </div>
     <div class="sh mt8">My active tasks</div>
     <div class="card">

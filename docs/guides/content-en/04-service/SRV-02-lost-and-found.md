@@ -26,7 +26,7 @@ When room attendants find something in a room, they report it with a photo on th
 - **Stored.** You put the item in a box and choose this box in the list. From then on it is under «In storage».
 - **Returned.** When the guest collects it, it goes to the archive «Claimed / closed».
 
-> **Note:** Reception gets a notification as soon as room attendants report something. Under «Not sorted» you see what still has to go into a box.
+> **Note:** Reception gets a notification as soon as room attendants report something. Click it to open the item. Under «Not sorted» you see what still has to go into a box.
 
 ## Reporting a found item on the phone
 

@@ -26,7 +26,7 @@ Findet die Reinigung etwas im Zimmer, meldet sie es mit einem Foto auf dem Handy
 - **Eingelagert.** Du legst die Sache in eine Box und wählst diese Box in der Liste. Ab dann steht sie unter «Im Lager».
 - **Zurückgegeben.** Holt der Gast sie ab, kommt sie ins Archiv «Abgeholt / geschlossen».
 
-> **Hinweis:** Die Rezeption bekommt eine Benachrichtigung, sobald die Reinigung etwas meldet. Unter «Nicht sortiert» siehst du, was noch in eine Box muss.
+> **Hinweis:** Die Rezeption bekommt eine Benachrichtigung, sobald die Reinigung etwas meldet. Ein Klick darauf öffnet die Fundsache. Unter «Nicht sortiert» siehst du, was noch in eine Box muss.
 
 ## Eine Fundsache auf dem Handy melden
 

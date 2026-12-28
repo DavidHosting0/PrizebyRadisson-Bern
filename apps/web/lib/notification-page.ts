@@ -17,7 +17,9 @@ const ALWAYS_ANNOUNCED: NotificationType[] = [
 export function isShownOnPage(n: Pick<NotificationDto, 'type' | 'linkPath'>, path: string): boolean {
   if (ALWAYS_ANNOUNCED.includes(n.type)) return false;
   if (n.type === 'TEAM_CHAT_ANNOUNCEMENT') return true;
-  if (isChatPath(n.linkPath)) return isChatPath(path);
+  // The link also names the entry: /h/requests?show=…
+  const [target] = n.linkPath.split('?');
+  if (isChatPath(target)) return isChatPath(path);
   const page = toDesktopPath(path);
-  return page === n.linkPath || page.startsWith(`${n.linkPath}/`);
+  return page === target || page.startsWith(`${target}/`);
 }

@@ -4,19 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { AppPageChrome } from '@/components/nav/AppPageChrome';
 import { api } from '@/lib/api';
+import { useShownEntry } from '@/lib/hooks/useShownEntry';
+import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { PriorityBadge } from '@/components/PriorityBadge';
+import { RequestNote } from '@/components/RequestNote';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-
-type Req = {
-  id: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
 
 const REQUEST_STATUSES = ['OPEN', 'CLAIMED', 'IN_PROGRESS', 'RESOLVED', 'CANCELLED'] as const;
 type RequestStatusKey = (typeof REQUEST_STATUSES)[number] | 'CREATED';
@@ -33,10 +27,13 @@ export default function SupervisorMobileRequestsPage() {
   const tHk = useTranslations('housekeeper');
   const tCommon = useTranslations('common');
   const qc = useQueryClient();
-  const { data = [], isLoading } = useQuery({
+  const typeLabel = useRequestTypeLabel();
+  const { data = [], isLoading, isFetching } = useQuery({
     queryKey: ['service-requests'],
-    queryFn: () => api<Req[]>('/service-requests'),
+    queryFn: () => api<ServiceRequestRow[]>('/service-requests'),
   });
+
+  const { mark } = useShownEntry(data, !isFetching);
 
   const requestStatusLabel = (status: string) => {
     const key = requestStatusKey(status);
@@ -62,16 +59,17 @@ export default function SupervisorMobileRequestsPage() {
 
         <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
           {data.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} {...mark(r.id)}>
               <Card tone="dark" className="p-4">
                 <p className="text-base font-semibold text-white">
                   {tHk('room', { number: r.room.roomNumber })}
-                  <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
+                  <span className="font-normal text-sidebar-muted"> · {typeLabel(r.type)}</span>
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="text-xs uppercase text-sidebar-muted">{requestStatusLabel(r.status)}</span>
                   <PriorityBadge priority={r.priority} tone="dark" />
                 </div>
+                <RequestNote req={r} className="mt-3" />
                 {r.claimedBy && (
                   <p className="mt-2 text-xs text-sidebar-muted">
                     {formatUserWithTitlePrefix(r.claimedBy.name, r.claimedBy.titlePrefix)}

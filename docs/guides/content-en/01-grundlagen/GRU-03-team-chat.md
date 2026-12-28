@@ -239,7 +239,9 @@ No. Ask someone who can delete messages to delete it, and write it again.
 
 ### Who gets a notification?
 
-For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You find the notifications under the bell (see GRU-01).
+For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You read the start of the message in your own language.
+
+You find the notifications under the bell, in the «Chat» tab (see GRU-01). Click one to jump to the message, which is highlighted for a moment.
 
 If that is too much for you, tap the bell. At the bottom, under «Notifications from the chat», choose «All», «Only @» or «Off». With «Only @» you only hear about messages that mention you. Announcements always arrive.
 

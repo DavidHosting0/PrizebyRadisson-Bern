@@ -8,6 +8,15 @@ import {
 /** Same labels as `damage` in the website's messages. */
 type DamageTypeKey = `damage_${RoomDamageType}`;
 
+/** The kinds of service requests from the seed. Same labels as `requestTypes` in the website's messages. */
+const REQUEST_TYPES = ['pillows', 'blanket', 'towels', 'room_cleaning', 'other'] as const;
+type RequestTypeCode = (typeof REQUEST_TYPES)[number];
+type RequestTypeKey = `requestType_${RequestTypeCode}`;
+
+export function isKnownRequestType(code: string): code is RequestTypeCode {
+  return (REQUEST_TYPES as readonly string[]).includes(code);
+}
+
 export type NotificationMessageKey =
   | 'teamChatMention'
   | 'teamChatMentionOther'
@@ -15,7 +24,7 @@ export type NotificationMessageKey =
   | 'teamChatMentionBody'
   | 'teamChatPhoto'
   | 'serviceRequestCreated'
-  | 'serviceRequestBody'
+  | 'serviceRequestNote'
   | 'serviceRequestUrgentOpen'
   | 'serviceRequestUrgentOpenBody'
   | 'serviceRequestCancelled'
@@ -32,6 +41,7 @@ export type NotificationMessageKey =
   | 'emmaRestored'
   | 'emmaRestoredBody'
   | DamageTypeKey
+  | RequestTypeKey
   | 'priorityUrgent'
   | 'priorityNormal'
   | 'listAnd';
@@ -43,8 +53,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} hat geschrieben',
     teamChatMentionBody: 'Team-Chat öffnen, um die Nachricht zu lesen',
     teamChatPhoto: 'Foto',
-    serviceRequestCreated: 'Neue Anfrage — Zimmer {roomNumber} möchte {typeLabel}',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'Neue Anfrage — Zimmer {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · «{note}»',
     serviceRequestUrgentOpen: 'Dringend und noch offen — Zimmer {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: 'Seit {minutes} Minuten hat niemand die Anfrage übernommen.',
     serviceRequestCancelled: 'Anfrage storniert — Zimmer {roomNumber}: {typeLabel}',
@@ -69,6 +79,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Bad',
     damage_ELECTRICAL_OR_APPLIANCE: 'Elektrik / Gerät',
     damage_OTHER: 'Sonstiges',
+    requestType_pillows: 'Extra Kissen',
+    requestType_blanket: 'Extra Decke',
+    requestType_towels: 'Extra Handtücher',
+    requestType_room_cleaning: 'Zimmerreinigung',
+    requestType_other: 'Sonstiges',
     priorityUrgent: 'Dringend',
     priorityNormal: 'Normal',
     listAnd: 'und',
@@ -79,8 +94,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} wrote',
     teamChatMentionBody: 'Open team chat to read the message',
     teamChatPhoto: 'Photo',
-    serviceRequestCreated: 'New request — Room {roomNumber} wants {typeLabel}',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'New request — Room {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · “{note}”',
     serviceRequestUrgentOpen: 'Urgent and still open — Room {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: 'Nobody has claimed this request for {minutes} minutes.',
     serviceRequestCancelled: 'Request cancelled — Room {roomNumber}: {typeLabel}',
@@ -105,6 +120,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Bathroom',
     damage_ELECTRICAL_OR_APPLIANCE: 'Electrical / appliance',
     damage_OTHER: 'Other',
+    requestType_pillows: 'Extra Pillow',
+    requestType_blanket: 'Extra Blanket',
+    requestType_towels: 'Extra Towels',
+    requestType_room_cleaning: 'Room Cleaning',
+    requestType_other: 'Other',
     priorityUrgent: 'Urgent',
     priorityNormal: 'Normal',
     listAnd: 'and',
@@ -115,8 +135,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} escribió',
     teamChatMentionBody: 'Abre el chat del equipo para leer el mensaje',
     teamChatPhoto: 'Foto',
-    serviceRequestCreated: 'Nueva solicitud — Habitación {roomNumber} quiere {typeLabel}',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'Nueva solicitud — Habitación {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · «{note}»',
     serviceRequestUrgentOpen: 'Urgente y aún pendiente — Habitación {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: 'Nadie ha asumido la solicitud desde hace {minutes} minutos.',
     serviceRequestCancelled: 'Solicitud cancelada — Habitación {roomNumber}: {typeLabel}',
@@ -141,6 +161,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Baño',
     damage_ELECTRICAL_OR_APPLIANCE: 'Eléctrico / aparato',
     damage_OTHER: 'Otro',
+    requestType_pillows: 'Almohada extra',
+    requestType_blanket: 'Manta extra',
+    requestType_towels: 'Toallas extra',
+    requestType_room_cleaning: 'Limpieza de la habitación',
+    requestType_other: 'Otro',
     priorityUrgent: 'Urgente',
     priorityNormal: 'Normal',
     listAnd: 'y',
@@ -151,8 +176,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} escreveu',
     teamChatMentionBody: 'Abrir o chat da equipa para ler a mensagem',
     teamChatPhoto: 'Foto',
-    serviceRequestCreated: 'Novo pedido — Quarto {roomNumber} quer {typeLabel}',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'Novo pedido — Quarto {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · “{note}”',
     serviceRequestUrgentOpen: 'Urgente e ainda em aberto — Quarto {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: 'Há {minutes} minutos que ninguém assume o pedido.',
     serviceRequestCancelled: 'Pedido cancelado — Quarto {roomNumber}: {typeLabel}',
@@ -177,6 +202,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Casa de banho',
     damage_ELECTRICAL_OR_APPLIANCE: 'Elétrico / aparelho',
     damage_OTHER: 'Outro',
+    requestType_pillows: 'Almofada extra',
+    requestType_blanket: 'Cobertor extra',
+    requestType_towels: 'Toalhas extra',
+    requestType_room_cleaning: 'Limpeza do quarto',
+    requestType_other: 'Outro',
     priorityUrgent: 'Urgente',
     priorityNormal: 'Normal',
     listAnd: 'e',
@@ -187,8 +217,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} yazdı',
     teamChatMentionBody: 'Mesajı okumak için ekip sohbetini açın',
     teamChatPhoto: 'Fotoğraf',
-    serviceRequestCreated: 'Yeni talep — Oda {roomNumber} {typeLabel} istiyor',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'Yeni talep — Oda {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · “{note}”',
     serviceRequestUrgentOpen: 'Acil ve hâlâ açık — Oda {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: '{minutes} dakikadır talebi kimse üstlenmedi.',
     serviceRequestCancelled: 'Talep iptal edildi — Oda {roomNumber}: {typeLabel}',
@@ -213,6 +243,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Banyo',
     damage_ELECTRICAL_OR_APPLIANCE: 'Elektrik / cihaz',
     damage_OTHER: 'Diğer',
+    requestType_pillows: 'Ekstra yastık',
+    requestType_blanket: 'Ekstra battaniye',
+    requestType_towels: 'Ekstra havlu',
+    requestType_room_cleaning: 'Oda temizliği',
+    requestType_other: 'Diğer',
     priorityUrgent: 'Acil',
     priorityNormal: 'Normal',
     listAnd: 've',
@@ -223,8 +258,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} написав(ла)',
     teamChatMentionBody: 'Відкрийте командний чат, щоб прочитати повідомлення',
     teamChatPhoto: 'Фото',
-    serviceRequestCreated: 'Новий запит — Номер {roomNumber} хоче {typeLabel}',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'Новий запит — Номер {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · «{note}»',
     serviceRequestUrgentOpen: 'Терміново і досі відкрито — Номер {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: 'Уже {minutes} хв ніхто не взяв цей запит.',
     serviceRequestCancelled: 'Запит скасовано — Номер {roomNumber}: {typeLabel}',
@@ -249,6 +284,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Ванна',
     damage_ELECTRICAL_OR_APPLIANCE: 'Електрика / прилад',
     damage_OTHER: 'Інше',
+    requestType_pillows: 'Додаткова подушка',
+    requestType_blanket: 'Додаткова ковдра',
+    requestType_towels: 'Додаткові рушники',
+    requestType_room_cleaning: 'Прибирання номера',
+    requestType_other: 'Інше',
     priorityUrgent: 'Терміново',
     priorityNormal: 'Звичайний',
     listAnd: 'і',
@@ -259,8 +299,8 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} napisał(a)',
     teamChatMentionBody: 'Otwórz czat zespołu, aby przeczytać wiadomość',
     teamChatPhoto: 'Zdjęcie',
-    serviceRequestCreated: 'Nowe zlecenie — Pokój {roomNumber} chce {typeLabel}',
-    serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestCreated: 'Nowe zlecenie — Pokój {roomNumber}: {typeLabel}',
+    serviceRequestNote: '{priority} · „{note}”',
     serviceRequestUrgentOpen: 'Pilne i wciąż otwarte — Pokój {roomNumber}: {typeLabel}',
     serviceRequestUrgentOpenBody: 'Od {minutes} min nikt nie przejął zlecenia.',
     serviceRequestCancelled: 'Zlecenie anulowane — Pokój {roomNumber}: {typeLabel}',
@@ -285,6 +325,11 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     damage_BATHROOM: 'Łazienka',
     damage_ELECTRICAL_OR_APPLIANCE: 'Elektryka / urządzenie',
     damage_OTHER: 'Inne',
+    requestType_pillows: 'Dodatkowa poduszka',
+    requestType_blanket: 'Dodatkowy koc',
+    requestType_towels: 'Dodatkowe ręczniki',
+    requestType_room_cleaning: 'Sprzątanie pokoju',
+    requestType_other: 'Inne',
     priorityUrgent: 'Pilne',
     priorityNormal: 'Normalne',
     listAnd: 'i',

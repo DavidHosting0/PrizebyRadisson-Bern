@@ -8,30 +8,63 @@ import {
   UserRole,
   UserTitlePrefix,
 } from '@prisma/client';
-import { type NotificationSettingsDto, WS_EVENTS } from '@housekeeping/shared';
+import {
+  type NotificationGroup,
+  type NotificationSettingsDto,
+  type NotificationUnreadDto,
+  WS_EVENTS,
+} from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { PushService } from '../push/push.service';
 import { notificationLinkPath } from './notification-link-path';
 import {
   formatNameList,
+  isKnownRequestType,
   notificationLocale,
   t,
   type NotificationMessageKey,
 } from './notification-i18n';
+
+/** Older entries leave the bell. What they are about stays in the chat and in the lists. */
+export const KEEP_DAYS = 30;
+
+/** Notifications of the tab "Chat" in the bell; all others are tasks. */
+const CHAT_TYPES: NotificationType[] = [NotificationType.TEAM_CHAT_MENTION, NotificationType.TEAM_CHAT_ANNOUNCEMENT];
+
+const ofGroup = (group: NotificationGroup): Prisma.NotificationWhereInput => ({
+  type: group === 'chat' ? { in: CHAT_TYPES } : { notIn: CHAT_TYPES },
+});
+
+/** What somebody typed, with its translations by language code. */
+export type TypedText = { text: string; translations: Record<string, string> };
+
+export type ChatMessageInfo = TypedText & {
+  id: string;
+  authorId: string;
+  authorName: string;
+  hasPhoto: boolean;
+};
+
+/** A value for everyone, or one that depends on the language, e.g. a list of names. */
+type ByLocale<T> = T | ((locale: string) => T);
+
+const forLocale = <T extends object | string>(value: ByLocale<T>, locale: string): T =>
+  typeof value === 'function' ? value(locale) : value;
 
 type CreateNotificationInput = {
   userIds: string[];
   type: NotificationType;
   /** Title template key resolved per recipient locale. */
   titleKey: NotificationMessageKey;
-  /** A function when a value depends on the language, e.g. a list of names. */
-  titleParams?: Record<string, string> | ((locale: string) => Record<string, string>);
-  /** Body template key; when omitted, `bodyText` / snippet is used as-is. */
+  titleParams?: ByLocale<Record<string, string>>;
+  /** Body template key; when omitted, `bodyText` is used as-is. */
   bodyKey?: NotificationMessageKey;
-  bodyParams?: Record<string, string>;
-  /** Raw body text (e.g. chat snippet) when no bodyKey — not localized. */
-  bodyText?: string;
+  bodyParams?: ByLocale<Record<string, string>>;
+  /** The words of a person instead of a template, e.g. a chat message. */
+  bodyText?: ByLocale<string>;
+  /** What the page shows when somebody opens the notification. */
+  entryId?: string;
   /** Stored next to the message keys, which the website uses to translate again. */
   metadata?: Record<string, Prisma.InputJsonValue>;
   /** On a phone, a push replaces an earlier one with the same tag. */
@@ -42,7 +75,7 @@ type CreateNotificationInput = {
 type RequestInfo = {
   id: string;
   room: { roomNumber: string };
-  type: { label: string };
+  type: { code: string; label: string };
 };
 
 /** A reminder or a cancellation takes the place of the first message about the same request. */
@@ -75,12 +108,13 @@ export class NotificationsService {
     };
   }
 
-  async listForUser(userId: string, limit = 50, unreadOnly = false) {
+  async listForUser(userId: string, limit = 50, unreadOnly = false, group?: NotificationGroup) {
     const take = Math.min(Math.max(1, limit), 100);
     const rows = await this.prisma.notification.findMany({
       where: {
         userId,
         ...(unreadOnly ? { readAt: null } : {}),
+        ...(group ? ofGroup(group) : {}),
       },
       orderBy: { createdAt: 'desc' },
       take,
@@ -88,10 +122,18 @@ export class NotificationsService {
     return rows.map((r) => this.toDto(r));
   }
 
-  async unreadCount(userId: string) {
-    return this.prisma.notification.count({
-      where: { userId, readAt: null },
+  async unreadCount(userId: string): Promise<NotificationUnreadDto> {
+    const unread = (group: NotificationGroup) =>
+      this.prisma.notification.count({ where: { userId, readAt: null, ...ofGroup(group) } });
+    const [tasks, chat] = await Promise.all([unread('tasks'), unread('chat')]);
+    return { count: tasks + chat, tasks, chat };
+  }
+
+  async removeOld(now = new Date()): Promise<number> {
+    const { count } = await this.prisma.notification.deleteMany({
+      where: { createdAt: { lt: new Date(now.getTime() - KEEP_DAYS * 86_400_000) } },
     });
+    return count;
   }
 
   async markRead(id: string, userId: string) {
@@ -215,21 +257,21 @@ export class NotificationsService {
     const rows = await this.prisma.notification.createManyAndReturn({
       data: users.map((user) => {
         const locale = notificationLocale(user.preferredLocale);
-        const titleParams =
-          typeof input.titleParams === 'function' ? input.titleParams(locale) : (input.titleParams ?? {});
+        const titleParams = forLocale(input.titleParams ?? {}, locale);
+        const bodyParams = forLocale(input.bodyParams ?? {}, locale);
         return {
           userId: user.id,
           type: input.type,
           title: t(locale, input.titleKey, titleParams),
           body: input.bodyKey
-            ? t(locale, input.bodyKey, this.resolveBodyParams(locale, input.bodyParams))
-            : (input.bodyText ?? ''),
-          linkPath: notificationLinkPath(user.role, input.type),
+            ? t(locale, input.bodyKey, this.resolveBodyParams(locale, bodyParams))
+            : forLocale(input.bodyText ?? '', locale),
+          linkPath: notificationLinkPath(user.role, input.type, input.entryId),
           metadata: {
             ...input.metadata,
             messageKey: input.titleKey,
             messageParams: titleParams,
-            ...(input.bodyKey ? { bodyKey: input.bodyKey, bodyParams: input.bodyParams ?? {} } : {}),
+            ...(input.bodyKey ? { bodyKey: input.bodyKey, bodyParams } : {}),
           },
         };
       }),
@@ -256,11 +298,7 @@ export class NotificationsService {
   }
 
   /** Resolve priorityKey → localized priority label for body templates. */
-  private resolveBodyParams(
-    locale: string,
-    params?: Record<string, string>,
-  ): Record<string, string> {
-    if (!params) return {};
+  private resolveBodyParams(locale: string, params: Record<string, string>): Record<string, string> {
     const out = { ...params };
     const pk = out.priorityKey;
     if (pk === 'priorityUrgent' || pk === 'priorityNormal') {
@@ -271,17 +309,23 @@ export class NotificationsService {
   }
 
   /** New request: goes to all of housekeeping, whether on duty or not. */
-  async notifyServiceRequestCreated(req: RequestInfo & { priority: string }, excludeUserId?: string) {
+  async notifyServiceRequestCreated(
+    req: RequestInfo & { priority: string },
+    excludeUserId?: string,
+    note?: TypedText,
+  ) {
+    const priorityKey = req.priority === 'URGENT' ? 'priorityUrgent' : 'priorityNormal';
     return this.createForUsers({
       userIds: await this.housekeepingStaffIds(excludeUserId),
       type: NotificationType.SERVICE_REQUEST_CREATED,
       ...this.requestMessage(req),
       titleKey: 'serviceRequestCreated',
-      bodyKey: 'serviceRequestBody',
-      bodyParams: {
-        typeLabel: req.type.label,
-        priorityKey: req.priority === 'URGENT' ? 'priorityUrgent' : 'priorityNormal',
-      },
+      ...(note
+        ? {
+            bodyKey: 'serviceRequestNote' as const,
+            bodyParams: (locale: string) => ({ priorityKey, note: this.snippetOf(note, locale) }),
+          }
+        : { bodyKey: priorityKey }),
     });
   }
 
@@ -344,6 +388,7 @@ export class NotificationsService {
       }),
       bodyText: this.snippet(report.description),
       metadata: { damageReportId: report.id, roomNumber },
+      entryId: report.id,
       pushTag: `hk-damage-${report.id}`,
     });
   }
@@ -358,6 +403,7 @@ export class NotificationsService {
         : { titleKey: 'lostItemNoRoom' as const }),
       bodyText: this.snippet(item.description),
       metadata: { lostFoundItemId: item.id },
+      entryId: item.id,
       pushTag: `hk-lost-${item.id}`,
     });
   }
@@ -413,8 +459,17 @@ export class NotificationsService {
   }
 
   private requestMessage(req: RequestInfo) {
+    const { code, label } = req.type;
+    const titleParams = (locale: string) => ({
+      roomNumber: req.room.roomNumber,
+      // The website translates the type again from the key.
+      ...(isKnownRequestType(code)
+        ? { typeLabel: t(locale, `requestType_${code}`), typeKey: code }
+        : { typeLabel: label }),
+    });
     return {
-      titleParams: { roomNumber: req.room.roomNumber, typeLabel: req.type.label },
+      titleParams,
+      entryId: req.id,
       metadata: { serviceRequestId: req.id, roomNumber: req.room.roomNumber },
       pushTag: requestTag(req.id),
     };
@@ -424,37 +479,32 @@ export class NotificationsService {
     return (preview ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
   }
 
-  private chatBodyOptions(preview?: string, hasPhoto = false) {
-    const snippet = this.snippet(preview);
-    if (snippet) {
-      return { bodyText: snippet } as const;
-    }
-    if (hasPhoto) {
-      return { bodyKey: 'teamChatPhoto' as const, bodyParams: {} };
-    }
-    return { bodyKey: 'teamChatMentionBody' as const, bodyParams: {} };
+  /** In the language of the reader, or as it was written while there is no translation. */
+  private snippetOf({ text, translations }: TypedText, locale: string): string {
+    return this.snippet(translations[locale] ?? text);
+  }
+
+  /** What all notifications about a chat message have in common. */
+  private chatMessage(message: ChatMessageInfo) {
+    const body = this.snippet(message.text)
+      ? { bodyText: (locale: string) => this.snippetOf(message, locale) }
+      : { bodyKey: message.hasPhoto ? ('teamChatPhoto' as const) : ('teamChatMentionBody' as const) };
+    return {
+      type: NotificationType.TEAM_CHAT_MENTION,
+      ...body,
+      metadata: { messageId: message.id, authorName: message.authorName },
+      entryId: message.id,
+    };
   }
 
   /** Explicit @mention of the recipient — "You were mentioned by X". */
-  async notifyTeamChatMention(
-    messageId: string,
-    authorName: string,
-    mentionedUserIds: string[],
-    excludeUserId: string,
-    preview?: string,
-    hasPhoto = false,
-  ) {
-    const userIds = mentionedUserIds.filter((id) => id !== excludeUserId);
-    if (userIds.length === 0) return [];
-    const bodyOpts = this.chatBodyOptions(preview, hasPhoto);
+  async notifyTeamChatMention(message: ChatMessageInfo, mentionedUserIds: string[]) {
     return this.createForUsers({
-      userIds,
-      type: NotificationType.TEAM_CHAT_MENTION,
+      ...this.chatMessage(message),
+      userIds: mentionedUserIds.filter((id) => id !== message.authorId),
       titleKey: 'teamChatMention',
-      titleParams: { authorName },
-      ...bodyOpts,
-      metadata: { messageId, authorName },
-      pushTag: `${CHAT_TAG}-${messageId}`,
+      titleParams: { authorName: message.authorName },
+      pushTag: `${CHAT_TAG}-${message.id}`,
     });
   }
 
@@ -462,48 +512,27 @@ export class NotificationsService {
    * Bystander when message has @mentions — "X mentioned Y".
    * `mentionedNames` are display names of the mentioned users.
    */
-  async notifyTeamChatMentionOther(
-    messageId: string,
-    authorName: string,
-    mentionedNames: string[],
-    recipientUserIds: string[],
-    excludeUserId: string,
-    preview?: string,
-    hasPhoto = false,
-  ) {
-    const userIds = recipientUserIds.filter((id) => id !== excludeUserId);
-    if (userIds.length === 0 || mentionedNames.length === 0) return [];
-    const bodyOpts = this.chatBodyOptions(preview, hasPhoto);
+  async notifyTeamChatMentionOther(message: ChatMessageInfo, mentionedNames: string[], recipientUserIds: string[]) {
+    if (mentionedNames.length === 0) return [];
+    const { authorName } = message;
+    const common = this.chatMessage(message);
     return this.createForUsers({
-      userIds,
-      type: NotificationType.TEAM_CHAT_MENTION,
+      ...common,
+      userIds: recipientUserIds.filter((id) => id !== message.authorId),
       titleKey: 'teamChatMentionOther',
       titleParams: (locale) => ({ authorName, mentionedNames: formatNameList(locale, mentionedNames) }),
-      ...bodyOpts,
-      metadata: { messageId, authorName, mentionedNameList: mentionedNames },
+      metadata: { ...common.metadata, mentionedNameList: mentionedNames },
       pushTag: CHAT_TAG,
     });
   }
 
   /** Broadcast chat message without mentions — "{author} wrote". */
-  async notifyTeamChatMessage(
-    messageId: string,
-    authorName: string,
-    recipientUserIds: string[],
-    excludeUserId: string,
-    preview?: string,
-    hasPhoto = false,
-  ) {
-    const userIds = recipientUserIds.filter((id) => id !== excludeUserId);
-    if (userIds.length === 0) return [];
-    const bodyOpts = this.chatBodyOptions(preview, hasPhoto);
+  async notifyTeamChatMessage(message: ChatMessageInfo, recipientUserIds: string[]) {
     return this.createForUsers({
-      userIds,
-      type: NotificationType.TEAM_CHAT_MENTION,
+      ...this.chatMessage(message),
+      userIds: recipientUserIds.filter((id) => id !== message.authorId),
       titleKey: 'teamChatMessage',
-      titleParams: { authorName },
-      ...bodyOpts,
-      metadata: { messageId, authorName },
+      titleParams: { authorName: message.authorName },
       pushTag: CHAT_TAG,
     });
   }

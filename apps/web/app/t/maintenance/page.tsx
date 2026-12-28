@@ -1,10 +1,11 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
+import { useShownEntry } from '@/lib/hooks/useShownEntry';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { usePermission } from '@/lib/auth-context';
 import { Card } from '@/components/ui/Card';
@@ -32,13 +33,19 @@ export default function TechnicianMaintenancePage() {
   const [status, setStatus] = useState<(typeof FILTERS)[number]>('OPEN');
   const canUpdate = usePermission('DAMAGE_REPORT_UPDATE');
 
-  const { data = [], isLoading } = useQuery({
+  const { data = [], isLoading, isFetching } = useQuery({
     queryKey: ['damage-reports', status],
     queryFn: () => {
       const q = status === 'ALL' ? '' : `?status=${encodeURIComponent(status)}`;
       return api<Row[]>(`/damage-reports${q}`);
     },
   });
+
+  const { mark, missing } = useShownEntry(data, !isFetching);
+  useEffect(() => {
+    // Somebody opened the notification of a damage that is repaired by now.
+    if (missing) setStatus('ALL');
+  }, [missing]);
 
   const patchStatus = useMutation({
     mutationFn: ({ id, next }: { id: string; next: string }) =>
@@ -92,7 +99,7 @@ export default function TechnicianMaintenancePage() {
 
       <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
         {data.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} {...mark(item.id)}>
             <Card tone="dark" padding={false} className="overflow-hidden">
               {item.photoUrl && (
                 <div className="aspect-[16/10] bg-sidebar">

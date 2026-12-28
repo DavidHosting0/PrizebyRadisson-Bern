@@ -129,7 +129,7 @@ Weiter unten auf der Seite stehen die Knöpfe, mit denen du die Verbindung prüf
 
 Auf der Seite «AI» (sie heisst «AI Config») fügst du den Schlüssel von OpenAI bei «OpenAI API Key» ein und klickst auf «Speichern». Bei «Modell» bleibt der vorgegebene Wert stehen.
 
-Mit dem Schlüssel wertet PrizeBern die Puzzel-Tickets aus und bereitet Antworten vor, der Team-Chat übersetzt Nachrichten, und das PrizeBern Panel schlägt Antworten auf Booking-Bewertungen vor. Ohne Schlüssel fehlen nur diese Funktionen. In den Puzzel-Tickets steht dann „Die automatische Auswertung ist nicht eingerichtet.“
+Mit dem Schlüssel wertet PrizeBern die Puzzel-Tickets aus und bereitet Antworten vor, Nachrichten im Team-Chat und Notizen zu Serviceanfragen werden übersetzt, und das PrizeBern Panel schlägt Antworten auf Booking-Bewertungen vor. Ohne Schlüssel fehlen nur diese Funktionen. In den Puzzel-Tickets steht dann „Die automatische Auswertung ist nicht eingerichtet.“
 
 ## Schlüssel für die Monitor Map
 

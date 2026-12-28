@@ -12,14 +12,18 @@ import {
   type SupportedLocale,
 } from '@housekeeping/shared';
 import { userPublicSelect } from '../common/user-public.select';
+import { waitAtMost } from '../common/wait-at-most';
 import { resolveChatTitlePrefix } from '../common/resolve-chat-title-prefix';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { S3Service } from '../storage/s3.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { type ChatReader, splitChatRecipients } from '../notifications/chat-recipients';
-import { NotificationsService } from '../notifications/notifications.service';
+import { type ChatMessageInfo, NotificationsService } from '../notifications/notifications.service';
 import { TranslationService } from '../translation/translation.service';
+
+/** How long the live update and the notifications wait for the translations of a new message. */
+const TRANSLATION_WAIT_MS = 6_000;
 
 /** Narrow reaction fields so Prisma never nests `message` (avoids circular JSON on serialize). */
 const messageInclude = {
@@ -755,12 +759,20 @@ export class TeamChatService {
     }
 
     // 2) When translations land, re-emit — clients swap to their UI language in place.
-    if (text) {
-      void this.finishTranslateAndRebroadcast(row, urls, text, translatePromise);
-    }
+    // The notifications wait for them too, so everybody gets the preview in their language.
+    const translationsReady = this.finishTranslateAndRebroadcast(row, urls, text, translatePromise).catch((e) => {
+      this.log.warn(`team_chat translations failed: ${e instanceof Error ? e.message : String(e)}`);
+      return {};
+    });
 
-    void this.listChatReaders(user.id)
-      .then(async (readers) => {
+    void Promise.all([this.listChatReaders(user.id), translationsReady])
+      .then(async ([readers, translations]) => {
+        // Deleted while it was being translated: nobody has to hear of it any more.
+        const current = await this.prisma.teamChatMessage.findUnique({
+          where: { id: row.id },
+          select: { deletedAt: true },
+        });
+        if (!current || current.deletedAt) return;
         const mentioned = new Set(
           validMentionIds.filter((id) => id !== user.id),
         );
@@ -768,7 +780,14 @@ export class TeamChatService {
           readers,
           mentioned,
         );
-        const hasPhoto = messagePhotoKeys(row).length > 0;
+        const message: ChatMessageInfo = {
+          id: row.id,
+          authorId: user.id,
+          authorName: user.name,
+          text: row.body,
+          translations,
+          hasPhoto: messagePhotoKeys(row).length > 0,
+        };
 
         let mentionedNames: string[] = [];
         if (mentioned.size > 0) {
@@ -784,38 +803,16 @@ export class TeamChatService {
         }
 
         const tasks: Promise<unknown>[] = [
-          this.notifications.notifyTeamChatMention(
-            row.id,
-            user.name,
-            mentionRecipients,
-            user.id,
-            row.body,
-            hasPhoto,
-          ),
+          this.notifications.notifyTeamChatMention(message, mentionRecipients),
         ];
 
         if (mentionedNames.length > 0) {
           tasks.push(
-            this.notifications.notifyTeamChatMentionOther(
-              row.id,
-              user.name,
-              mentionedNames,
-              broadcastRecipients,
-              user.id,
-              row.body,
-              hasPhoto,
-            ),
+            this.notifications.notifyTeamChatMentionOther(message, mentionedNames, broadcastRecipients),
           );
         } else {
           tasks.push(
-            this.notifications.notifyTeamChatMessage(
-              row.id,
-              user.name,
-              broadcastRecipients,
-              user.id,
-              row.body,
-              hasPhoto,
-            ),
+            this.notifications.notifyTeamChatMessage(message, broadcastRecipients),
           );
         }
 
@@ -830,23 +827,18 @@ export class TeamChatService {
     return mapped;
   }
 
-  /** Await in-flight translation, then push translationsByLocale for in-place UI update. */
+  /**
+   * Await in-flight translation, then push translationsByLocale for in-place UI update.
+   * Returns the translations, or none when they take too long or fail.
+   */
   private async finishTranslateAndRebroadcast(
     row: MessageRow,
     urls: { avatars: Map<string, string>; photos: Map<string, string> },
     text: string,
     translatePromise: Promise<boolean>,
-  ) {
-    try {
-      await Promise.race([
-        translatePromise,
-        new Promise<boolean>((resolve) => {
-          setTimeout(() => resolve(false), 6_000);
-        }),
-      ]);
-    } catch {
-      return;
-    }
+  ): Promise<Record<string, string>> {
+    if (!text) return {};
+    await waitAtMost(TRANSLATION_WAIT_MS, translatePromise, false);
 
     const translationRows = await this.prisma.teamChatMessageTranslation.findMany({
       where: { messageId: row.id },
@@ -857,7 +849,7 @@ export class TeamChatService {
         .filter((t) => t.body.trim() && t.body !== text)
         .map((t) => [t.locale, t.body]),
     );
-    if (Object.keys(translationsByLocale).length === 0) return;
+    if (Object.keys(translationsByLocale).length === 0) return {};
 
     const base = await this.mapMessage(row, row.author.id, urls, 'en', 'none');
     try {
@@ -871,6 +863,7 @@ export class TeamChatService {
     } catch (e) {
       this.log.warn(`team_chat rebroadcast failed: ${e instanceof Error ? e.message : String(e)}`);
     }
+    return translationsByLocale;
   }
 
   async toggleReaction(messageId: string, emojiRaw: string, user: User) {

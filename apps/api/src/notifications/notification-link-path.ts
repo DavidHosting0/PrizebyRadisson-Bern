@@ -1,10 +1,12 @@
 import { NotificationType, UserRole } from '@prisma/client';
 
-/** Role-specific deep link for in-app notification navigation. */
-export function notificationLinkPath(
-  role: UserRole,
-  type: NotificationType,
-): string {
+/** The page of a notification, by role. With `entryId` the page shows that entry (`useShownEntry` on the website). */
+export function notificationLinkPath(role: UserRole, type: NotificationType, entryId?: string): string {
+  const page = pageOf(role, type);
+  return entryId ? `${page}?show=${encodeURIComponent(entryId)}` : page;
+}
+
+function pageOf(role: UserRole, type: NotificationType): string {
   switch (type) {
     case NotificationType.SERVICE_REQUEST_CREATED:
     case NotificationType.SERVICE_REQUEST_URGENT_OPEN:

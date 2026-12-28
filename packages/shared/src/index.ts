@@ -76,6 +76,10 @@ export const CHAT_NOTIFICATION_MODES = ['ALL', 'MENTIONS', 'OFF'] as const;
 export type ChatNotificationMode = (typeof CHAT_NOTIFICATION_MODES)[number];
 export type NotificationSettingsDto = { chat: ChatNotificationMode };
 
+/** The two tabs of the bell. */
+export type NotificationGroup = 'tasks' | 'chat';
+export type NotificationUnreadDto = Record<'count' | NotificationGroup, number>;
+
 export type NotificationDto = {
   id: string;
   type: NotificationType;

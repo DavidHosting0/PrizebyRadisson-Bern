@@ -17,6 +17,7 @@ import {
   UserRole,
 } from '@prisma/client';
 import { userPublicSelect } from '../common/user-public.select';
+import { waitAtMost } from '../common/wait-at-most';
 import { PrismaService } from '../prisma/prisma.service';
 import { RoomsService } from '../rooms/rooms.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
@@ -24,9 +25,15 @@ import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { EmmaService } from '../emma/emma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { sendSafely } from '../notifications/send-safely';
+import { TranslationService } from '../translation/translation.service';
 
 /** How long an urgent request may wait before the supervisors are reminded. */
 export const URGENT_REMINDER_AFTER_MS = 5 * 60_000;
+
+/** How long a new request with a note may wait for the translation before housekeeping hears of it. */
+const NOTE_TRANSLATION_WAIT_MS = 5_000;
+
+type NewRequest = Parameters<NotificationsService['notifyServiceRequestCreated']>[0] & { description: string | null };
 
 const UNCLAIMED_URGENT = {
   priority: ServiceRequestPriority.URGENT,
@@ -43,6 +50,7 @@ export class ServiceRequestsService {
     private readonly rooms: RoomsService,
     private readonly realtime: RealtimeGateway,
     private readonly notifications: NotificationsService,
+    private readonly translation: TranslationService,
     @Optional()
     @Inject(forwardRef(() => EmmaService))
     private readonly emma?: EmmaService,
@@ -77,7 +85,7 @@ export class ServiceRequestsService {
           roomId: dto.roomId,
           typeId: dto.typeId,
           priority: dto.priority,
-          description: dto.description,
+          description: dto.description?.trim() || null,
           status: ServiceRequestStatus.OPEN,
           createdByUserId: user.id,
           urgentSince: dto.priority === ServiceRequestPriority.URGENT ? new Date() : null,
@@ -115,11 +123,38 @@ export class ServiceRequestsService {
     const room = await this.rooms.findOne(dto.roomId);
     this.realtime.emitRoomStatus(room);
     this.realtime.emitServiceRequest('service_request.created', req);
-    await sendSafely(this.log, `request ${req.id}`, () =>
-      this.notifications.notifyServiceRequestCreated(req, user.id),
-    );
+    // Whoever created the request does not wait for the translation of the note.
+    void sendSafely(this.log, `request ${req.id}`, () => this.announce(req, user.id));
     this.emma?.scheduleRoomStatusSync('serviceRequests.create');
     return req;
+  }
+
+  /** Tells housekeeping about a new request, with the note in the language of each reader. */
+  async announce(req: NewRequest, createdByUserId: string) {
+    const text = req.description;
+    if (!text) return this.notifications.notifyServiceRequestCreated(req, createdByUserId);
+
+    const translations = await waitAtMost(NOTE_TRANSLATION_WAIT_MS, this.translateNote(req.id, text), {});
+    const now = await this.prisma.serviceRequest.findUnique({ where: { id: req.id }, select: { status: true } });
+    if (!now || now.status === ServiceRequestStatus.CANCELLED) return [];
+    return this.notifications.notifyServiceRequestCreated(req, createdByUserId, { text, translations });
+  }
+
+  /** Stores the note in the other languages. Never rejects: without a translation people read it as written. */
+  private async translateNote(id: string, note: string): Promise<Record<string, string>> {
+    try {
+      const { byLocale } = await this.translation.translateChatBodyToAllLocales(note, []);
+      const descriptionTranslations = Object.fromEntries(byLocale);
+      if (byLocale.size > 0) {
+        await this.prisma.serviceRequest.update({ where: { id }, data: { descriptionTranslations } });
+        // The lists on the phones show the request already, with the note as it was written.
+        this.realtime.emitServiceRequest('service_request.updated', { id });
+      }
+      return descriptionTranslations;
+    } catch (e) {
+      this.log.warn(`Note of request ${id} not translated: ${e instanceof Error ? e.message : String(e)}`);
+      return {};
+    }
   }
 
   async claim(id: string, user: User) {
@@ -271,7 +306,7 @@ export class ServiceRequestsService {
     }
     const before = await this.prisma.serviceRequest.findUnique({
       where: { id },
-      include: { room: { select: { roomNumber: true } }, type: { select: { label: true } } },
+      include: { room: { select: { roomNumber: true } }, type: { select: { code: true, label: true } } },
     });
     if (!before) throw new NotFoundException();
     const updated = await this.prisma.serviceRequest.update({
@@ -301,7 +336,7 @@ export class ServiceRequestsService {
         ...UNCLAIMED_URGENT,
         urgentSince: { lte: new Date(now.getTime() - URGENT_REMINDER_AFTER_MS) },
       },
-      include: { room: { select: { roomNumber: true } }, type: { select: { label: true } } },
+      include: { room: { select: { roomNumber: true } }, type: { select: { code: true, label: true } } },
     });
     let reminded = 0;
     for (const req of waiting) {

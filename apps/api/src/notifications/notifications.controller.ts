@@ -12,18 +12,20 @@ export class NotificationsController {
     @CurrentUser('id') userId: string,
     @Query('limit') limit?: string,
     @Query('unreadOnly') unreadOnly?: string,
+    @Query('group') group?: string,
   ) {
     const parsedLimit = limit ? parseInt(limit, 10) : 50;
     return this.notifications.listForUser(
       userId,
       Number.isFinite(parsedLimit) ? parsedLimit : 50,
       unreadOnly === 'true' || unreadOnly === '1',
+      group === 'tasks' || group === 'chat' ? group : undefined,
     );
   }
 
   @Get('unread-count')
   unreadCount(@CurrentUser('id') userId: string) {
-    return this.notifications.unreadCount(userId).then((count) => ({ count }));
+    return this.notifications.unreadCount(userId);
   }
 
   @Get('settings')

@@ -1,6 +1,6 @@
 /** Who hears about what, with the real services on a faked database. All names are invented. */
 import 'reflect-metadata';
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ import { PushService } from '../push/push.service';
 import { ServiceRequestsService, URGENT_REMINDER_AFTER_MS } from '../service-requests/service-requests.service';
 import { splitChatRecipients } from './chat-recipients';
 import { CATALOG } from './notification-i18n';
-import { NotificationsService } from './notifications.service';
+import { type ChatMessageInfo, KEEP_DAYS, NotificationsService } from './notifications.service';
 
 const people = [
   { id: 'maria', role: UserRole.HOUSEKEEPER, preferredLocale: 'pt' },
@@ -60,7 +60,17 @@ function notifications(sendToUsers: (m: { userId: string; payload: { tag: string
   return { service, rows, live };
 }
 
-const req = { id: 'r1', room: { roomNumber: '204' }, type: { label: 'Extra Towels' } };
+const towels = { code: 'towels', label: 'Extra Towels' };
+const req = { id: 'r1', room: { roomNumber: '204' }, type: towels };
+const chat = (id: string, text: string, more: Partial<ChatMessageInfo> = {}): ChatMessageInfo => ({
+  id,
+  authorId: 'anna',
+  authorName: 'Anna',
+  text,
+  translations: {},
+  hasPhoto: false,
+  ...more,
+});
 
 test('chat: everyone hears everything unless they chose "only @" or "off"', () => {
   const readers = [
@@ -82,11 +92,69 @@ test('a new request reaches all of housekeeping, each in their language and on t
   const { service, rows, live } = notifications();
   await service.notifyServiceRequestCreated({ ...req, priority: 'URGENT' });
   assert.deepEqual(live, ['maria', 'olena', 'bea']);
-  assert.deepEqual(rows.map((r) => r.linkPath), ['/h/requests', '/h/requests', '/s/requests']);
-  assert.equal(rows[2]!.title, 'Neue Anfrage — Zimmer 204 möchte Extra Towels');
-  assert.equal(rows[2]!.body, 'Extra Towels (Dringend)');
-  assert.equal(rows[0]!.body, 'Extra Towels (Urgente)');
+  assert.deepEqual(rows.map((r) => r.linkPath), ['/h/requests?show=r1', '/h/requests?show=r1', '/s/requests?show=r1']);
+  assert.deepEqual(
+    rows.map((r) => [r.title, r.body]),
+    [
+      ['Novo pedido — Quarto 204: Toalhas extra', 'Urgente'],
+      ['Новий запит — Номер 204: Додаткові рушники', 'Терміново'],
+      ['Neue Anfrage — Zimmer 204: Extra Handtücher', 'Dringend'],
+    ],
+  );
   assert.equal(rows[0]!.metadata.messageKey, 'serviceRequestCreated');
+  assert.equal((rows[0]!.metadata.messageParams as Record<string, string>).typeKey, 'towels');
+});
+
+test('the note of a request is part of the message, translated where there is a translation', async () => {
+  const { service, rows } = notifications();
+  const note = { text: 'Bitte zwei\ngrosse', translations: { pt: 'Duas grandes, por favor' } };
+  await service.notifyServiceRequestCreated({ ...req, priority: 'NORMAL' }, undefined, note);
+  assert.deepEqual(
+    rows.map((r) => r.body),
+    ['Normal · “Duas grandes, por favor”', 'Звичайний · «Bitte zwei grosse»', 'Normal · «Bitte zwei grosse»'],
+  );
+});
+
+test('a kind of request the app does not know keeps its name', async () => {
+  const { service, rows } = notifications();
+  await service.notifyServiceRequestUrgentOpen({ ...req, type: { code: 'cot', label: 'Babybett' } }, 5);
+  assert.equal(rows[0]!.title, 'Dringend und noch offen — Zimmer 204: Babybett');
+  assert.ok(!('typeKey' in (rows[0]!.metadata.messageParams as object)));
+});
+
+test('the preview of a chat message is in the language of the reader and leads to the message', async () => {
+  const { service, rows } = notifications();
+  await service.notifyTeamChatMessage(chat('m1', 'Wäsche ist da', { translations: { pt: 'A roupa chegou' } }), ['maria', 'olena']);
+  await service.notifyTeamChatMessage(chat('m2', '', { hasPhoto: true }), ['maria']);
+  assert.deepEqual(
+    rows.map((r) => [r.body, r.linkPath]),
+    [
+      ['A roupa chegou', '/h/chat?show=m1'],
+      ['Wäsche ist da', '/h/chat?show=m1'],
+      ['Foto', '/h/chat?show=m2'],
+    ],
+  );
+});
+
+test('the bell counts tasks and chat separately, and old entries are removed', async () => {
+  const saved = [NotificationType.SERVICE_REQUEST_CREATED, NotificationType.EMMA_DOWN, NotificationType.TEAM_CHAT_MENTION];
+  type Where = { type: { in?: NotificationType[]; notIn?: NotificationType[] } };
+  let before: Date | undefined;
+  const service = new NotificationsService(
+    {
+      notification: {
+        count: async ({ where: { type } }: { where: Where }) =>
+          saved.filter((s) => type.in?.includes(s) ?? !type.notIn!.includes(s)).length,
+        deleteMany: async ({ where }: { where: { createdAt: { lt: Date } } }) => ((before = where.createdAt.lt), { count: 4 }),
+      },
+    } as never,
+    {} as never,
+    {} as never,
+  );
+  assert.deepEqual(await service.unreadCount('maria'), { count: 3, tasks: 2, chat: 1 });
+  assert.equal(await service.removeOld(new Date('2026-12-31T03:50:00Z')), 4);
+  assert.equal(KEEP_DAYS, 30);
+  assert.equal(before?.toISOString(), '2026-12-01T03:50:00.000Z');
 });
 
 test('two requests stay side by side on the phone, ordinary chat messages share one place', async () => {
@@ -95,9 +163,9 @@ test('two requests stay side by side on the phone, ordinary chat messages share 
   await service.notifyServiceRequestCreated({ ...req, priority: 'NORMAL' });
   await service.notifyServiceRequestCreated({ ...req, id: 'r2', priority: 'NORMAL' });
   await service.notifyServiceRequestUrgentOpen(req, 5);
-  await service.notifyTeamChatMessage('m1', 'Anna', ['maria'], 'anna', 'Hallo');
-  await service.notifyTeamChatMessage('m2', 'Anna', ['maria'], 'anna', 'Noch etwas');
-  await service.notifyTeamChatMention('m3', 'Anna', ['maria'], 'anna', '@Maria');
+  await service.notifyTeamChatMessage(chat('m1', 'Hallo'), ['maria']);
+  await service.notifyTeamChatMessage(chat('m2', 'Noch etwas'), ['maria']);
+  await service.notifyTeamChatMention(chat('m3', '@Maria'), ['maria']);
   assert.deepEqual(tags, ['hk-request-r1', 'hk-request-r2', 'hk-request-r1', 'hk-chat', 'hk-chat', 'hk-chat-m3']);
 });
 
@@ -109,7 +177,7 @@ test('nobody waits for the push servers', async () => {
 
 test('"… mentioned A and B" uses the "and" of the reader', async () => {
   const { service, rows } = notifications();
-  await service.notifyTeamChatMentionOther('m1', 'Anna', ['Tom', 'Eva'], ['bea', 'maria'], 'anna', 'Hallo');
+  await service.notifyTeamChatMentionOther(chat('m1', 'Hallo'), ['Tom', 'Eva'], ['bea', 'maria']);
   assert.deepEqual(rows.map((r) => r.title), ['Anna mencionou Tom e Eva', 'Anna hat Tom und Eva erwähnt']);
 });
 
@@ -118,7 +186,7 @@ test('a finished request goes to whoever created it, unless they finished it the
   await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'rita' }, { id: 'maria', name: 'Maria' });
   assert.deepEqual(
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
-    [['rita', 'Erledigt — Zimmer 204: Extra Towels', 'Maria hat deine Anfrage erledigt.', '/r/requests']],
+    [['rita', 'Erledigt — Zimmer 204: Extra Handtücher', 'Maria hat deine Anfrage erledigt.', '/r/requests?show=r1']],
   );
   await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'bea' }, { id: 'bea', name: 'Bea' });
   assert.equal(rows.length, 1);
@@ -134,7 +202,7 @@ test('damage goes to the technicians, with the kind of damage in their language'
   });
   assert.deepEqual(
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
-    [['tom', 'Nowe uszkodzenie — Pokój 204: Łazienka', 'Dusche tropft', '/t/maintenance']],
+    [['tom', 'Nowe uszkodzenie — Pokój 204: Łazienka', 'Dusche tropft', '/t/maintenance?show=d1']],
   );
   assert.equal((rows[0]!.metadata.messageParams as Record<string, string>).damageTypeKey, 'BATHROOM');
 });
@@ -157,7 +225,11 @@ test('the website and the push have the same texts, in every language', () => {
   for (const locale of SUPPORTED_LOCALES) {
     const messages = JSON.parse(readFileSync(join(__dirname, `../../../web/messages/${locale}.json`), 'utf8'));
     for (const [key, text] of Object.entries(CATALOG[locale])) {
-      const onWebsite = key.startsWith('damage_') ? messages.damage[key.slice(7)] : messages.notifications[key];
+      const onWebsite = key.startsWith('damage_')
+        ? messages.damage[key.slice(7)]
+        : key.startsWith('requestType_')
+          ? messages.requestTypes[key.slice(12)]
+          : messages.notifications[key];
       assert.equal(text, onWebsite, `${locale} ${key}`);
     }
   }
@@ -246,7 +318,7 @@ function requests(row: Partial<Request>) {
     urgentReminderAt: null,
     ...row,
   };
-  const full = () => ({ ...db, room: { roomNumber: '204' }, type: { label: 'Extra Towels' } });
+  const full = () => ({ ...db, room: { roomNumber: '204' }, type: towels });
   type Where = { urgentSince?: { lte: Date } };
   const matches = (where: Where) =>
     db.priority === 'URGENT' &&
@@ -255,6 +327,7 @@ function requests(row: Partial<Request>) {
     (!where.urgentSince || (db.urgentSince !== null && db.urgentSince <= where.urgentSince.lte));
   const sent: string[] = [];
   const events: string[] = [];
+  const translate = mock.fn(async () => ({ sourceLocale: 'de', byLocale: new Map([['pt', 'Duas grandes']]) }));
   let failing = false;
   const send = (text: string) => {
     if (failing) throw new Error('database unavailable');
@@ -276,12 +349,15 @@ function requests(row: Partial<Request>) {
     {} as never,
     { emitServiceRequest: (event: string) => events.push(event) } as never,
     {
+      notifyServiceRequestCreated: async (_: unknown, _by: string, note?: { translations: object }) =>
+        send(`created ${JSON.stringify(note?.translations ?? null)}`),
       notifyServiceRequestUrgentOpen: async (_: unknown, minutes: number) => send(`reminder after ${minutes}`),
       notifyServiceRequestCancelled: async (_: unknown, to: string) => send(`cancelled for ${to}`),
       notifyServiceRequestResolved: async (_: unknown, by: { id: string }) => send(`resolved by ${by.id}`),
     } as never,
+    { translateChatBodyToAllLocales: translate } as never,
   );
-  return { service, db, sent, events, fail: () => (failing = true) };
+  return { service, db, sent, events, translate, fail: () => (failing = true) };
 }
 
 const reception = { id: 'rita', role: UserRole.RECEPTION } as never;
@@ -335,6 +411,47 @@ test('"done" is announced once, not again when somebody clicks it a second time'
   await service.updateStatus('r1', maria, 'RESOLVED');
   await service.updateStatus('r1', maria, 'RESOLVED');
   assert.deepEqual(sent, ['resolved by maria']);
+});
+
+test('the note is translated before housekeeping hears of the request, and the lists load again', async () => {
+  const { service, db, sent, events, translate } = requests({});
+  const created = { ...req, priority: 'NORMAL', description: null };
+  await service.announce(created, 'rita');
+  assert.deepEqual([sent, translate.mock.callCount()], [['created null'], 0], 'without a note there is nothing to translate');
+
+  await service.announce({ ...created, description: 'Zwei grosse' }, 'rita');
+  assert.deepEqual(sent.slice(1), ['created {"pt":"Duas grandes"}']);
+  assert.deepEqual((db as { descriptionTranslations?: object }).descriptionTranslations, { pt: 'Duas grandes' });
+  assert.deepEqual(events, ['service_request.updated']);
+});
+
+test('a slow or failing translation does not hold the request back, a cancelled one is not announced', async () => {
+  const created = { ...req, priority: 'NORMAL', description: 'Zwei grosse' };
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const slow = requests({});
+    slow.translate.mock.mockImplementation(() => new Promise(() => {}));
+    const done = slow.service.announce(created, 'rita');
+    mock.timers.tick(4_999);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(slow.sent, []);
+    mock.timers.tick(1);
+    await done;
+    assert.deepEqual(slow.sent, ['created {}']);
+  } finally {
+    mock.timers.reset();
+  }
+
+  const broken = requests({});
+  broken.translate.mock.mockImplementation(async () => {
+    throw new Error('no connection');
+  });
+  await broken.service.announce(created, 'rita');
+  assert.deepEqual(broken.sent, ['created {}']);
+
+  const cancelled = requests({ status: 'CANCELLED' });
+  await cancelled.service.announce(created, 'rita');
+  assert.deepEqual(cancelled.sent, []);
 });
 
 test('a problem with the message does not undo the cancellation', async () => {

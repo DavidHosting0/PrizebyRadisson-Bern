@@ -6,7 +6,12 @@ import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import type { CSSProperties } from 'react';
-import { intlLocale, type NotificationDto, type SupportedLocale } from '@housekeeping/shared';
+import {
+  intlLocale,
+  type NotificationDto,
+  type NotificationGroup,
+  type SupportedLocale,
+} from '@housekeeping/shared';
 import { IconBell } from '@/components/icons';
 import { DuoBell } from '@/components/nav/duotone-icons';
 import { ChatNotificationSetting } from '@/components/notifications/ChatNotificationSetting';
@@ -19,6 +24,13 @@ const MENU_WIDTH = 352;
 const MENU_MIN_HEIGHT = 160;
 const GAP = 4;
 const VIEWPORT_PAD = 8;
+
+const TABS = [
+  { group: 'tasks', label: 'tabTasks' },
+  { group: 'chat', label: 'tabChat' },
+] as const satisfies { group: NotificationGroup; label: string }[];
+
+const upTo99 = (count: number) => (count > 99 ? '99+' : count);
 
 function formatRelativeTime(
   iso: string,
@@ -91,9 +103,13 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
   const t = useTranslations('notifications');
   const { locale } = useLocale();
   const resolveText = useNotificationText();
-  const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const [tab, setTab] = useState<NotificationGroup>('tasks');
+  const { notifications, isLoading, unread, markRead, markAllRead } = useNotifications(tab);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  // Arrow keys and Enter belong to the buttons above and below the list while one has the focus.
+  const [onButton, setOnButton] = useState(false);
+  const buttons = { onFocus: () => setOnButton(true), onBlur: () => setOnButton(false) };
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -101,7 +117,27 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
 
   useEffect(() => {
     if (open) setActiveIndex(0);
+  }, [open, tab]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onEscape(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+    document.addEventListener('keydown', onEscape, true);
+    return () => document.removeEventListener('keydown', onEscape, true);
   }, [open]);
+
+  function toggle() {
+    // Tasks first, unless only the chat has something new.
+    if (!open) setTab(unread.tasks === 0 && unread.chat > 0 ? 'chat' : 'tasks');
+    setOnButton(false);
+    setOpen(!open);
+  }
 
   useEffect(() => {
     function onDocDown(e: MouseEvent) {
@@ -113,37 +149,22 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
     return () => document.removeEventListener('mousedown', onDocDown);
   }, []);
 
-  async function onItemClick(n: NotificationDto) {
-    if (!n.readAt) await markRead(n.id);
-    setOpen(false);
-    if (n.linkPath) router.push(n.linkPath);
-  }
-
   const activate = useCallback(
-    (index: number) => {
-      const n = notifications[index];
+    (n: NotificationDto | undefined) => {
       if (!n) return;
-      void (async () => {
-        if (!n.readAt) await markRead(n.id);
-        setOpen(false);
-        if (n.linkPath) router.push(n.linkPath);
-      })();
+      setOpen(false);
+      if (n.linkPath) router.push(n.linkPath);
+      if (!n.readAt) void markRead(n.id).catch(() => undefined);
     },
-    [notifications, markRead, router],
+    [markRead, router],
   );
 
-  // Arrow keys and Enter belong to the setting below the list while it has the focus.
-  const [inSetting, setInSetting] = useState(false);
   useListKeyboard({
-    open: open && !inSetting,
+    open: open && !onButton,
     itemCount: notifications.length,
     activeIndex,
     setActiveIndex,
-    onActivate: activate,
-    onEscape: () => {
-      setOpen(false);
-      buttonRef.current?.focus();
-    },
+    onActivate: (index) => activate(notifications[index]),
     force: true,
   });
 
@@ -160,21 +181,53 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
       style={menuStyle}
       className="overflow-hidden rounded-xl border border-border bg-surface shadow-lift"
     >
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-sm font-semibold text-ink">{t('title')}</span>
-        {unreadCount > 0 && (
-          <button
-            type="button"
-            onClick={() => void markAllRead()}
-            className="text-xs font-medium text-action hover:underline"
-          >
-            {t('markAllRead')}
-          </button>
-        )}
+      <div className="border-b border-border px-3 pt-2" {...buttons}>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold text-ink">{t('title')}</span>
+          {unread.count > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                // The button goes away, without telling that it lost the focus.
+                setOnButton(false);
+                void markAllRead();
+              }}
+              className="text-xs font-medium text-action hover:underline"
+            >
+              {t('markAllRead')}
+            </button>
+          )}
+        </div>
+        <div className="mt-1 flex gap-5">
+          {TABS.map(({ group, label }) => (
+            <button
+              key={group}
+              type="button"
+              aria-pressed={group === tab}
+              onClick={() => setTab(group)}
+              className={clsx(
+                '-mb-px flex min-h-[40px] items-center gap-1.5 border-b-2 text-sm font-medium transition',
+                group === tab ? 'border-action text-ink' : 'border-transparent text-ink-muted hover:text-ink',
+              )}
+            >
+              {t(label)}
+              {unread[group] > 0 && (
+                <span
+                  className={clsx(
+                    'flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
+                    group === tab ? 'bg-action text-white' : 'bg-surface-muted text-ink-muted',
+                  )}
+                >
+                  {upTo99(unread[group])}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
       </div>
       <ul className="max-h-[min(20rem,45dvh)] overflow-y-auto" role="none">
         {notifications.length === 0 ? (
-          <li className="px-3 py-6 text-center text-sm text-ink-muted">{t('empty')}</li>
+          <li className="px-3 py-6 text-center text-sm text-ink-muted">{isLoading ? '…' : t('empty')}</li>
         ) : (
           notifications.map((n, i) => {
             const { title, body } = resolveText(n);
@@ -186,7 +239,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                   }}
                   type="button"
                   role="menuitem"
-                  onClick={() => void onItemClick(n)}
+                  onClick={() => activate(n)}
                   onMouseEnter={() => setActiveIndex(i)}
                   className={clsx(
                     'w-full border-b border-border/60 px-3 py-2.5 text-left transition',
@@ -203,7 +256,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
           })
         )}
       </ul>
-      <div onFocus={() => setInSetting(true)} onBlur={() => setInSetting(false)}>
+      <div {...buttons}>
         <ChatNotificationSetting />
       </div>
     </div>
@@ -214,7 +267,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
       <button
         ref={buttonRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         className={
           variant === 'bar'
             ? 'fo-tool'
@@ -225,12 +278,12 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
               )
         }
-        aria-label={`${t('title')}${unreadCount > 0 ? `, ${t('unread', { count: unreadCount })}` : ''}`}
+        aria-label={`${t('title')}${unread.count > 0 ? `, ${t('unread', { count: unread.count })}` : ''}`}
         aria-expanded={open}
         aria-haspopup="menu"
       >
         {variant === 'bar' ? <DuoBell className="h-5 w-5" /> : <IconBell className="h-[18px] w-[18px]" />}
-        {unreadCount > 0 && (
+        {unread.count > 0 && (
           <span
             className={
               variant === 'bar'
@@ -238,7 +291,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                 : 'absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action px-1 text-[10px] font-bold text-white'
             }
           >
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {upTo99(unread.count)}
           </span>
         )}
       </button>
