@@ -13,6 +13,7 @@ import { reviewApi } from '@/lib/review-analyzer-api';
 import { getTokens } from '@/lib/api';
 import { formatNumber } from '@/lib/format-locale';
 import { useLocale } from '@/lib/locale-context';
+import { useReviewTexts } from '@/lib/review-texts';
 import { dayLabel, formatScore, hotelToday, presetRange, spanLabel } from '@/lib/review-periods';
 import { RaBadge, RaSection, priorityTone } from './RaUi';
 import { BandBar, DeltaText, StatTile } from './review-ui';
@@ -21,6 +22,7 @@ import { AverageChart, CountChart } from './TimelineCharts';
 export function ReviewAnalyzerDashboard() {
   const t = useTranslations('reviews');
   const tNav = useTranslations('nav');
+  const { known, topic, importStatus } = useReviewTexts();
   const { locale } = useLocale();
   const { enterMobile } = useReceptionMobileMode();
   const [data, setData] = useState<ReviewAnalyzerOverview | null>(null);
@@ -191,7 +193,7 @@ export function ReviewAnalyzerDashboard() {
                   <ul className="space-y-2">
                     {data.topStrengths.map((s) => (
                       <li key={s.topicId} className="flex items-center justify-between text-sm text-white">
-                        <span>{s.name}</span>
+                        <span>{topic(s.name)}</span>
                         <span className="tabular-nums text-sidebar-muted">{s.mentions}</span>
                       </li>
                     ))}
@@ -204,10 +206,10 @@ export function ReviewAnalyzerDashboard() {
                   <ul className="space-y-2">
                     {data.topProblems.map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-2 text-sm text-white">
-                        <span>{p.title}</span>
+                        <span>{topic(p.title)}</span>
                         <div className="flex items-center gap-2">
                           <span className="tabular-nums text-sidebar-muted">{p.mentionCount}</span>
-                          <RaBadge tone={priorityTone(p.priority)}>{p.priority}</RaBadge>
+                          <RaBadge tone={priorityTone(p.priority)}>{known('priority', p.priority)}</RaBadge>
                         </div>
                       </li>
                     ))}
@@ -219,7 +221,7 @@ export function ReviewAnalyzerDashboard() {
               </div>
 
               <p className="text-xs text-sidebar-muted">
-                {jobStatus ? t('lastImport', { status: jobStatus }) : t('noImport')}
+                {jobStatus ? t('lastImport', { status: importStatus(jobStatus) }) : t('noImport')}
               </p>
             </>
           )}

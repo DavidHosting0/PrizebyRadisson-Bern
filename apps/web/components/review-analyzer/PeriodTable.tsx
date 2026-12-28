@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import type { ReviewTimeline, ReviewTopicCount } from '@housekeeping/shared';
 import { useLocale } from '@/lib/locale-context';
 import { formatNumber } from '@/lib/format-locale';
+import { useReviewTexts } from '@/lib/review-texts';
 import { formatScore, ONE_DECIMAL, per100, periodTitle, spanLabel } from '@/lib/review-periods';
 import { BandBar, DeltaText, usePeriodNames } from './review-ui';
 import { PeriodReviews } from './PeriodReviews';
@@ -176,10 +177,11 @@ export function PeriodTable({
 }
 
 function Topic({ topic }: { topic: ReviewTopicCount | null }) {
+  const { topic: topicName } = useReviewTexts();
   if (!topic) return <span className="text-sidebar-muted">–</span>;
   return (
     <span className="whitespace-nowrap">
-      {topic.name} <span className="text-sidebar-muted">{topic.count}×</span>
+      {topicName(topic.name)} <span className="text-sidebar-muted">{topic.count}×</span>
     </span>
   );
 }

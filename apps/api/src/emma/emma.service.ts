@@ -663,6 +663,7 @@ export class EmmaService {
   async fetchReservationDetailFromEmma(
     reservationId: string,
     hotelId?: string,
+    opts: { folios?: boolean } = {},
   ) {
     await this.assertIntegrationActive();
     const creds = await this.settings.getEmmaLoginSecrets();
@@ -689,6 +690,7 @@ export class EmmaService {
       hotelId: hid,
       reservationId,
       sapClient,
+      folios: opts.folios,
       debug: emmaDebug.verbose ? emmaDebug : undefined,
     });
   }

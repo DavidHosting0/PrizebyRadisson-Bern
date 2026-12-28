@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-
-const STORAGE_KEY = 'hk_reception_mobile_ui';
+import { useAuth } from '@/lib/auth-context';
+import { getPhoneHome, readPhoneMode, storePhoneMode, toDesktopPath, toPhonePath } from '@/lib/phone-mode';
 
 type Ctx = {
   mobileUi: boolean;
@@ -21,35 +21,29 @@ const Context = createContext<Ctx | null>(null);
 export function ReceptionMobileModeProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
+  const { user } = useAuth();
   const [mobileUi, setMobileUiState] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setMobileUiState(typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY) === '1');
+    setMobileUiState(readPhoneMode('reception'));
     setHydrated(true);
   }, []);
 
   const persistMobile = useCallback((v: boolean) => {
     setMobileUiState(v);
-    if (typeof window !== 'undefined') {
-      if (v) localStorage.setItem(STORAGE_KEY, '1');
-      else localStorage.removeItem(STORAGE_KEY);
-    }
+    storePhoneMode('reception', v);
   }, []);
 
+  /** Stays on the page; the start page opens as the first tab of the bottom bar. */
   const enterMobile = useCallback(() => {
     persistMobile(true);
-    router.push('/r/m/requests');
-  }, [persistMobile, router]);
+    router.push(path === '/r' ? getPhoneHome(user, 'reception') : toPhonePath(path));
+  }, [path, persistMobile, router, user]);
 
   const exitMobile = useCallback(() => {
     persistMobile(false);
-    let dest = '/r';
-    if (path.startsWith('/r/m/chat')) dest = '/r/chat';
-    else if (path.startsWith('/r/m/requests')) dest = '/r/requests';
-    else if (path.startsWith('/r/m/rooms')) dest = '/r/rooms';
-    else if (path.startsWith('/r/m/lost')) dest = '/r/lost';
-    router.replace(dest);
+    router.replace(toDesktopPath(path));
   }, [path, persistMobile, router]);
 
   const value = useMemo(

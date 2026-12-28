@@ -326,12 +326,12 @@ export function BreakfastBoard() {
     ) : null;
 
   const shell =
-    'flex min-h-0 flex-1 flex-col gap-3 px-3 pt-3 pb-[calc(4.5rem+var(--safe-bottom))] lg:px-5';
+    'flex min-h-0 flex-1 flex-col gap-3 px-3 pb-1 pt-3 lg:px-5';
 
   if (todayQ.isError && !todayQ.data) {
     return (
       <div className={shell}>
-        <div className="m-auto flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-8 text-center">
+        <div className="m-auto flex max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-8 light:bg-white text-center">
           <p className="text-base font-semibold text-white">{t('board.loadFailed')}</p>
           <button
             type="button"
@@ -467,9 +467,9 @@ export function BreakfastBoard() {
             changeInput('');
             setSheetOpen(true);
           }}
-          className="flex min-h-[56px] flex-1 items-center justify-center gap-2.5 rounded-2xl bg-action text-[17px] font-bold text-white shadow-[0_6px_18px_rgba(59,111,160,0.35)] transition duration-tap active:scale-[0.98]"
+          className="flex min-h-[56px] flex-1 items-center justify-center gap-2.5 rounded-2xl bg-action px-3 text-[17px] font-bold leading-tight text-white shadow-[0_6px_18px_rgba(59,111,160,0.35)] transition duration-tap active:scale-[0.98]"
         >
-          <IconKeypad className="h-[22px] w-[22px]" />
+          <IconKeypad className="h-[22px] w-[22px] shrink-0" />
           {t('checkIn.openPad')}
         </button>
         {kiosk}

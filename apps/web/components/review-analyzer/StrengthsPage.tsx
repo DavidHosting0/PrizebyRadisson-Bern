@@ -1,16 +1,20 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { reviewApi, type GuestReviewRow } from '@/lib/review-analyzer-api';
+import { useReviewTexts } from '@/lib/review-texts';
 import { RaSection } from './RaUi';
 import { ReviewDetail } from './ReviewDetail';
 
 export function StrengthsPage() {
   const tNav = useTranslations('nav');
+  const t = useTranslations('reviewAnalyzer');
+  const locale = useLocale();
+  const { topic: topicLabel } = useReviewTexts();
   const { enterMobile } = useReceptionMobileMode();
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [reviews, setReviews] = useState<GuestReviewRow[]>([]);
@@ -60,34 +64,37 @@ export function StrengthsPage() {
                     onClick={() => void openTopic(id)}
                   >
                     <div>
-                      <p className="text-sm font-semibold text-white">{topic?.name ?? id}</p>
+                      <p className="text-sm font-semibold text-white">{topic ? topicLabel(topic.name) : id}</p>
                       <p className="text-xs text-sidebar-muted">
-                        {String(r.mentions)} mentions · {Number(r.positivePct).toFixed(0)}% positive
+                        {t('strengths.stats', {
+                          count: Number(r.mentions) || 0,
+                          pct: Number(r.positivePct).toFixed(0),
+                        })}
                       </p>
                     </div>
                   </button>
                 </li>
               );
             })}
-            {!rows.length ? <li className="text-sm text-sidebar-muted">No strengths yet</li> : null}
+            {!rows.length ? <li className="text-sm text-sidebar-muted">{t('noStrengths')}</li> : null}
           </ul>
 
           <RaSection
             title={
               selectedReview
-                ? 'Review detail'
+                ? t('detail.title')
                 : selectedTopic
-                  ? 'Linked reviews'
-                  : 'Select a strength'
+                  ? t('list.linked')
+                  : t('strengths.select')
             }
           >
             {loadingReview ? (
-              <p className="text-sm text-sidebar-muted">Loading review…</p>
+              <p className="text-sm text-sidebar-muted">{t('list.loadingReview')}</p>
             ) : selectedReview ? (
               <ReviewDetail
                 review={selectedReview}
                 onBack={() => setSelectedReview(null)}
-                backLabel="Back to linked reviews"
+                backLabel={t('detail.backToLinked')}
               />
             ) : selectedTopic ? (
               <ul className="space-y-2">
@@ -101,20 +108,20 @@ export function StrengthsPage() {
                       <div className="flex justify-between text-sm text-white">
                         <span className="font-semibold tabular-nums">{r.score.toFixed(1)}</span>
                         <span className="text-xs text-sidebar-muted">
-                          {new Date(r.reviewedAt).toLocaleDateString()}
+                          {new Date(r.reviewedAt).toLocaleDateString(locale)}
                         </span>
                       </div>
                       <p className="mt-1 line-clamp-3 text-sm text-sidebar-muted">{r.fullText}</p>
-                      <p className="mt-1 text-[11px] text-sky-300/80">Open full review →</p>
+                      <p className="mt-1 text-[11px] text-sky-300/80">{t('list.openFull')} →</p>
                     </button>
                   </li>
                 ))}
                 {!reviews.length ? (
-                  <li className="text-sm text-sidebar-muted">No linked reviews</li>
+                  <li className="text-sm text-sidebar-muted">{t('list.noLinked')}</li>
                 ) : null}
               </ul>
             ) : (
-              <p className="text-sm text-sidebar-muted">Select a strength on the left</p>
+              <p className="text-sm text-sidebar-muted">{t('strengths.selectHint')}</p>
             )}
           </RaSection>
         </div>

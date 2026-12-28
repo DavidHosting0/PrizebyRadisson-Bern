@@ -73,6 +73,7 @@ export const ALL_PERMISSION_CODES: PermissionCode[] = [
   PermissionCode.BERNTICKET_WRITE,
   PermissionCode.EVENT_RADAR_READ,
   PermissionCode.REVIEW_REPLY_DRAFT,
+  PermissionCode.PRINT_DOCUMENTS,
 ];
 
 export function addCleanerBase(s: Set<PermissionCode>) {
@@ -172,6 +173,7 @@ export function buildReceptionSet(): Set<PermissionCode> {
   s.add(PermissionCode.BERNTICKET_ACCESS);
   s.add(PermissionCode.BERNTICKET_WRITE);
   s.add(PermissionCode.EVENT_RADAR_READ);
+  s.add(PermissionCode.PRINT_DOCUMENTS);
   // Puzzel is not part of Reception Full: grant the PUZZEL_* rights explicitly.
   return s;
 }

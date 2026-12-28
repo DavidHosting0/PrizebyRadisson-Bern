@@ -100,7 +100,11 @@ export const reviewApi = {
       body: JSON.stringify(mode ? { mode } : {}),
     }),
   analyze: () => api('/review-analyzer/analyze', { method: 'POST', body: '{}' }),
-  recompute: () => api('/review-analyzer/recompute', { method: 'POST', body: '{}' }),
+  recompute: () =>
+    api('/review-analyzer/recompute', { method: 'POST', body: '{}' }).catch((e: unknown) => {
+      // This endpoint answers with an empty body, which is not valid JSON.
+      if (!(e instanceof SyntaxError)) throw e;
+    }),
   settings: () => api<Record<string, unknown>>('/review-analyzer/settings'),
   updateSettings: (body: Record<string, unknown>) =>
     api('/review-analyzer/settings', { method: 'PATCH', body: JSON.stringify(body) }),

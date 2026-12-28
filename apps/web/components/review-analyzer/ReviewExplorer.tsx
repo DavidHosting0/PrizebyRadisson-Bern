@@ -2,17 +2,21 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { Button } from '@/components/ui/Button';
 import { reviewApi, type GuestReviewRow } from '@/lib/review-analyzer-api';
+import { useReviewTexts } from '@/lib/review-texts';
 import { RaBadge, RaSection, sentimentTone } from './RaUi';
 import { ReviewDetail } from './ReviewDetail';
 
 export function ReviewExplorer() {
   const tNav = useTranslations('nav');
+  const t = useTranslations('reviewAnalyzer');
+  const locale = useLocale();
+  const { known } = useReviewTexts();
   const { enterMobile } = useReceptionMobileMode();
   const searchParams = useSearchParams();
   const deepId = searchParams.get('id');
@@ -81,7 +85,7 @@ export function ReviewExplorer() {
             <div className="flex flex-wrap gap-2">
               <input
                 className="min-w-[180px] flex-1 rounded-btn border border-sidebar-border bg-transparent px-3 py-2 text-sm text-white"
-                placeholder="Search reviews…"
+                placeholder={t('list.search')}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
               />
@@ -90,30 +94,33 @@ export function ReviewExplorer() {
                 value={sentiment}
                 onChange={(e) => setSentiment(e.target.value)}
               >
-                <option value="">All sentiments</option>
-                <option value="POSITIVE">Positive</option>
-                <option value="NEUTRAL">Neutral</option>
-                <option value="NEGATIVE">Negative</option>
-                <option value="MIXED">Mixed</option>
+                <option value="">{t('list.allSentiments')}</option>
+                {(['POSITIVE', 'NEUTRAL', 'NEGATIVE', 'MIXED'] as const).map((s) => (
+                  <option key={s} value={s}>
+                    {t(`sentiment.${s}`)}
+                  </option>
+                ))}
               </select>
               <input
                 type="date"
+                aria-label={t('list.from')}
                 className="rounded-btn border border-sidebar-border bg-transparent px-3 py-2 text-sm text-white"
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
               />
               <input
                 type="date"
+                aria-label={t('list.to')}
                 className="rounded-btn border border-sidebar-border bg-transparent px-3 py-2 text-sm text-white"
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
               />
               <Button variant="secondary" onClick={() => void load()}>
-                Refresh
+                {t('list.refresh')}
               </Button>
             </div>
             {error ? <p className="text-sm text-rose-300">{error}</p> : null}
-            <p className="text-xs text-sidebar-muted">{total} reviews</p>
+            <p className="text-xs text-sidebar-muted">{t('reviewCount', { count: total })}</p>
             <ul className="divide-y divide-sidebar-border/40 overflow-auto rounded-card border border-sidebar-border/60">
               {items.map((r) => (
                 <li key={r.id}>
@@ -127,24 +134,24 @@ export function ReviewExplorer() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-white">{r.score.toFixed(1)}</span>
                       <RaBadge tone={sentimentTone(r.analysis?.sentiment)}>
-                        {r.analysis?.sentiment ?? '—'}
+                        {r.analysis ? known('sentiment', r.analysis.sentiment) : '—'}
                       </RaBadge>
                     </div>
                     <p className="line-clamp-2 text-xs text-sidebar-muted">{r.fullText}</p>
                     <p className="text-[11px] text-sidebar-muted">
-                      {new Date(r.reviewedAt).toLocaleDateString()} · {r.guestCountry ?? '—'} ·{' '}
+                      {new Date(r.reviewedAt).toLocaleDateString(locale)} · {r.guestCountry ?? '—'} ·{' '}
                       {r.language ?? '—'}
                     </p>
                   </button>
                 </li>
               ))}
-              {!items.length ? <li className="px-3 py-6 text-sm text-sidebar-muted">No reviews found</li> : null}
+              {!items.length ? <li className="px-3 py-6 text-sm text-sidebar-muted">{t('list.none')}</li> : null}
             </ul>
           </div>
 
-          <RaSection title="Review detail">
+          <RaSection title={t('detail.title')}>
             {!selected ? (
-              <p className="text-sm text-sidebar-muted">Select a review</p>
+              <p className="text-sm text-sidebar-muted">{t('list.select')}</p>
             ) : (
               <ReviewDetail review={selected} />
             )}

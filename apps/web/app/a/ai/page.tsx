@@ -243,7 +243,7 @@ function ModuleCard({ meta }: { meta: AiModuleMeta }) {
                 const tier = e.target.value as AiModelTier;
                 saveMut.mutate({ tiers: { [meta.id]: tier === info.defaultTier ? null : tier } });
               }}
-              className={clsx(APP_DARK_INPUT, 'py-2')}
+              className={clsx(APP_DARK_INPUT, 'max-w-full py-2')}
             >
               {AI_MODEL_TIERS.map((tier) => (
                 <option key={tier} value={tier}>
@@ -355,7 +355,7 @@ function TranslateTest() {
           id={targetId}
           value={target}
           onChange={(e) => setTarget(e.target.value as SupportedLocale)}
-          className={clsx(APP_DARK_INPUT, 'py-2')}
+          className={clsx(APP_DARK_INPUT, 'max-w-full py-2')}
         >
           {SUPPORTED_LOCALES.map((locale) => (
             <option key={locale} value={locale}>

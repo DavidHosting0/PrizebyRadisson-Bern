@@ -60,7 +60,7 @@ function BookingCurve({
         {lo}
       </text>
       <path d={area} fill="rgba(14,165,233,0.15)" />
-      <path d={d} fill="none" stroke="#38BDF8" strokeWidth={2} strokeLinejoin="round" />
+      <path d={d} fill="none" stroke="var(--chart-blue)" strokeWidth={2} strokeLinejoin="round" />
       <text x={PAD.l} y={H - 5} className="fill-slate-400 text-[10px]">
         {dayFmt.format(new Date(t0))}
       </text>

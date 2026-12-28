@@ -32,7 +32,7 @@ export function ProfilePhotoSheet({ open, onClose }: Props) {
   const upload = useMutation({
     mutationFn: async () => {
       setError(null);
-      if (!file) throw new Error('Pick a photo first');
+      if (!file) throw new Error(t('pickPhotoFirst'));
       const compressed = await imageCompression(file, {
         maxSizeMB: 0.4,
         maxWidthOrHeight: 720,
@@ -47,7 +47,7 @@ export function ProfilePhotoSheet({ open, onClose }: Props) {
         body: compressed,
         headers: { 'Content-Type': mime },
       });
-      if (!putRes.ok) throw new Error('Photo upload failed');
+      if (!putRes.ok) throw new Error(t('uploadFailed'));
       await api('/users/me/avatar', {
         method: 'PATCH',
         body: JSON.stringify({ key: presign.key }),
@@ -59,7 +59,7 @@ export function ProfilePhotoSheet({ open, onClose }: Props) {
       await refreshMe();
     },
     onError: (err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Could not update photo');
+      setError(err instanceof Error ? err.message : t('updateFailed'));
     },
   });
 

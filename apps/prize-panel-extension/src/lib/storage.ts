@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   chatNotificationsEnabled: 'chatNotificationsEnabled',
   /** What shows inside EMMA and how big, per place (lib/emma-display). Everything on when unset. */
   emmaDisplay: 'emmaDisplay',
+  /** Printer this browser printed on last (content/emma-print). */
+  lastPrinter: 'lastPrinter',
   /** Mirrors User.preferredLocale for content scripts (de/en/pt/es/tr/uk/pl). */
   preferredLocale: 'preferredLocale',
   /** Separate BernTicket gateway session (bernticket.com). */

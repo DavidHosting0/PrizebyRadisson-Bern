@@ -11,6 +11,7 @@ import {
   parseODataEntityJson,
   parseODataResultsJson,
   reservationDetailBatchPaths,
+  reservationFoliosBatchPath,
 } from './emma-odata-client';
 import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import {
@@ -26,6 +27,8 @@ export type EmmaReservationDetailFetchResult = {
   reservationId: string;
   upsert: ReservationUpsertRow;
   bundle: ReservationEmmaDetailBundle;
+  /** Folio rows, only when asked for. Null = not asked, or EMMA did not return them. */
+  folios: Record<string, unknown>[] | null;
 };
 
 export async function fetchEmmaReservationDetailFromJar(
@@ -36,6 +39,8 @@ export async function fetchEmmaReservationDetailFromJar(
     hotelId?: string;
     reservationId: string;
     sapClient?: string;
+    /** Also read the folio totals, in the same request. */
+    folios?: boolean;
     debug?: EmmaSyncDebug;
   },
 ): Promise<EmmaReservationDetailFetchResult> {
@@ -46,6 +51,9 @@ export async function fetchEmmaReservationDetailFromJar(
 
   const csrf = await emmaHttpFetchCsrfToken(jar, baseUrl, sapClient, EMMA_ODATA_RSRVS_SRV);
   const parts = reservationDetailBatchPaths(hotelId, reservationId, sapClient);
+  // Last, so the positions of the other parts stay as they are.
+  const foliosIndex = parts.length;
+  if (opts.folios) parts.push(reservationFoliosBatchPath(hotelId, reservationId, sapClient));
   const { body, contentType } = buildODataBatchBody(parts, csrf);
   const raw = await emmaHttpPostBatch(
     jar,
@@ -95,6 +103,16 @@ export async function fetchEmmaReservationDetailFromJar(
   const loyaltyBenefits = parseODataResultsJson(readPart(5, 'loyaltyBenefits'));
   const policeRecords = parseODataResultsJson(readPart(6, 'policeRecords'));
 
+  // An extra: without the folios the reservation itself is still complete.
+  const foliosPart = opts.folios ? batchParts[foliosIndex] : undefined;
+  const folios =
+    foliosPart && foliosPart.status >= 200 && foliosPart.status < 300
+      ? parseODataResultsJson(foliosPart.body)
+      : null;
+  if (opts.folios && !folios) {
+    log.warn(`[Reservations] no folios for ${reservationId} (HTTP ${foliosPart?.status ?? 'missing'})`);
+  }
+
   const fetchedAt = new Date();
   const bundle = buildReservationDetailBundle({
     reservation,
@@ -116,5 +134,5 @@ export async function fetchEmmaReservationDetailFromJar(
     `[Reservations] fetched detail ${reservationId}: guests=${guests.length} cards=${creditCards.length} rooms=${roomList.length}`,
   );
 
-  return { hotelId, reservationId, upsert, bundle };
+  return { hotelId, reservationId, upsert, bundle, folios };
 }

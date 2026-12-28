@@ -49,6 +49,7 @@ import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ReviewAnalyzerModule } from './review-analyzer/review-analyzer.module';
 import { ReviewQrModule } from './review-qr/review-qr.module';
 import { ReviewReplyModule } from './review-reply/review-reply.module';
+import { PrintModule } from './print/print.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -106,6 +107,7 @@ import configuration from './config/configuration';
     ReviewAnalyzerModule,
     ReviewQrModule,
     ReviewReplyModule,
+    PrintModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
