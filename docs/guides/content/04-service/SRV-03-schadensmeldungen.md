@@ -7,7 +7,7 @@ audience: Reinigung, Technik, Rezeption, Housekeeping
 where: Handy im Zimmer › «Schaden melden»; Technik: «Wartung»; Rezeption: Linke Leiste › «Zimmer» › «Schadensmeldungen»
 device: Handy für Reinigung und Technik, Computer für die Rezeption
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Schaden, Schadensmeldung, Schaden melden, kaputt, defekt, Reparatur, Technik, Wartung, Wartungsmeldung, Möbel, Vorhänge, Bad, Elektrik, Fenster, Tür, Boden, Wand, Foto, Gemeldet, Bestätigt, Erledigt, Team-Chat
 related: SRV-02, ZIM-03, ZIM-08, GRU-03
 ---
@@ -28,7 +28,7 @@ Ist im Zimmer etwas kaputt, meldest du den Schaden mit einem Foto. Die Technik s
 | Bestätigt | Die Technik hat sie gesehen und kümmert sich. |
 | Erledigt | Der Schaden ist behoben. Die Meldung verschwindet aus der Liste der offenen Meldungen. |
 
-> **Hinweis:** Eine Meldung erscheint bei der Technik, bei der Rezeption und im Team-Chat. Eine Benachrichtigung aufs Handy gibt es dafür nicht.
+> **Hinweis:** Die Technik bekommt jede neue Meldung sofort als Nachricht aufs Handy. Bei der Rezeption und im Team-Chat erscheint sie auch, dort aber ohne Nachricht.
 
 ## Einen Schaden auf dem Handy melden
 

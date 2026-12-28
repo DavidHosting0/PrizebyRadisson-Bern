@@ -6,6 +6,8 @@ import { useTranslations } from 'next-intl';
 import { Avatar } from '@/components/ui/Avatar';
 import { userTitlePrefixLabel } from '@/lib/userTitlePrefix';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
+import { useLocale } from '@/lib/locale-context';
+import { requestNote, useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
 import { CaretRight, DuoCheck, DuoService, DuoWrench } from '@/components/nav/duotone-icons';
 
 /* Service requests and damage reports shown inside the team chat feed. */
@@ -18,16 +20,7 @@ export type FeedUser = {
   avatarUrl?: string | null;
 };
 
-export type ReqRow = {
-  id: string;
-  createdAt: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  createdBy?: FeedUser | null;
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
+export type ReqRow = ServiceRequestRow & { createdBy?: FeedUser | null };
 
 export type DmgRow = {
   id: string;
@@ -260,7 +253,10 @@ export function RequestFeedCard({
   onCollapse?: () => void;
 }) {
   const t = useTranslations('chat');
+  const { locale } = useLocale();
+  const typeLabel = useRequestTypeLabel();
   const claimLine = requestClaimLine(req, t);
+  const note = requestNote(req, locale);
   return (
     <div
       className={clsx(
@@ -273,7 +269,7 @@ export function RequestFeedCard({
         <span className="ch-tile"><DuoService className="fo-icon" /></span>
         <span className="ch-card-info">
           <span className="ch-card-name">
-            <span className="ch-title">{t('room', { roomNumber: req.room.roomNumber })} · {req.type.label}</span>
+            <span className="ch-title">{t('room', { roomNumber: req.room.roomNumber })} · {typeLabel(req.type)}</span>
             <span className="ch-sub">{claimLine ?? t('serviceRequest')}</span>
           </span>
           <span className="flex shrink-0 items-center gap-1">
@@ -289,6 +285,7 @@ export function RequestFeedCard({
         </span>
         {onCollapse && <CollapseButton onClick={onCollapse} label={t('toggleDetails')} />}
       </div>
+      {note && <p className="ch-text ch-note" title={req.description ?? undefined}>{note}</p>}
       {actions && <div className="ch-actions">{actions}</div>}
     </div>
   );
@@ -348,6 +345,8 @@ export function OpenItemsStrip({
 }) {
   const t = useTranslations('chat');
   const damageLabel = useDamageTypeLabel();
+  const { locale } = useLocale();
+  const typeLabel = useRequestTypeLabel();
   const [open, setOpen] = useState(false);
 
   const entries = useMemo<OpenEntry[]>(
@@ -407,10 +406,10 @@ export function OpenItemsStrip({
                 <span className="min-w-0 flex-1">
                   <b>
                     {e.kind === 'req'
-                      ? `${t('room', { roomNumber: e.req.room.roomNumber })} · ${e.req.type.label}`
+                      ? `${t('room', { roomNumber: e.req.room.roomNumber })} · ${typeLabel(e.req.type)}`
                       : `${t('room', { roomNumber: e.dmg.room.roomNumber })} · ${damageLabel(e.dmg.damageType)}`}
                   </b>
-                  <small>{e.kind === 'req' ? t('serviceRequest') : t('damageReport')}</small>
+                  <small>{e.kind === 'req' ? requestNote(e.req, locale) || t('serviceRequest') : t('damageReport')}</small>
                 </span>
                 {e.kind === 'req' ? (
                   <Pill tone={e.req.priority === 'URGENT' ? 'red' : requestTone(e.req.status)} tablet={tablet}>

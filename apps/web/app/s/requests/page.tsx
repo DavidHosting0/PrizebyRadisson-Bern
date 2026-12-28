@@ -3,20 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { useShownEntry } from '@/lib/hooks/useShownEntry';
+import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
 import { formatUserRef } from '@/lib/userTitlePrefix';
+import { RequestNote } from '@/components/RequestNote';
 import { Button } from '@/components/ui/Button';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
-
-type Req = {
-  id: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
 
 const STATUSES = ['OPEN', 'CLAIMED', 'IN_PROGRESS', 'RESOLVED', 'CANCELLED'] as const;
 
@@ -32,10 +26,13 @@ export default function SupervisorRequestsPage() {
   const tSupervisor = useTranslations('supervisor');
   const statusLabel = (s: string) => (tStatus.has(s) ? tStatus(s) : s.replace(/_/g, ' '));
   const { enterMobile } = useSupervisorMobileMode();
-  const { data = [], isLoading } = useQuery({
+  const typeLabel = useRequestTypeLabel();
+  const { data = [], isLoading, isFetching } = useQuery({
     queryKey: ['service-requests'],
-    queryFn: () => api<Req[]>('/service-requests'),
+    queryFn: () => api<ServiceRequestRow[]>('/service-requests'),
   });
+
+  const { mark } = useShownEntry(data, !isFetching);
 
   const patch = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
@@ -62,12 +59,12 @@ export default function SupervisorRequestsPage() {
 
           <ul className="space-y-3">
             {data.map((r) => (
-              <li key={r.id}>
+              <li key={r.id} {...mark(r.id)}>
                 <div className={APP_DARK_CARD + ' flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between'}>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-lg font-semibold text-white">
                       {tCol('room')} {r.room.roomNumber}
-                      <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
+                      <span className="font-normal text-sidebar-muted"> · {typeLabel(r.type)}</span>
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <span className="text-xs uppercase text-sidebar-muted">{statusLabel(r.status)}</span>
@@ -84,8 +81,9 @@ export default function SupervisorRequestsPage() {
                         <span className="text-xs text-sidebar-muted">· {formatUserRef(r.claimedBy)}</span>
                       )}
                     </div>
+                    <RequestNote req={r} className="mt-3" />
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     {r.priority === 'URGENT' && r.status !== 'RESOLVED' && (
                       <span className="self-center rounded-full bg-red-500/15 px-2 py-1 text-xs font-medium text-red-300">
                         {tPriority('urgent')}

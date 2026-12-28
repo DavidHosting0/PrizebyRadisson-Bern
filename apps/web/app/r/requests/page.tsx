@@ -1,27 +1,22 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { useShownEntry } from '@/lib/hooks/useShownEntry';
+import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
 import { formatUserRef } from '@/lib/userTitlePrefix';
 import { serviceRequestStatusLabel } from '@/lib/service-request-status-label';
 import { PriorityBadge } from '@/components/PriorityBadge';
+import { RequestNote } from '@/components/RequestNote';
+import { UnlistedRequest } from '@/components/UnlistedRequest';
 import { Button } from '@/components/ui/Button';
 import { useReceptionUi } from '@/app/r/reception-context';
 import { usePermission } from '@/lib/auth-context';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
-
-type Req = {
-  id: string;
-  roomId: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
 
 export default function ReceptionRequestsPage() {
   const tNav = useTranslations('nav');
@@ -32,9 +27,10 @@ export default function ReceptionRequestsPage() {
   const canCreateRequest = usePermission('SERVICE_REQUEST_CREATE');
   const { enterMobile } = useReceptionMobileMode();
 
-  const { data: list = [], isLoading } = useQuery({
+  const typeLabel = useRequestTypeLabel();
+  const { data: list = [], isLoading, isFetching } = useQuery({
     queryKey: ['service-requests'],
-    queryFn: () => api<Req[]>('/service-requests'),
+    queryFn: () => api<ServiceRequestRow[]>('/service-requests'),
   });
 
   const cancel = useMutation({
@@ -52,6 +48,7 @@ export default function ReceptionRequestsPage() {
   });
 
   const active = list.filter((r) => r.status !== 'RESOLVED' && r.status !== 'CANCELLED');
+  const { mark, unlisted, closeUnlisted } = useShownEntry(list, !isFetching, active);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -74,6 +71,12 @@ export default function ReceptionRequestsPage() {
         <div className="space-y-6 p-4 md:p-6">
           {isLoading && <p className="text-sm text-sidebar-muted">{t('loading')}</p>}
 
+          {unlisted && (
+            <div {...mark(unlisted.id)}>
+              <UnlistedRequest req={unlisted} onClose={closeUnlisted} />
+            </div>
+          )}
+
           <div className={APP_DARK_CARD + ' overflow-x-auto'}>
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-sidebar-border/60 bg-white/5 text-xs uppercase tracking-wide text-sidebar-muted">
@@ -88,11 +91,18 @@ export default function ReceptionRequestsPage() {
               </thead>
               <tbody>
                 {active.map((r) => (
-                  <tr key={r.id} className="border-b border-sidebar-border/40 hover:bg-white/5">
-                    <td className="px-4 py-3 font-semibold text-white">
+                  <tr
+                    key={r.id}
+                    data-entry={r.id}
+                    className={clsx('border-b border-sidebar-border/40 hover:bg-white/5', mark(r.id).className)}
+                  >
+                    <td className="whitespace-nowrap px-4 py-3 font-semibold text-white">
                       {t('roomNumber', { roomNumber: r.room.roomNumber })}
                     </td>
-                    <td className="px-4 py-3 text-sidebar-muted">{r.type.label}</td>
+                    <td className="px-4 py-3 text-sidebar-muted">
+                      {typeLabel(r.type)}
+                      <RequestNote req={r} className="mt-1.5 max-w-xs" />
+                    </td>
                     <td className="px-4 py-3">
                       <PriorityBadge priority={r.priority} />
                     </td>

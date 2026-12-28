@@ -7,7 +7,7 @@ audience: all staff
 where: Left sidebar › «Chat» · Phone and tablet › «Chat»
 device: Computer, Tablet, Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: chat, team chat, message, write, send, mention, mentions, @, photo, video, attachment, reply, reaction, emoji, delete, translation, translated, show original, service request, damage report, maintenance report, claim, mark done, open requests, announcement, red bar, poll, vote, got it, notification, profile photo
 related: GRU-01, SRV-01, SRV-03, GST-03
 ---
@@ -184,7 +184,7 @@ You can create a new request or report right in the chat, with «New service req
 
 ## Reading announcements
 
-Important news for everyone comes as an announcement. The next time you open PrizeBern, it appears once as a window. After that, it stays as a red bar at the top of the chat until it ends.
+Important news for everyone comes as an announcement. You get a message on your phone. The next time you open PrizeBern, it appears once as a window. After that, it stays as a red bar at the top of the chat until it ends.
 
 ```screen
 title: A new announcement with a poll appears when you open PrizeBern
@@ -239,7 +239,11 @@ No. Ask someone who can delete messages to delete it, and write it again.
 
 ### Who gets a notification?
 
-For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You find the notifications under the bell (see GRU-01).
+For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You read the start of the message in your own language.
+
+You find the notifications under the bell, in the «Chat» tab (see GRU-01). Click one to jump to the message, which is highlighted for a moment.
+
+If that is too much for you, tap the bell. At the bottom, under «Notifications from the chat», choose «All», «Only @» or «Off». With «Only @» you only hear about messages that mention you. Announcements always arrive.
 
 ### Can others see how I voted?
 

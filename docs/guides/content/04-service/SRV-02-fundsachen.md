@@ -7,7 +7,7 @@ audience: Reinigung, Rezeption, Housekeeping
 where: Linke Leiste › «Service» › «Fundsachen»; auf dem Handy im Zimmer › «Fundsache melden»
 device: Computer, Handy für die Reinigung
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Fundsache, Fundsachen, Lost and Found, liegen geblieben, vergessen, Gegenstand, Lagerbox, Box, Nicht sortiert, Im Lager, Abgeholt, Geschlossen, Gast kontaktiert, Foto, Fundsache melden, Artikel hinzufügen
 related: SRV-03, ZIM-03
 ---
@@ -26,7 +26,7 @@ Findet die Reinigung etwas im Zimmer, meldet sie es mit einem Foto auf dem Handy
 - **Eingelagert.** Du legst die Sache in eine Box und wählst diese Box in der Liste. Ab dann steht sie unter «Im Lager».
 - **Zurückgegeben.** Holt der Gast sie ab, kommt sie ins Archiv «Abgeholt / geschlossen».
 
-> **Hinweis:** Die Rezeption bekommt keine Benachrichtigung, wenn die Reinigung etwas meldet. Schau deshalb mehrmals am Tag unter «Nicht sortiert» nach.
+> **Hinweis:** Die Rezeption bekommt eine Benachrichtigung, sobald die Reinigung etwas meldet. Ein Klick darauf öffnet die Fundsache. Unter «Nicht sortiert» siehst du, was noch in eine Box muss.
 
 ## Eine Fundsache auf dem Handy melden
 

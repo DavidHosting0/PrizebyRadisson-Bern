@@ -7,7 +7,7 @@ audience: Rezeption
 where: Linke Leiste › «Backup» (unten, bei EMMA-Ausfall)
 device: Computer
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: EMMA Backup, EMMA down, EMMA Ausfall, Notfall, Backup-Modus, Backup-Bericht, Drucken, Zimmerstatus, Eingecheckt, Anreise offen, Geteilte Zimmer, EMMA-Update, Offene Check-ins, Datenalter, Nachtabschluss
 related: GST-01, GST-02, GRU-01
 ---
@@ -22,7 +22,7 @@ Fällt EMMA aus, arbeitest du mit dem letzten Stand, den PrizeBern gespeichert h
 
 ## Woran du den Ausfall erkennst
 
-Kann PrizeBern EMMA nicht erreichen, erscheint auf jeder Seite oben rechts ein roter, blinkender Kasten.
+Kann PrizeBern EMMA nicht erreichen, erscheint auf jeder Seite oben rechts ein roter, blinkender Kasten. Dauert der Ausfall länger, bekommen die Admins von selbst eine Nachricht aufs Handy.
 
 ```screen
 title: Der rote Kasten bei einem EMMA-Ausfall

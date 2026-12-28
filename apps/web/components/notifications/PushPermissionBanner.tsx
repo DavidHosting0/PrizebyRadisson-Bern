@@ -1,38 +1,55 @@
 'use client';
 
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications';
+import { closeHint, isHintClosed } from '@/lib/push-hint';
 
 export function PushPermissionBanner() {
   const t = useTranslations('notifications');
-  const { showBanner, canEnable, iosNeedsInstall, permission, busy, error, subscribe } =
-    usePushNotifications();
+  const tCommon = useTranslations('common');
+  const { hint, blockedOn, busy, subscribe } = usePushNotifications();
+  const [closed, setClosed] = useState(false);
 
-  if (!showBanner) return null;
+  // There is no hint before the browser knows the user, so reading its storage here is safe.
+  if (!hint || closed || isHintClosed(hint)) return null;
 
-  let message = t('pushBannerMessage');
-  if (iosNeedsInstall) {
-    message = t('pushIosInstallHint');
-  } else if (permission === 'denied') {
-    message = t('pushDeniedHint');
-  } else if (error === 'vapid') {
-    message = t('pushServerUnavailable');
-  }
+  const message = {
+    install: t('pushIosInstallHint'),
+    enable: t('pushBannerMessage'),
+    blocked: t(
+      blockedOn === 'ios' ? 'pushDeniedIosHint' : blockedOn === 'android' ? 'pushDeniedAndroidHint' : 'pushDeniedHint',
+    ),
+    server: t('pushServerUnavailable'),
+  }[hint];
 
   return (
     <div className="border-b border-sidebar-border/60 bg-[#121a26] px-4 py-2">
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-sidebar-muted">{message}</p>
-        {canEnable && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void subscribe()}
-            className="shrink-0 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
-          >
-            {t('enableNotifications')}
-          </button>
-        )}
+      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-sidebar-muted">{message}</p>
+          {hint === 'enable' && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void subscribe()}
+              className="shrink-0 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+            >
+              {t('enableNotifications')}
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            closeHint(hint);
+            setClosed(true);
+          }}
+          aria-label={tCommon('close')}
+          className="-my-2 -mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm text-sidebar-muted hover:text-white"
+        >
+          ✕
+        </button>
       </div>
     </div>
   );

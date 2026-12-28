@@ -1,0 +1,79 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useCallback, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { WS_EVENTS, type NotificationDto, type NotificationType } from '@housekeeping/shared';
+import { useToast } from '@/components/toast/ToastProvider';
+import { api } from '@/lib/api';
+import { useRefreshNotifications } from '@/lib/hooks/useNotifications';
+import { useNotificationText } from '@/lib/hooks/useNotificationText';
+import { isChatPath, isShownOnPage } from '@/lib/notification-page';
+import { getSocket } from '@/lib/socket';
+
+/** Lists that show the news as well, so they load again when it arrives. */
+const LISTS: Partial<Record<NotificationType, string>> = {
+  DAMAGE_REPORT_CREATED: 'damage-reports',
+  LOST_FOUND_CREATED: 'lost-found',
+};
+
+/**
+ * Announces new notifications on the screen and keeps the bells up to date.
+ * Use it once per page (NotificationsRuntime): every use shows its own message.
+ */
+export function useNotificationsRealtime() {
+  const toast = useToast();
+  const path = usePathname() ?? '';
+  const refresh = useRefreshNotifications();
+  const textOf = useNotificationText();
+  const qc = useQueryClient();
+  const inChat = isChatPath(path);
+
+  /** Whoever has the chat in front of them has read its messages. */
+  const readChat = useCallback(async () => {
+    if (document.visibilityState !== 'visible') return;
+    try {
+      await api('/notifications/read-chat', { method: 'POST' });
+    } catch {
+      // The next message or the next visit tries again.
+    }
+    refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!inChat) return;
+    void readChat();
+    const onVisible = () => void readChat();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [inChat, readChat]);
+
+  useEffect(() => {
+    const socket = getSocket(localStorage.getItem('accessToken'));
+    if (!socket) return;
+
+    const onNotification = (n: NotificationDto) => {
+      if (inChat && n.type === 'TEAM_CHAT_MENTION' && document.visibilityState === 'visible') {
+        void readChat();
+        return;
+      }
+      refresh();
+      const list = LISTS[n.type];
+      if (list) void qc.invalidateQueries({ queryKey: [list] });
+      if (isShownOnPage(n, path)) return;
+      const { title } = textOf(n);
+      if (title) toast.push(title, 'success');
+    };
+
+    socket.on(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
+    // The server removes the notification of a deleted chat message or an ended announcement,
+    // and marks it as read when the person closes the announcement.
+    socket.on('team_chat.deleted', refresh);
+    socket.on('team_chat.announcement', refresh);
+    return () => {
+      socket.off(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
+      socket.off('team_chat.deleted', refresh);
+      socket.off('team_chat.announcement', refresh);
+    };
+  }, [inChat, path, qc, readChat, refresh, textOf, toast]);
+}

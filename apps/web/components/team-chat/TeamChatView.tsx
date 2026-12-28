@@ -20,6 +20,8 @@ import {
   resolveChatTitlePrefix,
 } from '@/lib/userTitlePrefix';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
+import { useAskedEntry } from '@/lib/hooks/useShownEntry';
+import { useRequestTypeLabel } from '@/lib/service-requests';
 import { MentionText } from '@/components/team-chat/MentionText';
 import { MentionComposer } from '@/components/team-chat/MentionComposer';
 import { AnnouncementBanner } from '@/components/team-chat/announcements/AnnouncementBanner';
@@ -69,6 +71,9 @@ import './chat.css';
 
 const NEAR_BOTTOM_THRESHOLD_PX = 80;
 const LOAD_OLDER_THRESHOLD_PX = 480;
+/** How far back the chat looks for the message of a notification. */
+const SEARCH_PAGE_SIZE = 500;
+const SEARCH_PAGES = 4;
 
 /**
  * With `flex-col-reverse`, the scroll origin is the visual bottom (newest messages):
@@ -365,6 +370,7 @@ export function TeamChatView({
   const tChat = useTranslations('chat');
   const tCommon = useTranslations('common');
   const damageLabel = useDamageTypeLabel();
+  const typeLabel = useRequestTypeLabel();
   const canCreateRequest = usePermission('SERVICE_REQUEST_CREATE');
   const canCreateDamage = usePermission('DAMAGE_REPORT_CREATE');
   const canAnnounce = user?.role === 'ADMIN';
@@ -435,7 +441,7 @@ export function TeamChatView({
   /** Card briefly outlined after jumping to it from the open-items strip. */
   const [flashKey, setFlashKey] = useState<string | null>(null);
 
-  const { data: messages, isPending: loadingMsg } = useQuery({
+  const { data: messages, isPending: loadingMsg, isFetching: refreshingMsg } = useQuery({
     queryKey: ['team-chat-messages', locale],
     queryFn: () => fetchLatestTeamChatMessages<ChatMsg>(qc, locale),
     ...teamChatQueryOptions,
@@ -456,7 +462,7 @@ export function TeamChatView({
     }
   }, [chatReady, messageList.length]);
 
-  const loadOlderMessages = useCallback(async () => {
+  const loadOlderMessages = useCallback(async (limit = TEAM_CHAT_PAGE_SIZE) => {
     if (loadingOlderRef.current || !hasMoreOlder) return;
     const oldest = messageList[0];
     if (!oldest?.createdAt) return;
@@ -464,9 +470,9 @@ export function TeamChatView({
     setLoadingOlder(true);
     try {
       const older = await api<ChatMsg[]>(
-        teamChatMessagesUrl(locale, { before: oldest.createdAt }),
+        teamChatMessagesUrl(locale, { before: oldest.createdAt, limit }),
       );
-      if (older.length < TEAM_CHAT_PAGE_SIZE) setHasMoreOlder(false);
+      if (older.length < limit) setHasMoreOlder(false);
       if (older.length === 0) return;
       // Older messages land at the visual top. The scroll origin is the bottom
       // (flex-col-reverse), so the view stays on the same message without any fix-up.
@@ -931,14 +937,37 @@ export function TeamChatView({
     });
   }, []);
 
-  const jumpToFeedItem = useCallback((key: string) => {
+  const jumpToFeedItem = useCallback((key: string, behavior: ScrollBehavior = 'smooth') => {
     const el = scrollContainerRef.current?.querySelector<HTMLElement>(`[data-feed-key="${key}"]`);
     if (!el) return;
     // First the open list closes and the messages get their full height back, then scroll.
-    requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior }));
     setFlashKey(key);
-    window.setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 1800);
+    window.setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 3000);
   }, []);
+
+  // A notification leads to one message. An old one is loaded first, some pages back at most.
+  const [askedMessage, messageDone] = useAskedEntry();
+  const searchSteps = useRef(0);
+  useEffect(() => {
+    searchSteps.current = 0;
+  }, [askedMessage]);
+  useEffect(() => {
+    if (!askedMessage || !chatReady || refreshingMsg || loadingOlder || loadingReq || loadingDmg) return;
+    if (messageList.some((m) => m.id === askedMessage)) {
+      jumpToFeedItem(`m-${askedMessage}`, 'auto');
+      messageDone();
+      return;
+    }
+    const step = searchSteps.current++;
+    if (step === 0) void qc.invalidateQueries({ queryKey: ['team-chat-messages', locale] });
+    else if (step <= SEARCH_PAGES && hasMoreOlder) void loadOlderMessages(SEARCH_PAGE_SIZE);
+    else messageDone();
+  }, [
+    askedMessage, chatReady, hasMoreOlder, jumpToFeedItem, loadOlderMessages, loadingDmg, loadingOlder,
+    loadingReq, locale, messageDone, messageList, qc, refreshingMsg,
+  ]);
+
   const closeReactionInfo = useCallback(() => {
     if (reactionHoverTimer.current) {
       clearTimeout(reactionHoverTimer.current);
@@ -1236,7 +1265,7 @@ export function TeamChatView({
                     <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-full sm:max-w-[460px]')}>
                       <div className={feedIndent(tablet)}>
                         <FeedSlimLine
-                          label={`${tChat('requestShort', { roomNumber: r.room.roomNumber })} · ${r.type.label}`}
+                          label={`${tChat('requestShort', { roomNumber: r.room.roomNumber })} · ${typeLabel(r.type)}`}
                           status={requestStatusLabel(r.status, tChat)}
                           done={r.status === 'RESOLVED'}
                           tablet={tablet}
@@ -1388,6 +1417,7 @@ export function TeamChatView({
             return (
               <li
                 key={item.key}
+                data-feed-key={item.key}
                 className={clsx(
                   'group relative flex w-full touch-pan-y [content-visibility:auto] [contain-intrinsic-size:auto_4.5rem]',
                   mine ? 'justify-end' : 'justify-start',
@@ -1427,6 +1457,7 @@ export function TeamChatView({
                         mine ? 'is-mine' : 'is-other',
                         mine ? isTail && 'is-tail' : isHead && 'is-head',
                         menu?.message.id === m.id && 'ring-2 ring-action/35',
+                        flashKey === item.key && 'ring-2 ring-action/70',
                         m.id.startsWith('temp-') && 'opacity-70',
                       )}
                     >

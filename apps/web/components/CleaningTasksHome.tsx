@@ -8,21 +8,14 @@ import { useTranslations } from 'next-intl';
 import type { InspectionQueueResponse, MyDailyTaskDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PriorityBadge } from '@/components/PriorityBadge';
+import { RequestNote } from '@/components/RequestNote';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/toast/ToastProvider';
 import { NoCleaningRequestedModal } from '@/components/housekeeper/NoCleaningRequestedModal';
-
-type Req = {
-  id: string;
-  status: string;
-  priority: string;
-  room: { roomNumber: string };
-  type: { label: string };
-  claimedBy: { id: string; name: string; titlePrefix: string } | null;
-};
 
 export type CleaningTasksHomePaths = {
   room: (roomId: string) => string;
@@ -45,6 +38,7 @@ function parseApiError(raw: string): string {
 export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) {
   const t = useTranslations('housekeeper');
   const { user } = useAuth();
+  const typeLabel = useRequestTypeLabel();
   const qc = useQueryClient();
   const toast = useToast();
   const [noCleaningTask, setNoCleaningTask] = useState<{
@@ -68,7 +62,7 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
   });
   const { data: requests, isLoading: reqLoading } = useQuery({
     queryKey: ['service-requests'],
-    queryFn: () => api<Req[]>('/service-requests'),
+    queryFn: () => api<ServiceRequestRow[]>('/service-requests'),
   });
 
   const completeTask = useMutation({
@@ -398,15 +392,16 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
             {open.map((r) => (
               <li key={r.id}>
                 <Card tone="dark" className={cardClass}>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <p className="font-semibold text-white">
                         {t('room', { number: r.room.roomNumber })}
-                        <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
+                        <span className="font-normal text-sidebar-muted"> · {typeLabel(r.type)}</span>
                       </p>
                       <div className="mt-2">
                         <PriorityBadge priority={r.priority} tone="dark" />
                       </div>
+                      <RequestNote req={r} className="mt-3" />
                     </div>
                     <Button
                       variant="action"
@@ -438,9 +433,10 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
                 <Card tone="dark" className={cardClass}>
                   <p className="font-semibold text-white">
                     {t('room', { number: r.room.roomNumber })}
-                    <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
+                    <span className="font-normal text-sidebar-muted"> · {typeLabel(r.type)}</span>
                   </p>
-                  <p className="mt-1 text-xs text-sidebar-muted">{t('inProgressHint')}</p>
+                  <RequestNote req={r} className="mt-2" />
+                  <p className="mt-2 text-xs text-sidebar-muted">{t('inProgressHint')}</p>
                   <Link
                     href={paths.requests}
                     className="mt-3 inline-block text-sm font-medium text-action underline underline-offset-2"

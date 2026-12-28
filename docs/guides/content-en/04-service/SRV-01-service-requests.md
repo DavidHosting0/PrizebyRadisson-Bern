@@ -7,12 +7,12 @@ audience: Reception, Room attendants, Housekeeping
 where: Left sidebar › «Service» › «Service requests»
 device: Computer, Phone for room attendants
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: service request, request, guest request, guest wish, extra pillow, extra towels, blanket, baby cot, cot, crib, room cleaning, priority, urgent, escalate, cancel, claim, mark as done, room attendant, phone, notification
 related: GRU-01, ZIM-03, SRV-05
 ---
 
-When a guest wants something for the room, you create a service request. The room attendants on duty today get it on their phones right away. In the list you see who has claimed it and whether it is done.
+When a guest wants something for the room, you create a service request. All room attendants and housekeeping supervisors get it on their phones right away. In the list you see who has claimed it and whether it is done.
 
 ## In short
 
@@ -23,9 +23,9 @@ When a guest wants something for the room, you create a service request. The roo
 ## How a request works
 
 - **You create it.** Room, wish and priority: that is all it needs.
-- **Room attendants are notified.** All room attendants on duty today get a message on their phones.
-- **Someone claims it.** From then on, the list shows who is taking care of it.
-- **It gets done.** The room attendant marks it as done, and it disappears from your list.
+- **Room attendants are notified.** All room attendants and housekeeping supervisors get a message on their phones, even on a day off.
+- **Someone claims it.** From then on, the list shows who is taking care of it. If nobody claims an «Urgent» request, the housekeeping supervisors are reminded after five minutes.
+- **It gets done.** The room attendant marks it as done. You get a message, and the request disappears from your list.
 
 ## Creating a request
 
@@ -91,7 +91,7 @@ D: Creates the request.
 
 > **Important:** When the form opens, a room is already in the field: the first one in the list. Check that it is the right room before you create the request.
 
-Then “Request created” appears, and the room attendants on duty today get a notification.
+Then “Request created” appears, and all room attendants get a notification. Your note is part of it. PrizeBern translates it, so everyone reads it in their own language.
 
 ## Following up on requests
 
@@ -136,7 +136,7 @@ height: 440
           <thead><tr><th>Room</th><th>Type</th><th>Priority</th><th>Status</th><th>Assigned</th><th class="r">Actions</th></tr></thead>
           <tbody>
             <tr><td>Room 412</td><td>Extra Towels</td><td><span class="bdg urgent dk">Urgent</span></td><td>Claimed</td><td data-pin="B" data-at="in">Maria L.</td><td class="r"><span class="btn txt" data-pin="D" data-at="l">Cancel</span></td></tr>
-            <tr><td>Room 208</td><td>Extra Pillow</td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Open</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Escalate</span><span class="btn txt">Cancel</span></span></td></tr>
+            <tr><td>Room 208</td><td>Extra Pillow<div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:12px">Two pillows, please, by 6 pm</div></td><td><span class="bdg normal dk">Normal</span></td><td data-pin="A" data-at="in">Open</td><td>—</td><td class="r"><span class="row g8 end"><span class="btn out sm" data-pin="C" data-at="b">Escalate</span><span class="btn txt">Cancel</span></span></td></tr>
             <tr><td>Room 315</td><td>Room Cleaning</td><td><span class="bdg normal dk">Normal</span></td><td>In progress</td><td>Ana P.</td><td class="r"><span class="btn txt">Cancel</span></td></tr>
           </tbody>
         </table>
@@ -157,13 +157,13 @@ D: Cancels the request.
 | Claimed | A room attendant is taking care of it. |
 | In progress | A housekeeping supervisor has marked it as started. |
 
-> **Important:** «Cancel» does not ask you to confirm. The request disappears at once from the list and from the room attendants' phones.
+> **Important:** «Cancel» does not ask you to confirm. The request disappears at once from the list and from the room attendants' phones. Whoever had already claimed it gets a message.
 
 ## Completing a request on the phone
 
-For room attendants: new requests arrive as a notification on your phone and are listed under «Requests».
+For room attendants: new requests arrive as a notification on your phone and are listed under «Requests». If you tap the notification, PrizeBern jumps straight to the request and outlines it for a moment.
 
-1. **Open the requests.** Tap «Requests» at the bottom.
+1. **Open the request.** Tap the notification or «Requests» at the bottom.
 2. **Claim.** Tap «Claim» next to the request (A). It is now under «My active tasks».
 3. **Complete.** Bring the guest what they asked for, then tap «Mark as done» (B).
 
@@ -178,7 +178,7 @@ url: /h/requests
     <div><div class="t20 b">Requests</div><div class="t14 mut mt4">Claim open work or complete what you started.</div></div>
     <div class="sh mt8">Open</div>
     <div class="card">
-      <div class="row between"><div><div class="t18 b">Room 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span></div><span class="btn xl" data-pin="A" data-at="l">Claim</span></div>
+      <div class="row between"><div><div class="t18 b">Room 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span><div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:13px">Two pillows, please, by 6 pm</div></div><span class="btn xl" data-pin="A" data-at="l">Claim</span></div>
     </div>
     <div class="sh mt8">My active tasks</div>
     <div class="card">
@@ -202,7 +202,7 @@ If a colleague claims the request before you, it is no longer open for you.
 | «Create request» is grey. | Choose a room and a request type. |
 | The «Request type» field says “No request types”. | Tell an admin. They set up the request types. |
 | A warning appears when you tap «Claim». | A colleague was faster. Reload the page. |
-| A room attendant did not get a notification. | Only room attendants on duty today are notified. Tell the person directly. |
+| A room attendant did not get a notification. | Tell the person directly. Notifications must be allowed on their phone (see GRU-01). |
 | The request has the wrong room. | Click «Cancel» and create it again. |
 
 ## Frequently asked questions

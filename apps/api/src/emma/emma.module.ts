@@ -9,9 +9,11 @@ import { EmmaScheduler } from './emma.scheduler';
 import { EmmaIntegrationAlertService } from './emma-integration-alert.service';
 import { EmmaBackupModeService } from './emma-backup-mode.service';
 import { EmmaPushOutboxService } from './emma-push-outbox.service';
+import { EmmaOutageNotifierService } from './emma-outage-notifier.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 /** EMMA: HTTP session + OData room-status sync (no browser automation). */
 @Module({
-  imports: [SettingsModule, CryptoModule, forwardRef(() => RoomsModule), RealtimeModule],
+  imports: [SettingsModule, CryptoModule, forwardRef(() => RoomsModule), RealtimeModule, NotificationsModule],
   controllers: [EmmaController],
   providers: [
     EmmaService,
@@ -19,6 +21,7 @@ import { EmmaPushOutboxService } from './emma-push-outbox.service';
     EmmaIntegrationAlertService,
     EmmaBackupModeService,
     EmmaPushOutboxService,
+    EmmaOutageNotifierService,
   ],
   exports: [EmmaService, EmmaBackupModeService],
 })

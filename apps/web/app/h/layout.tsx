@@ -12,6 +12,7 @@ import {
   hasPermission,
   HOUSEKEEPER_NAV,
 } from '@/lib/permission-routes';
+import { useServiceRequestsRealtime } from '@/lib/hooks/useServiceRequestsRealtime';
 import { useTranslatedNav } from '@/lib/use-translated-nav';
 import { DuoChat, DuoRooms, DuoService } from '@/components/nav/duotone-icons';
 import { TabShell } from '@/components/nav/TabShell';
@@ -28,6 +29,7 @@ export default function HousekeeperLayout({ children }: { children: React.ReactN
   const router = useRouter();
   const tCommon = useTranslations('common');
   const translatedTabs = useTranslatedNav(filterNavByPermission(user, HOUSEKEEPER_NAV));
+  useServiceRequestsRealtime();
 
   useEffect(() => {
     if (loading) return;

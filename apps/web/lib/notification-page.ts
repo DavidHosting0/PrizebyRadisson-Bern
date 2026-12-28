@@ -1,0 +1,25 @@
+import type { NotificationDto, NotificationType } from '@housekeeping/shared';
+import { toDesktopPath } from '@/lib/phone-mode';
+
+/** The team chat of any area, on the PC (`/r/chat`) or in the phone view (`/r/m/chat`). */
+export function isChatPath(path: string): boolean {
+  return /\/chat(\/|$)/.test(path);
+}
+
+/** Easy to miss in the list of requests: nothing new appears there, or a request just vanishes. */
+const ALWAYS_ANNOUNCED: NotificationType[] = [
+  'SERVICE_REQUEST_URGENT_OPEN',
+  'SERVICE_REQUEST_CANCELLED',
+  'SERVICE_REQUEST_RESOLVED',
+];
+
+/** The person sees the news by itself: on the page they have open, or in a big window. */
+export function isShownOnPage(n: Pick<NotificationDto, 'type' | 'linkPath'>, path: string): boolean {
+  if (ALWAYS_ANNOUNCED.includes(n.type)) return false;
+  if (n.type === 'TEAM_CHAT_ANNOUNCEMENT') return true;
+  // The link also names the entry: /h/requests?show=…
+  const [target] = n.linkPath.split('?');
+  if (isChatPath(target)) return isChatPath(path);
+  const page = toDesktopPath(path);
+  return page === target || page.startsWith(`${target}/`);
+}
