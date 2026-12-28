@@ -55,7 +55,7 @@ export function LostFoundManager({
   subtitle,
   tone = 'light',
   onEnterMobile,
-  /** Skip AppPageChrome — use inside ReceptionMobileShell (already has a header). */
+  /** Without a title of its own; the page sets it. */
   embedded = false,
 }: {
   title?: string;
@@ -147,22 +147,9 @@ export function LostFoundManager({
         </div>
       )}
 
-      {embedded && (
-        <div className="sm:hidden">
-          <h1 className={clsx('text-lg font-semibold tracking-tight', dark ? 'text-white' : 'text-ink')}>
-            {pageTitle}
-          </h1>
-          {pageSubtitle ? (
-            <p className={clsx('mt-0.5 text-xs', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-              {pageSubtitle}
-            </p>
-          ) : null}
-        </div>
-      )}
-
       <div
         className={clsx(
-          'sticky top-0 z-20 -mx-3 space-y-3 px-3 py-2 sm:-mx-4 sm:px-4 md:static md:mx-0 md:bg-transparent md:px-0 md:py-0',
+          'sticky top-[var(--phone-top,0px)] z-20 -mx-3 space-y-3 px-3 py-2 sm:-mx-4 sm:px-4 md:static md:mx-0 md:bg-transparent md:px-0 md:py-0',
           dark ? 'bg-[#121a26]/95 backdrop-blur-sm' : 'bg-surface-muted/95 backdrop-blur-sm md:bg-transparent',
         )}
       >
@@ -264,8 +251,8 @@ export function LostFoundManager({
           className={clsx(
             'fixed right-4 z-40 inline-flex h-14 min-w-[3.5rem] items-center justify-center rounded-full bg-action px-5 text-sm font-semibold text-white shadow-lift',
             embedded
-              ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))]'
-              : 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:hidden',
+              ? 'bottom-[calc(var(--phone-bar,4.5rem)+0.5rem)]'
+              : 'bottom-[var(--phone-bar,calc(1.25rem+env(safe-area-inset-bottom)))] sm:hidden',
           )}
           aria-label={t('addItem')}
         >
@@ -287,7 +274,8 @@ export function LostFoundManager({
           description={pageSubtitle}
           actions={<AppChromeTools onEnterMobile={onEnterMobile} />}
         />
-        <AppPageBody>{body}</AppPageBody>
+        {/* In the phone view the whole page scrolls, so the filter can stay under the header. */}
+        <AppPageBody className="[.fo-phone_&]:overflow-visible">{body}</AppPageBody>
       </div>
     );
   }
@@ -579,7 +567,7 @@ function ItemDetailModal({
   return (
     <div
       className={clsx(
-        'fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4',
+        'fixed inset-0 z-50 !m-0 flex items-end justify-center sm:items-center sm:p-4',
         dark ? 'bg-black/60' : 'bg-ink/40',
       )}
       onClick={onClose}
@@ -851,7 +839,7 @@ function AddItemModal({ dark, onClose }: { dark?: boolean; onClose: () => void }
   return (
     <div
       className={clsx(
-        'fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4',
+        'fixed inset-0 z-50 !m-0 flex items-end justify-center sm:items-center sm:p-4',
         dark ? 'bg-black/60' : 'bg-ink/40',
       )}
       onClick={onClose}

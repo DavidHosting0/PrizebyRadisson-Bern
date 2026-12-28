@@ -34,6 +34,7 @@ import {
   type CreateDefaults,
   type FieldSource,
 } from './emma-bernticket-dialog';
+import { placeInDock, placeInToolbar } from './emma-spots';
 import {
   getMessages,
   loadExtensionLocale,
@@ -390,11 +391,11 @@ async function collectCreateDefaults(bookingNumber: string): Promise<CreateDefau
 
 function ensureStyles() {
   const existing = document.getElementById(STYLE_ID);
-  if (existing?.dataset.v === '3') return;
+  if (existing?.dataset.v === '4') return;
   existing?.remove();
   const style = document.createElement('style');
   style.id = STYLE_ID;
-  style.dataset.v = '3';
+  style.dataset.v = '4';
   const zoom = emmaZoom('btReservation');
   // Room left for padding when the group is enlarged: EMMA's footer bar does not grow.
   const air = `(42px / ${zoom} - 25.6px)`;
@@ -437,8 +438,6 @@ function ensureStyles() {
 
     /* Floating chip when the check-in toolbar is absent (e.g. reservation detail) */
     #${FALLBACK_ID}{
-      position:fixed;left:50%;bottom:.75rem;transform:translateX(-50%);
-      z-index:2147483000;
       box-sizing:border-box;
       display:inline-flex;align-items:center;gap:.6rem;
       padding:.25rem .3rem .25rem .75rem;
@@ -487,25 +486,7 @@ function mountInToolbar(toolbar: HTMLElement): HTMLElement {
   host.setAttribute('role', 'region');
   host.setAttribute('aria-label', msgs.emmaBt.brand);
 
-  // Prefer flex spacer so the control sits visually centered in the footer bar.
-  const spacer =
-    toolbar.querySelector<HTMLElement>('.sapMTBSpacer.sapMTBSpacerFlex') ||
-    toolbar.querySelector<HTMLElement>('.sapMTBSpacer');
-  if (spacer) {
-    spacer.appendChild(host);
-  } else {
-    host.className = 'sapMBarChild';
-    const checkIn =
-      toolbar.querySelector('.sapMBtnAccept')?.closest('.sapMBtn, button') ||
-      [...toolbar.querySelectorAll('button.sapMBtn, .sapMBtn')].find((b) =>
-        /check\s*in/i.test(b.textContent || ''),
-      );
-    if (checkIn && checkIn.parentElement === toolbar) {
-      toolbar.insertBefore(host, checkIn);
-    } else {
-      toolbar.appendChild(host);
-    }
-  }
+  placeInToolbar(toolbar, host);
   return host;
 }
 
@@ -518,7 +499,7 @@ function mountFallbackBar(): HTMLElement {
   host.setAttribute('data-prize-bernticket', '1');
   host.setAttribute('role', 'region');
   host.setAttribute('aria-label', msgs.emmaBt.brand);
-  document.documentElement.appendChild(host);
+  placeInDock(host);
   return host;
 }
 

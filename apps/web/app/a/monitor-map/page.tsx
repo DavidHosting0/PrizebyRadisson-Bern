@@ -79,14 +79,11 @@ export default function MonitorMapAdminPage() {
         description="RSS-Quellen für Nachrichten und Polizeimeldungen in der Region Bern. Luftfahrt kommt live von OpenSky."
         actions={
           <>
-            <Link href="/r/monitor-map">
-              <Button
-                type="button"
-                variant="secondary"
-                className="border-sidebar-border bg-white/5 text-white shadow-none hover:bg-white/10"
-              >
-                Karte öffnen
-              </Button>
+            <Link
+              href="/r/monitor-map"
+              className="rounded-btn border border-sidebar-border px-3 py-1.5 text-sm text-white hover:bg-white/10"
+            >
+              Karte öffnen
             </Link>
             <Button
               type="button"

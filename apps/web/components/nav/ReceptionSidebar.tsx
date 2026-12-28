@@ -1,24 +1,23 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { NavCountsDto, ReservationOverview, ShiftHandoverStateDto } from '@housekeeping/shared';
-import { api } from '@/lib/api';
+import { api, type Me } from '@/lib/api';
+import { useMinuteClock } from '@/lib/hooks/useMinuteClock';
 import { useLocale } from '@/lib/locale-context';
 import type { NavItem } from '@/lib/permission-routes';
-import { RECEPTION_AREAS } from '@/lib/reception-areas';
-import { RECEPTION_AREA_ICONS } from '@/components/nav/area-icons';
-import {
-  AreaSidebar,
-  SidebarCardNumber,
-  useMinuteClock,
-  type AreaSidebarArea,
-  type BadgeTone,
-  type NavBadge,
-} from '@/components/nav/AreaSidebar';
+import { RECEPTION_AREAS, type ReceptionAreaId } from '@/lib/reception-areas';
+import { CategorySidebar, type BadgeTone, type CategorySidebarArea, type NavBadge } from '@/components/nav/CategorySidebar';
+import { receptionAreaIcon } from '@/components/nav/duotone-icons';
+import { UserRow } from '@/components/nav/UserRow';
 
 const HOTEL_TZ = 'Europe/Zurich';
+
+/** Areas that begin a new group in the list. */
+const GROUP_STARTS: ReadonlySet<ReceptionAreaId> = new Set(['guests', 'service', 'guides']);
 
 /** Date, active shift and today's arrivals / departures / in-house numbers. */
 function ReceptionDesk({
@@ -44,46 +43,41 @@ function ReceptionDesk({
     : null;
 
   return (
-    <div className="rounded-[10px] bg-[#212C3D] px-3 py-2.5">
-      <p className="truncate text-xs text-sidebar-muted">
+    <div className="fo-desk">
+      <p>
         {date}
         {shiftLabel ? ` · ${shiftLabel}` : ''}
       </p>
       {overview && (
-        <div className="mt-2 flex gap-4">
-          <SidebarCardNumber
-            value={overview.arrivals || overview.checkInPending}
-            label={t('arrivals')}
-            href="/r/arrivals"
-          />
-          <SidebarCardNumber value={overview.departures} label={t('departures')} />
-          <SidebarCardNumber value={overview.inHouse} label={t('inHouse')} href="/r/in-house" />
+        <div>
+          <Link href="/r/arrivals">
+            <b>{overview.arrivals || overview.checkInPending}</b>
+            {t('arrivals')}
+          </Link>
+          <span>
+            <b>{overview.departures}</b>
+            {t('departures')}
+          </span>
+          <Link href="/r/in-house">
+            <b>{overview.inHouse}</b>
+            {t('inHouse')}
+          </Link>
         </div>
       )}
     </div>
   );
 }
 
-export function ReceptionSidebar({
-  nav,
-  path,
-  counts,
-  canReadReservations,
-  canReadShift,
-  railTools,
-  footer,
-}: {
+type ReceptionMenuSource = {
   /** Reception pages the user may open (already permission-filtered). */
   nav: NavItem[];
-  path: string;
   counts: NavCountsDto | undefined;
   canReadReservations: boolean;
   canReadShift: boolean;
-  /** Buttons at the bottom of the rail (notifications, settings). */
-  railTools?: ReactNode;
-  /** User block at the bottom of the panel. */
-  footer?: ReactNode;
-}) {
+};
+
+/** Categories with their pages and counters, and the card of the day; for the sidebar and the phone menu. */
+export function useReceptionMenu({ nav, counts, canReadReservations, canReadShift }: ReceptionMenuSource) {
   const tNav = useTranslations('nav');
   const tReception = useTranslations('reception');
 
@@ -100,7 +94,7 @@ export function ReceptionSidebar({
     refetchInterval: 5 * 60_000,
   });
 
-  const areas = useMemo<AreaSidebarArea[]>(() => {
+  const areas = useMemo<CategorySidebarArea[]>(() => {
     const allowed = new Set(nav.map((item) => item.href));
     const byHref = new Map(nav.map((item) => [item.href, item]));
 
@@ -151,24 +145,40 @@ export function ReceptionSidebar({
       id: def.id,
       label: tNav(`areas.${def.id}`),
       description: tNav(`areaDescriptions.${def.id}`),
-      icon: RECEPTION_AREA_ICONS[def.id],
+      icon: receptionAreaIcon(def.id),
       items: def.hrefs
         .filter((href) => allowed.has(href))
         .map((href) => ({ href, label: label(href), badge: badge(href) })),
       placement: def.id === 'backup' ? 'bottom' : 'main',
       warning: def.id === 'backup',
+      startsGroup: GROUP_STARTS.has(def.id),
     }));
   }, [nav, counts, overview, tNav, tReception]);
 
+  return { areas, card: <ReceptionDesk overview={overview} shift={shift} /> };
+}
+
+export function ReceptionSidebar({
+  path,
+  user,
+  onOpenProfile,
+  onSignOut,
+  ...source
+}: ReceptionMenuSource & {
+  path: string;
+  user: Me;
+  onOpenProfile: () => void;
+  onSignOut: () => void;
+}) {
+  const { areas, card } = useReceptionMenu(source);
   return (
-    <AreaSidebar
+    <CategorySidebar
       areas={areas}
       path={path}
       rootHref="/r"
       storageKey="reception"
-      card={<ReceptionDesk overview={overview} shift={shift} />}
-      railTools={railTools}
-      footer={footer}
+      card={card}
+      user={<UserRow user={user} onOpenProfile={onOpenProfile} onSignOut={onSignOut} />}
     />
   );
 }

@@ -132,7 +132,7 @@ export function BreakfastCheckInCard(props: PanelProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 text-white">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3 light:bg-white text-white">
       {error && (
         <p role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm font-medium text-red-200">
           {error}

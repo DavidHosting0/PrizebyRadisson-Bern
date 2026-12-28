@@ -93,7 +93,7 @@ export default function TechnicianMaintenancePage() {
       <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
         {data.map((item) => (
           <li key={item.id}>
-            <Card className="overflow-hidden border-sidebar-border/60 bg-[#1A2332] p-0 text-slate-100">
+            <Card tone="dark" padding={false} className="overflow-hidden">
               {item.photoUrl && (
                 <div className="aspect-[16/10] bg-sidebar">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

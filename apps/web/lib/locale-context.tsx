@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { NextIntlClientProvider } from 'next-intl';
 import {
   DEFAULT_LOCALE,
@@ -52,6 +53,7 @@ function readCookieLocale(): string | null {
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const { user, refreshMe } = useAuth();
+  const queryClient = useQueryClient();
   // The first render must match the server's HTML, which is the same for everybody (the pages are
   // static). Anything read from the browser here makes React rebuild the whole page.
   const [locale, setLocaleState] = useState<SupportedLocale>(DEFAULT_LOCALE);
@@ -83,11 +85,13 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ locale: next }),
         });
         await refreshMe();
+        // The server translates the to-do list into the language of the profile.
+        void queryClient.invalidateQueries({ queryKey: ['shift-handover'] });
       } catch {
         // keep local preference
       }
     },
-    [refreshMe],
+    [refreshMe, queryClient],
   );
 
   const value = useMemo(() => ({ locale, setLocale }), [locale, setLocale]);

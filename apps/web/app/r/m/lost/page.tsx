@@ -1,6 +1,7 @@
 'use client';
 
 import { LostFoundManager } from '@/components/lost-found/LostFoundManager';
+import { AppPageChrome } from '@/components/nav/AppPageChrome';
 import { useTranslations } from 'next-intl';
 
 export default function ReceptionMobileLostPage() {
@@ -8,7 +9,8 @@ export default function ReceptionMobileLostPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <LostFoundManager tone="dark" embedded subtitle={t('subtitleMobile')} />
+      <AppPageChrome title={t('title')} description={t('subtitleMobile')} />
+      <LostFoundManager tone="dark" embedded />
     </div>
   );
 }

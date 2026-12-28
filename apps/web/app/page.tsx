@@ -1,13 +1,15 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
-import { getHomePath } from '@/lib/permission-routes';
+import { getStartPath } from '@/lib/phone-mode';
 
 export default function HomePage() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const t = useTranslations('common');
 
   useEffect(() => {
     if (loading) return;
@@ -15,13 +17,13 @@ export default function HomePage() {
       router.replace('/login');
       return;
     }
-    router.replace(getHomePath(user));
+    router.replace(getStartPath(user));
   }, [user, loading, router]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-surface-muted">
-      <div className="h-8 w-8 animate-pulse rounded-full bg-surface-muted ring-2 ring-border" />
-      <p className="text-sm text-ink-muted">Loading…</p>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#121a26]">
+      <div className="h-8 w-8 animate-pulse rounded-full bg-white/10 ring-2 ring-white/15" />
+      <p className="text-sm text-sidebar-muted">{t('loading')}</p>
     </div>
   );
 }

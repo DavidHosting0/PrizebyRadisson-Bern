@@ -664,7 +664,7 @@ export default function AdminEmmaCredentialsPage() {
           <div className="mt-4 rounded-lg border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">
             <p className="font-semibold">Reservierungs-Sync abgeschlossen.</p>
             <p className="mt-1 text-xs text-emerald-300/80">
-              {syncReservationsMut.data.upserted} upserted ·{' '}
+              {syncReservationsMut.data.upserted} übernommen ·{' '}
               {new Date(syncReservationsMut.data.syncedAt).toLocaleString('de-CH')}
             </p>
           </div>
