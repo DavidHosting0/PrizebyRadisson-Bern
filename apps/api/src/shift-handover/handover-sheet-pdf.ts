@@ -48,7 +48,7 @@ const HEAD_HEIGHT = 25;
 /** Rows get higher while there is room, so that a short list fills the sheet too. */
 const ROW_MIN = 21;
 /** Lower rows are fine when that saves a second sheet. */
-const ROW_TIGHT = 17;
+const ROW_TIGHT = 16;
 const ROW_MAX = 35;
 /** Below each table, and above the signature. */
 const ROOMY = { gap: 18, signature: 62 };

@@ -32,7 +32,30 @@ INSERT INTO "NewChecklist" ("shift", "sortOrder", "code", "oldLabel", "label") V
     ('MORNING', 18, 'bern_city_mail', NULL, 'Bern-City-E-Mails auf neue Gästeanfragen prüfen und beantworten'),
     ('MORNING', 19, 'okay_app', 'Okay-App: Gästewünsche prüfen und beantworten', 'Okay-App: Gästewünsche prüfen und beantworten'),
     ('MORNING', 20, 'mailbox', NULL, 'Briefkasten auf Post und Pakete prüfen'),
-    ('MORNING', NULL, 'bern_ticket_upload', 'Eingecheckte Gäste für Bern Ticket hochladen', NULL);
+    ('MORNING', NULL, 'bern_ticket_upload', 'Eingecheckte Gäste für Bern Ticket hochladen', NULL),
+    ('LATE', 0, 'handover_morning', 'Übergabe Frühschicht entgegennehmen', 'Übergabe Frühschicht entgegennehmen'),
+    ('LATE', 1, 'checkin_checkout', 'Check-in und Check-out durchführen', 'Check-in und Check-out durchführen'),
+    ('LATE', 2, 'check_auto_assignment', NULL, 'Automatische Zimmeraufteilung überprüfen'),
+    ('LATE', 3, 'assign_all_rooms', 'Allen Gästen Zimmer zuweisen', 'Allen Gästen Zimmer zuweisen'),
+    ('LATE', 4, 'keep_fo_tidy', 'Front Office sauber und ordentlich halten', 'Front Office sauber und ordentlich halten'),
+    ('LATE', 5, 'check_cleanliness', NULL, 'Auf Sauberkeit prüfen, sichtbaren Schmutz reinigen'),
+    ('LATE', 6, 'clean_tables', NULL, 'Tische reinigen'),
+    ('LATE', 7, 'coffee_station', 'Kaffeestation auffüllen und reinigen', 'Kaffeestation auffüllen und reinigen'),
+    ('LATE', 8, 'water_drained', NULL, 'Wasser abgelaufen?'),
+    ('LATE', 9, 'water_station', 'Wasserstation auffüllen und reinigen', 'Wasserstation auffüllen und reinigen'),
+    ('LATE', 10, 'kettle', NULL, 'Wasserkocher auffüllen'),
+    ('LATE', 11, 'wash_cups', NULL, 'Tassen spülen'),
+    ('LATE', 12, 'smoking_area', 'Raucherbereich sauber halten', 'Raucherbereich sauber halten'),
+    ('LATE', 13, 'ashtrays', NULL, 'Aschenbecher draussen prüfen und reinigen'),
+    ('LATE', 14, 'lights_candles', NULL, 'Lichter dimmen und Kerzen an'),
+    ('LATE', 15, 'bern_city_mail', NULL, 'Bern-City-E-Mails auf neue Gästeanfragen prüfen und beantworten'),
+    ('LATE', 16, 'reply_emails', 'E-Mails beantworten', 'E-Mails beantworten'),
+    ('LATE', 17, 'puzzle_requests', 'Puzzle: mind. 5 Anfragen pro Person beantworten', 'Puzzle: mind. 5 Anfragen pro Person beantworten'),
+    ('LATE', 18, 'okay_app', 'Okay-App: Gästewünsche prüfen und beantworten', 'Okay-App: Gästewünsche prüfen und beantworten'),
+    ('LATE', 19, 'guest_profiles', NULL, 'Alle Gästeprofile erstellt?'),
+    ('LATE', 20, 'guests_enrolled', NULL, 'Alle Gäste enrolled?'),
+    ('LATE', 21, 'all_paid', NULL, 'Alles bezahlt? Sonst Zimmerkarte sperren, Karte ins Zimmer bringen und Nachtschicht informieren'),
+    ('LATE', 22, 'print_final_lists', 'Finale Anreise- und Inhouse-Liste drucken', 'Finale Anreise- und Inhouse-Liste drucken');
 
 DELETE FROM "ShiftHandoverTemplateTask" task USING "NewChecklist" new
 WHERE task."shift" = new."shift" AND task."label" = new."oldLabel" AND new."label" IS NULL;

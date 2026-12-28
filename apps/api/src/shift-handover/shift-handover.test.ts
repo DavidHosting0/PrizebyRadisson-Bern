@@ -130,7 +130,7 @@ describe('handover sheet', () => {
           completedBy: completed ? 'Nina Graf' : null,
           completedAt: completed ? new Date('2026-12-28T05:00:00Z') : null,
         }));
-        const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.')];
+        const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.'), note('Lift 2 is out of order.')];
         assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes })), 1, `${shift}, done: ${completed}`);
       }
     }

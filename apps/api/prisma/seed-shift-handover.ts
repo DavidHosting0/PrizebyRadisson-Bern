@@ -142,28 +142,60 @@ const LATE_TASKS: SeedTask[] = [
     label: 'Check-in und Check-out durchführen',
   },
   {
-    code: 'keep_fo_tidy',
-    label: 'Front Office sauber und ordentlich halten',
+    code: 'check_auto_assignment',
+    label: 'Automatische Zimmeraufteilung überprüfen',
   },
   {
     code: 'assign_all_rooms',
     label: 'Allen Gästen Zimmer zuweisen',
   },
   {
-    code: 'print_final_lists',
-    label: 'Finale Anreise- und Inhouse-Liste drucken',
+    code: 'keep_fo_tidy',
+    label: 'Front Office sauber und ordentlich halten',
+  },
+  {
+    code: 'check_cleanliness',
+    label: 'Auf Sauberkeit prüfen, sichtbaren Schmutz reinigen',
+  },
+  {
+    code: 'clean_tables',
+    label: 'Tische reinigen',
   },
   {
     code: 'coffee_station',
     label: 'Kaffeestation auffüllen und reinigen',
   },
   {
+    code: 'water_drained',
+    label: 'Wasser abgelaufen?',
+  },
+  {
     code: 'water_station',
     label: 'Wasserstation auffüllen und reinigen',
   },
   {
+    code: 'kettle',
+    label: 'Wasserkocher auffüllen',
+  },
+  {
+    code: 'wash_cups',
+    label: 'Tassen spülen',
+  },
+  {
     code: 'smoking_area',
     label: 'Raucherbereich sauber halten',
+  },
+  {
+    code: 'ashtrays',
+    label: 'Aschenbecher draussen prüfen und reinigen',
+  },
+  {
+    code: 'lights_candles',
+    label: 'Lichter dimmen und Kerzen an',
+  },
+  {
+    code: 'bern_city_mail',
+    label: 'Bern-City-E-Mails auf neue Gästeanfragen prüfen und beantworten',
   },
   {
     code: 'reply_emails',
@@ -176,6 +208,22 @@ const LATE_TASKS: SeedTask[] = [
   {
     code: 'okay_app',
     label: 'Okay-App: Gästewünsche prüfen und beantworten',
+  },
+  {
+    code: 'guest_profiles',
+    label: 'Alle Gästeprofile erstellt?',
+  },
+  {
+    code: 'guests_enrolled',
+    label: 'Alle Gäste enrolled?',
+  },
+  {
+    code: 'all_paid',
+    label: 'Alles bezahlt? Sonst Zimmerkarte sperren, Karte ins Zimmer bringen und Nachtschicht informieren',
+  },
+  {
+    code: 'print_final_lists',
+    label: 'Finale Anreise- und Inhouse-Liste drucken',
   },
 ];
 
