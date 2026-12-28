@@ -135,7 +135,8 @@ export class RoomAutoAssignService {
         roomNumber: canonicalRoom(roomNumber),
         // While the guest is being moved, this room is gone the next second.
         pendingRoom: null,
-        state: keep ? 'auto' : 'kept',
+        // A colleague may have been faster; the result is the same.
+        state: { in: ['auto', 'kept'] },
         preview: false,
       },
       data: { state: keep ? 'kept' : 'auto', keptByUserId: keep ? userId : null },

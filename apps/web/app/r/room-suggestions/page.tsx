@@ -315,7 +315,7 @@ function GuestSection({
             <tr className="border-b border-sidebar-border/60">
               <th className="px-4 py-3 font-medium md:w-[22%]">{t('guest')}</th>
               <th className="hidden px-4 py-3 font-medium md:table-cell md:w-[19%]">{t('booked')}</th>
-              <th className="w-[42%] px-4 py-3 font-medium md:w-[11%]">{t('room')}</th>
+              <th className="w-[50%] px-4 py-3 font-medium md:w-[11%]">{t('room')}</th>
               <th className="hidden px-4 py-3 font-medium md:table-cell md:w-[17%]">{t('status')}</th>
               <th className="hidden px-4 py-3 font-medium md:table-cell">{last}</th>
               <th className="hidden w-[160px] px-4 py-3 md:table-cell" />
