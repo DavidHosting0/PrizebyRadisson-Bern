@@ -836,6 +836,10 @@
     "teamChatPhoto": "Zdjęcie",
     "serviceRequestCreated": "Nowe zlecenie — pokój {roomNumber} chce {typeLabel}",
     "serviceRequestBody": "{typeLabel} ({priority})",
+    "serviceRequestUrgentOpen": "Pilne i wciąż otwarte — Pokój {roomNumber}: {typeLabel}",
+    "serviceRequestUrgentOpenBody": "Od {minutes} min nikt nie przejął zlecenia.",
+    "serviceRequestCancelled": "Zlecenie anulowane — Pokój {roomNumber}: {typeLabel}",
+    "serviceRequestCancelledBody": "Nie musisz już nic robić.",
     "priorityUrgent": "Pilne",
     "priorityNormal": "Normalne",
     "listAnd": "i",
@@ -849,6 +853,12 @@
     "justNow": "Przed chwilą",
     "minutesAgo": "{count} min temu",
     "hoursAgo": "{count} godz. temu",
+    "chatSetting": "Powiadomienia z czatu",
+    "chatSettingAll": "Wszystkie",
+    "chatSettingMentions": "Tylko @",
+    "chatSettingOff": "Wył.",
+    "chatSettingHint": "Dotyczy tylko czatu, nie zleceń.",
+    "chatSettingFailed": "Nie udało się zapisać",
     "unread": "nieprzeczytane: {count}"
   },
   "reception": {

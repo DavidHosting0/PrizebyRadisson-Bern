@@ -1,15 +1,16 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
+  type ChatNotificationMode,
   Notification,
   NotificationType,
   Prisma,
   UserRole,
+  UserTitlePrefix,
 } from '@prisma/client';
-import { hotelTodayIso, WS_EVENTS } from '@housekeeping/shared';
+import { type NotificationSettingsDto, WS_EVENTS } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { PushService } from '../push/push.service';
-import { DailyCleaningService } from '../assignments/daily-cleaning.service';
 import { notificationLinkPath } from './notification-link-path';
 import {
   formatNameList,
@@ -23,16 +24,30 @@ type CreateNotificationInput = {
   type: NotificationType;
   /** Title template key resolved per recipient locale. */
   titleKey: NotificationMessageKey;
-  titleParams?: Record<string, string>;
+  /** A function when a value depends on the language, e.g. a list of names. */
+  titleParams?: Record<string, string> | ((locale: string) => Record<string, string>);
   /** Body template key; when omitted, `bodyText` / snippet is used as-is. */
   bodyKey?: NotificationMessageKey;
   bodyParams?: Record<string, string>;
   /** Raw body text (e.g. chat snippet) when no bodyKey — not localized. */
   bodyText?: string;
-  metadata?: Prisma.InputJsonValue;
-  /** When set, used for all recipients instead of role-based paths. */
-  linkPath?: string;
+  /** Stored next to the message keys, which the website uses to translate again. */
+  metadata?: Record<string, Prisma.InputJsonValue>;
+  /** On a phone, a push replaces an earlier one with the same tag. */
+  pushTag: string;
 };
+
+/** The parts of a service request that a notification mentions. */
+type RequestInfo = {
+  id: string;
+  room: { roomNumber: string };
+  type: { label: string };
+};
+
+/** A reminder or a cancellation takes the place of the first message about the same request. */
+const requestTag = (requestId: string) => `hk-request-${requestId}`;
+/** Ordinary chat messages share one place on the phone; every mention keeps its own. */
+const CHAT_TAG = 'hk-chat';
 
 @Injectable()
 export class NotificationsService {
@@ -42,7 +57,6 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly realtime: RealtimeGateway,
     private readonly push: PushService,
-    private readonly dailyCleaning: DailyCleaningService,
   ) {}
 
   private toDto(row: Notification) {
@@ -98,29 +112,74 @@ export class NotificationsService {
     return { ok: true };
   }
 
-  /** Active housekeepers and supervisors (optionally excluding one user). */
-  async housekeepingStaffIds(excludeUserId?: string): Promise<string[]> {
-    const rows = await this.prisma.user.findMany({
+  /** The person has the chat open, so its messages count as read. */
+  async markChatRead(userId: string) {
+    await this.prisma.notification.updateMany({
+      where: { userId, type: NotificationType.TEAM_CHAT_MENTION, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  async settings(userId: string): Promise<NotificationSettingsDto> {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { chatNotifications: true },
+    });
+    return { chat: user.chatNotifications };
+  }
+
+  async updateSettings(userId: string, chat: ChatNotificationMode): Promise<NotificationSettingsDto> {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { chatNotifications: chat },
+      select: { chatNotifications: true },
+    });
+    return { chat: user.chatNotifications };
+  }
+
+  /** A deleted chat message must not stay readable under the bell. */
+  async removeForChatMessage(messageId: string) {
+    await this.prisma.notification.deleteMany({
       where: {
-        isActive: true,
-        role: { in: [UserRole.HOUSEKEEPER, UserRole.SUPERVISOR] },
-        ...(excludeUserId ? { id: { not: excludeUserId } } : {}),
+        type: NotificationType.TEAM_CHAT_MENTION,
+        metadata: { path: ['messageId'], equals: messageId },
       },
+    });
+  }
+
+  /** All active housekeepers and housekeeping supervisors, whether on duty or not. */
+  private async housekeepingStaffIds(excludeUserId?: string): Promise<string[]> {
+    return this.activeUserIds(
+      [
+        { role: { in: [UserRole.HOUSEKEEPER, UserRole.SUPERVISOR] } },
+        { titlePrefix: UserTitlePrefix.HOUSEKEEPING_SUPERVISOR },
+      ],
+      excludeUserId,
+    );
+  }
+
+  private async supervisorIds(): Promise<string[]> {
+    return this.activeUserIds([
+      { role: UserRole.SUPERVISOR },
+      { titlePrefix: UserTitlePrefix.HOUSEKEEPING_SUPERVISOR },
+    ]);
+  }
+
+  private async activeUserIds(anyOf: Prisma.UserWhereInput[], excludeUserId?: string): Promise<string[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { isActive: true, OR: anyOf, ...(excludeUserId ? { id: { not: excludeUserId } } : {}) },
       select: { id: true },
     });
     return rows.map((r) => r.id);
   }
 
   /**
-   * Cleaners + HSK supervisors marked as working today (DailyWorkingStaff),
-   * or on shift for the hotel day when no working-today list exists.
+   * Stores one notification per person in their language and shows it in open tabs.
+   * Push goes out afterwards: the phones' push servers are outside the hotel, and nobody
+   * should wait for them before their request or message is saved.
    */
-  async workingHousekeepingStaffIds(excludeUserId?: string): Promise<string[]> {
-    const { eligible } = await this.dailyCleaning.listEligibleCleaners(hotelTodayIso());
-    return eligible.map((u) => u.id).filter((id) => id !== excludeUserId);
-  }
-
-  async createForUsers(input: CreateNotificationInput) {
+  private async createForUsers(input: CreateNotificationInput) {
     const uniqueIds = [...new Set(input.userIds)].filter(Boolean);
     if (uniqueIds.length === 0) return [];
 
@@ -130,52 +189,47 @@ export class NotificationsService {
     });
     if (users.length === 0) return [];
 
-    const titleParams = input.titleParams ?? {};
-
-    const created: Notification[] = [];
-    for (const user of users) {
-      const locale = notificationLocale(user.preferredLocale);
-      const title = t(locale, input.titleKey, titleParams);
-      const bodyParams = this.resolveBodyParams(locale, input.bodyParams);
-      const body = input.bodyKey
-        ? t(locale, input.bodyKey, bodyParams)
-        : (input.bodyText ?? '');
-
-      const linkPath =
-        input.linkPath ?? notificationLinkPath(user.role, input.type);
-      const row = await this.prisma.notification.create({
-        data: {
+    const rows = await this.prisma.notification.createManyAndReturn({
+      data: users.map((user) => {
+        const locale = notificationLocale(user.preferredLocale);
+        const titleParams =
+          typeof input.titleParams === 'function' ? input.titleParams(locale) : (input.titleParams ?? {});
+        return {
           userId: user.id,
           type: input.type,
-          title,
-          body,
-          linkPath,
-          metadata: input.metadata ?? Prisma.JsonNull,
-        },
-      });
-      created.push(row);
-      const dto = this.toDto(row);
+          title: t(locale, input.titleKey, titleParams),
+          body: input.bodyKey
+            ? t(locale, input.bodyKey, this.resolveBodyParams(locale, input.bodyParams))
+            : (input.bodyText ?? ''),
+          linkPath: notificationLinkPath(user.role, input.type),
+          metadata: {
+            ...input.metadata,
+            messageKey: input.titleKey,
+            messageParams: titleParams,
+            ...(input.bodyKey ? { bodyKey: input.bodyKey, bodyParams: input.bodyParams ?? {} } : {}),
+          },
+        };
+      }),
+    });
+
+    for (const row of rows) {
       try {
-        this.realtime.emitToUser(user.id, WS_EVENTS.NOTIFICATION_CREATED, dto);
+        this.realtime.emitToUser(row.userId, WS_EVENTS.NOTIFICATION_CREATED, this.toDto(row));
       } catch (e) {
         this.log.warn(
-          `notification socket failed for ${user.id}: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-      try {
-        await this.push.sendToUser(user.id, {
-          title,
-          body,
-          linkPath,
-          tag: `hk-${input.type}`,
-        });
-      } catch (e) {
-        this.log.warn(
-          `notification push failed for ${user.id}: ${e instanceof Error ? e.message : String(e)}`,
+          `notification socket failed for ${row.userId}: ${e instanceof Error ? e.message : String(e)}`,
         );
       }
     }
-    return created.map((r) => this.toDto(r));
+    void this.push
+      .sendToUsers(
+        rows.map(({ userId, title, body, linkPath }) => ({
+          userId,
+          payload: { title, body, linkPath, tag: input.pushTag },
+        })),
+      )
+      .catch((e) => this.log.warn(`notification push failed: ${e instanceof Error ? e.message : String(e)}`));
+    return rows.map((r) => this.toDto(r));
   }
 
   /** Resolve priorityKey → localized priority label for body templates. */
@@ -193,53 +247,50 @@ export class NotificationsService {
     return out;
   }
 
-  async notifyServiceRequestCreated(
-    req: {
-      id: string;
-      room: { roomNumber: string };
-      type: { label: string };
-      priority: string;
-    },
-    excludeUserId?: string,
-  ) {
-    const userIds = await this.workingHousekeepingStaffIds(excludeUserId);
-    if (userIds.length === 0) {
-      this.log.debug(
-        `service request ${req.id}: no working housekeeping staff to notify`,
-      );
-      return [];
-    }
-    const priorityKey: NotificationMessageKey =
-      req.priority === 'URGENT' ? 'priorityUrgent' : 'priorityNormal';
-
+  /** New request: goes to all of housekeeping, whether on duty or not. */
+  async notifyServiceRequestCreated(req: RequestInfo & { priority: string }, excludeUserId?: string) {
     return this.createForUsers({
-      userIds,
+      userIds: await this.housekeepingStaffIds(excludeUserId),
       type: NotificationType.SERVICE_REQUEST_CREATED,
+      ...this.requestMessage(req),
       titleKey: 'serviceRequestCreated',
-      titleParams: {
-        roomNumber: req.room.roomNumber,
-        typeLabel: req.type.label,
-      },
       bodyKey: 'serviceRequestBody',
       bodyParams: {
         typeLabel: req.type.label,
-        priorityKey,
-      },
-      metadata: {
-        serviceRequestId: req.id,
-        roomNumber: req.room.roomNumber,
-        messageKey: 'serviceRequestCreated',
-        messageParams: {
-          roomNumber: req.room.roomNumber,
-          typeLabel: req.type.label,
-        },
-        bodyKey: 'serviceRequestBody',
-        bodyParams: {
-          typeLabel: req.type.label,
-          priorityKey,
-        },
+        priorityKey: req.priority === 'URGENT' ? 'priorityUrgent' : 'priorityNormal',
       },
     });
+  }
+
+  /** Nobody has claimed an urgent request yet. */
+  async notifyServiceRequestUrgentOpen(req: RequestInfo, minutes: number) {
+    return this.createForUsers({
+      userIds: await this.supervisorIds(),
+      type: NotificationType.SERVICE_REQUEST_URGENT_OPEN,
+      ...this.requestMessage(req),
+      titleKey: 'serviceRequestUrgentOpen',
+      bodyKey: 'serviceRequestUrgentOpenBody',
+      bodyParams: { minutes: String(minutes) },
+    });
+  }
+
+  /** Whoever claimed the request may already be on the way. */
+  async notifyServiceRequestCancelled(req: RequestInfo, claimedByUserId: string) {
+    return this.createForUsers({
+      userIds: [claimedByUserId],
+      type: NotificationType.SERVICE_REQUEST_CANCELLED,
+      ...this.requestMessage(req),
+      titleKey: 'serviceRequestCancelled',
+      bodyKey: 'serviceRequestCancelledBody',
+    });
+  }
+
+  private requestMessage(req: RequestInfo) {
+    return {
+      titleParams: { roomNumber: req.room.roomNumber, typeLabel: req.type.label },
+      metadata: { serviceRequestId: req.id, roomNumber: req.room.roomNumber },
+      pushTag: requestTag(req.id),
+    };
   }
 
   private chatPreviewSnippet(preview?: string): string {
@@ -275,15 +326,8 @@ export class NotificationsService {
       titleKey: 'teamChatMention',
       titleParams: { authorName },
       ...bodyOpts,
-      metadata: {
-        messageId,
-        authorName,
-        messageKey: 'teamChatMention',
-        messageParams: { authorName },
-        ...(bodyOpts.bodyKey
-          ? { bodyKey: bodyOpts.bodyKey, bodyParams: bodyOpts.bodyParams ?? {} }
-          : {}),
-      },
+      metadata: { messageId, authorName },
+      pushTag: `${CHAT_TAG}-${messageId}`,
     });
   }
 
@@ -303,94 +347,15 @@ export class NotificationsService {
     const userIds = recipientUserIds.filter((id) => id !== excludeUserId);
     if (userIds.length === 0 || mentionedNames.length === 0) return [];
     const bodyOpts = this.chatBodyOptions(preview, hasPhoto);
-    return this.createLocalizedMentionOther({
-      messageId,
-      authorName,
-      mentionedNames,
+    return this.createForUsers({
       userIds,
-      bodyOpts,
+      type: NotificationType.TEAM_CHAT_MENTION,
+      titleKey: 'teamChatMentionOther',
+      titleParams: (locale) => ({ authorName, mentionedNames: formatNameList(locale, mentionedNames) }),
+      ...bodyOpts,
+      metadata: { messageId, authorName, mentionedNameList: mentionedNames },
+      pushTag: CHAT_TAG,
     });
-  }
-
-  private async createLocalizedMentionOther(opts: {
-    messageId: string;
-    authorName: string;
-    mentionedNames: string[];
-    userIds: string[];
-    bodyOpts: ReturnType<NotificationsService['chatBodyOptions']>;
-  }) {
-    const uniqueIds = [...new Set(opts.userIds)].filter(Boolean);
-    if (uniqueIds.length === 0) return [];
-
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: uniqueIds }, isActive: true },
-      select: { id: true, role: true, preferredLocale: true },
-    });
-    if (users.length === 0) return [];
-
-    const created: Notification[] = [];
-    for (const user of users) {
-      const locale = notificationLocale(user.preferredLocale);
-      const mentionedNames = formatNameList(locale, opts.mentionedNames);
-      const title = t(locale, 'teamChatMentionOther', {
-        authorName: opts.authorName,
-        mentionedNames,
-      });
-      const body = opts.bodyOpts.bodyKey
-        ? t(locale, opts.bodyOpts.bodyKey, opts.bodyOpts.bodyParams ?? {})
-        : (opts.bodyOpts.bodyText ?? '');
-
-      const linkPath = notificationLinkPath(user.role, NotificationType.TEAM_CHAT_MENTION);
-      const metadata = {
-        messageId: opts.messageId,
-        authorName: opts.authorName,
-        mentionedNameList: opts.mentionedNames,
-        messageKey: 'teamChatMentionOther',
-        messageParams: {
-          authorName: opts.authorName,
-          mentionedNames,
-        },
-        ...(opts.bodyOpts.bodyKey
-          ? {
-              bodyKey: opts.bodyOpts.bodyKey,
-              bodyParams: opts.bodyOpts.bodyParams ?? {},
-            }
-          : {}),
-      };
-
-      const row = await this.prisma.notification.create({
-        data: {
-          userId: user.id,
-          type: NotificationType.TEAM_CHAT_MENTION,
-          title,
-          body,
-          linkPath,
-          metadata,
-        },
-      });
-      created.push(row);
-      const dto = this.toDto(row);
-      try {
-        this.realtime.emitToUser(user.id, WS_EVENTS.NOTIFICATION_CREATED, dto);
-      } catch (e) {
-        this.log.warn(
-          `notification socket failed for ${user.id}: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-      try {
-        await this.push.sendToUser(user.id, {
-          title,
-          body,
-          linkPath,
-          tag: `hk-${NotificationType.TEAM_CHAT_MENTION}`,
-        });
-      } catch (e) {
-        this.log.warn(
-          `notification push failed for ${user.id}: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-    }
-    return created.map((r) => this.toDto(r));
   }
 
   /** Broadcast chat message without mentions — "{author} wrote". */
@@ -411,15 +376,8 @@ export class NotificationsService {
       titleKey: 'teamChatMessage',
       titleParams: { authorName },
       ...bodyOpts,
-      metadata: {
-        messageId,
-        authorName,
-        messageKey: 'teamChatMessage',
-        messageParams: { authorName },
-        ...(bodyOpts.bodyKey
-          ? { bodyKey: bodyOpts.bodyKey, bodyParams: bodyOpts.bodyParams ?? {} }
-          : {}),
-      },
+      metadata: { messageId, authorName },
+      pushTag: CHAT_TAG,
     });
   }
 }

@@ -644,6 +644,14 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
 
   'PATCH /notifications/:id/read': skip('notifications.read', TEAM),
   'POST /notifications/read-all': skip('notifications.read_all', TEAM),
+  'POST /notifications/read-chat': skip('notifications.read_chat', TEAM),
+  'PATCH /notifications/settings': ev(
+    'notifications.settings',
+    TEAM,
+    TECHNICAL,
+    'hat die eigenen Benachrichtigungen aus dem Chat umgestellt',
+    { keep: ['chat'] },
+  ),
   'POST /push/subscriptions': ev('push.subscribe', TEAM, TECHNICAL, 'hat Push-Benachrichtigungen auf einem Gerät eingeschaltet'),
   'DELETE /push/subscriptions': ev('push.unsubscribe', TEAM, TECHNICAL, 'hat Push-Benachrichtigungen auf einem Gerät ausgeschaltet'),
 

@@ -836,6 +836,10 @@
     "teamChatPhoto": "Фото",
     "serviceRequestCreated": "Новий запит — Номер {roomNumber} хоче {typeLabel}",
     "serviceRequestBody": "{typeLabel} ({priority})",
+    "serviceRequestUrgentOpen": "Терміново і досі відкрито — Номер {roomNumber}: {typeLabel}",
+    "serviceRequestUrgentOpenBody": "Уже {minutes} хв ніхто не взяв цей запит.",
+    "serviceRequestCancelled": "Запит скасовано — Номер {roomNumber}: {typeLabel}",
+    "serviceRequestCancelledBody": "Більше нічого робити не потрібно.",
     "priorityUrgent": "Терміново",
     "priorityNormal": "Звичайний",
     "listAnd": "і",
@@ -849,6 +853,12 @@
     "justNow": "Щойно",
     "minutesAgo": "{count} хв тому",
     "hoursAgo": "{count} год тому",
+    "chatSetting": "Сповіщення з чату",
+    "chatSettingAll": "Усі",
+    "chatSettingMentions": "Лише @",
+    "chatSettingOff": "Вимк.",
+    "chatSettingHint": "Стосується лише чату, не запитів.",
+    "chatSettingFailed": "Не вдалося зберегти",
     "unread": "непрочитаних: {count}"
   },
   "reception": {

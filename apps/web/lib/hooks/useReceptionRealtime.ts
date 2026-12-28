@@ -9,7 +9,6 @@ import { useToast } from '@/components/toast/ToastProvider';
 import { getSocket } from '@/lib/socket';
 import { useLocale } from '@/lib/locale-context';
 import { upsertTeamChatMessage } from '@/lib/team-chat-cache';
-import { NAV_COUNTS_QUERY_KEY } from '@/lib/hooks/useNavCounts';
 
 type RoomStatusPayload = {
   id: string;
@@ -94,23 +93,6 @@ export function useReceptionRealtime() {
       toast.push(tToast('roomStatus', { roomNumber: room.roomNumber, status: statusLabel }), 'success');
     };
 
-    const onCreated = () => {
-      qc.invalidateQueries({ queryKey: ['service-requests'] });
-      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
-    };
-    const onClaimed = () => {
-      qc.invalidateQueries({ queryKey: ['service-requests'] });
-      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
-    };
-    const onResolved = () => {
-      qc.invalidateQueries({ queryKey: ['service-requests'] });
-      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
-    };
-    const onUpdated = () => {
-      qc.invalidateQueries({ queryKey: ['service-requests'] });
-      qc.invalidateQueries({ queryKey: NAV_COUNTS_QUERY_KEY });
-    };
-
     const onTeamChat = (payload: unknown) => {
       const msg = payload as TeamChatMessagePayload;
       if (msg?.id && msg.author?.id) {
@@ -129,18 +111,10 @@ export function useReceptionRealtime() {
     };
 
     socket.on('room.status_updated', onRoom);
-    socket.on('service_request.created', onCreated);
-    socket.on('service_request.claimed', onClaimed);
-    socket.on('service_request.resolved', onResolved);
-    socket.on('service_request.updated', onUpdated);
     socket.on(WS_EVENTS.TEAM_CHAT_MESSAGE, onTeamChat);
 
     return () => {
       socket?.off('room.status_updated', onRoom);
-      socket?.off('service_request.created', onCreated);
-      socket?.off('service_request.claimed', onClaimed);
-      socket?.off('service_request.resolved', onResolved);
-      socket?.off('service_request.updated', onUpdated);
       socket?.off(WS_EVENTS.TEAM_CHAT_MESSAGE, onTeamChat);
     };
   }, [qc, toast, tToast, tRoom, locale]);

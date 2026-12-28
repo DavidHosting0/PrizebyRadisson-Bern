@@ -873,6 +873,10 @@
     "teamChatPhoto": "Foto",
     "serviceRequestCreated": "Neue Anfrage — Zimmer {roomNumber} möchte {typeLabel}",
     "serviceRequestBody": "{typeLabel} ({priority})",
+    "serviceRequestUrgentOpen": "Dringend und noch offen — Zimmer {roomNumber}: {typeLabel}",
+    "serviceRequestUrgentOpenBody": "Seit {minutes} Minuten hat niemand die Anfrage übernommen.",
+    "serviceRequestCancelled": "Anfrage storniert — Zimmer {roomNumber}: {typeLabel}",
+    "serviceRequestCancelledBody": "Du musst nichts mehr tun.",
     "priorityUrgent": "Dringend",
     "priorityNormal": "Normal",
     "listAnd": "und",
@@ -886,6 +890,12 @@
     "justNow": "Gerade eben",
     "minutesAgo": "vor {count} Min.",
     "hoursAgo": "vor {count} Std.",
+    "chatSetting": "Meldungen aus dem Chat",
+    "chatSettingAll": "Alle",
+    "chatSettingMentions": "Nur @",
+    "chatSettingOff": "Aus",
+    "chatSettingHint": "Gilt nur für den Chat, nicht für Anfragen.",
+    "chatSettingFailed": "Konnte nicht gespeichert werden",
     "unread": "{count} ungelesen"
   },
   "reception": {

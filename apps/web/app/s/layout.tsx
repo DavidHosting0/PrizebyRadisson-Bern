@@ -32,6 +32,7 @@ import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
 import { useRoomsRealtime } from '@/lib/hooks/useRoomsRealtime';
+import { useServiceRequestsRealtime } from '@/lib/hooks/useServiceRequestsRealtime';
 import { useNavCounts } from '@/lib/hooks/useNavCounts';
 
 const baseNav = SUPERVISOR_NAV;
@@ -60,6 +61,7 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const pageBar = useMemo(() => ({ icon: iconForPath(path), onEnterMobile: enterMobile }), [path, enterMobile]);
   useRoomsRealtime();
+  useServiceRequestsRealtime();
 
   // A few pages have an own phone version; all others are the same in both views.
   const viewPath = mobileUi ? toPhonePath(path) : toDesktopPath(path);

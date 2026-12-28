@@ -836,6 +836,10 @@
     "teamChatPhoto": "Foto",
     "serviceRequestCreated": "Novo pedido — Quarto {roomNumber} quer {typeLabel}",
     "serviceRequestBody": "{typeLabel} ({priority})",
+    "serviceRequestUrgentOpen": "Urgente e ainda em aberto — Quarto {roomNumber}: {typeLabel}",
+    "serviceRequestUrgentOpenBody": "Há {minutes} minutos que ninguém assume o pedido.",
+    "serviceRequestCancelled": "Pedido cancelado — Quarto {roomNumber}: {typeLabel}",
+    "serviceRequestCancelledBody": "Já não precisas de fazer nada.",
     "priorityUrgent": "Urgente",
     "priorityNormal": "Normal",
     "listAnd": "e",
@@ -849,6 +853,12 @@
     "justNow": "Agora mesmo",
     "minutesAgo": "há {count} min",
     "hoursAgo": "há {count} h",
+    "chatSetting": "Avisos do chat",
+    "chatSettingAll": "Todos",
+    "chatSettingMentions": "Só @",
+    "chatSettingOff": "Não",
+    "chatSettingHint": "Aplica-se só ao chat, não aos pedidos.",
+    "chatSettingFailed": "Não foi possível guardar",
     "unread": "{count} por ler"
   },
   "reception": {

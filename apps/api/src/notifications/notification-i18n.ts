@@ -12,6 +12,10 @@ export type NotificationMessageKey =
   | 'teamChatPhoto'
   | 'serviceRequestCreated'
   | 'serviceRequestBody'
+  | 'serviceRequestUrgentOpen'
+  | 'serviceRequestUrgentOpenBody'
+  | 'serviceRequestCancelled'
+  | 'serviceRequestCancelledBody'
   | 'priorityUrgent'
   | 'priorityNormal'
   | 'listAnd';
@@ -25,6 +29,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Foto',
     serviceRequestCreated: 'Neue Anfrage — Zimmer {roomNumber} möchte {typeLabel}',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Dringend und noch offen — Zimmer {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: 'Seit {minutes} Minuten hat niemand die Anfrage übernommen.',
+    serviceRequestCancelled: 'Anfrage storniert — Zimmer {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'Du musst nichts mehr tun.',
     priorityUrgent: 'Dringend',
     priorityNormal: 'Normal',
     listAnd: 'und',
@@ -37,6 +45,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Photo',
     serviceRequestCreated: 'New request — Room {roomNumber} wants {typeLabel}',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Urgent and still open — Room {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: 'Nobody has claimed this request for {minutes} minutes.',
+    serviceRequestCancelled: 'Request cancelled — Room {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'You don’t need to do anything else.',
     priorityUrgent: 'Urgent',
     priorityNormal: 'Normal',
     listAnd: 'and',
@@ -49,6 +61,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Foto',
     serviceRequestCreated: 'Nueva solicitud — Habitación {roomNumber} quiere {typeLabel}',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Urgente y aún pendiente — Habitación {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: 'Nadie ha asumido la solicitud desde hace {minutes} minutos.',
+    serviceRequestCancelled: 'Solicitud cancelada — Habitación {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'Ya no tienes que hacer nada.',
     priorityUrgent: 'Urgente',
     priorityNormal: 'Normal',
     listAnd: 'y',
@@ -61,6 +77,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Foto',
     serviceRequestCreated: 'Novo pedido — Quarto {roomNumber} quer {typeLabel}',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Urgente e ainda em aberto — Quarto {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: 'Há {minutes} minutos que ninguém assume o pedido.',
+    serviceRequestCancelled: 'Pedido cancelado — Quarto {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'Já não precisas de fazer nada.',
     priorityUrgent: 'Urgente',
     priorityNormal: 'Normal',
     listAnd: 'e',
@@ -73,6 +93,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Fotoğraf',
     serviceRequestCreated: 'Yeni talep — Oda {roomNumber} {typeLabel} istiyor',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Acil ve hâlâ açık — Oda {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: '{minutes} dakikadır talebi kimse üstlenmedi.',
+    serviceRequestCancelled: 'Talep iptal edildi — Oda {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'Artık bir şey yapmana gerek yok.',
     priorityUrgent: 'Acil',
     priorityNormal: 'Normal',
     listAnd: 've',
@@ -85,6 +109,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Фото',
     serviceRequestCreated: 'Новий запит — Номер {roomNumber} хоче {typeLabel}',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Терміново і досі відкрито — Номер {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: 'Уже {minutes} хв ніхто не взяв цей запит.',
+    serviceRequestCancelled: 'Запит скасовано — Номер {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'Більше нічого робити не потрібно.',
     priorityUrgent: 'Терміново',
     priorityNormal: 'Звичайний',
     listAnd: 'і',
@@ -97,6 +125,10 @@ const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, string>> =
     teamChatPhoto: 'Zdjęcie',
     serviceRequestCreated: 'Nowe zlecenie — Pokój {roomNumber} chce {typeLabel}',
     serviceRequestBody: '{typeLabel} ({priority})',
+    serviceRequestUrgentOpen: 'Pilne i wciąż otwarte — Pokój {roomNumber}: {typeLabel}',
+    serviceRequestUrgentOpenBody: 'Od {minutes} min nikt nie przejął zlecenia.',
+    serviceRequestCancelled: 'Zlecenie anulowane — Pokój {roomNumber}: {typeLabel}',
+    serviceRequestCancelledBody: 'Nie musisz już nic robić.',
     priorityUrgent: 'Pilne',
     priorityNormal: 'Normalne',
     listAnd: 'i',

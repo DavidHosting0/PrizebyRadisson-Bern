@@ -7,7 +7,10 @@ export function notificationLinkPath(
 ): string {
   switch (type) {
     case NotificationType.SERVICE_REQUEST_CREATED:
+    case NotificationType.SERVICE_REQUEST_URGENT_OPEN:
+    case NotificationType.SERVICE_REQUEST_CANCELLED:
       if (role === UserRole.SUPERVISOR || role === UserRole.ADMIN) return '/s/requests';
+      if (role === UserRole.RECEPTION) return '/r/requests';
       return '/h/requests';
     case NotificationType.TEAM_CHAT_MENTION:
       if (role === UserRole.RECEPTION || role === UserRole.ADMIN) return '/r/chat';

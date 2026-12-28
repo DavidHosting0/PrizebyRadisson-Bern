@@ -9,6 +9,7 @@ import type { CSSProperties } from 'react';
 import { intlLocale, type NotificationDto, type SupportedLocale } from '@housekeeping/shared';
 import { IconBell } from '@/components/icons';
 import { DuoBell } from '@/components/nav/duotone-icons';
+import { ChatNotificationSetting } from '@/components/notifications/ChatNotificationSetting';
 import { useNotifications } from '@/lib/hooks/useNotifications';
 import { useListKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { resolveNotificationText } from '@/lib/notification-text';
@@ -136,8 +137,10 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
     [notifications, markRead, router],
   );
 
+  // Arrow keys and Enter belong to the setting below the list while it has the focus.
+  const [inSetting, setInSetting] = useState(false);
   useListKeyboard({
-    open,
+    open: open && !inSetting,
     itemCount: notifications.length,
     activeIndex,
     setActiveIndex,
@@ -174,7 +177,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
           </button>
         )}
       </div>
-      <ul className="max-h-80 overflow-y-auto" role="none">
+      <ul className="max-h-[min(20rem,45dvh)] overflow-y-auto" role="none">
         {notifications.length === 0 ? (
           <li className="px-3 py-6 text-center text-sm text-ink-muted">{t('empty')}</li>
         ) : (
@@ -205,6 +208,9 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
           })
         )}
       </ul>
+      <div onFocus={() => setInSetting(true)} onBlur={() => setInSetting(false)}>
+        <ChatNotificationSetting />
+      </div>
     </div>
   ) : null;
 

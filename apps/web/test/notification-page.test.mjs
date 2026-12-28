@@ -1,0 +1,56 @@
+/**
+ * Which notifications are not announced because the person already has the page open, and
+ * that a page announces each notification only once.
+ *
+ *   npm test -w @housekeeping/web
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const bundle = await build({
+  entryPoints: [`${root}/lib/notification-page.ts`],
+  bundle: true,
+  format: 'esm',
+  write: false,
+  alias: { '@': root },
+});
+const { isChatPath, isShownOnPage } = await import(
+  `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
+);
+
+test('the chat of every area counts as the chat', () => {
+  for (const path of ['/r/chat', '/r/m/chat', '/s/chat', '/s/m/chat', '/h/chat', '/t/chat', '/k/chat']) {
+    assert.ok(isChatPath(path), path);
+  }
+  for (const path of ['/r', '/h/requests', '/r/chatter', '/a']) assert.ok(!isChatPath(path), path);
+});
+
+test('no message for what the open page shows by itself', () => {
+  const chat = { type: 'TEAM_CHAT_MENTION', linkPath: '/r/chat' };
+  assert.ok(isShownOnPage(chat, '/r/m/chat'));
+  assert.ok(!isShownOnPage(chat, '/r'));
+  const request = { type: 'SERVICE_REQUEST_CREATED', linkPath: '/s/requests' };
+  assert.ok(isShownOnPage(request, '/s/requests'));
+  assert.ok(isShownOnPage(request, '/s/m/requests'));
+  assert.ok(!isShownOnPage(request, '/s'));
+});
+
+test('reminders and cancellations are always announced', () => {
+  for (const type of ['SERVICE_REQUEST_URGENT_OPEN', 'SERVICE_REQUEST_CANCELLED']) {
+    assert.ok(!isShownOnPage({ type, linkPath: '/h/requests' }, '/h/requests'), type);
+  }
+});
+
+test('only NotificationsRuntime announces, however many bells a page has', () => {
+  const users = ['app', 'components', 'lib'].flatMap((dir) =>
+    readdirSync(`${root}/${dir}`, { recursive: true })
+      .map((f) => `${dir}/${f}`)
+      .filter((f) => /\.tsx?$/.test(f))
+      .filter((f) => /useNotificationsRealtime\(\)/.test(readFileSync(`${root}/${f}`, 'utf8'))),
+  );
+  assert.deepEqual(users.sort(), ['components/notifications/NotificationsRuntime.tsx', 'lib/hooks/useNotificationsRealtime.ts']);
+});

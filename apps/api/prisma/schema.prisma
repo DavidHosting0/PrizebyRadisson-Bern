@@ -352,7 +352,19 @@ enum RoomGuestStaySource {
 
 enum NotificationType {
   SERVICE_REQUEST_CREATED
+  /// Every chat message, with or without a mention.
   TEAM_CHAT_MENTION
+  /// Urgent request that nobody has claimed for some minutes; goes to the supervisors.
+  SERVICE_REQUEST_URGENT_OPEN
+  /// Goes to the person who had claimed the request.
+  SERVICE_REQUEST_CANCELLED
+}
+
+/// What a person wants to hear from the team chat: every message, only mentions, or nothing.
+enum ChatNotificationMode {
+  ALL
+  MENTIONS
+  OFF
 }
 
 enum ArrivalCheckRunStatus {
@@ -841,6 +853,8 @@ model User {
   avatarS3Key  String?
   /// UI and chat translation locale (`de` | `en` | `pt`).
   preferredLocale String @default("de")
+  /// Own choice under the bell. Service requests are not affected.
+  chatNotifications ChatNotificationMode @default(ALL)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
@@ -1201,6 +1215,10 @@ model ServiceRequest {
   claimedBy         User?                  @relation("ClaimedBy", fields: [claimedByUserId], references: [id])
   claimedAt         DateTime?
   resolvedAt        DateTime?
+  /// When the request became urgent (on creation or by "Escalate"); null while it is not.
+  urgentSince       DateTime?
+  /// When the supervisors were reminded that nobody has claimed it. Once per escalation.
+  urgentReminderAt  DateTime?
   version           Int                    @default(0)
 
   createdAt DateTime @default(now())
@@ -1608,10 +1626,13 @@ model PushSubscription {
   p256dh    String
   auth      String
   userAgent String?
+  /// Login session of the device. When it ends by logout or by an admin, the device gets no more push.
+  sessionId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+  @@index([sessionId])
 }
 
 model TeamChatMessageReaction {

@@ -7,7 +7,7 @@ audience: all staff
 where: Left sidebar › «Chat» · Phone and tablet › «Chat»
 device: Computer, Tablet, Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: chat, team chat, message, write, send, mention, mentions, @, photo, video, attachment, reply, reaction, emoji, delete, translation, translated, show original, service request, damage report, maintenance report, claim, mark done, open requests, announcement, red bar, poll, vote, got it, notification, profile photo
 related: GRU-01, SRV-01, SRV-03, GST-03
 ---
@@ -240,6 +240,8 @@ No. Ask someone who can delete messages to delete it, and write it again.
 ### Who gets a notification?
 
 For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You find the notifications under the bell (see GRU-01).
+
+If that is too much for you, tap the bell. At the bottom, under «Notifications from the chat», choose «All», «Only @» or «Off». With «Only @» you only hear about messages that mention you.
 
 ### Can others see how I voted?
 

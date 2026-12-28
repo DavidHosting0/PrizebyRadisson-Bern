@@ -7,12 +7,12 @@ audience: Reception, Room attendants, Housekeeping
 where: Left sidebar › «Service» › «Service requests»
 device: Computer, Phone for room attendants
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: service request, request, guest request, guest wish, extra pillow, extra towels, blanket, baby cot, cot, crib, room cleaning, priority, urgent, escalate, cancel, claim, mark as done, room attendant, phone, notification
 related: GRU-01, ZIM-03, SRV-05
 ---
 
-When a guest wants something for the room, you create a service request. The room attendants on duty today get it on their phones right away. In the list you see who has claimed it and whether it is done.
+When a guest wants something for the room, you create a service request. All room attendants and housekeeping supervisors get it on their phones right away. In the list you see who has claimed it and whether it is done.
 
 ## In short
 
@@ -23,8 +23,8 @@ When a guest wants something for the room, you create a service request. The roo
 ## How a request works
 
 - **You create it.** Room, wish and priority: that is all it needs.
-- **Room attendants are notified.** All room attendants on duty today get a message on their phones.
-- **Someone claims it.** From then on, the list shows who is taking care of it.
+- **Room attendants are notified.** All room attendants and housekeeping supervisors get a message on their phones, even on a day off.
+- **Someone claims it.** From then on, the list shows who is taking care of it. If nobody claims an «Urgent» request, the housekeeping supervisors are reminded after five minutes.
 - **It gets done.** The room attendant marks it as done, and it disappears from your list.
 
 ## Creating a request
@@ -91,7 +91,7 @@ D: Creates the request.
 
 > **Important:** When the form opens, a room is already in the field: the first one in the list. Check that it is the right room before you create the request.
 
-Then “Request created” appears, and the room attendants on duty today get a notification.
+Then “Request created” appears, and all room attendants get a notification.
 
 ## Following up on requests
 
@@ -157,7 +157,7 @@ D: Cancels the request.
 | Claimed | A room attendant is taking care of it. |
 | In progress | A housekeeping supervisor has marked it as started. |
 
-> **Important:** «Cancel» does not ask you to confirm. The request disappears at once from the list and from the room attendants' phones.
+> **Important:** «Cancel» does not ask you to confirm. The request disappears at once from the list and from the room attendants' phones. Whoever had already claimed it gets a message.
 
 ## Completing a request on the phone
 
@@ -202,7 +202,7 @@ If a colleague claims the request before you, it is no longer open for you.
 | «Create request» is grey. | Choose a room and a request type. |
 | The «Request type» field says “No request types”. | Tell an admin. They set up the request types. |
 | A warning appears when you tap «Claim». | A colleague was faster. Reload the page. |
-| A room attendant did not get a notification. | Only room attendants on duty today are notified. Tell the person directly. |
+| A room attendant did not get a notification. | Tell the person directly. Notifications must be allowed on their phone (see GRU-01). |
 | The request has the wrong room. | Click «Cancel» and create it again. |
 
 ## Frequently asked questions

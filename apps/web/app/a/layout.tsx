@@ -9,6 +9,7 @@ import { useIsPhone } from '@/lib/hooks/useIsPhone';
 import { matchNavHref } from '@/lib/nav-areas';
 import { CategorySidebar, type CategorySidebarArea } from '@/components/nav/CategorySidebar';
 import { DuoBuildings, DuoChart, DuoGuests, DuoKey, DuoPlugs, DuoSetup } from '@/components/nav/duotone-icons';
+import { NotificationsRuntime } from '@/components/notifications/NotificationsRuntime';
 import { PageBarProvider } from '@/components/nav/page-bar-context';
 import { PhoneShell } from '@/components/nav/PhoneShell';
 import { UserRow } from '@/components/nav/UserRow';
@@ -172,6 +173,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (phone) {
     return (
       <>
+        <NotificationsRuntime />
         <PhoneShell
           areas={areas}
           path={pathname}
@@ -196,6 +198,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[#121a26]">
+      <NotificationsRuntime />
       <CategorySidebar
         areas={areas}
         path={pathname}

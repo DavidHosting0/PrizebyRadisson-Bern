@@ -836,6 +836,10 @@
     "teamChatPhoto": "Fotoğraf",
     "serviceRequestCreated": "Yeni talep — Oda {roomNumber} {typeLabel} istiyor",
     "serviceRequestBody": "{typeLabel} ({priority})",
+    "serviceRequestUrgentOpen": "Acil ve hâlâ açık — Oda {roomNumber}: {typeLabel}",
+    "serviceRequestUrgentOpenBody": "{minutes} dakikadır talebi kimse üstlenmedi.",
+    "serviceRequestCancelled": "Talep iptal edildi — Oda {roomNumber}: {typeLabel}",
+    "serviceRequestCancelledBody": "Artık bir şey yapmana gerek yok.",
     "priorityUrgent": "Acil",
     "priorityNormal": "Normal",
     "listAnd": "ve",
@@ -849,6 +853,12 @@
     "justNow": "Az önce",
     "minutesAgo": "{count} dk önce",
     "hoursAgo": "{count} sa önce",
+    "chatSetting": "Sohbet bildirimleri",
+    "chatSettingAll": "Tümü",
+    "chatSettingMentions": "Yalnızca @",
+    "chatSettingOff": "Kapalı",
+    "chatSettingHint": "Yalnızca sohbet için geçerlidir, talepler için değil.",
+    "chatSettingFailed": "Kaydedilemedi",
     "unread": "{count} okunmamış"
   },
   "reception": {

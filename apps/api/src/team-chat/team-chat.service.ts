@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { S3Service } from '../storage/s3.service';
 import { PermissionsService } from '../permissions/permissions.service';
+import { type ChatReader, splitChatRecipients } from '../notifications/chat-recipients';
 import { NotificationsService } from '../notifications/notifications.service';
 import { TranslationService } from '../translation/translation.service';
 
@@ -597,12 +598,12 @@ export class TeamChatService {
   }
 
   /** Active users who can read team chat, excluding the author. */
-  private async listChatNotificationRecipientIds(excludeUserId: string): Promise<string[]> {
+  private async listChatReaders(excludeUserId: string): Promise<ChatReader[]> {
     const users = await this.prisma.user.findMany({
       where: { isActive: true, id: { not: excludeUserId } },
       include: mentionableUserInclude,
     });
-    return users.filter((u) => this.userHasTeamChatRead(u)).map((u) => u.id);
+    return users.filter((u) => this.userHasTeamChatRead(u));
   }
 
   private async validateMentionUserIds(mentionUserIds: string[]) {
@@ -758,13 +759,15 @@ export class TeamChatService {
       void this.finishTranslateAndRebroadcast(row, urls, text, translatePromise);
     }
 
-    void this.listChatNotificationRecipientIds(user.id)
-      .then(async (recipientIds) => {
+    void this.listChatReaders(user.id)
+      .then(async (readers) => {
         const mentioned = new Set(
           validMentionIds.filter((id) => id !== user.id),
         );
-        const mentionRecipients = recipientIds.filter((id) => mentioned.has(id));
-        const broadcastRecipients = recipientIds.filter((id) => !mentioned.has(id));
+        const { mentioned: mentionRecipients, others: broadcastRecipients } = splitChatRecipients(
+          readers,
+          mentioned,
+        );
         const hasPhoto = messagePhotoKeys(row).length > 0;
 
         let mentionedNames: string[] = [];
@@ -935,6 +938,8 @@ export class TeamChatService {
       data: { deletedAt: new Date(), deletedByUserId: user.id },
     });
 
+    // Before the live event: it makes open bells load again.
+    await this.notifications.removeForChatMessage(messageId);
     this.realtime.emitTeamChatDeleted({ messageId });
     return { messageId, deleted: true };
   }

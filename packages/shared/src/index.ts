@@ -59,7 +59,16 @@ export const WS_EVENTS = {
   TEAM_CHAT_MESSAGE: 'team_chat.message',
 } as const;
 
-export type NotificationType = 'SERVICE_REQUEST_CREATED' | 'TEAM_CHAT_MENTION';
+export type NotificationType =
+  | 'SERVICE_REQUEST_CREATED'
+  | 'SERVICE_REQUEST_URGENT_OPEN'
+  | 'SERVICE_REQUEST_CANCELLED'
+  | 'TEAM_CHAT_MENTION';
+
+/** What a person wants to hear from the team chat. */
+export const CHAT_NOTIFICATION_MODES = ['ALL', 'MENTIONS', 'OFF'] as const;
+export type ChatNotificationMode = (typeof CHAT_NOTIFICATION_MODES)[number];
+export type NotificationSettingsDto = { chat: ChatNotificationMode };
 
 export type NotificationDto = {
   id: string;

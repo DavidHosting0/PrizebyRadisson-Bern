@@ -7,12 +7,12 @@ audience: Rezeption, Reinigung, Housekeeping
 where: Linke Leiste › «Service» › «Serviceanfragen»
 device: Computer, Handy für die Reinigung
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Serviceanfrage, Anfrage, Gästewunsch, Extra Kissen, Extra Handtücher, Decke, Babybett, Zimmerreinigung, Priorität, Dringend, Eskalieren, Abbrechen, Übernehmen, Als erledigt markieren, Reinigung, Handy, Benachrichtigung
 related: GRU-01, ZIM-03, SRV-05
 ---
 
-Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Die Reinigungskräfte, die heute eingeteilt sind, bekommen sie sofort aufs Handy. In der Liste siehst du, wer sie übernommen hat und ob sie schon erledigt ist.
+Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Alle Reinigungskräfte und die Housekeeping-Leitung bekommen sie sofort aufs Handy. In der Liste siehst du, wer sie übernommen hat und ob sie schon erledigt ist.
 
 ## In Kürze
 
@@ -23,8 +23,8 @@ Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Die Reini
 ## So läuft eine Anfrage
 
 - **Du legst sie an.** Zimmer, Wunsch und Priorität, mehr braucht es nicht.
-- **Die Reinigung wird benachrichtigt.** Alle Reinigungskräfte, die heute eingeteilt sind, bekommen eine Nachricht aufs Handy.
-- **Jemand übernimmt.** Ab dann siehst du in der Liste, wer sich kümmert.
+- **Die Reinigung wird benachrichtigt.** Alle Reinigungskräfte und die Housekeeping-Leitung bekommen eine Nachricht aufs Handy, auch wer heute frei hat.
+- **Jemand übernimmt.** Ab dann siehst du in der Liste, wer sich kümmert. Übernimmt bei «Dringend» niemand, wird die Housekeeping-Leitung nach fünf Minuten erinnert.
 - **Sie wird erledigt.** Die Reinigungskraft markiert sie als erledigt, und sie verschwindet aus deiner Liste.
 
 ## Eine Anfrage anlegen
@@ -91,7 +91,7 @@ D: Legt die Anfrage an.
 
 > **Wichtig:** Beim Öffnen steht schon ein Zimmer im Feld, das erste der Liste. Prüfe vor dem Erstellen, ob es das richtige ist.
 
-Danach erscheint „Anfrage erstellt“, und die Reinigungskräfte, die heute eingeteilt sind, bekommen eine Benachrichtigung.
+Danach erscheint „Anfrage erstellt“, und alle Reinigungskräfte bekommen eine Benachrichtigung.
 
 ## Anfragen verfolgen
 
@@ -157,7 +157,7 @@ D: Bricht die Anfrage ab.
 | Übernommen | Eine Reinigungskraft kümmert sich darum. |
 | In Bearbeitung | Die Housekeeping-Leitung hat sie als begonnen markiert. |
 
-> **Wichtig:** «Abbrechen» fragt nicht nach. Die Anfrage verschwindet sofort aus der Liste und vom Handy der Reinigung.
+> **Wichtig:** «Abbrechen» fragt nicht nach. Die Anfrage verschwindet sofort aus der Liste und vom Handy der Reinigung. Wer sie schon übernommen hatte, bekommt eine Nachricht.
 
 ## Eine Anfrage auf dem Handy erledigen
 
@@ -202,7 +202,7 @@ B: Meldet der Rezeption, dass alles erledigt ist.
 | «Anfrage erstellen» ist grau. | Wähle ein Zimmer und einen Anfragetyp. |
 | Im Feld «Anfragetyp» steht „Keine Anfragetypen“. | Sag einem Admin Bescheid. Er legt die Anfragetypen an. |
 | Beim Übernehmen erscheint eine Warnung. | Eine Kollegin war schneller. Lade die Seite neu. |
-| Die Reinigung hat keine Benachrichtigung bekommen. | Benachrichtigt werden nur die Reinigungskräfte, die heute eingeteilt sind. Sag der Person direkt Bescheid. |
+| Die Reinigung hat keine Benachrichtigung bekommen. | Sag der Person direkt Bescheid. Auf ihrem Handy müssen die Benachrichtigungen erlaubt sein (siehe GRU-01). |
 | Die Anfrage hat das falsche Zimmer. | Klicke auf «Abbrechen» und lege sie neu an. |
 
 ## Häufige Fragen
