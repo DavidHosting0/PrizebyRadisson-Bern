@@ -1,3 +1,4 @@
+import type { EmmaBackupModeState } from '@housekeeping/shared';
 import type { Me } from './api';
 
 
@@ -252,6 +253,25 @@ export function canAccessFrontOffice(
   if (isAdmin(user)) return true;
   if (hasPermission(user, 'FRONT_OFFICE_READ')) return true;
   return backupModeActive && hasPermission(user, 'RESERVATIONS_READ');
+}
+
+/** How long an open backup report stays after the outage: EMMA is asked every 3 minutes, one good answer may not last. */
+export const BACKUP_REPORT_STAY_MS = 10 * 60_000;
+
+/**
+ * When to send somebody away from a front-office page: 0 = now, null = not at all, else in that many ms.
+ * `backupMode` is undefined until the server has answered; `shown` = they had access since opening the page.
+ */
+export function frontOfficeRedirectDelay(
+  user: Me | null | undefined,
+  backupMode: Pick<EmmaBackupModeState, 'active' | 'nightAuditGrace'> | undefined,
+  shown: boolean,
+): number | null {
+  if (!canAccessFrontOffice(user, true)) return 0;
+  if (!backupMode || canAccessFrontOffice(user, backupMode.active)) return null;
+  if (!shown) return 0;
+  // EMMA is still away, the mode is only held back during the night audit.
+  return backupMode.nightAuditGrace ? null : BACKUP_REPORT_STAY_MS;
 }
 
 export function hasPermission(user: Me | null | undefined, code: PermissionCode): boolean {

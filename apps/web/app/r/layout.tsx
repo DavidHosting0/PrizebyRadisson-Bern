@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import '@/components/nav/category-nav.css';
@@ -9,6 +9,7 @@ import { useAuth, usePermission } from '@/lib/auth-context';
 import {
   canAccessFrontOffice,
   filterNavByPermission,
+  frontOfficeRedirectDelay,
   getFirstAllowedPath,
   getReceptionRoutePermission,
   hasAnyReceptionPermission,
@@ -55,7 +56,8 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   const canCreateRequest = usePermission('SERVICE_REQUEST_CREATE');
   const t = useTranslations('common');
   const allowedNav = filterNavByPermission(user, RECEPTION_NAV);
-  const { backupModeActive } = useEmmaIntegrationStatus(!!user);
+  const { backupMode, backupModeActive } = useEmmaIntegrationStatus(!!user);
+  const frontOfficeShown = useRef(false);
   const backupHref = '/r/front-office/backup';
   const showBackup = canAccessFrontOffice(user, backupModeActive);
   let visibleNav = allowedNav.filter(
@@ -106,14 +108,23 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
   }, [loading, user, path, router]);
 
   useEffect(() => {
+    const onFrontOffice = path.startsWith('/r/front-office/');
+    if (!onFrontOffice) frontOfficeShown.current = false;
     if (loading || !user || user.role === 'ADMIN') return;
-    if (path.startsWith('/r/front-office/')) {
-      if (!canAccessFrontOffice(user, backupModeActive)) {
-        const fallback =
-          getFirstAllowedPath(user, RECEPTION_NAV) ?? getFirstAllowedPath(user, RECEPTION_MOBILE_NAV) ?? '/r';
-        if (fallback !== path) router.replace(fallback);
+    if (onFrontOffice) {
+      if (backupMode && canAccessFrontOffice(user, backupMode.active)) frontOfficeShown.current = true;
+      const delay = frontOfficeRedirectDelay(user, backupMode, frontOfficeShown.current);
+      if (delay === null) return;
+      const leave = () =>
+        router.replace(
+          getFirstAllowedPath(user, RECEPTION_NAV) ?? getFirstAllowedPath(user, RECEPTION_MOBILE_NAV) ?? '/r',
+        );
+      if (delay === 0) {
+        leave();
+        return;
       }
-      return;
+      const timer = setTimeout(leave, delay);
+      return () => clearTimeout(timer);
     }
     const required = getReceptionRoutePermission(path);
     if (required && !hasPermission(user, required)) {
@@ -121,7 +132,7 @@ function ReceptionShell({ children }: { children: React.ReactNode }) {
         getFirstAllowedPath(user, RECEPTION_NAV) ?? getFirstAllowedPath(user, RECEPTION_MOBILE_NAV) ?? '/login';
       if (fallback !== path) router.replace(fallback);
     }
-  }, [loading, user, path, router, backupModeActive]);
+  }, [loading, user, path, router, backupMode]);
 
   // A few pages have an own phone version; all others are the same in both views.
   const viewPath = mobileUi ? toPhonePath(path) : toDesktopPath(path);
