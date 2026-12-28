@@ -4,14 +4,13 @@ import { canAccessFrontOffice } from './front-office-access';
 import type { FrontOfficeBackupOverview, FrontOfficeBackupReservationRow } from '@housekeeping/shared';
 import {
   formatHotelDateOnly,
-  hotelLocalHour,
-  NIGHT_AUDIT_END_HOUR,
   type OpenBalance,
 } from '@housekeeping/shared';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmmaBackupModeService } from '../emma/emma-backup-mode.service';
 import { readEmmaMetadata, normalizeEmmaRoomNumber } from '../emma/emma-room-status-sync';
+import { nightAuditDone } from '../reservations/night-audit';
 import { currentGuestsWhere } from '../reservations/open-balance.service';
 import { dateOnlyFromIso, decryptSensitivePayload } from '../reservations/reservation-sensitive';
 import { RoomStatusService } from '../rooms/room-status.service';
@@ -165,7 +164,10 @@ export class FrontOfficeBackupService {
       .map(toReservationRow)
       .sort((a, b) => compareRoomNumbers(a.roomNumber ?? '', b.roomNumber ?? '') || byGuest(a, b));
 
-    const pendingCheckIn = pending.map(toReservationRow).sort(byGuest);
+    // Those still expected from yesterday first.
+    const pendingCheckIn = pending
+      .map(toReservationRow)
+      .sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate) || byGuest(a, b));
 
     const activeForSharing = [...inHouse, ...pending].filter((r) => r.roomId?.trim());
 
@@ -238,11 +240,11 @@ export class FrontOfficeBackupService {
 
   /**
    * Yesterday's guests who are still expected. From midnight on the sync reads the arrivals of the new
-   * day, although yesterday's late arrivals can come until the night audit is through, and that is when
-   * EMMA is away most. They are the ones the last sync of yesterday still had on its arrivals list.
+   * day, although yesterday's late arrivals can come until the night audit is through. After it nobody of
+   * yesterday is an arrival any more. They are the ones the last sync of yesterday still had on its list.
    */
   private async lateArrivals(hotelId: string, now: Date) {
-    if (hotelLocalHour(now) >= NIGHT_AUDIT_END_HOUR) return [];
+    if (await nightAuditDone(this.prisma, now)) return [];
     const yesterday = new Date(dateOnlyFromIso(formatHotelDateOnly(now)).getTime() - DAY_MS);
     const lastSync = await this.prisma.reservationSyncRun.findFirst({
       where: {

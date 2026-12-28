@@ -1,9 +1,10 @@
 import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { openBalanceFromFolios, type OpenBalance } from '@housekeeping/shared';
+import { isNightAuditWindow, openBalanceFromFolios, type OpenBalance } from '@housekeeping/shared';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { EmmaService } from '../emma/emma.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { nightAuditDone } from './night-audit';
 import { decryptFolioBundle } from './reservation-folio-bundle';
 
 /** Amounts older than this are read again. */
@@ -31,7 +32,9 @@ export function openBalanceColumns(open: OpenBalance, askedAt: Date) {
 
 /**
  * Keeps the open amount of every current guest up to date, so the backup report has it
- * when EMMA goes down, with or without an arrival check. Only reads from EMMA.
+ * when EMMA goes down, with or without an arrival check. Only reads from EMMA: nothing is opened or
+ * locked there, so nobody working on the same reservation notices. One amount per reservation is
+ * kept here, a new one replaces the old one.
  */
 @Injectable()
 export class OpenBalanceService {
@@ -52,6 +55,8 @@ export class OpenBalanceService {
     if (this.running || process.env.EMMA_OPEN_BALANCE_REFRESH === 'false') return { asked: 0, stored: 0 };
     this.running = true;
     try {
+      // EMMA has its own work to do on the folios then. Everybody's amount was read after midnight.
+      if (isNightAuditWindow(new Date()) && !(await nightAuditDone(this.prisma))) return { asked: 0, stored: 0 };
       await this.takeFromStoredFolios(hotelId);
       const ids = await this.due(hotelId);
       if (ids.length === 0) return { asked: 0, stored: 0 };

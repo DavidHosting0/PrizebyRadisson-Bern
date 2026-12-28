@@ -32,7 +32,11 @@ function snapshot(n: number, over: Record<string, unknown> = {}) {
   };
 }
 
-async function overview(current: ReturnType<typeof snapshot>[], opts: { now?: Date; late?: ReturnType<typeof snapshot>[] } = {}) {
+async function overview(
+  current: ReturnType<typeof snapshot>[],
+  opts: { now?: Date; late?: ReturnType<typeof snapshot>[]; auditTicked?: boolean } = {},
+) {
+  const now = opts.now ?? NOON;
   const lateQueries: Record<string, any>[] = [];
   const prisma = {
     room: { findMany: async () => [] },
@@ -43,7 +47,17 @@ async function overview(current: ReturnType<typeof snapshot>[], opts: { now?: Da
         return opts.late ?? [];
       },
     },
-    reservationSyncRun: { findFirst: async () => ({ status: 'ok', startedAt: NOON, finishedAt: NOON }) },
+    reservationSyncRun: {
+      findFirst: async () => ({ status: 'ok', startedAt: NOON, finishedAt: NOON }),
+      findMany: async () => [],
+    },
+    shiftHandoverTemplateTask: { findMany: async () => [{ id: 'audit' }] },
+    shiftHandoverState: {
+      findUnique: async () => ({
+        completions: opts.auditTicked ? { audit: { completed: true, completedAt: now.toISOString() } } : {},
+      }),
+    },
+    shiftHandoverLog: { findFirst: async () => null },
   };
   const service = new FrontOfficeBackupService(
     prisma as never,
@@ -52,7 +66,7 @@ async function overview(current: ReturnType<typeof snapshot>[], opts: { now?: Da
     { getState: async () => ({ active: true }) } as never,
     { getEmmaRoomStatusSyncMeta: async () => ({}) } as never,
   );
-  mock.timers.enable({ apis: ['Date'], now: opts.now ?? NOON });
+  mock.timers.enable({ apis: ['Date'], now });
   try {
     return { report: await service.getOverview({ role: 'ADMIN' } as never), lateQueries };
   } finally {
@@ -110,15 +124,19 @@ describe('backup report', () => {
     );
   });
 
-  it('keeps the late arrivals of yesterday until the night audit is over', async () => {
+  it('keeps the late arrivals of yesterday, on top, until the night audit is done', async () => {
     const late = [snapshot(8, { inTodayArrivals: false, arrivalDate: new Date('2026-12-27T00:00:00.000Z') })];
     // 03:00 in Bern.
-    const night = await overview([snapshot(1)], { now: new Date('2026-12-28T02:00:00.000Z'), late });
-    assert.deepEqual(night.report.pendingCheckIn.map((r) => r.arrivalDate), ['2026-12-28', '2026-12-27']);
+    const now = new Date('2026-12-28T02:00:00.000Z');
+    const night = await overview([snapshot(1)], { now, late });
+    assert.deepEqual(night.report.pendingCheckIn.map((r) => r.arrivalDate), ['2026-12-27', '2026-12-28']);
     const [where] = night.lateQueries;
     assert.equal(where.arrivalDate.toISOString(), '2026-12-27T00:00:00.000Z');
     assert.equal(where.checkIn, false);
     assert.equal(where.syncedAt.gte, NOON);
+
+    const audited = await overview([snapshot(1)], { now, late, auditTicked: true });
+    assert.deepEqual(audited.report.pendingCheckIn.map((r) => r.arrivalDate), ['2026-12-28']);
 
     const morning = await overview([snapshot(1)], { now: new Date('2026-12-28T06:00:00.000Z'), late });
     assert.equal(morning.report.pendingCheckIn.length, 1);

@@ -29,8 +29,13 @@ type Answer = { status?: number; body?: unknown };
 /** The batch itself always succeeds, as with EMMA; `answer` decides about each read in it. */
 function fakeEmma(answer: (path: string) => Answer) {
   const reads: string[] = [];
-  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'GET') return new Response('{}', { headers: { 'x-csrf-token': 'token' } });
+    // Everything else has to be a batch of reads: whoever works on a reservation in EMMA must not notice.
+    assert.match(String(url), /\/\$batch\?/);
+    const requests = String(init?.body).match(/^[A-Z]+ \S+ HTTP/gm) ?? [];
+    assert.ok(requests.length > 0);
+    for (const request of requests) assert.match(request, /^GET (Reservations|HotelOverview|InHouse)[(?]/);
     const paths = [...String(init?.body).matchAll(/^GET (\S+) HTTP/gm)].map((m) => decodeURIComponent(m[1]));
     reads.push(...paths);
     const parts = paths.map((path) => {
@@ -160,7 +165,7 @@ describe('open balances from EMMA', () => {
     assert.equal(found.get('0900000004')?.amount, 0);
   });
 
-  it('asks for twenty reservations at a time and only reads', async () => {
+  it('asks for twenty reservations at a time, and never opens, locks or changes one', async () => {
     const reads = fakeEmma((path) => folios(/ReservationId='(\d+)'/.exec(path)![1], '1.00'));
     const ids = Array.from({ length: 45 }, (_, i) => String(900000100 + i));
     assert.equal((await read(ids)).size, 45);

@@ -593,13 +593,15 @@ export class ReservationsService {
   async purgeExpired(retentionDays = 730): Promise<number> {
     const cutoff = new Date();
     cutoff.setUTCDate(cutoff.getUTCDate() - retentionDays);
-    const [snapshotResult, stayResult] = await Promise.all([
+    const [snapshotResult, stayResult, runResult] = await Promise.all([
       this.prisma.reservationSnapshot.deleteMany({
         where: { departureDate: { lt: cutoff } },
       }),
       this.guestStays.purgeExpired(cutoff),
+      // One row per sync, every three minutes.
+      this.prisma.reservationSyncRun.deleteMany({ where: { startedAt: { lt: cutoff } } }),
     ]);
-    const total = snapshotResult.count + stayResult;
+    const total = snapshotResult.count + stayResult + runResult.count;
     if (snapshotResult.count > 0) {
       this.log.log(`[Reservations] purged ${snapshotResult.count} snapshots older than ${retentionDays}d`);
     }
