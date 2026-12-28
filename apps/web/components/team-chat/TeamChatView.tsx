@@ -543,7 +543,6 @@ export function TeamChatView({
   const openDamages = useMemo(() => damages.filter(isDamageOpen), [damages]);
 
   useEffect(() => {
-    if (!embedOperationsSocket) return;
     const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
     const socket = getSocket(token);
     if (!socket) return undefined;
@@ -561,25 +560,25 @@ export function TeamChatView({
     };
     const onReq = () => qc.invalidateQueries({ queryKey: ['service-requests'] });
     const onDmg = () => qc.invalidateQueries({ queryKey: ['damage-reports'] });
-    socket.on('team_chat.message', onChat);
-    socket.on('team_chat.reaction', onReact);
-    socket.on('team_chat.deleted', onDeleted);
-    socket.on('service_request.created', onReq);
-    socket.on('service_request.claimed', onReq);
-    socket.on('service_request.resolved', onReq);
-    socket.on('service_request.updated', onReq);
-    socket.on('damage_report.created', onDmg);
-    socket.on('damage_report.updated', onDmg);
+    const listeners: [string, Parameters<typeof socket.on>[1]][] = [
+      ['team_chat.reaction', onReact],
+      ['team_chat.deleted', onDeleted],
+      ['damage_report.created', onDmg],
+      ['damage_report.updated', onDmg],
+    ];
+    // On the reception's PC the page frame (useReceptionRealtime) takes care of these.
+    if (embedOperationsSocket) {
+      listeners.push(
+        ['team_chat.message', onChat],
+        ['service_request.created', onReq],
+        ['service_request.claimed', onReq],
+        ['service_request.resolved', onReq],
+        ['service_request.updated', onReq],
+      );
+    }
+    for (const [event, listener] of listeners) socket.on(event, listener);
     return () => {
-      socket?.off('team_chat.message', onChat);
-      socket?.off('team_chat.reaction', onReact);
-      socket?.off('team_chat.deleted', onDeleted);
-      socket?.off('service_request.created', onReq);
-      socket?.off('service_request.claimed', onReq);
-      socket?.off('service_request.resolved', onReq);
-      socket?.off('service_request.updated', onReq);
-      socket?.off('damage_report.created', onDmg);
-      socket?.off('damage_report.updated', onDmg);
+      for (const [event, listener] of listeners) socket.off(event, listener);
     };
   }, [embedOperationsSocket, qc, locale]);
 
