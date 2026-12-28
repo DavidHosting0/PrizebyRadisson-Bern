@@ -1,9 +1,10 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
-import { useCallback, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { createElement, useCallback, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { WS_EVENTS, type NotificationDto, type NotificationType } from '@housekeeping/shared';
+import { NotificationToast } from '@/components/notifications/NotificationToast';
 import { useToast } from '@/components/toast/ToastProvider';
 import { api } from '@/lib/api';
 import { useRefreshNotifications } from '@/lib/hooks/useNotifications';
@@ -17,6 +18,9 @@ const LISTS: Partial<Record<NotificationType, string>> = {
   LOST_FOUND_CREATED: 'lost-found',
 };
 
+/** Long enough to read two lines in a busy moment. */
+const CARD_MS = 8_000;
+
 /**
  * Announces new notifications on the screen and keeps the bells up to date.
  * Use it once per page (NotificationsRuntime): every use shows its own message.
@@ -24,10 +28,23 @@ const LISTS: Partial<Record<NotificationType, string>> = {
 export function useNotificationsRealtime() {
   const toast = useToast();
   const path = usePathname() ?? '';
+  const router = useRouter();
   const refresh = useRefreshNotifications();
   const textOf = useNotificationText();
   const qc = useQueryClient();
   const inChat = isChatPath(path);
+
+  const markRead = useCallback(
+    async (id: string) => {
+      try {
+        await api(`/notifications/${id}/read`, { method: 'PATCH' });
+      } catch {
+        // It stays marked as new under the bell.
+      }
+      refresh();
+    },
+    [refresh],
+  );
 
   /** Whoever has the chat in front of them has read its messages. */
   const readChat = useCallback(async () => {
@@ -61,8 +78,17 @@ export function useNotificationsRealtime() {
       const list = LISTS[n.type];
       if (list) void qc.invalidateQueries({ queryKey: [list] });
       if (isShownOnPage(n, path)) return;
-      const { title } = textOf(n);
-      if (title) toast.push(title, 'success');
+      const { title, body } = textOf(n);
+      if (!title) return;
+      // Ordinary chat messages share one card, like on the phone; everything else gets its own.
+      const id = n.metadata?.messageKey === 'teamChatMessage' ? 'chat' : n.id;
+      const close = () => toast.dismiss(id);
+      const open = () => {
+        close();
+        if (n.linkPath) router.push(n.linkPath);
+        void markRead(n.id);
+      };
+      toast.pushCard(id, createElement(NotificationToast, { n, title, body, onOpen: open, onClose: close }), CARD_MS);
     };
 
     socket.on(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
@@ -75,5 +101,5 @@ export function useNotificationsRealtime() {
       socket.off('team_chat.deleted', refresh);
       socket.off('team_chat.announcement', refresh);
     };
-  }, [inChat, path, qc, readChat, refresh, textOf, toast]);
+  }, [inChat, markRead, path, qc, readChat, refresh, router, textOf, toast]);
 }

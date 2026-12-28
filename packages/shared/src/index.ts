@@ -71,6 +71,39 @@ export type NotificationType =
   | 'EMMA_DOWN'
   | 'EMMA_RESTORED';
 
+/** Each kind has its own icon and colour, on the website and in the push (`public/icons/notifications`). */
+export const NOTIFICATION_KINDS = [
+  'request',
+  'urgent',
+  'cancelled',
+  'done',
+  'damage',
+  'lost',
+  'chat',
+  'announcement',
+  'emma-down',
+  'emma-up',
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+const KIND_OF_TYPE: Record<NotificationType, NotificationKind> = {
+  SERVICE_REQUEST_CREATED: 'request',
+  SERVICE_REQUEST_URGENT_OPEN: 'urgent',
+  SERVICE_REQUEST_CANCELLED: 'cancelled',
+  SERVICE_REQUEST_RESOLVED: 'done',
+  DAMAGE_REPORT_CREATED: 'damage',
+  LOST_FOUND_CREATED: 'lost',
+  TEAM_CHAT_MENTION: 'chat',
+  TEAM_CHAT_ANNOUNCEMENT: 'announcement',
+  EMMA_DOWN: 'emma-down',
+  EMMA_RESTORED: 'emma-up',
+};
+
+/** `titleKey` tells an urgent new request from an ordinary one. */
+export function notificationKind(type: NotificationType, titleKey?: unknown): NotificationKind {
+  return titleKey === 'requestNewUrgent' ? 'urgent' : KIND_OF_TYPE[type];
+}
+
 /** What a person wants to hear from the team chat. */
 export const CHAT_NOTIFICATION_MODES = ['ALL', 'MENTIONS', 'OFF'] as const;
 export type ChatNotificationMode = (typeof CHAT_NOTIFICATION_MODES)[number];

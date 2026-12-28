@@ -12,6 +12,7 @@ import {
   type NotificationGroup,
   type NotificationSettingsDto,
   type NotificationUnreadDto,
+  notificationKind,
   WS_EVENTS,
 } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,6 +29,9 @@ import {
 
 /** Older entries leave the bell. What they are about stays in the chat and in the lists. */
 export const KEEP_DAYS = 30;
+
+/** About as much as a phone shows of a message. */
+const SNIPPET_LENGTH = 140;
 
 /** Notifications of the tab "Chat" in the bell; all others are tasks. */
 const CHAT_TYPES: NotificationType[] = [NotificationType.TEAM_CHAT_MENTION, NotificationType.TEAM_CHAT_ANNOUNCEMENT];
@@ -264,7 +268,7 @@ export class NotificationsService {
           type: input.type,
           title: t(locale, input.titleKey, titleParams),
           body: input.bodyKey
-            ? t(locale, input.bodyKey, this.resolveBodyParams(locale, bodyParams))
+            ? t(locale, input.bodyKey, bodyParams)
             : forLocale(input.bodyText ?? '', locale),
           linkPath: notificationLinkPath(user.role, input.type, input.entryId),
           metadata: {
@@ -290,22 +294,17 @@ export class NotificationsService {
       .sendToUsers(
         rows.map(({ userId, title, body, linkPath }) => ({
           userId,
-          payload: { title, body, linkPath, tag: input.pushTag },
+          payload: {
+            title,
+            body,
+            linkPath,
+            tag: input.pushTag,
+            icon: `/icons/notifications/${notificationKind(input.type, input.titleKey)}.png`,
+          },
         })),
       )
       .catch((e) => this.log.warn(`notification push failed: ${e instanceof Error ? e.message : String(e)}`));
     return rows.map((r) => this.toDto(r));
-  }
-
-  /** Resolve priorityKey → localized priority label for body templates. */
-  private resolveBodyParams(locale: string, params: Record<string, string>): Record<string, string> {
-    const out = { ...params };
-    const pk = out.priorityKey;
-    if (pk === 'priorityUrgent' || pk === 'priorityNormal') {
-      out.priority = t(locale, pk);
-      delete out.priorityKey;
-    }
-    return out;
   }
 
   /** New request: goes to all of housekeeping, whether on duty or not. */
@@ -314,18 +313,12 @@ export class NotificationsService {
     excludeUserId?: string,
     note?: TypedText,
   ) {
-    const priorityKey = req.priority === 'URGENT' ? 'priorityUrgent' : 'priorityNormal';
     return this.createForUsers({
       userIds: await this.housekeepingStaffIds(excludeUserId),
       type: NotificationType.SERVICE_REQUEST_CREATED,
-      ...this.requestMessage(req),
-      titleKey: 'serviceRequestCreated',
-      ...(note
-        ? {
-            bodyKey: 'serviceRequestNote' as const,
-            bodyParams: (locale: string) => ({ priorityKey, note: this.snippetOf(note, locale) }),
-          }
-        : { bodyKey: priorityKey }),
+      ...this.requestMessage(req, note && ((locale) => ({ note: this.snippetOf(note, locale) }))),
+      titleKey: req.priority === 'URGENT' ? 'requestNewUrgent' : 'requestNew',
+      bodyKey: note ? 'requestTextNote' : 'requestText',
     });
   }
 
@@ -334,10 +327,9 @@ export class NotificationsService {
     return this.createForUsers({
       userIds: await this.supervisorIds(),
       type: NotificationType.SERVICE_REQUEST_URGENT_OPEN,
-      ...this.requestMessage(req),
-      titleKey: 'serviceRequestUrgentOpen',
-      bodyKey: 'serviceRequestUrgentOpenBody',
-      bodyParams: { minutes: String(minutes) },
+      ...this.requestMessage(req, () => ({ minutes: String(minutes) })),
+      titleKey: 'requestOpen',
+      bodyKey: 'requestOpenText',
     });
   }
 
@@ -347,8 +339,8 @@ export class NotificationsService {
       userIds: [claimedByUserId],
       type: NotificationType.SERVICE_REQUEST_CANCELLED,
       ...this.requestMessage(req),
-      titleKey: 'serviceRequestCancelled',
-      bodyKey: 'serviceRequestCancelledBody',
+      titleKey: 'requestCancelled',
+      bodyKey: 'requestCancelledText',
     });
   }
 
@@ -361,10 +353,9 @@ export class NotificationsService {
     return this.createForUsers({
       userIds: [req.createdByUserId],
       type: NotificationType.SERVICE_REQUEST_RESOLVED,
-      ...this.requestMessage(req),
-      titleKey: 'serviceRequestResolved',
-      bodyKey: 'serviceRequestResolvedBody',
-      bodyParams: { name: resolvedBy.name },
+      ...this.requestMessage(req, () => ({ name: resolvedBy.name })),
+      titleKey: 'requestDone',
+      bodyKey: 'requestDoneText',
     });
   }
 
@@ -377,14 +368,15 @@ export class NotificationsService {
     return this.createForUsers({
       userIds: await this.activeUserIds([{ role: UserRole.TECHNICIAN }]),
       type: NotificationType.DAMAGE_REPORT_CREATED,
-      titleKey: 'damageReported',
-      titleParams: (locale) => ({
-        roomNumber,
+      titleKey: 'damageNew',
+      titleParams: { roomNumber },
+      bodyKey: 'damageText',
+      bodyParams: (locale) => ({
         damageType: t(locale, `damage_${report.damageType}`),
         // The website translates the type again from this.
         damageTypeKey: report.damageType,
+        text: this.snippetOf({ text: report.description, translations }, locale),
       }),
-      bodyText: (locale) => this.snippetOf({ text: report.description, translations }, locale),
       metadata: { damageReportId: report.id, roomNumber },
       entryId: report.id,
       pushTag: `hk-damage-${report.id}`,
@@ -456,17 +448,18 @@ export class NotificationsService {
     return last?.type === NotificationType.EMMA_DOWN;
   }
 
-  private requestMessage(req: RequestInfo) {
+  /** What all notifications about a request have in common; `details` go into the text next to the type. */
+  private requestMessage(req: RequestInfo, details: (locale: string) => Record<string, string> = () => ({})) {
     const { code, label } = req.type;
-    const titleParams = (locale: string) => ({
-      roomNumber: req.room.roomNumber,
-      // The website translates the type again from the key.
-      ...(isKnownRequestType(code)
-        ? { typeLabel: t(locale, `requestType_${code}`), typeKey: code }
-        : { typeLabel: label }),
-    });
     return {
-      titleParams,
+      titleParams: { roomNumber: req.room.roomNumber },
+      bodyParams: (locale: string) => ({
+        // The website translates the type again from the key.
+        ...(isKnownRequestType(code)
+          ? { typeLabel: t(locale, `requestType_${code}`), typeKey: code }
+          : { typeLabel: label }),
+        ...details(locale),
+      }),
       entryId: req.id,
       metadata: { serviceRequestId: req.id, roomNumber: req.room.roomNumber },
       pushTag: requestTag(req.id),
@@ -474,7 +467,8 @@ export class NotificationsService {
   }
 
   private snippet(preview?: string): string {
-    return (preview ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const text = (preview ?? '').replace(/\s+/g, ' ').trim();
+    return text.length > SNIPPET_LENGTH ? `${text.slice(0, SNIPPET_LENGTH - 1).trimEnd()}…` : text;
   }
 
   /** In the language of the reader, or as it was written while there is no translation. */

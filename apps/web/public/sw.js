@@ -45,8 +45,10 @@ self.addEventListener('push', (event) => {
   // Custom sound files are not reliably supported for Web Push.
   const options = {
     body: data.body || '',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
+    // Coloured tile of the kind of notification. The iPhone always shows the icon of the app instead.
+    icon: data.icon || '/icons/icon-192.png',
+    // Status bar on Android: only the shape counts, so it has to be a cut-out.
+    badge: '/icons/notifications/badge.png',
     data: { linkPath: data.linkPath || '/' },
     tag: data.tag || 'housekeeping',
     renotify: true,

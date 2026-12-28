@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   LostFoundStatus,
@@ -12,7 +12,7 @@ import {
   ServiceRequestStatus,
   UserRole,
 } from '@prisma/client';
-import { SUPPORTED_LOCALES } from '@housekeeping/shared';
+import { NOTIFICATION_KINDS, SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { DamageReportsService } from '../damage-reports/damage-reports.service';
 import { EmmaOutageNotifierService } from '../emma/emma-outage-notifier.service';
 import { LostFoundService } from '../lost-found/lost-found.service';
@@ -41,7 +41,7 @@ const damage = {
 type Row = { userId: string; type: NotificationType; title: string; body: string; linkPath: string; metadata: Record<string, unknown> };
 
 /** The notifications service, with `people` as the staff. */
-function notifications(sendToUsers: (m: { userId: string; payload: { tag: string } }[]) => Promise<void> = async () => {}) {
+function notifications(sendToUsers: (m: { userId: string; payload: { tag: string; icon: string } }[]) => Promise<void> = async () => {}) {
   const rows: Row[] = [];
   const live: string[] = [];
   const prisma = {
@@ -104,13 +104,13 @@ test('a new request reaches all of housekeeping, each in their language and on t
   assert.deepEqual(
     rows.map((r) => [r.title, r.body]),
     [
-      ['Novo pedido — Quarto 204: Toalhas extra', 'Urgente'],
-      ['Новий запит — Номер 204: Додаткові рушники', 'Терміново'],
-      ['Neue Anfrage — Zimmer 204: Extra Handtücher', 'Dringend'],
+      ['Pedido urgente · Quarto 204', 'Toalhas extra'],
+      ['Терміновий запит · Номер 204', 'Додаткові рушники'],
+      ['Dringende Anfrage · Zimmer 204', 'Extra Handtücher'],
     ],
   );
-  assert.equal(rows[0]!.metadata.messageKey, 'serviceRequestCreated');
-  assert.equal((rows[0]!.metadata.messageParams as Record<string, string>).typeKey, 'towels');
+  assert.equal(rows[0]!.metadata.messageKey, 'requestNewUrgent');
+  assert.equal((rows[0]!.metadata.bodyParams as Record<string, string>).typeKey, 'towels');
 });
 
 test('the note of a request is part of the message, translated where there is a translation', async () => {
@@ -118,16 +118,31 @@ test('the note of a request is part of the message, translated where there is a 
   const note = { text: 'Bitte zwei\ngrosse', translations: { pt: 'Duas grandes, por favor' } };
   await service.notifyServiceRequestCreated({ ...req, priority: 'NORMAL' }, undefined, note);
   assert.deepEqual(
-    rows.map((r) => r.body),
-    ['Normal · “Duas grandes, por favor”', 'Звичайний · «Bitte zwei grosse»', 'Normal · «Bitte zwei grosse»'],
+    rows.map((r) => [r.title, r.body]),
+    [
+      ['Novo pedido · Quarto 204', 'Toalhas extra\nDuas grandes, por favor'],
+      ['Новий запит · Номер 204', 'Додаткові рушники\nBitte zwei grosse'],
+      ['Neue Anfrage · Zimmer 204', 'Extra Handtücher\nBitte zwei grosse'],
+    ],
   );
+});
+
+test('a long text ends with dots instead of in the middle of a word', async () => {
+  const { service, rows } = notifications();
+  await service.notifyTeamChatMessage(chat('m1', 'Wäsche '.repeat(40)), ['bea']);
+  await service.notifyTeamChatMessage(chat('m2', 'x'.repeat(140)), ['bea']);
+  assert.match(rows[0]!.body, /^Wäsche .{120,132}…$/);
+  assert.equal(rows[1]!.body, 'x'.repeat(140));
 });
 
 test('a kind of request the app does not know keeps its name', async () => {
   const { service, rows } = notifications();
   await service.notifyServiceRequestUrgentOpen({ ...req, type: { code: 'cot', label: 'Babybett' } }, 5);
-  assert.equal(rows[0]!.title, 'Dringend und noch offen — Zimmer 204: Babybett');
-  assert.ok(!('typeKey' in (rows[0]!.metadata.messageParams as object)));
+  assert.deepEqual(
+    [rows[0]!.title, rows[0]!.body],
+    ['Noch offen · Zimmer 204', 'Babybett\nDringend, seit 5 Min. nicht übernommen'],
+  );
+  assert.ok(!('typeKey' in (rows[0]!.metadata.bodyParams as object)));
 });
 
 test('the preview of a chat message is in the language of the reader and leads to the message', async () => {
@@ -177,6 +192,22 @@ test('two requests stay side by side on the phone, ordinary chat messages share 
   assert.deepEqual(tags, ['hk-request-r1', 'hk-request-r2', 'hk-request-r1', 'hk-chat', 'hk-chat', 'hk-chat-m3']);
 });
 
+test('every push brings the picture of its kind, and there is a file for each', async () => {
+  const icons: string[] = [];
+  const { service } = notifications(async (m) => void icons.push(m[0]!.payload.icon));
+  await service.notifyServiceRequestCreated({ ...req, priority: 'NORMAL' });
+  await service.notifyServiceRequestCreated({ ...req, priority: 'URGENT' });
+  await service.notifyDamageReported(damage);
+  await service.notifyTeamChatMessage(chat('m1', 'Hallo'), ['maria']);
+  assert.deepEqual(
+    icons,
+    ['request', 'urgent', 'damage', 'chat'].map((kind) => `/icons/notifications/${kind}.png`),
+  );
+  for (const kind of [...NOTIFICATION_KINDS, 'badge']) {
+    assert.ok(existsSync(join(__dirname, `../../../web/public/icons/notifications/${kind}.png`)), kind);
+  }
+});
+
 test('nobody waits for the push servers', async () => {
   const { service, rows } = notifications(() => new Promise(() => {}));
   await service.notifyServiceRequestCreated({ ...req, priority: 'NORMAL' });
@@ -194,7 +225,7 @@ test('a finished request goes to whoever created it, unless they finished it the
   await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'rita' }, { id: 'maria', name: 'Maria' });
   assert.deepEqual(
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
-    [['rita', 'Erledigt — Zimmer 204: Extra Handtücher', 'Maria hat deine Anfrage erledigt.', '/r/requests?show=r1']],
+    [['rita', 'Anfrage erledigt · Zimmer 204', 'Extra Handtücher\nErledigt von Maria', '/r/requests?show=r1']],
   );
   await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'bea' }, { id: 'bea', name: 'Bea' });
   assert.equal(rows.length, 1);
@@ -206,14 +237,14 @@ test('damage goes to the technicians, with the kind of damage and the descriptio
   await service.notifyDamageReported(damage, { pl: 'Prysznic\ncieknie', en: 'Shower drips' });
   assert.deepEqual(
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
-    ['Dusche tropft', 'Prysznic cieknie'].map((body) => [
+    ['Dusche tropft', 'Prysznic cieknie'].map((text) => [
       'tom',
-      'Nowe uszkodzenie — Pokój 204: Łazienka',
-      body,
+      'Nowe uszkodzenie · Pokój 204',
+      `Łazienka: ${text}`,
       '/t/maintenance?show=d1',
     ]),
   );
-  assert.equal((rows[0]!.metadata.messageParams as Record<string, string>).damageTypeKey, 'BATHROOM');
+  assert.equal((rows[0]!.metadata.bodyParams as Record<string, string>).damageTypeKey, 'BATHROOM');
 });
 
 test('an announcement keeps its own words; without text it names the author', async () => {
@@ -223,9 +254,9 @@ test('an announcement keeps its own words; without text it names the author', as
   assert.deepEqual(
     rows.map((r) => [r.title, r.body, r.linkPath]),
     [
-      ['Ankündigung: Teamfest', 'Freitag 18 Uhr', '/s/chat'],
-      ['Ogłoszenie: Teamfest', 'Freitag 18 Uhr', '/t/chat'],
-      ['Ankündigung: Umfrage', 'Von Ada', '/s/chat'],
+      ['Ankündigung · Teamfest', 'Freitag 18 Uhr', '/s/chat'],
+      ['Ogłoszenie · Teamfest', 'Freitag 18 Uhr', '/t/chat'],
+      ['Ankündigung · Umfrage', 'Von Ada', '/s/chat'],
     ],
   );
 });
