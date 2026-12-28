@@ -207,6 +207,7 @@
     "subtitle": "Yerel PrizeBern anlık görüntüleri — canlı EMMA değil.",
     "loading": "Yedek özeti yükleniyor…",
     "loadError": "Yedek özeti yüklenemedi. Yedek modu aktif mi?",
+    "loadErrorStale": "Şu anda yeniden yüklenemiyor. {time} tarihli durumu görüyorsun.",
     "bannerTitle": "EMMA DOWN — YEDEK SİSTEM",
     "bannerSubtitle": "Tüm rakamlar yerel önbellekten gelir. İşlem yapmadan önce manuel doğrulayın.",
     "freshnessTitle": "Veri yaşı",
@@ -215,7 +216,7 @@
     "freshnessRoomsOldest": "En eski oda EMMA anlık görüntüsü (güncel sync)",
     "freshnessGenerated": "Bu özet oluşturuldu",
     "syncFailed": "Son senkronizasyon başarısız",
-    "balanceHint": "Açık tutarlar önbelleğe alınmış EMMA folio verilerinden gelir (arrival check). Folio önbelleği yoksa bu sütun boş kalır.",
+    "balanceHint": "Açık tutarlar EMMA folyosundan gelir ve EMMA çalıştığı sürece güncellenir. “—” tutarın bilinmediği anlamına gelir, sıfır olduğu anlamına değil. Folyo 1'i misafir, diğerlerini genellikle şirket veya rezervasyon portalı öder.",
     "print": "Yedek raporunu yazdır",
     "filterAll": "Tümü",
     "noSharedRooms": "Önbellekte paylaşımlı oda yok.",
@@ -242,7 +243,8 @@
       "guest": "Misafir",
       "arrival": "Geliş",
       "departure": "Ayrılış",
-      "balance": "Açık bakiye"
+      "balance": "Açık bakiye",
+      "balanceAge": "Tutar zamanı"
     },
     "emmaUpdate": {
       "tab": "EMMA güncelleme",
