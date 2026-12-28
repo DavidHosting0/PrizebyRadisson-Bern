@@ -517,7 +517,6 @@ const en: ExtensionMessages = {
     newFrom: 'New from {{names}}',
     nothingNew: 'Nothing new',
     newMessage: 'New private message',
-    openLarge: 'Large in a new tab',
   },
   panel: {
     greetingMorning: 'Good morning',

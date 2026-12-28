@@ -17,7 +17,6 @@ import { useAuth, usePermission } from '@/lib/auth-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/Button';
 import { chatUi, dayLabel, type ChatUiStrings } from '@/lib/chat-ui';
-import { openPhotos } from '@/lib/photos';
 import {
   TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE,
   keepOlderTeamChatPages,
@@ -328,26 +327,15 @@ function MessageBody({
   const hasTranslation = !!msg.isTranslated && !!msg.bodyTranslated;
   const displayBody = hasTranslation && showOriginal ? msg.bodyTranslated! : msg.body;
   const hasText = !!displayBody.trim();
-  const photos = messagePhotoUrls(msg);
 
   return (
     <>
       <ChatPhotos
-        urls={photos}
-        alt={ui.photoAlt}
+        urls={messagePhotoUrls(msg)}
+        author={msg.author}
+        time={formatClock(msg.createdAt, locale)}
         hasText={hasText}
-        onOpen={(index, keyboard) =>
-          void openPhotos({
-            urls: photos,
-            index,
-            name: msg.author.name,
-            avatarUrl: msg.author.avatarUrl,
-            time: formatClock(msg.createdAt, locale),
-            alt: ui.photoAlt,
-            labels: { close: ui.close, prev: ui.prevPhoto, next: ui.nextPhoto },
-            keyboard,
-          })
-        }
+        ui={ui}
       />
       {hasText && (
         <MentionText body={displayBody} mentions={mentions} className="text-[13px] leading-snug" />

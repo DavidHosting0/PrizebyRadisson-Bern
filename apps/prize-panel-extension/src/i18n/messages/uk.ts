@@ -518,7 +518,6 @@ const uk: ExtensionMessages = {
     newFrom: 'Нове від: {{names}}',
     nothingNew: 'Нічого нового',
     newMessage: 'Нове приватне повідомлення',
-    openLarge: 'Велике в новій вкладці',
   },
   panel: {
     greetingMorning: 'Доброго ранку',

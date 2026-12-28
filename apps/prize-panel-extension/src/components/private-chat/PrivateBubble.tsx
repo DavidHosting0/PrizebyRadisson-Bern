@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import {
   type DirectAttachmentDto,
@@ -6,7 +6,9 @@ import {
   directFileExtension,
   formatFileSize,
 } from '@housekeeping/shared';
+import { ChatPhotos } from '@/components/team-chat/ChatPhotos';
 import { Icon } from '@/components/ui/panel-ui';
+import { useAuth } from '@/lib/auth-context';
 import { chatUi } from '@/lib/chat-ui';
 import { useI18n } from '@/i18n';
 import { Ticks } from './Ticks';
@@ -28,38 +30,6 @@ export function useQuoteText() {
     if (text || !file) return text;
     return file.kind === 'FILE' ? file.name : file.kind === 'VIDEO' ? m.direct.video : m.direct.photo;
   };
-}
-
-/** The links are signed anew with every request; the picture already loaded stays. */
-function useStableUrl(url: string): string {
-  const kept = useRef(url);
-  if (kept.current.split('?')[0] !== url.split('?')[0]) kept.current = url;
-  return kept.current;
-}
-
-function Photo({ file, single, onOpen }: { file: DirectAttachmentDto; single: boolean; onOpen: () => void }) {
-  const { m } = useI18n();
-  const src = useStableUrl(file.url!);
-  const box = clsx('w-full bg-black/20 object-cover', single ? 'max-h-44 min-h-[72px]' : 'h-[84px]');
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={file.kind === 'VIDEO' ? m.direct.video : m.direct.photo}
-      className="relative block w-full overflow-hidden rounded-[9px]"
-    >
-      {file.kind === 'VIDEO' ? (
-        <>
-          <video src={src} muted playsInline preload="metadata" className={clsx(box, 'block')} />
-          <span className="absolute inset-0 m-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white">
-            <Icon name="play" size={16} />
-          </span>
-        </>
-      ) : (
-        <img src={src} alt="" loading="lazy" decoding="async" className={clsx(box, 'block')} />
-      )}
-    </button>
-  );
 }
 
 function FileLine({ file }: { file: DirectAttachmentDto }) {
@@ -91,6 +61,7 @@ function FileLine({ file }: { file: DirectAttachmentDto }) {
 export function PrivateBubble({
   message: msg,
   personName,
+  personAvatarUrl,
   read,
   sending,
   first,
@@ -98,10 +69,10 @@ export function PrivateBubble({
   active,
   canReact,
   onReact,
-  onOpenPhoto,
 }: {
   message: DirectMessageDto;
   personName: string;
+  personAvatarUrl?: string | null;
   read: boolean;
   /** Not on the server yet. */
   sending: boolean;
@@ -112,15 +83,19 @@ export function PrivateBubble({
   active: boolean;
   canReact: boolean;
   onReact: (emoji: string) => void;
-  onOpenPhoto: (photos: DirectAttachmentDto[], index: number) => void;
 }) {
   const { m, locale, intl } = useI18n();
+  const { user } = useAuth();
   const ui = chatUi(locale);
   const quoteText = useQuoteText();
   const [showOriginal, setShowOriginal] = useState(false);
-  const photos = msg.attachments.filter((a) => a.kind !== 'FILE' && a.url);
-  const files = msg.attachments.filter((a) => a.kind === 'FILE' || !a.url);
+  // A video this browser cannot play stays there as a file to open.
+  const [noPicture, setNoPicture] = useState<string[]>([]);
+  const isPhoto = (a: DirectAttachmentDto) => a.kind !== 'FILE' && !!a.url && !noPicture.includes(a.id);
+  const photos = msg.attachments.filter(isPhoto);
+  const files = msg.attachments.filter((a) => !isPhoto(a));
   const text = showOriginal && msg.original ? msg.original : msg.body;
+  const time = new Date(msg.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
   const muted = msg.mine ? 'text-[#CFE0F1]' : 'text-sidebar-muted';
 
   return (
@@ -146,13 +121,16 @@ export function PrivateBubble({
           <p className={clsx('truncate', muted)}>{quoteText(msg.replyTo)}</p>
         </div>
       )}
-      {photos.length > 0 && (
-        <div className={clsx('-mx-1 -mt-0.5 mb-1.5 grid gap-1', photos.length > 1 && 'grid-cols-2')}>
-          {photos.map((photo, i) => (
-            <Photo key={photo.id} file={photo} single={photos.length === 1} onOpen={() => onOpenPhoto(photos, i)} />
-          ))}
-        </div>
-      )}
+      <ChatPhotos
+        urls={photos.map((p) => p.url!)}
+        videos={photos.map((p) => p.kind === 'VIDEO')}
+        author={msg.mine && user ? user : { name: personName, avatarUrl: personAvatarUrl }}
+        time={time}
+        // The time always stands below them.
+        hasText
+        ui={ui}
+        onFailed={(i) => setNoPicture((prev) => [...prev, photos[i]!.id])}
+      />
       {files.map((file) => (
         <FileLine key={file.id} file={file} />
       ))}
@@ -185,7 +163,7 @@ export function PrivateBubble({
           </button>
         ))}
         <span className={clsx('ml-auto flex items-center gap-1 pl-1 text-[10.5px] leading-[14px] tabular-nums', muted)}>
-          {new Date(msg.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}
+          {time}
           {msg.mine && !msg.deleted && !sending && <Ticks read={read} onBlue />}
         </span>
       </span>
