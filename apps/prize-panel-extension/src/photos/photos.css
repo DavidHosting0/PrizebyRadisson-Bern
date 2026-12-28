@@ -1,0 +1,21 @@
+/* Transparent, so the web page stays visible around the photo. Same colours as the website at night. */
+html,
+body {
+  background: transparent;
+  color-scheme: light;
+}
+
+:root {
+  --fo-surface: #1a2332;
+  --fo-text: #f1f5f9;
+  --fo-muted: #94a3b8;
+  --fo-line: #2a374b;
+  --fo-hover: #212d40;
+  --fo-action: #3b6fa0;
+}
+
+/* The web page behind is blurred from the outside (content/photo-frame). */
+.pv::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

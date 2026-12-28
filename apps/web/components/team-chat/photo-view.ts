@@ -2,7 +2,10 @@
  * Photo view of the chat. Close: click or tap beside the photo, the button, Esc, or pull the photo up or down.
  * Zoom: left click or wheel on the PC, two fingers or a double tap on the phone; a zoomed photo can be moved.
  * Works on the DOM directly, because the photo follows the finger on every frame.
+ * The browser extension shows the same view (apps/prize-panel-extension/src/photos).
  */
+import './photo-view.css';
+
 const MAX = 5;
 const STEP = 2.5;
 const CALM_EASE = 'cubic-bezier(.2,.8,.2,1)';

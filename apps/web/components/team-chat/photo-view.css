@@ -1,0 +1,50 @@
+/* Photo view: the photo lies on the dimmed chat, everything beside it closes. Used by the website and the browser extension. */
+.pv { --fade: 1; position: fixed; inset: 0; z-index: 100; touch-action: none; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; cursor: pointer; color: var(--fo-text); letter-spacing: -.006em; }
+.pv::before { content: ''; position: absolute; inset: 0; background: rgb(12 18 28 / .66); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: var(--fade); animation: pv-in .22s ease; }
+.pv.is-closing::before { opacity: 0; transition: opacity .2s ease; }
+@keyframes pv-in { from { opacity: 0; } }
+.pv-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 28px 104px 116px; overflow: hidden; }
+.pv.has-more .pv-stage { padding-bottom: 180px; }
+.pv-img { --z: 1; display: block; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; border-radius: calc(16px / var(--z)); box-shadow: 0 24px 70px -20px rgb(0 0 0 / .55); cursor: zoom-in; transition: transform .26s cubic-bezier(.2, .8, .2, 1), border-radius .26s; }
+.pv-img.is-moving { transition: none; }
+.is-video .pv-img { cursor: default; }
+.pv.is-zoomed .pv-img { cursor: zoom-out; }
+.pv.is-zoomed .pv-img.is-moving { cursor: grabbing; }
+
+.pv-bar { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; display: flex; align-items: center; gap: 11px; width: 440px; max-width: calc(100% - 28px); padding: 8px; border: 1px solid var(--fo-line); border-radius: 18px; background: var(--fo-surface); box-shadow: 0 12px 34px -12px rgb(0 0 0 / .45); cursor: default; }
+.pv-bar .ch-tile { background: var(--fo-strong); color: var(--fo-on-strong); }
+.pv-bar .ch-tile .fo-duo { opacity: .38; }
+.pv-badge { flex: none; }
+.pv-badge:empty { display: none; }
+.pv-bar:has(.pv-badge:empty) .pv-info { padding-left: 10px; }
+.pv-info small:empty { display: none; }
+.pv-info { flex: 1; min-width: 0; line-height: 1.35; }
+.pv-info b, .pv-info small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pv-info b { font-size: 14px; font-weight: 600; }
+.pv-info small { color: var(--fo-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pv-close { flex: none; height: 44px; padding: 0 20px; border-radius: 12px; background: var(--fo-action); color: #fff; font-size: 14px; font-weight: 600; }
+.pv-step { position: absolute; top: calc(50% - 76px); display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--fo-line); border-radius: 14px; background: var(--fo-surface); color: var(--fo-text); }
+.pv-step svg { width: 20px; height: 20px; }
+.pv-step.is-prev { left: 28px; } .pv-step.is-next { right: 28px; }
+.pv-more { position: absolute; left: 50%; bottom: 104px; translate: -50% 0; display: flex; gap: 8px; max-width: calc(100% - 28px); padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.pv-more button { flex: none; width: 52px; height: 52px; padding: 0; overflow: hidden; border-radius: 12px; opacity: .55; transition: opacity .15s; }
+.pv-more button:hover, .pv-more [aria-current] { opacity: 1; }
+.pv-more [aria-current] { outline: 2px solid #fff; outline-offset: 2px; }
+.pv-more :is(img, video) { width: 100%; height: 100%; object-fit: cover; }
+.pv-step, .pv-more, .pv-bar { transition: opacity .2s; }
+.pv.is-zoomed :is(.pv-step, .pv-more) { opacity: 0; pointer-events: none; }
+.pv button:focus-visible { outline: 2px solid var(--fo-text); outline-offset: 2px; }
+html[data-theme='dark'] .pv-close:focus-visible { outline-color: #9cc0e4; }
+.pv :is(.pv-step, .pv-more button):focus-visible { outline-color: #fff; }
+@media (hover: hover) {
+  .pv-step:hover { background: var(--fo-hover); }
+  .pv-close:hover { opacity: .88; }
+}
+@media (max-width: 639px) {
+  .pv-stage { padding: 20px 14px 104px; }
+  .pv.has-more .pv-stage { padding-bottom: 172px; }
+  .pv-bar { bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .pv-more { bottom: calc(94px + env(safe-area-inset-bottom)); }
+  .pv-step { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pv-img, .pv.is-closing::before { transition: none; } .pv::before { animation: none; } }

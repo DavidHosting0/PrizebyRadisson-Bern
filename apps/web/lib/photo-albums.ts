@@ -1,4 +1,4 @@
-import { isSameTeamChatAlbum } from '@housekeeping/shared';
+import { isSameTeamChatAlbum, type TeamChatAlbumPart } from '@housekeeping/shared';
 
 type PhotoMsg = {
   id: string;
@@ -23,7 +23,7 @@ export function messagePhotoUrls(msg: Pick<PhotoMsg, 'photoUrl' | 'photoUrls'>):
 /** Ids of all messages that this one stands for, oldest first. */
 export const messageIds = (msg: { id: string } & Album): string[] => msg.album?.ids ?? [msg.id];
 
-const part = (msg: PhotoMsg & Album) => ({
+export const albumPart = (msg: PhotoMsg & Album): TeamChatAlbumPart => ({
   authorId: msg.author.id,
   mediaOnly: messagePhotoUrls(msg).length > 0 && !msg.body.trim() && !msg.replyTo,
   createdAt: msg.album?.lastAt ?? msg.createdAt,
@@ -31,7 +31,7 @@ const part = (msg: PhotoMsg & Album) => ({
 
 /** `next` as part of the album before it, or null when it stands on its own. Answers and reactions go to the first message. */
 export function joinAlbum<T extends PhotoMsg & Album>(before: T, next: T): T | null {
-  if (next.reactions?.length || !isSameTeamChatAlbum(part(before), part(next))) return null;
+  if (next.reactions?.length || !isSameTeamChatAlbum(albumPart(before), albumPart(next))) return null;
   return {
     ...before,
     photoUrls: [...messagePhotoUrls(before), ...messagePhotoUrls(next)],
