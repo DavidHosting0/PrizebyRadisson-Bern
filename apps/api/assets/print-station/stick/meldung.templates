@@ -1,0 +1,4 @@
+Template: druck-pc/meldung
+Type: error
+Description: ${TITEL}
+ ${TEXT}

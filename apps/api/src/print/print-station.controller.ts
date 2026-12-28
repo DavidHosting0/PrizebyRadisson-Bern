@@ -37,6 +37,21 @@ export class PrintStationController {
     return this.send(res, 'agent.mjs', 'text/javascript');
   }
 
+  @Get('screen.mjs')
+  screen(@Res() res: Response) {
+    return this.send(res, 'screen.mjs', 'text/javascript');
+  }
+
+  @Get('screen.html')
+  screenPage(@Res() res: Response) {
+    return this.send(res, 'screen.html', 'text/plain');
+  }
+
+  @Get('control.sh')
+  control(@Res() res: Response) {
+    return this.send(res, 'control.sh', 'text/x-shellscript');
+  }
+
   private async send(res: Response, file: string, type: string): Promise<void> {
     // The files may have Windows line endings in a checkout; bash refuses those.
     const text = (await readFile(path.join(PROGRAM, file), 'utf8')).replace(/\r\n/g, '\n');
@@ -63,7 +78,6 @@ export class PrintStationController {
   }
 
   @Put('printers')
-  @HttpCode(204)
   @UseGuards(StationKeyGuard)
   reportPrinters(@Req() req: StationRequest, @Body() dto: ReportPrintersDto) {
     return this.stations.reportPrinters(req.station.id, dto.printers, dto.version);

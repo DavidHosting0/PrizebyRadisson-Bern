@@ -223,6 +223,36 @@ describe('print computer pairing and test page', () => {
     assert.notEqual(pairingCodeHash(code), pairingCodeHash(newPairingCode()));
   });
 
+  it('gives the USB stick a longer code that lasts two weeks', async () => {
+    const saved: Row[] = [];
+    const prisma = { printStation: { updateMany: async ({ data }: { data: Row }) => ({ count: saved.push(data) }) } };
+    const stations = new PrintStationsService(prisma as never, new PrintHub());
+    const typed = await stations.newCode('s1');
+    const stick = await stations.newCode('s1', true);
+    const days = (iso: string) => (new Date(iso).getTime() - Date.now()) / 86_400_000;
+    assert.equal(typed.code.length, 9);
+    assert.ok(days(typed.expiresAt) < 0.011);
+    assert.match(stick.code, /^([A-HJKMNP-Z2-9]{4}-){5}[A-HJKMNP-Z2-9]{4}$/);
+    assert.ok(days(stick.expiresAt) > 13.9 && days(stick.expiresAt) <= 14);
+    assert.equal(saved[1].pairingCodeHash, pairingCodeHash(stick.code));
+  });
+
+  it('tells the print computer the names from the website', async () => {
+    const upserts: unknown[] = [];
+    const prisma = {
+      $transaction: async (all: unknown[]) => all,
+      printStation: { updateMany: () => null },
+      printPrinter: {
+        updateMany: () => null,
+        upsert: (query: unknown) => upserts.push(query),
+        findMany: async () => [{ queue: 'HP', name: 'Rezeption links' }],
+      },
+    };
+    const stations = new PrintStationsService(prisma as never, new PrintHub());
+    assert.deepEqual(await stations.reportPrinters('s1', [{ queue: 'HP' }], '1.1.0'), { printers: [{ queue: 'HP', name: 'Rezeption links' }] });
+    assert.equal(upserts.length, 1);
+  });
+
   it('counts as offline 40 seconds after the last sign of life', () => {
     const hub = new PrintHub();
     hub.seen('s', 0);

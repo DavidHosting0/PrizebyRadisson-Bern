@@ -502,6 +502,12 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     IMPORTANT,
     'hat einen Kopplungscode für einen Druck-PC erstellt',
   ),
+  'POST /print/stations/:id/stick-code': ev(
+    'print.station.stick_code',
+    SETTINGS,
+    IMPORTANT,
+    'hat die Verbindungsdatei für einen Druck-PC erstellt',
+  ),
   'DELETE /print/stations/:id': ev('print.station.delete', SETTINGS, IMPORTANT, 'hat einen Druck-PC entfernt'),
   // The print computer itself; nobody is signed in there.
   'POST /print/station/pair': ev('print.station.pair', SETTINGS, IMPORTANT, 'hat einen Druck-PC gekoppelt', {
