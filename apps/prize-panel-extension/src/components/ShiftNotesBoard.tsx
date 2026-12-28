@@ -246,13 +246,13 @@ export function ShiftNotesBoard() {
           <div className="min-w-0 flex-1">
             <p className="flex items-baseline gap-1.5 text-[11px]">
               <span className={clsx('min-w-0 truncate font-medium', n.completed ? 'text-sidebar-muted' : 'text-[#E8EDF4]')}>
-                {n.createdBy.name}
+                {n.automatic ? m.notes.automaticAuthor : n.createdBy.name}
               </span>
               <span className="shrink-0 text-[#6B7C93]">
                 {formatTime(n.createdAt, intl)}
                 {n.completed && n.completedBy
                   ? ` · ${n.completedBy.name.split(' ')[0]}`
-                  : n.updatedAt !== n.createdAt
+                  : n.updatedAt !== n.createdAt && !n.automatic
                     ? ` ${m.notes.editedSuffix}`
                     : ''}
               </span>

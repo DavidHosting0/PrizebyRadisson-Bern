@@ -22,7 +22,7 @@ import {
 } from '../lib/print-api';
 import { PR_ICON, printBaseCss, printButtonHtml, printPopoverCss, type PrTone } from '../lib/print-emma-ui';
 import { STORAGE_KEYS, storageGet, storageSet } from '../lib/storage';
-import { isInDock, placeInDock, placeInToolbar } from './emma-spots';
+import { isInDock, placeForReservation } from './emma-spots';
 
 const HOST_ID = 'prize-print-host';
 const POPOVER_ID = 'prize-print-popover';
@@ -165,14 +165,6 @@ function ensureStyles() {
   document.documentElement.appendChild(style);
 }
 
-/** EMMA keeps pages it has left in the document, hidden. Only a footer on screen counts. */
-function shownCheckinToolbar(): HTMLElement | null {
-  for (const el of document.querySelectorAll<HTMLElement>('[id*="checkinToolbar"], [id*="CheckinToolbar"]')) {
-    if (el.getClientRects().length > 0) return el;
-  }
-  return null;
-}
-
 function look(): { label: string; title: string; tone: PrTone } {
   const t = msgs.emmaPrint;
   const p = progress.get(host?.dataset.reservation ?? '');
@@ -234,13 +226,7 @@ function mount(reservation: string) {
     closePopover();
     host.dataset.reservation = reservation;
   }
-  const toolbar = shownCheckinToolbar();
-  if (toolbar ? !toolbar.contains(host) : !isInDock(host) || !host.isConnected) {
-    host.className = '';
-    if (toolbar) placeInToolbar(toolbar, host);
-    else placeInDock(host);
-    host.toggleAttribute('data-dock', !toolbar);
-  }
+  placeForReservation(host);
 }
 
 function tick() {

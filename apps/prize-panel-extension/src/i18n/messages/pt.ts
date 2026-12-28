@@ -207,6 +207,7 @@ const pt: ExtensionMessages = {
     statusDone: 'Concluído',
     statusInfo: 'Info',
     editedSuffix: '· edit.',
+    automaticAuthor: 'Arrival Check · automático',
     ariaMarkOpen: 'Marcar como aberto',
     ariaMarkDone: 'Marcar como concluído',
     edit: 'Editar',
@@ -430,6 +431,7 @@ const pt: ExtensionMessages = {
     groupBernTicket: 'Códigos BernTicket',
     groupRooms: 'Sugestões de quarto',
     groupCharges: 'Parking e pequeno-almoço',
+    groupHrs: 'Morada de faturação da HRS',
     placeReservation: 'Reserva e check-in',
     placeList: 'Lista de check-in',
     placeRooms: 'Estado dos quartos',
@@ -437,6 +439,11 @@ const pt: ExtensionMessages = {
     withAssignAll: 'Com o botão «{{button}}»',
     size: 'Tamanho',
     reset: 'Repor predefinições',
+  },
+  emmaHrs: {
+    label: 'Fatura para',
+    title: 'Morada de faturação da HRS',
+    hint: 'A HRS omite muitas vezes os tremas, verifique. Clique para copiar a morada.',
   },
   bookingReply: {
     brand: 'PrizeBern',

@@ -346,11 +346,13 @@ export function ShiftNotesBoard() {
                               >
                                 {n.completed ? t('badgeDone') : t('badgeInfo')}
                               </span>
-                              <span className="text-sm font-semibold text-white">{n.createdBy.name}</span>
+                              <span className="text-sm font-semibold text-white">
+                                {n.automatic ? t('automaticAuthor') : n.createdBy.name}
+                              </span>
                             </div>
                             <span className="text-[11px] text-sidebar-muted">
                               {formatTime(n.createdAt)}
-                              {n.updatedAt !== n.createdAt && !n.completed ? t('edited') : ''}
+                              {n.updatedAt !== n.createdAt && !n.completed && !n.automatic ? t('edited') : ''}
                               {n.completed && n.completedBy
                                 ? t('completedBy', { name: n.completedBy.name })
                                 : ''}

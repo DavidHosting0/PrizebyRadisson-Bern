@@ -879,6 +879,7 @@ model User {
   activityLogs             ActivityLog[]
   shiftNotesCreated        ShiftNote[]              @relation("ShiftNoteCreatedBy")
   shiftNotesCompleted      ShiftNote[]              @relation("ShiftNoteCompletedBy")
+  arrivalRemarksCreated    ArrivalRemark[]          @relation("ArrivalRemarkCreatedBy")
   complaintsCreated        GuestComplaint[]         @relation("ComplaintCreatedBy")
   complaintsResolved       GuestComplaint[]         @relation("ComplaintResolvedBy")
   roomLoansLoaned          RoomLoan[]               @relation("RoomLoanLoanedBy")
@@ -2138,10 +2139,49 @@ model ShiftNote {
   completedBy     User?                    @relation("ShiftNoteCompletedBy", fields: [completedByUserId], references: [id], onDelete: SetNull)
   createdAt       DateTime                 @default(now())
   updatedAt       DateTime                 @updatedAt
+  /** Set on notes the arrival check wrote from EMMA remarks (= ArrivalRemark.noteKey). */
+  sourceKey       String?                  @unique
+  /** The text as written automatically; differs from body once a person has edited the note. */
+  autoBody        String?                  @db.Text
+  arrivalRemarks  ArrivalRemark[]
 
   @@index([forDate])
   @@index([createdAt])
   @@index([completedAt])
+}
+
+/**
+ * What the arrival check found in the EMMA remarks of a reservation, at most one row per kind.
+ * Rows with the same noteKey stand in one handover note. A row whose note was deleted by hand
+ * stays (shiftNoteId null), so the note does not come back.
+ */
+model ArrivalRemark {
+  id              String     @id @default(cuid())
+  hotelId         String
+  reservationId   String
+  arrivalDate     DateTime   @db.Date
+  /** LATE | TOGETHER | EARLY (found without AI) | TEXT (read by AI) */
+  kind            String
+  noteKey         String
+  /** WAITING (for the AI) | READY (not in the handover yet) | DONE | IGNORED (AI: not important) */
+  status          String
+  /** Encrypted remark text, only until the AI has read it. */
+  textEnc         String?    @db.Text
+  /** What goes into the note: "23:00–00:00", or the AI's sentence. */
+  detail          String?    @db.Text
+  attempts        Int        @default(0)
+  shiftNoteId     String?
+  shiftNote       ShiftNote? @relation(fields: [shiftNoteId], references: [id], onDelete: SetNull)
+  /** The user who started the run: author of the note. */
+  createdByUserId String
+  createdBy       User       @relation("ArrivalRemarkCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@unique([hotelId, reservationId, kind])
+  @@index([noteKey])
+  @@index([arrivalDate, status])
+  @@index([shiftNoteId])
 }
 
 model GuestComplaint {

@@ -4,7 +4,7 @@
  */
 import { STORAGE_KEYS, storageSet } from './storage';
 
-export const EMMA_PLACES = ['btReservation', 'btList', 'btRooms', 'printReservation', 'roomReservation', 'roomList', 'folioCharges'] as const;
+export const EMMA_PLACES = ['btReservation', 'btList', 'btRooms', 'printReservation', 'roomReservation', 'roomList', 'folioCharges', 'hrsReservation'] as const;
 
 /**
  * btReservation = BernTicket in a reservation / check-in, btList = check-in list,
@@ -12,7 +12,8 @@ export const EMMA_PLACES = ['btReservation', 'btList', 'btRooms', 'printReservat
  * printReservation = print button in a reservation / check-in,
  * roomReservation = room suggestion in a reservation / check-in,
  * roomList = check-in list incl. the "assign all" button,
- * folioCharges = parking and breakfast buttons in the folio management.
+ * folioCharges = parking and breakfast buttons in the folio management,
+ * hrsReservation = billing address from HRS in a reservation / check-in.
  */
 export type EmmaPlace = (typeof EMMA_PLACES)[number];
 

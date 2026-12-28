@@ -26,8 +26,8 @@ export function placeInDock(host: HTMLElement) {
     dock = document.createElement('div');
     dock.id = DOCK_ID;
     dock.style.cssText =
-      'position:fixed;left:50%;bottom:.75rem;transform:translateX(-50%);z-index:2147483000;' +
-      'display:flex;align-items:center;gap:.5rem;pointer-events:none';
+      'position:fixed;left:.75rem;right:.75rem;bottom:.75rem;z-index:2147483000;' +
+      'display:flex;align-items:center;justify-content:center;gap:.5rem;pointer-events:none';
     document.documentElement.appendChild(dock);
   }
   dock.appendChild(host);
@@ -35,4 +35,22 @@ export function placeInDock(host: HTMLElement) {
 
 export function isInDock(host: HTMLElement): boolean {
   return host.parentElement?.id === DOCK_ID;
+}
+
+/** EMMA keeps pages it has left in the document, hidden. Only a footer on screen counts. */
+function shownCheckinToolbar(): HTMLElement | null {
+  for (const el of document.querySelectorAll<HTMLElement>('[id*="checkinToolbar"], [id*="CheckinToolbar"]')) {
+    if (el.getClientRects().length > 0) return el;
+  }
+  return null;
+}
+
+/** Into the check-in footer on screen, else into the dock; `data-dock` tells the style which one. */
+export function placeForReservation(host: HTMLElement) {
+  const toolbar = shownCheckinToolbar();
+  if (toolbar ? toolbar.contains(host) : isInDock(host) && host.isConnected) return;
+  host.className = '';
+  if (toolbar) placeInToolbar(toolbar, host);
+  else placeInDock(host);
+  host.toggleAttribute('data-dock', !toolbar);
 }

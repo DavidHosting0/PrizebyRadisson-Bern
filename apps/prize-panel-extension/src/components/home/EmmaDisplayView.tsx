@@ -14,6 +14,7 @@ import {
   type EmmaPlaceDisplay,
 } from '@/lib/emma-display';
 import { FC_CSS, FC_KINDS, folioButtonHtml } from '@/lib/fc-emma-ui';
+import { HRS_ICON, hrsAddressCss, hrsNameHtml } from '@/lib/hrs-emma-ui';
 import { RA_ATTR, RA_HOST_ID, roomCardHtml, roomChipHtml, roomSuggestCss } from '@/lib/ra-emma-ui';
 import { printBaseCss, printButtonHtml } from '@/lib/print-emma-ui';
 import { usePermission } from '@/lib/auth-context';
@@ -31,11 +32,13 @@ const SAMPLE_SUGGESTION: RoomSuggestion = {
   roomStatus: 'INSPECTED',
   reasons: [],
 };
+const SAMPLE_ADDRESS = ['Muster AG', 'Musterweg 1', '3011 Bern'];
 /** Preview strip: the card of an open reservation needs more room than a chip. */
 const PREVIEW_PX = { chip: 68, cardSpace: 24, card: 120 };
 
 /** The same CSS as in EMMA, so the preview cannot drift away from the real thing. */
-const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + printBaseCss('.emma-preview-print') + FC_CSS;
+const PREVIEW_CSS =
+  btBaseCss('.emma-preview') + roomSuggestCss() + printBaseCss('.emma-preview-print') + FC_CSS + hrsAddressCss('.emma-preview');
 
 function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
   switch (place) {
@@ -65,6 +68,8 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
       );
     case 'folioCharges':
       return `<div class="pb-fc">${FC_KINDS.map((kind) => folioButtonHtml(kind, m)).join('')}</div>`;
+    case 'hrsReservation':
+      return `<span class="pb-bt-brand">${HRS_ICON}</span>` + hrsNameHtml(SAMPLE_ADDRESS, m);
   }
 }
 
@@ -213,6 +218,10 @@ export function EmmaDisplayView() {
     {
       title: t.groupCharges,
       places: [{ place: 'folioCharges', title: t.placeFolio }],
+    },
+    {
+      title: t.groupHrs,
+      places: [{ place: 'hrsReservation', title: t.placeReservation }],
     },
   ];
   const activeTitle = groups.flatMap((g) => g.places).find((p) => p.place === active)?.title ?? '';

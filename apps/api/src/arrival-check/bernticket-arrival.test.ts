@@ -186,6 +186,7 @@ describe('ArrivalCheckService BernTicket step', () => {
       {} as never,
       bernTicket as never,
       {} as never,
+      {} as never,
     ) as unknown as BernTicketStep;
     const note = await service.createBernTicketForArrivalItem({
       itemId: 'item-1',
