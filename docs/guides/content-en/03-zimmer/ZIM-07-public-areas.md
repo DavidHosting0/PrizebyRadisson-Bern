@@ -7,7 +7,7 @@ audience: Housekeeping supervisors, Room attendants
 where: Left sidebar › «Standards» › «Public areas» · Phone › «Rooms»
 device: Computer, Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-29
 keywords: public areas, public cleaning, public, corridor, hallway, glass, lift, elevator, staff room, staff, custom, schedule, interval, Every day, Every 2 days, Every 3 days, Every week, due, due today, Sync from floor plans, floor plan, Add public area, Deactivate, Activate, Delete, inactive, mark done, Done, Completed, Reassign, room assignment, Board
 related: ZIM-02, ZIM-03, ADM-03
 ---
@@ -154,16 +154,20 @@ The room attendant does this as soon as today's plan is saved. The guide ZIM-03 
 title: Two public areas on the «Rooms» page
 device: phone
 url: /h
-height: 480
+height: 400
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Nina Graf</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd">
-    <div class="sh" style="align-self:flex-start" data-pin="A" data-at="r">Public areas</div>
-    <div class="card row between"><div><div class="b">Corridor 3.1</div><div class="t12 mut">Floor 3</div></div><span class="btn" data-pin="B" data-at="l">Mark done</span></div>
-    <div class="card row between"><div><div class="b">Lift East</div></div><span class="btn">Mark done</span></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">NG</span><div>Nina Graf<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
+    <div>
+      <div class="hk-h">Public areas<span class="hk-count">2</span><span data-pin="A" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Corridor 3.1</div><div class="hk-line">Floor 3</div></div><span class="hk-button is-main" data-pin="B" data-at="l">Mark done</span></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Lift East</div></div><span class="hk-button is-main">Mark done</span></div>
+      </div>
+    </div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Rooms</div><div class="tb"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab on"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: The areas you clean today.

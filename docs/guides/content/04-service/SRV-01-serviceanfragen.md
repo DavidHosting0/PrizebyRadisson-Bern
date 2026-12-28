@@ -7,7 +7,7 @@ audience: Rezeption, Reinigung, Housekeeping
 where: Linke Leiste › «Service» › «Serviceanfragen»
 device: Computer, Handy für die Reinigung
 version: 1.0
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: Serviceanfrage, Anfrage, Gästewunsch, Extra Kissen, Extra Handtücher, Decke, Babybett, Zimmerreinigung, Priorität, Dringend, Eskalieren, Abbrechen, Übernehmen, Als erledigt markieren, Reinigung, Handy, Benachrichtigung
 related: GRU-01, ZIM-03, SRV-05
 ---
@@ -171,22 +171,26 @@ Für die Reinigung: Neue Anfragen kommen als Benachrichtigung aufs Handy und ste
 title: Die Seite «Anfragen» auf dem Handy der Reinigung
 device: phone
 url: /h/requests
+height: 680
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Maria Lopez</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
-  <div class="ph-bd">
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">ML</span><div>Maria Lopez<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
     <div><div class="t20 b">Anfragen</div><div class="t14 mut mt4">Offene Arbeit übernehmen oder begonnene erledigen.</div></div>
-    <div class="sh mt8">Offen</div>
-    <div class="card">
-      <div class="row between"><div><div class="t18 b">Zimmer 208</div><div class="t14 mut mt4">Extra Kissen</div><span class="bdg normal dk mt8">Normal</span><div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:13px">Zwei Kissen, bitte bis 18 Uhr</div></div><span class="btn xl" data-pin="A" data-at="l">Übernehmen</span></div>
+    <div>
+      <div class="hk-h">Offen<span class="hk-count">1</span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoService"></i></span><div><div class="hk-title">Zimmer 208</div><div class="hk-line">Extra Kissen</div></div><span class="hk-button is-main" data-pin="A" data-at="l">Übernehmen</span><div class="hk-note">Zwei Kissen, bitte bis 18 Uhr</div></div>
+      </div>
     </div>
-    <div class="sh mt8">Meine aktiven Aufgaben</div>
-    <div class="card">
-      <div class="t18 b">Zimmer 412</div><div class="t14 mut mt4">Extra Handtücher</div>
-      <div class="row mt12"><span class="btn out" data-pin="B" data-at="r">Als erledigt markieren</span></div>
+    <div>
+      <div class="hk-h">Meine aktiven Aufgaben<span class="hk-count">1</span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoService"></i></span><div><div class="hk-title">Zimmer 412</div><div class="hk-line">Extra Handtücher</div><div class="hk-labels"><span class="hk-label is-red">Dringend</span></div></div><div class="hk-actions"><span class="hk-button is-main" data-pin="B" data-at="in">Als erledigt markieren</span></div></div>
+      </div>
     </div>
   </div>
-  <div class="tabbar"><div class="tb"><i data-i="IconRooms"></i>Zimmer</div><div class="tb on"><i data-i="IconRequests"></i>Anfragen</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab on"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: Du übernimmst die Anfrage. Die anderen sehen sie dann nicht mehr als offen.

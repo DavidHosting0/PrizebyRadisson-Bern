@@ -7,7 +7,7 @@ audience: Reinigung, Rezeption, Housekeeping
 where: Linke Leiste › «Service» › «Fundsachen»; auf dem Handy im Zimmer › «Fundsache melden»
 device: Computer, Handy für die Reinigung
 version: 1.0
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: Fundsache, Fundsachen, Lost and Found, liegen geblieben, vergessen, Gegenstand, Lagerbox, Box, Nicht sortiert, Im Lager, Abgeholt, Geschlossen, Gast kontaktiert, Foto, Fundsache melden, Artikel hinzufügen
 related: SRV-03, ZIM-03
 ---
@@ -43,23 +43,25 @@ title: «Fundsache melden» auf dem Handy der Reinigung
 device: phone
 url: /h/room/214
 ---
-<div class="ph-app" style="position:relative">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Maria Lopez</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
-  <div class="ph-bd">
-    <div class="row g12"><span class="sq" style="border-radius:50%">‹</span><div><div class="t24 b">Zimmer 214</div><span class="bdg s-dirty mt4">Schmutzig</span></div></div>
-    <span class="btn red full xl">Fundsache melden</span>
-    <span class="btn red full xl" style="background:#991b1b">Schaden melden</span>
+<div class="ph-app">
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">ML</span><div>Maria Lopez<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="ph-bd" style="gap:24px">
+    <div class="row g12"><span class="back"><i data-i="chevron-left"></i></span><div><div class="t24 b">Zimmer 214</div><span class="bdg s-dirty mt4">Schmutzig</span></div></div>
+    <div class="col g12">
+      <span class="btn red full xl">Fundsache melden</span>
+      <span class="btn wine full xl">Schaden melden</span>
+    </div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Zimmer</div><div class="tb"><i data-i="IconRequests"></i>Anfragen</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
   <div class="overlay sheet-o">
-    <div class="modal sheet" style="background:#fff;color:#1e293b;border-color:#e2e8f0">
+    <div class="modal sheet" style="background:#fafaf9;color:#1e293b;border-color:#e2e8f0">
       <div class="mh" style="border-color:#e2e8f0"><div class="mh-t" style="color:#1e293b">Fundsache melden</div><div class="mh-s" style="color:#64748b">Zimmer 214</div></div>
       <div class="mb">
-        <div class="field"><div class="lbl" style="color:#1e293b">Artikel / Gegenstand *</div><div class="inp" style="background:#fff;color:#1e293b;border-color:#e2e8f0" data-pin="A" data-at="in">Schwarzes Ladekabel</div></div>
-        <div class="field"><div class="lbl" style="color:#1e293b">Notizen (optional)</div><div class="inp ta" style="background:#fff;color:#1e293b;border-color:#e2e8f0">Steckte neben dem Bett in der Steckdose</div></div>
-        <div class="field"><div class="lbl" style="color:#1e293b">Foto (optional)</div><div class="row"><span class="btn" style="background:#f1f5f9;color:#1e293b" data-pin="B" data-at="r">Foto hinzufügen</span></div></div>
+        <div class="field"><div class="lbl" style="color:#1e293b">Artikel / Gegenstand *</div><div class="inp" style="background:#fafaf9;color:#1e293b;border-color:#e2e8f0" data-pin="A" data-at="in">Schwarzes Ladekabel</div></div>
+        <div class="field"><div class="lbl" style="color:#1e293b">Notizen (optional)</div><div class="inp ta" style="background:#fafaf9;color:#1e293b;border-color:#e2e8f0">Steckte neben dem Bett in der Steckdose</div></div>
+        <div class="field"><div class="lbl" style="color:#1e293b">Foto (optional)</div><div class="row"><span class="btn xl light" data-pin="B" data-at="r">Foto hinzufügen</span></div></div>
       </div>
-      <div class="mf"><span class="btn xl" data-pin="C" data-at="r">Meldung absenden</span><span class="btn" style="background:transparent;color:#64748b;margin-left:28px">Abbrechen</span></div>
+      <div class="mf"><span class="btn xl" data-pin="C" data-at="r">Meldung absenden</span><span class="btn xl" style="background:transparent;color:#64748b;margin-left:28px">Abbrechen</span></div>
     </div>
   </div>
 </div>

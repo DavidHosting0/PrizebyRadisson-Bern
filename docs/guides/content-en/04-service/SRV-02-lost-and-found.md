@@ -7,7 +7,7 @@ audience: Room attendants, Reception, Housekeeping
 where: Left sidebar › «Service» › «Lost & found»; on the phone, in the room › «Report lost & found»
 device: Computer, Phone for room attendants
 version: 1.0
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: lost and found, lost & found, lost property, found item, left behind, forgotten, item, storage box, box, Not sorted, In storage, Claimed, Closed, guest contacted, photo, Report lost & found, Add item
 related: SRV-03, ZIM-03
 ---
@@ -43,23 +43,25 @@ title: «Report lost & found» on a room attendant's phone
 device: phone
 url: /h/room/214
 ---
-<div class="ph-app" style="position:relative">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Maria Lopez</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd">
-    <div class="row g12"><span class="sq" style="border-radius:50%">‹</span><div><div class="t24 b">Room 214</div><span class="bdg s-dirty mt4">Dirty</span></div></div>
-    <span class="btn red full xl">Report lost &amp; found</span>
-    <span class="btn red full xl" style="background:#991b1b">Report damage</span>
+<div class="ph-app">
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">ML</span><div>Maria Lopez<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="ph-bd" style="gap:24px">
+    <div class="row g12"><span class="back"><i data-i="chevron-left"></i></span><div><div class="t24 b">Room 214</div><span class="bdg s-dirty mt4">Dirty</span></div></div>
+    <div class="col g12">
+      <span class="btn red full xl">Report lost &amp; found</span>
+      <span class="btn wine full xl">Report damage</span>
+    </div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Rooms</div><div class="tb"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
   <div class="overlay sheet-o">
-    <div class="modal sheet" style="background:#fff;color:#1e293b;border-color:#e2e8f0">
+    <div class="modal sheet" style="background:#fafaf9;color:#1e293b;border-color:#e2e8f0">
       <div class="mh" style="border-color:#e2e8f0"><div class="mh-t" style="color:#1e293b">Report lost &amp; found</div><div class="mh-s" style="color:#64748b">Room 214</div></div>
       <div class="mb">
-        <div class="field"><div class="lbl" style="color:#1e293b">Article / item name *</div><div class="inp" style="background:#fff;color:#1e293b;border-color:#e2e8f0" data-pin="A" data-at="in">Black charging cable</div></div>
-        <div class="field"><div class="lbl" style="color:#1e293b">Notes (optional)</div><div class="inp ta" style="background:#fff;color:#1e293b;border-color:#e2e8f0">Was plugged into the socket next to the bed</div></div>
-        <div class="field"><div class="lbl" style="color:#1e293b">Photo (optional)</div><div class="row"><span class="btn" style="background:#f1f5f9;color:#1e293b" data-pin="B" data-at="r">Add photo</span></div></div>
+        <div class="field"><div class="lbl" style="color:#1e293b">Article / item name *</div><div class="inp" style="background:#fafaf9;color:#1e293b;border-color:#e2e8f0" data-pin="A" data-at="in">Black charging cable</div></div>
+        <div class="field"><div class="lbl" style="color:#1e293b">Notes (optional)</div><div class="inp ta" style="background:#fafaf9;color:#1e293b;border-color:#e2e8f0">Was plugged into the socket next to the bed</div></div>
+        <div class="field"><div class="lbl" style="color:#1e293b">Photo (optional)</div><div class="row"><span class="btn xl light" data-pin="B" data-at="r">Add photo</span></div></div>
       </div>
-      <div class="mf"><span class="btn xl" data-pin="C" data-at="r">Submit report</span><span class="btn" style="background:transparent;color:#64748b;margin-left:28px">Cancel</span></div>
+      <div class="mf"><span class="btn xl" data-pin="C" data-at="r">Submit report</span><span class="btn xl" style="background:transparent;color:#64748b;margin-left:28px">Cancel</span></div>
     </div>
   </div>
 </div>
