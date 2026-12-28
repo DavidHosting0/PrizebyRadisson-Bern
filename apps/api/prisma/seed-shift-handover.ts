@@ -146,16 +146,12 @@ const LATE_TASKS: SeedTask[] = [
     label: 'Automatische Zimmeraufteilung überprüfen',
   },
   {
-    code: 'assign_all_rooms',
-    label: 'Allen Gästen Zimmer zuweisen',
-  },
-  {
     code: 'keep_fo_tidy',
     label: 'Front Office sauber und ordentlich halten',
   },
   {
     code: 'check_cleanliness',
-    label: 'Auf Sauberkeit prüfen, sichtbaren Schmutz reinigen',
+    label: 'Lobby auf Sauberkeit prüfen, sichtbaren Schmutz reinigen',
   },
   {
     code: 'clean_tables',
@@ -166,16 +162,8 @@ const LATE_TASKS: SeedTask[] = [
     label: 'Kaffeestation auffüllen und reinigen',
   },
   {
-    code: 'water_drained',
-    label: 'Wasser abgelaufen?',
-  },
-  {
     code: 'water_station',
     label: 'Wasserstation auffüllen und reinigen',
-  },
-  {
-    code: 'kettle',
-    label: 'Wasserkocher auffüllen',
   },
   {
     code: 'wash_cups',
@@ -196,10 +184,6 @@ const LATE_TASKS: SeedTask[] = [
   {
     code: 'bern_city_mail',
     label: 'Bern-City-E-Mails auf neue Gästeanfragen prüfen und beantworten',
-  },
-  {
-    code: 'reply_emails',
-    label: 'E-Mails beantworten',
   },
   {
     code: 'puzzle_requests',
