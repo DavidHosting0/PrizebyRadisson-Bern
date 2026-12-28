@@ -35,8 +35,8 @@ function SearchButton() {
 }
 
 /**
- * Top bar of the front office pages: area icon, title, tools and the page's own buttons on the
- * page background, without an edge towards the sidebar. Styles in category-nav.css.
+ * Top bar of the front office, supervisor and admin pages: icon, title, tools and the page's own
+ * buttons on the page background, without an edge towards the sidebar. Styles in category-nav.css.
  * In the phone view the title goes into the header of PhoneShell instead.
  */
 export function PageBar({
@@ -83,15 +83,17 @@ export function PageBar({
           <SearchButton />
           <LanguageSwitcher compact onDark />
           <ThemeToggle className="fo-tool" />
-          <button
-            type="button"
-            className="fo-tool"
-            onClick={settings.onEnterMobile}
-            title={t('mobileView')}
-            aria-label={t('mobileView')}
-          >
-            <DuoPhone className="h-5 w-5" />
-          </button>
+          {settings.onEnterMobile && (
+            <button
+              type="button"
+              className="fo-tool"
+              onClick={settings.onEnterMobile}
+              title={t('mobileView')}
+              aria-label={t('mobileView')}
+            >
+              <DuoPhone className="h-5 w-5" />
+            </button>
+          )}
           <NotificationBell variant="bar" />
         </div>
         <div className="fo-bar-actions">{actions}</div>

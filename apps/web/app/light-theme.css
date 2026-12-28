@@ -4,6 +4,8 @@
  */
 :root {
   /* Colours for charts and bars that are drawn without classes */
+  /* Share of dark in texts whose colour users pick (role badges) */
+  --tint-darken: 0%;
   --chart-grid: rgb(255 255 255 / 0.09);
   --chart-axis: #94a3b8;
   --chart-line: rgb(148 163 184 / 0.4);
@@ -22,6 +24,7 @@
 html[data-theme='light'] {
   color-scheme: light;
   background-color: #f4f6f9;
+  --tint-darken: 50%;
   --chart-grid: rgb(27 37 51 / 0.1);
   --chart-axis: #59677a;
   --chart-line: rgb(27 37 51 / 0.25);

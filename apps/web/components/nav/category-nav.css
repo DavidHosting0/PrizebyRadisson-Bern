@@ -1,6 +1,6 @@
 /*
  * Category sidebar (components/nav/CategorySidebar.tsx) and top bar (components/nav/PageBar.tsx)
- * of the front office. Same font, corners, lines and shadow as the cards of the pages.
+ * of the front office, the supervisor and the administration. Same font, corners, lines and shadow as the cards of the pages.
  */
 :root {
   --fo-surface: #1a2332;
@@ -241,7 +241,7 @@ html[data-theme='light'] .fo-brand img {
 }
 .fo-desk > div {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, auto);
 }
 .fo-desk > div > * {
   min-width: 0;
@@ -261,6 +261,20 @@ html[data-theme='light'] .fo-brand img {
   font-weight: 600;
   line-height: 21px;
   font-variant-numeric: tabular-nums;
+}
+.fo-desk > .fo-done {
+  display: block;
+  height: 4px;
+  margin: 6px 10px 5px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--fo-line);
+}
+.fo-done > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: #3d9a6a;
 }
 .fo-user {
   display: flex;
@@ -448,10 +462,24 @@ html[data-theme='light'] .fo-brand img {
   flex: none;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   max-width: 100%;
   margin-left: auto;
+}
+/* Buttons of the page are as high as the tools next to them. */
+.fo-bar-actions > :is(a, button),
+.fo-bar-actions > a > button {
+  min-height: 40px;
+  padding-block: 8px;
+}
+.fo-bar-actions > a:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+}
+.fo-bar-actions > a:has(> button) {
+  padding: 0;
 }
 .fo-bar-actions:empty {
   display: none;

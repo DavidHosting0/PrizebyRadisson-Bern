@@ -4,7 +4,7 @@ import type { SupervisorAreaId } from '@/lib/supervisor-areas';
 import { RECEPTION_AREA_ICONS, SUPERVISOR_AREA_ICONS } from '@/components/nav/area-icons';
 
 /**
- * Two-tone icons of the front office and the phone view: strong outline, soft filled layer.
+ * Two-tone icons of the sidebars, the top bar and the phone views: strong outline, soft filled layer.
  * Paths from Phosphor Icons 2.1.1, duotone (https://phosphoricons.com):
  *
  * MIT License
@@ -256,6 +256,54 @@ export function DuoDesktop({ className }: IconProps) {
   );
 }
 
+export function DuoBuildings({ className }: IconProps) {
+  return (
+    <Duo className={className} soft="M136,32V216H40V85.35a8,8,0,0,1,3.56-6.66l80-53.33A8,8,0,0,1,136,32Z">
+      <path d="M240,208H224V96a16,16,0,0,0-16-16H144V32a16,16,0,0,0-24.88-13.32L39.12,72A16,16,0,0,0,32,85.34V208H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM208,96V208H144V96ZM48,85.34,128,32V208H48ZM112,112v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm-32,0v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm0,56v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Zm32,0v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Z" />
+    </Duo>
+  );
+}
+
+export function DuoChart({ className }: IconProps) {
+  return (
+    <Duo className={className} soft="M208,40V208H152V40Z">
+      <path d="M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z" />
+    </Duo>
+  );
+}
+
+export function DuoPlugs({ className }: IconProps) {
+  return (
+    <Duo className={className} soft="M185,127,127,185a24,24,0,0,1-33.94,0L71,162.91A24,24,0,0,1,71,129L129,71a24,24,0,0,1,33.94,0L185,93.09A24,24,0,0,1,185,127Z">
+      <path d="M237.66,18.34a8,8,0,0,0-11.32,0l-52.4,52.41-5.37-5.38a32.05,32.05,0,0,0-45.26,0L100,88.69l-6.34-6.35A8,8,0,0,0,82.34,93.66L88.69,100,65.37,123.31a32,32,0,0,0,0,45.26l5.38,5.37-52.41,52.4a8,8,0,0,0,11.32,11.32l52.4-52.41,5.37,5.38a32.06,32.06,0,0,0,45.26,0L156,167.31l6.34,6.35a8,8,0,0,0,11.32-11.32L167.31,156l23.32-23.31a32,32,0,0,0,0-45.26l-5.38-5.37,52.41-52.4A8,8,0,0,0,237.66,18.34Zm-116.29,161a16,16,0,0,1-22.62,0L76.69,157.25a16,16,0,0,1,0-22.62L100,111.31,144.69,156Zm57.94-57.94h0L156,144.69,111.31,100l23.32-23.31a16,16,0,0,1,22.62,0l22.06,22a16,16,0,0,1,0,22.63ZM88.57,35A8,8,0,0,1,103.43,29l8,20A8,8,0,0,1,96.57,55ZM24.57,93A8,8,0,0,1,35,88.57l20,8A8,8,0,0,1,49,111.43l-20-8A8,8,0,0,1,24.57,93ZM231.43,163a8,8,0,0,1-10.4,4.46l-20-8A8,8,0,1,1,207,144.57l20,8A8,8,0,0,1,231.43,163Zm-64,58.06A8,8,0,0,1,152.57,227l-8-20A8,8,0,0,1,159.43,201Z" />
+    </Duo>
+  );
+}
+
+export function DuoKey({ className }: IconProps) {
+  return (
+    <Duo className={className} soft="M232,98.36C230.73,136.92,198.67,168,160.09,168a71.68,71.68,0,0,1-26.92-5.17h0L120,176H96v24H72v24H40a8,8,0,0,1-8-8V187.31a8,8,0,0,1,2.34-5.65l58.83-58.83h0A71.68,71.68,0,0,1,88,95.91c0-38.58,31.08-70.64,69.64-71.87A72,72,0,0,1,232,98.36Z">
+      <path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z" />
+    </Duo>
+  );
+}
+
+export function DuoWrench({ className }: IconProps) {
+  return (
+    <Duo className={className} soft="M224,96a64,64,0,0,1-94.94,56L73,217A24,24,0,0,1,39,183L104,126.94a64,64,0,0,1,80-90.29L144,80l5.66,26.34L176,112l43.35-40A63.8,63.8,0,0,1,224,96Z">
+      <path d="M226.76,69a8,8,0,0,0-12.84-2.88l-40.3,37.19-17.23-3.7-3.7-17.23,37.19-40.3A8,8,0,0,0,187,29.24,72,72,0,0,0,88,96,72.34,72.34,0,0,0,94,124.94L33.79,177c-.15.12-.29.26-.43.39a32,32,0,0,0,45.26,45.26c.13-.13.27-.28.39-.42L131.06,162A72,72,0,0,0,232,96,71.56,71.56,0,0,0,226.76,69ZM160,152a56.14,56.14,0,0,1-27.07-7,8,8,0,0,0-9.92,1.77L67.11,211.51a16,16,0,0,1-22.62-22.62L109.18,133a8,8,0,0,0,1.77-9.93,56,56,0,0,1,58.36-82.31l-31.2,33.81a8,8,0,0,0-1.94,7.1L141.83,108a8,8,0,0,0,6.14,6.14l26.35,5.66a8,8,0,0,0,7.1-1.94l33.81-31.2A56.06,56.06,0,0,1,160,152Z" />
+    </Duo>
+  );
+}
+
+export function DuoCoffee({ className }: IconProps) {
+  return (
+    <Duo className={className} soft="M208,88v48a88,88,0,0,1-51.3,80H83.3A88,88,0,0,1,32,136V88Z">
+      <path d="M80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm40,8a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,120,64Zm32,0a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,152,64Zm96,56v8a40,40,0,0,1-37.51,39.91,96.59,96.59,0,0,1-27,40.09H208a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H56.54A96.3,96.3,0,0,1,24,136V88a8,8,0,0,1,8-8H208A40,40,0,0,1,248,120ZM200,96H40v40a80.27,80.27,0,0,0,45.12,72h69.76A80.27,80.27,0,0,0,200,136Zm32,24a24,24,0,0,0-16-22.62V136a95.78,95.78,0,0,1-1.2,15A24,24,0,0,0,232,128Z" />
+    </Duo>
+  );
+}
+
 export function IconMenu({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 256 256" fill="currentColor" aria-hidden>
@@ -308,7 +356,7 @@ export function receptionAreaIcon(id: ReceptionAreaId): ComponentType<IconProps>
   return RECEPTION_ICONS[id] ?? RECEPTION_AREA_ICONS[id];
 }
 
-const SUPERVISOR_PHONE_ICONS: Partial<Record<SupervisorAreaId, ComponentType<IconProps>>> = {
+const SUPERVISOR_ICONS: Partial<Record<SupervisorAreaId, ComponentType<IconProps>>> = {
   start: DuoStart,
   chat: DuoChat,
   board: DuoBoard,
@@ -319,7 +367,7 @@ const SUPERVISOR_PHONE_ICONS: Partial<Record<SupervisorAreaId, ComponentType<Ico
   setup: DuoSetup,
 };
 
-/** Icon of a supervisor area in the phone view; an area without an own two-tone icon gets the one of the sidebar. */
-export function supervisorPhoneIcon(id: SupervisorAreaId): ComponentType<IconProps> {
-  return SUPERVISOR_PHONE_ICONS[id] ?? SUPERVISOR_AREA_ICONS[id];
+/** Icon of a supervisor area; areas without a two-tone icon keep their filled one. */
+export function supervisorAreaIcon(id: SupervisorAreaId): ComponentType<IconProps> {
+  return SUPERVISOR_ICONS[id] ?? SUPERVISOR_AREA_ICONS[id];
 }

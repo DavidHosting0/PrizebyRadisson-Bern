@@ -9,7 +9,8 @@ import { filterNavByPermission, hasPermission, RECEPTION_MOBILE_NAV, type NavIte
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { DuoChat, DuoLost, DuoRooms, DuoService, IconPlus } from '@/components/nav/duotone-icons';
 import { PhoneShell } from '@/components/nav/PhoneShell';
-import { UserRow, useReceptionMenu } from '@/components/nav/ReceptionSidebar';
+import { useReceptionMenu } from '@/components/nav/ReceptionSidebar';
+import { UserRow } from '@/components/nav/UserRow';
 
 const TAB_ICONS: Record<string, typeof DuoService> = {
   '/r/m/requests': DuoService,

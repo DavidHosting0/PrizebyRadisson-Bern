@@ -274,7 +274,11 @@ export function BoardRoomCard({
               )}
             </div>
           )}
-          <RoomOccupancyGuestLine occupancy={room.occupancy} onColor={onDark} />
+          <RoomOccupancyGuestLine
+            occupancy={room.occupancy}
+            onColor={onDark}
+            colorClass={kind === 'restant' ? t.title : undefined}
+          />
           <RoomOccupancyBadges occupancy={room.occupancy} onColor={onDark} size="sm" />
           {kind === 'departure' && room.occupancy && !(room.occupancy.checkOut || room.occupancy.ocoDone) && (
             <p className={clsx('mt-1 text-[11px] font-medium', onDark ? 'text-amber-100' : 'text-amber-900')}>

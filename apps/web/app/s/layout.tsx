@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import '@/components/nav/category-nav.css';
@@ -14,12 +14,15 @@ import {
   hasPermission,
   SUPERVISOR_NAV,
 } from '@/lib/permission-routes';
+import { findNavArea } from '@/lib/nav-areas';
 import { toDesktopPath, toPhonePath } from '@/lib/phone-mode';
-import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
+import { SUPERVISOR_AREAS } from '@/lib/supervisor-areas';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/Button';
 import { SupervisorSidebar } from '@/components/nav/SupervisorSidebar';
 import { APP_TOP_BAR_CLASS } from '@/components/nav/app-top-bar';
+import { supervisorAreaIcon } from '@/components/nav/duotone-icons';
+import { PageBarProvider } from '@/components/nav/page-bar-context';
 import { SupervisorMobileModeProvider, useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
 import { SupervisorMobileShell } from '@/components/supervisor/SupervisorMobileShell';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
@@ -28,11 +31,15 @@ import { PushPermissionBanner } from '@/components/notifications/PushPermissionB
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
-import { SidebarSettingsButton } from '@/components/nav/SidebarSettingsButton';
 import { useRoomsRealtime } from '@/lib/hooks/useRoomsRealtime';
 import { useNavCounts } from '@/lib/hooks/useNavCounts';
 
 const baseNav = SUPERVISOR_NAV;
+
+/** Icon of the category a page belongs to, for the top bar. */
+function iconForPath(path: string) {
+  return supervisorAreaIcon(findNavArea(path, SUPERVISOR_AREAS, '/s')?.id ?? 'start');
+}
 
 export default function SupervisorLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -51,6 +58,7 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
   const { mobileUi, hydrated, enterMobile } = useSupervisorMobileMode();
   const { data: navCounts } = useNavCounts(!!user && hydrated);
   const [profileOpen, setProfileOpen] = useState(false);
+  const pageBar = useMemo(() => ({ icon: iconForPath(path), onEnterMobile: enterMobile }), [path, enterMobile]);
   useRoomsRealtime();
 
   // A few pages have an own phone version; all others are the same in both views.
@@ -78,8 +86,8 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
 
   if (loading || !user || !hydrated || redirecting) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted p-4">
-        <p className="text-sm text-ink-muted">{t('loading')}</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#121a26] p-4">
+        <p className="text-sm text-sidebar-muted">{t('loading')}</p>
       </div>
     );
   }
@@ -113,7 +121,7 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={clsx(
-        'flex flex-col bg-sidebar md:h-dvh md:flex-row md:overflow-hidden',
+        'flex flex-col bg-[#121a26] md:h-dvh md:flex-row md:overflow-hidden',
         isChat ? 'h-dvh overflow-hidden' : 'min-h-screen',
       )}
     >
@@ -123,29 +131,9 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
         path={path}
         counts={navCounts}
         canReadReservations={hasPermission(user, 'RESERVATIONS_READ')}
-        railTools={
-          <>
-            <NotificationBell variant="onDark" />
-            <SidebarSettingsButton onClick={() => setProfileOpen(true)} />
-          </>
-        }
-        footer={
-          <div className="space-y-2">
-            <div>
-              <p className="truncate text-sm font-medium text-white">
-                {formatUserWithTitlePrefix(user.name, user.titlePrefix)}
-              </p>
-              <p className="truncate text-xs text-sidebar-muted">{user.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={signOut}
-              className="text-xs font-medium text-sidebar-muted transition-colors hover:text-white"
-            >
-              {t('signOut')}
-            </button>
-          </div>
-        }
+        user={user}
+        onOpenProfile={() => setProfileOpen(true)}
+        onSignOut={signOut}
       />
 
       <div
@@ -177,7 +165,7 @@ function SupervisorLayoutInner({ children }: { children: React.ReactNode }) {
             isChat ? 'h-full overflow-hidden' : 'overflow-y-auto md:overflow-hidden',
           )}
         >
-          {children}
+          <PageBarProvider value={pageBar}>{children}</PageBarProvider>
         </main>
       </div>
       <ProfilePhotoSheet open={profileOpen} onClose={() => setProfileOpen(false)} />

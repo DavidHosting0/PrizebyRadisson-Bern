@@ -3,16 +3,16 @@
 import { createContext, useContext, type ComponentType } from 'react';
 
 /**
- * Areas with the new top bar provide this in their layout (the reception, `/r`, and the phone view
- * of `/r` and `/s`). AppPageChrome then draws PageBar instead of the older title row, and
- * AppChromeTools draws nothing, because the bar or the phone menu has search, language, theme and
- * notifications itself.
+ * The layouts of the front office, the supervisor and the administration provide this. AppPageChrome
+ * then draws PageBar instead of the plain title row, and AppChromeTools draws nothing, because the
+ * bar or the phone menu has search, language, theme and notifications itself.
  */
 export type PageBarSettings =
   | {
-      /** Icon of the area the page belongs to. */
+      /** Icon of the page or its area. */
       icon: ComponentType<{ className?: string }>;
-      onEnterMobile: () => void;
+      /** Missing in areas without a phone mode. */
+      onEnterMobile?: () => void;
     }
   | {
       /** Phone view: element in the header that takes the title (see PhoneShell). */

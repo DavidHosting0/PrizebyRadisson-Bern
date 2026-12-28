@@ -43,8 +43,6 @@ export function toDesktopPath(path: string): string {
   return hit ? hit[1] : path;
 }
 
-const CHANGED = 'hk-phone-mode';
-
 export function readPhoneMode(area: PhoneArea): boolean {
   return typeof window !== 'undefined' && window.localStorage.getItem(PHONE_MODE_KEYS[area]) === '1';
 }
@@ -52,17 +50,6 @@ export function readPhoneMode(area: PhoneArea): boolean {
 export function storePhoneMode(area: PhoneArea, on: boolean) {
   if (on) window.localStorage.setItem(PHONE_MODE_KEYS[area], '1');
   else window.localStorage.removeItem(PHONE_MODE_KEYS[area]);
-  window.dispatchEvent(new Event(CHANGED));
-}
-
-/** Calls back when the mode changes here or in another tab. */
-export function subscribePhoneMode(onChange: () => void) {
-  window.addEventListener(CHANGED, onChange);
-  window.addEventListener('storage', onChange);
-  return () => {
-    window.removeEventListener(CHANGED, onChange);
-    window.removeEventListener('storage', onChange);
-  };
 }
 
 /** First page of the phone mode: the first tab of the bottom bar the user may open. */

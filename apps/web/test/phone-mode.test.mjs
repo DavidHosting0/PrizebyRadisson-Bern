@@ -1,5 +1,6 @@
 /**
- * lib/phone-mode.ts and lib/theme.ts: which page the phone view opens, and where it has a light theme.
+ * lib/phone-mode.ts, lib/theme.ts and lib/nav-areas.ts: which page the phone view opens, light or dark
+ * on the first paint, and the area a page belongs to.
  *
  *   npm test -w @housekeeping/web
  */
@@ -23,7 +24,10 @@ async function load(file) {
 }
 
 const { getPhoneHome, getStartPath, toDesktopPath, toPhonePath } = await load('lib/phone-mode.ts');
-const { hasLightTheme, THEME_SCRIPT } = await load('lib/theme.ts');
+const { THEME_SCRIPT } = await load('lib/theme.ts');
+const { findNavArea } = await load('lib/nav-areas.ts');
+const { RECEPTION_AREAS } = await load('lib/reception-areas.ts');
+const { SUPERVISOR_AREAS } = await load('lib/supervisor-areas.ts');
 
 /** All pages of an area as paths; `[id]` becomes `x`. */
 function pagesOf(area) {
@@ -80,28 +84,24 @@ test('the app opens on the first tab in the phone view', () => {
   delete globalThis.window;
 });
 
-test('light theme: front office always, supervisor only in the phone view', () => {
-  assert.equal(hasLightTheme('/r/arrivals', false), true);
-  assert.equal(hasLightTheme('/s/board', false), false);
-  assert.equal(hasLightTheme('/s/board', true), true);
-  assert.equal(hasLightTheme('/h', true), false);
-
-  // The script for the first paint has to decide the same way.
-  const paint = (pathname, stored) => {
+test('light theme: the first paint follows the last choice on this device', () => {
+  const paint = (stored) => {
     const document = { documentElement: { dataset: {} } };
-    new Function('location', 'localStorage', 'document', THEME_SCRIPT)(
-      { pathname },
-      { getItem: (k) => stored[k] ?? null },
-      document,
-    );
+    new Function('localStorage', 'document', THEME_SCRIPT)({ getItem: (k) => stored[k] ?? null }, document);
     return document.documentElement.dataset.theme;
   };
-  const light = { hk_theme_last: 'light' };
-  assert.equal(paint('/r', light), 'light');
-  assert.equal(paint('/r', {}), undefined);
-  assert.equal(paint('/s/m', light), undefined);
-  assert.equal(paint('/s/m', { ...light, hk_supervisor_mobile_ui: '1' }), 'light');
-  assert.equal(paint('/h', { ...light, hk_supervisor_mobile_ui: '1' }), undefined);
+  assert.equal(paint({}), undefined);
+  assert.equal(paint({ hk_theme_last: 'dark' }), undefined);
+  assert.equal(paint({ hk_theme_last: 'light' }), 'light');
+});
+
+test('every page of the front office and the supervisor finds its area', () => {
+  const area = (path) => findNavArea(path, path.startsWith('/r') ? RECEPTION_AREAS : SUPERVISOR_AREAS, path.slice(0, 2))?.id;
+  assert.equal(area('/s'), 'start');
+  assert.equal(area('/s/board'), 'board');
+  assert.equal(area('/s/room-management/x'), area('/s/room-management'));
+  assert.equal(area('/r/bernticket/import'), area('/r/bernticket'));
+  assert.equal(area('/s/unknown'), undefined);
 });
 
 test('the texts of the phone view exist in every language', () => {

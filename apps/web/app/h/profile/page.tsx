@@ -19,7 +19,7 @@ export default function HousekeeperProfilePage() {
   const chatRole = user ? userTitlePrefixLabel(resolveChatTitlePrefix(user)) : '';
 
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] flex-col p-4">
+    <div className="flex flex-1 flex-col p-4">
       <div className="space-y-6">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-white">{t('title')}</h1>
@@ -62,7 +62,7 @@ export default function HousekeeperProfilePage() {
       </div>
 
       <footer className="mt-auto pt-8">
-        <ExtensionDownloadLink />
+        <ExtensionDownloadLink onDark />
       </footer>
 
       <ProfilePhotoSheet open={photoOpen} onClose={() => setPhotoOpen(false)} />

@@ -1,16 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { matchNavHref } from '@/lib/nav-areas';
-import type { AreaSidebarArea, NavBadge } from '@/components/nav/AreaSidebar';
 import { CaretRight, DuoSidebar } from '@/components/nav/duotone-icons';
 
-export type CategorySidebarArea = AreaSidebarArea & {
+export type BadgeTone = 'urgent' | 'attention' | 'info';
+export type NavBadge = { count: number; tone: BadgeTone; title: string };
+
+export type CategorySidebarArea = {
+  id: string;
+  label: string;
+  description?: string;
+  icon: ComponentType<{ className?: string }>;
+  /** Pages the user may open (already permission-filtered). Areas without pages are hidden. */
+  items: Array<{ href: string; label: string; badge?: NavBadge | null }>;
+  /** `bottom` areas sit at the foot of the sidebar (backup, settings pages). */
+  placement?: 'main' | 'bottom';
+  /** Icon in amber (front office backup). */
+  warning?: boolean;
   /** Leaves a small gap above, so related areas read as one group. */
   startsGroup?: boolean;
+  /** One wide page (the assignment board): the sidebar folds to icons while it is open. */
+  wide?: boolean;
 };
 
 export function Count({ badge }: { badge: NavBadge }) {
@@ -106,9 +120,10 @@ export function CategoryArea({
 }
 
 /**
- * Desktop sidebar of the front office: one floating card with all categories. Categories with
- * several pages fold open in place, categories with one page are links. It can be folded to
- * icons; a click on a category then opens the card until a page is chosen.
+ * Desktop sidebar of the front office, the supervisor and the administration: one floating card
+ * with all categories. Categories with several pages fold open in place, categories with one page
+ * are links. It can be folded to icons; a click on a category then opens the card until a page is
+ * chosen.
  * Styles in category-nav.css.
  */
 export function CategorySidebar({
@@ -140,7 +155,9 @@ export function CategorySidebar({
     areas.flatMap((a) => a.items.map((i) => i.href)),
     rootHref,
   );
-  const activeId = areas.find((a) => a.items.some((i) => i.href === activeHref))?.id ?? null;
+  const activeArea = areas.find((a) => a.items.some((i) => i.href === activeHref));
+  const activeId = activeArea?.id ?? null;
+  const wide = !!activeArea?.wide;
 
   const [collapsed, setCollapsed] = useState(
     () => typeof window !== 'undefined' && window.localStorage.getItem(collapsedKey) === '1',
@@ -148,7 +165,7 @@ export function CategorySidebar({
   /** Folded sidebar that is open for a moment to choose a page. */
   const [peek, setPeek] = useState(false);
   const [open, setOpen] = useState<string[]>(activeId ? [activeId] : []);
-  const rail = collapsed && !peek;
+  const rail = (collapsed || wide) && !peek;
 
   useEffect(() => {
     if (activeId) setOpen([activeId]);
@@ -178,6 +195,10 @@ export function CategorySidebar({
   }, [peek]);
 
   const fold = () => {
+    if (wide) {
+      setPeek(rail);
+      return;
+    }
     const next = !rail;
     setPeek(false);
     setCollapsed(next);

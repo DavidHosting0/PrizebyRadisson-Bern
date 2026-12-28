@@ -8,13 +8,10 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { readPhoneMode, subscribePhoneMode } from '@/lib/phone-mode';
-import { hasLightTheme, THEME_LAST_KEY, THEME_USERS_KEY, type Theme } from '@/lib/theme';
+import { THEME_LAST_KEY, THEME_USERS_KEY, type Theme } from '@/lib/theme';
 
 type ThemeCtx = {
   /** What is on screen now. */
@@ -37,6 +34,14 @@ function readChoices(): Record<string, Theme> {
   }
 }
 
+function readLast(): Theme {
+  try {
+    return window.localStorage.getItem(THEME_LAST_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 function store(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
@@ -47,17 +52,12 @@ function store(key: string, value: string) {
 
 /**
  * Light or dark, chosen by each user. The choice is kept per user id because several people
- * share the front office computers. The light colours come from theme/light-theme.cjs and
- * apply while <html> has data-theme="light".
+ * share the front office computers. Without a user (sign-in, help pages) the last choice on this
+ * device stays. The light colours come from theme/light-theme.cjs and apply while <html> has
+ * data-theme="light".
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const path = usePathname();
   const { user, loading } = useAuth();
-  const supervisorPhoneMode = useSyncExternalStore(
-    subscribePhoneMode,
-    () => readPhoneMode('supervisor'),
-    () => false,
-  );
   const [choices, setChoices] = useState<Record<string, Theme> | null>(null);
 
   useIsoLayoutEffect(() => setChoices(readChoices()), []);
@@ -70,9 +70,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const userId = user?.id;
-  const choice: Theme = userId && choices?.[userId] === 'light' ? 'light' : 'dark';
-  const theme: Theme = hasLightTheme(path, supervisorPhoneMode) ? choice : 'dark';
   const ready = !loading && choices !== null;
+  const theme: Theme = !ready ? 'dark' : !userId ? readLast() : choices[userId] === 'light' ? 'light' : 'dark';
 
   useIsoLayoutEffect(() => {
     // Until the user is known, the page keeps what the script in the root layout has set.
@@ -83,8 +82,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [ready, theme]);
 
   useEffect(() => {
-    if (ready && userId) store(THEME_LAST_KEY, choice);
-  }, [ready, userId, choice]);
+    if (ready && userId) store(THEME_LAST_KEY, theme);
+  }, [ready, userId, theme]);
 
   const setTheme = useCallback(
     (next: Theme) => {

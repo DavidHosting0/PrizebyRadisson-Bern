@@ -14,9 +14,6 @@ import { AutoAssignSetupModal } from '@/components/supervisor/AutoAssignModal';
 import { RoomSlideOver } from '@/components/supervisor/RoomSlideOver';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { Button } from '@/components/ui/Button';
-import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
-import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
-import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
 import { useToast } from '@/components/toast/ToastProvider';
 import { useTranslations } from 'next-intl';
 import { useNavCounts } from '@/lib/hooks/useNavCounts';
@@ -114,7 +111,6 @@ export default function SupervisorBoardPage() {
   const { data: navCounts } = useNavCounts(true);
   const houseRooms = navCounts?.rooms ?? null;
   const today = hotelTodayIso();
-  const { enterMobile } = useSupervisorMobileMode();
   const [floor, setFloor] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [panelRoomId, setPanelRoomId] = useState<string | null>(null);
@@ -555,18 +551,6 @@ export default function SupervisorBoardPage() {
         }
         actions={
           <>
-            <div className="hidden items-center gap-2 md:flex">
-              <CommandPaletteTrigger onDark className="min-h-[40px] gap-2 px-3 text-xs" />
-              <LanguageSwitcher compact onDark />
-              <Button
-                type="button"
-                variant="ghost"
-                className="min-h-[40px] border border-sidebar-border bg-transparent px-3 text-xs text-sidebar-muted hover:bg-white/10 hover:text-white"
-                onClick={enterMobile}
-              >
-                Mobile view
-              </Button>
-            </div>
             <Link
               href="/s/public-areas"
               className="inline-flex min-h-[40px] items-center rounded-btn border border-sidebar-border bg-sidebar-hover px-3 text-sm font-medium text-white transition hover:bg-white/10"

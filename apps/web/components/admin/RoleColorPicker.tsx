@@ -55,19 +55,19 @@ export function RoleColorPicker({
           style={{ backgroundColor: HEX.test(hex) ? hex : '#99aab5' }}
         />
         <div className="flex-1">
-          <label className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Custom hex</label>
+          <label className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">Custom hex</label>
           <input
             value={hex}
             onChange={(e) => commit(e.target.value)}
             spellCheck={false}
             maxLength={7}
-            className="mt-1 w-full min-h-[40px] rounded-btn border border-border bg-surface px-3 font-mono text-sm focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
+            className="mt-1 w-full min-h-[40px] rounded-btn border border-sidebar-border bg-sidebar px-3 font-mono text-sm text-white focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
             placeholder="#5865f2"
           />
         </div>
       </div>
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Presets</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">Presets</p>
         <div className="mt-2 grid grid-cols-10 gap-2">
           {PRESETS.map((p) => {
             const active = HEX.test(hex) && hex.toLowerCase() === p.toLowerCase();

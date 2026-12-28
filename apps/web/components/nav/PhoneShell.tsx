@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { emitCommandBus } from '@/lib/command-bus';
@@ -11,21 +10,20 @@ import { toPhonePath } from '@/lib/phone-mode';
 import { InstallAppBanner } from '@/components/InstallAppBanner';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
-import { CategoryArea, Count, type CategorySidebarArea } from '@/components/nav/CategorySidebar';
+import { CategoryArea, type CategorySidebarArea } from '@/components/nav/CategorySidebar';
 import { DuoDesktop, DuoSearch, IconMenu, IconX } from '@/components/nav/duotone-icons';
 import { PageBarProvider } from '@/components/nav/page-bar-context';
+import { PhoneTabs, type PhoneTab } from '@/components/nav/PhoneTabs';
 import { ThemeToggle } from '@/components/nav/ThemeToggle';
 import './phone-shell.css';
-
-export type PhoneTab = { href: string; label: string; icon: ComponentType<{ className?: string }> };
 
 /** Pages that fill the screen and scroll inside: the chat, the map and the handover notes. */
 const FULL_PAGE = /\/(chat|monitor-map|schichtuebergabe)$/;
 
 /**
- * Phone view of the front office and the supervisor: a header with menu, title, search and
- * notifications, a menu from the left with all categories of the desktop sidebar, and a bar at
- * the bottom with the most used pages. Pages put their title into the header through AppPageChrome;
+ * Phone view of the front office, the supervisor and the administration: a header with menu,
+ * title, search and notifications, a menu from the left with all categories of the desktop
+ * sidebar, and a bar at the bottom with the most used pages. Pages put their title into the header through AppPageChrome;
  * for the others the name from the menu stands there. Styles in phone-shell.css.
  */
 export function PhoneShell({
@@ -42,9 +40,10 @@ export function PhoneShell({
 }: {
   /** The same categories as in the desktop sidebar. */
   areas: CategorySidebarArea[];
-  tabs: PhoneTab[];
+  /** Missing in the administration, where no page is used much more than the others. */
+  tabs?: PhoneTab[];
   path: string;
-  /** Section root (`/r`, `/s`), which only matches exactly. */
+  /** Section root (`/r`, `/s`, `/a`), which only matches exactly. */
   rootHref: string;
   /** Card with the numbers of the day. */
   card?: ReactNode;
@@ -54,7 +53,8 @@ export function PhoneShell({
   banners?: ReactNode;
   /** Round button above the bottom bar. */
   action?: ReactNode;
-  onExitPhone: () => void;
+  /** Back to the desktop view; missing where the screen size decides. */
+  onExitPhone?: () => void;
   children: ReactNode;
 }) {
   const t = useTranslations('nav.phone');
@@ -127,7 +127,7 @@ export function PhoneShell({
       ));
 
   return (
-    <div className={clsx('fo-phone', full && 'is-full', !!action && 'has-action')} {...(path.endsWith('/chat') ? { 'data-mobile-shell-chat': '' } : {})}>
+    <div className={clsx('fo-phone', full && 'is-full', !!action && 'has-action', !tabs && 'no-tabs')} {...(path.endsWith('/chat') ? { 'data-mobile-shell-chat': '' } : {})}>
       <div ref={appRef} className="fo-phone-app">
         <header className="fo-top">
           <button
@@ -160,20 +160,12 @@ export function PhoneShell({
           <PageBarProvider value={pageBar}>{children}</PageBarProvider>
         </main>
         {action}
-        <nav className="fo-tabs" aria-label={t('main')} data-mobile-bottom-nav>
-          {tabs.map(({ href, label, icon: Icon }) => {
-            const badge = items.find((item) => item.href === href)?.badge;
-            return (
-              <Link key={href} href={href} aria-current={href === activeHref ? 'page' : undefined}>
-                <i>
-                  <Icon className="h-[22px] w-[22px]" />
-                  {badge && badge.tone !== 'info' && <Count badge={badge} />}
-                </i>
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+        {tabs && (
+          <PhoneTabs
+            tabs={tabs.map((tab) => ({ ...tab, badge: items.find((item) => item.href === tab.href)?.badge }))}
+            activeHref={activeHref}
+          />
+        )}
       </div>
       {!full && <InstallAppBanner />}
 
@@ -209,18 +201,20 @@ export function PhoneShell({
           <div className="fo-menu-tools">
             <ThemeToggle withLabel />
             <LanguageSwitcher named onDark touch />
-            <button
-              type="button"
-              onClick={() => {
-                closeMenu();
-                onExitPhone();
-              }}
-              title={tCommon('desktopView')}
-              aria-label={tCommon('desktopView')}
-            >
-              <DuoDesktop className="h-5 w-5" />
-              <span>{tCommon('desktopShort')}</span>
-            </button>
+            {onExitPhone && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMenu();
+                  onExitPhone();
+                }}
+                title={tCommon('desktopView')}
+                aria-label={tCommon('desktopView')}
+              >
+                <DuoDesktop className="h-5 w-5" />
+                <span>{tCommon('desktopShort')}</span>
+              </button>
+            )}
           </div>
           {user(closeMenu)}
         </div>

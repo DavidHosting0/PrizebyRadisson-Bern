@@ -44,7 +44,7 @@ const LIGHT_TOKENS = { '250,250,249': [255, 255, 255], '244,244,242': [243, 245,
 /** `ink`: already dark, used by the light components (dialogs, buttons, scrims). */
 const INK_TOKEN = '30,41,59';
 
-/** Scrollbars and date fields have hand-written light rules in app/theme.css. */
+/** Scrollbars and date fields have hand-written light rules in app/light-theme.css. */
 const SKIP_SELECTOR = /(^|[\s>+~,(])(html|body|:root)\b|data-theme|\.sidebar-scroll|\.date-input/;
 const COLOR = /#[0-9a-f]{3,8}\b|rgba?\((?:[^()]|\([^()]*\))*\)/gi;
 

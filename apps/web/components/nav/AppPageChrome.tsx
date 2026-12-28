@@ -6,9 +6,8 @@ import { PageBar } from '@/components/nav/PageBar';
 import { usePageBar } from '@/components/nav/page-bar-context';
 
 /**
- * Page title row aligned with AppSidebar logo block
- * (`px-4 py-5` + `min-h-12` + `border-b border-sidebar-border`).
- * In areas that provide PageBarProvider (reception) it is drawn as the newer PageBar.
+ * Title row of a page. In areas that provide PageBarProvider (front office, supervisor,
+ * administration) it is drawn as PageBar, otherwise as a plain row.
  */
 export function AppPageChrome({
   title,

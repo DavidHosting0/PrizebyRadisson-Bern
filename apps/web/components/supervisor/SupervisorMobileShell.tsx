@@ -6,15 +6,11 @@ import { useTranslations } from 'next-intl';
 import type { NavCountsDto } from '@housekeeping/shared';
 import type { Me } from '@/lib/api';
 import { hasPermission, type NavItem } from '@/lib/permission-routes';
-import type { SupervisorAreaId } from '@/lib/supervisor-areas';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
-import { DuoChat, DuoRack, DuoRooms, DuoTasks, supervisorPhoneIcon } from '@/components/nav/duotone-icons';
+import { DuoChat, DuoRack, DuoRooms, DuoTasks } from '@/components/nav/duotone-icons';
 import { PhoneShell } from '@/components/nav/PhoneShell';
-import { UserRow } from '@/components/nav/ReceptionSidebar';
-import { PhoneHouseToday, useSupervisorAreas } from '@/components/nav/SupervisorSidebar';
-
-/** Areas that begin a new group in the menu. */
-const GROUP_STARTS: ReadonlySet<string> = new Set<SupervisorAreaId>(['board', 'team']);
+import { HouseToday, useSupervisorAreas } from '@/components/nav/SupervisorSidebar';
+import { UserRow } from '@/components/nav/UserRow';
 
 /** Phone view of the housekeeping supervisor. */
 export function SupervisorMobileShell({
@@ -56,12 +52,7 @@ export function SupervisorMobileShell({
             : area.id === 'rooms' && canReadRooms
               ? [{ href: '/s/m/rack', label: tNav('rack'), badge: null }]
               : [];
-        return {
-          ...area,
-          icon: supervisorPhoneIcon(area.id as SupervisorAreaId),
-          items: [...own, ...area.items],
-          startsGroup: GROUP_STARTS.has(area.id),
-        };
+        return { ...area, items: [...own, ...area.items] };
       }),
     [desktopAreas, canReadRooms, tNav, tHousekeeper],
   );
@@ -80,7 +71,7 @@ export function SupervisorMobileShell({
       path={path}
       rootHref="/s"
       card={
-        <PhoneHouseToday
+        <HouseToday
           rooms={counts?.rooms}
           boardHref={nav.some((item) => item.href === '/s/board') ? '/s/board' : undefined}
         />

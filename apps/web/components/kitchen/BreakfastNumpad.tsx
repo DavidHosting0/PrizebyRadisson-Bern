@@ -49,7 +49,7 @@ export function BreakfastNumpad({
               'flex h-[52px] items-center justify-center rounded-[14px] border font-semibold tabular-nums transition duration-tap active:scale-[0.97]',
               isFn
                 ? 'border-white/10 bg-white/[0.03] text-sidebar-muted hover:bg-white/[0.06]'
-                : 'border-white/[0.14] bg-white/[0.09] text-2xl text-white hover:bg-white/[0.14]',
+                : 'border-white/[0.14] bg-white/[0.09] text-2xl text-white hover:bg-white/[0.14] light:bg-white light:hover:bg-[#f0f3f7]',
             )}
           >
             {key === 'clear' && <span className="text-[15px] font-bold tracking-wide">C</span>}

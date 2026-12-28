@@ -7,7 +7,7 @@ import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigge
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { usePageBar } from '@/components/nav/page-bar-context';
 
-/** Shared desktop tools for dark AppPageChrome actions (s/a). PageBar (r) has its own. */
+/** Tools next to the title for areas without PageBar, which has its own. */
 export function AppChromeTools({
   onEnterMobile,
   mobileLabel = 'Mobile view',

@@ -23,7 +23,7 @@ import { APP_TOP_BAR_CLASS } from '@/components/nav/app-top-bar';
 import { IconPhone } from '@/components/nav/nav-icons';
 import { receptionAreaIcon } from '@/components/nav/duotone-icons';
 import { PageBarProvider } from '@/components/nav/page-bar-context';
-import { matchNavHref } from '@/lib/nav-areas';
+import { findNavArea } from '@/lib/nav-areas';
 import { toDesktopPath, toPhonePath } from '@/lib/phone-mode';
 import { RECEPTION_AREAS } from '@/lib/reception-areas';
 import { ReceptionUiProvider, useReceptionUi } from '@/app/r/reception-context';
@@ -45,8 +45,7 @@ import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
 
 /** Icon of the category a page belongs to, for the top bar. */
 function iconForPath(path: string) {
-  const href = matchNavHref(path, RECEPTION_AREAS.flatMap((a) => a.hrefs), '/r');
-  return receptionAreaIcon(RECEPTION_AREAS.find((a) => href && a.hrefs.includes(href))?.id ?? 'start');
+  return receptionAreaIcon(findNavArea(path, RECEPTION_AREAS, '/r')?.id ?? 'start');
 }
 
 function ReceptionShell({ children }: { children: React.ReactNode }) {

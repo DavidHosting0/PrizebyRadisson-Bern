@@ -1,13 +1,17 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
-import clsx from 'clsx';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useTranslations } from 'next-intl';
+import '@/components/nav/category-nav.css';
 import { useAuth } from '@/lib/auth-context';
-import { BrandLogo } from '@/components/BrandLogo';
-import { AppSidebar } from '@/components/nav/AppSidebar';
-import { APP_TOP_BAR_CLASS } from '@/components/nav/app-top-bar';
+import { useIsPhone } from '@/lib/hooks/useIsPhone';
+import { matchNavHref } from '@/lib/nav-areas';
+import { CategorySidebar, type CategorySidebarArea } from '@/components/nav/CategorySidebar';
+import { DuoBuildings, DuoChart, DuoGuests, DuoKey, DuoPlugs, DuoSetup } from '@/components/nav/duotone-icons';
+import { PageBarProvider } from '@/components/nav/page-bar-context';
+import { PhoneShell } from '@/components/nav/PhoneShell';
+import { UserRow } from '@/components/nav/UserRow';
 import {
   IconArrivalCheck,
   IconBuilding,
@@ -26,14 +30,9 @@ import {
   IconTicket,
   type NavIcon,
 } from '@/components/nav/nav-icons';
-import type { SidebarNavGroup } from '@/lib/nav-groups';
-import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
-import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
-import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
-import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
-import { SidebarSettingsButton } from '@/components/nav/SidebarSettingsButton';
 
+/** Icon of each page, for the top bar. */
 const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a': IconDash,
   '/a/roles': IconBuilding,
@@ -56,16 +55,25 @@ const ADMIN_NAV_ICONS: Record<string, NavIcon> = {
   '/a/data-keys': IconKey,
 };
 
+const AREA_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  people: DuoGuests,
+  property: DuoBuildings,
+  analytics: DuoChart,
+  integrations: DuoPlugs,
+  'data-keys': DuoKey,
+};
+
 type AdminNavDef = {
   id: string;
   label: string;
-  items: Array<{ href: string; label: string; exact?: boolean }>;
+  items: Array<{ href: string; label: string }>;
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const phone = useIsPhone();
   const t = useTranslations('common');
   const tAdmin = useTranslations('admin');
   const [profileOpen, setProfileOpen] = useState(false);
@@ -76,13 +84,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     else if (user.role !== 'ADMIN') router.replace('/');
   }, [user, loading, router]);
 
-  const groups: SidebarNavGroup[] = useMemo(() => {
+  const areas: CategorySidebarArea[] = useMemo(() => {
     const defs: AdminNavDef[] = [
       {
         id: 'people',
         label: 'People',
         items: [
-          { href: '/a', label: tAdmin('users'), exact: true },
+          { href: '/a', label: tAdmin('users') },
           { href: '/a/roles', label: tAdmin('roles') },
         ],
       },
@@ -127,80 +135,66 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       },
     ];
 
-    return defs.map((g) => ({
-      id: g.id,
-      labelKey: g.id,
-      label: g.label,
-      items: g.items.map((item) => ({
-        href: item.href,
-        labelKey: item.href,
-        label: item.label,
-        permission: 'SETTINGS_WRITE' as const,
-        icon: ADMIN_NAV_ICONS[item.href] ?? IconDash,
-      })),
-    }));
+    return defs.map((def) => ({ ...def, icon: AREA_ICONS[def.id] ?? DuoSetup }));
   }, [tAdmin]);
+
+  const pageBar = useMemo(() => {
+    const href = matchNavHref(pathname, areas.flatMap((area) => area.items.map((item) => item.href)), '/a');
+    return { icon: ADMIN_NAV_ICONS[href ?? '/a'] ?? IconDash };
+  }, [pathname, areas]);
 
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-sidebar p-4">
+      <div className="flex min-h-screen items-center justify-center bg-[#121a26] p-4">
         <p className="text-sm text-sidebar-muted">{t('loading')}</p>
       </div>
     );
   }
 
-  return (
-    <div className="flex min-h-screen flex-col bg-sidebar md:h-dvh md:flex-row md:overflow-hidden">
-      <AppSidebar
-        groups={groups}
-        path={pathname}
-        className="md:sticky md:top-0 md:h-dvh md:self-start"
-        header={<BrandLogo className="brightness-0 invert" />}
-        footer={
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <SidebarSettingsButton onClick={() => setProfileOpen(true)} />
-              <NotificationBell variant="onDark" />
-            </div>
-            <div>
-              <p className="truncate text-sm font-medium text-white">
-                {formatUserWithTitlePrefix(user.name, user.titlePrefix)}
-              </p>
-              <p className="truncate text-xs text-sidebar-muted">{user.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                router.replace('/login');
-              }}
-              className="text-xs font-medium text-sidebar-muted transition-colors hover:text-white"
-            >
-              {t('signOut')}
-            </button>
-          </div>
-        }
-      />
+  const signOut = () => {
+    logout();
+    router.replace('/login');
+  };
+  const profile = <ProfilePhotoSheet open={profileOpen} onClose={() => setProfileOpen(false)} />;
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:h-dvh md:overflow-hidden">
-        <header
-          className={clsx(
-            'flex items-center justify-between gap-3 px-5 py-3 md:hidden',
-            APP_TOP_BAR_CLASS,
+  if (phone) {
+    return (
+      <>
+        <PhoneShell
+          areas={areas}
+          path={pathname}
+          rootHref="/a"
+          user={(closeMenu) => (
+            <UserRow
+              user={user}
+              onOpenProfile={() => {
+                closeMenu();
+                setProfileOpen(true);
+              }}
+              onSignOut={signOut}
+            />
           )}
         >
-          <BrandLogo compact className="brightness-0 invert" />
-          <div className="flex items-center gap-2">
-            <CommandPaletteTrigger onDark className="min-h-[36px] gap-2 px-2 text-xs" />
-            <LanguageSwitcher compact onDark />
-            <NotificationBell variant="onDark" />
-          </div>
-        </header>
-        <main className="sidebar-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-[#121a26] md:overflow-hidden">
           {children}
-        </main>
-      </div>
-      <ProfilePhotoSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
+        </PhoneShell>
+        {profile}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-[#121a26]">
+      <CategorySidebar
+        areas={areas}
+        path={pathname}
+        rootHref="/a"
+        storageKey="admin"
+        user={<UserRow user={user} onOpenProfile={() => setProfileOpen(true)} onSignOut={signOut} />}
+      />
+      <main className="sidebar-scroll flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#121a26]">
+        <PageBarProvider value={pageBar}>{children}</PageBarProvider>
+      </main>
+      {profile}
     </div>
   );
 }

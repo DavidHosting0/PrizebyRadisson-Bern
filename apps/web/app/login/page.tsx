@@ -80,7 +80,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-sidebar via-sidebar/50 to-transparent" aria-hidden />
       </section>
 
-      <section className="relative hidden min-h-screen overflow-hidden lg:flex lg:w-[44%] xl:w-[42%]">
+      <section className="relative hidden min-h-screen overflow-hidden bg-black lg:flex lg:w-[44%] xl:w-[42%]">
         <Image
           src="/login-hotel.png"
           alt="Prize by Radisson Bern"
@@ -90,16 +90,16 @@ export default function LoginPage() {
           sizes="(min-width: 1024px) 44vw, 0px"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-sidebar via-sidebar/75 to-sidebar/35"
+          className="absolute inset-0 bg-gradient-to-t from-sidebar via-sidebar/75 to-sidebar/35 light:from-black/85 light:via-black/60 light:to-black/20"
           aria-hidden
         />
         <div className="relative z-10 flex min-h-screen flex-col justify-between px-10 py-10 xl:px-12 xl:py-12">
-          <BrandLogo link={false} className="brightness-0 invert" />
+          <BrandLogo link={false} className="[filter:brightness(0)_invert(1)]" />
           <div>
             <h2 className="max-w-md text-3xl font-semibold leading-tight tracking-tight text-white xl:text-4xl">
               {t('title')}
             </h2>
-            <p className="mt-4 max-w-sm text-base leading-relaxed text-sidebar-muted">
+            <p className="mt-4 max-w-sm text-base leading-relaxed text-sidebar-muted light:text-white/85">
               {t('subtitle')}
             </p>
           </div>
