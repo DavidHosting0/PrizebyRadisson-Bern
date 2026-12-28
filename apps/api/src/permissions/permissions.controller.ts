@@ -156,6 +156,18 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
     ],
   },
   {
+    id: 'print',
+    label: 'Printing',
+    entries: [
+      {
+        code: PermissionCode.PRINT_DOCUMENTS,
+        title: 'Print at the front office',
+        description:
+          'Send registration cards to the front office printers. Only works for Reception and Admin accounts. Included in Reception Full.',
+      },
+    ],
+  },
+  {
     id: 'arrival-check',
     label: 'Arrival Check',
     entries: [

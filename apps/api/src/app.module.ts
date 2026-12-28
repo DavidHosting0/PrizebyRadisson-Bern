@@ -48,6 +48,7 @@ import { BreakfastModule } from './breakfast/breakfast.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ReviewAnalyzerModule } from './review-analyzer/review-analyzer.module';
 import { ReviewReplyModule } from './review-reply/review-reply.module';
+import { PrintModule } from './print/print.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -104,6 +105,7 @@ import configuration from './config/configuration';
     ActivityLogModule,
     ReviewAnalyzerModule,
     ReviewReplyModule,
+    PrintModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

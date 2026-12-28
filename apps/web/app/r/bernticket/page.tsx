@@ -272,7 +272,7 @@ function BernTicketsView() {
             ) : items.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-sidebar-muted">{filtered ? t('emptyFiltered') : t('empty')}</p>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full min-w-[56rem] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-sidebar-border bg-[#1A2332] text-left text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">

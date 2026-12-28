@@ -1,4 +1,5 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
 
 const config: Config = {
   content: ['./app/**/*.{js,ts,tsx}', './components/**/*.{js,ts,tsx}'],
@@ -47,7 +48,8 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  // `light:` for the few places where the derived light colour (theme/light-theme.cjs) does not fit
+  plugins: [plugin(({ addVariant }) => addVariant('light', 'html[data-theme="light"] &'))],
 };
 
 export default config;

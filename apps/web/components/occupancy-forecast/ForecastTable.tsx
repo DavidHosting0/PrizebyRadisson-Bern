@@ -20,7 +20,7 @@ const GUESTS_CELL = 'hidden [@container(min-width:940px)]:table-cell';
 
 /** Rooms left: a worded badge beside the number, or the number itself in colour where the table is narrow. */
 const FREE_TONE: Record<Availability, { number: string; badge: string }> = {
-  full: { number: '[@container(max-width:859.98px)]:bg-[#C2413A]', badge: 'bg-[#C2413A] text-white' },
+  full: { number: '[@container(max-width:859.98px)]:bg-[#C2413A] [@container(max-width:859.98px)]:text-white', badge: 'bg-[#C2413A] text-white' },
   nearlyFull: {
     number: '[@container(max-width:859.98px)]:bg-amber-400/20 [@container(max-width:859.98px)]:text-amber-200',
     badge: 'bg-amber-400/20 text-amber-200',

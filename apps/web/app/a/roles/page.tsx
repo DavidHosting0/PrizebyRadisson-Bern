@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
@@ -12,6 +13,9 @@ import { RoleColorPicker } from '@/components/admin/RoleColorPicker';
 import { PermissionCategoryList } from '@/components/admin/roles/PermissionCategoryList';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import { useAccountTypeLabel } from '@/lib/account-type-label';
+import { useLocale } from '@/lib/locale-context';
+import { permissionDescription, permissionTitle } from '@/lib/permission-texts';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 
@@ -36,7 +40,8 @@ type RoleMember = {
   avatarUrl: string | null;
 };
 
-type RoleDetail = RoleSummary & {
+/** `GET /roles/:id` sends the members themselves, not their number. */
+type RoleDetail = Omit<RoleSummary, 'memberCount'> & {
   members: RoleMember[];
 };
 
@@ -60,6 +65,12 @@ type DirectoryUser = {
 
 type Tab = 'display' | 'permissions' | 'members';
 
+const TABS: { id: Tab; text: 'tabDisplay' | 'tabPermissions' | 'tabMembers' }[] = [
+  { id: 'display', text: 'tabDisplay' },
+  { id: 'permissions', text: 'tabPermissions' },
+  { id: 'members', text: 'tabMembers' },
+];
+
 function parseApiError(raw: string): string {
   try {
     const j = JSON.parse(raw) as { message?: string | string[] };
@@ -68,13 +79,16 @@ function parseApiError(raw: string): string {
   } catch {
     /* plain text */
   }
-  return raw || 'Request failed';
+  return raw;
 }
 
 export default function AdminRolesPage() {
   const { user: me } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
+  const t = useTranslations('admin.rolePage');
+  const tAdmin = useTranslations('admin');
+  const tToast = useTranslations('toast');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('display');
 
@@ -109,16 +123,16 @@ export default function AdminRolesPage() {
       qc.setQueryData(['role', created.id], created);
       setSelectedId(created.id);
       setTab('display');
-      toast.push('Role created', 'success');
+      toast.push(t('created'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Roles"
-        description="Account type controls which app area a member sees. Roles grant the actual permissions."
+        title={tAdmin('roles')}
+        description={t('subtitle')}
         actions={
           <>
             <AppChromeTools />
@@ -128,18 +142,17 @@ export default function AdminRolesPage() {
               className="min-h-[40px]"
               disabled={createMut.isPending}
               onClick={() => {
-                const seed = `New role ${roles.length + 1}`;
-                createMut.mutate({ name: seed });
+                createMut.mutate({ name: t('newName', { number: roles.length + 1 }) });
               }}
             >
-              + Create role
+              {t('create')}
             </Button>
           </>
         }
       />
       <AppPageBody>
         <div className="space-y-6 p-4 md:p-6">
-      {isLoading && <p className="text-sm text-sidebar-muted">Loading roles…</p>}
+      {isLoading && <p className="text-sm text-sidebar-muted">{t('loading')}</p>}
 
       {!isLoading && (
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -169,9 +182,7 @@ export default function AdminRolesPage() {
             />
           ) : (
             <div className="flex min-h-[420px] items-center justify-center rounded-card border border-dashed border-sidebar-border bg-white/5 p-10 text-center text-sm text-sidebar-muted">
-              {roles.length === 0
-                ? 'No roles yet. Create your first role to start grouping permissions.'
-                : 'Select a role to edit its permissions and members.'}
+              {roles.length === 0 ? t('empty') : t('select')}
             </div>
           )}
         </div>
@@ -193,12 +204,15 @@ function RolesList({
 }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const t = useTranslations('admin.rolePage');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
 
   const reorderMut = useMutation({
     mutationFn: (ids: string[]) =>
       api<RoleSummary[]>('/roles/reorder', { method: 'POST', body: JSON.stringify({ ids }) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['roles'] }),
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   function move(id: string, dir: 'up' | 'down') {
@@ -215,7 +229,7 @@ function RolesList({
     <aside className={APP_DARK_CARD + ' overflow-hidden p-0'}>
       <header className="flex items-center justify-between border-b border-sidebar-border/60 bg-white/5 px-3 py-2.5">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">
-          Roles — {roles.length}
+          {t('listTitle', { count: roles.length })}
         </p>
       </header>
       <ul className="max-h-[640px] overflow-y-auto py-1">
@@ -239,14 +253,14 @@ function RolesList({
                   <span className="block truncate text-sm font-semibold text-white">@{r.name}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-sidebar-muted">
                     <span className="rounded bg-white/10 px-1.5 py-0.5">{r.memberCount}</span>
-                    <span>{r.permissions.length} perms</span>
-                    {r.isSystem && <span className="text-sidebar-muted/70">system</span>}
+                    <span>{t('permissionCount', { count: r.permissions.length })}</span>
+                    {r.isSystem && <span className="text-sidebar-muted/70">{t('system')}</span>}
                   </span>
                 </span>
                 <span className="hidden shrink-0 flex-col gap-0.5 group-hover:flex">
                   <button
                     type="button"
-                    aria-label="Move up"
+                    aria-label={tCommon('moveUp')}
                     onClick={(e) => {
                       e.stopPropagation();
                       move(r.id, 'up');
@@ -258,7 +272,7 @@ function RolesList({
                   </button>
                   <button
                     type="button"
-                    aria-label="Move down"
+                    aria-label={tCommon('moveDown')}
                     onClick={(e) => {
                       e.stopPropagation();
                       move(r.id, 'down');
@@ -293,6 +307,7 @@ function RoleEditor({
   onChanged: () => void;
   onDeleted: () => void;
 }) {
+  const t = useTranslations('admin.rolePage');
   return (
     <section className={APP_DARK_CARD + ' overflow-hidden p-0'}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-sidebar-border/60 px-4 py-3">
@@ -301,24 +316,24 @@ function RoleEditor({
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold text-white">@{detail.name}</h2>
             <p className="truncate text-xs text-sidebar-muted">
-              {detail.memberCount} {detail.memberCount === 1 ? 'member' : 'members'} ·{' '}
-              {detail.permissions.length} {detail.permissions.length === 1 ? 'permission' : 'permissions'}
-              {detail.isSystem && ' · system'}
+              {t('memberCount', { count: detail.members.length })} ·{' '}
+              {t('permissionCount', { count: detail.permissions.length })}
+              {detail.isSystem && ` · ${t('system')}`}
             </p>
           </div>
         </div>
         <nav className="flex rounded-lg border border-sidebar-border bg-white/5 p-0.5">
-          {(['display', 'permissions', 'members'] as const).map((t) => (
+          {TABS.map(({ id, text }) => (
             <button
-              key={t}
+              key={id}
               type="button"
               className={clsx(
-                'rounded-md px-3 py-1.5 text-xs font-medium capitalize',
-                tab === t ? 'bg-white/10 text-white' : 'text-sidebar-muted hover:text-white',
+                'rounded-md px-3 py-1.5 text-xs font-medium',
+                tab === id ? 'bg-white/10 text-white' : 'text-sidebar-muted hover:text-white',
               )}
-              onClick={() => onTab(t)}
+              onClick={() => onTab(id)}
             >
-              {t}
+              {t(text)}
             </button>
           ))}
         </nav>
@@ -341,6 +356,9 @@ function DisplayTab({
   onDeleted: () => void;
 }) {
   const toast = useToast();
+  const t = useTranslations('admin.rolePage');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
   const [name, setName] = useState(detail.name);
   const [color, setColor] = useState(detail.color);
   const [description, setDescription] = useState(detail.description ?? '');
@@ -369,18 +387,18 @@ function DisplayTab({
       }),
     onSuccess: () => {
       onChanged();
-      toast.push('Role updated', 'success');
+      toast.push(t('updated'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   const deleteMut = useMutation({
     mutationFn: () => api<void>(`/roles/${detail.id}`, { method: 'DELETE' }),
     onSuccess: () => {
-      toast.push('Role deleted', 'success');
+      toast.push(t('deleted'), 'success');
       onDeleted();
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   return (
@@ -388,7 +406,7 @@ function DisplayTab({
       <div className="space-y-3">
         <label className="block text-sm">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">
-            Role name
+            {t('name')}
           </span>
           <input
             value={name}
@@ -399,7 +417,7 @@ function DisplayTab({
         </label>
         <label className="block text-sm">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">
-            Description (optional)
+            {t('description')}
           </span>
           <textarea
             value={description}
@@ -407,15 +425,15 @@ function DisplayTab({
             maxLength={280}
             rows={2}
             className={clsx(APP_DARK_INPUT, 'mt-1 w-full py-2')}
-            placeholder="e.g. Backup supervisor — covers room assignments and inspections."
+            placeholder={t('descriptionPlaceholder')}
           />
         </label>
       </div>
 
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">Role color</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">{t('color')}</p>
         <p className="mt-1 text-xs text-sidebar-muted">
-          Members display this color next to their name in chat and lists.
+          {t('colorHint')}
         </p>
         <div className="mt-3">
           <RoleColorPicker value={color} onChange={setColor} />
@@ -431,7 +449,7 @@ function DisplayTab({
             disabled={!dirty || updateMut.isPending}
             onClick={() => updateMut.mutate()}
           >
-            Save changes
+            {tCommon('saveChanges')}
           </Button>
           <Button
             type="button"
@@ -444,7 +462,7 @@ function DisplayTab({
               setDescription(detail.description ?? '');
             }}
           >
-            Reset
+            {tCommon('reset')}
           </Button>
         </div>
         <Button
@@ -454,13 +472,13 @@ function DisplayTab({
           disabled={detail.isSystem || deleteMut.isPending}
           onClick={() => setConfirmDelete(true)}
         >
-          Delete role
+          {t('delete')}
         </Button>
       </div>
 
       {confirmDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
+          className="fixed inset-0 !m-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center"
           role="dialog"
           aria-modal="true"
           onClick={() => setConfirmDelete(false)}
@@ -470,11 +488,13 @@ function DisplayTab({
             className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-lift"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold text-ink">Delete this role?</h3>
+            <h3 className="text-lg font-semibold text-ink">{t('deleteTitle')}</h3>
             <p className="mt-2 text-sm text-ink-muted">
-              <span className="font-medium text-ink">{detail.name}</span> will be removed from all{' '}
-              {detail.memberCount} member{detail.memberCount === 1 ? '' : 's'}. They will lose
-              permissions granted only through this role.
+              {t.rich('deleteText', {
+                name: detail.name,
+                count: detail.members.length,
+                b: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+              })}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button
@@ -483,7 +503,7 @@ function DisplayTab({
                 className="min-h-[40px]"
                 onClick={() => setConfirmDelete(false)}
               >
-                Cancel
+                {tCommon('cancel')}
               </Button>
               <Button
                 type="button"
@@ -492,7 +512,7 @@ function DisplayTab({
                 disabled={deleteMut.isPending}
                 onClick={() => deleteMut.mutate()}
               >
-                Delete role
+                {t('delete')}
               </Button>
             </div>
           </div>
@@ -512,6 +532,10 @@ function PermissionsTab({
   onChanged: () => void;
 }) {
   const toast = useToast();
+  const t = useTranslations('admin.rolePage');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
+  const { locale } = useLocale();
   const [selected, setSelected] = useState<Set<string>>(new Set(detail.permissions));
   const [search, setSearch] = useState('');
 
@@ -533,9 +557,9 @@ function PermissionsTab({
       }),
     onSuccess: () => {
       onChanged();
-      toast.push('Permissions saved', 'success');
+      toast.push(t('permissionsSaved'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   function toggle(code: string) {
@@ -554,13 +578,13 @@ function PermissionsTab({
       .map((g) => ({
         ...g,
         codes: g.codes.filter((c) => {
-          const t = catalog.labels[c]?.toLowerCase() ?? c.toLowerCase();
-          const d = catalog.descriptions[c]?.toLowerCase() ?? '';
-          return c.toLowerCase().includes(q) || t.includes(q) || d.includes(q);
+          const title = permissionTitle(c, locale, catalog).toLowerCase();
+          const description = permissionDescription(c, locale, catalog)?.toLowerCase() ?? '';
+          return c.toLowerCase().includes(q) || title.includes(q) || description.includes(q);
         }),
       }))
       .filter((g) => g.codes.length > 0);
-  }, [catalog, search]);
+  }, [catalog, locale, search]);
 
   return (
     <div className="flex flex-col">
@@ -568,10 +592,10 @@ function PermissionsTab({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search permissions"
+          placeholder={t('searchPermissions')}
           className={clsx(APP_DARK_INPUT, 'h-9 flex-1 min-w-[180px]')}
         />
-        <span className="text-xs text-sidebar-muted">{selected.size} selected</span>
+        <span className="text-xs text-sidebar-muted">{t('selected', { count: selected.size })}</span>
         <Button
           type="button"
           variant="secondary"
@@ -579,7 +603,7 @@ function PermissionsTab({
           onClick={() => setSelected(new Set(detail.permissions))}
           disabled={!dirty}
         >
-          Reset
+          {tCommon('reset')}
         </Button>
         <Button
           type="button"
@@ -588,7 +612,7 @@ function PermissionsTab({
           disabled={!dirty || updateMut.isPending}
           onClick={() => updateMut.mutate()}
         >
-          Save
+          {tCommon('save')}
         </Button>
       </div>
       <div className="max-h-[560px] overflow-y-auto px-5 py-4">
@@ -601,7 +625,7 @@ function PermissionsTab({
             onToggle={toggle}
           />
         ) : (
-          <p className="py-12 text-center text-sm text-sidebar-muted">No matching permissions.</p>
+          <p className="py-12 text-center text-sm text-sidebar-muted">{t('noPermissions')}</p>
         )}
       </div>
     </div>
@@ -610,6 +634,10 @@ function PermissionsTab({
 
 function MembersTab({ detail, onChanged }: { detail: RoleDetail; onChanged: () => void }) {
   const toast = useToast();
+  const t = useTranslations('admin.rolePage');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
+  const accountTypeLabel = useAccountTypeLabel();
   const [search, setSearch] = useState('');
 
   const { data: directory = [] } = useQuery({
@@ -640,14 +668,14 @@ function MembersTab({ detail, onChanged }: { detail: RoleDetail; onChanged: () =
       onChanged();
       setSearch('');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   const removeMut = useMutation({
     mutationFn: (userId: string) =>
       api<RoleDetail>(`/roles/${detail.id}/members/${userId}`, { method: 'DELETE' }),
     onSuccess: () => onChanged(),
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   return (
@@ -657,7 +685,7 @@ function MembersTab({ detail, onChanged }: { detail: RoleDetail; onChanged: () =
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Add a member by name or email"
+            placeholder={t('searchMembers')}
             className={clsx(APP_DARK_INPUT, 'h-10 w-full')}
           />
           {search && candidates.length > 0 && (
@@ -677,7 +705,7 @@ function MembersTab({ detail, onChanged }: { detail: RoleDetail; onChanged: () =
                       </p>
                       <p className="truncate text-xs text-sidebar-muted">{u.email}</p>
                     </div>
-                    <span className="shrink-0 text-xs text-sidebar-muted">{u.role}</span>
+                    <span className="shrink-0 text-xs text-sidebar-muted">{accountTypeLabel(u.role)}</span>
                   </button>
                 </li>
               ))}
@@ -696,7 +724,7 @@ function MembersTab({ detail, onChanged }: { detail: RoleDetail; onChanged: () =
               </p>
               <p className="truncate text-xs text-sidebar-muted">{m.email}</p>
             </div>
-            <span className="hidden text-xs text-sidebar-muted sm:block">{m.role}</span>
+            <span className="hidden text-xs text-sidebar-muted sm:block">{accountTypeLabel(m.role)}</span>
             <Button
               type="button"
               variant="ghost"
@@ -704,13 +732,13 @@ function MembersTab({ detail, onChanged }: { detail: RoleDetail; onChanged: () =
               disabled={removeMut.isPending}
               onClick={() => removeMut.mutate(m.id)}
             >
-              Remove
+              {tCommon('remove')}
             </Button>
           </li>
         ))}
         {detail.members.length === 0 && (
           <li className="px-5 py-12 text-center text-sm text-sidebar-muted">
-            No members yet — search above to add someone.
+            {t('noMembers')}
           </li>
         )}
       </ul>

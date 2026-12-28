@@ -23,7 +23,7 @@ export function BreakfastForecastBoard() {
         <h1 className="text-xl font-semibold text-white">{t('forecastTitle')}</h1>
         <p className="mt-1 text-sm text-sidebar-muted">{t('forecastHint')}</p>
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/10">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/10 light:bg-white">
         {forecastQ.isLoading ? (
           <p className="p-4 text-sm text-sidebar-muted">{tCommon('loading')}</p>
         ) : days.length === 0 ? (
