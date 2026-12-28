@@ -7,6 +7,7 @@ import clsx from 'clsx';
 import { type SupportedLocale } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { Avatar } from '@/components/ui/Avatar';
+import { useAccountTypeLabel } from '@/lib/account-type-label';
 import { formatUserWithTitlePrefix, userTitlePrefixLabel } from '@/lib/userTitlePrefix';
 import { useLocale } from '@/lib/locale-context';
 import { formatDate as formatLocaleDate, formatTime as formatLocaleTime } from '@/lib/format-locale';
@@ -114,6 +115,7 @@ export function RosterView({
   const dark = tone === 'dark';
   const t = useTranslations('schedule');
   const tCommon = useTranslations('common');
+  const accountTypeLabel = useAccountTypeLabel();
   const { locale } = useLocale();
   const ranges = useMemo(() => buildRanges((key) => t(key as 'today')), [t]);
   const [activeId, setActiveId] = useState<string>(ranges[0].id);
@@ -141,7 +143,7 @@ export function RosterView({
           <div>
             <h1 className="text-2xl font-semibold text-ink">{t('title')}</h1>
             <p className="mt-1 text-sm text-ink-muted">
-              Wer arbeitet wann. Wird alle 15 Minuten von Mirus NEO synchronisiert.
+              {t('subtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -226,8 +228,7 @@ export function RosterView({
         >
           <p className={clsx('text-base font-medium', dark ? 'text-white' : 'text-ink')}>{t('noShifts')}</p>
           <p className={clsx('mt-1 text-sm', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-            Sobald Mirus synchronisiert ist und Mitarbeiter zugeordnet sind, erscheinen
-            sie hier. Admins können das unter „Integrationen" einrichten.
+            {t('emptyHint')}
           </p>
         </div>
       )}
@@ -249,7 +250,7 @@ export function RosterView({
                     {formatUserWithTitlePrefix(entry.user.name, entry.user.titlePrefix)}
                   </p>
                   <p className={clsx('truncate text-xs', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-                    {userTitlePrefixLabel(entry.user.titlePrefix) || entry.user.role}
+                    {userTitlePrefixLabel(entry.user.titlePrefix) || accountTypeLabel(entry.user.role)}
                   </p>
                 </div>
                 <span
@@ -260,7 +261,7 @@ export function RosterView({
                       : (ROLE_COLORS[entry.user.role] ?? 'border-border bg-surface-muted text-ink-muted'))
                   }
                 >
-                  {entry.user.role}
+                  {accountTypeLabel(entry.user.role)}
                 </span>
               </div>
               <ul
@@ -303,7 +304,7 @@ export function RosterView({
                           dark ? 'text-sidebar-muted' : 'text-ink-muted',
                         )}
                       >
-                        {s.source}
+                        {s.source === 'manual' ? t('manual') : s.source}
                       </span>
                     )}
                   </li>
@@ -321,7 +322,7 @@ export function RosterView({
       <div className="flex min-h-0 flex-1 flex-col">
         <AppPageChrome
           title={t('title')}
-          description="Wer arbeitet wann. Wird alle 15 Minuten von Mirus NEO synchronisiert."
+          description={t('subtitle')}
           actions={<AppChromeTools onEnterMobile={onEnterMobile} />}
         />
         <AppPageBody>{content}</AppPageBody>

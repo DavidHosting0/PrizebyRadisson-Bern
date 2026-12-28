@@ -229,7 +229,7 @@ export default function GuideAccessPage() {
                     <tr>
                       <th
                         scope="col"
-                        className="sticky left-0 top-0 z-30 min-w-[300px] border-b border-sidebar-border/60 bg-[#1A2332] px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-sidebar-muted"
+                        className="sticky left-0 top-0 z-30 min-w-[190px] sm:min-w-[300px] border-b border-sidebar-border/60 bg-[#1A2332] px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-sidebar-muted"
                       >
                         Anleitung
                       </th>
@@ -297,14 +297,14 @@ export default function GuideAccessPage() {
                                   scope="row"
                                   className="sticky left-0 z-10 border-b border-sidebar-border/30 bg-[#1A2332] px-4 py-2 text-left font-normal group-hover:bg-[#202A3A]"
                                 >
-                                  <div className="flex items-start justify-between gap-3">
+                                  <div className="flex w-[160px] items-start justify-between gap-3 sm:w-auto">
                                     <div className="min-w-0">
                                       <p className="flex min-w-0 items-center gap-2 text-sm text-white">
                                         <span className="shrink-0 font-mono text-xs text-sidebar-muted">{g.code}</span>
-                                        <span className="truncate">{g.title}</span>
+                                        <span className="sm:truncate">{g.title}</span>
                                         {dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" title="Nicht gespeichert" />}
                                       </p>
-                                      <p className="mt-0.5 truncate text-xs text-sidebar-muted">
+                                      <p className="mt-0.5 text-xs text-sidebar-muted sm:truncate">
                                         {g.adminGuide ? 'Für Admins' : g.audience ? `Für ${g.audience}` : ' '}
                                       </p>
                                     </div>

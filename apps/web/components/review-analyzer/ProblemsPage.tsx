@@ -1,22 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { reviewApi, type GuestReviewRow } from '@/lib/review-analyzer-api';
+import { useReviewTexts } from '@/lib/review-texts';
 import { RaBadge, RaSection, priorityTone } from './RaUi';
 import { ReviewDetail } from './ReviewDetail';
 
-const PERIODS = [
-  { key: 'week', label: 'This week' },
-  { key: 'month', label: 'This month' },
-  { key: 'year', label: 'This year' },
-  { key: '30d', label: 'Last 30 days' },
-  { key: '90d', label: 'Last 90 days' },
-  { key: 'all', label: 'All time' },
-] as const;
+const PERIODS = ['week', 'month', 'year', '30d', '90d', 'all'] as const;
+
+const strong = (chunks: ReactNode) => <strong className="text-white/80">{chunks}</strong>;
 
 type ProblemRow = {
   id: string;
@@ -32,11 +28,12 @@ type ProblemRow = {
 
 export function ProblemsPage() {
   const tNav = useTranslations('nav');
+  const t = useTranslations('reviewAnalyzer');
+  const locale = useLocale();
+  const { known, topic } = useReviewTexts();
   const { enterMobile } = useReceptionMobileMode();
-  const [period, setPeriod] = useState<(typeof PERIODS)[number]['key']>('month');
-  const [periodMeta, setPeriodMeta] = useState<{ label: string; from: string | null; to: string } | null>(
-    null,
-  );
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>('month');
+  const [periodMeta, setPeriodMeta] = useState<{ from: string | null; to: string } | null>(null);
   const [negativeReviewCount, setNegativeReviewCount] = useState(0);
   const [rows, setRows] = useState<ProblemRow[]>([]);
   const [reviews, setReviews] = useState<GuestReviewRow[]>([]);
@@ -52,7 +49,6 @@ export function ProblemsPage() {
     try {
       const res = await reviewApi.problems(p);
       setPeriodMeta({
-        label: res.period.label,
         from: res.period.from,
         to: res.period.to,
       });
@@ -118,48 +114,41 @@ export function ProblemsPage() {
       <AppPageBody>
         <div className="space-y-4 p-4 md:p-6">
           <RaSection
-            title="Period"
+            title={t('period.title')}
             action={
               <span className="text-xs text-sidebar-muted">
                 {periodMeta
-                  ? `${periodMeta.label}${
+                  ? `${t(`period.${period}`)}${
                       periodMeta.from
                         ? ` · ${periodMeta.from.slice(0, 10)} → ${periodMeta.to.slice(0, 10)}`
                         : ''
                     }`
                   : ''}
-                {loading ? ' · loading…' : ''}
+                {loading ? ` · ${t('period.loading')}` : ''}
               </span>
             }
           >
             <div className="flex flex-wrap gap-2">
               {PERIODS.map((p) => (
                 <button
-                  key={p.key}
+                  key={p}
                   type="button"
-                  onClick={() => setPeriod(p.key)}
+                  onClick={() => setPeriod(p)}
                   className={`rounded-btn border px-3 py-1.5 text-xs font-medium transition ${
-                    period === p.key
+                    period === p
                       ? 'border-sky-400/60 bg-sky-500/20 text-sky-100'
                       : 'border-sidebar-border text-sidebar-muted hover:bg-white/5 hover:text-white'
                   }`}
                 >
-                  {p.label}
+                  {t(`period.${p}`)}
                 </button>
               ))}
             </div>
             <p className="mt-3 text-xs leading-relaxed text-sidebar-muted">
-              <strong className="text-white/80">Of neg. reviews</strong> = share of all negative reviews in
-              this period that mention this problem (e.g. 20% means 1 in 5 negative reviews raised it).{' '}
-              <strong className="text-white/80">Trend</strong> = change in linked negative-review count vs the
-              previous equal period (previous week / month / year…). Mentions = how often the topic was tagged.
-              {negativeReviewCount > 0 ? (
-                <>
-                  {' '}
-                  Currently <strong className="text-white/80">{negativeReviewCount}</strong> negative reviews in
-                  range.
-                </>
-              ) : null}
+              {t.rich('problems.explain', { b: strong })}{' '}
+              {negativeReviewCount > 0
+                ? t.rich('problems.negativeInRange', { count: negativeReviewCount, b: strong })
+                : null}
             </p>
             {error ? <p className="mt-2 text-sm text-rose-300">{error}</p> : null}
           </RaSection>
@@ -169,20 +158,20 @@ export function ProblemsPage() {
               <table className="w-full text-left text-sm text-white">
                 <thead className="bg-white/5 text-xs uppercase text-sidebar-muted">
                   <tr>
-                    <th className="px-3 py-2">Problem</th>
-                    <th className="px-3 py-2" title="Distinct negative reviews mentioning this">
-                      Reviews
+                    <th className="px-3 py-2">{t('problems.colProblem')}</th>
+                    <th className="px-3 py-2" title={t('problems.colReviewsHint')}>
+                      {t('problems.colReviews')}
                     </th>
-                    <th className="px-3 py-2" title="Negative topic tags in period">
-                      Mentions
+                    <th className="px-3 py-2" title={t('problems.colMentionsHint')}>
+                      {t('problems.colMentions')}
                     </th>
-                    <th className="px-3 py-2" title="Share of all negative reviews in period">
-                      Of neg.
+                    <th className="px-3 py-2" title={t('problems.colShareHint')}>
+                      {t('problems.colShare')}
                     </th>
-                    <th className="px-3 py-2" title="Change vs previous period">
-                      Trend
+                    <th className="px-3 py-2" title={t('problems.colTrendHint')}>
+                      {t('problems.colTrend')}
                     </th>
-                    <th className="px-3 py-2">Priority</th>
+                    <th className="px-3 py-2">{t('problems.colPriority')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -194,49 +183,54 @@ export function ProblemsPage() {
                       }`}
                       onClick={() => void openProblem(r.id)}
                     >
-                      <td className="px-3 py-2">{r.title}</td>
+                      <td className="px-3 py-2">{topic(r.title)}</td>
                       <td className="px-3 py-2 tabular-nums">{r.reviewCount}</td>
                       <td className="px-3 py-2 tabular-nums">{r.mentionCount}</td>
                       <td className="px-3 py-2 tabular-nums">{r.shareOfNegativePct.toFixed(0)}%</td>
-                      <td className="px-3 py-2 tabular-nums">{fmtTrend(r.trendPct)}</td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{fmtTrend(r.trendPct)}</td>
                       <td className="px-3 py-2">
-                        <RaBadge tone={priorityTone(r.priority)}>{r.priority}</RaBadge>
+                        <RaBadge tone={priorityTone(r.priority)}>{known('priority', r.priority)}</RaBadge>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {!rows.length && !loading ? (
-                <p className="p-4 text-sm text-sidebar-muted">No problems in this period</p>
+                <p className="p-4 text-sm text-sidebar-muted">{t('problems.none')}</p>
               ) : null}
             </div>
 
             <RaSection
               title={
                 selectedReview
-                  ? 'Review detail'
+                  ? t('detail.title')
                   : selectedProblem
-                    ? 'Linked reviews'
-                    : 'Select a problem'
+                    ? t('list.linked')
+                    : t('problems.select')
               }
             >
               {loadingReview ? (
-                <p className="text-sm text-sidebar-muted">Loading review…</p>
+                <p className="text-sm text-sidebar-muted">{t('list.loadingReview')}</p>
               ) : selectedReview ? (
                 <ReviewDetail
                   review={selectedReview}
                   onBack={() => setSelectedReview(null)}
-                  backLabel="Back to linked reviews"
+                  backLabel={t('detail.backToLinked')}
                 />
               ) : selectedProblem ? (
                 <div className="space-y-3">
                   {selectedMeta ? (
                     <div className="rounded-lg border border-sidebar-border/40 bg-white/5 p-3 text-xs text-sidebar-muted">
                       <p>
-                        <span className="text-white/80">{selectedMeta.reviewCount}</span> of{' '}
-                        <span className="text-white/80">{negativeReviewCount}</span> negative reviews (
-                        {selectedMeta.shareOfNegativePct.toFixed(0)}%) mention this in {periodMeta?.label ?? 'period'}
-                        . Mentions: {selectedMeta.mentionCount}. Trend: {fmtTrend(selectedMeta.trendPct)}.
+                        {t.rich('problems.summary', {
+                          count: selectedMeta.reviewCount,
+                          total: negativeReviewCount,
+                          pct: selectedMeta.shareOfNegativePct.toFixed(0),
+                          period: t(`period.${period}`),
+                          mentions: selectedMeta.mentionCount,
+                          trend: fmtTrend(selectedMeta.trendPct),
+                          b: (chunks) => <span className="text-white/80">{chunks}</span>,
+                        })}
                       </p>
                       {selectedMeta.rootCauseHypothesis ? (
                         <p className="mt-2">{selectedMeta.rootCauseHypothesis}</p>
@@ -257,21 +251,21 @@ export function ProblemsPage() {
                           <div className="flex justify-between text-sm text-white">
                             <span className="font-semibold tabular-nums">{r.score.toFixed(1)}</span>
                             <span className="text-xs text-sidebar-muted">
-                              {new Date(r.reviewedAt).toLocaleDateString()}
+                              {new Date(r.reviewedAt).toLocaleDateString(locale)}
                             </span>
                           </div>
                           <p className="mt-1 line-clamp-3 text-sm text-sidebar-muted">{r.fullText}</p>
-                          <p className="mt-1 text-[11px] text-sky-300/80">Open full review →</p>
+                          <p className="mt-1 text-[11px] text-sky-300/80">{t('list.openFull')} →</p>
                         </button>
                       </li>
                     ))}
                     {!reviews.length ? (
-                      <li className="text-sm text-sidebar-muted">No linked reviews in this period</li>
+                      <li className="text-sm text-sidebar-muted">{t('list.noLinked')}</li>
                     ) : null}
                   </ul>
                 </div>
               ) : (
-                <p className="text-sm text-sidebar-muted">Select a problem on the left</p>
+                <p className="text-sm text-sidebar-muted">{t('problems.selectHint')}</p>
               )}
             </RaSection>
           </div>

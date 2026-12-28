@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { intlLocale } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
@@ -9,6 +11,7 @@ import { usePermission } from '@/lib/auth-context';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
+import { useLocale } from '@/lib/locale-context';
 
 type Row = {
   id: string;
@@ -22,10 +25,20 @@ type Row = {
 };
 
 const STATUSES = ['REPORTED', 'ACKNOWLEDGED', 'RESOLVED'];
+const STATUS_KEYS: Record<string, 'filterReported' | 'filterAcknowledged' | 'filterResolved'> = {
+  REPORTED: 'filterReported',
+  ACKNOWLEDGED: 'filterAcknowledged',
+  RESOLVED: 'filterResolved',
+};
 
 export default function SupervisorDamageReportsPage() {
   const qc = useQueryClient();
   const damageLabel = useDamageTypeLabel();
+  const tPage = useTranslations('supervisorPages.damages');
+  const tNav = useTranslations('nav');
+  const tDamage = useTranslations('technician.maintenancePage');
+  const { locale } = useLocale();
+  const statusLabel = (s: string) => (STATUS_KEYS[s] ? tDamage(STATUS_KEYS[s]) : s);
   const [status, setStatus] = useState('');
   const canUpdate = usePermission('DAMAGE_REPORT_UPDATE');
   const { enterMobile } = useSupervisorMobileMode();
@@ -50,21 +63,21 @@ export default function SupervisorDamageReportsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Damage reports"
-        description="Review and update status"
+        title={tNav('damageReports')}
+        description={tPage('subtitle')}
         actions={<AppChromeTools onEnterMobile={enterMobile} />}
         toolbar={
           <div>
-            <label className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">Filter by status</label>
+            <label className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">{tPage('filterByStatus')}</label>
             <select
               className={APP_DARK_INPUT + ' mt-1 min-h-[40px] min-w-[160px]'}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
-              <option value="">All</option>
+              <option value="">{tDamage('filterAll')}</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
-                  {s.charAt(0) + s.slice(1).toLowerCase()}
+                  {statusLabel(s)}
                 </option>
               ))}
             </select>
@@ -74,7 +87,7 @@ export default function SupervisorDamageReportsPage() {
 
       <AppPageBody>
         <div className="space-y-8 p-4 md:p-6">
-          {isLoading && <p className="text-sm text-sidebar-muted">Loading…</p>}
+          {isLoading && <p className="text-sm text-sidebar-muted">{tDamage('loading')}</p>}
 
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {data.map((item) => (
@@ -90,9 +103,14 @@ export default function SupervisorDamageReportsPage() {
                     <p className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">{damageLabel(item.damageType)}</p>
                     <p className="mt-1 font-medium leading-snug text-white">{item.description}</p>
                     <p className="mt-2 text-sm text-sidebar-muted">
-                      Room {item.room.roomNumber} ·{' '}
-                      {formatUserWithTitlePrefix(item.reportedBy.name, item.reportedBy.titlePrefix)} ·{' '}
-                      {new Date(item.reportedAt).toLocaleString()}
+                      {tDamage('roomLine', {
+                        roomNumber: item.room.roomNumber,
+                        reporter: formatUserWithTitlePrefix(item.reportedBy.name, item.reportedBy.titlePrefix),
+                        when: new Date(item.reportedAt).toLocaleString(intlLocale(locale), {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        }),
+                      })}
                     </p>
                     {canUpdate ? (
                       <select
@@ -103,13 +121,13 @@ export default function SupervisorDamageReportsPage() {
                       >
                         {STATUSES.map((s) => (
                           <option key={s} value={s}>
-                            {s.charAt(0) + s.slice(1).toLowerCase()}
+                            {statusLabel(s)}
                           </option>
                         ))}
                       </select>
                     ) : (
-                      <span className="mt-3 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium capitalize text-sidebar-muted">
-                        {item.status.toLowerCase()}
+                      <span className="mt-3 inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-sidebar-muted">
+                        {statusLabel(item.status)}
                       </span>
                     )}
                   </div>
@@ -117,7 +135,7 @@ export default function SupervisorDamageReportsPage() {
               </li>
             ))}
           </ul>
-          {data.length === 0 && !isLoading && <p className="text-sm text-sidebar-muted">No reports.</p>}
+          {data.length === 0 && !isLoading && <p className="text-sm text-sidebar-muted">{tDamage('empty')}</p>}
         </div>
       </AppPageBody>
     </div>

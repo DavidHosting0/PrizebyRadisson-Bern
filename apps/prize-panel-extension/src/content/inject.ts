@@ -16,6 +16,7 @@ import { startChatAlertWatcher } from './chat-alert';
 import { startEmmaBernTicketWatcher } from './emma-bernticket';
 import { startEmmaBernTicketListWatcher } from './emma-bernticket-list';
 import { startEmmaFolioChargesWatcher } from './emma-folio-charges';
+import { startEmmaPrintWatcher } from './emma-print';
 import { startEmmaRoomSuggestWatcher } from './emma-room-suggest';
 
 const HOST_ID = 'prize-panel-host';
@@ -223,6 +224,7 @@ function injectPanel() {
       startEmmaBernTicketListWatcher();
       startEmmaRoomSuggestWatcher();
       startEmmaFolioChargesWatcher();
+      startEmmaPrintWatcher();
     });
   }
   startBookingReviewReplyWatcher();

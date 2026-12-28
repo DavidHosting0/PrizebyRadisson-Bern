@@ -2,6 +2,7 @@
 const config = {
   plugins: {
     tailwindcss: {},
+    './theme/light-theme.cjs': {},
     autoprefixer: {},
   },
 };

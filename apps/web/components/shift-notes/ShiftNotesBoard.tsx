@@ -205,10 +205,10 @@ export function ShiftNotesBoard() {
   const loading = showDayList ? daysQ.isLoading : notesQ.isLoading;
 
   return (
-    <div className="flex h-[calc(100dvh-5.5rem)] min-h-[420px] flex-col md:h-[calc(100dvh-4rem)]">
+    <div className="flex h-[calc(100dvh-5.5rem)] min-h-[420px] flex-col md:h-[calc(100dvh-4rem)] [.fo-phone_&]:h-full [.fo-phone_&]:min-h-0">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-sidebar-border/60 px-4 py-2.5">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-tight text-white">{t('title')}</h1>
+          <h1 className="truncate text-base font-semibold tracking-tight text-white">{t('title')}</h1>
           <p className="truncate text-xs text-sidebar-muted">
             {mode === 'today'
               ? handoverQ.data
@@ -532,7 +532,7 @@ export function ShiftNotesBoard() {
                     ? t('placeholderForDay', { day: formatDayShort(forDate) })
                     : t('placeholderWrite')
                 }
-                className="h-11 flex-1 rounded-full border border-sidebar-border bg-sidebar px-4 text-sm text-white placeholder:text-sidebar-muted focus:border-action focus:outline-none focus:ring-1 focus:ring-action"
+                className="h-11 min-w-0 flex-1 rounded-full border border-sidebar-border bg-sidebar px-4 text-sm text-white placeholder:text-sidebar-muted focus:border-action focus:outline-none focus:ring-1 focus:ring-action"
               />
               <Button
                 type="submit"

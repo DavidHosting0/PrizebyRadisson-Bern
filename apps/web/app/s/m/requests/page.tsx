@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
+import { AppPageChrome } from '@/components/nav/AppPageChrome';
 import { api } from '@/lib/api';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { PriorityBadge } from '@/components/PriorityBadge';
@@ -54,55 +55,53 @@ export default function SupervisorMobileRequestsPage() {
   });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col space-y-4 p-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">{tNav('requests')}</h1>
-        <p className="mt-1 text-sm text-sidebar-muted">{tSup('requestsSubtitle')}</p>
-      </div>
+    <>
+      <AppPageChrome title={tNav('requests')} description={tSup('requestsSubtitle')} />
+      <div className="flex min-h-0 flex-1 flex-col space-y-4 p-4">
+        {isLoading && <p className="text-sm text-sidebar-muted">{tCommon('loading')}</p>}
 
-      {isLoading && <p className="text-sm text-sidebar-muted">{tCommon('loading')}</p>}
-
-      <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
-        {data.map((r) => (
-          <li key={r.id}>
-            <Card tone="dark" className="p-4">
-              <p className="text-base font-semibold text-white">
-                {tHk('room', { number: r.room.roomNumber })}
-                <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="text-xs uppercase text-sidebar-muted">{requestStatusLabel(r.status)}</span>
-                <PriorityBadge priority={r.priority} tone="dark" />
-              </div>
-              {r.claimedBy && (
-                <p className="mt-2 text-xs text-sidebar-muted">
-                  {formatUserWithTitlePrefix(r.claimedBy.name, r.claimedBy.titlePrefix)}
+        <ul className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2">
+          {data.map((r) => (
+            <li key={r.id}>
+              <Card tone="dark" className="p-4">
+                <p className="text-base font-semibold text-white">
+                  {tHk('room', { number: r.room.roomNumber })}
+                  <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
                 </p>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                {(r.status === 'OPEN' || r.status === 'CREATED') && (
-                  <Button variant="action" className="min-h-[44px] px-4 text-sm" onClick={() => claim.mutate(r.id)}>
-                    {tHk('claim')}
-                  </Button>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-xs uppercase text-sidebar-muted">{requestStatusLabel(r.status)}</span>
+                  <PriorityBadge priority={r.priority} tone="dark" />
+                </div>
+                {r.claimedBy && (
+                  <p className="mt-2 text-xs text-sidebar-muted">
+                    {formatUserWithTitlePrefix(r.claimedBy.name, r.claimedBy.titlePrefix)}
+                  </p>
                 )}
-                <select
-                  className="min-h-[44px] flex-1 rounded-btn border border-sidebar-border/70 bg-[#121a26] px-2 text-sm text-slate-100"
-                  value={r.status === 'CREATED' ? 'OPEN' : r.status}
-                  onChange={(e) => patch.mutate({ id: r.id, status: e.target.value })}
-                  disabled={patch.isPending}
-                >
-                  {REQUEST_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {requestStatusLabel(s)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </Card>
-          </li>
-        ))}
-      </ul>
-      {data.length === 0 && !isLoading && <p className="text-sm text-sidebar-muted">{tSup('noRequests')}</p>}
-    </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(r.status === 'OPEN' || r.status === 'CREATED') && (
+                    <Button variant="action" className="min-h-[44px] px-4 text-sm" onClick={() => claim.mutate(r.id)}>
+                      {tHk('claim')}
+                    </Button>
+                  )}
+                  <select
+                    className="min-h-[44px] flex-1 rounded-btn border border-sidebar-border/70 bg-[#121a26] px-2 text-sm text-slate-100"
+                    value={r.status === 'CREATED' ? 'OPEN' : r.status}
+                    onChange={(e) => patch.mutate({ id: r.id, status: e.target.value })}
+                    disabled={patch.isPending}
+                  >
+                    {REQUEST_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {requestStatusLabel(s)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </Card>
+            </li>
+          ))}
+        </ul>
+        {data.length === 0 && !isLoading && <p className="text-sm text-sidebar-muted">{tSup('noRequests')}</p>}
+      </div>
+    </>
   );
 }

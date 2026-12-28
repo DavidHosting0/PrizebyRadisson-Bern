@@ -14,6 +14,8 @@ import {
 } from '@/lib/emma-display';
 import { FC_CSS, FC_KINDS, folioButtonHtml } from '@/lib/fc-emma-ui';
 import { RA_ATTR, RA_HOST_ID, RA_ICON_CHECK, roomSuggestCss } from '@/lib/ra-emma-ui';
+import { printBaseCss, printButtonHtml } from '@/lib/print-emma-ui';
+import { usePermission } from '@/lib/auth-context';
 import { interpolate, useI18n, type ExtensionMessages } from '@/i18n';
 import { AreaHeader, Icon, SectionLabel, Switch, btnOutlineSmall, usePanelNav } from '@/components/ui/panel-ui';
 
@@ -21,7 +23,7 @@ const SAMPLE_CODE = 'K7M4QX';
 const SAMPLE_ROOM = '0412';
 
 /** The same CSS as in EMMA, so the preview cannot drift away from the real thing. */
-const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + FC_CSS;
+const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + printBaseCss('.emma-preview-print') + FC_CSS;
 
 function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
   switch (place) {
@@ -32,6 +34,11 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
     case 'btList':
     case 'btRooms':
       return chipHtml(SAMPLE_CODE, 'open', '', m);
+    case 'printReservation':
+      return (
+        `<span class="emma-preview-print" style="display:inline-flex">` +
+        `${printButtonHtml({ label: m.emmaPrint.card, title: '', tone: 'idle', choose: m.emmaPrint.choose })}</span>`
+      );
     case 'roomReservation':
       return (
         `<div id="${RA_HOST_ID}" style="width:auto;min-height:0;margin:0"><div class="pb-ra-main"><div class="pb-ra-info">` +
@@ -142,6 +149,7 @@ function PlaceRow({
 export function EmmaDisplayView() {
   const { m } = useI18n();
   const nav = usePanelNav();
+  const mayPrint = usePermission('PRINT_DOCUMENTS');
   const [display, setDisplay] = useState<EmmaDisplay | null>(null);
   const [active, setActive] = useState<EmmaPlace>('btReservation');
   const saving = useRef(0);
@@ -172,6 +180,8 @@ export function EmmaDisplayView() {
         { place: 'btRooms', title: t.placeRooms },
       ],
     },
+    // Reception only; for everybody else EMMA has no such button.
+    ...(mayPrint ? [{ title: t.groupPrint, places: [{ place: 'printReservation' as const, title: t.placeReservation }] }] : []),
     {
       title: t.groupRooms,
       places: [

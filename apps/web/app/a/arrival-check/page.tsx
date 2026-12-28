@@ -1,22 +1,22 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { ArrivalCheckRunDetail } from '@housekeeping/shared';
 import { ArrivalCheckRunView } from '@/components/reception/ArrivalCheckRunView';
 import { Button } from '@/components/ui/Button';
 import {
   advanceMockRun,
   buildArrivalCheckMockRun,
-  MOCK_PRESET_LABELS,
+  ARRIVAL_CHECK_MOCK_PRESETS,
   startAnimatedMockRun,
   type ArrivalCheckMockPreset,
 } from '@/lib/arrival-check-mock';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 
-const PRESETS = Object.keys(MOCK_PRESET_LABELS) as ArrivalCheckMockPreset[];
-
 export default function AdminArrivalCheckPreviewPage() {
+  const t = useTranslations('admin.arrivalPreview');
   const [preset, setPreset] = useState<ArrivalCheckMockPreset>('running');
   const [itemCount, setItemCount] = useState(8);
   const [animate, setAnimate] = useState(false);
@@ -70,8 +70,8 @@ export default function AdminArrivalCheckPreviewPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Arrival Check Preview"
-        description="Simulate the reception arrival-check run screen without waiting for real arrivals or starting an EMMA run."
+        title={t('title')}
+        description={t('subtitle')}
         actions={<AppChromeTools />}
       />
       <AppPageBody>
@@ -79,14 +79,14 @@ export default function AdminArrivalCheckPreviewPage() {
       <div className="grid gap-8 xl:grid-cols-[minmax(0,340px)_1fr]">
         <div className={APP_DARK_CARD + ' h-fit space-y-5 p-5'}>
           <div>
-            <h2 className="text-sm font-semibold text-white">Scenario</h2>
+            <h2 className="text-sm font-semibold text-white">{t('scenario')}</h2>
             <p className="mt-1 text-xs text-sidebar-muted">
-              Pick a finished state or run the live animation.
+              {t('scenarioHint')}
             </p>
           </div>
 
           <div className="space-y-2">
-            {PRESETS.map((key) => (
+            {ARRIVAL_CHECK_MOCK_PRESETS.map((key) => (
               <button
                 key={key}
                 type="button"
@@ -97,13 +97,13 @@ export default function AdminArrivalCheckPreviewPage() {
                     : 'border-sidebar-border text-sidebar-muted hover:bg-white/5 hover:text-white'
                 }`}
               >
-                {MOCK_PRESET_LABELS[key]}
+                {t(`preset.${key}`)}
               </button>
             ))}
           </div>
 
           <label className="block text-sm">
-            <span className="font-medium text-white">Reservations in queue</span>
+            <span className="font-medium text-white">{t('queue')}</span>
             <input
               type="range"
               min={3}
@@ -129,7 +129,7 @@ export default function AdminArrivalCheckPreviewPage() {
                 }}
                 className="rounded border-sidebar-border"
               />
-              Auto-advance animation
+              {t('autoAdvance')}
             </label>
             <Button
               type="button"
@@ -137,7 +137,7 @@ export default function AdminArrivalCheckPreviewPage() {
               className="min-h-[40px] border border-sidebar-border bg-transparent text-white hover:bg-white/10"
               onClick={handleStepForward}
             >
-              Step forward
+              {t('step')}
             </Button>
             <Button
               type="button"
@@ -145,13 +145,12 @@ export default function AdminArrivalCheckPreviewPage() {
               className="min-h-[40px] border border-sidebar-border bg-transparent text-white hover:bg-white/10"
               onClick={handleRestartAnimation}
             >
-              Restart animation
+              {t('restart')}
             </Button>
           </div>
 
           <p className="text-xs leading-relaxed text-sidebar-muted">
-            The live reception page polls the API every second while a run is active. This preview
-            uses mock data only — no EMMA calls.
+            {t('note')}
           </p>
         </div>
 
