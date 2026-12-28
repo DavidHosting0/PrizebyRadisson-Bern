@@ -3,6 +3,8 @@ import { PANEL_MESSAGE } from './storage';
 /** Photos of one message, for the page that shows them over the whole window (src/photos). */
 export type PhotoSet = {
   urls: string[];
+  /** For each link whether it is a video. */
+  videos: boolean[];
   index: number;
   /** Who sent them, and when. */
   name: string;

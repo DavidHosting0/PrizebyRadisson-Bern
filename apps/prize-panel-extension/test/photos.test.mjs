@@ -30,7 +30,7 @@ test('the web page hears that photos are ready, but gets no link', async () => {
   globalThis.document = { activeElement: null };
   globalThis.window = { addEventListener() {}, parent: { postMessage: (m) => heard.push(m) } };
 
-  const set = { urls: ['https://s3/a.jpg?sig=1', 'https://s3/b.jpg?sig=2'], index: 1, name: 'Anna' };
+  const set = { urls: ['https://s3/a.jpg?sig=1', 'https://s3/b.jpg?sig=2'], videos: [false, false], index: 1, name: 'Anna' };
   await openPhotos(set);
   assert.deepEqual(heard, [{ type: 'prize-panel:photos-open' }]);
 

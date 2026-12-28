@@ -3,7 +3,6 @@ import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx';
 import {
   DIRECT_CHAT_MAX_ATTACHMENTS,
-  type DirectAttachmentDto,
   type DirectFileReject,
   type DirectMessageDto,
   rejectDirectChatFile,
@@ -29,7 +28,6 @@ import { usePanelSeen } from '@/lib/panel-seen';
 import { interpolate, useI18n } from '@/i18n';
 import { DirectChatMenu, type DirectMenuAt } from './DirectChatMenu';
 import { type Draft, draftFile, drafts, EMPTY_DRAFT } from './drafts';
-import { MediaView } from './MediaView';
 import { PrivateBubble } from './PrivateBubble';
 import { PrivateComposer } from './PrivateComposer';
 
@@ -71,7 +69,6 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
   const [menu, setMenu] = useState<{ message: DirectMessageDto; x: number; y: number } | null>(null);
   const [chatMenu, setChatMenu] = useState<DirectMenuAt | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; busy: boolean } | null>(null);
-  const [media, setMedia] = useState<{ photos: DirectAttachmentDto[]; index: number } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
@@ -287,6 +284,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
                     <PrivateBubble
                       message={msg}
                       personName={name}
+                      personAvatarUrl={chat?.person.avatarUrl}
                       read={otherReadAt >= msg.createdAt}
                       sending={sending}
                       first={first}
@@ -294,7 +292,6 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
                       active={menu?.message.id === msg.id}
                       canReact={canWrite}
                       onReact={(emoji) => void react(msg.id, emoji)}
-                      onOpenPhoto={(photos, index) => setMedia({ photos, index })}
                     />
                   </div>
                 </li>
@@ -382,7 +379,6 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
           onDelete={() => void remove()}
         />
       )}
-      {media && <MediaView {...media} onClose={() => setMedia(null)} />}
     </section>
   );
 }

@@ -1,7 +1,6 @@
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-600.css';
 import { createRoot } from 'react-dom/client';
-import { isTeamChatVideoUrl } from '@housekeeping/shared';
 import { openPhotoView } from '@web/components/team-chat/photo-view';
 import { Avatar } from '@/components/Avatar';
 import { takePhotos } from '@/lib/photos';
@@ -15,9 +14,9 @@ const close = () => tell(PANEL_MESSAGE.photosClose);
 
 void takePhotos().then((set) => {
   if (!set) return close();
-  const { urls, index, name, avatarUrl, time, alt, labels, keyboard } = set;
+  const { urls, videos, index, name, avatarUrl, time, alt, labels, keyboard } = set;
   const view = openPhotoView({
-    items: urls.map((src) => ({ src, video: isTeamChatVideoUrl(src) })),
+    items: urls.map((src, i) => ({ src, video: videos[i] })),
     index,
     title: name,
     sub: time,

@@ -522,7 +522,6 @@ const tr: ExtensionMessages = {
     newFrom: 'Yeni: {{names}}',
     nothingNew: 'Yeni bir şey yok',
     newMessage: 'Yeni özel mesaj',
-    openLarge: 'Yeni sekmede büyük',
   },
   panel: {
     greetingMorning: 'Günaydın',
