@@ -1934,6 +1934,31 @@ model RoomSuggestionLock {
   @@index([hotelId, roomNumber])
 }
 
+/// Rooms the server gave to arriving guests in EMMA by itself. Every other room was given by a person.
+model RoomAutoAssignment {
+  id            String    @id @default(cuid())
+  hotelId       String
+  reservationId String
+  /// The room it gave last; null until EMMA has taken over the first one.
+  roomNumber    String?
+  previousRoom  String?
+  /// Being written to EMMA right now. Still set after a crash, so the next round can look it up.
+  pendingRoom   String?
+  /// auto = the server may move the guest; kept = a person wants this room; person = a person changed it in EMMA
+  state         String    @default("auto")
+  /// Only shown on the website, nothing written to EMMA.
+  preview       Boolean   @default(false)
+  moves         Int       @default(0)
+  /// Since when the guest has `roomNumber`.
+  assignedAt    DateTime  @default(now())
+  keptByUserId  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([hotelId, reservationId])
+  @@index([hotelId, updatedAt])
+}
+
 /// Rooms or whole floors that must stay empty for a while: no guest is given a room there.
 model RoomHold {
   id                       String   @id @default(cuid())

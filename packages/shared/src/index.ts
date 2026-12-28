@@ -44,6 +44,7 @@ export * from './team-chat-media';
 export * from './direct-chat';
 export * from './room-suggestion';
 export * from './room-suggestion-plan';
+export * from './room-auto-assign';
 export * from './room-holds';
 export * from './min-cost-assignment';
 export * from './review-analyzer';
