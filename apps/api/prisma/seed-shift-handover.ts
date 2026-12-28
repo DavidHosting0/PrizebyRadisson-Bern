@@ -4,44 +4,104 @@ type SeedTask = { code: string; label: string };
 
 const NIGHT_TASKS: SeedTask[] = [
   {
+    code: 'remaining_checkins',
+    label: 'Restliche Check-ins durchführen',
+  },
+  {
+    code: 'open_amounts',
+    label: 'Offene Beträge prüfen',
+  },
+  {
     code: 'print_hotel_lists',
     label: 'Hotel-Listen drucken (Inhouse, Anreisen, Abreisen)',
   },
   {
-    code: 'breakfast',
-    label: 'Frühstück vorbereiten / kontrollieren',
+    code: 'vacuum',
+    label: 'Saugen (alles)',
   },
   {
     code: 'clean_lobby',
     label: 'Lobby fegen und wischen',
   },
   {
+    code: 'mop',
+    label: 'Moppen (alles)',
+  },
+  {
     code: 'clean_coffee_machines',
     label: 'Kaffeemaschinen reinigen (Lobby + Lobby-Bar)',
+  },
+  {
+    code: 'kettle',
+    label: 'Wasserkocher reinigen',
+  },
+  {
+    code: 'trash',
+    label: 'Müll wegbringen und Mülltüten wechseln',
+  },
+  {
+    code: 'refill_drinks',
+    label: 'Getränke auffüllen',
+  },
+  {
+    code: 'cleaning_cloths',
+    label: 'Lumpen auffüllen (wenn möglich waschen)',
+  },
+  {
+    code: 'clean_bar',
+    label: 'Bar reinigen (alles auseinandernehmen)',
   },
   {
     code: 'night_audit',
     label: 'Night Audit: Geschäftstag in Emma umschalten',
   },
   {
-    code: 'prepare_arrival_check',
-    label: 'Arrival Check vorbereiten',
+    code: 'print_breakfast_list',
+    label: 'Frühstücksliste drucken',
   },
   {
-    code: 'prepare_front_office',
-    label: 'Front Office für den Frühdienst vorbereiten',
-  },
-  {
-    code: 'key_log',
-    label: 'Schlüsselprotokoll führen — alle Schlüssel zurück?',
+    code: 'print_housekeeping_lists',
+    label: 'Housekeeping-Listen drucken',
   },
   {
     code: 'print_arrival_inhouse',
     label: 'Anreise- und Inhouse-Liste drucken',
   },
   {
+    code: 'print_registration_cards',
+    label: 'Meldescheine drucken',
+  },
+  {
+    code: 'prepare_arrival_check',
+    label: 'Arrival Check vorbereiten',
+  },
+  {
+    code: 'empty_trolley',
+    label: 'Wagen leeren',
+  },
+  {
+    code: 'breakfast',
+    label: 'Frühstück vorbereiten / kontrollieren',
+  },
+  {
+    code: 'dishes',
+    label: 'Geschirr spülen',
+  },
+  {
+    code: 'used_glass',
+    label: 'Altglas runterbringen',
+  },
+  {
+    code: 'key_log',
+    label: 'Schlüsselprotokoll führen — alle Schlüssel zurück?',
+  },
+  {
     code: 'puzzle_requests',
     label: 'Puzzle: mind. 5 Anfragen pro Person beantworten',
+  },
+  {
+    code: 'prepare_front_office',
+    label: 'Front Office für den Frühdienst vorbereiten',
   },
 ];
 
