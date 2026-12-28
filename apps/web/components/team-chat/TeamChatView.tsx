@@ -1447,7 +1447,19 @@ export function TeamChatView({
                       tablet={tablet}
                     />
                   )}
-                  <div className={clsx('relative min-w-0', !mine && clsx('self-start', feedIndent(tablet)))}>
+                  {/* Needs its own maximum: a quoted line or a long link would otherwise widen the bubble. */}
+                  <div
+                    className={clsx(
+                      'relative min-w-0',
+                      mine
+                        ? 'max-w-full'
+                        : clsx(
+                            'self-start',
+                            feedIndent(tablet),
+                            tablet ? 'max-w-[calc(100%-2.5rem)]' : 'max-w-[calc(100%-1.75rem)]',
+                          ),
+                    )}
+                  >
                     <div
                       title={!mine && !isHead ? formatClock(m.createdAt) : undefined}
                       className={clsx(
