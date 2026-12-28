@@ -42,6 +42,8 @@ export function useEmmaIntegrationStatus(enabled = true) {
   const backupMode = query.data?.backupMode;
 
   return {
+    /** Undefined until the server has answered; the flags below are false until then. */
+    backupMode,
     active: backupMode?.active ?? false,
     backupModeActive: backupMode?.active ?? false,
     backupModeReasons: backupMode?.reasons ?? [],
