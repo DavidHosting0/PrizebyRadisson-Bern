@@ -858,7 +858,9 @@
       "photoTooLarge": "That photo is too large (max 25 MB).",
       "photoNotSupported": "This file type is not supported. Please choose a photo or video."
     },
-    "aiTranslated": "This message was translated by AI"
+    "aiTranslated": "Translated by AI",
+    "originalText": "Original text",
+    "acknowledge": "Acknowledge"
   },
   "notifications": {
     "title": "Notifications",

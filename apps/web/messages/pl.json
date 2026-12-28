@@ -821,7 +821,9 @@
       "photoTooLarge": "Zdjęcie jest za duże (maks. 25 MB).",
       "photoNotSupported": "Ten typ pliku nie jest obsługiwany. Wybierz zdjęcie lub film."
     },
-    "aiTranslated": "Ta wiadomość została przetłumaczona przez AI"
+    "aiTranslated": "Przetłumaczone przez AI",
+    "originalText": "Tekst oryginalny",
+    "acknowledge": "Potwierdź"
   },
   "notifications": {
     "title": "Powiadomienia",

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import imageCompression from 'browser-image-compression';
@@ -24,7 +24,6 @@ import { MentionText } from '@/components/team-chat/MentionText';
 import { MentionComposer } from '@/components/team-chat/MentionComposer';
 import { AnnouncementBanner } from '@/components/team-chat/announcements/AnnouncementBanner';
 import { AnnouncementComposerModal } from '@/components/team-chat/announcements/AnnouncementComposerModal';
-import { IconMegaphone } from '@/components/team-chat/announcements/AnnouncementParts';
 import {
   ChatAuthorLine,
   DamageFeedCard,
@@ -65,6 +64,8 @@ import {
 } from '@/lib/team-chat-cache';
 import { ChatPhotoAlbum, ChatPhotoLightbox } from '@/components/team-chat/ChatPhotoAlbum';
 import { useKeyboardBottomInset } from '@/lib/hooks/useVisualViewportBottomOverlap';
+import { DuoCamera, DuoMegaphone, DuoSend, DuoTranslate, DuoWrench, IconPlus } from '@/components/nav/duotone-icons';
+import './chat.css';
 
 const NEAR_BOTTOM_THRESHOLD_PX = 80;
 const LOAD_OLDER_THRESHOLD_PX = 480;
@@ -199,11 +200,14 @@ function ChatMessageBody({
   mentions,
   onOpenPhotos,
   tablet = false,
+  foot,
 }: {
+  /** Reactions and time, right after the text. */
+  foot: ReactNode;
   msg: ChatMsg;
   mine: boolean;
   mentions?: ChatAuthor[];
-  onOpenPhotos: (urls: string[], index: number) => void;
+  onOpenPhotos: (urls: string[], index: number, from: HTMLElement) => void;
   tablet?: boolean;
 }) {
   const t = useTranslations('chat');
@@ -222,59 +226,40 @@ function ChatMessageBody({
           alt={t('photoAlt')}
           hasText={hasText}
           moreLabel={(n) => t('morePhotos', { count: n })}
-          onOpen={(index) => onOpenPhotos(photos, index)}
+          onOpen={(index, from) => onOpenPhotos(photos, index, from)}
         />
       )}
       {hasText && (
         <MentionText
           body={displayBody}
           mentions={mentions}
-          className={clsx('leading-snug', tablet ? 'text-[17px]' : 'text-[14.5px]')}
+          className={clsx('leading-snug', tablet ? 'text-[17px]' : 'text-[15px]')}
         />
       )}
+      {foot}
       {hasTranslation && hasText && (
-        <div className="mt-0.5 flex items-center gap-0.5">
-          {!showOriginal ? (
-            <span
-              className={clsx(
-                'min-w-0 flex-1 truncate text-right leading-none tracking-wide',
-                tablet ? 'text-xs' : 'text-[11px]',
-                mine ? 'text-white/40' : 'text-sidebar-muted/65',
-              )}
-            >
-              {t('aiTranslated')}
-            </span>
-          ) : (
-            <span className="min-w-0 flex-1" />
-          )}
-          <button
-            type="button"
-            onClick={() => setShowOriginal((v) => !v)}
-            title={showOriginal ? t('showTranslation') : t('showOriginal')}
-            aria-label={showOriginal ? t('showTranslation') : t('showOriginal')}
-            className={clsx(
-              'inline-flex shrink-0 items-center justify-center rounded-md transition-colors',
-              tablet ? 'h-8 w-8' : 'h-5 w-5',
-              mine
-                ? 'text-white/65 hover:bg-white/10 hover:text-white'
-                : 'text-sidebar-muted hover:bg-white/10 hover:text-white',
-            )}
-          >
-            <svg width={tablet ? 16 : 12} height={tablet ? 16 : 12} viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path
-                d="M7 8h11l-2.5-2.5M18 16H7l2.5 2.5"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+        <div className="ch-translated">
+          <DuoTranslate className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{showOriginal ? t('originalText') : t('aiTranslated')}</span>
+          <button type="button" onClick={() => setShowOriginal((v) => !v)}>
+            {showOriginal ? t('showTranslation') : t('showOriginal')}
           </button>
         </div>
       )}
     </>
   );
 }
+
+/** Photo view: the photos, the small picture it was opened from, and what its bar says. */
+type Lightbox = {
+  urls: string[];
+  index: number;
+  videoFlags?: boolean[];
+  from?: HTMLElement | null;
+  title?: string;
+  sub?: string;
+  badge?: ReactNode;
+};
 
 type ReplyTarget = {
   id: string;
@@ -359,48 +344,9 @@ function computeIsGroupHead(items: TimelineItem[]): Record<string, boolean> {
 
 /* ---------- component ---------- */
 
-// Same fill as the message bubbles, so the input row reads as part of the chat.
-const composerToolClass =
-  'inline-flex shrink-0 items-center justify-center rounded-full bg-[#222E40] text-sidebar-muted transition-colors hover:bg-[#2A3850] hover:text-white';
-
-const composerMenuItemClass =
-  'flex w-full items-center gap-3 px-3.5 py-3 text-left text-[15px] text-white transition-colors hover:bg-white/5 active:bg-white/10';
-
-type ComposerIconProps = { size: number; className?: string };
-
-function ComposerIconPlus({ size, className }: ComposerIconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ComposerIconPen({ size, className }: ComposerIconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M14.7 6.3a1 1 0 011.4 0l1.6 1.6a1 1 0 010 1.4l-8.5 8.5H6v-1.6l8.7-8.9z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path d="M4 20h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ComposerIconCamera({ size, className }: ComposerIconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M4 7.5A2.5 2.5 0 016.5 5h2.1l.9-1.4A1.5 1.5 0 0110.75 3h2.5a1.5 1.5 0 011.25.6L15.4 5h2.1A2.5 2.5 0 0120 7.5v9A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5v-9z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
-      <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
+/** Only devices with an on-screen keyboard move the message field; with a mouse the page stays as it is. */
+function hasTouchKeyboard(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 }
 
 export function TeamChatView({
@@ -433,6 +379,8 @@ export function TeamChatView({
   const prevTimelineTailRef = useRef<string | null>(null);
   const ignoreScrollRef = useRef(false);
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
+  /** Something arrived while the reader was further up. */
+  const [hasUnseen, setHasUnseen] = useState(false);
   const [body, setBody] = useState('');
   const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
@@ -440,11 +388,7 @@ export function TeamChatView({
   const photoPreviewUrlsRef = useRef<string[]>([]);
   photoPreviewUrlsRef.current = photoPreviewUrls;
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const [lightbox, setLightbox] = useState<{
-    urls: string[];
-    index: number;
-    videoFlags?: boolean[];
-  } | null>(null);
+  const [lightbox, setLightbox] = useState<Lightbox | null>(null);
   const [newReqOpen, setNewReqOpen] = useState(false);
   const [newDmgOpen, setNewDmgOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -454,9 +398,13 @@ export function TeamChatView({
   const composerMenuRef = useRef<HTMLDivElement>(null);
   const composerBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const composerFormRef = useRef<HTMLFormElement>(null);
-  const [composerFormHeight, setComposerFormHeight] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** Place of the pinned message field: as wide as the chat, not as the window. */
+  const [pinned, setPinned] = useState({ height: 0, left: 0, width: 0 });
   // Keyboard pin only while focused. Wide composer layout stays if there is draft text/photos.
-  const pinComposer = !tablet && composerFocused;
+  const [touchKeyboard, setTouchKeyboard] = useState(false);
+  useEffect(() => setTouchKeyboard(hasTouchKeyboard()), []);
+  const pinComposer = !tablet && composerFocused && touchKeyboard;
   const keyboardInset = useKeyboardBottomInset(pinComposer);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [menu, setMenu] = useState<{
@@ -644,6 +592,7 @@ export function TeamChatView({
     else el.scrollTop = 0;
     isNearLatestRef.current = true;
     setShowJumpToBottom(false);
+    setHasUnseen(false);
     requestAnimationFrame(() => {
       ignoreScrollRef.current = false;
     });
@@ -656,6 +605,7 @@ export function TeamChatView({
     const near = isNearLatest(el);
     isNearLatestRef.current = near;
     setShowJumpToBottom(!near);
+    if (near) setHasUnseen(false);
     if (distanceFromOldest(el) < LOAD_OLDER_THRESHOLD_PX) {
       void loadOlderMessages();
     }
@@ -684,7 +634,10 @@ export function TeamChatView({
     if (prevTimelineTailRef.current === timelineTailKey) return;
     prevTimelineTailRef.current = timelineTailKey;
     if (isNearLatestRef.current) scrollToLatest('auto');
-    else setShowJumpToBottom(true);
+    else {
+      setShowJumpToBottom(true);
+      setHasUnseen(true);
+    }
   }, [timelineTailKey, scrollToLatest]);
 
   useEffect(() => {
@@ -729,27 +682,34 @@ export function TeamChatView({
         accepted.push(file);
       }
       if (accepted.length === 0) return;
-      setPhotoFiles((prev) => {
-        const room = Math.max(0, TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE - prev.length);
-        const add = accepted.slice(0, room);
-        if (accepted.length > room) {
-          toast.push(tChat('tooManyPhotos', { max: TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE }), 'warning');
-        }
-        if (add.length === 0) return prev;
-        setPhotoPreviewUrls((urls) => [...urls, ...add.map((f) => URL.createObjectURL(f))]);
-        return [...prev, ...add];
-      });
+      const room = Math.max(0, TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE - photoFiles.length);
+      const add = accepted.slice(0, room);
+      if (accepted.length > room) {
+        toast.push(tChat('tooManyPhotos', { max: TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE }), 'warning');
+      }
+      if (add.length === 0) return;
+      const urls = add.map((f) => URL.createObjectURL(f));
+      setPhotoFiles((prev) => [...prev, ...add]);
+      setPhotoPreviewUrls((prev) => [...prev, ...urls]);
     },
-    [tChat, toast],
+    [photoFiles.length, tChat, toast],
   );
 
   const openPhotoLightbox = useCallback(
-    (urls: string[], index: number, videoFlags?: boolean[]) => {
-      if (urls.length === 0) return;
-      setLightbox({ urls, index, videoFlags });
+    (next: Lightbox) => {
+      if (next.urls.length > 0) setLightbox(next);
     },
     [],
   );
+
+  const openPending = (index: number, from: HTMLElement) =>
+    openPhotoLightbox({
+      urls: photoPreviewUrls,
+      index,
+      from,
+      videoFlags: photoFiles.map((f) => isTeamChatVideoFile(f)),
+      title: tChat('photosReady', { count: photoFiles.length }),
+    });
 
   const uploadChatPhoto = useCallback(
     async (file: File): Promise<string> => {
@@ -880,6 +840,8 @@ export function TeamChatView({
       setPhotoFiles([]);
       setPhotoPreviewUrls([]);
       if (photoInputRef.current) photoInputRef.current.value = '';
+      // Your own message is always shown, also when you had scrolled up.
+      isNearLatestRef.current = true;
       upsertTeamChatMessage(qc, optimistic);
       return { tempId, previews };
     },
@@ -973,7 +935,8 @@ export function TeamChatView({
   const jumpToFeedItem = useCallback((key: string) => {
     const el = scrollContainerRef.current?.querySelector<HTMLElement>(`[data-feed-key="${key}"]`);
     if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // First the open list closes and the messages get their full height back, then scroll.
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     setFlashKey(key);
     window.setTimeout(() => setFlashKey((k) => (k === key ? null : k)), 1800);
   }, []);
@@ -1044,6 +1007,7 @@ export function TeamChatView({
       author: m.author,
     });
     setMenu(null);
+    composerFormRef.current?.querySelector('textarea')?.focus();
   }, []);
 
   const clearLongPress = useCallback(() => {
@@ -1090,6 +1054,8 @@ export function TeamChatView({
     (e: React.TouchEvent, m: ChatMsg) => {
       clearLongPress();
       if (longPressTriggered.current) {
+        // Otherwise lifting the finger counts as a click and closes the menu again.
+        if (e.cancelable) e.preventDefault();
         longPressTriggered.current = false;
         touchStartX.current = null;
         touchStartY.current = null;
@@ -1126,19 +1092,15 @@ export function TeamChatView({
   const isHk = user?.role === 'HOUSEKEEPER' || user?.role === 'SUPERVISOR';
 
   useEffect(() => {
-    const mobile =
-      typeof window !== 'undefined' &&
-      (window.matchMedia('(max-width: 767px)').matches ||
-        window.matchMedia('(pointer: coarse)').matches);
     // Hide bottom category tabs as soon as the composer is focused on phone —
     // don't wait for visualViewport overlap (unreliable on some iOS builds).
-    const active = composerFocused && mobile;
+    const active = composerFocused && touchKeyboard;
     if (active) document.documentElement.dataset.chatKeyboard = '1';
     else delete document.documentElement.dataset.chatKeyboard;
     return () => {
       delete document.documentElement.dataset.chatKeyboard;
     };
-  }, [composerFocused]);
+  }, [composerFocused, touchKeyboard]);
 
   // Phone plus menu: close on a tap outside it or on Escape.
   useEffect(() => {
@@ -1166,15 +1128,20 @@ export function TeamChatView({
 
   useLayoutEffect(() => {
     if (!pinComposer) {
-      setComposerFormHeight(0);
+      setPinned((p) => (p.height ? { height: 0, left: 0, width: 0 } : p));
       return;
     }
     const form = composerFormRef.current;
     if (!form) return;
-    const measure = () => setComposerFormHeight(form.offsetHeight);
+    const measure = () => {
+      const chat = rootRef.current?.getBoundingClientRect();
+      const next = { height: form.offsetHeight, left: chat?.left ?? 0, width: chat?.width ?? window.innerWidth };
+      setPinned((p) => (p.height === next.height && p.left === next.left && p.width === next.width ? p : next));
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(form);
+    if (rootRef.current) ro.observe(rootRef.current);
     return () => ro.disconnect();
   }, [pinComposer, replyTo, photoPreviewUrls.length, body]);
 
@@ -1190,8 +1157,10 @@ export function TeamChatView({
   );
   return (
     <div
+      ref={rootRef}
       className={clsx(
-        'flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[#121a26] [background-image:radial-gradient(ellipse_at_top,_rgba(59,111,160,0.14),_transparent_55%)]',
+        'flex h-full min-h-0 flex-1 flex-col overflow-hidden ch',
+        tablet && 'is-tablet',
         className,
       )}
     >
@@ -1207,7 +1176,7 @@ export function TeamChatView({
       <div
         className={clsx(
           'relative flex h-0 min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain [overflow-anchor:none]',
-          tablet ? 'px-5 py-5 sm:px-8' : 'px-3 py-4 sm:px-5',
+          tablet ? 'px-5 py-5 sm:px-8' : 'px-[14px] py-4 sm:px-5',
         )}
         ref={scrollContainerRef}
         onScroll={handleScroll}
@@ -1243,13 +1212,10 @@ export function TeamChatView({
               return (
                 <li
                   key={item.key}
-                  className="my-3 flex justify-center [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
+                  className="my-4 flex justify-center [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
                 >
                   <span
-                    className={clsx(
-                      'rounded-full bg-white/[0.06] px-3 py-1 font-medium text-sidebar-muted',
-                      tablet ? 'text-sm' : 'text-[11px]',
-                    )}
+                    className="ch-day"
                   >
                     {item.label}
                   </span>
@@ -1268,7 +1234,7 @@ export function TeamChatView({
                     data-feed-key={item.key}
                     className="mt-2 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
                   >
-                    <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
+                    <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-full sm:max-w-[460px]')}>
                       <div className={feedIndent(tablet)}>
                         <FeedSlimLine
                           label={`${tChat('requestShort', { roomNumber: r.room.roomNumber })} · ${r.type.label}`}
@@ -1317,30 +1283,24 @@ export function TeamChatView({
                 <li
                   key={item.key}
                   data-feed-key={item.key}
-                  className="mt-3 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_7rem]"
+                  className="mt-4 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_7rem]"
                 >
-                  <div className={clsx('flex w-full flex-col', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
-                    {creator ? (
-                      <ChatAuthorLine
-                        name={creator.name}
-                        titlePrefix={creator.chatTitlePrefix ?? creator.titlePrefix}
-                        avatarUrl={creator.avatarUrl}
-                        time={formatClock(r.createdAt)}
-                        tablet={tablet}
-                      />
-                    ) : (
-                      <p
-                        className={clsx(
-                          'mb-1 tabular-nums text-[#7C8AA0]',
-                          feedIndent(tablet),
-                          tablet ? 'text-[13px]' : 'text-[11px]',
-                        )}
-                      >
-                        {formatClock(r.createdAt)}
-                      </p>
-                    )}
+                  <div className={clsx('flex w-full flex-col', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-full sm:max-w-[460px]')}>
                     <div className={feedIndent(tablet)}>
                       <RequestFeedCard
+                        author={
+                          creator ? (
+                            <ChatAuthorLine
+                              name={creator.name}
+                              titlePrefix={creator.chatTitlePrefix ?? creator.titlePrefix}
+                              avatarUrl={creator.avatarUrl}
+                              time={formatClock(r.createdAt)}
+                              tablet={tablet}
+                            />
+                          ) : (
+                            <div className="ch-author"><span className="ch-time">{formatClock(r.createdAt)}</span></div>
+                          )
+                        }
                         req={r}
                         tablet={tablet}
                         flash={flash}
@@ -1364,7 +1324,7 @@ export function TeamChatView({
                     data-feed-key={item.key}
                     className="mt-2 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_2.5rem]"
                   >
-                    <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
+                    <div className={clsx('w-full', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-full sm:max-w-[460px]')}>
                       <div className={feedIndent(tablet)}>
                         <FeedSlimLine
                           label={`${tChat('damageShort', { roomNumber: d.room.roomNumber })} · ${damageLabel(d.damageType)}`}
@@ -1383,25 +1343,36 @@ export function TeamChatView({
                 <li
                   key={item.key}
                   data-feed-key={item.key}
-                  className="mt-3 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_14rem]"
+                  className="mt-4 flex w-full [content-visibility:auto] [contain-intrinsic-size:auto_14rem]"
                 >
-                  <div className={clsx('flex w-full flex-col', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-[92%] sm:max-w-md')}>
-                    <ChatAuthorLine
-                      name={d.reportedBy.name}
-                      titlePrefix={d.reportedBy.chatTitlePrefix ?? d.reportedBy.titlePrefix}
-                      avatarUrl={d.reportedBy.avatarUrl}
-                      time={formatClock(d.reportedAt)}
-                      tablet={tablet}
-                    />
+                  <div className={clsx('flex w-full flex-col', tablet ? 'max-w-[88%] sm:max-w-xl' : 'max-w-full sm:max-w-[460px]')}>
                     <div className={feedIndent(tablet)}>
                       <DamageFeedCard
+                        author={
+                          <ChatAuthorLine
+                            name={d.reportedBy.name}
+                            titlePrefix={d.reportedBy.chatTitlePrefix ?? d.reportedBy.titlePrefix}
+                            avatarUrl={d.reportedBy.avatarUrl}
+                            time={formatClock(d.reportedAt)}
+                            tablet={tablet}
+                          />
+                        }
                         dmg={d}
                         tablet={tablet}
                         canUpdate={canUpdateDamage}
                         pending={patchDamageStatus.isPending}
                         flash={flash}
                         onStatus={(status: DamageStatus) => patchDamageStatus.mutate({ id: d.id, status })}
-                        onOpenPhoto={(url) => openPhotoLightbox([url], 0)}
+                        onOpenPhoto={(url, from) =>
+                          openPhotoLightbox({
+                            urls: [url],
+                            index: 0,
+                            from,
+                            title: `${tChat('room', { roomNumber: d.room.roomNumber })} · ${damageLabel(d.damageType)}`,
+                            sub: `${formatClock(d.reportedAt)} · ${d.reportedBy.name}`,
+                            badge: <span className="ch-tile"><DuoWrench className="fo-icon" /></span>,
+                          })
+                        }
                         onCollapse={!active ? () => toggleFeed(item.key) : undefined}
                       />
                     </div>
@@ -1421,8 +1392,7 @@ export function TeamChatView({
                 className={clsx(
                   'group relative flex w-full touch-pan-y [content-visibility:auto] [contain-intrinsic-size:auto_4.5rem]',
                   mine ? 'justify-end' : 'justify-start',
-                  isHead ? 'mt-3' : 'mt-1',
-                  (m.reactions ?? []).length > 0 && 'mb-1.5',
+                  isHead ? 'mt-4' : 'mt-1',
                   menu?.message.id === m.id && 'z-10',
                 )}
                 onTouchStart={(e) => onMsgTouchStart(e, m)}
@@ -1438,15 +1408,6 @@ export function TeamChatView({
                     mine ? 'items-end' : 'items-stretch',
                   )}
                 >
-                  {!mine && isHead && (
-                    <ChatAuthorLine
-                      name={m.author.name}
-                      titlePrefix={m.author.titlePrefix}
-                      avatarUrl={m.author.avatarUrl}
-                      time={formatClock(m.createdAt)}
-                      tablet={tablet}
-                    />
-                  )}
                   {/* Needs its own maximum: a quoted line or a long link would otherwise widen the bubble. */}
                   <div
                     className={clsx(
@@ -1456,39 +1417,36 @@ export function TeamChatView({
                         : clsx(
                             'self-start',
                             feedIndent(tablet),
-                            tablet ? 'max-w-[calc(100%-2.5rem)]' : 'max-w-[calc(100%-1.75rem)]',
+                            tablet ? 'max-w-[calc(100%-3rem)]' : 'max-w-[calc(100%-42px)]',
                           ),
                     )}
                   >
                     <div
-                      title={!mine && !isHead ? formatClock(m.createdAt) : undefined}
                       className={clsx(
                         'relative select-none',
-                        tablet ? 'min-w-[72px] px-4 py-2.5 text-base' : 'min-w-[48px] px-2.5 py-1.5 text-sm',
-                        mine ? 'bg-action text-white' : 'bg-[#222E40] text-[#E2E8F0]',
-                        mine
-                          ? isTail
-                            ? 'rounded-[14px] rounded-br-[4px]'
-                            : 'rounded-[14px]'
-                          : isHead
-                            ? 'rounded-[14px] rounded-tl-[4px]'
-                            : 'rounded-[14px]',
+                        'ch-bubble',
+                        mine ? 'is-mine' : 'is-other',
+                        mine ? isTail && 'is-tail' : isHead && 'is-head',
                         menu?.message.id === m.id && 'ring-2 ring-action/35',
                         m.id.startsWith('temp-') && 'opacity-70',
                       )}
                     >
+                      {!mine && isHead && (
+                        <ChatAuthorLine
+                          name={m.author.name}
+                          titlePrefix={m.author.titlePrefix}
+                          avatarUrl={m.author.avatarUrl}
+                          tablet={tablet}
+                        />
+                      )}
                       {m.replyTo != null && (
                         <div
                           className={clsx(
-                            'mb-1.5 rounded-md border-l-[3px] px-2 py-1',
-                            tablet ? 'text-sm' : 'text-[11px]',
-                            mine
-                              ? 'border-white/50 bg-black/15'
-                              : 'border-action/60 bg-action/10',
+                            'ch-quote',
                           )}
                         >
-                          <span className="font-semibold text-white">{m.replyTo.author.name}</span>
-                          <p className={clsx('mt-0.5 truncate', mine ? 'text-white/80' : 'text-sidebar-muted')}>
+                          <b>{m.replyTo.author.name}</b>
+                          <p className="truncate">
                             {m.replyTo.deleted
                               ? tChat('deletedMessage')
                               : m.replyTo.body.trim()
@@ -1504,91 +1462,81 @@ export function TeamChatView({
                         msg={m}
                         mine={mine}
                         mentions={m.mentions}
-                        onOpenPhotos={openPhotoLightbox}
+                        onOpenPhotos={(urls, index, from) =>
+                          openPhotoLightbox({
+                            urls,
+                            index,
+                            from,
+                            title: m.author.name,
+                            sub: [formatClock(m.createdAt), userTitlePrefixLabel(m.author.titlePrefix)].filter(Boolean).join(' · '),
+                            badge: <Avatar name={m.author.name} url={m.author.avatarUrl} size={36} className="ch-avatar" />,
+                          })
+                        }
                         tablet={tablet}
+                        foot={
+                          <div className={clsx('ch-foot', (m.reactions ?? []).length > 0 && 'has-reactions')}>
+                            {(m.reactions ?? []).map((rx) => {
+                              const names = formatReactionUserNames(
+                                rx.users,
+                                user?.id,
+                                tChat('you'),
+                              );
+                              const tip = names
+                                ? `${rx.emoji} — ${names}`
+                                : `${rx.emoji} × ${rx.count}`;
+                              return (
+                                <button
+                                  key={rx.emoji}
+                                  type="button"
+                                  aria-label={
+                                    names
+                                      ? tChat('reactedByNames', { emoji: rx.emoji, names })
+                                      : tip
+                                  }
+                                  disabled={!canPost || toggleReaction.isPending}
+                                  onClick={() =>
+                                    toggleReaction.mutate({ messageId: m.id, emoji: rx.emoji })
+                                  }
+                                  onPointerEnter={(e) => {
+                                    if (e.pointerType !== 'mouse') return;
+                                    const r = e.currentTarget.getBoundingClientRect();
+                                    openReactionInfo(
+                                      rx.emoji,
+                                      rx.users,
+                                      r.left + r.width / 2,
+                                      r.top,
+                                      false,
+                                    );
+                                  }}
+                                  onPointerLeave={scheduleCloseReactionInfo}
+                                  onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    openReactionInfo(
+                                      rx.emoji,
+                                      rx.users,
+                                      e.clientX,
+                                      e.clientY,
+                                      true,
+                                    );
+                                  }}
+                                  className={clsx(
+                                    'ch-reaction',
+                                    rx.me && 'is-me',
+                                  )}
+                                >
+                                  <span>{rx.emoji}</span>
+                                  <span className="tabular-nums">{rx.count}</span>
+                                </button>
+                              );
+                            })}
+                            <span className="ch-time">{formatClock(m.createdAt)}</span>
+                          </div>
+                        }
                       />
 
-                      {mine && (
-                        <span
-                          className={clsx(
-                            'mt-0.5 block text-right leading-none tabular-nums text-[#CFE0F1]',
-                            tablet ? 'text-xs' : 'text-[11px]',
-                          )}
-                        >
-                          {formatClock(m.createdAt)}
-                        </span>
-                      )}
                     </div>
 
-                    {(m.reactions ?? []).length > 0 && (
-                      <div
-                        className={clsx(
-                          'mt-1.5 flex flex-wrap items-center gap-1 px-0.5',
-                          mine ? 'justify-end' : 'justify-start',
-                        )}
-                      >
-                        {(m.reactions ?? []).map((rx) => {
-                          const names = formatReactionUserNames(
-                            rx.users,
-                            user?.id,
-                            tChat('you'),
-                          );
-                          const tip = names
-                            ? `${rx.emoji} — ${names}`
-                            : `${rx.emoji} × ${rx.count}`;
-                          return (
-                            <button
-                              key={rx.emoji}
-                              type="button"
-                              title={tip}
-                              aria-label={
-                                names
-                                  ? tChat('reactedByNames', { emoji: rx.emoji, names })
-                                  : tip
-                              }
-                              disabled={!canPost || toggleReaction.isPending}
-                              onClick={() =>
-                                toggleReaction.mutate({ messageId: m.id, emoji: rx.emoji })
-                              }
-                              onMouseEnter={(e) => {
-                                const r = e.currentTarget.getBoundingClientRect();
-                                openReactionInfo(
-                                  rx.emoji,
-                                  rx.users,
-                                  r.left + r.width / 2,
-                                  r.top,
-                                  false,
-                                );
-                              }}
-                              onMouseLeave={scheduleCloseReactionInfo}
-                              onContextMenu={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                openReactionInfo(
-                                  rx.emoji,
-                                  rx.users,
-                                  e.clientX,
-                                  e.clientY,
-                                  true,
-                                );
-                              }}
-                              className={clsx(
-                                'inline-flex items-center gap-1 rounded-full border shadow-none transition-colors',
-                                tablet
-                                  ? 'min-h-9 px-3 py-1.5 text-sm'
-                                  : 'px-2 py-0.5 text-[11px]',
-                                rx.me
-                                  ? 'border-action/40 bg-action/20 font-medium text-white'
-                                  : 'border-sidebar-border/60 bg-white/5 text-sidebar-muted hover:bg-white/10',
-                              )}
-                            >
-                              <span>{rx.emoji}</span>
-                              <span className="tabular-nums">{rx.count}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
                   </div>
                 </div>
               </li>
@@ -1600,24 +1548,21 @@ export function TeamChatView({
       </div>
 
       {showJumpToBottom && (
-        <div className="pointer-events-none relative z-10 -mt-10 flex justify-center">
+        <div className="ch-jump-wrap">
           <button
             type="button"
             onClick={() => scrollToLatest('smooth')}
-            className={clsx(
-              'pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-sidebar-border bg-sidebar font-medium text-white shadow-none transition hover:bg-sidebar-hover',
-              tablet ? 'min-h-11 px-4 py-2.5 text-sm' : 'px-3 py-1.5 text-xs',
-            )}
+            className="ch-jump"
             aria-label={tChat('jumpToLatest')}
           >
             <span aria-hidden>↓</span>
-            {tChat('newMessages')}
+            {hasUnseen ? tChat('newMessages') : tChat('jumpToLatest')}
           </button>
         </div>
       )}
 
-      {canPost && pinComposer && composerFormHeight > 0 && (
-        <div className="shrink-0" style={{ height: composerFormHeight }} aria-hidden />
+      {canPost && pinComposer && pinned.height > 0 && (
+        <div className="shrink-0" style={{ height: pinned.height }} aria-hidden />
       )}
 
       {canPost && (
@@ -1626,397 +1571,334 @@ export function TeamChatView({
           onSubmit={onSend}
           data-chat-composer-dock
           className={clsx(
-            'border-t border-sidebar-border/60 bg-[#121a26] backdrop-blur',
-            pinComposer ? 'fixed inset-x-0 z-50' : 'shrink-0',
+            'ch-dock',
+            pinComposer ? 'fixed z-50' : 'shrink-0',
           )}
-          style={pinComposer ? { bottom: keyboardInset } : undefined}
+          style={pinComposer ? { bottom: keyboardInset, left: pinned.left, width: pinned.width || '100%' } : undefined}
         >
-          {replyTo && (
-            <div
-              className={clsx(
-                'mx-auto flex w-full items-start justify-between gap-2 border-b border-sidebar-border/60 bg-action/10',
-                tablet ? 'max-w-4xl px-4 py-3 text-sm' : 'max-w-3xl px-3 py-2 text-xs',
-              )}
-            >
-              <div className="min-w-0 border-l-[3px] border-action/60 pl-2">
-                <p className="font-semibold text-white">
-                  {tChat('replyingToName', { name: replyTo.author.name })}
-                </p>
-                <p className="mt-0.5 truncate text-sidebar-muted">
-                  {replyTo.body.trim()
-                    ? truncateBody(replyTo.body, 160)
-                    : replyTo.photoUrl
-                      ? tChat('photoMessage')
-                      : '—'}
-                </p>
+          <div className="ch-box">
+            {replyTo && (
+              <div className="ch-replying">
+                <div className="ch-quote flex-1">
+                  <p>
+                    {tChat('replyingToName', { name: replyTo.author.name })}
+                  </p>
+                  <p className="truncate">
+                    {replyTo.body.trim()
+                      ? truncateBody(replyTo.body, 160)
+                      : replyTo.photoUrl
+                        ? tChat('photoMessage')
+                        : '—'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="ch-quiet"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setReplyTo(null)}
+                >
+                  {tCommon('cancel')}
+                </button>
               </div>
-              <button
-                type="button"
-                className={clsx(
-                  'shrink-0 rounded-md font-medium text-sidebar-muted hover:bg-white/10 hover:text-white',
-                  tablet ? 'min-h-10 px-3 py-2' : 'px-2 py-1',
-                )}
-                onClick={() => setReplyTo(null)}
-              >
-                {tCommon('cancel')}
-              </button>
-            </div>
-          )}
-          {photoPreviewUrls.length > 0 && (
-            <div
-              className={clsx(
-                'mx-auto w-full border-b border-sidebar-border/60',
-                tablet ? 'max-w-4xl px-4 py-3' : 'max-w-3xl px-3 py-2',
-              )}
-            >
-              <div className="flex flex-wrap gap-2">
-                {photoPreviewUrls.map((url, i) => {
-                  const previewIsVideo = photoFiles[i]
-                    ? isTeamChatVideoFile(photoFiles[i]!)
-                    : isTeamChatVideoUrl(url);
-                  return (
-                    <div
-                      key={url}
-                      className={clsx(
-                        'relative overflow-hidden rounded-lg border border-sidebar-border/60 bg-white/5',
-                        tablet ? 'h-20 w-20' : 'h-16 w-16',
-                      )}
-                    >
-                      {previewIsVideo ? (
-                        <video
-                          src={url}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          className="h-full w-full cursor-pointer object-cover"
-                          onClick={() =>
-                            openPhotoLightbox(
-                              photoPreviewUrls,
-                              i,
-                              photoFiles.map((f) => isTeamChatVideoFile(f)),
-                            )
-                          }
-                        />
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={url}
-                          alt=""
-                          className="h-full w-full cursor-pointer object-cover"
-                          onClick={() =>
-                            openPhotoLightbox(
-                              photoPreviewUrls,
-                              i,
-                              photoFiles.map((f) => isTeamChatVideoFile(f)),
-                            )
-                          }
-                        />
-                      )}
-                      {previewIsVideo && (
-                        <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                              <path d="M8 5v14l11-7z" />
-                            </svg>
-                          </span>
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => removePhotoAt(i)}
-                        className={clsx(
-                          'absolute right-0.5 top-0.5 inline-flex items-center justify-center rounded-full bg-black/70 text-white',
-                          tablet ? 'h-7 w-7 text-xs' : 'h-5 w-5 text-[11px]',
+            )}
+            {photoPreviewUrls.length > 0 && (
+              <div className="ch-pending">
+                <div className="ch-pending-list" data-photos>
+                  {photoPreviewUrls.map((url, i) => {
+                    const previewIsVideo = photoFiles[i]
+                      ? isTeamChatVideoFile(photoFiles[i]!)
+                      : isTeamChatVideoUrl(url);
+                    return (
+                      <div
+                        key={url}
+                        className="ch-pending-item"
+                      >
+                        {previewIsVideo ? (
+                          <video
+                            src={url}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            data-photo
+                            className="h-full w-full cursor-zoom-in object-cover"
+                            onClick={(e) => openPending(i, e.currentTarget)}
+                          />
+                        ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={url}
+                            alt=""
+                            data-photo
+                            className="h-full w-full cursor-zoom-in object-cover"
+                            onClick={(e) => openPending(i, e.currentTarget)}
+                          />
                         )}
-                        aria-label={tChat('removePhoto')}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  );
-                })}
-                {photoFiles.length < TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE && (
-                  <button
-                    type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    className={clsx(
-                      'inline-flex items-center justify-center rounded-lg border border-dashed border-sidebar-border/80 bg-white/5 text-sidebar-muted transition hover:border-action/40 hover:text-white',
-                      tablet ? 'h-20 w-20 text-2xl' : 'h-16 w-16 text-lg',
-                    )}
-                    aria-label={tChat('attachPhoto')}
-                  >
-                    +
-                  </button>
-                )}
-              </div>
-              <p className={clsx('mt-1.5 text-sidebar-muted', tablet ? 'text-sm' : 'text-xs')}>
-                {tChat('photosReady', { count: photoFiles.length })}
-              </p>
-            </div>
-          )}
-          <input
-            ref={photoInputRef}
-            type="file"
-            accept={CHAT_MEDIA_ACCEPT}
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              onPhotosPicked(e.target.files);
-              e.target.value = '';
-            }}
-          />
-
-          {/*
-            Phone (below sm): one plus that opens a small menu | text field with camera | send.
-            Tablet / desktop: avatar, request, maintenance and photo buttons stay in the row.
-          */}
-          <div
-            className={clsx(
-              'mx-auto flex w-full',
-              tablet
-                ? 'max-w-4xl items-center gap-3 px-4 py-3'
-                : 'max-w-3xl items-end gap-2 px-3 py-2 sm:px-4 sm:py-2.5',
-            )}
-          >
-            {!tablet && (
-              <div ref={composerMenuRef} className="relative shrink-0 sm:hidden">
-                <button
-                  type="button"
-                  onClick={() => setComposerMenuOpen((open) => !open)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  className={clsx(
-                    'inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-200',
-                    composerMenuOpen
-                      ? 'bg-action text-white'
-                      : 'bg-[#222E40] text-sidebar-muted active:bg-[#2A3850] active:text-white',
-                  )}
-                  aria-label={tChat('composerActions')}
-                  aria-haspopup="menu"
-                  aria-expanded={composerMenuOpen}
-                >
-                  <ComposerIconPlus
-                    size={20}
-                    className={clsx(
-                      'transition-transform duration-200 ease-out',
-                      composerMenuOpen && 'rotate-45',
-                    )}
-                  />
-                </button>
-
-                {composerMenuOpen && (
-                  <div
-                    role="menu"
-                    className="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-[14px] border border-sidebar-border bg-[#1E2836] py-1 shadow-lift"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={composerMenuItemClass}
-                      onClick={() => {
-                        setComposerMenuOpen(false);
-                        photoInputRef.current?.click();
-                      }}
-                    >
-                      <ComposerIconCamera size={20} className="shrink-0 text-sidebar-muted" />
-                      {tChat('attachPhoto')}
-                    </button>
-                    {canCreateRequest && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={composerMenuItemClass}
-                        onClick={() => {
-                          setComposerMenuOpen(false);
-                          setNewReqOpen(true);
-                        }}
-                      >
-                        <ComposerIconPlus size={20} className="shrink-0 text-sidebar-muted" />
-                        {tChat('newServiceRequest')}
-                      </button>
-                    )}
-                    {canCreateDamage && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={composerMenuItemClass}
-                        onClick={() => {
-                          setComposerMenuOpen(false);
-                          setNewDmgOpen(true);
-                        }}
-                      >
-                        <ComposerIconPen size={20} className="shrink-0 text-rose-300/80" />
-                        {tChat('newMaintenanceReport')}
-                      </button>
-                    )}
-                    {canAnnounce && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={composerMenuItemClass}
-                        onClick={() => {
-                          setComposerMenuOpen(false);
-                          setAnnounceOpen(true);
-                        }}
-                      >
-                        <IconMegaphone size={20} className="shrink-0 text-[#FDA4AF]" />
-                        {tChat('announcement.newTitle')}
-                      </button>
-                    )}
-                    <div className="my-1 border-t border-sidebar-border/70" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={composerMenuItemClass}
-                      onClick={() => {
-                        setComposerMenuOpen(false);
-                        setProfileOpen(true);
-                      }}
-                    >
-                      <Avatar name={user?.name ?? '?'} url={user?.avatarUrl} size={22} />
-                      {tChat('editProfilePhoto')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className={clsx('flex shrink-0 items-center', tablet ? 'gap-2' : 'hidden gap-1.5 sm:flex')}>
-              <button
-                type="button"
-                onClick={() => setProfileOpen(true)}
-                className={clsx(composerToolClass, tablet ? 'h-12 w-12' : 'h-11 w-11', 'overflow-hidden p-0')}
-                aria-label={tChat('editProfilePhoto')}
-                title={tChat('yourProfilePhoto')}
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                <Avatar name={user?.name ?? '?'} url={user?.avatarUrl} size={tablet ? 48 : 44} />
-              </button>
-
-              {canCreateRequest && (
-                <button
-                  type="button"
-                  onClick={() => setNewReqOpen(true)}
-                  className={clsx(composerToolClass, tablet ? 'h-12 w-12' : 'h-11 w-11')}
-                  aria-label={tChat('newServiceRequest')}
-                  title={tChat('newServiceRequest')}
-                  onMouseDown={(e) => e.preventDefault()}
-                >
-                  <ComposerIconPlus size={tablet ? 22 : 18} />
-                </button>
-              )}
-
-              {canCreateDamage && (
-                <button
-                  type="button"
-                  onClick={() => setNewDmgOpen(true)}
-                  className={clsx(
-                    composerToolClass,
-                    tablet ? 'h-12 w-12' : 'h-11 w-11',
-                    'hover:border-rose-400/40 hover:text-rose-200',
-                  )}
-                  aria-label={tChat('newMaintenanceReport')}
-                  title={tChat('newMaintenanceReport')}
-                  onMouseDown={(e) => e.preventDefault()}
-                >
-                  <ComposerIconPen size={tablet ? 22 : 18} />
-                </button>
-              )}
-
-              {canAnnounce && (
-                <button
-                  type="button"
-                  onClick={() => setAnnounceOpen(true)}
-                  className={clsx(
-                    composerToolClass,
-                    tablet ? 'h-12 w-12' : 'h-11 w-11',
-                    'hover:text-rose-200',
-                  )}
-                  aria-label={tChat('announcement.newTitle')}
-                  title={tChat('announcement.newTitle')}
-                  onMouseDown={(e) => e.preventDefault()}
-                >
-                  <IconMegaphone size={tablet ? 22 : 18} />
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => photoInputRef.current?.click()}
-                className={clsx(composerToolClass, tablet ? 'h-12 w-12' : 'h-11 w-11')}
-                aria-label={tChat('attachPhoto')}
-                title={tChat('attachPhoto')}
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                <ComposerIconCamera size={tablet ? 22 : 18} />
-              </button>
-            </div>
-
-            <div className={clsx('flex min-w-0 flex-1 items-end', tablet ? 'gap-3' : 'gap-2')}>
-              <MentionComposer
-                value={body}
-                onChange={setBody}
-                mentionUserIds={mentionUserIds}
-                onMentionUserIdsChange={setMentionUserIds}
-                placeholder={replyTo ? tChat('placeholderReply') : tChat('placeholderMessage')}
-                maxLength={2000}
-                density={tablet ? 'tablet' : 'default'}
-                phoneTrailing={
-                  !tablet && !body ? (
+                        {previewIsVideo && (
+                          <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white">
+                              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                                <path d="M8 5v14l11-7z" />
+                              </svg>
+                            </span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removePhotoAt(i)}
+                          className="ch-pending-off"
+                          aria-label={tChat('removePhoto')}
+                        >
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden>
+                            <path d="M5 5l14 14M19 5L5 19" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+                          </svg>
+                        </button>
+                      </div>
+                    );
+                  })}
+                  {photoFiles.length < TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE && (
                     <button
                       type="button"
                       onClick={() => photoInputRef.current?.click()}
-                      onMouseDown={(e) => e.preventDefault()}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sidebar-muted transition-colors active:bg-white/10 active:text-white"
+                      className="ch-pending-item is-add"
                       aria-label={tChat('attachPhoto')}
                     >
-                      <ComposerIconCamera size={20} />
+                      <IconPlus className="h-5 w-5" />
                     </button>
-                  ) : undefined
-                }
-                onFocus={() => {
-                  if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
-                  setComposerFocused(true);
-                  setComposerMenuOpen(false);
-                }}
-                onBlur={() => {
-                  if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
-                  composerBlurTimerRef.current = setTimeout(() => setComposerFocused(false), 180);
-                }}
-                onSubmitShortcut={() => {
-                  const t = body.trim();
-                  if ((!t && photoFiles.length === 0) || !canPost) return;
-                  send.mutate({ text: t, replyToId: replyTo?.id, mentionUserIds, photos: photoFiles });
-                }}
-              />
+                  )}
+                </div>
+                <p>
+                  {tChat('photosReady', { count: photoFiles.length })}
+                </p>
+              </div>
+            )}
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept={CHAT_MEDIA_ACCEPT}
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                onPhotosPicked(e.target.files);
+                e.target.value = '';
+              }}
+            />
 
-              <button
-                type="submit"
-                disabled={!body.trim() && photoFiles.length === 0}
-                className={clsx(
-                  'inline-flex shrink-0 items-center justify-center rounded-full shadow-none transition-colors duration-200',
-                  tablet ? 'h-14 w-14' : 'h-11 w-11',
-                  body.trim() || photoFiles.length > 0
-                    ? 'bg-action text-white hover:bg-action/90 active:bg-action/95'
-                    : 'bg-[#222E40] text-[#64748B]',
-                )}
-                aria-label={tChat('sendMessage')}
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                <svg
-                  width={tablet ? 24 : 20}
-                  height={tablet ? 24 : 20}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  aria-hidden
+            {/*
+              Phone (below sm): one plus that opens a small menu | text field with camera | send.
+              Tablet / desktop: avatar, request, maintenance and photo buttons stay in the row.
+            */}
+            <div className="ch-row">
+              {!tablet && (
+                <div ref={composerMenuRef} className="relative shrink-0 sm:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setComposerMenuOpen((open) => !open)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    className={clsx(
+                      'ch-tool is-plus',
+                      composerMenuOpen && 'is-on',
+                    )}
+                    aria-label={tChat('composerActions')}
+                    aria-haspopup="menu"
+                    aria-expanded={composerMenuOpen}
+                  >
+                    <IconPlus className={clsx('transition-transform duration-200 ease-out', composerMenuOpen && 'rotate-45')} />
+                  </button>
+
+                  {composerMenuOpen && (
+                    <div
+                      role="menu"
+                      className="ch-pop ch-plus-menu"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ch-item"
+                        onClick={() => {
+                          setComposerMenuOpen(false);
+                          photoInputRef.current?.click();
+                        }}
+                      >
+                        <DuoCamera className="fo-icon shrink-0" />
+                        {tChat('attachPhoto')}
+                      </button>
+                      {canCreateRequest && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="ch-item"
+                          onClick={() => {
+                            setComposerMenuOpen(false);
+                            setNewReqOpen(true);
+                          }}
+                        >
+                          <IconPlus className="fo-icon shrink-0 p-px" />
+                          {tChat('newServiceRequest')}
+                        </button>
+                      )}
+                      {canCreateDamage && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="ch-item"
+                          onClick={() => {
+                            setComposerMenuOpen(false);
+                            setNewDmgOpen(true);
+                          }}
+                        >
+                          <DuoWrench className="fo-icon shrink-0" />
+                          {tChat('newMaintenanceReport')}
+                        </button>
+                      )}
+                      {canAnnounce && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="ch-item"
+                          onClick={() => {
+                            setComposerMenuOpen(false);
+                            setAnnounceOpen(true);
+                          }}
+                        >
+                          <DuoMegaphone className="fo-icon shrink-0" />
+                          {tChat('announcement.newTitle')}
+                        </button>
+                      )}
+                      <div className="ch-pop-line" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="ch-item"
+                        onClick={() => {
+                          setComposerMenuOpen(false);
+                          setProfileOpen(true);
+                        }}
+                      >
+                        <Avatar name={user?.name ?? '?'} url={user?.avatarUrl} size={22} />
+                        {tChat('editProfilePhoto')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className={clsx('flex shrink-0 items-center', tablet ? 'gap-2' : 'hidden gap-1.5 sm:flex')}>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(true)}
+                  className="ch-tool is-avatar"
+                  aria-label={tChat('editProfilePhoto')}
+                  title={tChat('yourProfilePhoto')}
+                  onMouseDown={(e) => e.preventDefault()}
                 >
-                  <path
-                    d="M3.5 3.5l17 8.5-17 8.5 3-8.5-3-8.5z"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
+                  <Avatar name={user?.name ?? '?'} url={user?.avatarUrl} size={tablet ? 40 : 32} />
+                </button>
+
+                {canCreateRequest && (
+                  <button
+                    type="button"
+                    onClick={() => setNewReqOpen(true)}
+                    className="ch-tool"
+                    aria-label={tChat('newServiceRequest')}
+                    title={tChat('newServiceRequest')}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    <IconPlus className="h-[18px] w-[18px]" />
+                  </button>
+                )}
+
+                {canCreateDamage && (
+                  <button
+                    type="button"
+                    onClick={() => setNewDmgOpen(true)}
+                    className={clsx(
+                      'ch-tool',
+                    )}
+                    aria-label={tChat('newMaintenanceReport')}
+                    title={tChat('newMaintenanceReport')}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    <DuoWrench className="fo-icon" />
+                  </button>
+                )}
+
+                {canAnnounce && (
+                  <button
+                    type="button"
+                    onClick={() => setAnnounceOpen(true)}
+                    className={clsx(
+                      'ch-tool',
+                    )}
+                    aria-label={tChat('announcement.newTitle')}
+                    title={tChat('announcement.newTitle')}
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    <DuoMegaphone className="fo-icon" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="ch-tool"
+                  aria-label={tChat('attachPhoto')}
+                  title={tChat('attachPhoto')}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <DuoCamera className="fo-icon" />
+                </button>
+              </div>
+
+              <div className={clsx('flex min-w-0 flex-1 items-end', tablet ? 'gap-3' : 'gap-2')}>
+                <MentionComposer
+                  value={body}
+                  onChange={setBody}
+                  mentionUserIds={mentionUserIds}
+                  onMentionUserIdsChange={setMentionUserIds}
+                  placeholder={replyTo ? tChat('placeholderReply') : tChat('placeholderMessage')}
+                  maxLength={2000}
+                  density={tablet ? 'tablet' : 'default'}
+                  phoneTrailing={
+                    !tablet && !body ? (
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="ch-tool"
+                        aria-label={tChat('attachPhoto')}
+                      >
+                        <DuoCamera className="fo-icon" />
+                      </button>
+                    ) : undefined
+                  }
+                  onFocus={() => {
+                    if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
+                    setComposerFocused(true);
+                    setComposerMenuOpen(false);
+                  }}
+                  onBlur={() => {
+                    if (composerBlurTimerRef.current) clearTimeout(composerBlurTimerRef.current);
+                    composerBlurTimerRef.current = setTimeout(() => setComposerFocused(false), 180);
+                  }}
+                  onSubmitShortcut={() => {
+                    const t = body.trim();
+                    if ((!t && photoFiles.length === 0) || !canPost) return;
+                    send.mutate({ text: t, replyToId: replyTo?.id, mentionUserIds, photos: photoFiles });
+                  }}
+                />
+
+                <button
+                  type="submit"
+                  disabled={!body.trim() && photoFiles.length === 0}
+                  className={clsx(
+                    'ch-send',
+                  )}
+                  aria-label={tChat('sendMessage')}
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <DuoSend className="fo-icon" />
+                </button>
+              </div>
             </div>
           </div>
         </form>
@@ -2066,13 +1948,13 @@ export function TeamChatView({
             role="dialog"
             aria-modal="true"
             aria-labelledby="team-chat-delete-title"
-            className="w-full max-w-sm rounded-t-2xl border border-sidebar-border/80 bg-[#1A2332] p-5 shadow-lift sm:rounded-2xl"
+            className="ch-pop w-full max-w-sm rounded-b-none p-5 sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 id="team-chat-delete-title" className="text-base font-semibold text-white">
+            <h3 id="team-chat-delete-title" className="text-base font-semibold">
               {tChat('delete')}
             </h3>
-            <p className="mt-2 text-sm text-sidebar-muted">{tChat('deleteConfirm')}</p>
+            <p className="ch-meta mt-2 text-sm">{tChat('deleteConfirm')}</p>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button
                 type="button"
@@ -2109,12 +1991,15 @@ export function TeamChatView({
           urls={lightbox.urls}
           index={lightbox.index}
           videoFlags={lightbox.videoFlags}
+          from={lightbox.from}
+          title={lightbox.title ?? tChat('photoAlt')}
+          sub={lightbox.sub}
+          badge={lightbox.badge}
           alt={tChat('photoAlt')}
           closeLabel={tCommon('close')}
           prevLabel={tChat('prevPhoto')}
           nextLabel={tChat('nextPhoto')}
           onClose={() => setLightbox(null)}
-          onIndexChange={(index) => setLightbox((cur) => (cur ? { ...cur, index } : cur))}
         />
       )}
     </div>
@@ -2199,53 +2084,30 @@ function ReactionReactorsPopover({
         if (!info.pinned) onScheduleClose();
       }}
       className={clsx(
-        'fixed z-[80] w-[min(100vw-1.5rem,17.5rem)] overflow-hidden rounded-2xl',
-        'border border-white/10 bg-[#1a2332]/95 shadow-[0_18px_50px_-12px_rgba(0,0,0,0.65)] backdrop-blur-md',
+        'ch-pop fixed z-[80] w-[min(100vw-1.5rem,16.5rem)]',
         'transition duration-150 ease-out',
         visible ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0',
       )}
       style={{ left: pos.left, top: pos.top }}
     >
-      <div className="flex items-center gap-3 border-b border-white/[0.08] bg-gradient-to-r from-action/20 via-action/5 to-transparent px-3.5 py-3">
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-[26px] leading-none shadow-inner ring-1 ring-white/15"
-          aria-hidden
-        >
-          {info.emoji}
-        </span>
+      <div className="ch-who-head">
+        <span aria-hidden>{info.emoji}</span>
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold tracking-tight text-white">{title}</p>
-          <p className="mt-0.5 text-[11px] text-sidebar-muted">{peopleCountLabel}</p>
+          <b>{title}</b>
+          <small>{peopleCountLabel}</small>
         </div>
       </div>
       <ul className="max-h-56 overflow-y-auto overscroll-contain py-1.5">
         {info.users.map((u) => {
           const role = userTitlePrefixLabel(u.titlePrefix);
           return (
-            <li
-              key={u.id}
-              className="flex items-center gap-2.5 px-3 py-2 transition-colors hover:bg-white/[0.04]"
-            >
+            <li key={u.id} className="ch-who">
               <Avatar name={u.name} url={u.avatarUrl} size={32} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-white">
-                  {u.name}
-                  {u.isYou ? (
-                    <span className="ml-1.5 rounded-md bg-action/20 px-1.5 py-px text-[11px] font-semibold text-action">
-                      {youLabel}
-                    </span>
-                  ) : null}
-                </p>
-                {role ? (
-                  <p className="truncate text-[11px] text-sidebar-muted">{role}</p>
-                ) : null}
+                <b>{u.name}</b>
+                {role ? <small>{role}</small> : null}
               </div>
-              <span
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/5 text-[14px] ring-1 ring-white/10"
-                aria-hidden
-              >
-                {info.emoji}
-              </span>
+              {u.isYou ? <span className="ch-pill">{youLabel}</span> : null}
             </li>
           );
         })}

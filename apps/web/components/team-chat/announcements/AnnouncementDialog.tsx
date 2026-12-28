@@ -76,7 +76,7 @@ export function AnnouncementDialog({
         aria-modal="true"
         aria-labelledby={`announcement-title-${announcement.id}`}
         className={clsx(
-          'flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border bg-[#1E2836] shadow-lift',
+          'flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-[18px] border bg-[#1E2836] light:bg-white shadow-lift',
           ANNOUNCEMENT_RED_BORDER,
         )}
       >

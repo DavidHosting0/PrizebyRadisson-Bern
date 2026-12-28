@@ -821,7 +821,9 @@
     "videoCompressFailed": "Video sıkıştırılamadı veya yüklenemedi.",
     "photoTooLarge": "Fotoğraf çok büyük (en fazla 25 MB).",
     "photoNotSupported": "Bu dosya türü desteklenmiyor. Lütfen fotoğraf veya video seçin.",
-    "aiTranslated": "Bu mesaj yapay zeka tarafından çevrildi"
+    "aiTranslated": "Yapay zekâ çevirisi",
+    "originalText": "Orijinal metin",
+    "acknowledge": "Onayla"
   },
   "notifications": {
     "title": "Bildirimler",

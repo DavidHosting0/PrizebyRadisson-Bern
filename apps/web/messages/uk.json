@@ -821,7 +821,9 @@
     "videoCompressFailed": "Не вдалося стиснути або завантажити відео.",
     "photoTooLarge": "Фото завелике (максимум 25 МБ).",
     "photoNotSupported": "Цей тип файлу не підтримується. Виберіть фото або відео.",
-    "aiTranslated": "Це повідомлення перекладено ШІ"
+    "aiTranslated": "Переклад ШІ",
+    "originalText": "Оригінальний текст",
+    "acknowledge": "Підтвердити"
   },
   "notifications": {
     "title": "Сповіщення",

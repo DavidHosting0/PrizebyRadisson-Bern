@@ -19,7 +19,12 @@ export function MentionText({ body, mentions = [], className }: Props) {
 
   const byName = new Map(mentions.map((m) => [m.name.toLowerCase(), m]));
   const parts: ReactNode[] = [];
-  const re = /@([^\s@]+(?:\s+[^\s@]+)*)/g;
+  // Longest name first, so that "@Ana Lima" is not taken for "@Ana".
+  const names = mentions
+    .map((m) => m.name)
+    .sort((a, b) => b.length - a.length)
+    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`@(${names.join('|')})(?![\\p{L}\\p{N}])`, 'giu');
   let last = 0;
   let match: RegExpExecArray | null;
 
@@ -31,7 +36,7 @@ export function MentionText({ body, mentions = [], className }: Props) {
     const hit = byName.get(mentionText.toLowerCase());
     if (hit) {
       parts.push(
-        <span key={`${start}-${hit.id}`} className="font-semibold text-action">
+        <span key={`${start}-${hit.id}`} className="ch-mention">
           @{mentionText}
         </span>,
       );

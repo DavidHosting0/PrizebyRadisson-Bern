@@ -6,12 +6,8 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { useChatAnnouncements, type ChatAnnouncement } from '@/lib/team-chat-announcements';
 import { AnnouncementDialog } from './AnnouncementDialog';
-import {
-  ANNOUNCEMENT_RED,
-  ANNOUNCEMENT_RED_BORDER,
-  IconMegaphone,
-  useRemainingLabel,
-} from './AnnouncementParts';
+import { DuoMegaphone } from '@/components/nav/duotone-icons';
+import { ANNOUNCEMENT_RED, useRemainingLabel } from './AnnouncementParts';
 
 const MAX_BARS = 3;
 
@@ -26,7 +22,7 @@ export function AnnouncementBanner({ tablet = false }: { tablet?: boolean }) {
 
   return (
     <>
-      <div className="shrink-0">
+      <div className={clsx('ch-news-wrap shrink-0', tablet ? 'px-5 sm:px-8' : 'px-[14px] sm:px-5')}>
         {active.slice(0, MAX_BARS).map((a) => (
           <AnnouncementBar key={a.id} announcement={a} tablet={tablet} onOpen={() => setOpenId(a.id)} />
         ))}
@@ -59,31 +55,23 @@ function AnnouncementBar({
       type="button"
       onClick={onOpen}
       className={clsx(
-        'block w-full border-b text-left text-white transition-colors hover:bg-[#8A2533]',
+        // Same width as the message list, so the bar lines up with the avatars.
+        'ch-news mx-auto flex w-full items-center gap-2.5 text-left text-white transition-colors hover:bg-[#8A2533]',
         ANNOUNCEMENT_RED,
-        ANNOUNCEMENT_RED_BORDER,
-        tablet ? 'px-5 sm:px-8' : 'px-3 sm:px-5',
+        tablet ? 'max-w-4xl text-base' : 'max-w-3xl text-[13.5px]',
       )}
     >
-      {/* Same width as the message list, so the bar lines up with the avatars. */}
-      <span
-        className={clsx(
-          'mx-auto flex w-full items-center gap-2',
-          tablet ? 'max-w-4xl py-3 text-base' : 'max-w-3xl py-2 text-[13px]',
-        )}
-      >
-        <IconMegaphone size={tablet ? 20 : 17} className="shrink-0 text-[#FECDD3]" />
-        <span className="min-w-0 flex-1 truncate font-semibold">{announcement.title}</span>
-        {announcement.poll && (
-          <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#FFE4E6]">
-            {t('pollBadge')}
-          </span>
-        )}
-        <span className="hidden shrink-0 text-[12px] text-[#FECDD3] min-[400px]:inline">{remaining}</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="shrink-0 text-[#FECDD3]" aria-hidden>
-          <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
+      <span className="ch-tile"><DuoMegaphone className="fo-icon" /></span>
+      <span className="min-w-0 flex-1 truncate font-semibold">{announcement.title}</span>
+      {announcement.poll && (
+        <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#FFE4E6]">
+          {t('pollBadge')}
+        </span>
+      )}
+      <span className="hidden shrink-0 text-[12px] text-[#FECDD3] min-[400px]:inline">{remaining}</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="shrink-0 text-[#FECDD3]" aria-hidden>
+        <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </button>
   );
 }
