@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { DailyDeparturesResponse } from '@housekeeping/shared';
-import { formatFloorLabel, hotelTodayIso } from '@housekeeping/shared';
+import { hotelTodayIso, intlLocale } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { usePermission } from '@/lib/auth-context';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
@@ -16,13 +16,15 @@ import { AppPageChrome, AppPageBody, APP_DARK_CARD } from '@/components/nav/AppP
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
 import { useTranslations } from 'next-intl';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
+import { useLocale } from '@/lib/locale-context';
 
-function formatSyncedAt(iso: string | null): string {
-  if (!iso) return 'Never';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Unknown';
-  return d.toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' });
-}
+/**
+ * The API writes this warning in English (apps/api/src/departures/departure-query.ts).
+ * It is read back here to show it in the reader's language; any other warning stays as sent.
+ */
+const MISMATCH_WARNING =
+  /^Expected (\d+) departures from EMMA but found (\d+) in reservation snapshots \((\d+) mapped, (\d+) unmapped\)\.$/;
 
 function isStale(syncedAt: string | null): boolean {
   if (!syncedAt) return true;
@@ -33,6 +35,11 @@ function isStale(syncedAt: string | null): boolean {
 export default function SupervisorDeparturesPage() {
   const qc = useQueryClient();
   const t = useTranslations('supervisor');
+  const tPage = useTranslations('supervisorPages.departures');
+  const tNav = useTranslations('nav');
+  const tCol = useTranslations('frontOfficeBackup.col');
+  const floorLabel = useFloorLabel();
+  const { locale } = useLocale();
   const today = hotelTodayIso();
   const [date, setDate] = useState(today);
   const [autoOpen, setAutoOpen] = useState(false);
@@ -83,11 +90,25 @@ export default function SupervisorDeparturesPage() {
     });
   }, [items]);
 
+  function syncedAtText(iso: string | null): string {
+    if (!iso) return tPage('never');
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return tPage('unknown');
+    return d.toLocaleString(intlLocale(locale), { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  function warningText(warning: string): string {
+    const match = MISMATCH_WARNING.exec(warning);
+    if (!match) return warning;
+    const [, expected, found, mapped, unmapped] = match;
+    return tPage('mismatch', { expected, found, mapped, unmapped });
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Daily departures"
-        description="Rooms with guests departing on the selected day — use room assignment to distribute work."
+        title={tPage('title')}
+        description={tPage('subtitle')}
         actions={
           <>
             <AppChromeTools onEnterMobile={enterMobile} />
@@ -98,7 +119,7 @@ export default function SupervisorDeparturesPage() {
                 disabled={refreshMut.isPending}
                 onClick={() => refreshMut.mutate()}
               >
-                {refreshMut.isPending ? 'Refreshing…' : 'Refresh from EMMA'}
+                {refreshMut.isPending ? tPage('refreshing') : tPage('refresh')}
               </Button>
             )}
             <Button variant="action" className="min-h-[40px]" onClick={() => setAutoOpen(true)}>
@@ -109,15 +130,15 @@ export default function SupervisorDeparturesPage() {
         toolbar={
           <div className="flex flex-wrap items-end gap-4">
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">Date</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">{tPage('date')}</span>
               <DateInput value={date} onChange={(e) => setDate(e.target.value)} className="min-w-[11rem]" />
             </label>
             {data && (
               <p className="text-sm text-sidebar-muted">
-                Last synced: {formatSyncedAt(data.syncedAt)}
+                {tPage('lastSynced', { when: syncedAtText(data.syncedAt) })}
                 {isStale(data.syncedAt) && (
                   <span className="ml-2 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-medium text-amber-200">
-                    Stale
+                    {tPage('stale')}
                   </span>
                 )}
               </p>
@@ -133,37 +154,42 @@ export default function SupervisorDeparturesPage() {
               key={w}
               className="rounded-card border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-200"
             >
-              {w}
+              {warningText(w)}
             </div>
           ))}
 
-          {departuresQ.isLoading && <p className="text-sm text-sidebar-muted">Loading departures…</p>}
-          {departuresQ.isError && <p className="text-sm text-red-400">Could not load departures.</p>}
+          {departuresQ.isLoading && <p className="text-sm text-sidebar-muted">{tPage('loading')}</p>}
+          {departuresQ.isError && <p className="text-sm text-red-400">{tPage('loadError')}</p>}
 
           {data && (
             <>
               <section>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                  <KpiStat tone="dark" label="Departures" value={stats.total} />
-                  <KpiStat tone="dark" label="Assigned" value={stats.assigned} />
-                  <KpiStat tone="dark" label="Unassigned" value={stats.unassigned} />
+                  <KpiStat tone="dark" label={tNav('departures')} value={stats.total} />
+                  <KpiStat tone="dark" label={tPage('assigned')} value={stats.assigned} />
+                  <KpiStat tone="dark" label={t('unassigned')} value={stats.unassigned} />
                   <KpiStat
                     tone="dark"
-                    label="EMMA expected"
+                    label={tPage('expected')}
                     value={data.emmaExpectedCount ?? '—'}
-                    sub={date === today ? 'Today only' : 'N/A for other dates'}
+                    sub={date === today ? tPage('todayOnly') : tPage('otherDates')}
                   />
-                  <KpiStat tone="dark" label="Unmapped rooms" value={stats.unmapped} sub="No local room match" />
+                  <KpiStat
+                    tone="dark"
+                    label={tPage('unmapped')}
+                    value={stats.unmapped}
+                    sub={tPage('unmappedHint')}
+                  />
                 </div>
               </section>
 
               {data.unmappedRooms.length > 0 && (
                 <section className={APP_DARK_CARD + ' p-4'}>
-                  <h2 className="text-sm font-semibold text-white">Unmapped EMMA rooms</h2>
+                  <h2 className="text-sm font-semibold text-white">{tPage('unmappedTitle')}</h2>
                   <ul className="mt-2 space-y-1 text-sm text-sidebar-muted">
                     {data.unmappedRooms.map((u) => (
                       <li key={`${u.reservationId}-${u.emmaRoomId}`}>
-                        Reservation {u.reservationId} · EMMA room {u.emmaRoomId}
+                        {tPage('unmappedRow', { reservation: u.reservationId, room: u.emmaRoomId })}
                       </li>
                     ))}
                   </ul>
@@ -175,19 +201,19 @@ export default function SupervisorDeparturesPage() {
                   <div key={String(floorKey)} className={APP_DARK_CARD + ' overflow-hidden'}>
                     <div className="border-b border-sidebar-border/60 bg-white/5 px-4 py-3">
                       <h2 className="text-sm font-semibold text-white">
-                        {floorKey === 'other' ? 'Other' : formatFloorLabel(floorKey as number)}
+                        {floorKey === 'other' ? tPage('otherFloor') : floorLabel(floorKey as number)}
                       </h2>
-                      <p className="text-xs text-sidebar-muted">{floorItems.length} departures</p>
+                      <p className="text-xs text-sidebar-muted">{tPage('count', { count: floorItems.length })}</p>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="min-w-full text-left text-sm">
                         <thead>
                           <tr className="border-b border-sidebar-border/60 text-xs uppercase tracking-wide text-sidebar-muted">
-                            <th className="px-4 py-3 font-semibold">Room</th>
-                            <th className="px-4 py-3 font-semibold">Guest</th>
-                            <th className="px-4 py-3 font-semibold">Checkout</th>
-                            <th className="px-4 py-3 font-semibold">Status</th>
-                            <th className="px-4 py-3 font-semibold">Assigned to</th>
+                            <th className="px-4 py-3 font-semibold">{tCol('room')}</th>
+                            <th className="px-4 py-3 font-semibold">{tCol('guest')}</th>
+                            <th className="px-4 py-3 font-semibold">{tPage('checkout')}</th>
+                            <th className="px-4 py-3 font-semibold">{tCol('status')}</th>
+                            <th className="px-4 py-3 font-semibold">{tPage('assignedTo')}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -200,9 +226,9 @@ export default function SupervisorDeparturesPage() {
                               </td>
                               <td className="px-4 py-3">
                                 {item.checkOut ? (
-                                  <span className="text-xs font-medium text-sidebar-muted">Checked out</span>
+                                  <span className="text-xs font-medium text-sidebar-muted">{t('board.checkedOut')}</span>
                                 ) : (
-                                  <span className="text-xs font-medium text-white">In room</span>
+                                  <span className="text-xs font-medium text-white">{t('board.inRoom')}</span>
                                 )}
                               </td>
                               <td className="px-4 py-3 text-sidebar-muted">
@@ -221,17 +247,20 @@ export default function SupervisorDeparturesPage() {
                   </div>
                 ))}
                 {items.length === 0 && (
-                  <p className="text-sm text-sidebar-muted">No departures for this date.</p>
+                  <p className="text-sm text-sidebar-muted">{tPage('empty')}</p>
                 )}
               </section>
             </>
           )}
 
           <p className="text-sm text-sidebar-muted">
-            <Link href="/s/board" className="font-medium text-action hover:underline">
-              Open assignment board
-            </Link>{' '}
-            to adjust assignments manually.
+            {tPage.rich('manualHint', {
+              link: (chunks) => (
+                <Link href="/s/board" className="font-medium text-action hover:underline">
+                  {chunks}
+                </Link>
+              ),
+            })}
           </p>
         </div>
       </AppPageBody>

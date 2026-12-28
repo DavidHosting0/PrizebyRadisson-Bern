@@ -476,6 +476,39 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat das Dossier von {res} geöffnet',
     { targets: { res: reservation } },
   ),
+  'GET /print/registration-card/:reservationId': view(
+    'print.registration_card',
+    GUESTS,
+    NORMAL,
+    'hat den Meldeschein für {res} geöffnet',
+    { targets: { res: reservation } },
+  ),
+  'POST /print/jobs/registration-card': ev(
+    'print.job.registration_card',
+    GUESTS,
+    NORMAL,
+    'hat den Meldeschein für {res} gedruckt',
+    { targets: { res: body('reservation', 'reservationId') } },
+  ),
+  'POST /print/printers/:id/test-page': ev('print.job.test_page', SETTINGS, TECHNICAL, 'hat eine Testseite gedruckt'),
+  'PATCH /print/printers/:id': ev('print.printer.update', SETTINGS, NORMAL, 'hat einen Drucker bearbeitet', { keep: 'all' }),
+  'PUT /print/automatic/:kind': ev('print.automatic', SETTINGS, NORMAL, 'hat den Drucker für das Übergabeblatt gewählt', { keep: 'all' }),
+  'POST /print/stations': ev('print.station.create', SETTINGS, IMPORTANT, 'hat den Druck-PC {name} angelegt', {
+    targets: { name: quoted('name') },
+  }),
+  'POST /print/stations/:id/pairing-code': ev(
+    'print.station.pairing_code',
+    SETTINGS,
+    IMPORTANT,
+    'hat einen Kopplungscode für einen Druck-PC erstellt',
+  ),
+  'DELETE /print/stations/:id': ev('print.station.delete', SETTINGS, IMPORTANT, 'hat einen Druck-PC entfernt'),
+  // The print computer itself; nobody is signed in there.
+  'POST /print/station/pair': ev('print.station.pair', SETTINGS, IMPORTANT, 'hat einen Druck-PC gekoppelt', {
+    failText: 'wollte einen Druck-PC mit einem falschen Code koppeln',
+  }),
+  'PUT /print/station/printers': skip('print.station.printers', SETTINGS),
+  'POST /print/station/jobs/:id': skip('print.station.job', SETTINGS),
   'GET /room-management/rooms/:roomId': view('room_management.room.view', GUESTS, NORMAL, 'hat die Zimmerakte von {room} geöffnet', {
     targets: { room },
   }),
@@ -587,9 +620,19 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
         : 'hat bei der Schichtübergabe {task} abgehakt',
     { targets: { task: param('handoverTask', 'taskId') } },
   ),
+  'POST /shift-handover/notes': ev('shift_handover.note.create', TEAM, NORMAL, 'hat bei der Schichtübergabe ein besonderes Ereignis notiert', {
+    keep: 'all',
+  }),
+  'DELETE /shift-handover/notes/:noteId': ev(
+    'shift_handover.note.delete',
+    TEAM,
+    NORMAL,
+    'hat bei der Schichtübergabe eine Notiz zu einem besonderen Ereignis gelöscht',
+  ),
   'POST /shift-handover/handover': ev('shift_handover.handover', TEAM, NORMAL, 'hat die Schicht übergeben', {
     keep: 'all',
   }),
+  'POST /shift-handover/sheet': ev('shift_handover.sheet', TEAM, NORMAL, 'hat das letzte Übergabeblatt nochmals gedruckt'),
   'POST /shift-notes': ev('shift_notes.create', TEAM, NORMAL, 'hat eine Schichtnotiz geschrieben', { keep: 'all' }),
   'PATCH /shift-notes/:id': ev('shift_notes.update', TEAM, NORMAL, 'hat {note} bearbeitet', {
     targets: { note: param('shiftNote') },

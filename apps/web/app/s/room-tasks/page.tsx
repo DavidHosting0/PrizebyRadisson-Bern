@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
@@ -39,6 +40,9 @@ function reorder<T>(list: T[], from: number, to: number): T[] {
 
 export default function SupervisorRoomTasksPage() {
   const qc = useQueryClient();
+  const tPage = useTranslations('supervisorPages.roomTasks');
+  const tNav = useTranslations('nav');
+  const tCommon = useTranslations('common');
   const { enterMobile } = useSupervisorMobileMode();
   const [roomTypeId, setRoomTypeId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftTask[]>([]);
@@ -133,7 +137,7 @@ export default function SupervisorRoomTasksPage() {
     setDraft([
       ...sortedDraft,
       {
-        label: 'New task',
+        label: tPage('newTask'),
         code: `task_${Date.now()}`,
         sortOrder: sortedDraft.length,
         required: true,
@@ -167,23 +171,23 @@ export default function SupervisorRoomTasksPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Room task lists"
-        description="Edit the housekeeping checklist for each room type. Supervisors use this for inspections; attendants only mark rooms clean."
+        title={tNav('roomTasks')}
+        description={tPage('subtitle')}
         actions={<AppChromeTools onEnterMobile={enterMobile} />}
       />
 
       <AppPageBody>
         <div className="space-y-8 p-4 md:p-6">
-          {loadingTypes && <p className="text-sm text-sidebar-muted">Loading room types…</p>}
+          {loadingTypes && <p className="text-sm text-sidebar-muted">{tPage('loadingTypes')}</p>}
 
           {!loadingTypes && roomTypes.length === 0 && (
-            <p className="text-sm text-sidebar-muted">No room types yet. Add room types in admin or seed data.</p>
+            <p className="text-sm text-sidebar-muted">{tPage('noTypes')}</p>
           )}
 
           {roomTypes.length > 0 && (
             <div className="flex flex-col gap-4 md:flex-row md:items-end">
               <label className="flex min-w-[200px] flex-col gap-1">
-                <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">Room type</span>
+                <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">{tPage('roomType')}</span>
                 <select
                   className={APP_DARK_INPUT + ' min-h-[48px]'}
                   value={roomTypeId ?? ''}
@@ -191,7 +195,7 @@ export default function SupervisorRoomTasksPage() {
                 >
                   {roomTypes.map((rt) => (
                     <option key={rt.id} value={rt.id}>
-                      {rt.name} ({rt.code}) · {rt.roomCount} rooms
+                      {rt.name} ({rt.code}) · {tCommon('roomCount', { count: rt.roomCount })}
                     </option>
                   ))}
                 </select>
@@ -199,7 +203,7 @@ export default function SupervisorRoomTasksPage() {
             </div>
           )}
 
-          {roomTypeId && loadingTpl && <p className="text-sm text-sidebar-muted">Loading checklist…</p>}
+          {roomTypeId && loadingTpl && <p className="text-sm text-sidebar-muted">{tPage('loadingChecklist')}</p>}
 
           {payload && (
             <div className={APP_DARK_CARD + ' space-y-4 p-5'}>
@@ -208,7 +212,7 @@ export default function SupervisorRoomTasksPage() {
                   <p className="text-sm font-medium text-white">
                     {payload.roomType.name} ({payload.roomType.code})
                   </p>
-                  <p className="text-xs text-sidebar-muted">Template v{payload.template.version}</p>
+                  <p className="text-xs text-sidebar-muted">{tPage('version', { version: payload.template.version })}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -217,7 +221,7 @@ export default function SupervisorRoomTasksPage() {
                     className="min-h-[44px] border border-sidebar-border bg-transparent text-white hover:bg-white/10"
                     onClick={addTask}
                   >
-                    Add task
+                    {tPage('addTask')}
                   </Button>
                   <Button
                     type="button"
@@ -226,18 +230,19 @@ export default function SupervisorRoomTasksPage() {
                     disabled={!dirty || save.isPending || sortedDraft.length === 0}
                     onClick={() => save.mutate(sortedDraft)}
                   >
-                    {save.isPending ? 'Saving…' : 'Save changes'}
+                    {save.isPending ? tCommon('saving') : tCommon('saveChanges')}
                   </Button>
                 </div>
               </div>
 
               <p className="text-xs text-sidebar-muted">
-                Use a short internal code (e.g. <code className="rounded bg-black/30 px-1">towels</code>) — it must stay
-                unique per room type. Changing codes may affect service-request links that reference them.
+                {tPage.rich('codeHint', {
+                  code: (chunks) => <code className="rounded bg-black/30 px-1">{chunks}</code>,
+                })}
               </p>
 
               {save.isError && (
-                <p className="text-sm text-red-400">Could not save. Check codes are unique and valid (letters, numbers, hyphens).</p>
+                <p className="text-sm text-red-400">{tPage('saveError')}</p>
               )}
 
               <ul className="space-y-3">
@@ -249,7 +254,7 @@ export default function SupervisorRoomTasksPage() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                       <div className="grid flex-1 gap-2 sm:grid-cols-2">
                         <label className="flex flex-col gap-1">
-                          <span className="text-xs text-sidebar-muted">Task label</span>
+                          <span className="text-xs text-sidebar-muted">{tPage('taskLabel')}</span>
                           <input
                             className={APP_DARK_INPUT + ' min-h-[44px]'}
                             value={t.label}
@@ -257,7 +262,7 @@ export default function SupervisorRoomTasksPage() {
                           />
                         </label>
                         <label className="flex flex-col gap-1">
-                          <span className="text-xs text-sidebar-muted">Code</span>
+                          <span className="text-xs text-sidebar-muted">{tPage('code')}</span>
                           <input
                             className={APP_DARK_INPUT + ' min-h-[44px] font-mono'}
                             value={t.code}
@@ -272,7 +277,7 @@ export default function SupervisorRoomTasksPage() {
                           onChange={(e) => updateAt(index, { required: e.target.checked })}
                           className="h-4 w-4 rounded border-sidebar-border"
                         />
-                        <span className="text-sm text-white">Required</span>
+                        <span className="text-sm text-white">{tPage('required')}</span>
                       </label>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -282,7 +287,7 @@ export default function SupervisorRoomTasksPage() {
                         className="min-h-[40px] min-w-[40px] px-2 text-sidebar-muted hover:bg-white/10 hover:text-white"
                         disabled={index === 0}
                         onClick={() => move(index, -1)}
-                        aria-label="Move up"
+                        aria-label={tCommon('moveUp')}
                       >
                         ↑
                       </Button>
@@ -292,7 +297,7 @@ export default function SupervisorRoomTasksPage() {
                         className="min-h-[40px] min-w-[40px] px-2 text-sidebar-muted hover:bg-white/10 hover:text-white"
                         disabled={index === sortedDraft.length - 1}
                         onClick={() => move(index, 1)}
-                        aria-label="Move down"
+                        aria-label={tCommon('moveDown')}
                       >
                         ↓
                       </Button>
@@ -302,7 +307,7 @@ export default function SupervisorRoomTasksPage() {
                         className="min-h-[40px] text-red-400 hover:bg-red-500/10"
                         onClick={() => removeAt(index)}
                       >
-                        Remove
+                        {tCommon('remove')}
                       </Button>
                     </div>
                   </li>
@@ -310,7 +315,7 @@ export default function SupervisorRoomTasksPage() {
               </ul>
 
               {sortedDraft.length === 0 && (
-                <p className="text-sm text-sidebar-muted">No tasks yet. Add at least one task before saving.</p>
+                <p className="text-sm text-sidebar-muted">{tPage('empty')}</p>
               )}
             </div>
           )}

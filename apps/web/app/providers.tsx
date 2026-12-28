@@ -4,6 +4,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react
 import { useState } from 'react';
 import { AuthProvider } from '@/lib/auth-context';
 import { LocaleProvider } from '@/lib/locale-context';
+import { ThemeProvider } from '@/lib/theme-context';
 import { ToastProvider } from '@/components/toast/ToastProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { CommandPaletteHost } from '@/components/command/CommandPaletteHost';
@@ -23,14 +24,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <AuthProvider>
-        <LocaleProvider>
-          <ToastProvider>
-            <ServiceWorkerRegister />
-            <CommandPaletteHost />
-            <AnnouncementGate />
-            {children}
-          </ToastProvider>
-        </LocaleProvider>
+        <ThemeProvider>
+          <LocaleProvider>
+            <ToastProvider>
+              <ServiceWorkerRegister />
+              <CommandPaletteHost />
+              <AnnouncementGate />
+              {children}
+            </ToastProvider>
+          </LocaleProvider>
+        </ThemeProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

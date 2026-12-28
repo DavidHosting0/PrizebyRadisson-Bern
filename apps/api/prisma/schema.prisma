@@ -100,6 +100,7 @@ enum PermissionCode {
   BERNTICKET_WRITE
   EVENT_RADAR_READ
   REVIEW_REPLY_DRAFT
+  PRINT_DOCUMENTS
   PUZZEL_HOTEL_SWITCH
 }
 
@@ -2061,6 +2062,7 @@ model ShiftHandoverTemplateTask {
   label     String
   code      String
   sortOrder Int                    @default(0)
+  /// Not used any more: no task is mandatory. The version before still reads it during an update.
   essential Boolean                @default(false)
 
   @@unique([shift, code])
@@ -2078,16 +2080,42 @@ model ShiftHandoverState {
   updatedAt            DateTime               @updatedAt
 }
 
+/// Translations of the checklist's tasks, by the text an admin typed. A changed text is a new row.
+model ShiftHandoverTaskText {
+  label     String   @id
+  /// Locale → text.
+  texts     Json
+  createdAt DateTime @default(now())
+}
+
 model ShiftHandoverLog {
   id                 String                 @id @default(cuid())
+  /// Operating day of the shift that was handed over. Null in entries from before the printed sheet.
+  forDate            DateTime?              @db.Date
   fromShift          ReceptionHandoverShift
   toShift            ReceptionHandoverShift
   handedOverByUserId String
   incompleteCount    Int
   snapshot           Json
   createdAt          DateTime               @default(now())
+  notes              ShiftHandoverNote[]
 
   @@index([createdAt])
+}
+
+/// Something special that happened during a shift. Printed on the handover sheet.
+model ShiftHandoverNote {
+  id              String            @id @default(cuid())
+  body            String            @db.Text
+  /// Locale → text, as far as it could be translated.
+  texts           Json              @default("{}")
+  createdByUserId String
+  createdAt       DateTime          @default(now())
+  /// Null: written during the shift that is still running.
+  handoverId      String?
+  handover        ShiftHandoverLog? @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
 }
 
 /// Reception shift notebook entries (separate from the To-Do checklist).
@@ -2578,4 +2606,83 @@ model ReviewManagementReport {
 
   @@unique([hotelKey, periodType, periodKey])
   @@index([periodType, periodKey])
+}
+
+enum PrintJobKind {
+  REGISTRATION_CARD
+  TEST_PAGE
+  SHIFT_HANDOVER
+}
+
+enum PrintJobStatus {
+  PREPARING
+  QUEUED
+  /// Handed to the print computer, which has not confirmed it yet.
+  SENT
+  PRINTING
+  PRINTED
+  FAILED
+}
+
+/// A computer at the front office that prints what the server sends it.
+model PrintStation {
+  id               String         @id @default(cuid())
+  name             String
+  /// SHA-256 of the key this computer identifies itself with. Null until it is paired.
+  keyHash          String?        @unique
+  /// SHA-256 of the one-time pairing code.
+  pairingCodeHash  String?        @unique
+  pairingExpiresAt DateTime?
+  lastSeenAt       DateTime?
+  agentVersion     String?
+  createdAt        DateTime       @default(now())
+  printers         PrintPrinter[]
+}
+
+model PrintPrinter {
+  id        String       @id @default(cuid())
+  stationId String
+  station   PrintStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  /// Name of the printer queue on the computer.
+  queue     String
+  /// Name people see; an admin can change it.
+  name      String
+  model     String?
+  enabled   Boolean      @default(true)
+  /// The computer lists this printer at the moment.
+  present   Boolean      @default(true)
+  /// What is wrong with it, e.g. "Papier leer". Null = ready.
+  problem   String?
+  createdAt DateTime     @default(now())
+  jobs      PrintJob[]
+  automatic PrintAutomatic[]
+
+  @@unique([stationId, queue])
+}
+
+/// Printer for a document the server prints by itself. No row: the only printer there is.
+model PrintAutomatic {
+  kind      PrintJobKind  @id
+  /// Null = this document is not printed.
+  printerId String?
+  printer   PrintPrinter? @relation(fields: [printerId], references: [id], onDelete: Cascade)
+}
+
+/// Who printed what, where and when. Never the document or guest data; deleted after 30 days.
+model PrintJob {
+  id              String         @id @default(cuid())
+  printerId       String
+  printer         PrintPrinter   @relation(fields: [printerId], references: [id], onDelete: Cascade)
+  kind            PrintJobKind
+  reservationId   String?
+  status          PrintJobStatus @default(PREPARING)
+  message         String?
+  createdByUserId String?
+  createdAt       DateTime       @default(now())
+  /// Last change of the status.
+  updatedAt       DateTime       @updatedAt
+  finishedAt      DateTime?
+
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
 }

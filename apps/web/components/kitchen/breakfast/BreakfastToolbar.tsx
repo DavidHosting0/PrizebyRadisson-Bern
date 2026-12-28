@@ -28,7 +28,7 @@ export function BreakfastFilterTabs({
       role="group"
       aria-label={t('filterLabel')}
       className={clsx(
-        'flex gap-1 rounded-[14px] border border-white/10 bg-white/[0.04] p-1',
+        'flex gap-1 rounded-[14px] border border-white/10 bg-white/[0.04] p-1 light:bg-white',
         className,
       )}
     >

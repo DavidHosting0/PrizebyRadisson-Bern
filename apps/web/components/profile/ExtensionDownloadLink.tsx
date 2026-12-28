@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { extensionDownloadUrl } from '@/lib/extension-download';
 
 type Props = {
   className?: string;
+  /** On the dark page background instead of a light sheet. */
+  onDark?: boolean;
 };
 
-export function ExtensionDownloadLink({ className = '' }: Props) {
+export function ExtensionDownloadLink({ className = '', onDark = false }: Props) {
   const t = useTranslations('profile');
 
   return (
@@ -29,9 +32,12 @@ export function ExtensionDownloadLink({ className = '' }: Props) {
         </svg>
         {t('downloadExtension')}
       </a>
-      <p className="mt-1 text-xs text-ink-muted">
+      <p className={clsx('mt-1 text-xs', onDark ? 'text-sidebar-muted' : 'text-ink-muted')}>
         {t('downloadExtensionHint')}{' '}
-        <Link href="/extension-install" className="font-medium text-ink underline underline-offset-2">
+        <Link
+          href="/extension-install"
+          className={clsx('font-medium underline underline-offset-2', onDark ? 'text-white' : 'text-ink')}
+        >
           {t('installInstructions')}
         </Link>
       </p>

@@ -2,8 +2,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-
-const STORAGE_KEY = 'hk_supervisor_mobile_ui';
+import { useAuth } from '@/lib/auth-context';
+import { getPhoneHome, readPhoneMode, storePhoneMode, toDesktopPath, toPhonePath } from '@/lib/phone-mode';
 
 type Ctx = {
   mobileUi: boolean;
@@ -17,35 +17,29 @@ const Context = createContext<Ctx | null>(null);
 export function SupervisorMobileModeProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
+  const { user } = useAuth();
   const [mobileUi, setMobileUiState] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setMobileUiState(typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY) === '1');
+    setMobileUiState(readPhoneMode('supervisor'));
     setHydrated(true);
   }, []);
 
   const persistMobile = useCallback((v: boolean) => {
     setMobileUiState(v);
-    if (typeof window !== 'undefined') {
-      if (v) localStorage.setItem(STORAGE_KEY, '1');
-      else localStorage.removeItem(STORAGE_KEY);
-    }
+    storePhoneMode('supervisor', v);
   }, []);
 
+  /** Stays on the page; the start page opens as the first tab of the bottom bar. */
   const enterMobile = useCallback(() => {
     persistMobile(true);
-    router.push('/s/m');
-  }, [persistMobile, router]);
+    router.push(path === '/s' ? getPhoneHome(user, 'supervisor') : toPhonePath(path));
+  }, [path, persistMobile, router, user]);
 
   const exitMobile = useCallback(() => {
     persistMobile(false);
-    let dest = '/s';
-    if (path.startsWith('/s/m/chat')) dest = '/s/chat';
-    else if (path.startsWith('/s/m/requests')) dest = '/s/requests';
-    else if (path.startsWith('/s/m/rack')) dest = '/s/floor-plan';
-    else if (path.startsWith('/s/m/tasks')) dest = '/s/open-tasks';
-    router.replace(dest);
+    router.replace(toDesktopPath(path));
   }, [path, persistMobile, router]);
 
   const value = useMemo(

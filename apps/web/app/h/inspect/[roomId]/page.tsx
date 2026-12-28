@@ -53,7 +53,7 @@ export default function HousekeeperInspectRoomPage() {
   }
 
   return (
-    <div className="space-y-4 p-4 pb-[calc(5rem+var(--safe-bottom)+4.5rem)]">
+    <div className="space-y-4 p-4 pb-20">
       <div className="flex items-center gap-2">
         <Link
           href="/h"
@@ -93,7 +93,7 @@ export default function HousekeeperInspectRoomPage() {
         {t('backToHome')}
       </Button>
 
-      <div className="fixed bottom-[calc(5rem+var(--safe-bottom))] left-0 right-0 z-30 border-t border-sidebar-border/60 bg-[#121a26]/95 px-4 py-3 backdrop-blur-sm">
+      <div className="fixed inset-x-0 bottom-[var(--phone-bar)] z-30 bg-[#121a26] px-4 py-3">
         <Button
           type="button"
           variant="action"

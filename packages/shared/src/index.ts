@@ -46,6 +46,7 @@ export * from './room-holds';
 export * from './min-cost-assignment';
 export * from './review-analyzer';
 export * from './breakfast';
+export * from './print';
 
 export const WS_EVENTS = {
   SERVICE_REQUEST_CREATED: 'service_request.created',

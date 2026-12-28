@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +15,9 @@ import {
   userTitlePrefixLabel,
 } from '@/lib/userTitlePrefix';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import { useAccountTypeLabel } from '@/lib/account-type-label';
+import { useLocale } from '@/lib/locale-context';
+import { permissionTitle } from '@/lib/permission-texts';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 
@@ -40,26 +44,6 @@ type PermissionCatalog = {
   groups?: { id: string; label: string; codes: string[] }[];
 };
 
-/** Compact account-type label for the user-card line. */
-function accountTypeLabel(r: string) {
-  switch (r) {
-    case 'HOUSEKEEPER':
-      return 'Housekeeper account';
-    case 'SUPERVISOR':
-      return 'Supervisor account';
-    case 'RECEPTION':
-      return 'Reception account';
-    case 'TECHNICIAN':
-      return 'Technician account';
-    case 'KITCHEN':
-      return 'Kitchen account';
-    case 'ADMIN':
-      return 'Admin account';
-    default:
-      return r;
-  }
-}
-
 function parseApiError(raw: string): string {
   try {
     const j = JSON.parse(raw) as { message?: string | string[] };
@@ -68,13 +52,17 @@ function parseApiError(raw: string): string {
   } catch {
     /* plain text */
   }
-  return raw || 'Request failed';
+  return raw;
 }
 
 export default function AdminUserManagementPage() {
   const { user: me, refreshMe } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
+  const t = useTranslations('admin.members');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
+  const accountTypeLabel = useAccountTypeLabel();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editUser, setEditUser] = useState<UserRow | null>(null);
@@ -114,9 +102,9 @@ export default function AdminUserManagementPage() {
       qc.invalidateQueries({ queryKey: ['users'] });
       qc.invalidateQueries({ queryKey: ['roles'] });
       setCreateOpen(false);
-      toast.push('User created', 'success');
+      toast.push(t('created'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   const updateMut = useMutation({
@@ -141,10 +129,10 @@ export default function AdminUserManagementPage() {
       qc.invalidateQueries({ queryKey: ['users'] });
       qc.invalidateQueries({ queryKey: ['roles'] });
       setEditUser(null);
-      toast.push('User updated', 'success');
+      toast.push(t('updated'), 'success');
       if (vars.id === me?.id) void refreshMe();
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   const deleteMut = useMutation({
@@ -152,28 +140,28 @@ export default function AdminUserManagementPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['users'] });
       setDeleteTarget(null);
-      toast.push('User deleted', 'success');
+      toast.push(t('deleted'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Members"
-        description="Assign roles to grant permissions. Title prefix picks the app area (Reception, Housekeeping, etc.)."
+        title={t('title')}
+        description={t('subtitle')}
         actions={
           <>
             <AppChromeTools />
             <Button type="button" variant="action" className="min-h-[40px]" onClick={() => setCreateOpen(true)}>
-              + Add user
+              {t('add')}
             </Button>
           </>
         }
       />
       <AppPageBody>
         <div className="space-y-6 p-4 md:p-6">
-      {isLoading && <p className="text-sm text-sidebar-muted">Loading users…</p>}
+      {isLoading && <p className="text-sm text-sidebar-muted">{t('loading')}</p>}
 
       <ul className="space-y-3">
         {users.map((u) => (
@@ -191,17 +179,17 @@ export default function AdminUserManagementPage() {
                     <>
                       <span className="mx-1.5 text-sidebar-muted/60">·</span>
                       <span className="text-white/80">
-                        Chat: {userTitlePrefixLabel(u.chatTitlePrefix)}
+                        {t('chatTitle', { title: userTitlePrefixLabel(u.chatTitlePrefix) })}
                       </span>
                     </>
                   ) : null}
                   <span className="mx-1.5 text-sidebar-muted/60">·</span>
-                  {accountTypeLabel(u.role)}
+                  {t('account', { type: accountTypeLabel(u.role) })}
                   {!u.isActive && (
-                    <span className="ml-2 font-medium text-red-400">· Disabled</span>
+                    <span className="ml-2 font-medium text-red-400">· {t('disabled')}</span>
                   )}
                   {u.id === me?.id && (
-                    <span className="ml-2 font-medium text-sidebar-muted">· You</span>
+                    <span className="ml-2 font-medium text-sidebar-muted">· {t('you')}</span>
                   )}
                 </p>
                 {u.roles && u.roles.length > 0 && (
@@ -212,11 +200,11 @@ export default function AdminUserManagementPage() {
                   </div>
                 )}
                 {(!u.roles || u.roles.length === 0) && u.role !== 'ADMIN' && (
-                  <p className="mt-2 text-[11px] font-medium text-red-400">No roles assigned</p>
+                  <p className="mt-2 text-[11px] font-medium text-red-400">{t('noRoles')}</p>
                 )}
                 {u.permissionGrants && u.permissionGrants.length > 0 && (
                   <p className="mt-1 text-[11px] text-sidebar-muted">
-                    <span className="font-medium text-white/80">+{u.permissionGrants.length} override{u.permissionGrants.length === 1 ? '' : 's'}</span>
+                    <span className="font-medium text-white/80">+{t('overrides', { count: u.permissionGrants.length })}</span>
                   </p>
                 )}
                 </div>
@@ -228,7 +216,7 @@ export default function AdminUserManagementPage() {
                   className="min-h-[40px] border border-sidebar-border bg-transparent px-3 text-sm text-white hover:bg-white/10"
                   onClick={() => setEditUser(u)}
                 >
-                  Edit
+                  {tCommon('edit')}
                 </Button>
                 <Button
                   type="button"
@@ -237,7 +225,7 @@ export default function AdminUserManagementPage() {
                   disabled={u.id === me?.id}
                   onClick={() => setDeleteTarget(u)}
                 >
-                  Delete
+                  {tCommon('delete')}
                 </Button>
               </div>
             </div>
@@ -325,6 +313,10 @@ function UserUpsertModal({
   submitting: boolean;
   onValidationError?: (msg: string) => void;
 }) {
+  const t = useTranslations('admin.members');
+  const tAdmin = useTranslations('admin');
+  const tCommon = useTranslations('common');
+  const { locale } = useLocale();
   const [email, setEmail] = useState(initial?.email ?? '');
   const [password, setPassword] = useState('');
   const [name, setName] = useState(initial?.name ?? '');
@@ -386,7 +378,7 @@ function UserUpsertModal({
     if (!onSubmitEdit || !initial) return;
     const pw = password.trim();
     if (pw && pw.length < 8) {
-      onValidationError?.('New password must be at least 8 characters, or leave blank.');
+      onValidationError?.(t('passwordShort'));
       return;
     }
     const body: {
@@ -430,23 +422,21 @@ function UserUpsertModal({
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold text-ink">{mode === 'create' ? 'Add member' : 'Edit member'}</h2>
+        <h2 className="text-lg font-semibold text-ink">{mode === 'create' ? t('addTitle') : t('editTitle')}</h2>
         <p className="mt-1 text-sm text-ink-muted">
-          {mode === 'create'
-            ? 'Pick roles for permissions and a title prefix for the app area. Password min. 8 characters.'
-            : 'Leave password blank to keep the current one. Disabled members cannot sign in.'}
+          {mode === 'create' ? t('addHint') : t('editHint')}
         </p>
         <p className="mt-2 rounded-lg bg-surface-muted/60 px-3 py-2 text-xs text-ink-muted">
-          Effective access: <span className="font-medium text-ink">{roleIds.length} role{roleIds.length === 1 ? '' : 's'}</span>
+          {t('access')} <span className="font-medium text-ink">{t('roleCount', { count: roleIds.length })}</span>
           {extraGrantCodes.length > 0 && (
-            <> · <span className="font-medium text-ink">{extraGrantCodes.length} override{extraGrantCodes.length === 1 ? '' : 's'}</span></>
+            <> · <span className="font-medium text-ink">{t('overrides', { count: extraGrantCodes.length })}</span></>
           )}
-          {role === 'ADMIN' && <> · admin has all permissions</>}
+          {role === 'ADMIN' && <> · {t('adminAll')}</>}
         </p>
         <form onSubmit={onSubmit} className="mt-4 space-y-4">
           {mode === 'create' && (
             <label className="block text-sm">
-              <span className="font-medium text-ink">Email</span>
+              <span className="font-medium text-ink">{t('email')}</span>
               <input
                 className="mt-1 w-full min-h-[44px] rounded-btn border border-border bg-surface px-3 text-sm text-ink shadow-card focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
                 type="email"
@@ -459,13 +449,13 @@ function UserUpsertModal({
           )}
           {mode === 'edit' && initial && (
             <div className="rounded-lg border border-border bg-surface-muted/50 px-3 py-2 text-sm text-ink-muted">
-              <span className="font-medium text-ink">Email</span>
+              <span className="font-medium text-ink">{t('email')}</span>
               <p className="mt-0.5 text-ink">{initial.email}</p>
-              <p className="mt-1 text-xs">Email cannot be changed here.</p>
+              <p className="mt-1 text-xs">{t('emailFixed')}</p>
             </div>
           )}
           <label className="block text-sm">
-            <span className="font-medium text-ink">Full name</span>
+            <span className="font-medium text-ink">{t('fullName')}</span>
             <input
               className="mt-1 w-full min-h-[44px] rounded-btn border border-border bg-surface px-3 text-sm text-ink shadow-card focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
               value={name}
@@ -474,7 +464,7 @@ function UserUpsertModal({
             />
           </label>
           <label className="block text-sm">
-            <span className="font-medium text-ink">Phone (optional)</span>
+            <span className="font-medium text-ink">{t('phone')}</span>
             <input
               className="mt-1 w-full min-h-[44px] rounded-btn border border-border bg-surface px-3 text-sm text-ink shadow-card focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
               value={phone}
@@ -482,9 +472,9 @@ function UserUpsertModal({
             />
           </label>
           <label className="block text-sm">
-            <span className="font-medium text-ink">App area (title prefix)</span>
+            <span className="font-medium text-ink">{t('area')}</span>
             <p className="mt-0.5 text-xs text-ink-muted">
-              Controls which section opens after login — not what they can do. Grant access via roles below.
+              {t('areaHint')}
             </p>
             <select
               className="mt-1 w-full min-h-[44px] cursor-pointer rounded-btn border border-border bg-surface px-3 text-sm text-ink shadow-card focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
@@ -499,9 +489,9 @@ function UserUpsertModal({
             </select>
           </label>
           <label className="block text-sm">
-            <span className="font-medium text-ink">Chat role</span>
+            <span className="font-medium text-ink">{t('chatRole')}</span>
             <p className="mt-0.5 text-xs text-ink-muted">
-              Shown next to their name in team chat. Default uses the app area above.
+              {t('chatRoleHint')}
             </p>
             <select
               className="mt-1 w-full min-h-[44px] cursor-pointer rounded-btn border border-border bg-surface px-3 text-sm text-ink shadow-card focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
@@ -509,7 +499,7 @@ function UserUpsertModal({
               onChange={(e) => setChatTitlePrefix(e.target.value)}
             >
               <option value="">
-                Default (app area: {userTitlePrefixLabel(titlePrefix) || '—'})
+                {t('chatRoleDefault', { title: userTitlePrefixLabel(titlePrefix) || '—' })}
               </option>
               {USER_TITLE_PREFIX_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -526,11 +516,11 @@ function UserUpsertModal({
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
               />
-              <span className="font-medium text-ink">Account active (can sign in)</span>
+              <span className="font-medium text-ink">{t('active')}</span>
             </label>
           )}
           <label className="block text-sm">
-            <span className="font-medium text-ink">{mode === 'create' ? 'Password' : 'New password (optional)'}</span>
+            <span className="font-medium text-ink">{mode === 'create' ? t('password') : t('newPassword')}</span>
             <input
               className="mt-1 w-full min-h-[44px] rounded-btn border border-border bg-surface px-3 text-sm text-ink shadow-card focus:border-action/40 focus:outline-none focus:ring-2 focus:ring-action/15"
               type="password"
@@ -539,18 +529,18 @@ function UserUpsertModal({
               onChange={(e) => setPassword(e.target.value)}
               required={mode === 'create'}
               minLength={mode === 'create' ? 8 : undefined}
-              placeholder={mode === 'edit' ? 'Leave blank to keep current' : ''}
+              placeholder={mode === 'edit' ? t('passwordKeep') : ''}
             />
-            {mode === 'create' && <p className="mt-1 text-xs text-ink-muted">At least 8 characters.</p>}
-            {mode === 'edit' && <p className="mt-1 text-xs text-ink-muted">Only filled if you want to reset their password.</p>}
+            {mode === 'create' && <p className="mt-1 text-xs text-ink-muted">{t('passwordMin')}</p>}
+            {mode === 'edit' && <p className="mt-1 text-xs text-ink-muted">{t('passwordReset')}</p>}
           </label>
           <div className="rounded-lg border border-border bg-ink/[0.03] px-3 py-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-ink">Roles</p>
+                <p className="text-sm font-semibold text-ink">{tAdmin('roles')}</p>
                 <p className="mt-0.5 text-xs text-ink-muted">
-                  Primary way to grant permissions.{' '}
-                  <a href="/a/roles" className="font-medium underline">Manage roles</a>
+                  {t('rolesHint')}{' '}
+                  <a href="/a/roles" className="font-medium underline">{t('manageRoles')}</a>
                 </p>
               </div>
               <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-medium text-ink-muted">
@@ -558,7 +548,7 @@ function UserUpsertModal({
               </span>
             </div>
             {!rolesCatalog?.length && (
-              <p className="mt-3 text-xs text-ink-muted">No roles yet — create roles first.</p>
+              <p className="mt-3 text-xs text-ink-muted">{t('noRolesYet')}</p>
             )}
             {!!rolesCatalog?.length && (
               <div className="mt-3 flex flex-wrap gap-2">
@@ -583,7 +573,7 @@ function UserUpsertModal({
             )}
             {role !== 'ADMIN' && roleIds.length === 0 && (
               <p className="mt-2 text-xs text-ink-muted">
-                If none selected, a default system role is assigned from the app area.
+                {t('rolesDefault')}
               </p>
             )}
           </div>
@@ -594,13 +584,13 @@ function UserUpsertModal({
             onToggle={(e) => setShowAdvanced((e.target as HTMLDetailsElement).open)}
           >
             <summary className="cursor-pointer select-none text-sm font-medium text-ink">
-              Advanced — permission overrides
+              {t('advanced')}
             </summary>
             <p className="mt-2 text-xs text-ink-muted">
-              Extra permissions added on top of assigned roles. Prefer roles for most access changes.
+              {t('advancedHint')}
             </p>
             {!catalog?.codes?.length && (
-              <p className="mt-2 text-xs text-ink-muted">Loading permission list…</p>
+              <p className="mt-2 text-xs text-ink-muted">{t('loadingPermissions')}</p>
             )}
             {!!catalog?.codes?.length && (
               <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto text-sm">
@@ -616,7 +606,9 @@ function UserUpsertModal({
                     <label htmlFor={`perm-${mode}-${code}`} className="cursor-pointer text-ink">
                       <span className="font-mono text-xs text-ink-muted">{code}</span>
                       {catalog.labels[code] && (
-                        <span className="mt-0.5 block text-sm text-ink">{catalog.labels[code]}</span>
+                        <span className="mt-0.5 block text-sm text-ink">
+                          {permissionTitle(code, locale, catalog)}
+                        </span>
                       )}
                     </label>
                   </li>
@@ -626,10 +618,10 @@ function UserUpsertModal({
           </details>
           <div className="flex flex-wrap justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" className="min-h-[44px]" onClick={onClose} disabled={submitting}>
-              Cancel
+              {tCommon('cancel')}
             </Button>
             <Button type="submit" variant="action" className="min-h-[44px]" disabled={submitting}>
-              {mode === 'create' ? 'Create user' : 'Save changes'}
+              {mode === 'create' ? t('create') : tCommon('saveChanges')}
             </Button>
           </div>
         </form>
@@ -649,6 +641,8 @@ function ConfirmDeleteModal({
   onConfirm: () => void;
   submitting: boolean;
 }) {
+  const t = useTranslations('admin.members');
+  const tCommon = useTranslations('common');
   const panelRef = useRef<HTMLDivElement>(null);
   useOverlayKeyboard({ open: true, onClose, containerRef: panelRef });
 
@@ -664,17 +658,20 @@ function ConfirmDeleteModal({
         className="w-full max-w-md rounded-2xl border border-border bg-surface p-5 shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold text-ink">Delete user?</h2>
+        <h2 className="text-lg font-semibold text-ink">{t('deleteTitle')}</h2>
         <p className="mt-2 text-sm text-ink-muted">
-          Remove <span className="font-medium text-ink">{user.name}</span> ({user.email}) permanently. If they have
-          requests, sessions, or other records, deletion will be blocked — disable the account instead.
+          {t.rich('deleteText', {
+            name: user.name,
+            email: user.email,
+            b: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+          })}
         </p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <Button type="button" variant="secondary" className="min-h-[44px]" onClick={onClose} disabled={submitting}>
-            Cancel
+            {tCommon('cancel')}
           </Button>
           <Button type="button" variant="danger" className="min-h-[44px]" onClick={onConfirm} disabled={submitting}>
-            Delete
+            {tCommon('delete')}
           </Button>
         </div>
       </div>

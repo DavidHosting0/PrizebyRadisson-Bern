@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import type { DailyCleaningPlanResponse, DailyCleaningTaskDto } from '@housekeeping/shared';
-import { formatFloorLabel } from '@housekeeping/shared';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { GuestStayTypeIcons } from '@/components/reception/GuestStayTypeIcons';
@@ -71,6 +71,7 @@ export function RoomAssignmentPaintView({
 }) {
   const t = useTranslations('supervisor.autoAssignModal');
   const tCommon = useTranslations('common');
+  const floorLabel = useFloorLabel();
   const qc = useQueryClient();
   const dateParam = crew.date?.trim()
     ? `?date=${encodeURIComponent(crew.date.trim())}`
@@ -436,7 +437,7 @@ export function RoomAssignmentPaintView({
                   <div key={String(floor)}>
                     <div className="mb-2.5 flex items-center gap-2">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                        {floor === 'none' ? '—' : formatFloorLabel(floor)}
+                        {floor === 'none' ? '—' : floorLabel(floor)}
                       </p>
                       <span className="h-px flex-1 bg-white/8" />
                       <span className="text-[10px] tabular-nums text-sidebar-muted">{tasks.length}</span>
@@ -501,7 +502,7 @@ export function RoomAssignmentPaintView({
                   <PaintTile
                     key={task.id}
                     label={task.publicAreaName ?? '—'}
-                    sub={task.floor != null ? formatFloorLabel(task.floor) : undefined}
+                    sub={task.floor != null ? floorLabel(task.floor) : undefined}
                     color={
                       task.publicAreaId && publicAssign[task.publicAreaId]
                         ? colorByUser.get(publicAssign[task.publicAreaId]!)

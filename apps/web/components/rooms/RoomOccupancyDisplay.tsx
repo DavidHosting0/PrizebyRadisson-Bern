@@ -50,10 +50,12 @@ export function RoomOccupancyGuestLine({
   occupancy,
   compact,
   onColor,
+  colorClass = onColor ? 'text-white/95' : 'text-ink-muted',
 }: {
   occupancy: RoomOccupancy | null | undefined;
   compact?: boolean;
   onColor?: boolean;
+  colorClass?: string;
 }) {
   const t = useTranslations('occupancy');
   if (!occupancy) return null;
@@ -61,7 +63,7 @@ export function RoomOccupancyGuestLine({
   if (!text) return null;
   return (
     <p
-      className={`truncate font-medium ${onColor ? 'text-white/95' : 'text-ink-muted'} ${compact ? 'text-[10px] leading-tight' : 'text-xs'}`}
+      className={`truncate font-medium ${colorClass} ${compact ? 'text-[10px] leading-tight' : 'text-xs'}`}
       title={occupancy.mainGuestName?.trim() || text}
     >
       {text}

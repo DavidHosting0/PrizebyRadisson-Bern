@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { formatUserRef } from '@/lib/userTitlePrefix';
 import { Button } from '@/components/ui/Button';
@@ -21,6 +22,15 @@ const STATUSES = ['OPEN', 'CLAIMED', 'IN_PROGRESS', 'RESOLVED', 'CANCELLED'] as 
 
 export default function SupervisorRequestsPage() {
   const qc = useQueryClient();
+  const tPage = useTranslations('supervisorPages.requests');
+  const tNav = useTranslations('nav');
+  const tHouse = useTranslations('housekeeper');
+  const tCommon = useTranslations('common');
+  const tStatus = useTranslations('supervisor.requestStatus');
+  const tPriority = useTranslations('reception.newRequest');
+  const tCol = useTranslations('frontOfficeBackup.col');
+  const tSupervisor = useTranslations('supervisor');
+  const statusLabel = (s: string) => (tStatus.has(s) ? tStatus(s) : s.replace(/_/g, ' '));
   const { enterMobile } = useSupervisorMobileMode();
   const { data = [], isLoading } = useQuery({
     queryKey: ['service-requests'],
@@ -41,14 +51,14 @@ export default function SupervisorRequestsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Service requests"
-        description="Oversight and escalation"
+        title={tNav('serviceRequests')}
+        description={tPage('subtitle')}
         actions={<AppChromeTools onEnterMobile={enterMobile} />}
       />
 
       <AppPageBody>
         <div className="space-y-8 p-4 md:p-6">
-          {isLoading && <p className="text-sm text-sidebar-muted">Loading…</p>}
+          {isLoading && <p className="text-sm text-sidebar-muted">{tCommon('loading')}</p>}
 
           <ul className="space-y-3">
             {data.map((r) => (
@@ -56,11 +66,11 @@ export default function SupervisorRequestsPage() {
                 <div className={APP_DARK_CARD + ' flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between'}>
                   <div>
                     <p className="text-lg font-semibold text-white">
-                      Room {r.room.roomNumber}
+                      {tCol('room')} {r.room.roomNumber}
                       <span className="font-normal text-sidebar-muted"> · {r.type.label}</span>
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="text-xs uppercase text-sidebar-muted">{r.status.replace(/_/g, ' ')}</span>
+                      <span className="text-xs uppercase text-sidebar-muted">{statusLabel(r.status)}</span>
                       <span
                         className={
                           r.priority === 'URGENT'
@@ -68,7 +78,7 @@ export default function SupervisorRequestsPage() {
                             : 'inline-flex rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-medium text-sidebar-muted'
                         }
                       >
-                        {r.priority === 'URGENT' ? 'Urgent' : 'Normal'}
+                        {r.priority === 'URGENT' ? tPriority('urgent') : tPriority('normal')}
                       </span>
                       {r.claimedBy && (
                         <span className="text-xs text-sidebar-muted">· {formatUserRef(r.claimedBy)}</span>
@@ -78,7 +88,7 @@ export default function SupervisorRequestsPage() {
                   <div className="flex flex-wrap gap-2">
                     {r.priority === 'URGENT' && r.status !== 'RESOLVED' && (
                       <span className="self-center rounded-full bg-red-500/15 px-2 py-1 text-xs font-medium text-red-300">
-                        Urgent
+                        {tPriority('urgent')}
                       </span>
                     )}
                     {(r.status === 'OPEN' || r.status === 'CREATED') && (
@@ -87,7 +97,7 @@ export default function SupervisorRequestsPage() {
                         className="min-h-[44px] border border-sidebar-border bg-transparent text-white hover:bg-white/10"
                         onClick={() => claim.mutate(r.id)}
                       >
-                        Claim
+                        {tHouse('claim')}
                       </Button>
                     )}
                     <select
@@ -98,7 +108,7 @@ export default function SupervisorRequestsPage() {
                     >
                       {STATUSES.map((s) => (
                         <option key={s} value={s}>
-                          {s.replace(/_/g, ' ')}
+                          {statusLabel(s)}
                         </option>
                       ))}
                     </select>
@@ -107,7 +117,7 @@ export default function SupervisorRequestsPage() {
               </li>
             ))}
           </ul>
-          {data.length === 0 && !isLoading && <p className="text-sm text-sidebar-muted">No requests.</p>}
+          {data.length === 0 && !isLoading && <p className="text-sm text-sidebar-muted">{tSupervisor('noRequests')}</p>}
         </div>
       </AppPageBody>
     </div>
