@@ -439,14 +439,6 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     uk: 'Помити підлогу (усю)',
     pl: 'Zmopować (wszystko)',
   },
-  'Wasserkocher reinigen': {
-    en: 'Clean the kettle',
-    pt: 'Limpar o jarro elétrico',
-    es: 'Limpiar el hervidor de agua',
-    tr: 'Su ısıtıcısını temizle',
-    uk: 'Почистити чайник',
-    pl: 'Wyczyścić czajnik',
-  },
   'Müll wegbringen und Mülltüten wechseln': {
     en: 'Take out the rubbish and change the bin bags',
     pt: 'Levar o lixo e trocar os sacos',
@@ -495,14 +487,6 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     uk: 'Роздрукувати списки housekeeping',
     pl: 'Wydrukować listy housekeeping',
   },
-  'Meldescheine drucken': {
-    en: 'Print the registration cards',
-    pt: 'Imprimir as fichas de registo',
-    es: 'Imprimir las fichas de registro',
-    tr: 'Kayıt formlarını yazdır',
-    uk: 'Роздрукувати реєстраційні картки',
-    pl: 'Wydrukować karty meldunkowe',
-  },
   'Wagen leeren': {
     en: 'Empty the trolley',
     pt: 'Esvaziar o carrinho',
@@ -526,5 +510,13 @@ export const STANDARD_TASK_TEXTS: Readonly<Record<string, Texts>> = {
     tr: 'Boş şişeleri aşağıya indir',
     uk: 'Віднести склотару вниз',
     pl: 'Znieść zużyte szkło na dół',
+  },
+  'Übergabe Spätschicht entgegennehmen': {
+    en: 'Take the handover from the late shift',
+    pt: 'Receber a passagem do turno da tarde',
+    es: 'Recibir el relevo del turno de tarde',
+    tr: 'Geç vardiyadan devri al',
+    uk: 'Прийняти зміну від вечірньої зміни',
+    pl: 'Przejąć zmianę od zmiany popołudniowej',
   },
 };

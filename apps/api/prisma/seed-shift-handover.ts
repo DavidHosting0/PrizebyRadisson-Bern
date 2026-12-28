@@ -4,16 +4,16 @@ type SeedTask = { code: string; label: string };
 
 const NIGHT_TASKS: SeedTask[] = [
   {
+    code: 'handover_late',
+    label: 'Übergabe Spätschicht entgegennehmen',
+  },
+  {
     code: 'remaining_checkins',
     label: 'Restliche Check-ins durchführen',
   },
   {
     code: 'open_amounts',
     label: 'Offene Beträge prüfen',
-  },
-  {
-    code: 'print_hotel_lists',
-    label: 'Hotel-Listen drucken (Inhouse, Anreisen, Abreisen)',
   },
   {
     code: 'vacuum',
@@ -30,10 +30,6 @@ const NIGHT_TASKS: SeedTask[] = [
   {
     code: 'clean_coffee_machines',
     label: 'Kaffeemaschinen reinigen (Lobby + Lobby-Bar)',
-  },
-  {
-    code: 'kettle',
-    label: 'Wasserkocher reinigen',
   },
   {
     code: 'trash',
@@ -64,12 +60,8 @@ const NIGHT_TASKS: SeedTask[] = [
     label: 'Housekeeping-Listen drucken',
   },
   {
-    code: 'print_arrival_inhouse',
-    label: 'Anreise- und Inhouse-Liste drucken',
-  },
-  {
-    code: 'print_registration_cards',
-    label: 'Meldescheine drucken',
+    code: 'print_hotel_lists',
+    label: 'Hotel-Listen drucken (Inhouse, Anreisen, Abreisen)',
   },
   {
     code: 'prepare_arrival_check',

@@ -121,7 +121,7 @@ describe('handover sheet', () => {
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(45))), 2);
   });
 
-  it("fits every shift's own checklist and a note on one page", async () => {
+  it("fits every shift's own checklist and two notes on one page", async () => {
     for (const [shift, tasks] of Object.entries(SHIFT_TASKS)) {
       for (const completed of [true, false]) {
         const list = tasks.map(({ label }) => ({
@@ -130,7 +130,7 @@ describe('handover sheet', () => {
           completedBy: completed ? 'Nina Graf' : null,
           completedAt: completed ? new Date('2026-12-28T05:00:00Z') : null,
         }));
-        const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.')];
+        const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.'), note('Lift 2 is out of order.')];
         assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes })), 1, `${shift}, done: ${completed}`);
       }
     }
