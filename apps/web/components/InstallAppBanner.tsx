@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/auth-context';
+import { IconX } from '@/components/nav/duotone-icons';
 
 const DISMISS_KEY = 'hk_install_dismissed';
 
@@ -80,30 +81,30 @@ export function InstallAppBanner() {
     <div
       data-install-banner
       className={clsx(
-        'fixed bottom-[calc(5.5rem+var(--safe-bottom))] left-3 right-3 z-50 mx-auto max-w-md',
-        'rounded-xl border border-border bg-surface px-4 py-3 shadow-lift',
+        'fixed bottom-[calc(5.5rem+var(--safe-bottom))] left-2.5 right-2.5 z-50 mx-auto max-w-md',
+        'rounded-[18px] border border-sidebar-border bg-sidebar px-4 py-3 shadow-lift',
       )}
       role="region"
       aria-label={t('title')}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-ink">{t('title')}</p>
+          <p className="text-sm font-semibold text-white">{t('title')}</p>
           {ios ? (
-            <p className="mt-1 text-xs leading-relaxed text-ink-muted">{t('iosHint')}</p>
+            <p className="mt-1 text-xs leading-relaxed text-sidebar-muted">{t('iosHint')}</p>
           ) : installEvt ? (
-            <p className="mt-1 text-xs text-ink-muted">{t('androidPrompt')}</p>
+            <p className="mt-1 text-xs text-sidebar-muted">{t('androidPrompt')}</p>
           ) : (
-            <p className="mt-1 text-xs text-ink-muted">{t('chromeHint')}</p>
+            <p className="mt-1 text-xs text-sidebar-muted">{t('chromeHint')}</p>
           )}
         </div>
         <button
           type="button"
           onClick={dismiss}
-          className="shrink-0 rounded-md px-2 py-1 text-xs text-ink-muted hover:bg-surface-muted hover:text-ink"
+          className="shrink-0 rounded-md px-2 py-1 text-xs text-sidebar-muted hover:bg-white/10 hover:text-white"
           aria-label={tCommon('close')}
         >
-          ✕
+          <IconX className="h-4 w-4" />
         </button>
       </div>
       {installEvt && !ios && (
@@ -111,7 +112,7 @@ export function InstallAppBanner() {
           type="button"
           onClick={() => void installAndroid()}
           disabled={installing}
-          className="mt-3 w-full rounded-lg bg-ink py-2.5 text-sm font-medium text-white disabled:opacity-50"
+          className="mt-3 w-full rounded-[12px] bg-action py-2.5 text-sm font-medium text-white disabled:opacity-50"
         >
           {installing ? t('installing') : t('installNow')}
         </button>
