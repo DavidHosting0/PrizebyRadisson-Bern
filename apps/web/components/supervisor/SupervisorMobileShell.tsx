@@ -8,7 +8,7 @@ import type { Me } from '@/lib/api';
 import { hasPermission, type NavItem } from '@/lib/permission-routes';
 import type { SupervisorAreaId } from '@/lib/supervisor-areas';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
-import { DuoChat, DuoRack, DuoRooms, DuoTasks, SUPERVISOR_PHONE_ICONS } from '@/components/nav/duotone-icons';
+import { DuoChat, DuoRack, DuoRooms, DuoTasks, supervisorPhoneIcon } from '@/components/nav/duotone-icons';
 import { PhoneShell } from '@/components/nav/PhoneShell';
 import { UserRow } from '@/components/nav/ReceptionSidebar';
 import { PhoneHouseToday, useSupervisorAreas } from '@/components/nav/SupervisorSidebar';
@@ -58,7 +58,7 @@ export function SupervisorMobileShell({
               : [];
         return {
           ...area,
-          icon: SUPERVISOR_PHONE_ICONS[area.id as SupervisorAreaId],
+          icon: supervisorPhoneIcon(area.id as SupervisorAreaId),
           items: [...own, ...area.items],
           startsGroup: GROUP_STARTS.has(area.id),
         };

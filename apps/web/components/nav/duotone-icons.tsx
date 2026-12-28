@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { ReceptionAreaId } from '@/lib/reception-areas';
 import type { SupervisorAreaId } from '@/lib/supervisor-areas';
-import { RECEPTION_AREA_ICONS } from '@/components/nav/area-icons';
+import { RECEPTION_AREA_ICONS, SUPERVISOR_AREA_ICONS } from '@/components/nav/area-icons';
 
 /**
  * Two-tone icons of the front office and the phone view: strong outline, soft filled layer.
@@ -308,8 +308,7 @@ export function receptionAreaIcon(id: ReceptionAreaId): ComponentType<IconProps>
   return RECEPTION_ICONS[id] ?? RECEPTION_AREA_ICONS[id];
 }
 
-/** Icons of the supervisor areas in the phone view. */
-export const SUPERVISOR_PHONE_ICONS: Record<SupervisorAreaId, ComponentType<IconProps>> = {
+const SUPERVISOR_PHONE_ICONS: Partial<Record<SupervisorAreaId, ComponentType<IconProps>>> = {
   start: DuoStart,
   chat: DuoChat,
   board: DuoBoard,
@@ -319,3 +318,8 @@ export const SUPERVISOR_PHONE_ICONS: Record<SupervisorAreaId, ComponentType<Icon
   team: DuoGuests,
   setup: DuoSetup,
 };
+
+/** Icon of a supervisor area in the phone view; an area without an own two-tone icon gets the one of the sidebar. */
+export function supervisorPhoneIcon(id: SupervisorAreaId): ComponentType<IconProps> {
+  return SUPERVISOR_PHONE_ICONS[id] ?? SUPERVISOR_AREA_ICONS[id];
+}
