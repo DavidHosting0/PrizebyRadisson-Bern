@@ -6,8 +6,8 @@ topic: gaeste
 audience: Rezeption
 where: Google Chrome › rechter Bildschirmrand
 device: Computer mit Google Chrome
-version: 1.1
-updated: 2026-12-19
+version: 1.2
+updated: 2026-12-28
 keywords: PrizeBern Panel, Extension, Erweiterung, Chrome, Browser-Erweiterung, Sidepanel, Installieren, ZIP, Entwicklermodus, Anmelden, Kategorien, Chat-Benachrichtigungen, Einstellungen, EMMA, Anzeige in EMMA, Schriftgrösse, Grösse, ausblenden, BernTicket, Zimmervorschlag
 related: GST-04, GRU-01, ZIM-09
 ---
@@ -164,7 +164,7 @@ So schaltest du die Meldungen aus oder wieder ein:
 Bist du im Panel angemeldet, zeigt es auch in EMMA selbst Hilfen an:
 
 - **BernTicket-Code.** Beim Check-in, in der Reservierung und in der Check-in-Liste steht der Aktivierungscode des Gastes. Ein Klick kopiert ihn (siehe GST-04).
-- **Zimmervorschlag.** Hat eine heutige Anreise noch kein Zimmer, schlägt das Panel eines vor. Erst «Vorschlag annehmen» weist es zu (siehe ZIM-09).
+- **Zimmervorschlag.** Hat eine heutige Anreise noch kein Zimmer, schlägt das Panel eines vor und zeigt den Status. Erst dein Klick teilt es zu (siehe ZIM-09).
 
 Bist du im Panel nicht angemeldet, steht dort nur ein Hinweis, dass du dich anmelden sollst.
 
