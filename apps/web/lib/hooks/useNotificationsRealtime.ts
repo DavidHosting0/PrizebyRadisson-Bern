@@ -2,14 +2,20 @@
 
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
-import { WS_EVENTS, type NotificationDto } from '@housekeeping/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { WS_EVENTS, type NotificationDto, type NotificationType } from '@housekeeping/shared';
 import { useToast } from '@/components/toast/ToastProvider';
 import { api } from '@/lib/api';
 import { useRefreshNotifications } from '@/lib/hooks/useNotifications';
+import { useNotificationText } from '@/lib/hooks/useNotificationText';
 import { isChatPath, isShownOnPage } from '@/lib/notification-page';
-import { resolveNotificationText } from '@/lib/notification-text';
 import { getSocket } from '@/lib/socket';
+
+/** Lists that show the news as well, so they load again when it arrives. */
+const LISTS: Partial<Record<NotificationType, string>> = {
+  DAMAGE_REPORT_CREATED: 'damage-reports',
+  LOST_FOUND_CREATED: 'lost-found',
+};
 
 /**
  * Announces new notifications on the screen and keeps the bells up to date.
@@ -19,7 +25,8 @@ export function useNotificationsRealtime() {
   const toast = useToast();
   const path = usePathname() ?? '';
   const refresh = useRefreshNotifications();
-  const t = useTranslations('notifications');
+  const textOf = useNotificationText();
+  const qc = useQueryClient();
   const inChat = isChatPath(path);
 
   /** Whoever has the chat in front of them has read its messages. */
@@ -51,17 +58,22 @@ export function useNotificationsRealtime() {
         return;
       }
       refresh();
+      const list = LISTS[n.type];
+      if (list) void qc.invalidateQueries({ queryKey: [list] });
       if (isShownOnPage(n, path)) return;
-      const { title } = resolveNotificationText(n, (key, params) => t(key as 'teamChatMention', params));
+      const { title } = textOf(n);
       if (title) toast.push(title, 'success');
     };
 
     socket.on(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
-    // The server removes the notification of a deleted chat message.
+    // The server removes the notification of a deleted chat message or an ended announcement,
+    // and marks it as read when the person closes the announcement.
     socket.on('team_chat.deleted', refresh);
+    socket.on('team_chat.announcement', refresh);
     return () => {
       socket.off(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
       socket.off('team_chat.deleted', refresh);
+      socket.off('team_chat.announcement', refresh);
     };
-  }, [inChat, path, readChat, refresh, t, toast]);
+  }, [inChat, path, qc, readChat, refresh, textOf, toast]);
 }

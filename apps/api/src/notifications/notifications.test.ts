@@ -2,33 +2,48 @@
 import 'reflect-metadata';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NotificationType, ServiceRequestPriority, ServiceRequestStatus, UserRole } from '@prisma/client';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  LostFoundStatus,
+  NotificationType,
+  RoomDamageType,
+  ServiceRequestPriority,
+  ServiceRequestStatus,
+  UserRole,
+} from '@prisma/client';
 import { SUPPORTED_LOCALES } from '@housekeeping/shared';
+import { EmmaOutageNotifierService } from '../emma/emma-outage-notifier.service';
+import { LostFoundService } from '../lost-found/lost-found.service';
 import { PushService } from '../push/push.service';
 import { ServiceRequestsService, URGENT_REMINDER_AFTER_MS } from '../service-requests/service-requests.service';
 import { splitChatRecipients } from './chat-recipients';
-import { t } from './notification-i18n';
+import { CATALOG } from './notification-i18n';
 import { NotificationsService } from './notifications.service';
 
 const people = [
   { id: 'maria', role: UserRole.HOUSEKEEPER, preferredLocale: 'pt' },
   { id: 'olena', role: UserRole.HOUSEKEEPER, preferredLocale: 'uk' },
   { id: 'bea', role: UserRole.SUPERVISOR, preferredLocale: 'de' },
+  { id: 'rita', role: UserRole.RECEPTION, preferredLocale: 'de' },
+  { id: 'tom', role: UserRole.TECHNICIAN, preferredLocale: 'pl' },
+  { id: 'ada', role: UserRole.ADMIN, preferredLocale: 'en' },
 ];
 
 type Row = { userId: string; type: NotificationType; title: string; body: string; linkPath: string; metadata: Record<string, unknown> };
 
-/** The notifications service with everybody in `people` found by every query that lists them. */
+/** The notifications service, with `people` as the staff. */
 function notifications(sendToUsers: (m: { userId: string; payload: { tag: string } }[]) => Promise<void> = async () => {}) {
   const rows: Row[] = [];
   const live: string[] = [];
   const prisma = {
     user: {
-      findMany: async ({ where }: { where: { id?: { in?: string[] }; OR?: { role?: unknown }[] } }) => {
-        if (where.id?.in) return people.filter((p) => where.id!.in!.includes(p.id));
-        const supervisorsOnly = where.OR?.some((o) => o.role === UserRole.SUPERVISOR);
-        return people.filter((p) => !supervisorsOnly || p.role === UserRole.SUPERVISOR);
-      },
+      findMany: async ({ where }: { where: { id?: { in: string[] }; OR?: { role?: UserRole | { in: UserRole[] } }[] } }) =>
+        people.filter((p) =>
+          where.id
+            ? where.id.in.includes(p.id)
+            : where.OR!.some(({ role }) => (typeof role === 'object' ? role.in.includes(p.role) : role === p.role)),
+        ),
     },
     notification: {
       createManyAndReturn: async ({ data }: { data: Row[] }) => {
@@ -98,14 +113,116 @@ test('"… mentioned A and B" uses the "and" of the reader', async () => {
   assert.deepEqual(rows.map((r) => r.title), ['Anna mencionou Tom e Eva', 'Anna hat Tom und Eva erwähnt']);
 });
 
-test('every language has the texts for reminder and cancellation', () => {
+test('a finished request goes to whoever created it, unless they finished it themselves', async () => {
+  const { service, rows } = notifications();
+  await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'rita' }, { id: 'maria', name: 'Maria' });
+  assert.deepEqual(
+    rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
+    [['rita', 'Erledigt — Zimmer 204: Extra Towels', 'Maria hat deine Anfrage erledigt.', '/r/requests']],
+  );
+  await service.notifyServiceRequestResolved({ ...req, createdByUserId: 'bea' }, { id: 'bea', name: 'Bea' });
+  assert.equal(rows.length, 1);
+});
+
+test('damage goes to the technicians, with the kind of damage in their language', async () => {
+  const { service, rows } = notifications();
+  await service.notifyDamageReported({
+    id: 'd1',
+    damageType: RoomDamageType.BATHROOM,
+    description: 'Dusche\n\ntropft',
+    room: { roomNumber: '204' },
+  });
+  assert.deepEqual(
+    rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
+    [['tom', 'Nowe uszkodzenie — Pokój 204: Łazienka', 'Dusche tropft', '/t/maintenance']],
+  );
+  assert.equal((rows[0]!.metadata.messageParams as Record<string, string>).damageTypeKey, 'BATHROOM');
+});
+
+test('an announcement keeps its own words; without text it names the author', async () => {
+  const { service, rows } = notifications();
+  await service.notifyAnnouncement({ id: 'a1', title: 'Teamfest', body: 'Freitag 18 Uhr' }, 'Ada', ['bea', 'tom']);
+  await service.notifyAnnouncement({ id: 'a2', title: 'Umfrage', body: '' }, 'Ada', ['bea']);
+  assert.deepEqual(
+    rows.map((r) => [r.title, r.body, r.linkPath]),
+    [
+      ['Ankündigung: Teamfest', 'Freitag 18 Uhr', '/s/chat'],
+      ['Ogłoszenie: Teamfest', 'Freitag 18 Uhr', '/t/chat'],
+      ['Ankündigung: Umfrage', 'Von Ada', '/s/chat'],
+    ],
+  );
+});
+
+test('the website and the push have the same texts, in every language', () => {
   for (const locale of SUPPORTED_LOCALES) {
-    const params = { roomNumber: '204', typeLabel: 'X', minutes: '5' };
-    for (const key of ['serviceRequestUrgentOpen', 'serviceRequestUrgentOpenBody', 'serviceRequestCancelled', 'serviceRequestCancelledBody'] as const) {
-      const text = t(locale, key, params);
-      assert.ok(text && !text.includes('{'), `${locale} ${key}: ${text}`);
+    const messages = JSON.parse(readFileSync(join(__dirname, `../../../web/messages/${locale}.json`), 'utf8'));
+    for (const [key, text] of Object.entries(CATALOG[locale])) {
+      const onWebsite = key.startsWith('damage_') ? messages.damage[key.slice(7)] : messages.notifications[key];
+      assert.equal(text, onWebsite, `${locale} ${key}`);
     }
   }
+});
+
+// ─── Found items ──────────────────────────────────────────────────────────────
+
+test('reception hears of items that wait to be put away, not of its own entries', async () => {
+  const told: string[] = [];
+  const service = new LostFoundService(
+    { lostFoundItem: { create: async ({ data }: { data: { description: string } }) => ({ ...data, id: 'l1', room: null }) } } as never,
+    {} as never,
+    { notifyItemFound: async (item: { description: string }) => told.push(item.description) } as never,
+  );
+  const by = (role: UserRole) => ({ id: 'x', role }) as never;
+  await service.create({ description: 'Ladekabel' }, by(UserRole.HOUSEKEEPER));
+  await service.create({ description: 'Schal' }, by(UserRole.RECEPTION));
+  await service.create({ description: 'Buch', status: LostFoundStatus.STORED, storedLocation: 'A1' }, by(UserRole.SUPERVISOR));
+  assert.deepEqual(told, ['Ladekabel']);
+});
+
+// ─── EMMA outage ──────────────────────────────────────────────────────────────
+
+/** Reservation syncs every three minutes: "x" failed, "." worked; checked at the time of each. */
+async function outage(start: string, syncs: string, ready = true) {
+  type Run = { status: string; startedAt: Date };
+  const runs: Run[] = [];
+  const sent: string[] = [];
+  let announced = false;
+  type Query = { where: { status: string; startedAt?: { gt: Date } }; orderBy?: { startedAt: 'asc' | 'desc' } };
+  const find = ({ where, orderBy }: Query) => {
+    const hits = runs.filter((r) => r.status === where.status && (!where.startedAt || r.startedAt > where.startedAt.gt));
+    return orderBy?.startedAt === 'desc' ? hits.reverse() : hits;
+  };
+  const service = new EmmaOutageNotifierService(
+    { reservationSyncRun: { findFirst: async (q: Query) => find(q)[0] ?? null, count: async (q: Query) => find(q).length } } as never,
+    { isReady: async () => ready } as never,
+    {
+      isEmmaOutageAnnounced: async () => announced,
+      notifyEmmaDown: async (time: string) => ((announced = true), sent.push(`down since ${time}`)),
+      notifyEmmaRestored: async () => ((announced = false), sent.push('restored')),
+    } as never,
+  );
+  for (const [i, sync] of [...syncs].entries()) {
+    const startedAt = new Date(new Date(start).getTime() + i * 3 * 60_000);
+    runs.push({ status: sync === 'x' ? 'error' : 'ok', startedAt });
+    await service.check(startedAt);
+  }
+  return sent;
+}
+
+test('admins hear of an EMMA outage after ten minutes, once, and get the all-clear', async () => {
+  assert.deepEqual(await outage('2026-12-28T12:57:00Z', '.xxxx'), [], 'nine minutes are not enough');
+  assert.deepEqual(await outage('2026-12-28T12:57:00Z', '.xxxxxxxx'), ['down since 14:00']);
+  assert.deepEqual(await outage('2026-12-28T12:57:00Z', '.xxxxxx..'), ['down since 14:00', 'restored']);
+  assert.deepEqual(await outage('2026-12-28T12:57:00Z', '.xxx.xxx.'), [], 'short hiccups');
+});
+
+test('EMMA may be away for half an hour during the night audit', async () => {
+  assert.deepEqual(await outage('2026-12-28T01:57:00Z', '.xxxxxxxxxx.'), []);
+  assert.deepEqual(await outage('2026-12-28T01:57:00Z', '.xxxxxxxxxxxx.'), ['down since 03:00', 'restored']);
+});
+
+test('no outage message while EMMA is switched off', async () => {
+  assert.deepEqual(await outage('2026-12-28T12:57:00Z', '.xxxxxxxx', false), []);
 });
 
 // ─── Urgent requests ──────────────────────────────────────────────────────────
@@ -161,6 +278,7 @@ function requests(row: Partial<Request>) {
     {
       notifyServiceRequestUrgentOpen: async (_: unknown, minutes: number) => send(`reminder after ${minutes}`),
       notifyServiceRequestCancelled: async (_: unknown, to: string) => send(`cancelled for ${to}`),
+      notifyServiceRequestResolved: async (_: unknown, by: { id: string }) => send(`resolved by ${by.id}`),
     } as never,
   );
   return { service, db, sent, events, fail: () => (failing = true) };
@@ -209,6 +327,14 @@ test('cancelling updates the lists and tells the person who had claimed it', asy
   const open = requests({});
   await open.service.cancel('r1', reception);
   assert.deepEqual([open.events, open.sent], [['service_request.updated'], []]);
+});
+
+test('"done" is announced once, not again when somebody clicks it a second time', async () => {
+  const { service, sent } = requests({ status: 'CLAIMED', claimedByUserId: 'maria' });
+  const maria = { id: 'maria', role: UserRole.HOUSEKEEPER } as never;
+  await service.updateStatus('r1', maria, 'RESOLVED');
+  await service.updateStatus('r1', maria, 'RESOLVED');
+  assert.deepEqual(sent, ['resolved by maria']);
 });
 
 test('a problem with the message does not undo the cancellation', async () => {

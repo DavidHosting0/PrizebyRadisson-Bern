@@ -25,7 +25,7 @@ Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Alle Rein
 - **Du legst sie an.** Zimmer, Wunsch und Priorität, mehr braucht es nicht.
 - **Die Reinigung wird benachrichtigt.** Alle Reinigungskräfte und die Housekeeping-Leitung bekommen eine Nachricht aufs Handy, auch wer heute frei hat.
 - **Jemand übernimmt.** Ab dann siehst du in der Liste, wer sich kümmert. Übernimmt bei «Dringend» niemand, wird die Housekeeping-Leitung nach fünf Minuten erinnert.
-- **Sie wird erledigt.** Die Reinigungskraft markiert sie als erledigt, und sie verschwindet aus deiner Liste.
+- **Sie wird erledigt.** Die Reinigungskraft markiert sie als erledigt. Du bekommst eine Nachricht, und die Anfrage verschwindet aus deiner Liste.
 
 ## Eine Anfrage anlegen
 

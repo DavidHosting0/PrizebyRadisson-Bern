@@ -598,7 +598,7 @@ export class TeamChatService {
   }
 
   /** Active users who can read team chat, excluding the author. */
-  private async listChatReaders(excludeUserId: string): Promise<ChatReader[]> {
+  async listChatReaders(excludeUserId: string): Promise<ChatReader[]> {
     const users = await this.prisma.user.findMany({
       where: { isActive: true, id: { not: excludeUserId } },
       include: mentionableUserInclude,

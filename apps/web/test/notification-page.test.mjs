@@ -39,10 +39,17 @@ test('no message for what the open page shows by itself', () => {
   assert.ok(!isShownOnPage(request, '/s'));
 });
 
-test('reminders and cancellations are always announced', () => {
-  for (const type of ['SERVICE_REQUEST_URGENT_OPEN', 'SERVICE_REQUEST_CANCELLED']) {
+test('reminders, cancellations and finished requests are always announced', () => {
+  for (const type of ['SERVICE_REQUEST_URGENT_OPEN', 'SERVICE_REQUEST_CANCELLED', 'SERVICE_REQUEST_RESOLVED']) {
     assert.ok(!isShownOnPage({ type, linkPath: '/h/requests' }, '/h/requests'), type);
   }
+});
+
+test('new damage and found items, except on their own page; announcements have their big window', () => {
+  assert.ok(!isShownOnPage({ type: 'DAMAGE_REPORT_CREATED', linkPath: '/t/maintenance' }, '/t/chat'));
+  assert.ok(isShownOnPage({ type: 'DAMAGE_REPORT_CREATED', linkPath: '/t/maintenance' }, '/t/maintenance'));
+  assert.ok(isShownOnPage({ type: 'LOST_FOUND_CREATED', linkPath: '/r/lost' }, '/r/m/lost'));
+  assert.ok(isShownOnPage({ type: 'TEAM_CHAT_ANNOUNCEMENT', linkPath: '/h/chat' }, '/h/requests'));
 });
 
 test('only NotificationsRuntime announces, however many bells a page has', () => {

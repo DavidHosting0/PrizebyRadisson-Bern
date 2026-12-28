@@ -4,6 +4,7 @@ import {
   Notification,
   NotificationType,
   Prisma,
+  type RoomDamageType,
   UserRole,
   UserTitlePrefix,
 } from '@prisma/client';
@@ -48,6 +49,8 @@ type RequestInfo = {
 const requestTag = (requestId: string) => `hk-request-${requestId}`;
 /** Ordinary chat messages share one place on the phone; every mention keeps its own. */
 const CHAT_TAG = 'hk-chat';
+/** The all-clear replaces the message about the outage. */
+const EMMA_TAG = 'hk-emma';
 
 @Injectable()
 export class NotificationsService {
@@ -146,6 +149,26 @@ export class NotificationsService {
         metadata: { path: ['messageId'], equals: messageId },
       },
     });
+  }
+
+  /** Whoever closed the big window of an announcement has read it. */
+  async markAnnouncementRead(announcementId: string, userId: string) {
+    await this.prisma.notification.updateMany({
+      where: { ...this.ofAnnouncement(announcementId), userId, readAt: null },
+      data: { readAt: new Date() },
+    });
+  }
+
+  /** An announcement that an admin ended is no longer valid. */
+  async removeForAnnouncement(announcementId: string) {
+    await this.prisma.notification.deleteMany({ where: this.ofAnnouncement(announcementId) });
+  }
+
+  private ofAnnouncement(announcementId: string): Prisma.NotificationWhereInput {
+    return {
+      type: NotificationType.TEAM_CHAT_ANNOUNCEMENT,
+      metadata: { path: ['announcementId'], equals: announcementId },
+    };
   }
 
   /** All active housekeepers and housekeeping supervisors, whether on duty or not. */
@@ -285,6 +308,110 @@ export class NotificationsService {
     });
   }
 
+  /** Tells whoever created the request, unless they finished it themselves. */
+  async notifyServiceRequestResolved(
+    req: RequestInfo & { createdByUserId: string },
+    resolvedBy: { id: string; name: string },
+  ) {
+    if (req.createdByUserId === resolvedBy.id) return [];
+    return this.createForUsers({
+      userIds: [req.createdByUserId],
+      type: NotificationType.SERVICE_REQUEST_RESOLVED,
+      ...this.requestMessage(req),
+      titleKey: 'serviceRequestResolved',
+      bodyKey: 'serviceRequestResolvedBody',
+      bodyParams: { name: resolvedBy.name },
+    });
+  }
+
+  /** New damage: goes to the technicians, with the words of the person who reported it. */
+  async notifyDamageReported(report: {
+    id: string;
+    damageType: RoomDamageType;
+    description: string;
+    room: { roomNumber: string };
+  }) {
+    const { roomNumber } = report.room;
+    return this.createForUsers({
+      userIds: await this.activeUserIds([{ role: UserRole.TECHNICIAN }]),
+      type: NotificationType.DAMAGE_REPORT_CREATED,
+      titleKey: 'damageReported',
+      titleParams: (locale) => ({
+        roomNumber,
+        damageType: t(locale, `damage_${report.damageType}`),
+        // The website translates the type again from this.
+        damageTypeKey: report.damageType,
+      }),
+      bodyText: this.snippet(report.description),
+      metadata: { damageReportId: report.id, roomNumber },
+      pushTag: `hk-damage-${report.id}`,
+    });
+  }
+
+  /** A found item waits to be put away: goes to reception. */
+  async notifyItemFound(item: { id: string; description: string; room: { roomNumber: string } | null }) {
+    return this.createForUsers({
+      userIds: await this.activeUserIds([{ role: UserRole.RECEPTION }]),
+      type: NotificationType.LOST_FOUND_CREATED,
+      ...(item.room
+        ? { titleKey: 'lostItem' as const, titleParams: { roomNumber: item.room.roomNumber } }
+        : { titleKey: 'lostItemNoRoom' as const }),
+      bodyText: this.snippet(item.description),
+      metadata: { lostFoundItemId: item.id },
+      pushTag: `hk-lost-${item.id}`,
+    });
+  }
+
+  /** Goes to everyone in `userIds`, whatever they chose for the chat. */
+  async notifyAnnouncement(
+    announcement: { id: string; title: string; body: string },
+    authorName: string,
+    userIds: string[],
+  ) {
+    const text = this.snippet(announcement.body);
+    return this.createForUsers({
+      userIds,
+      type: NotificationType.TEAM_CHAT_ANNOUNCEMENT,
+      titleKey: 'announcement',
+      titleParams: { title: announcement.title },
+      ...(text ? { bodyText: text } : { bodyKey: 'announcementFrom' as const, bodyParams: { authorName } }),
+      metadata: { announcementId: announcement.id },
+      pushTag: `hk-announcement-${announcement.id}`,
+    });
+  }
+
+  /** `time` is the clock time in the hotel since when nothing has arrived. */
+  async notifyEmmaDown(time: string) {
+    return this.createForUsers({
+      userIds: await this.activeUserIds([{ role: UserRole.ADMIN }]),
+      type: NotificationType.EMMA_DOWN,
+      titleKey: 'emmaDown',
+      bodyKey: 'emmaDownBody',
+      bodyParams: { time },
+      pushTag: EMMA_TAG,
+    });
+  }
+
+  async notifyEmmaRestored() {
+    return this.createForUsers({
+      userIds: await this.activeUserIds([{ role: UserRole.ADMIN }]),
+      type: NotificationType.EMMA_RESTORED,
+      titleKey: 'emmaRestored',
+      bodyKey: 'emmaRestoredBody',
+      pushTag: EMMA_TAG,
+    });
+  }
+
+  /** The admins know of an EMMA outage and have not had the all-clear yet. */
+  async isEmmaOutageAnnounced(): Promise<boolean> {
+    const last = await this.prisma.notification.findFirst({
+      where: { type: { in: [NotificationType.EMMA_DOWN, NotificationType.EMMA_RESTORED] } },
+      orderBy: { createdAt: 'desc' },
+      select: { type: true },
+    });
+    return last?.type === NotificationType.EMMA_DOWN;
+  }
+
   private requestMessage(req: RequestInfo) {
     return {
       titleParams: { roomNumber: req.room.roomNumber, typeLabel: req.type.label },
@@ -293,12 +420,12 @@ export class NotificationsService {
     };
   }
 
-  private chatPreviewSnippet(preview?: string): string {
+  private snippet(preview?: string): string {
     return (preview ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
   }
 
   private chatBodyOptions(preview?: string, hasPhoto = false) {
-    const snippet = this.chatPreviewSnippet(preview);
+    const snippet = this.snippet(preview);
     if (snippet) {
       return { bodyText: snippet } as const;
     }

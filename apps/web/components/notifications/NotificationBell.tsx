@@ -11,8 +11,8 @@ import { IconBell } from '@/components/icons';
 import { DuoBell } from '@/components/nav/duotone-icons';
 import { ChatNotificationSetting } from '@/components/notifications/ChatNotificationSetting';
 import { useNotifications } from '@/lib/hooks/useNotifications';
+import { useNotificationText } from '@/lib/hooks/useNotificationText';
 import { useListKeyboard } from '@/lib/hooks/useOverlayKeyboard';
-import { resolveNotificationText } from '@/lib/notification-text';
 import { useLocale } from '@/lib/locale-context';
 
 const MENU_WIDTH = 352;
@@ -33,11 +33,6 @@ function formatRelativeTime(
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return t('hoursAgo', { count: hrs });
   return d.toLocaleDateString(intlLocale(locale), { month: 'short', day: 'numeric' });
-}
-
-function useNotificationText() {
-  const t = useTranslations('notifications');
-  return (n: NotificationDto) => resolveNotificationText(n, (key, params) => t(key as 'teamChatMention', params));
 }
 
 function useMenuPosition(open: boolean, buttonRef: React.RefObject<HTMLButtonElement | null>) {

@@ -23,6 +23,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { CreateServiceRequestDto } from './dto/create-service-request.dto';
 import { EmmaService } from '../emma/emma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { sendSafely } from '../notifications/send-safely';
 
 /** How long an urgent request may wait before the supervisors are reminded. */
 export const URGENT_REMINDER_AFTER_MS = 5 * 60_000;
@@ -114,7 +115,7 @@ export class ServiceRequestsService {
     const room = await this.rooms.findOne(dto.roomId);
     this.realtime.emitRoomStatus(room);
     this.realtime.emitServiceRequest('service_request.created', req);
-    await this.tellHousekeeping(`request ${req.id}`, () =>
+    await sendSafely(this.log, `request ${req.id}`, () =>
       this.notifications.notifyServiceRequestCreated(req, user.id),
     );
     this.emma?.scheduleRoomStatusSync('serviceRequests.create');
@@ -255,6 +256,11 @@ export class ServiceRequestsService {
     } else {
       this.realtime.emitServiceRequest('service_request.updated', updated);
     }
+    if (status === ServiceRequestStatus.RESOLVED && row.status !== ServiceRequestStatus.RESOLVED) {
+      await sendSafely(this.log, `finished request ${id}`, () =>
+        this.notifications.notifyServiceRequestResolved(updated, user),
+      );
+    }
     this.emma?.scheduleRoomStatusSync('serviceRequests.updateStatus');
     return updated;
   }
@@ -277,7 +283,7 @@ export class ServiceRequestsService {
     const claimedBy = before.claimedByUserId;
     const inWork: ServiceRequestStatus[] = [ServiceRequestStatus.CLAIMED, ServiceRequestStatus.IN_PROGRESS];
     if (claimedBy && claimedBy !== user.id && inWork.includes(before.status)) {
-      await this.tellHousekeeping(`cancelled request ${id}`, () =>
+      await sendSafely(this.log, `cancelled request ${id}`, () =>
         this.notifications.notifyServiceRequestCancelled(before, claimedBy),
       );
     }
@@ -307,7 +313,7 @@ export class ServiceRequestsService {
       if (marked.count === 0) continue;
       reminded++;
       const minutes = Math.floor((now.getTime() - req.urgentSince!.getTime()) / 60_000);
-      await this.tellHousekeeping(`reminder for request ${req.id}`, () =>
+      await sendSafely(this.log, `reminder for request ${req.id}`, () =>
         this.notifications.notifyServiceRequestUrgentOpen(req, minutes),
       );
     }
@@ -326,15 +332,6 @@ export class ServiceRequestsService {
       urgentSince: priority === ServiceRequestPriority.URGENT ? new Date() : null,
       urgentReminderAt: null,
     };
-  }
-
-  /** The request itself is saved already, so a problem with the messages must not look like an error. */
-  private async tellHousekeeping(what: string, send: () => Promise<unknown>) {
-    try {
-      await send();
-    } catch (e) {
-      this.log.error(`Notification failed for ${what}: ${e instanceof Error ? e.message : String(e)}`);
-    }
   }
 
   types() {

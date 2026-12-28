@@ -358,6 +358,18 @@ enum NotificationType {
   SERVICE_REQUEST_URGENT_OPEN
   /// Goes to the person who had claimed the request.
   SERVICE_REQUEST_CANCELLED
+  /// Goes to the person who had created the request.
+  SERVICE_REQUEST_RESOLVED
+  /// Goes to the technicians.
+  DAMAGE_REPORT_CREATED
+  /// Found item that still has to be put away; goes to reception.
+  LOST_FOUND_CREATED
+  /// Goes to everyone who can read the team chat, whatever their chat setting is.
+  TEAM_CHAT_ANNOUNCEMENT
+  /// Reservations have not arrived from EMMA for some minutes; goes to the admins.
+  EMMA_DOWN
+  /// All-clear after EMMA_DOWN.
+  EMMA_RESTORED
 }
 
 /// What a person wants to hear from the team chat: every message, only mentions, or nothing.
@@ -853,7 +865,7 @@ model User {
   avatarS3Key  String?
   /// UI and chat translation locale (`de` | `en` | `pt`).
   preferredLocale String @default("de")
-  /// Own choice under the bell. Service requests are not affected.
+  /// Own choice under the bell. Service requests and announcements are not affected.
   chatNotifications ChatNotificationMode @default(ALL)
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt

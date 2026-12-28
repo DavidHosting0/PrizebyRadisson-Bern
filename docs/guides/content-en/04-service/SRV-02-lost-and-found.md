@@ -7,7 +7,7 @@ audience: Room attendants, Reception, Housekeeping
 where: Left sidebar › «Service» › «Lost & found»; on the phone, in the room › «Report lost & found»
 device: Computer, Phone for room attendants
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-28
 keywords: lost and found, lost & found, lost property, found item, left behind, forgotten, item, storage box, box, Not sorted, In storage, Claimed, Closed, guest contacted, photo, Report lost & found, Add item
 related: SRV-03, ZIM-03
 ---
@@ -26,7 +26,7 @@ When room attendants find something in a room, they report it with a photo on th
 - **Stored.** You put the item in a box and choose this box in the list. From then on it is under «In storage».
 - **Returned.** When the guest collects it, it goes to the archive «Claimed / closed».
 
-> **Note:** Reception gets no notification when room attendants report something. So check «Not sorted» several times a day.
+> **Note:** Reception gets a notification as soon as room attendants report something. Under «Not sorted» you see what still has to go into a box.
 
 ## Reporting a found item on the phone
 

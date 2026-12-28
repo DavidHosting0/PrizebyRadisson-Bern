@@ -7,7 +7,7 @@ audience: Admins
 where: Admin-Bereich › Linke Leiste › «Integrationen»
 device: Computer
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-28
 keywords: Integrationen, Verbindung, Zugangsdaten, EMMA, EMMA-Integration aktiv, Backup-Modus, Front Office, HTTP-Session erneuern, Session zurücksetzen, Zimmer jetzt synchronisieren, Fehlgeschlagene Pushes, Reservierungen synchronisieren, Mirus, Mirus NEO, Schichtplan, Sync aktiviert, Mitarbeiter zuordnen, Hängender Sync, BernTicket, Puma, API-Token, 2FA-Code, Verbindung testen, AI, AI Config, OpenAI, K.I., Übersetzung, Daten-Keys, API-Schlüssel, opentransportdata.swiss, OpenSky, Monitor Map, Event-Radar, Booking-Antworten
 related: PUZ-05, GST-05, SCH-03, GST-04, PLN-02, ADM-02
 ---
@@ -276,6 +276,10 @@ PrizeBern meldet sich nicht mehr bei EMMA an und gleicht nichts mehr ab. Die Kn�
 ### Schaltet sich der Backup-Modus auch von selbst ein?
 
 Ja. Nimmt EMMA keinen Zimmerstatus mehr an oder kommen keine Reservierungen mehr, sieht die Rezeption den roten Kasten auch ohne deinen Schalter. Während des Night Audits in der Nacht wartet PrizeBern damit etwas länger, weil EMMA dann kurz offline ist.
+
+### Erfahre ich von einem Ausfall, wenn ich nicht im Haus bin?
+
+Ja. Kommen zehn Minuten lang keine Reservierungen aus EMMA, bekommen alle Admins eine Nachricht aufs Handy. Läuft es wieder, kommt eine zweite. Während des Night Audits wartet PrizeBern etwas länger.
 
 ### Wie oft gleicht PrizeBern von selbst ab?
 

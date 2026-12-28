@@ -184,7 +184,7 @@ Eine neue Anfrage oder Meldung legst du direkt im Chat an, mit «Neue Serviceanf
 
 ## Ankündigungen lesen
 
-Wichtige Mitteilungen für alle kommen als Ankündigung. Beim nächsten Öffnen von PrizeBern erscheint sie einmal als Fenster. Danach steht sie als roter Balken oben im Chat, bis sie abläuft.
+Wichtige Mitteilungen für alle kommen als Ankündigung. Du bekommst dazu eine Nachricht aufs Handy. Beim nächsten Öffnen von PrizeBern erscheint sie einmal als Fenster. Danach steht sie als roter Balken oben im Chat, bis sie abläuft.
 
 ```screen
 title: Eine neue Ankündigung mit Abstimmung erscheint beim Öffnen
@@ -241,7 +241,7 @@ Nein. Bitte jemanden, der löschen darf, die Nachricht zu löschen, und schreib 
 
 Bei jeder neuen Nachricht bekommen alle anderen „… hat geschrieben“. Wer erwähnt wird, bekommt „Du wurdest von … erwähnt“, die anderen „… hat … erwähnt“. Die Benachrichtigungen findest du in der Glocke (siehe GRU-01).
 
-Ist dir das zu viel, tippe auf die Glocke. Unten bei «Meldungen aus dem Chat» wählst du «Alle», «Nur @» oder «Aus». Bei «Nur @» hörst du nur noch von Nachrichten, in denen du erwähnt wirst.
+Ist dir das zu viel, tippe auf die Glocke. Unten bei «Meldungen aus dem Chat» wählst du «Alle», «Nur @» oder «Aus». Bei «Nur @» hörst du nur noch von Nachrichten, in denen du erwähnt wirst. Ankündigungen kommen immer an.
 
 ### Sehen andere, wie ich abgestimmt habe?
 

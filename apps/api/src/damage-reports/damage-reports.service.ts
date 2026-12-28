@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
   forwardRef,
@@ -20,14 +21,19 @@ import { S3Service } from '../storage/s3.service';
 import { CreateDamageReportDto } from './dto/create-damage-report.dto';
 import { UpdateDamageReportDto } from './dto/update-damage-report.dto';
 import { EmmaService } from '../emma/emma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { sendSafely } from '../notifications/send-safely';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 @Injectable()
 export class DamageReportsService {
+  private readonly log = new Logger(DamageReportsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly s3: S3Service,
     private readonly realtime: RealtimeGateway,
+    private readonly notifications: NotificationsService,
     @Optional()
     @Inject(forwardRef(() => EmmaService))
     private readonly emma?: EmmaService,
@@ -115,6 +121,7 @@ export class DamageReportsService {
       },
     });
     this.realtime.emitDamageReport('damage_report.created', row);
+    await sendSafely(this.log, `damage report ${row.id}`, () => this.notifications.notifyDamageReported(row));
     this.emma?.scheduleRoomStatusSync('damageReports.create');
     return row;
   }

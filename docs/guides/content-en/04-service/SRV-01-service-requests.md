@@ -25,7 +25,7 @@ When a guest wants something for the room, you create a service request. All roo
 - **You create it.** Room, wish and priority: that is all it needs.
 - **Room attendants are notified.** All room attendants and housekeeping supervisors get a message on their phones, even on a day off.
 - **Someone claims it.** From then on, the list shows who is taking care of it. If nobody claims an «Urgent» request, the housekeeping supervisors are reminded after five minutes.
-- **It gets done.** The room attendant marks it as done, and it disappears from your list.
+- **It gets done.** The room attendant marks it as done. You get a message, and the request disappears from your list.
 
 ## Creating a request
 

@@ -1,5 +1,6 @@
 import type { NotificationDto } from '@housekeeping/shared';
 
+/** Texts are keys below `notifications`, or full ones with a dot such as `damage.BATHROOM`. */
 type NotifyT = (
   key: string,
   params?: Record<string, string>,
@@ -49,6 +50,10 @@ export function resolveNotificationText(n: NotificationDto, t: NotifyT): {
   const messageParams = { ...(meta.messageParams ?? {}) };
   if (meta.messageKey === 'teamChatMentionOther' && Array.isArray(meta.mentionedNameList)) {
     messageParams.mentionedNames = formatNameList(t, meta.mentionedNameList);
+  }
+
+  if (messageParams.damageTypeKey) {
+    messageParams.damageType = t(`damage.${messageParams.damageTypeKey}`);
   }
 
   const title = t(meta.messageKey, messageParams);

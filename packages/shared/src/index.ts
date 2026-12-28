@@ -63,7 +63,13 @@ export type NotificationType =
   | 'SERVICE_REQUEST_CREATED'
   | 'SERVICE_REQUEST_URGENT_OPEN'
   | 'SERVICE_REQUEST_CANCELLED'
-  | 'TEAM_CHAT_MENTION';
+  | 'SERVICE_REQUEST_RESOLVED'
+  | 'DAMAGE_REPORT_CREATED'
+  | 'LOST_FOUND_CREATED'
+  | 'TEAM_CHAT_MENTION'
+  | 'TEAM_CHAT_ANNOUNCEMENT'
+  | 'EMMA_DOWN'
+  | 'EMMA_RESTORED';
 
 /** What a person wants to hear from the team chat. */
 export const CHAT_NOTIFICATION_MODES = ['ALL', 'MENTIONS', 'OFF'] as const;

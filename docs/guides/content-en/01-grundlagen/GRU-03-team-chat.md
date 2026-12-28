@@ -184,7 +184,7 @@ You can create a new request or report right in the chat, with «New service req
 
 ## Reading announcements
 
-Important news for everyone comes as an announcement. The next time you open PrizeBern, it appears once as a window. After that, it stays as a red bar at the top of the chat until it ends.
+Important news for everyone comes as an announcement. You get a message on your phone. The next time you open PrizeBern, it appears once as a window. After that, it stays as a red bar at the top of the chat until it ends.
 
 ```screen
 title: A new announcement with a poll appears when you open PrizeBern
@@ -241,7 +241,7 @@ No. Ask someone who can delete messages to delete it, and write it again.
 
 For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You find the notifications under the bell (see GRU-01).
 
-If that is too much for you, tap the bell. At the bottom, under «Notifications from the chat», choose «All», «Only @» or «Off». With «Only @» you only hear about messages that mention you.
+If that is too much for you, tap the bell. At the bottom, under «Notifications from the chat», choose «All», «Only @» or «Off». With «Only @» you only hear about messages that mention you. Announcements always arrive.
 
 ### Can others see how I voted?
 
