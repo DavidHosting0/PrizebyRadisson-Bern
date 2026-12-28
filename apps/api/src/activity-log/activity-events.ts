@@ -383,6 +383,23 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     TECHNICAL,
     'hat offene Zimmerzuteilungen gemeldet',
   ),
+  'POST /reservations/room-suggestions/emma-rooms': ev(
+    'reservations.room_suggestions.emma_rooms',
+    GUESTS,
+    TECHNICAL,
+    'hat die Zimmer aus EMMA abgeglichen',
+  ),
+  'POST /reservations/room-suggestions/accept': ev(
+    'reservations.room_suggestions.accept_all',
+    GUESTS,
+    NORMAL,
+    'hat mehrere Zimmer auf einmal zugeteilt',
+    { keep: 'all' },
+  ),
+  'POST /room-holds': ev('room_holds.create', ROOMS, NORMAL, 'hat Zimmer für einen Zeitraum gesperrt', { keep: 'all' }),
+  'POST /room-holds/conflicts': skip('room_holds.conflicts', ROOMS),
+  'PATCH /room-holds/:id': ev('room_holds.update', ROOMS, NORMAL, 'hat eine Zimmersperre geändert', { keep: 'all' }),
+  'DELETE /room-holds/:id': ev('room_holds.delete', ROOMS, NORMAL, 'hat eine Zimmersperre aufgehoben'),
   'POST /reservations/:reservationId/room-suggestion/accept': ev(
     'reservations.room_suggestion.accept',
     GUESTS,

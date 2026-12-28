@@ -8,6 +8,8 @@ import { MoveFolioChargeDto } from './dto/move-folio-charge.dto';
 import { ReservationsAnalyticsService } from './reservations-analytics.service';
 import { ReservationsService } from './reservations.service';
 import { AcceptRoomSuggestionDto } from './dto/accept-room-suggestion.dto';
+import { AcceptRoomSuggestionsDto } from './dto/accept-room-suggestions.dto';
+import { EmmaRoomsDto } from './dto/emma-rooms.dto';
 import { ReleaseRoomAssignmentsDto } from './dto/release-room-assignments.dto';
 import { ShiftRoomSuggestionDto } from './dto/shift-room-suggestion.dto';
 import { RoomSuggestionService } from './room-suggestion.service';
@@ -127,8 +129,22 @@ export class ReservationsController {
   @Post('room-suggestions/unassigned')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions(PermissionCode.RESERVATIONS_READ)
-  noteRoomsUnassigned(@Body() dto: ReleaseRoomAssignmentsDto, @Query('hotelId') hotelId?: string) {
-    return this.roomSuggestions.noteEmmaUnassigned(dto.reservationIds, hotelId);
+  noteRoomsUnassigned(@Body() _dto: ReleaseRoomAssignmentsDto, @Query('hotelId') hotelId?: string) {
+    return this.roomSuggestions.noteEmmaUnassigned(hotelId);
+  }
+
+  @Post('room-suggestions/emma-rooms')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.RESERVATIONS_READ)
+  applyEmmaRooms(@Body() dto: EmmaRoomsDto, @Query('hotelId') hotelId?: string) {
+    return this.roomSuggestions.applyEmmaRooms(dto.rooms, hotelId);
+  }
+
+  @Post('room-suggestions/accept')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(PermissionCode.RESERVATIONS_READ)
+  acceptRoomSuggestions(@Body() dto: AcceptRoomSuggestionsDto, @Query('hotelId') hotelId?: string) {
+    return this.roomSuggestions.acceptMany(dto.items, hotelId);
   }
 
   @Post(':reservationId/room-suggestion/accept')

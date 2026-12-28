@@ -7,6 +7,8 @@ import { ReservationsAnalyticsService } from './reservations-analytics.service';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsService } from './reservations.service';
 import { ReservationsScheduler } from './reservations.scheduler';
+import { RoomHoldsController } from './room-holds.controller';
+import { RoomHoldsService } from './room-holds.service';
 import { RoomSuggestionService } from './room-suggestion.service';
 
 @Module({
@@ -16,8 +18,8 @@ import { RoomSuggestionService } from './room-suggestion.service';
     forwardRef(() => RoomManagementModule),
     forwardRef(() => RoomsModule),
   ],
-  controllers: [ReservationsController],
-  providers: [ReservationsService, ReservationsAnalyticsService, ReservationsScheduler, RoomSuggestionService],
+  controllers: [ReservationsController, RoomHoldsController],
+  providers: [ReservationsService, ReservationsAnalyticsService, ReservationsScheduler, RoomHoldsService, RoomSuggestionService],
   exports: [ReservationsService],
 })
 export class ReservationsModule {}
