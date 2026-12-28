@@ -7,7 +7,7 @@ audience: Room attendants, Housekeeping
 where: Phone › «Rooms»
 device: Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-29
 keywords: clean rooms, my rooms, mark clean, done, mark room clean, departure, checked out, guest still in room, restant, restants, stayover, thorough, no cleaning requested, do not disturb, door hanger, photo, public areas, mark done, overdue, phone
 related: ZIM-02, ZIM-04, SRV-02, SRV-03
 ---
@@ -35,26 +35,30 @@ url: /h
 height: 880
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd" style="overflow:hidden;min-height:0">
-    <div class="sh" style="align-self:flex-start" data-pin="A" data-at="r">My rooms</div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b">Room 102</div><div class="t12 mut">Floor 1</div><div class="t12 mut mt4">Huber Marc</div><div class="row g4 mt8" style="align-self:flex-start" data-pin="B" data-at="r"><span class="chip redd">Departure today</span><span class="chip green" style="color:#022c22">Checked out</span></div></div><span class="bdg s-dirty">Dirty</span></div>
-      <div class="t14 mut mt12">Tap to finish cleaning</div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
+    <div>
+      <div class="hk-h">My rooms<span class="hk-count">2</span><span data-pin="A" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-hint">Tap to finish cleaning</div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoRooms"></i></span><div><div class="hk-title">Room 102</div><div class="hk-line">Floor 1 · Huber Marc</div><div class="hk-labels" style="width:fit-content" data-pin="B" data-at="r"><span class="hk-label">Departure today</span><span class="hk-label is-green">Checked out</span></div></div><i data-i="CaretRight" class="hk-caret"></i></div>
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoRooms"></i></span><div><div class="hk-title">Room 107</div><div class="hk-line">Floor 1</div><div class="hk-labels" style="width:fit-content" data-pin="C" data-at="r"><span class="hk-label is-red">Overdue 2 days</span></div></div><i data-i="CaretRight" class="hk-caret"></i></div>
+      </div>
     </div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b">Room 107</div><div class="t12 mut">Floor 1</div><div class="t12 b red-t mt4" style="display:inline-block" data-pin="C" data-at="r">Overdue 2 days</div></div><span class="bdg s-dirty">Dirty</span></div>
-      <div class="t14 mut mt12">Tap to finish cleaning</div>
+    <div>
+      <div class="hk-h">Restants<span class="hk-count">1</span><span data-pin="D" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-amber"><i data-i="DuoCleaning"></i></span><div><div class="hk-title">Room 318</div><div class="hk-line">Floor 3 · Stayover / restant</div><div class="hk-labels"><span class="hk-label is-amber">Thorough</span></div></div><div class="hk-actions"><span class="hk-button">No cleaning requested</span><span class="hk-button is-main">Done</span></div></div>
+      </div>
     </div>
-    <div class="sh mt8" style="align-self:flex-start" data-pin="D" data-at="r">Restants</div>
-    <div class="card" style="box-shadow:0 0 0 2px rgba(251,146,60,.7)">
-      <div class="row between top"><div><div class="t18 b">Room 318</div><div class="t12 mut">Floor 3</div><div class="t12 mut mt4">Stayover / restant</div><span class="chip mt8" style="background:rgba(251,146,60,.9);color:#431407">Thorough</span></div><span class="btn">Done</span></div>
-      <span class="btn out full mt12">No cleaning requested</span>
+    <div>
+      <div class="hk-h">Public areas<span class="hk-count">1</span><span data-pin="E" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Corridor West</div><div class="hk-line">Floor 3</div></div><span class="hk-button is-main">Mark done</span></div>
+      </div>
     </div>
-    <div class="sh mt8" style="align-self:flex-start" data-pin="E" data-at="r">Public areas</div>
-    <div class="card row between"><div><div class="b">Corridor West</div><div class="t12 mut">Floor 3</div></div><span class="btn">Mark done</span></div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Rooms</div><div class="tb"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab on"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: The rooms you clean today.
@@ -68,14 +72,14 @@ The «My rooms» list is already sorted: first the departures where the guest ha
 
 ## What the labels mean
 
-Each card shows labels. They tell you what to look out for before you clean.
+Many rooms have coloured labels. They tell you what to look out for before you clean.
 
 | Label | What you do |
 | --- | --- |
 | «Departure today» and «Checked out» | The guest has left. Clean this room first. |
 | «Departure today» and «Guest still in room» | Knock. If the guest is still there, come back later. |
 | “Overdue 2 days” | The room has been waiting for two days. Clean it today. |
-| «Thorough» with an orange border | The guest has stayed at least 5 nights. Plan more time. |
+| «Thorough» in orange | The guest has stayed at least 5 nights. Plan more time. |
 
 ## Marking a room clean
 
@@ -93,17 +97,17 @@ url: /h/room/…
 height: 640
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
   <div class="ph-bd" style="gap:24px">
-    <div class="row g12"><span class="sq" style="border-radius:999px;width:40px;height:40px"><i data-i="chevron-left"></i></span><div><div class="t20 b">Room 102</div><span class="bdg s-dirty mt4" style="display:inline-block" data-pin="A" data-at="r">Dirty</span></div></div>
+    <div class="row g12"><span class="back"><i data-i="chevron-left"></i></span><div><div class="t24 b">Room 102</div><span class="bdg s-dirty mt4" style="display:inline-block" data-pin="A" data-at="r">Dirty</span></div></div>
     <div class="col g12" data-pin="B" data-at="in">
-      <span class="btn red full lg">Report lost &amp; found</span>
-      <span class="btn wine full lg">Report damage</span>
+      <span class="btn red full xl">Report lost &amp; found</span>
+      <span class="btn wine full xl">Report damage</span>
     </div>
     <div class="t14 mut" style="text-align:center">When you are done cleaning, mark the room clean. A supervisor will inspect and take photos.</div>
-    <div data-pin="C" data-at="b"><span class="btn red full lg" style="font-weight:600">Done — Mark room clean</span></div>
+    <div data-pin="C" data-at="b"><span class="btn red full lg">Done — Mark room clean</span></div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Rooms</div><div class="tb"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: The status of the room.
@@ -137,21 +141,33 @@ url: /h
 height: 640
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd" style="opacity:.35">
-    <div class="sh">Restants</div>
-    <div class="card"><div class="t18 b">Room 318</div><div class="t12 mut">Floor 3</div></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
+    <div>
+      <div class="hk-h">My rooms<span class="hk-count">2</span></div>
+      <div class="hk-hint">Tap to finish cleaning</div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoRooms"></i></span><div><div class="hk-title">Room 102</div><div class="hk-line">Floor 1 · Huber Marc</div><div class="hk-labels"><span class="hk-label">Departure today</span><span class="hk-label is-green">Checked out</span></div></div><i data-i="CaretRight" class="hk-caret"></i></div>
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoRooms"></i></span><div><div class="hk-title">Room 107</div><div class="hk-line">Floor 1</div><div class="hk-labels"><span class="hk-label is-red">Overdue 2 days</span></div></div><i data-i="CaretRight" class="hk-caret"></i></div>
+      </div>
+    </div>
+    <div>
+      <div class="hk-h">Restants<span class="hk-count">1</span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-amber"><i data-i="DuoCleaning"></i></span><div><div class="hk-title">Room 318</div><div class="hk-line">Floor 3 · Stayover / restant</div><div class="hk-labels"><span class="hk-label is-amber">Thorough</span></div></div><div class="hk-actions"><span class="hk-button">No cleaning requested</span><span class="hk-button is-main">Done</span></div></div>
+      </div>
+    </div>
   </div>
   <div class="overlay sheet-o">
     <div class="modal sheet">
-      <div class="mh row between top"><div><div class="mh-t">No cleaning requested</div><div class="mh-s">Room 318</div></div><span class="x" style="border:0"><i data-i="x"></i></span></div>
+      <div class="mh row between top" style="padding:16px 20px"><div><div class="mh-t">No cleaning requested</div><div class="mh-s">Room 318</div></div><span class="x" style="border:0"><i data-i="x"></i></span></div>
       <div class="col g12" style="padding:20px">
         <div class="t14 mut">Photograph the door hanger, then close the restant. Room status stays unchanged.</div>
         <div class="t14 m">Photo of door hanger *</div>
-        <div class="row"><span class="btn out" data-pin="A" data-at="r">Take or choose photo</span></div>
+        <div class="row"><span class="btn out xl" data-pin="A" data-at="r">Take or choose photo</span></div>
         <div class="t12 mut">Please photograph the “no cleaning” sign on the door.</div>
       </div>
-      <div class="mf" style="padding-bottom:50px"><span data-pin="B" data-at="b" style="display:inline-flex"><span class="btn off">Complete with photo</span></span><span class="btn out">Cancel</span></div>
+      <div class="mf sticky" style="padding:16px 20px 46px"><span data-pin="B" data-at="b" style="display:inline-flex"><span class="btn xl off">Complete with photo</span></span><span class="btn out xl">Cancel</span></div>
     </div>
   </div>
 </div>

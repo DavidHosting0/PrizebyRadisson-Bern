@@ -7,7 +7,7 @@ audience: Housekeeping-Leitung, Reinigung
 where: Linke Leiste › «Vorgaben» › «Öffentliche Bereiche» · Handy › «Zimmer»
 device: Computer, Handy
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-29
 keywords: Öffentliche Bereiche, Public areas, Public, Public-Reinigung, Korridor, Gang, corridor, Glas, glass, Lift, Aufzug, elevator, Personalraum, staff, custom, Rhythmus, Intervall, Every day, Every 2 days, Every 3 days, Every week, fällig, due today, Sync from floor plans, Grundriss, Add public area, Deactivate, Activate, Delete, inactive, Erledigt, Done, Completed, Reassign, Zimmerzuweisung, Board
 related: ZIM-02, ZIM-03, ADM-03
 ---
@@ -154,16 +154,20 @@ Das macht die Reinigungskraft, sobald der Tagesplan gespeichert ist. Die Zimmer 
 title: Zwei öffentliche Bereiche auf der Seite «Zimmer»
 device: phone
 url: /h
-height: 480
+height: 400
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Nina Graf</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
-  <div class="ph-bd">
-    <div class="sh" style="align-self:flex-start" data-pin="A" data-at="r">Öffentliche Bereiche</div>
-    <div class="card row between"><div><div class="b">Korridor 3.1</div><div class="t12 mut">Etage 3</div></div><span class="btn" data-pin="B" data-at="l">Erledigt</span></div>
-    <div class="card row between"><div><div class="b">Lift Ost</div></div><span class="btn">Erledigt</span></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">NG</span><div>Nina Graf<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
+    <div>
+      <div class="hk-h">Öffentliche Bereiche<span class="hk-count">2</span><span data-pin="A" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Korridor 3.1</div><div class="hk-line">Etage 3</div></div><span class="hk-button is-main" data-pin="B" data-at="l">Erledigt</span></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoBuildings"></i></span><div><div class="hk-title">Lift Ost</div></div><span class="hk-button is-main">Erledigt</span></div>
+      </div>
+    </div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Zimmer</div><div class="tb"><i data-i="IconRequests"></i>Anfragen</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab on"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: Die Bereiche, die du heute reinigst.

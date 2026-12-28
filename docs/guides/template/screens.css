@@ -323,6 +323,7 @@
 .scr-vp .hk-lists .is-red { background: var(--hk-red-bg); color: var(--hk-red); }
 .scr-vp .hk-lists .is-amber { background: var(--hk-amber-bg); color: var(--hk-amber); }
 .scr-vp .hk-lists .is-green { background: var(--hk-green-bg); color: var(--hk-green); }
+.scr-vp .hk-note { grid-column: 2 / -1; margin-top: 9px; padding: 8px 11px; border-radius: 10px; background: var(--fo-tile); font-size: 14px; line-height: 20px; }
 .scr-vp .hk-caret { width: 14px; height: 14px; color: var(--mu); }
 .scr-vp .hk-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 12px; }
 .scr-vp .hk-button { flex: 1 1 auto; display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--fo-line); border-radius: 12px; font-size: 14px; font-weight: 600; }
@@ -395,6 +396,8 @@
 .scr-vp .picks.free { display: flex; flex-wrap: wrap; align-self: flex-start; }
 .scr-vp .picks > span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--bd); color: #fff; font-size: 13px; font-weight: 500; line-height: 1.2; text-align: center; }
 .scr-vp .picks.free > span { padding: 4px 14px; font-size: 14px; }
+.scr-vp .picks.tiles > span { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 68px; padding: 9px 5px 7px; font-size: 12.5px; }
+.scr-vp .picks.tiles .ic { width: 24px; height: 24px; }
 .scr-vp .picks > .on { background: var(--act); border-color: var(--act); }
 .scr-vp .picks > .dash { border-style: dashed; }
 .scr-vp .floors { display: flex; align-items: center; padding: 3px 4px 3px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-size: 14px; font-weight: 500; color: #fff; }
@@ -419,6 +422,8 @@
 .scr-vp .modal.sheet { width: 100%; border-radius: 12px 12px 0 0; }
 .scr-vp .mh { padding: 16px 24px; border-bottom: 1px solid var(--bd); }
 .scr-vp .mh-t { font-size: 18px; font-weight: 600; color: #fff; }
+.scr-vp .mh-badge { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--fo-strong); color: var(--fo-on-strong); }
+.scr-vp .mh-badge .ic { width: 22px; height: 22px; }
 .scr-vp .mh-s { font-size: 14px; color: var(--mu); margin-top: 2px; }
 .scr-vp .mb { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
 .scr-vp .mf { padding: 0 24px 24px; display: flex; gap: 12px; }

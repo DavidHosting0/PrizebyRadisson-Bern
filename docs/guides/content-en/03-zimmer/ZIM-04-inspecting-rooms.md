@@ -7,7 +7,7 @@ audience: Housekeeping, Room attendants
 where: Phone › «Rooms» › «Inspections»
 device: Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-29
 keywords: inspection, inspect, check, check room, inspections, claim, release, inspection photo, photo, passed, failed, passed inspection, inspected, clean, known damage, damage, clean again, inspection duty, phone
 related: ZIM-03, ZIM-02, SRV-03, ZIM-01
 ---
@@ -32,31 +32,28 @@ On your phone, open the «Rooms» page and scroll down to «Inspections». The r
 title: The «Inspections» list with three clean rooms
 device: phone
 url: /h
-height: 760
+height: 560
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd" style="overflow:hidden;min-height:0">
-    <div><div class="sh" style="display:inline-block" data-pin="A" data-at="r">Inspections</div><div class="t12 mut" style="margin-top:12px">Claim a cleaned room, then inspect. Shared with today’s other inspectors.</div></div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b">Room 214</div><div class="t12 mut">Floor 2</div></div><span class="bdg s-clean">Clean</span></div>
-      <div class="row mt12"><span class="btn xl" data-pin="B" data-at="r">Claim</span></div>
-    </div>
-    <div class="card" style="padding-bottom:44px">
-      <div class="row between top"><div><div class="t18 b">Room 302</div><div class="t12 mut">Floor 3</div><div class="t12 mut mt4">Claimed by Ana Pereira</div></div><span class="bdg s-clean">Clean</span></div>
-      <div class="row g8 mt12"><span class="btn xl" data-pin="C" data-at="b">Inspect</span><span class="btn ghost xl" data-pin="D" data-at="b">Release</span></div>
-    </div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b">Room 305</div><div class="t12 mut">Floor 3</div><div class="t12 mut mt4" style="display:inline-block" data-pin="E" data-at="r">Claimed by Luca Moser</div></div><span class="bdg s-clean">Clean</span></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
+    <div>
+      <div class="hk-h">Inspections<span class="hk-count">3</span><span data-pin="A" data-at="r" style="top:-8px"></span></div>
+      <div class="hk-hint">Claim a cleaned room, then inspect. Shared with today’s other inspectors.</div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCheck"></i></span><div><div class="hk-title">Room 214</div><div class="hk-line">Floor 2</div></div><span class="hk-button is-main" data-pin="B" data-at="l">Claim</span></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCheck"></i></span><div><div class="hk-title">Room 302</div><div class="hk-line">Floor 3 · Claimed by Ana Pereira</div></div><div class="hk-actions"><span class="hk-button" data-pin="C" data-at="bl">Release</span><span class="hk-button is-main" data-pin="D" data-at="br">Inspect</span></div></div>
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCheck"></i></span><div><div class="hk-title">Room 305<span data-pin="E" data-at="r" style="top:-11px"></span></div><div class="hk-line"><span class="nowrap">Floor 3 · Claimed by Luca Moser</span></div></div></div>
+      </div>
     </div>
   </div>
-  <div class="tabbar"><div class="tb on"><i data-i="IconRooms"></i>Rooms</div><div class="tb"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab on"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: All clean rooms that are waiting to be inspected.
 B: Takes the room for you.
-C: Opens the inspection for your room.
-D: Gives the room back to the others.
+C: Gives the room back to the others.
+D: Opens the inspection for your room.
 E: Someone else is already checking this room.
 ```
 
@@ -64,7 +61,7 @@ If you cannot inspect a room you claimed after all, tap «Release». Then the ot
 
 ## Inspecting a room
 
-1. **Claim.** Next to the room, tap «Claim». Now your name is on the card.
+1. **Claim.** Next to the room, tap «Claim». Now your name is shown under the room.
 2. **Open the inspection.** Tap «Inspect» and then «Open inspection» at the bottom.
 3. **Check for damage.** If you see «Known damage» at the top (A), do not report this damage again.
 4. **Take a photo.** Tap «Take inspection photo» (E) and take a photo of the room (B). Notes are optional (C).
@@ -77,8 +74,8 @@ url: /h/inspect/…
 height: 800
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Ana Pereira</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd" style="opacity:.35"><div class="t20 b">Inspect 302</div></div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">AP</span><div>Ana Pereira<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="ph-bd"><div class="row g8"><span class="back"><i data-i="chevron-left"></i></span><div><div class="t20 b">Inspect 302</div><div class="t12 mut">Floor 3</div></div></div></div>
   <div class="overlay sheet-o">
     <div class="modal sheet">
       <div class="mh row between top"><div><div class="mh-t">Inspect room</div><div class="mh-s">Room 302</div></div><span class="x" style="border:0"><i data-i="x"></i></span></div>

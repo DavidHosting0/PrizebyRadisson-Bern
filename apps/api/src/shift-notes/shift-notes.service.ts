@@ -148,8 +148,12 @@ export class ShiftNotesService {
     return mapNote(row);
   }
 
-  private assertCanEditBody(note: { createdByUserId: string }, user: AuthenticatedUser) {
-    if (user.role === UserRole.ADMIN) return;
+  /** Notes the arrival check wrote belong to nobody: everyone who may write notes may change them. */
+  private assertCanEditBody(
+    note: { createdByUserId: string; sourceKey: string | null },
+    user: AuthenticatedUser,
+  ) {
+    if (user.role === UserRole.ADMIN || note.sourceKey != null) return;
     if (note.createdByUserId !== user.id) {
       throw new ForbiddenException('Nur der Autor darf diese Notiz bearbeiten');
     }
