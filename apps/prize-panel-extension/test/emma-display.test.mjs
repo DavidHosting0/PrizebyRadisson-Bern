@@ -48,7 +48,7 @@ test('without a saved setting everything is on at 100 %, and EMMA is left untouc
   const m = await load();
   const { vars, dataset } = browser();
   await m.startEmmaDisplay();
-  assert.equal(m.EMMA_PLACES.length, 6);
+  assert.equal(m.EMMA_PLACES.length, 7);
   for (const place of m.EMMA_PLACES) assert.equal(m.emmaShows(place), true, place);
   assert.equal(vars.size, 0);
   assert.deepEqual(dataset, {});

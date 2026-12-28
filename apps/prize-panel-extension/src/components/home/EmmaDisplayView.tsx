@@ -13,6 +13,7 @@ import {
   type EmmaPlace,
   type EmmaPlaceDisplay,
 } from '@/lib/emma-display';
+import { FC_CSS, FC_KINDS, folioButtonHtml } from '@/lib/fc-emma-ui';
 import { RA_ATTR, RA_HOST_ID, roomCardHtml, roomChipHtml, roomSuggestCss } from '@/lib/ra-emma-ui';
 import { printBaseCss, printButtonHtml } from '@/lib/print-emma-ui';
 import { usePermission } from '@/lib/auth-context';
@@ -34,7 +35,7 @@ const SAMPLE_SUGGESTION: RoomSuggestion = {
 const PREVIEW_PX = { chip: 68, cardSpace: 24, card: 120 };
 
 /** The same CSS as in EMMA, so the preview cannot drift away from the real thing. */
-const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + printBaseCss('.emma-preview-print');
+const PREVIEW_CSS = btBaseCss('.emma-preview') + roomSuggestCss() + printBaseCss('.emma-preview-print') + FC_CSS;
 
 function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
   switch (place) {
@@ -62,6 +63,8 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
         roomChipHtml({ room: SAMPLE_SUGGESTION.roomNumber, status: 'INSPECTED', state: null }, m.emmaRoom) +
         `</div>`
       );
+    case 'folioCharges':
+      return `<div class="pb-fc">${FC_KINDS.map((kind) => folioButtonHtml(kind, m)).join('')}</div>`;
   }
 }
 
@@ -206,6 +209,10 @@ export function EmmaDisplayView() {
         { place: 'roomReservation', title: t.placeReservation },
         { place: 'roomList', title: t.placeList, hint: interpolate(t.withAssignAll, { button: m.emmaRoom.assignAll }) },
       ],
+    },
+    {
+      title: t.groupCharges,
+      places: [{ place: 'folioCharges', title: t.placeFolio }],
     },
   ];
   const activeTitle = groups.flatMap((g) => g.places).find((p) => p.place === active)?.title ?? '';

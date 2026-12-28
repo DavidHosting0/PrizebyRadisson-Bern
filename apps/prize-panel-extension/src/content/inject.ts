@@ -15,6 +15,7 @@ import { startBookingReviewReplyWatcher } from './booking-review-reply';
 import { startChatAlertWatcher } from './chat-alert';
 import { startEmmaBernTicketWatcher } from './emma-bernticket';
 import { startEmmaBernTicketListWatcher } from './emma-bernticket-list';
+import { startEmmaFolioChargesWatcher } from './emma-folio-charges';
 import { startEmmaPrintWatcher } from './emma-print';
 import { startEmmaRoomSuggestWatcher } from './emma-room-suggest';
 
@@ -222,6 +223,7 @@ function injectPanel() {
       startEmmaBernTicketWatcher();
       startEmmaBernTicketListWatcher();
       startEmmaRoomSuggestWatcher();
+      startEmmaFolioChargesWatcher();
       startEmmaPrintWatcher();
     });
   }
