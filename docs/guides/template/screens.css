@@ -147,6 +147,7 @@
 .scr-vp .bar { height: 4px; border-radius: 4px; background: #33435a; margin-top: 10px; overflow: hidden; }
 .scr-vp .bar > i { display: block; height: 100%; background: #3d9a6a; border-radius: 4px; }
 .scr-vp .desk-cap { font-size: 11px; color: var(--dm); margin-top: 6px; }
+
 .scr-vp .pa-t { padding: 16px 16px 0; font-size: 15px; font-weight: 600; color: #fff; }
 .scr-vp .pa-s { padding: 2px 16px 10px; font-size: 12px; color: var(--dm); }
 .scr-vp .pl { padding: 0 8px; display: flex; flex-direction: column; gap: 2px; }
@@ -281,6 +282,11 @@
 .scr-vp .fo-top .fo-tool { border-radius: 14px; }
 .scr-vp .fo-top-user { flex: 1; min-width: 0; font-weight: 600; line-height: 18px; white-space: nowrap; }
 .scr-vp .fo-top-user small { display: block; color: var(--mu); font-size: 12.5px; font-weight: 400; line-height: 16px; }
+/* Header of housekeeping, technicians and kitchen (TabShell.tsx): sign from the logo, photo or initials with the name */
+.scr-vp .fo-top:has(> .fo-sign) { padding-inline: 16px; }
+.scr-vp .fo-sign { flex: none; width: 25px; height: 34px; margin-right: 4px; background: var(--sign) center / contain no-repeat; filter: invert(1); }
+.scr-vp .fo-top-user:has(> .fo-photo) { display: flex; align-items: center; gap: 8px; height: 44px; border-block: 1px solid transparent; }
+.scr-vp .fo-top-user > .fo-photo { width: 44px; height: 44px; margin: 0; border: 1px solid var(--fo-line); border-radius: 14px; background: var(--pn); font-size: 14px; }
 .scr-vp .fo-tabs {
   margin: auto 10px 10px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 7px 6px 6px;
   border: 1px solid var(--fo-line); border-radius: 22px; background: var(--pn);
@@ -299,6 +305,28 @@
 .scr-vp .fo-menu .fo-photo { width: 40px; height: 40px; border-radius: 11px; }
 .scr-vp .fo-menu-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
 .scr-vp .fo-menu-tools .fo-tool { height: 44px; border-radius: 12px; font-size: 13px; }
+
+/* Lists of work in housekeeping, in the sizes of apps/web/components/tasks/task-list.css (.tl-* there) */
+.scr-vp .hk-lists { --hk-red: #f3a3a3; --hk-red-bg: rgba(194, 65, 58, 0.24); --hk-amber: #f5c27a; --hk-amber-bg: rgba(224, 160, 74, 0.18); --hk-green: #7fc79e; --hk-green-bg: rgba(61, 154, 106, 0.2); display: grid; gap: 24px; padding: 10px 16px 16px; letter-spacing: -0.006em; }
+.scr-vp .hk-h { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -0.014em; }
+.scr-vp .hk-count { min-width: 22px; padding: 0 7px; border-radius: 7px; background: var(--fo-active); font-size: 12.5px; line-height: 22px; letter-spacing: 0; text-align: center; }
+.scr-vp .hk-hint { padding-top: 1px; color: var(--mu); font-size: 13.5px; line-height: 19px; }
+.scr-vp .hk-card { margin-top: 10px; border: 1px solid var(--fo-line); border-radius: 18px; background: var(--pn); }
+.scr-vp .hk-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 13px 14px; }
+.scr-vp .hk-row + .hk-row { border-top: 1px solid var(--fo-line); }
+.scr-vp .hk-tile { align-self: start; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--fo-tile); color: var(--fo-icon); }
+.scr-vp .hk-tile .ic { width: 23px; height: 23px; }
+.scr-vp .hk-title { font-size: 16px; font-weight: 600; line-height: 22px; }
+.scr-vp .hk-line { color: var(--mu); font-size: 14px; line-height: 20px; }
+.scr-vp .hk-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.scr-vp .hk-label { padding: 0 7px; border-radius: 7px; background: var(--fo-tile); color: var(--mu); font-size: 12.5px; font-weight: 500; line-height: 23px; }
+.scr-vp .hk-lists .is-red { background: var(--hk-red-bg); color: var(--hk-red); }
+.scr-vp .hk-lists .is-amber { background: var(--hk-amber-bg); color: var(--hk-amber); }
+.scr-vp .hk-lists .is-green { background: var(--hk-green-bg); color: var(--hk-green); }
+.scr-vp .hk-caret { width: 14px; height: 14px; color: var(--mu); }
+.scr-vp .hk-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 12px; }
+.scr-vp .hk-button { flex: 1 1 auto; display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--fo-line); border-radius: 12px; font-size: 14px; font-weight: 600; }
+.scr-vp .hk-button.is-main { border-color: transparent; background: var(--act); color: #fff; }
 
 /* ---------- buttons */
 .scr-vp .btn {
@@ -633,5 +661,5 @@
 .scr-vp.light .ph-sb i::before { background: linear-gradient(90deg, #1e293b 70%, rgba(30, 41, 59, 0.3) 70%); }
 .scr-vp.light .tabs > span.on { color: #1e293b; }
 .scr-vp.light { --fo-line: #dde3eb; --fo-active: #eceff4; --fo-tile: #eef1f5; --fo-icon: #000; --fo-strong: #000; --fo-on-strong: #fff; }
-.scr-vp.light .fo-logo { filter: none; }
+.scr-vp.light .fo-logo, .scr-vp.light .fo-sign { filter: none; }
 .scr-vp.light .card { box-shadow: 0 1px 2px rgba(26, 35, 50, 0.04), 0 4px 12px rgba(26, 35, 50, 0.04); }
