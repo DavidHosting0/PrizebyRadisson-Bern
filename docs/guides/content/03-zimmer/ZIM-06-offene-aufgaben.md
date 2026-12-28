@@ -7,7 +7,7 @@ audience: Housekeeping-Leitung
 where: Linke Leiste › «Reinigung» › «Offene Aufgaben»
 device: Computer, Handy
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-29
 keywords: Offene Aufgaben, Open tasks, offene Zimmer, Abreisen, Restant, Restants, Bleibegast, Stayover, Ausführlich, ausführlicher Restant, überfällig, T. überfällig, Nicht zugewiesen, Reinigungskraft, erledigt, Fertig, Keine Reinigung gewünscht, umverteilen, Zimmerverwaltung, Handy-Ansicht, Mobile view
 related: ZIM-02, ZIM-05, ZIM-03, ZIM-08
 ---
@@ -155,7 +155,7 @@ Was die Hinweise an den Zimmern bedeuten:
 
 | Hinweis | Bedeutung |
 | --- | --- |
-| «Ausführlich» mit orangem Rahmen | Der Gast wohnt seit mindestens 5 Nächten hier. Das Zimmer braucht meist mehr Zeit. |
+| «Ausführlich» mit orangem Rahmen | Dieses Zimmer bekommt heute eine gründliche Reinigung und braucht mehr Zeit. Das ist alle 5 Nächte so. |
 | „1 T. überfällig“ | Das Zimmer wurde auf dem Zuweisungsboard auf morgen verschoben. Die Zahl sagt, seit wie vielen Tagen es wartet. |
 | „Etage 2“ | Auf welcher Etage das Zimmer liegt. |
 
@@ -163,7 +163,7 @@ Was die Hinweise an den Zimmern bedeuten:
 
 1. **Karten vergleichen.** Die Zahl oben rechts auf jeder Karte zeigt, wie viel jemand noch vor sich hat.
 2. **Umverteilen.** Öffne in der linken Leiste das «Board» und zieh Zimmer zu jemandem mit weniger Arbeit (siehe ZIM-02).
-3. **Auf morgen schieben.** Was heute nicht mehr reicht, legst du auf dem Board in die Spalte «Tomorrow». Nach spätestens einer halben Minute zeigt «Offene Aufgaben» die neue Verteilung.
+3. **Auf morgen schieben.** Was heute nicht mehr reicht, legst du auf dem Board auf die Karte «Für morgen». Nach spätestens einer halben Minute zeigt «Offene Aufgaben» die neue Verteilung.
 
 ## Ein Zimmer genauer ansehen
 
@@ -181,7 +181,7 @@ Ein Klick auf ein Zimmer öffnet seine Seite in der «Zimmerverwaltung». Oben r
 | --- | --- |
 | „Reinigungsplan für heute konnte nicht geladen werden.“ | Lade die Seite neu. Hilft das nicht, gib dem Admin Bescheid. |
 | Alle Zimmer stehen auf «Nicht zugewiesen». | Die Zimmer für heute sind noch nicht verteilt. Verteile sie auf dem Zuweisungsboard (siehe ZIM-02). |
-| Ein Zimmer fehlt in der Liste. | Es ist schon sauber, auf morgen verschoben oder ausser Betrieb. Schau auf dem Board auch in «Tomorrow» nach. |
+| Ein Zimmer fehlt in der Liste. | Es ist schon sauber, auf morgen verschoben oder ausser Betrieb. Schau auf dem Board auch bei «Für morgen» nach. |
 | Ein Restant ist gereinigt, steht aber noch da. | Die Reinigungskraft hat noch nicht auf «Fertig» getippt. Erinnere sie daran. |
 | Dort steht „Derzeit keine offenen Abreisen.“ | Im Moment ist alles erledigt. Schau auch im Reiter «Restant» nach. |
 

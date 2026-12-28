@@ -7,7 +7,7 @@ audience: Housekeeping supervisors, Reception
 where: Left sidebar › «Cleaning» › «Departures»
 device: Computer
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-29
 keywords: departures, departure, Daily departures, check-out, check out, checked out, Checked out, In room, guest still in room, late departure, late check-out, departure time, checkout, Assigned, Unassigned, not assigned, Refresh from EMMA, Last synced, Stale, Unmapped EMMA rooms, EMMA expected, room assignment, floor
 related: ZIM-02, ZIM-06, ZIM-03, GST-01
 ---
@@ -91,7 +91,7 @@ A: When the data last came from EMMA.
 B: Gets the departures from EMMA again.
 C: This many departures have nobody to clean them yet.
 D: The guest is still in the room.
-E: Opens the «Room assignment» window.
+E: Opens the window for assigning the rooms.
 ```
 
 The page reloads by itself every minute. In the «Date» field you can also choose another day.
@@ -123,7 +123,7 @@ If a guest stays longer, the row still shows «In room». In the «Checkout» co
 3. **Plan it for later.** If the guest only leaves in the afternoon, give the room on the assignment board to someone who still works then (see ZIM-02).
 4. **Watch for the check-out.** As soon as the guest is checked out in EMMA, the row changes to «Checked out». Now cleaning can start.
 
-> **Example:** Paul Sommer in room 214 leaves at 14:00. Until reception checks him out, his row shows «In room». On the assignment board, his room shows “Guest still in room — knock first”.
+> **Example:** Paul Sommer in room 214 leaves at 14:00. Until reception checks him out, his row shows «In room». On the assignment board, his room shows “Guest is still in”.
 
 ## How the page fits with cleaning
 

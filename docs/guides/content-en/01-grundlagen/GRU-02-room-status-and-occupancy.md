@@ -7,7 +7,7 @@ audience: all staff
 where: «Room board», «Floor plan», Rack, «Board», Phone
 device: Computer, Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-29
 keywords: room status, status, colour, colours, color, dirty, in progress, clean, inspected, out of order, OOO, occupancy, free, occupied, arrival, arrival today, checked in today, departure, departure today, checked out, guest still in room, restant, thorough restant, thorough, stayover, house today, inspect, Free, Occupied, EMMA
 related: ZIM-01, ZIM-02, ZIM-03, ZIM-04, ZIM-08
 ---
@@ -93,7 +93,7 @@ height: 100
 ---
 A: The guest arrived today.
 B: The guest stays (a restant). The guest neither arrives nor leaves today.
-C: The guest stays and has been here for at least 5 nights. The cleaning is more thorough.
+C: The guest stays and the room gets a thorough clean today. That happens every 5 nights.
 D: The guest leaves today but has not checked out yet.
 E: The guest left today. The room can be cleaned.
 ```
