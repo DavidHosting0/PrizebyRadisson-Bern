@@ -221,7 +221,7 @@ export function ShiftNotesBoard() {
         : m.notes.daysWithNotes;
 
   const noteCard = (n: ShiftNoteDto) => {
-    const mine = user?.id === n.createdBy.id;
+    const editable = n.automatic || user?.id === n.createdBy.id;
     const editing = editingId === n.id;
     const toggling = toggleCompleteMut.isPending && toggleCompleteMut.variables?.id === n.id;
     return (
@@ -297,7 +297,7 @@ export function ShiftNotesBoard() {
                 {n.body}
               </p>
             )}
-            {canWrite && mine && !editing && (
+            {canWrite && editable && !editing && (
               <div className="mt-1 flex gap-0.5">
                 <button
                   type="button"

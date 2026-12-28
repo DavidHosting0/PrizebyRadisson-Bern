@@ -293,7 +293,7 @@ export function ShiftNotesBoard() {
             )}
             <ul className="mx-auto flex max-w-2xl flex-col gap-3">
               {notes.map((n) => {
-                const mine = user?.id === n.createdBy.id;
+                const editable = n.automatic || user?.id === n.createdBy.id;
                 const editing = editingId === n.id;
                 const toggling =
                   toggleCompleteMut.isPending && toggleCompleteMut.variables?.id === n.id;
@@ -401,7 +401,7 @@ export function ShiftNotesBoard() {
                               {n.body}
                             </p>
                           )}
-                          {canWrite && mine && !editing && (
+                          {canWrite && editable && !editing && (
                             <div className="mt-2.5 flex gap-3 border-t border-sidebar-border/50 pt-2">
                               <button
                                 type="button"

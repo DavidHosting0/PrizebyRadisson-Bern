@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { AuthenticatedUser } from '../common/types/authenticated-user';
+import type { PrismaService } from '../prisma/prisma.service';
+import { ShiftNotesService } from '../shift-notes/shift-notes.service';
 import { buildRemarksPrompt, maskForAi, rawRemarkNote, readRemarksAnswer } from './arrival-remarks-ai';
 import { buildNoteAddition, buildNoteBody, type NoteEntry } from './remark-note';
 
@@ -73,4 +76,29 @@ test('texts read by the AI: one guest on one line, a group counted', () => {
     'Teilnehmerliste ist da\n5 Reservierungen: Gast 1 (1), Gast 2 (2), Gast 3 (3) und 2 weitere',
   );
   assert.equal(buildNoteAddition('TEXT', [entry('6', { guestName: null })]), 'Neu dazu: Ohne Namen (6)');
+});
+
+test('automatic entries: the whole reception may change and delete them, notes of a colleague stay closed', async () => {
+  const people = { createdBy: { id: 'author', name: 'A' }, completedBy: null };
+  const dates = { forDate: new Date('2026-12-28'), createdAt: new Date(), updatedAt: new Date(), completedAt: null };
+  const rows = [
+    { id: 'auto', sourceKey: 'CHBRNPR|2026-12-28|LATE', createdByUserId: 'author', shifts: [], body: 'a', ...people, ...dates },
+    { id: 'hand', sourceKey: null, createdByUserId: 'author', shifts: [], body: 'h', ...people, ...dates },
+  ];
+  const deleted: string[] = [];
+  const byId = (id: string) => rows.find((r) => r.id === id)!;
+  const notes = new ShiftNotesService({
+    shiftNote: {
+      findUnique: async ({ where }: { where: { id: string } }) => byId(where.id),
+      update: async ({ where, data }: { where: { id: string }; data: object }) => ({ ...byId(where.id), ...data }),
+      delete: async ({ where }: { where: { id: string } }) => deleted.push(where.id),
+    },
+  } as unknown as PrismaService);
+  const colleague = { id: 'colleague', role: 'RECEPTION' } as AuthenticatedUser;
+
+  assert.equal((await notes.update('auto', { body: 'geklärt' }, colleague)).body, 'geklärt');
+  await notes.remove('auto', colleague);
+  await assert.rejects(notes.update('hand', { body: 'x' }, colleague), /Nur der Autor/);
+  await assert.rejects(notes.remove('hand', colleague), /Nur der Autor/);
+  assert.deepEqual(deleted, ['auto']);
 });
