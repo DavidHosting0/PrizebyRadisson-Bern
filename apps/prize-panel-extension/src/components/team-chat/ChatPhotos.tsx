@@ -1,34 +1,59 @@
-import { useRef, useState } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { isTeamChatVideoUrl } from '@housekeeping/shared';
 import type { ChatUiStrings } from '@/lib/chat-ui';
+import { openPhotos } from '@/lib/photos';
 
 const path = (url: string) => url.split('?')[0]!;
 
-/** Photos of a message: up to four tiles, the last one says how many more there are. */
+/**
+ * Photos of a message: up to four tiles, the last one says how many more there are. A click opens
+ * them over the whole window.
+ */
 export function ChatPhotos({
   urls,
-  alt,
+  videos = urls.map(isTeamChatVideoUrl),
+  author,
+  time,
   hasText,
-  onOpen,
+  ui,
+  onFailed,
 }: {
   urls: string[];
-  alt: string;
+  /** Which of them are videos, when the links do not show it. */
+  videos?: boolean[];
+  author: { name: string; avatarUrl?: string | null };
+  time: string;
   hasText: boolean;
-  onOpen: (index: number, keyboard: boolean) => void;
+  ui: ChatUiStrings;
+  /** This browser cannot show it; its tile goes away. */
+  onFailed?: (index: number) => void;
 }) {
   const [failed, setFailed] = useState<string[]>([]);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   // Every poll signs the links anew. A tile keeps its first link, so its picture is not loaded again.
   const first = useRef(new Map<string, string>());
   const tiles = urls.flatMap((url, index) => {
     const key = path(url);
     if (failed.includes(key)) return [];
     if (!first.current.has(key)) first.current.set(key, url);
-    return [{ key, index, src: first.current.get(key)!, video: isTeamChatVideoUrl(url) }];
+    return [{ key, index, src: first.current.get(key)!, video: videos[index] }];
   });
   if (tiles.length === 0) return null;
   const show = tiles.slice(0, 4);
   const more = tiles.length - show.length;
+  const open = (index: number, keyboard: boolean) =>
+    void openPhotos({
+      urls,
+      videos,
+      index,
+      name: author.name,
+      avatarUrl: author.avatarUrl,
+      time,
+      alt: ui.photoAlt,
+      labels: { close: ui.close, prev: ui.prevPhoto, next: ui.nextPhoto },
+      keyboard,
+    });
 
   return (
     <div
@@ -42,17 +67,26 @@ export function ChatPhotos({
         const media = {
           src,
           className: 'absolute inset-0 h-full w-full object-cover',
-          onError: () => setFailed((prev) => [...prev, key]),
+          onError: () => {
+            const now = urls[index]!;
+            if (src !== now) {
+              // The first link ran out before the tile came into sight.
+              first.current.set(key, now);
+              return redraw();
+            }
+            setFailed((prev) => [...prev, key]);
+            onFailed?.(index);
+          },
         };
         const last = more > 0 && i === show.length - 1;
         return (
           <button
             key={key}
             type="button"
-            aria-label={`${alt} ${index + 1}`}
+            aria-label={`${ui.photoAlt} ${index + 1}`}
             onClick={(e) => {
               e.stopPropagation();
-              onOpen(index, e.detail === 0);
+              open(index, e.detail === 0);
             }}
             className={clsx(
               'relative cursor-zoom-in overflow-hidden bg-black/20',

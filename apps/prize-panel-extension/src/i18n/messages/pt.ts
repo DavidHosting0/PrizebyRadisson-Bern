@@ -518,7 +518,6 @@ const pt: ExtensionMessages = {
     newFrom: 'Nova de {{names}}',
     nothingNew: 'Nada de novo',
     newMessage: 'Nova mensagem privada',
-    openLarge: 'Grande noutro separador',
   },
   panel: {
     greetingMorning: 'Bom dia',

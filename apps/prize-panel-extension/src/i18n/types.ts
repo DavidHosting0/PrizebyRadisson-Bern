@@ -498,7 +498,6 @@ export type ExtensionMessages = {
     newFrom: string;
     nothingNew: string;
     newMessage: string;
-    openLarge: string;
   };
   panel: {
     greetingMorning: string;
