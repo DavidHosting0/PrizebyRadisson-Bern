@@ -1,7 +1,7 @@
 'use client';
 
 import { api } from '@/lib/api';
-import type { ReviewAnalyzerOverview } from '@housekeeping/shared';
+import type { ReviewAnalyzerOverview, ReviewGranularity, ReviewTimeline } from '@housekeeping/shared';
 
 export type GuestReviewRow = {
   id: string;
@@ -75,6 +75,12 @@ export const reviewApi = {
       weekly: Array<Record<string, unknown>>;
       monthly: Array<Record<string, unknown>>;
     }>(`/review-analyzer/analytics/trends${q ? `?${q}` : ''}`);
+  },
+  timeline: (granularity: ReviewGranularity, range: { from?: string; to?: string }) => {
+    const qs = new URLSearchParams({ granularity });
+    if (range.from) qs.set('from', range.from);
+    if (range.to) qs.set('to', range.to);
+    return api<ReviewTimeline>(`/review-analyzer/analytics/timeline?${qs}`);
   },
   scores: () => api<Array<Record<string, unknown>>>('/review-analyzer/analytics/scores'),
   alerts: (includeAcked = false) =>

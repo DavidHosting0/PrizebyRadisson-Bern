@@ -14,7 +14,7 @@ import {
   nameQueries,
 } from './puzzel-emma-reservations';
 import { emptyReservation, type ReservationKeys, type SearchMatch } from './puzzel-guest-request';
-import type { ReservationCandidate, ReservationSource } from './puzzel-reservation-match';
+import { isBookingCode, type ReservationCandidate, type ReservationSource } from './puzzel-reservation-match';
 import { buildSearchPlan, findReservation, namesInAddress } from './puzzel-search-plan';
 
 /** All reservations, names and addresses are made up. */
@@ -38,6 +38,13 @@ test('emmaReservationNumber: ten digits with leading zeros, also with spaces; no
   assert.equal(emmaReservationNumber('100 000 001'), '0100000001');
   assert.equal(emmaReservationNumber('0100000001'), '0100000001');
   for (const v of ['12345', '12345678901', 'AIS6X', '']) assert.equal(emmaReservationNumber(v), null, v);
+});
+
+test('a booking code is not the hotel number, whatever digits are in it', () => {
+  for (const v of ['1X23Y4ZQ', 'AB123456', 'Res.-Nr. 1X23Y4ZQ', 'TRV-5582034']) assert.deepEqual([isBookingCode(v), emmaReservationNumber(v)], [true, null], v);
+  for (const v of ['0100000001', 'Reservation No. 0100000001', 'R-0100000001', '100 000 001', '# 0100000001']) assert.deepEqual([isBookingCode(v), emmaReservationNumber(v)], [false, '0100000001'], v);
+  assert.deepEqual(bookingNumberQueries('Confirmation: 1X23Y4ZQ'), ['1X23Y4ZQ']);
+  assert.deepEqual(bookingNumberQueries('1x23y4zq'), ['1X23Y4ZQ']);
 });
 
 test('candidateFromEmma: the data of the reservation, days in hotel time', () => {
@@ -84,7 +91,7 @@ test('nameQueries: the ways EMMA finds a name', () => {
   for (const [name, wanted] of cases) assert.deepEqual(nameQueries(name), wanted, name);
 });
 
-function twoSources(emma: Partial<EmmaReservationReader>) {
+function twoSources(emma: Partial<EmmaReservationReader>, has = (_id: string) => true) {
   const asked: string[] = [];
   const errors: unknown[] = [];
   const reader: EmmaReservationReader = {
@@ -104,8 +111,8 @@ function twoSources(emma: Partial<EmmaReservationReader>) {
   };
   const behind: ReservationSource = {
     canFindByNumber: (kind) => kind === 'reservationNumber',
-    findByNumber: async (_, value) => (asked.push(`stored ${value}`), [stored(value)]),
-    findByStay: async (from, to) => (asked.push(`stored ${from}..${to}`), [stored('stay')]),
+    findByNumber: async (_, value) => (asked.push(`stored ${value}`), has(value) ? [stored(value)] : []),
+    findByStay: async (from, to) => (asked.push(`stored ${from}..${to}`), has('stay') ? [stored('stay')] : []),
     contactsOf: async (id) => (asked.push(`stored-guests ${id}`), { names: ['Gespeichert'], mails: [] }),
   };
   return { source: new EmmaReservationSource(reader, behind, 'CHBRNPR', (e) => errors.push(e)), asked, errors };
@@ -235,6 +242,42 @@ test('a booking number: the search field finds it, the opened reservation proves
   assert.equal(any.asked.length, 1);
 });
 
+test('a booking code of letters and digits: found by itself, whoever writes', async () => {
+  // Booked with a platform: the code is the second number. Booked with the hotel: it is the voucher.
+  const rows: Record<string, EmmaRow> = {
+    '1X23Y4ZQ': emmaRow({ ReservationId: '0100000001', Voucher: '4417882310', ExternalReference: '4417882310,1X23Y4ZQ' }),
+    '5X67Y8ZQ': emmaRow({ ReservationId: '0100000002', MainGuestName: 'Muster, Leo', Voucher: '5X67Y8ZQ', ExternalReference: '5X67Y8ZQ' }),
+  };
+  const { source, asked } = twoSources(
+    {
+      staysOfNumber: async (_, number) => (rows[number] ? [{ ...rows[number], Voucher: '', ExternalReference: '' }] : []),
+      reservation: async (_, id) => Object.values(rows).find((r) => r.ReservationId === id) ?? null,
+    },
+    () => false,
+  );
+  const mail = { mailDay: '2027-03-20', senderAddress: 'office@example.org' };
+  const first = await findReservation(source, { ...emptyReservation(), bookingReference: '1X23Y4ZQ' }, mail);
+  assert.deepEqual([first.status === 'found' && first.match.reservationId, first.status === 'found' && first.via], ['0100000001', 'bookingReference']);
+  assert.deepEqual(asked.filter((a) => a.startsWith('emma')), ['emma number 1X23Y4ZQ', 'emma CHBRNPR 0100000001']);
+  // The analysis may take the code for the hotel's own number.
+  const second = await findReservation(source, { ...emptyReservation(), reservationNumber: '5x67y8zq' }, mail);
+  assert.equal(second.status === 'found' && second.match.reservationId, '0100000002');
+
+  asked.length = 0;
+  const unknown = await findReservation(source, { ...emptyReservation(), bookingReference: '9T45P6NV' }, mail);
+  assert.equal(unknown.status, 'not_found');
+  assert.deepEqual(asked.filter((a) => a.startsWith('emma')), ['emma number 9T45P6NV']);
+  // The mail names another guest than the reservation: a person decides.
+  const other = await findReservation(source, { ...emptyReservation(), guestName: 'Leo Muster', bookingReference: '1X23Y4ZQ' }, mail);
+  assert.equal(other.status, 'choose');
+});
+
+test('a "booking number" that is the hotel number is offered, not taken', async () => {
+  const { source } = twoSources({ reservation: async () => emmaRow() });
+  const found = await findReservation(source, { ...emptyReservation(), bookingReference: '100000001' }, { mailDay: '2027-03-20' });
+  assert.deepEqual([found.status, found.status === 'choose' && found.candidates.map((c) => c.reservationId)], ['choose', ['0100000001']]);
+});
+
 test('an invoice number leads to its reservation', async () => {
   const has = twoSources({ reservationOfInvoice: async () => '0100000001', reservation: async () => emmaRow() });
   assert.deepEqual((await has.source.findByNumber('invoiceNumber', 'AIS 0TEST01')).map((c) => c.reservationId), ['0100000001']);
@@ -284,10 +327,11 @@ afterEach(() => {
 
 type Answer = { status: number; type?: string; body?: string };
 function reader(answers: Answer[], opts: { enabled?: boolean; cookies?: number; refresh?: () => Promise<unknown> } = {}) {
-  const calls: { method: string; url: string; cookie: string }[] = [];
+  const calls: { method: string; url: string; cookie: string; page?: string }[] = [];
   let signIns = 0;
   globalThis.fetch = (async (url: URL, init: RequestInit) => {
-    calls.push({ method: init.method ?? 'GET', url: String(url), cookie: (init.headers as Record<string, string>).Cookie });
+    const headers = init.headers as Record<string, string>;
+    calls.push({ method: init.method ?? 'GET', url: String(url), cookie: headers.Cookie, page: headers['tms-fioriapp'] });
     const a = answers.shift() ?? { status: 500 };
     return new Response(a.body ?? '', { status: a.status, headers: { 'content-type': a.type ?? 'application/json' } });
   }) as typeof fetch;
@@ -331,6 +375,8 @@ test('reader: the lists are asked for the way EMMA understands', async () => {
   assert.equal(await r.reservationOfInvoice('CHBRNPR', 'AIS0TEST01'), '0100000001');
   assert.equal(await r.reservationOfInvoice('CHBRNPR', 'AIS0TEST02'), null);
   assert.deepEqual([...new Set(calls.map((c) => c.method))], ['GET']);
+  // Only the search field needs the name of EMMA's page: without it, it finds no booking codes.
+  assert.deepEqual(calls.map((c) => c.page), [undefined, undefined, undefined, 'Reservations', undefined, undefined]);
   const asked = calls.map((c) => {
     const url = new URL(c.url);
     return [decodeURIComponent(url.pathname.split('/').pop()!), url.searchParams.get('search'), url.searchParams.get('$filter'), url.searchParams.get('$top')];

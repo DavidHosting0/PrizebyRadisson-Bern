@@ -150,7 +150,7 @@ test('searchRequests: a rejected reservation is not offered again, and lets the 
 
 test('all stays of a guest: offered with a look at the sender, confirmed together, each stays with its request', async () => {
   const MIA_3 = stay(4, 'BEISPIEL, MIA', '2026-11-20', '2026-11-21');
-  const sender = { address: 'mia@example.com', name: 'Mia Beispiel', signedName: 'Mia Beispiel', signedCompany: null };
+  const sender = { address: 'mia@example.com', name: 'Mia Beispiel', signedName: 'Mia Beispiel', signedCompany: null, codes: [] };
   const requests = [{ ...request({ guestName: 'Mia Beispiel', periodFrom: '2026-11-01', periodTo: '2026-12-31' }), allStays: true }, request({ guestName: 'Leo Muster' })];
   const source = emma([MIA_2, MIA_1, LEO, MIA_3], { [MIA_1.reservationId]: { mails: ['mia@example.com'] }, [MIA_3.reservationId]: { mails: ['mia.b@other.example.com'] } });
   const [all, leo] = await searchRequests(source, requests, '2027-01-05', sender);
@@ -194,7 +194,7 @@ test('searchRequests: two requests about one stay need one confirmation, others 
 });
 
 test('a confirmed reservation is compared with the sender, and hidden from people without the right', async () => {
-  const sender = { address: 'x@example.com', name: 'Nina Niemand', signedName: null, signedCompany: null };
+  const sender = { address: 'x@example.com', name: 'Nina Niemand', signedName: null, signedCompany: null, codes: [] };
   const results = await searchRequests(hotel([LEO]), [request({})], '2027-01-05', sender, [confirmed(LEO.reservationId)]);
   assert.deepEqual(results[0].sender, { fits: false, reason: 'stranger' });
   const hidden = hideReservationDetails({ searchedAt: 'now', source: 'x', mailDay: null, results });
@@ -469,8 +469,7 @@ function clickService() {
     puzzelTicketAnalysis: {
       findUnique: async () => ({ details: details() }),
       updateMany: async ({ data }: { data: { suggestedReply?: string; details: Record<string, unknown> } }) => {
-        const { replyKind, replyBasis, platformInvoices } = data.details;
-        kept = { replyKind, replyBasis, platformInvoices };
+        kept = { ...kept, ...Object.fromEntries(['replyKind', 'replyBasis', 'platformInvoices', 'invoiceGaps'].flatMap((k) => (k in data.details ? [[k, data.details[k]]] : []))) };
         suggestedReply = data.suggestedReply ?? suggestedReply;
         return { count: 1 };
       },
@@ -598,7 +597,7 @@ test('one more reservation is confirmed later: its invoice comes too, but a file
   assert.equal(draft.invoiceNote, 'Noch nicht angehängt: die Rechnung zu Reservierung 0100000003. Bitte im Rechnungs-Editor anhängen.');
 });
 
-test('"Erneut versuchen" after a failure still asks about an unclear wish', async () => {
+test('"Erneut versuchen" after a failure still says that the recipient could not be written', async () => {
   // The made-up PDF has no recipient that could be changed: a person has to look.
   const wanted: GuestRequest = { ...request({}, 'correct_and_reissue'), changes: [{ field: 'company_name', value: 'Muster AG', note: null }] };
   const { service, draft, files, found, emma } = draftService(true, wanted);
@@ -612,22 +611,34 @@ test('"Erneut versuchen" after a failure still asks about an unclear wish', asyn
   emma.down = false;
   await service.retryInvoice('t1');
   assert.deepEqual([draft.invoiceStep, files.length], ['TODO', 0], 'nobody has seen the question yet');
-  assert.match(draft.invoiceNote ?? '', /Rechnungs-Editor prüfen/);
+  assert.match(draft.invoiceNote ?? '', /konnte nicht von selbst geändert werden: .* Bitte im Rechnungs-Editor eintragen\.$/);
   await service.retryInvoice('t1');
   assert.deepEqual([draft.invoiceStep, files.length], ['DONE', 1], 'now a person has seen it and wants the invoice as it is');
   assert.match(draft.invoiceNote ?? '', /nicht geändert/);
 });
 
-test('EMMA was not connected at first: the fetch still says what has to be changed there', async () => {
+test('a wish only EMMA can fulfil: the invoice is attached at once, and staff see the wish', async () => {
   const wanted: GuestRequest = { ...request({}, 'correct_and_reissue'), changes: [{ field: 'amount', value: '100', note: null }] };
   const { service, draft, files, found, emma } = draftService(false, wanted);
   found('0100000001', true);
   await service.reservationsDecided('t1');
   emma.connected = true;
   await service.retryInvoice('t1');
-  assert.deepEqual([draft.invoiceStep, draft.invoiceNote, files.length], ['TODO', 'Bitte zuerst in EMMA ändern (Betrag) und danach die Rechnung holen.', 0]);
-  await service.retryInvoice('t1');
-  assert.deepEqual([draft.invoiceStep, files.length], ['DONE', 1]);
+  assert.deepEqual([draft.invoiceStep, draft.invoiceNote, files.length], ['DONE', 'Nicht geändert, das geht nur in EMMA: Betrag (100).', 1]);
+});
+
+test('a draft from when the invoice waited for such a wish: the page fetches it by itself, without the old note', async () => {
+  const { service, draft, files, found, prisma } = draftService(true, { ...request({}, 'correct_and_reissue'), changes: [{ field: 'other', value: 'als PDF', note: null }] });
+  found('0100000001', true);
+  Object.assign(prisma.puzzelReplyDraft, { findUnique: async () => ({ ...draft, attachments: files.map((_, id) => ({ id })), ticket: { analysis: { details: { schemaVersion: 3, requests: [], reservationSearch: null } } } }) });
+  const noteOf = async (invoiceNote: string) => {
+    Object.assign(draft, { invoiceStep: 'TODO', invoiceNote });
+    return (await service.view('t1', null))?.invoiceNote;
+  };
+  assert.equal(await noteOf('Bitte zuerst in EMMA ändern (Sonstiges) und danach die Rechnung holen.'), null);
+  assert.equal(await noteOf('AIS0TEST01: Bitte im Rechnungs-Editor prüfen: Die Adresse ist unvollständig.'), null);
+  const real = 'Der Empfänger konnte nicht von selbst geändert werden: x. Bitte im Rechnungs-Editor eintragen.';
+  assert.equal(await noteOf(real), real);
 });
 
 test('Expedia sends the only invoice, but the text was changed by hand: nothing is attached and the person is told', async () => {
@@ -650,9 +661,9 @@ test('Expedia sends the only invoice, but the text was changed by hand: nothing 
 
 test('the reply that says "Expedia sends it" becomes a draft without an invoice, and the page says why', async () => {
   const created: Record<string, unknown>[] = [];
-  const draftOf = async (replyKind: string, platformInvoices: unknown[]) => {
+  const draftOf = async (replyKind: string, platformInvoices: unknown[], invoiceGaps: unknown[] = []) => {
     const results = [{ ...searched({}).results[0], status: 'found', match: hit('0100000001'), confirmed: true }];
-    const details = { schemaVersion: 3, requests: [request({})], reservationSearch: { searchedAt: 'now', source: 'x', results }, replyKind, platformInvoices };
+    const details = { schemaVersion: 3, requests: [request({})], reservationSearch: { searchedAt: 'now', source: 'x', results }, replyKind, platformInvoices, invoiceGaps };
     const prisma = {
       puzzelTicket: { findUnique: async () => ({ status: 'OPEN', analysis: { messagesHash: 'h', details, suggestedReply: 'Guten Tag' }, messages: [{ direction: 'INBOUND' }], draft: null }) },
       puzzelReplyDraft: { create: async ({ data }: { data: Record<string, unknown> }) => (created.push(data), { id: 'd1' }), findUnique: async () => null },
@@ -665,6 +676,9 @@ test('the reply that says "Expedia sends it" becomes a draft without an invoice,
   assert.equal(step, 'NOT_NEEDED');
   assert.match(String(note), /^Nicht angehängt: .* direkt von Expedia\.$/);
   assert.deepEqual(await draftOf('answer_only', []), ['NOT_NEEDED', null]);
+  const [later, why] = await draftOf('answer_only', [], [{ reservationId: '0100000001', none: true, ask: [] }]);
+  assert.equal(later, 'NOT_NEEDED');
+  assert.match(String(why), /^In EMMA gibt es noch keine Rechnung zu dieser Reservierung\./);
   assert.deepEqual(await draftOf('invoice_attached', [{ ...expedia, ours: true }]), ['TODO', null]);
 });
 
@@ -682,16 +696,20 @@ test('"Erneut versuchen": the reply is checked first; what a new draft found is 
   assert.deepEqual(await run(async () => Promise.reject(new Error('KI nicht erreichbar'))), ['reply', 'warn', 'retry']);
 });
 
-test('platformInvoices: looks only at confirmed stays of invoice requests, and says when it does not know', async () => {
+test('invoiceFacts: looks only at confirmed stays of invoice requests, and says when it does not know', async () => {
   const { service, found, emma } = draftService();
   Object.assign(emma, { platform: 'Expedia', ours: true });
   const look = (confirmed: boolean, action: GuestRequest['action'] = 'resend_only') =>
-    service.platformInvoices({ requests: [request({}, action)], reservationSearch: { searchedAt: 'now', source: 'x', mailDay: null, results: found('0100000001', confirmed) } }, service.invoiceReader('t1'));
-  assert.deepEqual(await look(true), [{ reservationId: '0100000001', platform: 'Expedia', ours: true }]);
-  assert.deepEqual(await look(false), []);
-  assert.deepEqual(await look(true, 'complaint'), []);
+    service.invoiceFacts({ requests: [request({}, action)], reservationSearch: { searchedAt: 'now', source: 'x', mailDay: null, results: found('0100000001', confirmed) } }, service.invoiceReader('t1'));
+  const nothing = { platformInvoices: [], invoiceGaps: [] };
+  assert.deepEqual(await look(true), { platformInvoices: [{ reservationId: '0100000001', platform: 'Expedia', ours: true }], invoiceGaps: [] });
+  assert.deepEqual(await look(false), nothing);
+  assert.deepEqual(await look(true, 'complaint'), nothing);
   emma.platform = null;
-  assert.deepEqual(await look(true), []);
+  assert.deepEqual(await look(true), nothing);
+  emma.ours = false;
+  assert.deepEqual(await look(true), { platformInvoices: [], invoiceGaps: [{ reservationId: '0100000001', none: true, ask: [] }] }, 'EMMA has no invoice yet');
+  emma.ours = true;
   emma.down = true;
   assert.equal(await look(true), null);
   Object.assign(emma, { down: false, connected: false });

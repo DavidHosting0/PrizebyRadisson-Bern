@@ -1,5 +1,5 @@
 /**
- * Writes to Puzzel: assign, status change and reply (see docs/PUZZEL-API.md,
+ * Writes to Puzzel: assign, status change, reply and forward (see docs/PUZZEL-API.md,
  * "Write endpoints"). Only PuzzelActionsService calls these, one action at a
  * time through PuzzelSessionService.run.
  *
@@ -9,6 +9,7 @@
 import { PuzzelHttpReader } from './puzzel-http-client';
 import {
   ATTACH_FILE_FIELD,
+  forwardDraftUrls,
   parseAttachForm,
   parseAttachResponse,
   parseDraftResponse,
@@ -18,21 +19,21 @@ import {
   type PuzzelKeyForm,
 } from './puzzel-write-parse';
 
-export type PuzzelTicketPage = { form: PuzzelKeyForm; channelIds: string[] };
+export type PuzzelTicketPage = { form: PuzzelKeyForm; channelIds: string[]; forwardUrls: string[] };
 
 const checkRef = (ref: string) => {
   if (!/^\d+$/.test(ref)) throw new Error(`Ungültige Puzzel-Ticketnummer: ${ref}`);
 };
 
 export class PuzzelHttpWriter extends PuzzelHttpReader {
-  /** GET /tickets/{ref}: the key attributes form and the reply channels. Read-only. */
+  /** GET /tickets/{ref}: the key attributes form, the reply channels and where to forward. Read-only. */
   async loadTicketPage(ref: string): Promise<PuzzelTicketPage> {
     checkRef(ref);
     return this.withSession(async () => {
       const html = (await this.send('GET', `/tickets/${ref}`, 'html')) as string;
       const form = parseTicketKeyForm(html, ref);
       if (form.csrfToken) this.csrfToken = form.csrfToken;
-      return { form, channelIds: replyChannelIds(html, ref) };
+      return { form, channelIds: replyChannelIds(html, ref), forwardUrls: forwardDraftUrls(html, ref) };
     });
   }
 
@@ -48,6 +49,13 @@ export class PuzzelHttpWriter extends PuzzelHttpReader {
     if (!/^\d+$/.test(channelId)) throw new Error(`Ungültige Kanal-ID: ${channelId}`);
     const json = await this.send('GET', `/tickets/${ref}/draft_emails/new?channel_id=${channelId}`, 'json', { xhr: true });
     return parseDraftResponse(json, ref);
+  }
+
+  /** GET a forward url of the ticket page (forwardDraftUrls): **creates a draft** in Puzzel and returns its form. */
+  async openForwardDraft(ref: string, url: string): Promise<PuzzelDraft> {
+    checkRef(ref);
+    if (!url.startsWith(`/tickets/${ref}/draft_emails/new?`)) throw new Error('Ungültige Adresse zum Weiterleiten');
+    return parseDraftResponse(await this.send('GET', url, 'json', { xhr: true }), ref);
   }
 
   /**

@@ -761,6 +761,10 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     targets: { ticket },
     keep: 'all',
   }),
+  'POST /puzzle/tickets/:id/forward': ev('puzzle.ticket.forward', INTEGRATIONS, IMPORTANT, 'hat {ticket} weitergeleitet und erledigt', {
+    targets: { ticket },
+    keep: 'all',
+  }),
   'POST /puzzle/tickets/:id/attachments': ev(
     'puzzle.ticket.attachment.upload',
     INTEGRATIONS,
@@ -900,6 +904,12 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     NORMAL,
     'hat die Belegungsvorschau aus EMMA neu abgerufen',
   ),
+  'POST /occupancy-forecast/refresh': ev(
+    'occupancy_forecast.refresh',
+    INTEGRATIONS,
+    TECHNICAL,
+    'hat den Occupancy Forecast aus EMMA neu abgerufen',
+  ),
   'POST /event-radar/admin/ai/analyse': ev(
     'event_radar.ai.analyse',
     INTEGRATIONS,
@@ -961,6 +971,18 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
   'PATCH /review-analyzer/alerts/:id/ack': ev('review_analyzer.alert.ack', INTEGRATIONS, NORMAL, 'hat {alert} als erledigt markiert', {
     targets: { alert: param('reviewAlert') },
   }),
+  'POST /review-qr/codes': ev('review_qr.create', INTEGRATIONS, NORMAL, 'hat den Bewertungs-QR-Code {code} angelegt', {
+    targets: { code: quoted('name') },
+    keep: ['name', 'placement', 'material', 'quantity', 'slug'],
+  }),
+  'PATCH /review-qr/codes/:id': ev('review_qr.update', INTEGRATIONS, NORMAL, 'hat einen Bewertungs-QR-Code geändert', {
+    keep: ['name', 'quantity', 'active'],
+  }),
+  'PATCH /review-qr/settings': ev('review_qr.settings', SETTINGS, IMPORTANT, 'hat die Einstellungen der Bewertungs-QR-Codes geändert', {
+    keep: 'all',
+  }),
+  // Guests scanning a code; counted in their own table, without a person behind it.
+  'POST /public/review-qr/:slug/scan': skip('review_qr.guest', INTEGRATIONS),
   'POST /review-analyzer/import': ev('review_analyzer.import', INTEGRATIONS, NORMAL, 'hat Bewertungen importiert'),
   'POST /review-analyzer/analyze': ev('review_analyzer.analyze', INTEGRATIONS, NORMAL, 'hat die Bewertungsanalyse gestartet'),
   'POST /review-analyzer/recompute': ev('review_analyzer.recompute', INTEGRATIONS, TECHNICAL, 'hat die Bewertungs-Kennzahlen neu berechnet'),

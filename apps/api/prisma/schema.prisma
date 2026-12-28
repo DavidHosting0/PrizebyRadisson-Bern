@@ -99,6 +99,7 @@ enum PermissionCode {
   BERNTICKET_ACCESS
   BERNTICKET_WRITE
   EVENT_RADAR_READ
+  OCCUPANCY_FORECAST_READ
   REVIEW_REPLY_DRAFT
   PRINT_DOCUMENTS
   PUZZEL_HOTEL_SWITCH
@@ -2034,7 +2035,13 @@ model OccupancyForecastSnapshot {
   groupConfirmed        Int
   groupProvisional      Int
   occupancyPercent      Int
+  /// Guests staying this night, arriving and leaving that day; null on readings before 27 Dec 2026.
   guests                Int?
+  guestsIn              Int?
+  guestsOut             Int?
+  adults                Int?
+  children              Int?
+  infants               Int?
 
   @@unique([hotelId, stayDate, capturedAt])
   @@index([capturedAt])
@@ -2606,6 +2613,61 @@ model ReviewManagementReport {
 
   @@unique([hotelKey, periodType, periodKey])
   @@index([periodType, periodKey])
+}
+
+// ─── Review collection: QR codes on cards, table tents and vouchers ──────────
+
+enum ReviewQrPlacement {
+  ROOM
+  HOUSEKEEPING
+  CHECKIN
+  CHECKOUT
+  BREAKFAST
+  BAR
+  ELEVATOR
+  OTHER
+}
+
+enum ReviewQrMaterial {
+  CARD_A7
+  TENT
+  POSTER
+  VOUCHER
+  LUGGAGE
+}
+
+/// One printed QR code. The slug is on paper, so it never changes and rows are never deleted.
+model ReviewQrCode {
+  id        String            @id @default(cuid())
+  slug      String            @unique
+  name      String
+  placement ReviewQrPlacement
+  material  ReviewQrMaterial
+  /// Key from REVIEW_DESIGN_TITLES in packages/shared, or CLASSIC.
+  design    String            @default("CLASSIC")
+  /// Pieces on display, for scans per piece.
+  quantity  Int?
+  active    Boolean           @default(true)
+  /// A luggage tag has two parts with a code each: this is the guest's part of that tag.
+  partOfId  String?           @unique
+  partOf    ReviewQrCode?     @relation("LuggageParts", fields: [partOfId], references: [id], onDelete: Cascade)
+  slip      ReviewQrCode?     @relation("LuggageParts")
+  /// Luggage tags printed so far, so no number is handed out twice in a short time.
+  numbersUsed Int             @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  scans     ReviewQrScan[]
+}
+
+/// Anonymous: no IP address, no device id, no guest.
+model ReviewQrScan {
+  id        String       @id @default(cuid())
+  codeId    String
+  code      ReviewQrCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@index([codeId, createdAt])
+  @@index([createdAt])
 }
 
 enum PrintJobKind {

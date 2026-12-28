@@ -544,6 +544,8 @@ test('buildSearchPlan: numbers first, then names with dates, the period, the tim
   );
   assert.deepEqual(plan.steps.map((st) => `${st.kind}:${st.strength}`), [
     'reservationNumber:exact',
+    // The same number as a booking number.
+    'bookingReference:strong',
     'invoiceNumber:exact',
     'bookingReference:strong',
     'bookingReferenceStay:strong',
@@ -692,7 +694,7 @@ test('findReservation: a failing step is noted and the next one is tried', async
     findByStay: async () => Promise.reject(new Error('offline')),
   };
   const none = await findReservation(down, keys({ reservationNumber: '0100000009', guestName: 'Mia Beispiel' }), { mailDay: MAIL_DAY });
-  assert.deepEqual([none.status, none.note], ['not_found', '4 Suchschritte fehlgeschlagen; Keine passende Reservierung gefunden.']);
+  assert.deepEqual([none.status, none.note], ['not_found', '5 Suchschritte fehlgeschlagen; Keine passende Reservierung gefunden.']);
 });
 
 test('findReservation: a weak step with too many results does not stop the search', async () => {
@@ -807,9 +809,9 @@ test('runInvoiceStep: one request for several stays brings the invoices of all o
   assert.deepEqual([out.step === 'DONE' && out.files.length, bridge.asked], [4, ['E1', 'E3', 'E4']]);
   assert.deepEqual(out.step === 'DONE' && out.reservations.map((r) => [r.requestIndex, r.reservationId]), [[0, 'E1'], [0, 'E3'], [0, 'E4']]);
 
-  // The second one has no invoice: nothing is attached, and the note says which one it is.
-  const none = await runInvoiceStep(fakeBridge({ E1: [PDF], E4: [PDF] }), [request({ allStays: true })], [several]);
-  assert.equal(none.step === 'FAILED' && none.note, 'Reservierung E3: Rechnung konnte nicht geholt werden: Zu dieser Reservierung gibt es in Fake keine Rechnung.');
+  // The second one has no invoice yet: the others are attached, and the note says which one it is.
+  const some = await runInvoiceStep(fakeBridge({ E1: [PDF], E4: [PDF] }), [request({ allStays: true })], [several]);
+  assert.deepEqual(some.step === 'DONE' && [some.files.length, some.note], [2, 'Reservierung E3: In Fake gibt es noch keine Rechnung.']);
 
   // Expedia sends two of them: said once, for both.
   const expedia: PuzzelInvoiceBridge = { ...bridge, invoicesOf: async ({ reservationId }) => (reservationId === 'E1' ? { invoices: [{ fileName: 'a.pdf', pdf: PDF }], platform: null } : { invoices: [], platform: 'Expedia' }) };
@@ -849,7 +851,7 @@ test('runInvoiceStep waits for the confirmation: a reservation that was only fou
   assert.deepEqual(bridge.asked, [], 'the hotel system is not even asked');
 });
 
-test('runInvoiceStep: amounts and dates are changed in EMMA first', async () => {
+test('runInvoiceStep: a wish only EMMA can fulfil does not hold the invoice back', async () => {
   const bridge = fakeBridge();
   const amount = request({
     changes: [
@@ -857,18 +859,22 @@ test('runInvoiceStep: amounts and dates are changed in EMMA first', async () => 
       { field: 'amount', value: '100', note: null },
     ],
   });
-  assert.deepEqual(await runInvoiceStep(bridge, [amount], [result(0, 'E1')]), { step: 'TODO', note: 'Bitte zuerst in EMMA ändern (Betrag) und danach die Rechnung holen.' });
+  // Here the PDF cannot be changed either: then a person has to look, because the reply says it was.
+  const stuck = await runInvoiceStep(bridge, [amount], [result(0, 'E1')]);
+  assert.match(stuck.step === 'TODO' ? stuck.note : '', /^Der Empfänger konnte nicht von selbst geändert werden: /);
+  const asItIs = await runInvoiceStep(bridge, [amount], [result(0, 'E1')], { asItIs: true });
+  assert.match(asItIs.step === 'DONE' ? (asItIs.note ?? '') : '', /nicht geändert .*Nicht geändert, das geht nur in EMMA: Betrag \(100\)\.$/);
   const vague = await runInvoiceStep(bridge, [request({ action: 'correct_and_reissue' })], [result(0, 'E1')]);
-  assert.match(vague.step === 'TODO' ? vague.note : '', /zuerst in EMMA ändern/);
-  assert.deepEqual(bridge.asked, []);
-  assert.equal((await runInvoiceStep(bridge, [request({ action: 'correct_and_reissue' })], [result(0, 'E1')], { changesDone: true })).step, 'DONE', 'a person says it is done');
+  assert.deepEqual([vague.step, vague.step === 'DONE' && vague.note], ['DONE', 'Nicht geändert, das geht nur in EMMA: Korrektur laut Mail.']);
 });
 
-test('runInvoiceStep attaches all invoices or none', async () => {
+test('runInvoiceStep: a stay without an invoice yet, and one that cannot be read', async () => {
   const two = [request(), request()];
   const results = [result(0, 'E1'), result(1, 'E2')];
-  const none = await runInvoiceStep(fakeBridge(), two, results);
-  assert.equal(none.step === 'FAILED' && none.note, 'Anfrage 2: Rechnung konnte nicht geholt werden: Zu dieser Reservierung gibt es in Fake keine Rechnung.');
+  const part = await runInvoiceStep(fakeBridge(), two, results);
+  assert.deepEqual(part.step === 'DONE' && [part.files.length, part.note], [1, 'Anfrage 2: In Fake gibt es noch keine Rechnung.']);
+  const none = await runInvoiceStep(fakeBridge(), [request()], [result(0, 'E2')]);
+  assert.deepEqual(none, { step: 'TODO', note: 'In Fake gibt es noch keine Rechnung. Bitte prüfen, ob der Text dazu passt.' });
   const html = await runInvoiceStep(fakeBridge({ E1: [Buffer.from('<html>')] }), [request()], results);
   assert.match(html.step === 'FAILED' ? html.note : '', /^Rechnung konnte nicht geholt werden: .*kein PDF/);
   const many = await runInvoiceStep(fakeBridge({ E1: Array(16).fill(PDF) }), [request()], results);

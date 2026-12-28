@@ -144,7 +144,7 @@ This is the same form with `ticket[status]` set to `open`, `pending`, `on_hold` 
 
 | Step | Request | Notes |
 |---|---|---|
-| 1. Open draft | `GET /tickets/{ref}/draft_emails/new?channel_id=6387` | **Creates the draft.** Returns `{ draft: "<form …>", attachments: "<…>" }` with `data-update-url=/draft_emails/{id}` and `data-send-url=/emails/{id}`. The URL carries `forward=false`. Forwarding presumably uses `forward=true` (not captured). |
+| 1. Open draft | `GET /tickets/{ref}/draft_emails/new?channel_id=6387` | **Creates the draft.** Returns `{ draft: "<form …>", attachments: "<…>" }` with `data-update-url=/draft_emails/{id}` and `data-send-url=/emails/{id}`. The URL carries `forward=false`; for forwarding see [Forward](#forward-not-seen-live-yet). |
 | 2. Autosave (optional) | `PUT /draft_emails/{id}` | form fields as below |
 | 2b. Subject (optional) | `PATCH /draft_emails/{id}/subject` | `{ subject }` |
 | 2c. Attachments (optional) | see [Attachments on a reply](#attachments-on-a-reply) | one request pair per file |
@@ -180,13 +180,27 @@ Captured on 2026-12-10 while a person sent a reply with a small PDF. The draft's
 
 The send request (`PUT /emails/{id}`) does not list the attachments. They belong to the draft. Puzzel's own size limit is unknown.
 
+### Forward (not seen live yet)
+
+PrizeBern builds this from what the reply does and from Puzzel's forward button, whose `data-url` is `/tickets/{ref}/draft_emails/new?channel_id=…&forward=true`. No forward has been captured, so three things are assumptions and are checked before anything is sent:
+
+| Assumption | If it is wrong |
+|---|---|
+| The ticket page or its reply button leads to one forward draft. | Without exactly one URL nothing is opened. |
+| The draft has no recipient of its own. | A recipient other than `FORWARD_TO` in To, CC or BCC stops it. The draft stays in Puzzel, nothing is sent. |
+| The draft's body already holds the mail. | If it does not, PrizeBern adds sender, date, subject and text itself. Files of the mail are then missing. |
+
+It is sent like a reply (`PUT /emails/{id}` with `new_status=resolved`). PrizeBern then reads the ticket page again and, if the status is not `resolved`, sets it with the key attributes form.
+
 ### Not captured
 
-Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets, forwarding.
+Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets.
 
 ## How PrizeBern acts in Puzzel
 
-Staff can assign a ticket, change its status and send a reply from the ticket view (`/r/puzzle/{id}`). The rules are in `puzzel-actions-logic.ts`, the queue and the attachments in `puzzel-actions.service.ts`.
+Staff can assign a ticket, change its status, send a reply and forward a mail from the ticket view (`/r/puzzle/{id}`). The rules are in `puzzel-actions-logic.ts`, the queue and the attachments in `puzzel-actions.service.ts`.
+
+**Forwarding** (`puzzel-forward.ts`): when a travel agency or booking portal only wants a reservation confirmed (topic `reconfirmation`), no reply is written. The page proposes to forward the mail to `FORWARD_TO` and to resolve the ticket. A person clicks; nothing is forwarded automatically. The address is fixed on the server, and one mail is forwarded only once. If the mail also asks for an invoice, a refund, a cancellation or the like, it stays with billing. Any other open ticket can be forwarded by hand from the "In Puzzel" section.
 
 **Account.** PrizeBern uses the one Puzzel account that the whole billing team shares. "Übernehmen" assigns the ticket to that account. PrizeBern records which of its users asked for each action (`PuzzelAction.requestedByUserId`, also in the activity log), and the ticket view shows who took the ticket.
 

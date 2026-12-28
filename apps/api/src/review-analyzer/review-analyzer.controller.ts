@@ -91,6 +91,16 @@ export class ReviewAnalyzerController {
     return this.service.getReview(id);
   }
 
+  /** Average, number of reviews and comparison per day, week, month, quarter or year. */
+  @Get('analytics/timeline')
+  timeline(
+    @Query('granularity') granularity?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.service.timeline(granularity, from, to);
+  }
+
   @Get('analytics/daily')
   daily(@Query('limit') limit?: string, @Query('from') from?: string, @Query('to') to?: string) {
     return this.service.daily({

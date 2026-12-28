@@ -6,6 +6,8 @@ import {
   DATE_TOLERANCE_DAYS,
   PLAIN_LETTERS,
   addDays,
+  bareReference,
+  isBookingCode,
   nameWords,
   sameGuest,
   sameReference,
@@ -42,15 +44,16 @@ import { candidateFromSnapshot, contactsFromGuests } from './puzzel-stored-reser
 
 export const LIVE_SOURCE = 'emma_live';
 /** Reads per ticket at most: a mail with a common name must not keep EMMA busy. After that the stored reservations answer. */
-export const MAX_EMMA_READS = 40;
+export const MAX_EMMA_READS = 60;
 /** EMMA looks at about 50 guests with a name. From so many rows on, there may be more than it shows. */
 export const MANY_OF_A_NAME = 30;
 const NO_ANSWER = 'EMMA hat nicht geantwortet.';
 /** One booking number is on a few rooms at most. With more rows EMMA has found something else. */
 const MAX_ROOMS_PER_BOOKING = 10;
 
-/** The number as EMMA has it: ten digits with leading zeros. Null when it cannot be one. */
+/** The number as EMMA has it: ten digits with leading zeros. Null when it cannot be one, like a code with letters. */
 export function emmaReservationNumber(value: string): string | null {
+  if (isBookingCode(value)) return null;
   const digits = value.replace(/\D/g, '');
   return digits.length >= 6 && digits.length <= 10 ? digits.padStart(10, '0') : null;
 }
@@ -62,10 +65,11 @@ export function emmaInvoiceNumber(value: string): string | null {
   return plain.length === 10 && /\d/.test(plain) ? plain : null;
 }
 
-/** The ways to write a booking number into EMMA's search field: without spaces and dots, and as the guest has it. */
+/** The ways to write a booking number into EMMA's search field: without spaces and dots, and as the guest has it. EMMA has its codes in capitals. */
 export function bookingNumberQueries(value: string): string[] {
-  const plain = value.replace(/[^\p{L}\p{N}]/gu, '');
-  const written = value.trim().replace(/\s+/g, ' ');
+  const bare = bareReference(value).toUpperCase();
+  const plain = bare.replace(/[^\p{L}\p{N}]/gu, '');
+  const written = bare.replace(/\s+/g, ' ');
   if (plain.length < 5 || plain.length > 30 || !/\d/.test(plain)) return [];
   return [...new Set(/^[\p{L}\p{N}-]+$/u.test(written) ? [plain, written] : [plain])];
 }
@@ -257,7 +261,7 @@ export class EmmaReservationSource implements ReservationSource {
       const out: ReservationCandidate[] = [];
       for (const { reservationId: id } of candidatesFrom(rows)) {
         const c = candidateFromEmma(await this.must(() => this.emma.reservation(this.hotelId, id)), id);
-        if (c && sameReference(value, c.references)) out.push(c);
+        if (c && sameReference(bareReference(value), c.references)) out.push(c);
       }
       if (out.length) return out;
     }

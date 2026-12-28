@@ -19,6 +19,7 @@ import { EmmaReservationSource, LIVE_SOURCE } from './puzzel-emma-reservations';
 import type { HotelEmma } from './puzzel-hotel-emma';
 import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } from './puzzel-reservation-decision';
 import { isPlaceholderName, sameGuest, sameReference, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
+import { awaitsEmma } from './puzzel-reply';
 import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
 import { ACTIVE_TICKET_STATUSES, readEach, safeErrorText } from './puzzel-sync-logic';
@@ -50,6 +51,8 @@ const HOTEL_TIME_ZONE = 'Europe/Zurich';
 const dayInHotel = dateTimeFormat('en-CA', { timeZone: HOTEL_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 /** Open tickets without a hit are searched again after this time: the EMMA sync adds reservations all day. */
 export const RETRY_AFTER_MS = 6 * 3600_000;
+/** Sooner when EMMA did not answer: the reply waits for it. */
+export const EMMA_RETRY_AFTER_MS = 10 * 60_000;
 /** Tickets searched again per sync run, for each hotel. */
 export const RETRIES_PER_RUN = 5;
 /** The search looked only into the EMMA of another hotel. The page says "in EMMA". */
@@ -232,6 +235,7 @@ export function searchDue(details: Pick<AnalysisDetails, 'requests' | 'reservati
   const last = details.reservationSearch;
   if (!last) return true;
   const age = now.getTime() - Date.parse(last.searchedAt);
+  if (awaitsEmma(details)) return !(age < EMMA_RETRY_AFTER_MS);
   return last.results.some((r) => r.status === 'not_found') && !(age < RETRY_AFTER_MS);
 }
 
@@ -260,7 +264,7 @@ export class PuzzelReservationSearchService {
       this.log.warn(`[Puzzel] Ticket ${reference}: EMMA (${hotel.label}) nicht erreichbar${stored ? ', suche in den gespeicherten Reservierungen' : ''}: ${safeErrorText(e)}`),
     );
     live.down = !available;
-    return { source: live, name: () => (!stored ? OTHER_HOTEL_SOURCE : live.answered ? LIVE_SOURCE : STORED_SOURCE), noAnswer: () => !stored && live.down };
+    return { source: live, name: () => (!stored ? OTHER_HOTEL_SOURCE : live.answered && !live.down ? LIVE_SOURCE : STORED_SOURCE), noAnswer: () => !stored && live.down };
   }
 
   /**
@@ -278,7 +282,7 @@ export class PuzzelReservationSearchService {
         openedAt: true,
         team: { select: { id: true, name: true } },
         analysis: { select: { messagesHash: true, category: true, details: true, updatedAt: true } },
-        messages: { select: { puzzelEmailId: true, direction: true, sentAt: true, fromName: true, fromAddress: true } },
+        messages: { select: { puzzelEmailId: true, direction: true, sentAt: true, fromName: true, fromAddress: true, bodyText: true, bodyHtml: true } },
         reservationDecisions: { orderBy: { updatedAt: 'asc' }, select: { reservationId: true, decision: true, requestIndex: true } },
       },
     });
@@ -348,8 +352,9 @@ export class PuzzelReservationSearchService {
           .filter((t) => t.team?.id === team.id && (this.pausedUntil.get(t.id) ?? 0) <= now.getTime())
           .map((t) => ({ id: t.id, details: normalizeAnalysisDetails(t.analysis?.details) }))
           .filter((t) => searchDue(t.details, now))
-          .map((t) => ({ id: t.id, searchedAt: t.details.reservationSearch?.searchedAt ?? '' }))
-          .sort((a, b) => a.searchedAt.localeCompare(b.searchedAt))
+          .map((t) => ({ id: t.id, searchedAt: t.details.reservationSearch?.searchedAt ?? '', waits: awaitsEmma(t.details) }))
+          // First those whose reply waits for EMMA.
+          .sort((a, b) => Number(b.waits) - Number(a.waits) || a.searchedAt.localeCompare(b.searchedAt))
           .slice(0, RETRIES_PER_RUN);
         for (const t of due) {
           await this.searchAfterAnalysis(t.id);

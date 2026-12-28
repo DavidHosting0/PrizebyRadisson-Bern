@@ -186,9 +186,18 @@ export type OccupancyDayDto = {
   blocked: number;
   arrivals: number;
   departures: number;
+  /** Occupied rooms that did not arrive on this day (confirmed − arrivals). */
+  stays: number;
   groupRooms: number;
   occupancyPercent: number;
+  /** Guests staying this night. */
   guests: number | null;
+  /** Null on readings taken before these were stored. */
+  guestsIn: number | null;
+  guestsOut: number | null;
+  adults: number | null;
+  children: number | null;
+  infants: number | null;
   /** When this reading was taken. */
   capturedAt: string;
   /** Net change of confirmed rooms in the last 24 h / 7 days (null without an older reading). */
@@ -217,6 +226,12 @@ export type OccupancyOverviewResponse = {
   to: string;
   days: OccupancyDayDto[];
   status: OccupancyStatusDto;
+};
+
+/** Answer to a read started by hand; `started` is false while one runs or right after the last. */
+export type OccupancyRefreshResponse = {
+  started: boolean;
+  running: boolean;
 };
 
 /** Confirmed rooms changed between two hourly readings (bookings minus cancellations). */

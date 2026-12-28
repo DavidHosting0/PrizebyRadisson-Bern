@@ -15,6 +15,7 @@ import { isOtaPlaceholderGuestEmail } from '@housekeeping/shared';
 import {
   DATE_TOLERANCE_DAYS,
   addDays,
+  bareReference,
   daysBetween,
   hasCompany,
   isPlaceholderName,
@@ -125,6 +126,9 @@ export const STEP_KIND_LABEL: Record<SearchStepKind, string> = {
 // ---------------------------------------------------------------------------
 
 type Window = { from: string; to: string };
+
+/** Ten digits in EMMA, the first one a zero, which people leave out. */
+const HOTEL_NUMBER = /^(?:0\d{9}|\d{6,9})$/;
 
 const NO_MATCH: SearchMatch = { names: [], companyName: null, roomNumber: null, reference: null, arrivalDate: null, departureDate: null };
 
@@ -258,9 +262,12 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
   // All stays of the guest: a reservation number would only bring one of them. A booking number can bring all its rooms.
   if (allStays && !r.bookingReference) guestInPeriod();
 
-  // 1. Numbers: one search, one answer.
+  // 1. Numbers: one search, one answer. People call any of them "reservation number", so it is also looked for as a booking number.
   if (r.reservationNumber) {
     add('reservationNumber', 'exact', byNumber('reservationNumber', r.reservationNumber), {}, `Reservierungsnummer ${r.reservationNumber} suchen`);
+    if (!r.bookingReference || !sameReference(r.reservationNumber, [r.bookingReference])) {
+      add('bookingReference', 'strong', byNumber('bookingReference', r.reservationNumber), {}, `Nummer ${r.reservationNumber} als Buchungsnummer suchen`);
+    }
   }
   if (r.invoiceNumber) add('invoiceNumber', 'exact', byNumber('invoiceNumber', r.invoiceNumber), {}, `Rechnungsnummer ${r.invoiceNumber} suchen`);
   if (r.bookingReference) {
@@ -333,6 +340,11 @@ export function buildSearchPlan(raw: ReservationKeys, ctx: PlanContext = {}): Se
   // 6. Last resort without dates: the name spelled differently. A last name alone would fit too many.
   if (!stay && time && guest && isFullName(guest)) {
     add('similarPeriod', 'weak', byStay(time), { names: [guest], similar: true }, `Ähnlich geschriebenen Namen wie «${guest}» in Aufenthalten vom ${range(time)} suchen`);
+  }
+
+  // 7. The "booking number" may be the hotel's own number, which begins with a zero. Somebody else can have it, so it is only offered.
+  if (r.bookingReference && !r.reservationNumber && HOTEL_NUMBER.test(bareReference(r.bookingReference).replace(/[\s.-]/g, ''))) {
+    add('reservationNumber', 'weak', byNumber('reservationNumber', r.bookingReference), {}, `Nummer ${r.bookingReference} als Reservierungsnummer suchen`);
   }
 
   return { steps, keys: r, addresses: [...new Set([senderAddress, address])].filter((a): a is string => !!a), senderAddress, allStays };
@@ -467,6 +479,8 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
     return { list: [...asked.list, ...listed.filter((c) => !ids.has(c.reservationId))].filter((c) => touches(c, q)), complete: asked.complete };
   };
   let failed = 0;
+  /** Numbers the notes already say are not there: one is looked for as several kinds. */
+  const missed = new Set<string>();
 
   for (const step of steps) {
     const label = STEP_KIND_LABEL[step.kind];
@@ -505,8 +519,10 @@ export async function runSearchPlan(source: ReservationSource, plan: SearchPlan)
     step.hits = hits.length;
     if (!hits.length) {
       step.outcome = 'none';
-      if (q.by === 'number') notes.push(`${what} nicht gefunden`);
-      else if (!complete) notes.push(`${label}: ${NOT_ALL_SHOWN}`);
+      if (q.by === 'number') {
+        if (!missed.has(q.value)) notes.push(`${what} nicht gefunden`);
+        missed.add(q.value);
+      } else if (!complete) notes.push(`${label}: ${NOT_ALL_SHOWN}`);
       continue;
     }
 

@@ -90,6 +90,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Etkinlik radarı",
+    "occupancyForecast": "Doluluk tahmini",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
     "departures": "Ayrılışlar",
@@ -112,6 +113,7 @@
     "areas": {
       "start": "Başlangıç",
       "chat": "Sohbet",
+      "forecast": "Tahmin",
       "guests": "Misafirler",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -126,6 +128,7 @@
     "areaDescriptions": {
       "start": "Günün özeti ve canlı Bern",
       "chat": "Ekip içi mesajlar",
+      "forecast": "Önümüzdeki haftaların odaları ve misafirleri",
       "guests": "Varışlar, konaklamalar ve rezervasyonlar",
       "arrivalCheck": "Rezervasyonları varıştan önce kontrol et",
       "bernticket": "Misafir biletleri ve içe aktarma",
@@ -140,6 +143,7 @@
     "supervisorAreas": {
       "start": "Başlangıç",
       "chat": "Sohbet",
+      "forecast": "Tahmin",
       "board": "Pano",
       "cleaning": "Temizlik",
       "rooms": "Odalar",
@@ -150,6 +154,7 @@
     "supervisorAreaDescriptions": {
       "start": "Günün özeti ve canlı Bern",
       "chat": "Ekip içi mesajlar",
+      "forecast": "Önümüzdeki haftaların odaları ve misafirleri",
       "board": "Odaları temizlik personeline ata",
       "cleaning": "Açık odalar ve bugünkü ayrılışlar",
       "rooms": "Durum, kat planı ve hasarlar",
@@ -189,6 +194,7 @@
     "reviewAnalyzerProblems": "Sorunlar",
     "reviewAnalyzerStrengths": "Güçlü yönler",
     "reviewAnalyzerTrends": "Trendler",
+    "reviewAnalyzerQr": "QR kartları",
     "reviewAnalyzerReports": "Raporlar",
     "reviewAnalyzerAlerts": "Uyarılar",
     "reviewAnalyzerSettings": "Ayarlar",
@@ -445,10 +451,8 @@
   },
   "reviewAnalyzer": {
     "loading": "Yükleniyor…",
-    "averageScore": "Ortalama puan",
     "reviews": "Yorumlar",
     "reviewCount": "{count, plural, one {# yorum} other {# yorum}}",
-    "positiveShare": "Olumlu",
     "negativeShare": "Olumsuz",
     "noStrengths": "Henüz güçlü yön yok",
     "period": {
@@ -484,23 +488,6 @@
       "SUCCESS": "tamamlandı",
       "FAILED": "başarısız",
       "EMPTY": "yeni bir şey yok"
-    },
-    "overview": {
-      "runImport": "İçe aktarmayı başlat",
-      "importing": "İçe aktarılıyor…",
-      "importStarted": "İçe aktarma başladı…",
-      "openAlerts": "Açık uyarılar",
-      "openAlertsHint": "«Uyarılar» sayfasına bakın",
-      "last24h": "Son 24 saat",
-      "last7d": "Son 7 gün",
-      "importStatus": "İçe aktarma: {status}",
-      "lastImport": "Son içe aktarma: {status} · {imported} yeni, {skipped} atlandı",
-      "noImport": "Henüz içe aktarma yok. «İçe aktarmayı başlat» ile başlayın.",
-      "scoreTrend": "Günlük ortalama puan",
-      "topStrengths": "En güçlü yönler",
-      "topProblems": "En sık sorunlar",
-      "noProblems": "Henüz sorun yok",
-      "volume": "Yorum sayısı"
     },
     "list": {
       "search": "Yorumlarda ara…",
@@ -556,20 +543,6 @@
       "select": "Bir güçlü yön seçin",
       "selectHint": "Listeden bir güçlü yön seçin",
       "stats": "{count, plural, one {# kez bahsedildi} other {# kez bahsedildi}} · %{pct} olumlu"
-    },
-    "trends": {
-      "apply": "Uygula",
-      "days": "{count} gün",
-      "wrongOrder": "Başlangıç tarihi bitiş tarihinden önce olmalı.",
-      "positive": "Olumlu, %",
-      "negative": "Olumsuz, %",
-      "average": "ort. {value}",
-      "noData": "Bu dönemde veri yok.",
-      "weekly": "Haftalık",
-      "monthly": "Aylık, kategori puanlarıyla",
-      "noWeeks": "Bu dönemde hafta yok.",
-      "noMonths": "Bu dönemde ay yok.",
-      "categories": "Kategoriler {month}: {scores}"
     },
     "reports": {
       "none": "Henüz rapor yok. İçe aktarma ve verilerin yeniden hesaplanmasından sonra oluşur.",
@@ -1244,7 +1217,23 @@
       "morningBriefDownload": "Resmi indir",
       "morningBriefCopyFailed": "Kopyalanamadı. Resmi indirip hotelkit’e yapıştırın.",
       "morningBriefToRun": "Çalıştırmaya git",
-      "morningBriefLoadFailed": "Sabah metni yüklenemedi."
+      "morningBriefLoadFailed": "Sabah metni yüklenemedi.",
+      "morningBriefEdit": "Düzenle",
+      "morningBriefEditDone": "Bitti",
+      "morningBriefEdited": "Elle değiştirildi. Yalnızca bugün ve bu cihazda geçerli.",
+      "morningBriefReset": "Değişiklikleri sil",
+      "morningBriefResetConfirm": "Tüm değişiklikler silinsin ve EMMA ile vardiya planındaki bilgiler yeniden gösterilsin mi?",
+      "morningBriefAddRow": "Satır ekle",
+      "morningBriefRowLabel": "Vardiya veya ekip",
+      "morningBriefFrom": "Başlangıç",
+      "morningBriefTo": "Bitiş",
+      "morningBriefNames": "Kişiler, virgülle ayrılmış",
+      "morningBriefLineLabel": "Başlık",
+      "morningBriefLineText": "Metin",
+      "morningBriefFigures": "Rakamlar",
+      "morningBriefMoveUp": "Yukarı taşı",
+      "morningBriefMoveDown": "Aşağı taşı",
+      "morningBriefRemoveRow": "Satırı kaldır"
     },
     "damagesPage": {
       "description": "Fotoğraflı kat hizmetleri raporları",
@@ -2018,6 +2007,7 @@
       "guides": "Kılavuzlar",
       "monitor-map": "Monitor Map",
       "event-radar": "Etkinlik radarı",
+      "occupancy-forecast": "Doluluk tahmini",
       "integrations": "Entegrasyonlar"
     }
   },
@@ -2684,11 +2674,25 @@
       "reference": "Referans / sipariş no.",
       "billing_email": "Fatura e-postası",
       "split": "Bölme",
+      "combined": "Toplu fatura",
       "remove_charge": "Kalem kaldır",
       "amount": "Tutar",
       "payment": "Ödeme",
       "stay_dates": "Konaklama tarihleri",
       "other": "Diğer"
+    },
+    "forward": {
+      "chip": "İlet",
+      "title": "Muhasebe için değil: bir seyahat acentesi bir rezervasyonun onaylanmasını istiyor.",
+      "text": "Puzzel e-postayı {to} adresine iletir ve talebi “{status}” yapar.",
+      "send": "İlet ve çöz",
+      "sending": "İletiliyor …",
+      "sent": "İletildi. Talep çözüldü.",
+      "failed": "İletilmedi.",
+      "unclear": "Lütfen Puzzel’de kontrol et.",
+      "answerInstead": "Bunun yerine kendin yanıtla",
+      "byHand": "{to} adresine ilet ve “{status}” yap",
+      "confirm": "Bu talebin en yeni e-postası {to} adresine iletilsin ve talep “{status}” yapılsın mı?"
     },
     "topic": {
       "invoice": "Fatura",
@@ -2697,6 +2701,7 @@
       "complaint": "Şikâyet",
       "cancellation": "İptal",
       "booking": "Rezervasyon",
+      "reconfirmation": "Acente için onay",
       "lost_and_found": "Kayıp eşya",
       "tax": "Vergi",
       "information": "Bilgi",
@@ -2715,6 +2720,7 @@
       },
       "unavailable": "Bu otel için EMMA girişi tanımlı değil, bu yüzden rezervasyon aranmıyor.",
       "notYet": "Henüz aranmadı",
+      "noAnswer": "EMMA henüz yanıt vermedi",
       "foundHidden": "Rezervasyon bulundu (hangisi olduğunu yalnızca rezervasyon erişimi olanlar görür)",
       "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen seçin}}",
       "chooseHidden": "Kesin değil: rezervasyon erişimi olan biri seçmeli",
@@ -2751,6 +2757,7 @@
         "colleague": "Gönderen: misafirle aynı şirket (e-posta adresi)",
         "company": "Gönderen: rezervasyondaki şirket adına yazıyor",
         "name": "Gönderen: rezervasyondaki ad, konaklama bilgileri uyuyor",
+        "code": "Gönderen: bu rezervasyonun kodunu kendisi yazdı",
         "name_only": "Göndereni kontrol edin: yalnızca ad uyuyor. E-postada kesin bir gün veya numara yok.",
         "other_email": "Göndereni kontrol edin: ad aynı, ama rezervasyonda başka bir e-posta adresi var.",
         "last_name": "Göndereni kontrol edin: yalnızca soyadı uyuyor.",
@@ -2840,7 +2847,9 @@
       "waiting": "Sırada",
       "fetching": "Alınıyor ve uyarlanıyor …",
       "writing": "Yazılıyor …",
-      "ready": "Kontrole hazır",
+      "ready": "Göndermeye hazır",
+      "waitingEmma": "EMMA bekleniyor",
+      "waitsForEmma": "EMMA şu anda yanıt vermiyor. EMMA rezervasyonu kontrol eder etmez yanıt kendiliğinden yazılır.",
       "notNeeded": "Gerekli değil",
       "confirmIt": "Lütfen onayla",
       "pdfs": "{count, plural, one {# PDF eklendi} other {# PDF eklendi}}",
@@ -3057,7 +3066,8 @@
       "type": {
         "ASSIGN": "Üstlenme",
         "STATUS": "Durum: {status}",
-        "REPLY": "Yanıt · sonra {status}"
+        "REPLY": "Yanıt · sonra {status}",
+        "FORWARD": "{to} adresine iletildi · sonra {status}"
       },
       "state": {
         "QUEUED": "Bekliyor",
@@ -3092,6 +3102,82 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Doluluk tahmini",
+    "description": "Gün başına gelişler, ayrılışlar ve boş odalar",
+    "asOf": "Son veri: {time}",
+    "asOfHint": "EMMA’dan son okuma. Her saat kendiliğinden yapılır.",
+    "refresh": "Yenile",
+    "reading": "EMMA okunuyor…",
+    "refreshTooSoon": "Son okuma iki dakikadan kısa süre önceydi. Birazdan tekrar deneyin.",
+    "refreshError": "Okuma başlatılamadı.",
+    "staleNotice": "EMMA son zamanlarda okunamadı. Gördüğünüz veriler: {time}.",
+    "loading": "Tahmin yükleniyor…",
+    "loadError": "Tahmin yüklenemedi.",
+    "retry": "Tekrar dene",
+    "neverRead": "EMMA’dan henüz veri yok. Yukarıda “Yenile”ye tıklayın.",
+    "neverReadFailed": "EMMA okunamadı, bu yüzden henüz veri yok.",
+    "prev": "Önceki",
+    "next": "Sonraki",
+    "today": "Bugün",
+    "tomorrow": "Yarın",
+    "yesterday": "Dün",
+    "inDays": "{count} gün sonra",
+    "daysAgo": "{count} gün önce",
+    "jumpTo": "Tarihe git",
+    "range": "Dönem",
+    "days": "{count} gün",
+    "total": "Toplam ({count} gün)",
+    "noReading": "Bu gün için veri yok",
+    "noReadingDay": "Bu gün için veri yok. EMMA bugün ve yaklaşık iki ay sonrası için okunur.",
+    "occupied": "{total} odadan {count} tanesi dolu",
+    "ofRooms": "{total} odadan",
+    "rooms": "{count} oda",
+    "roomsDelta": "{value} oda",
+    "guests": "{count} misafir",
+    "col": {
+      "day": "Gün",
+      "arrivals": "Gelişler",
+      "departures": "Ayrılışlar",
+      "stays": "Devam eden",
+      "inHouse": "Otelde",
+      "free": "Hâlâ boş",
+      "guests": "Misafirler"
+    },
+    "hint": {
+      "arrivals": "Bu gün gelen odalar",
+      "departures": "Bu gün ayrılan odalar",
+      "stays": "Misafiri zaten burada olan ve bir gece daha kalan odalar",
+      "inHouse": "Bu gece dolu odalar: devam edenler ve gelişler birlikte",
+      "free": "Bu gece için hâlâ satılabilecek odalar",
+      "guests": "Bu gece otelde uyuyan misafirler"
+    },
+    "availability": {
+      "full": "Dolu",
+      "nearlyFull": "Neredeyse dolu"
+    },
+    "house": {
+      "stays": "Devam eden",
+      "arrivals": "Gelişler",
+      "free": "Boş",
+      "blocked": "Bloke"
+    },
+    "peak": {
+      "average": "Ortalama doluluk",
+      "fullest": "En dolu gün",
+      "arrivals": "En çok geliş",
+      "departures": "En çok ayrılış"
+    },
+    "detail": {
+      "blocked": "Bloke odalar",
+      "guests": "Geceleyen misafirler",
+      "guestsValue": "{adults} yetişkin, {children} çocuk",
+      "groups": "Gruplar",
+      "tentative": "Opsiyonlar",
+      "pickup24h": "24 saatteki değişim",
+      "pickup7d": "7 gündeki değişim"
     }
   },
   "eventRadar": {
@@ -3566,6 +3652,204 @@
       "error": "Trafik verilerine şu anda kısmen ulaşılamıyor.",
       "loadError": "Trafik verileri yüklenemedi.",
       "preparing": "Sayım noktaları hazırlanıyor; ilk seferde birkaç dakika sürer."
+    }
+  },
+  "reviews": {
+    "loading": "Yükleniyor…",
+    "loadError": "Veriler yüklenemedi.",
+    "noReviews": "Bu dönemde değerlendirme yok.",
+    "average": "Ortalama",
+    "averagePer": {
+      "day": "Günlük ortalama",
+      "week": "Haftalık ortalama",
+      "month": "Aylık ortalama",
+      "quarter": "Çeyreklik ortalama",
+      "year": "Yıllık ortalama"
+    },
+    "averageOverall": "Tüm dönem: {score}",
+    "yearAgo": "Geçen yıl",
+    "running": "devam ediyor",
+    "reviewCount": "{count, plural, one {# değerlendirme} other {# değerlendirme}}",
+    "granularity": {
+      "label": "Gösterim",
+      "day": "Gün",
+      "week": "Hafta",
+      "month": "Ay",
+      "quarter": "Çeyrek",
+      "year": "Yıl"
+    },
+    "range": {
+      "label": "Dönem",
+      "30d": "30 gün",
+      "90d": "90 gün",
+      "6m": "6 ay",
+      "12m": "12 ay",
+      "year": "Bu yıl",
+      "all": "Tümü",
+      "from": "Başlangıç",
+      "to": "Bitiş"
+    },
+    "periodNames": {
+      "week": "{number}. hafta",
+      "quarter": "Ç{number}"
+    },
+    "bands": {
+      "top": "9–10",
+      "middle": "7–8",
+      "low": "1–6"
+    },
+    "averageIn": "Ortalama {span}",
+    "vsBefore": "önceki eşit uzunluktaki döneme göre ({score})",
+    "countBefore": "önceki {count}",
+    "topShare": "9 ve 10 oranı",
+    "ofReviews": "{total} değerlendirmenin {count} tanesi",
+    "per100": "100 çıkış başına değerlendirme",
+    "per100Hint": "Yalnızca Booking.com değil, tüm rezervasyon kanallarından çıkışlar",
+    "noDepartures": "Bu dönem için kayıtlı çıkış yok.",
+    "averageTitle": "Ortalama puan",
+    "countTitle": "Değerlendirme sayısı",
+    "clickHint": "Değerlendirmeleri görmek için bir noktaya tıklayın",
+    "tableTitle": {
+      "day": "Her gün",
+      "week": "Her hafta",
+      "month": "Her ay",
+      "quarter": "Her çeyrek",
+      "year": "Her yıl"
+    },
+    "table": {
+      "period": "Dönem",
+      "change": "Değişim",
+      "reviews": "Değerlendirme",
+      "spread": "Dağılım",
+      "per100": "100 çıkış başına",
+      "praise": "En çok övülen",
+      "complaint": "En çok eleştirilen",
+      "count": "Sayı"
+    },
+    "showMore": "Daha eskileri göster ({count})",
+    "liked": "Beğenilen",
+    "disliked": "Beğenilmeyen",
+    "noText": "Metin yok",
+    "openReview": "Tam değerlendirmeyi aç",
+    "openAll": "{count} değerlendirmenin tümünü aç",
+    "distributionTitle": "Hangi puan ne sıklıkta",
+    "by": {
+      "weekday": "Haftanın gününe göre",
+      "country": "Ülkeye göre",
+      "travelType": "Seyahat türüne göre",
+      "language": "Dile göre"
+    },
+    "current": {
+      "day": "Bugün",
+      "week": "Bu hafta",
+      "month": "Bu ay",
+      "year": "Bu yıl"
+    },
+    "before": {
+      "day": "Dün: {score}, {count} değerlendirme",
+      "week": "Geçen hafta aynı güne kadar: {score}, {count} değerlendirme",
+      "month": "Geçen ay aynı güne kadar: {score}, {count} değerlendirme",
+      "year": "Geçen yıl aynı güne kadar: {score}, {count} değerlendirme"
+    },
+    "noComparison": "Henüz karşılaştırma yok, veriler {date} tarihinden itibaren",
+    "allTime": "Tüm değerlendirmelerin ortalaması",
+    "allTimeHint": "{date} tarihinden beri {count, plural, one {# değerlendirme} other {# değerlendirme}}",
+    "goal": "Sonraki hedef",
+    "goalHint": "Bunun için 10 puanlı {count, plural, one {# değerlendirme} other {# değerlendirme}} daha gerekli",
+    "positive": "Olumlu değerlendirmeler",
+    "negativeShare": "Olumsuz: %{pct}",
+    "openAlerts": "Açık uyarılar",
+    "toAlerts": "Uyarıları gör",
+    "weeklyTitle": "Son 6 ay, hafta hafta",
+    "toTrends": "Günleri, ayları ve yılları gör",
+    "topStrengths": "En güçlü yönler",
+    "topProblems": "En sık sorunlar",
+    "nothingYet": "Henüz bir şey yok",
+    "runImport": "Şimdi içe aktar",
+    "importing": "İçe aktarılıyor…",
+    "lastImport": "Son içe aktarma: {status}",
+    "noImport": "Henüz içe aktarma yok",
+    "qr": {
+      "loading": "Yükleniyor…",
+      "loadError": "Veriler yüklenemedi.",
+      "newButton": "Yeni QR kodu",
+      "settingsButton": "Bağlantılar ve metinler",
+      "scans": "Taramalar",
+      "compareTitle": "En çok ne işe yarıyor?",
+      "groupLabel": "Karşılaştırma",
+      "group": {
+        "code": "Kart",
+        "placement": "Yer",
+        "material": "Tür"
+      },
+      "noScans": "Bu dönemde henüz hiçbir kod taranmadı.",
+      "share": "Pay",
+      "perPiece": "Adet başına tarama",
+      "perPieceHint": "Resepsiyondaki bir masa kartını odalardaki 188 adetle karşılaştırılabilir yapar. Adet sayısı gerekir.",
+      "effectTitle": "Daha çok tarama daha çok değerlendirme getiriyor mu?",
+      "effectHint": "Booking.com hangi değerlendirmenin hangi karttan geldiğini söylemez. Kart başına tarama ölçülebilir. Alttaki eğri işe yarayıp yaramadığını gösterir: kartlar yerleştirildikten sonra yükselmelidir.",
+      "scansPerWeek": "Haftalık taramalar",
+      "ratePerWeek": "Haftalık, 100 çıkış başına değerlendirme",
+      "reviewsPerWeek": "Haftalık değerlendirmeler",
+      "printTitle": "QR kodları ve baskı dosyaları",
+      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir. Afişler her zaman A3 boyutundadır. Bagaj etiketleri aynı numarayı taşıyan iki parçadan oluşur, biri bagaj, diğeri misafir içindir; her dosyada yeni numaralar vardır.",
+      "showArchived": "Arşivlenenleri göster ({count})",
+      "hideArchived": "Arşivlenenleri gizle",
+      "pieces": "{count} adet",
+      "lastScan": "son tarama {date}",
+      "neverScanned": "hiç taranmadı",
+      "print": {
+        "shop": "Matbaa için PDF",
+        "office": "PDF A4",
+        "officePoster": "PDF A3"
+      },
+      "edit": "Düzenle",
+      "archive": "Arşivle",
+      "restore": "Geri al",
+      "actionError": "Olmadı. Lütfen tekrar deneyin.",
+      "newTitle": "Yeni QR kodu",
+      "editTitle": "QR kodunu düzenle",
+      "name": "Ad",
+      "nameHint": "Yalnızca sizin için, örneğin “Masa kartı 3. kat”",
+      "material": "Tür",
+      "placement": "Yer",
+      "design": "Tasarım",
+      "designClassic": "Standart",
+      "quantity": "Kaç adet yerleştirildi?",
+      "quantityHint": "İsteğe bağlı, “Adet başına tarama” karşılaştırması için",
+      "cancel": "İptal",
+      "save": "Kaydet",
+      "create": "Oluştur",
+      "saveError": "Kaydedilemedi. Lütfen bilgileri kontrol edin.",
+      "settingsTitle": "Bağlantılar ve metinler",
+      "settings": {
+        "bookingReviewUrl": "Booking.com bağlantısı",
+        "bookingReviewUrlHint": "Hemen geçerli olur, basılmış kartlar için de",
+        "contactEmail": "Resepsiyon e-postası",
+        "contactEmailHint": "Masa kartlarının ikinci yüzündeki kodda yer alır (“Anything missing?”). Yeni baskı dosyaları için geçerlidir",
+        "voucherOfferDe": "Kupondaki teklif, Almanca",
+        "voucherOfferDeHint": "Yeni baskı dosyaları için geçerli",
+        "voucherOfferEn": "Kupondaki teklif, İngilizce",
+        "publicBaseUrl": "QR kodlarındaki adres",
+        "publicBaseUrlHint": "Yalnızca yeni baskı dosyaları için geçerli. Eski adresli kartlar kullanıldığı sürece o adres çalışmaya devam etmelidir."
+      },
+      "materials": {
+        "CARD_A7": "A7 kart",
+        "TENT": "Üçgen masa kartı",
+        "POSTER": "Afiş",
+        "VOUCHER": "İçecek kuponu",
+        "LUGGAGE": "Bagaj etiketi"
+      },
+      "placements": {
+        "ROOM": "Oda",
+        "HOUSEKEEPING": "Temizlikten sonra",
+        "CHECKIN": "Resepsiyon",
+        "CHECKOUT": "Check-out",
+        "BREAKFAST": "Kahvaltı",
+        "BAR": "Bar",
+        "ELEVATOR": "Asansör",
+        "OTHER": "Başka yer"
+      }
     }
   }
 }

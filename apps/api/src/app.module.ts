@@ -47,6 +47,7 @@ import { LoansModule } from './loans/loans.module';
 import { BreakfastModule } from './breakfast/breakfast.module';
 import { ActivityLogModule } from './activity-log/activity-log.module';
 import { ReviewAnalyzerModule } from './review-analyzer/review-analyzer.module';
+import { ReviewQrModule } from './review-qr/review-qr.module';
 import { ReviewReplyModule } from './review-reply/review-reply.module';
 import { PrintModule } from './print/print.module';
 import { CryptoModule } from './common/crypto/crypto.module';
@@ -104,6 +105,7 @@ import configuration from './config/configuration';
     BreakfastModule,
     ActivityLogModule,
     ReviewAnalyzerModule,
+    ReviewQrModule,
     ReviewReplyModule,
     PrintModule,
   ],

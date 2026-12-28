@@ -1,17 +1,26 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import clsx from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
 import {
+  applyMorningBriefEdits,
+  hasMorningBriefEdits,
   morningBriefHtml,
   morningBriefPlainText,
   type MorningBrief,
+  type MorningBriefEdits,
 } from '@housekeeping/shared';
 import { api } from '@/lib/api';
+import { loadMorningBriefEdits, saveMorningBriefEdits } from '@/lib/morning-brief-edits';
 import { renderMorningBriefPng } from '@/lib/morning-brief-image';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { APP_DARK_CARD } from '@/components/nav/AppPageChrome';
+import { MorningBriefEditor } from './MorningBriefEditor';
+
+/** Typing waits this long before the preview is drawn again. */
+const PREVIEW_DELAY_MS = 120;
 
 function canWriteClipboardItems(): boolean {
   return typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function';
@@ -20,6 +29,7 @@ function canWriteClipboardItems(): boolean {
 /**
  * Morning post for hotelkit: today's EMMA figures and shift plan as a card,
  * copied as a PNG (pastes as an image) or as a table with a plain-text fallback.
+ * Everything on the card can be changed by hand before it is copied.
  */
 export function MorningBriefDialog({
   open,
@@ -51,30 +61,55 @@ export function MorningBriefDialog({
   const [copied, setCopied] = useState<'image' | 'table' | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
 
+  const [editing, setEditing] = useState(false);
+  const [edits, setEdits] = useState<MorningBriefEdits>({});
+  const edited = hasMorningBriefEdits(edits);
+  const dateIso = brief?.dateIso;
   useEffect(() => {
-    if (!brief) {
+    if (dateIso) setEdits(loadMorningBriefEdits(dateIso));
+  }, [dateIso]);
+  const card = useMemo(() => (brief ? applyMorningBriefEdits(brief, edits) : undefined), [brief, edits]);
+
+  function changeEdits(next: MorningBriefEdits) {
+    if (!dateIso) return;
+    setEdits(next);
+    saveMorningBriefEdits(dateIso, hasMorningBriefEdits(next) ? next : null);
+  }
+
+  useEffect(() => {
+    if (!card) {
       setPreviewUrl(null);
       return;
     }
-    let url: string | null = null;
     let cancelled = false;
-    renderMorningBriefPng(brief)
-      .then((blob) => {
-        if (cancelled) return;
-        url = URL.createObjectURL(blob);
-        setPreviewUrl(url);
-      })
-      .catch(() => setPreviewUrl(null));
+    const id = window.setTimeout(() => {
+      renderMorningBriefPng(card)
+        .then((blob) => {
+          if (!cancelled) setPreviewUrl(URL.createObjectURL(blob));
+        })
+        .catch(() => {
+          if (!cancelled) setPreviewUrl(null);
+        });
+    }, PREVIEW_DELAY_MS);
     return () => {
       cancelled = true;
-      if (url) URL.revokeObjectURL(url);
+      window.clearTimeout(id);
     };
-  }, [brief]);
+  }, [card]);
+
+  // The old preview stays visible until the next one is there.
+  useEffect(
+    () => () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    },
+    [previewUrl],
+  );
 
   useEffect(() => {
     if (!open) {
       setCopied(null);
       setCopyFailed(false);
+      setEditing(false);
     }
   }, [open]);
 
@@ -85,11 +120,11 @@ export function MorningBriefDialog({
   }, [copied]);
 
   async function copyImage() {
-    if (!brief) return;
+    if (!card) return;
     setCopyFailed(false);
     try {
       if (!canWriteClipboardItems()) throw new Error('clipboard');
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderMorningBriefPng(brief) })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderMorningBriefPng(card) })]);
       setCopied('image');
     } catch {
       setCopyFailed(true);
@@ -97,14 +132,14 @@ export function MorningBriefDialog({
   }
 
   async function copyTable() {
-    if (!brief) return;
+    if (!card) return;
     setCopyFailed(false);
-    const text = morningBriefPlainText(brief);
+    const text = morningBriefPlainText(card);
     try {
       if (canWriteClipboardItems()) {
         await navigator.clipboard.write([
           new ClipboardItem({
-            'text/html': new Blob([morningBriefHtml(brief)], { type: 'text/html' }),
+            'text/html': new Blob([morningBriefHtml(card)], { type: 'text/html' }),
             'text/plain': new Blob([text], { type: 'text/plain' }),
           }),
         ]);
@@ -118,11 +153,11 @@ export function MorningBriefDialog({
   }
 
   async function downloadImage() {
-    if (!brief) return;
-    const url = URL.createObjectURL(await renderMorningBriefPng(brief));
+    if (!card) return;
+    const url = URL.createObjectURL(await renderMorningBriefPng(card));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Morgentext-${brief.dateIso}.png`;
+    a.download = `Morgentext-${card.dateIso}.png`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -136,13 +171,17 @@ export function MorningBriefDialog({
         timeZone: 'Europe/Zurich',
       }).format(new Date(brief.figuresAt))
     : null;
-  const hasShifts = brief?.sections.some((s) => s.rows.length > 0) ?? false;
+  const hasShifts = card?.sections.some((s) => s.rows.length > 0) ?? false;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div
         ref={panelRef}
-        className={`${APP_DARK_CARD} flex max-h-[92vh] w-full max-w-2xl flex-col shadow-lift`}
+        className={clsx(
+          APP_DARK_CARD,
+          'flex max-h-[92vh] w-full flex-col shadow-lift',
+          editing ? 'max-w-6xl' : 'max-w-2xl',
+        )}
         role="dialog"
         aria-modal="true"
         aria-labelledby="morning-brief-title"
@@ -154,11 +193,21 @@ export function MorningBriefDialog({
             </h2>
             <p className="mt-1 text-sm text-sidebar-muted">{t('morningBriefSubtitle')}</p>
           </div>
-          {figuresTime && (
-            <p className="pt-1 text-xs text-sidebar-muted">
-              {t('morningBriefFiguresAt', { time: figuresTime })}
-            </p>
-          )}
+          <div className="flex items-center gap-3">
+            {figuresTime && (
+              <p className="text-xs text-sidebar-muted">{t('morningBriefFiguresAt', { time: figuresTime })}</p>
+            )}
+            {brief && (
+              <button
+                type="button"
+                onClick={() => setEditing((on) => !on)}
+                aria-pressed={editing}
+                className="rounded-lg border border-sidebar-border bg-transparent px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10"
+              >
+                {editing ? t('morningBriefEditDone') : t('morningBriefEdit')}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-5">
@@ -189,14 +238,35 @@ export function MorningBriefDialog({
             </p>
           )}
 
-          {brief && previewUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- local blob preview of the generated card
-            <img
-              src={previewUrl}
-              alt={morningBriefPlainText(brief)}
-              className="mx-auto block w-full max-w-[640px] rounded-xl"
-            />
+          {edited && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-sidebar-border/60 px-3 py-2 text-sm text-sidebar-muted">
+              <span>{t('morningBriefEdited')}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(t('morningBriefResetConfirm'))) changeEdits({});
+                }}
+                className="font-medium text-white underline-offset-4 hover:underline"
+              >
+                {t('morningBriefReset')}
+              </button>
+            </div>
           )}
+
+          <div className={clsx(editing && 'grid items-start gap-6 lg:grid-cols-2')}>
+            {brief && editing && <MorningBriefEditor brief={brief} edits={edits} onChange={changeEdits} />}
+            {card && previewUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- local blob preview of the generated card
+              <img
+                src={previewUrl}
+                alt={morningBriefPlainText(card)}
+                className={clsx(
+                  'mx-auto block w-full max-w-[640px] rounded-xl',
+                  editing && 'lg:sticky lg:top-0',
+                )}
+              />
+            )}
+          </div>
 
           {copyFailed && (
             <p className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
@@ -209,7 +279,7 @@ export function MorningBriefDialog({
           <button
             type="button"
             onClick={() => void copyImage()}
-            disabled={!brief}
+            disabled={!card}
             className="rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white transition hover:bg-action/90 disabled:opacity-50"
           >
             {copied === 'image' ? t('morningBriefCopied') : t('morningBriefCopyImage')}
@@ -217,7 +287,7 @@ export function MorningBriefDialog({
           <button
             type="button"
             onClick={() => void copyTable()}
-            disabled={!brief}
+            disabled={!card}
             className="rounded-lg border border-sidebar-border bg-transparent px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 disabled:opacity-50"
           >
             {copied === 'table' ? t('morningBriefCopied') : t('morningBriefCopyTable')}
@@ -225,7 +295,7 @@ export function MorningBriefDialog({
           <button
             type="button"
             onClick={() => void downloadImage()}
-            disabled={!brief}
+            disabled={!card}
             className="rounded-lg px-3 py-2 text-sm font-medium text-sidebar-muted transition hover:bg-white/5 hover:text-white disabled:opacity-50"
           >
             {t('morningBriefDownload')}

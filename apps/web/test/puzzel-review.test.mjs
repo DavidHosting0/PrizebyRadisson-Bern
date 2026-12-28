@@ -18,7 +18,7 @@ const bundle = await build({
   format: 'esm',
   write: false,
 });
-const { meansNextStep, nextAutoStep, nextTicketId, sendCheck, severalCanFit, tickKey } = await import(
+const { forwardState, meansNextStep, nextAutoStep, nextTicketId, sendCheck, severalCanFit, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -151,4 +151,28 @@ test('ticking several is offered for all stays of a guest and for the rooms of o
   assert.equal(severalCanFit({}, [stay('1'), stay('2')]), false);
   assert.equal(severalCanFit({}, [stay('1', 'B-1')]), false);
   assert.equal(severalCanFit(undefined, [{ reservationId: '1', label: '1' }, { reservationId: '2', label: '2' }]), false);
+});
+
+test('forwardState: offered only when suggested, allowed and up to date', () => {
+  const forward = { to: 'hello@example.com', suggested: true };
+  const calm = { waiting: false, busy: false };
+  assert.equal(forwardState(ticket({ forward }), null, calm), 'offer');
+  assert.equal(forwardState(ticket(), null, calm), 'none', 'an older API');
+  assert.equal(forwardState(ticket({ forward: null }), null, calm), 'none');
+  assert.equal(forwardState(ticket({ forward: { ...forward, suggested: false } }), null, calm), 'none');
+  assert.equal(forwardState(ticket({ forward, status: 'RESOLVED' }), null, calm), 'none');
+  assert.equal(forwardState(ticket({ forward, permissions: { enabled: false, canAct: true } }), null, calm), 'none');
+  assert.equal(forwardState(ticket({ forward, permissions: { enabled: true, canAct: false } }), null, calm), 'none');
+  assert.equal(forwardState(ticket({ forward }), null, { waiting: true, busy: false }), 'wait');
+  assert.equal(forwardState(ticket({ forward }), null, { waiting: false, busy: true }), 'wait');
+  assert.equal(forwardState(ticket({ forward, messagesStale: true }), null, calm), 'wait');
+});
+
+test('forwardState: follows the forward that was started here', () => {
+  const calm = { waiting: false, busy: false };
+  const after = (status, over = {}) => forwardState(ticket({ forward: { to: 'hello@example.com', suggested: true }, ...over }), { status }, calm);
+  assert.deepEqual([after('QUEUED'), after('RUNNING')], ['sending', 'sending']);
+  assert.equal(after('SUCCEEDED', { status: 'RESOLVED', forward: null }), 'sent');
+  assert.equal(after('UNKNOWN'), 'unclear');
+  assert.equal(after('FAILED'), 'offer', 'a clear failure can be tried again');
 });

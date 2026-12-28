@@ -1975,7 +1975,7 @@ export class ArrivalCheckService implements OnModuleInit {
         }
         return `${categoryLabel}: alle Posten werden auf Folio 1 zusammengeführt …`;
       case 'DIRECT':
-        if (decision.source === 'CTRIP' || decision.source === 'APPSMEDIA_IOS') {
+        if (decision.source === 'CTRIP') {
           return `${categoryLabel}: alle Posten werden auf Folio 2 zusammengeführt …`;
         }
         return `${categoryLabel}: alle Posten werden auf Folio 1 zusammengeführt …`;

@@ -8,6 +8,18 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ReviewAnalyzerSettingsService } from './review-analyzer-settings.service';
 import { isoWeekParts, startOfUtcDay } from './review-utils';
+import {
+  addDays,
+  buildPeriodCards,
+  buildTimeline,
+  dateKey,
+  keyToDate,
+  nextScoreGoal,
+  periodStart,
+  type TimelineReview,
+} from './review-timeline.logic';
+import { zurichDateKey } from '../event-radar/event-radar-time';
+import type { ReviewGranularity, ReviewTimeline } from '@housekeeping/shared';
 import { ClaudeService } from '../ai/claude.service';
 
 const HYPOTHESIS_SCHEMA = {
@@ -335,21 +347,25 @@ export class ReviewAnalyticsService {
     const settings = await this.settingsSvc.get();
     if (!settings.alertEnabled) return;
 
+    // Days without a review are stored with score 0. They say nothing about the score, so they
+    // neither count as today's result nor into the baseline.
     const dailies = await this.prisma.dailyReviewMetric.findMany({
-      where: { hotelKey },
+      where: { hotelKey, reviewCount: { gt: 0 } },
       orderBy: { date: 'desc' },
-      take: 30,
+      take: 15,
     });
     if (dailies.length < 8) return;
     const today = dailies[0]!;
-    const baseline = dailies.slice(1, 15);
+    const baseline = dailies.slice(1);
+    // Only a fresh day is news; without this the same old day would raise an alert every day.
+    const fresh = Date.now() - today.date.getTime() < 2 * 86_400_000;
     const avgScore = baseline.reduce((s, d) => s + d.averageScore, 0) / baseline.length;
     const avgNeg = baseline.reduce((s, d) => s + d.negativePct, 0) / baseline.length;
     const scoreStd = Math.sqrt(
       baseline.reduce((s, d) => s + (d.averageScore - avgScore) ** 2, 0) / baseline.length,
     );
 
-    if (today.averageScore < avgScore - Math.max(settings.scoreDropThreshold, scoreStd)) {
+    if (fresh && today.averageScore < avgScore - Math.max(settings.scoreDropThreshold, scoreStd)) {
       await this.createAlertOnce(
         hotelKey,
         ReviewAlertType.SCORE_DROP,
@@ -359,7 +375,7 @@ export class ReviewAnalyticsService {
         { date: today.date, today: today.averageScore, baseline: avgScore },
       );
     }
-    if (today.negativePct > avgNeg * settings.topicSpikeMultiplier && today.reviewCount >= 3) {
+    if (fresh && today.negativePct > avgNeg * settings.topicSpikeMultiplier && today.reviewCount >= 3) {
       await this.createAlertOnce(
         hotelKey,
         ReviewAlertType.ANOMALY,
@@ -535,6 +551,63 @@ export class ReviewAnalyticsService {
     }
   }
 
+  /**
+   * Averages per day, week, month, quarter or year, straight from the stored reviews (not from
+   * the metric tables, which are only refreshed hourly).
+   */
+  async timeline(opts: { granularity: ReviewGranularity; from: string; to: string }): Promise<ReviewTimeline> {
+    const { hotelKey } = await this.settingsSvc.get();
+    const { granularity } = opts;
+    const from = periodStart(opts.from, granularity);
+    const days = Math.round((keyToDate(opts.to).getTime() - keyToDate(from).getTime()) / 86_400_000) + 1;
+    // Far enough back for "same period last year" and for the span before.
+    const since = addDays(from, -Math.max(days, 370));
+    const [rows, departuresByDay] = await Promise.all([
+      this.prisma.guestReview.findMany({
+        where: { hotelKey, reviewedAt: { gte: keyToDate(since), lt: keyToDate(addDays(opts.to, 1)) } },
+        select: {
+          reviewedAt: true,
+          score: true,
+          language: true,
+          guestCountry: true,
+          travelType: true,
+          mentions: { select: { polarity: true, topic: { select: { name: true } } } },
+        },
+      }),
+      this.departuresByDay(from, opts.to),
+    ]);
+    const topics = (row: (typeof rows)[number], polarity: ReviewMentionPolarity) =>
+      row.mentions.filter((m) => m.polarity === polarity).map((m) => m.topic.name);
+    return buildTimeline({
+      reviews: rows.map(
+        (r): TimelineReview => ({
+          reviewedAt: r.reviewedAt,
+          score: r.score,
+          language: r.language,
+          guestCountry: r.guestCountry,
+          travelType: r.travelType,
+          positiveTopics: topics(r, ReviewMentionPolarity.POSITIVE),
+          negativeTopics: topics(r, ReviewMentionPolarity.NEGATIVE),
+        }),
+      ),
+      granularity,
+      from: opts.from,
+      to: opts.to,
+      today: zurichDateKey(new Date()),
+      departuresByDay,
+    });
+  }
+
+  /** Departed bookings per day (all booking channels) from the EMMA stay history. */
+  private async departuresByDay(from: string, to: string): Promise<Map<string, number>> {
+    const rows = await this.prisma.$queryRaw<Array<{ day: Date; departures: number }>>`
+      SELECT "departureDate" AS "day", COUNT(DISTINCT "reservationId")::int AS "departures"
+      FROM "RoomGuestStay"
+      WHERE "departureDate" BETWEEN ${keyToDate(from)}::date AND ${keyToDate(to)}::date
+      GROUP BY "departureDate"`;
+    return new Map(rows.map((r) => [dateKey(r.day), r.departures]));
+  }
+
   async overview(hotelKey: string) {
     const now = new Date();
     const dayAgo = new Date(now.getTime() - 86400000);
@@ -582,6 +655,9 @@ export class ReviewAnalyticsService {
     });
 
     return {
+      periods: buildPeriodCards(all, zurichDateKey(now)),
+      nextGoal: nextScoreGoal(all),
+      dataSince: all.length ? dateKey(all.reduce((min, r) => (r.reviewedAt < min.reviewedAt ? r : min)).reviewedAt) : null,
       averageScore,
       reviewCount: all.length,
       positivePct: pct(ReviewSentiment.POSITIVE),

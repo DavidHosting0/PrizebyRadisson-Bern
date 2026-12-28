@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -46,7 +47,6 @@ type LocaleCtx = {
 const LocaleContext = createContext<LocaleCtx | null>(null);
 
 function readCookieLocale(): string | null {
-  if (typeof document === 'undefined') return null;
   const match = document.cookie.match(new RegExp(`${COOKIE_KEY}=([^;]+)`));
   return match?.[1] ?? null;
 }
@@ -54,17 +54,24 @@ function readCookieLocale(): string | null {
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const { user, refreshMe } = useAuth();
   const queryClient = useQueryClient();
-  const [locale, setLocaleState] = useState<SupportedLocale>(() => {
-    if (typeof window === 'undefined') return DEFAULT_LOCALE;
-    return resolveLocale(readCookieLocale(), navigator.language);
-  });
+  // The first render must match the server's HTML, which is the same for everybody (the pages are
+  // static). Anything read from the browser here makes React rebuild the whole page.
+  const [locale, setLocaleState] = useState<SupportedLocale>(DEFAULT_LOCALE);
+
+  // The reader's language follows right after mounting, before the browser paints again.
+  useLayoutEffect(() => {
+    setLocaleState(resolveLocale(readCookieLocale(), navigator.language));
+  }, []);
+
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   useEffect(() => {
     if (user?.preferredLocale) {
       const next = resolveLocale(user.preferredLocale);
       setLocaleState(next);
       document.cookie = `${COOKIE_KEY}=${next};path=/;max-age=31536000`;
-      document.documentElement.lang = next;
     }
   }, [user?.preferredLocale]);
 
@@ -72,7 +79,6 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     async (next: SupportedLocale) => {
       setLocaleState(next);
       document.cookie = `${COOKIE_KEY}=${next};path=/;max-age=31536000`;
-      document.documentElement.lang = next;
       try {
         await api('/users/me/locale', {
           method: 'PATCH',

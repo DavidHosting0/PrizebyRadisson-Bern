@@ -9,6 +9,7 @@
   --chart-grid: rgb(255 255 255 / 0.09);
   --chart-axis: #94a3b8;
   --chart-line: rgb(148 163 184 / 0.4);
+  --chart-surface: #141d2a;
   --chart-tip: #0f172a;
   --chart-tip-line: #334155;
   --chart-tip-text: #e2e8f0;
@@ -28,6 +29,7 @@ html[data-theme='light'] {
   --chart-grid: rgb(27 37 51 / 0.1);
   --chart-axis: #59677a;
   --chart-line: rgb(27 37 51 / 0.25);
+  --chart-surface: #fff;
   --chart-tip: #fff;
   --chart-tip-line: #dde3eb;
   --chart-tip-text: #1b2533;

@@ -52,7 +52,9 @@ export function ReservationCheck({
       <div className="space-y-3 text-sm">
         {requests.map((r, i) => {
           const result = search?.results.find((x) => x.requestIndex === i) ?? null;
-          const seen = result && result.status !== 'skipped' ? result : null;
+          // "Not found" is true only once EMMA itself has answered.
+          const unanswered = ticket.waitsForEmma === true && result?.status === 'not_found';
+          const seen = result && result.status !== 'skipped' && !unanswered ? result : null;
           const match = seen?.status === 'found' ? seen.match : null;
           const doubt = seen?.sender?.fits === false;
           const stays = seen?.status === 'found' ? staysOf(seen) : [];
@@ -110,7 +112,7 @@ export function ReservationCheck({
                         busy={busy}
                       />
                     ) : (
-                      <span className="text-slate-300">{searching ? t('search.searching') : lookupVerdict(r, t).text}</span>
+                      <span className="text-slate-300">{searching ? t('search.searching') : unanswered ? t('search.noAnswer') : lookupVerdict(r, t).text}</span>
                     )}
                   </div>
                   {canDecide && search && (

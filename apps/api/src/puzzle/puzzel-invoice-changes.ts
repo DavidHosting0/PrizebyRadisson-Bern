@@ -6,16 +6,19 @@ import type { ChangeField, GuestRequest, InvoiceChange } from './puzzel-guest-re
 import { isChannel } from './puzzel-sender-check';
 
 /**
- * Which of the guest's wishes are written into the invoice PDF, and which have
- * to be changed in the hotel system. Only who the invoice is made out to goes
- * into the PDF (name, company, address, VAT number, reference). Amounts,
- * dates, charges and payments are bookkeeping: they are changed in EMMA, and
- * the invoice is fetched again afterwards.
+ * Which of the guest's wishes are written into the invoice PDF, and which are
+ * not. Only who the invoice is made out to goes into the PDF (name, company,
+ * address, VAT number, reference). Amounts, dates, charges and payments are
+ * bookkeeping: only EMMA can change them. They do not hold the invoice back
+ * (the user's rule, 2026-12-26: everything is prepared by itself): it is
+ * attached as it is, staff see what is left, and the reply does not say that
+ * it was done. What only the guest can tell, like the address of the company,
+ * is asked for in the reply.
  */
 
 const PDF_FIELDS: ChangeField[] = ['recipient_name', 'company_name', 'address', 'vat_number', 'reference'];
-/** Not on the invoice at all: where to send it. */
-const NOT_ON_INVOICE: ChangeField[] = ['billing_email'];
+/** Not on the invoice at all: where to send it, and one invoice for several reservations, which the hotel does not have. */
+const NOT_ON_INVOICE: ChangeField[] = ['billing_email', 'combined'];
 
 const FIELD_NAME: Record<ChangeField, string> = {
   recipient_name: 'Empfänger',
@@ -26,30 +29,50 @@ const FIELD_NAME: Record<ChangeField, string> = {
   reference: 'Referenz',
   billing_email: 'Rechnungs-E-Mail',
   split: 'Aufteilung',
+  combined: 'Gesamtrechnung',
   remove_charge: 'Position entfernen',
   amount: 'Betrag',
   payment: 'Zahlung',
   stay_dates: 'Aufenthaltsdaten',
   other: 'Sonstiges',
 };
+/** What the reply asks the guest for. */
+const ASK_FOR: Partial<Record<ChangeField, string>> = {
+  recipient_name: 'Name, auf den die Rechnung lauten soll',
+  company_name: 'Name der Firma, auf die die Rechnung lauten soll',
+  address: 'vollständige Rechnungsadresse (Strasse, Postleitzahl, Ort, Land)',
+  vat_number: 'USt-Nummer der Firma',
+  reference: 'Referenz oder Bestellnummer, die auf die Rechnung soll',
+};
 
 export const inPdf = (r: Pick<GuestRequest, 'changes'>): InvoiceChange[] => r.changes.filter((c) => PDF_FIELDS.includes(c.field));
 
-/** What has to be done in EMMA first, in German; empty when the PDF is enough. */
+/** What the PDF cannot show and only EMMA can change, in German; empty when the PDF is enough. */
 export function inEmma(r: Pick<GuestRequest, 'changes' | 'action'>): string[] {
   const names = r.changes.filter((c) => !PDF_FIELDS.includes(c.field) && !NOT_ON_INVOICE.includes(c.field)).map((c) => FIELD_NAME[c.field]);
   if (names.length) return [...new Set(names)];
   // The guest wants another invoice, but does not say what is different.
-  if ((r.action === 'correct_and_reissue' || r.action === 'new_or_additional_invoice') && !inPdf(r).length) return ['Korrektur laut Mail'];
+  if ((r.action === 'correct_and_reissue' || r.action === 'new_or_additional_invoice') && !r.changes.length) return ['Korrektur laut Mail'];
   return [];
+}
+
+const SHORT_WISH = 60;
+/** The same with what the guest wrote, one entry per wish: "Betrag (CHF 100)". */
+export function leftWishes(r: Pick<GuestRequest, 'changes' | 'action'>): string[] {
+  const left = r.changes.filter((c) => !PDF_FIELDS.includes(c.field) && !NOT_ON_INVOICE.includes(c.field));
+  if (!left.length) return inEmma(r);
+  const short = (s: string) => (s.length > SHORT_WISH ? `${s.slice(0, SHORT_WISH - 1)}…` : s);
+  return [...new Set(left.map((c) => [FIELD_NAME[c.field], c.value || c.note ? `(${short((c.value || c.note)!.replace(/\s+/g, ' ').trim())})` : ''].filter(Boolean).join(' ')))];
 }
 
 export type RecipientProposal = {
   lines: string[];
   /** False: the invoice already shows what the guest wants. */
   changed: boolean;
-  /** Why a person has to look at it first (German); empty: clear enough to do it alone. */
+  /** Why it cannot be written like this (German); empty: clear enough to do it alone. */
   doubts: string[];
+  /** Those of the doubts that only the guest can clear up: what to ask for (German). */
+  missing: string[];
   /** Worth a look, but no reason to wait (German). */
   hints: string[];
 };
@@ -103,12 +126,17 @@ export function addressLines(value: string): string[] {
  */
 export function proposeRecipient(current: string[], request: Pick<GuestRequest, 'changes'>, emma = false): RecipientProposal {
   const doubts: string[] = [];
+  const missing: string[] = [];
+  const askFor = (doubt: string, what: string) => {
+    doubts.push(doubt);
+    missing.push(what);
+  };
   const changes = inPdf(request);
   const wish = (field: ChangeField): string | null => {
     const all = changes.filter((c) => c.field === field);
     const values = [...new Map(all.flatMap((c) => (c.value?.trim() ? [[squeeze(c.value), c.value.trim()] as const] : []))).values()];
-    if (all.length && !values.length) doubts.push(`${FIELD_NAME[field]} ist nicht genannt`);
-    if (values.length > 1) doubts.push(`${FIELD_NAME[field]} ist mehrmals verschieden genannt`);
+    if (all.length && !values.length) askFor(`${FIELD_NAME[field]} ist nicht genannt`, ASK_FOR[field] ?? FIELD_NAME[field]);
+    if (values.length > 1) askFor(`${FIELD_NAME[field]} ist mehrmals verschieden genannt`, `${ASK_FOR[field] ?? FIELD_NAME[field]}: welche Angabe gilt`);
     return values[0] ?? null;
   };
   const [company, person, address, vat, reference] = [wish('company_name'), wish('recipient_name'), wish('address'), wish('vat_number'), wish('reference')];
@@ -126,7 +154,7 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   const same = !newNames.length || (oldNames.length > 0 && newNames.some((n) => related(n, oldNames[0])));
 
   // Made out to a booking platform, and the mail names only an address or a VAT number: those are not the platform's.
-  if (!newNames.length && (address || vat) && oldNames.length && isChannel(oldNames[0])) doubts.push('Der Name des neuen Empfängers fehlt');
+  if (!newNames.length && (address || vat) && oldNames.length && isChannel(oldNames[0])) askFor('Der Name des neuen Empfängers fehlt', 'Name (Firma oder Person), auf den die Rechnung lauten soll');
 
   const hints: string[] = [];
   let place = same ? oldAddress : [];
@@ -134,14 +162,19 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
     const parts = addressLines(address).filter((l) => !names.some((n) => squeeze(n) === squeeze(l)));
     const sorted = emmaAddress(parts, { vat: vat ?? (same ? numbers[0] : null), current });
     place = sorted.lines;
-    if (!sorted.clear) doubts.push('Die Adresse ist unvollständig oder nicht eindeutig');
+    if (!place.some((l) => /\d/.test(l))) askFor('Die Adresse ist unvollständig', ASK_FOR.address!);
+    // Written as in the mail: the guest gets what they asked for, and staff see that it could not be sorted.
+    else if (!sorted.clear) hints.push('Die Adresse steht so da, wie sie in der Mail steht');
     else if (sorted.noCountry) hints.push('Das Land ist nicht genannt');
   } else if (address) {
     // People often write the company into the address as well.
     place = addressLines(address).filter((l) => !names.some((n) => squeeze(n) === squeeze(l)));
-    if (!place.some((l) => /\d/.test(l))) doubts.push('Die Adresse ist unvollständig');
+    if (!place.some((l) => /\d/.test(l))) askFor('Die Adresse ist unvollständig', ASK_FOR.address!);
+  } else if (!same && (company || vat)) {
+    askFor('Die Adresse des neuen Empfängers fehlt', ASK_FOR.address!);
   } else if (!same) {
-    doubts.push('Die Adresse des neuen Empfängers fehlt');
+    // A guest who only wants their own name on it: that is enough, a company needs its address.
+    hints.push('Ohne Adresse, die Mail nennt keine');
   }
   if (emma) return emmaProposal();
   const vatLines = vat ? [VAT_LINE.test(vat) ? vat : `VAT No.: ${vat}`] : same ? oldVat : [];
@@ -154,20 +187,23 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   const already = newNames.every((n) => shown.includes(squeeze(n))) && wanted.every((w) => shown.some((l) => l.endsWith(w)));
   const changed = newNames.length + wanted.length > 0 && !already;
   if (changed && !current.length) doubts.push('Der Empfänger wurde auf der Rechnung nicht gefunden');
-  return { lines: changed ? lines : current, changed, doubts: [...new Set(doubts)], hints };
+  return { lines: changed ? lines : current, changed, doubts: [...new Set(doubts)], missing: [...new Set(missing)], hints: changed ? hints : [] };
 
   function emmaProposal(): RecipientProposal {
     // The company number below the VAT number stays with the same company.
-    const top = vat ? [bareNumber(vat), ...(same ? numbers.slice(1) : [])] : same ? numbers : [];
-    if (vat && !isCompanyNumber(top[0])) doubts.push('Die USt-Nummer ist nicht eindeutig');
+    const known = !!vat && isCompanyNumber(bareNumber(vat));
+    const top = known ? [bareNumber(vat!), ...(same ? numbers.slice(1) : [])] : same ? numbers.slice(vat ? 1 : 0) : [];
+    // Not a number as EMMA has them above the name: below the address, as the guest wrote it.
+    const below = vat && !known ? [VAT_LINE.test(vat) ? vat : `VAT No.: ${vat}`] : [];
+    if (below.length) hints.push('Die USt-Nummer steht so da, wie sie in der Mail steht');
     const ref = reference ? [REF_LINE.test(reference) ? reference : `Ref.: ${reference}`] : same ? oldRef : [];
-    const next = [...top, ...names, ...place, ...ref];
+    const next = [...top, ...names, ...place, ...below, ...ref];
     // Only the case of the letters differs: EMMA keeps its spelling.
     const asWanted = next.map(squeeze).join('\n') === current.map(squeeze).join('\n');
     const wants = newNames.length + (address ? 1 : 0) + (vat ? 1 : 0) + (reference ? 1 : 0) > 0;
     if (wants && !current.length) doubts.push('Der Empfänger wurde auf der Rechnung nicht gefunden');
     const differs = wants && !asWanted;
-    return { lines: differs ? next : current, changed: differs, doubts: [...new Set(doubts)], hints: differs ? hints : [] };
+    return { lines: differs ? next : current, changed: differs, doubts: [...new Set(doubts)], missing: [...new Set(missing)], hints: differs ? hints : [] };
   }
 }
 
@@ -175,6 +211,21 @@ export type EditOutcome =
   /** note: what was changed, for the person who checks; null when the invoice already was as wanted. */
   | { ok: true; pdf: Buffer; note: string | null }
   | { ok: false; why: string };
+
+/**
+ * What the guest still has to say before this invoice can be made out as they
+ * want; empty when nothing is missing, or when the guest could not help either.
+ */
+export async function missingForWishes(pdf: Buffer, request: Pick<GuestRequest, 'changes'>, known: Known): Promise<string[]> {
+  if (!inPdf(request).length) return [];
+  try {
+    const { recipient } = await readInvoice(pdf, known);
+    return proposeRecipient(recipient?.lines ?? [], request, recipient?.emma).missing;
+  } catch (e) {
+    if (e instanceof InvoicePdfError) return [];
+    throw e;
+  }
+}
 
 const show = (s: string) => `«${s.length > 40 ? `${s.slice(0, 39)}…` : s}»`;
 
