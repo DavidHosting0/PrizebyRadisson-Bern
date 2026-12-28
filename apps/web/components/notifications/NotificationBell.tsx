@@ -6,27 +6,32 @@ import { useRouter } from 'next/navigation';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import type { CSSProperties } from 'react';
-import type { NotificationDto } from '@housekeeping/shared';
+import { intlLocale, type NotificationDto, type SupportedLocale } from '@housekeeping/shared';
 import { IconBell } from '@/components/icons';
 import { DuoBell } from '@/components/nav/duotone-icons';
 import { useNotifications } from '@/lib/hooks/useNotifications';
 import { useListKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { resolveNotificationText } from '@/lib/notification-text';
+import { useLocale } from '@/lib/locale-context';
 
 const MENU_WIDTH = 352;
 const MENU_MIN_HEIGHT = 160;
 const GAP = 4;
 const VIEWPORT_PAD = 8;
 
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(
+  iso: string,
+  t: ReturnType<typeof useTranslations<'notifications'>>,
+  locale: SupportedLocale,
+): string {
   const d = new Date(iso);
   const diff = Date.now() - d.getTime();
   const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t('justNow');
+  if (mins < 60) return t('minutesAgo', { count: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (hrs < 24) return t('hoursAgo', { count: hrs });
+  return d.toLocaleDateString(intlLocale(locale), { month: 'short', day: 'numeric' });
 }
 
 function useNotificationText() {
@@ -88,6 +93,7 @@ function useMenuPosition(open: boolean, buttonRef: React.RefObject<HTMLButtonEle
 export function NotificationBell({ variant = 'default' }: { variant?: 'default' | 'onDark' | 'bar' }) {
   const router = useRouter();
   const t = useTranslations('notifications');
+  const { locale } = useLocale();
   const resolveText = useNotificationText();
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
@@ -192,7 +198,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                 >
                   <p className="text-sm font-medium text-ink">{title}</p>
                   <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{body}</p>
-                  <p className="mt-1 text-[10px] text-ink-muted">{formatRelativeTime(n.createdAt)}</p>
+                  <p className="mt-1 text-[10px] text-ink-muted">{formatRelativeTime(n.createdAt, t, locale)}</p>
                 </button>
               </li>
             );
@@ -218,7 +224,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                   : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
               )
         }
-        aria-label={`${t('title')}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+        aria-label={`${t('title')}${unreadCount > 0 ? `, ${t('unread', { count: unreadCount })}` : ''}`}
         aria-expanded={open}
         aria-haspopup="menu"
       >

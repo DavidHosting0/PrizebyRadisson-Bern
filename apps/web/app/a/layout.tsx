@@ -65,6 +65,7 @@ const AREA_ICONS: Record<string, ComponentType<{ className?: string }>> = {
 
 type AdminNavDef = {
   id: string;
+  /** Shown as it is when `admin.nav` has no text for the entry. */
   label: string;
   items: Array<{ href: string; label: string }>;
 };
@@ -76,6 +77,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const phone = useIsPhone();
   const t = useTranslations('common');
   const tAdmin = useTranslations('admin');
+  const tNav = useTranslations('admin.nav');
   const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
@@ -135,8 +137,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       },
     ];
 
-    return defs.map((def) => ({ ...def, icon: AREA_ICONS[def.id] ?? DuoSetup }));
-  }, [tAdmin]);
+    // Names in the reader's language: by area id, and by the last part of the address of a page.
+    const text = (key: string, label: string) => (tNav.has(key) ? tNav(key) : label);
+    return defs.map((def) => ({
+      ...def,
+      label: text(def.id === 'data-keys' ? 'data-area' : def.id, def.label),
+      items: def.items.map((item) => ({ ...item, label: text(item.href.replace('/a/', ''), item.label) })),
+      icon: AREA_ICONS[def.id] ?? DuoSetup,
+    }));
+  }, [tAdmin, tNav]);
 
   const pageBar = useMemo(() => {
     const href = matchNavHref(pathname, areas.flatMap((area) => area.items.map((item) => item.href)), '/a');

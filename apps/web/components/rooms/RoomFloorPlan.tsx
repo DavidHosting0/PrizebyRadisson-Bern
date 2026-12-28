@@ -7,10 +7,10 @@ import {
   compareRoomNumbers,
   floorFromRoomNumber,
   floorPlanGridCols,
-  formatFloorLabel,
 } from '@housekeeping/shared';
 import type { RoomOccupancy } from '@housekeeping/shared';
 import { api } from '@/lib/api';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
 import { StatusBadge, roomStatusLabel } from '@/components/StatusBadge';
 import { FloorPlanCanvasFrame, floorTabClass } from '@/components/rooms/FloorPlanChrome';
 import { RoomOccupancyBadges, RoomOccupancyGuestLine } from '@/components/rooms/RoomOccupancyDisplay';
@@ -227,6 +227,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
   const t = useTranslations('floorPlan');
   const tOccupancy = useTranslations('occupancy');
   const tRoom = useTranslations('room.status');
+  const floorLabel = useFloorLabel();
 
   const labels: FloorPlanLabels = useMemo(
     () => ({
@@ -380,7 +381,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
               onClick={() => setActiveFloor(f)}
               className={`min-h-[40px] shrink-0 rounded-lg px-3.5 text-sm font-medium transition-colors sm:px-4 ${floorTabClass(activeFloor === f)}`}
             >
-              {formatFloorLabel(f)}
+              {floorLabel(f)}
             </button>
           ))}
           {unplaced.length > 0 && (
@@ -464,7 +465,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
         {typeof activeFloor === 'number' && savedPlan?.layout?.length ? (
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-white">{formatFloorLabel(activeFloor)}</h2>
+              <h2 className="text-base font-semibold tracking-tight text-white">{floorLabel(activeFloor)}</h2>
               <span className="inline-flex items-center rounded-full border border-sidebar-border/60 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
                 {t('customAdminLayout')}
               </span>
@@ -533,7 +534,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
         ) : typeof activeFloor === 'number' && oneToSixLayout ? (
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-white">{formatFloorLabel(activeFloor)}</h2>
+              <h2 className="text-base font-semibold tracking-tight text-white">{floorLabel(activeFloor)}</h2>
               <span className="inline-flex items-center rounded-full border border-sidebar-border/60 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
                 {t('physicalLayout')}
               </span>
@@ -599,7 +600,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
             return (
               <section key={f}>
                 <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-sidebar-muted">
-                  {formatFloorLabel(f)}
+                  {floorLabel(f)}
                 </h2>
                 <div {...tileGrid(list.length)}>
                   {list.map((r) => roomButton(r, onRoomClick, labels, countFor(r.id)))}

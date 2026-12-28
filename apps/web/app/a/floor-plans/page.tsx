@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
-import { formatFloorLabel } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { FloorPlanCanvasFrame } from '@/components/rooms/FloorPlanChrome';
 import { Button } from '@/components/ui/Button';
 import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
 
 type LayoutElement = {
   id: string;
@@ -24,6 +25,7 @@ type RoomRow = { id: string; roomNumber: string; floor: number | null };
 type PlanRow = { floor: number; layout: LayoutElement[]; updatedAt: string };
 
 const FLOOR_CHOICES = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8];
+const ELEMENT_KINDS: LayoutElement['kind'][] = ['room', 'corridor', 'elevator', 'staff', 'glass'];
 const GRID_COLS = 30;
 const GRID_ROWS = 14;
 
@@ -33,6 +35,14 @@ function newId() {
 
 export default function AdminFloorPlansPage() {
   const qc = useQueryClient();
+  const t = useTranslations('admin.floorPlanPage');
+  const tPlan = useTranslations('floorPlan');
+  const tCol = useTranslations('frontOfficeBackup.col');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
+  const floorLabel = useFloorLabel();
+  const kindLabel = (kind: LayoutElement['kind']): string =>
+    kind === 'room' ? tCol('room') : kind === 'corridor' ? tPlan('corridorName') : tPlan(kind);
   const [floor, setFloor] = useState<number>(2);
   const [copyFromFloor, setCopyFromFloor] = useState<number>(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -84,20 +94,16 @@ export default function AdminFloorPlansPage() {
       }),
     onSuccess: () => {
       setSaveError(null);
-      setSaveMessage(`Saved ${layoutLabel(floor)} layout.`);
+      setSaveMessage(t('saved', { floor: floorLabel(floor) }));
       qc.invalidateQueries({ queryKey: ['admin-floor-plan', floor] });
       qc.invalidateQueries({ queryKey: ['floor-plan-layout', floor] });
     },
     onError: (e: unknown) => {
-      const msg = e instanceof Error ? e.message : 'Unknown save error';
+      const msg = e instanceof Error ? e.message : tToast('error');
       setSaveMessage(null);
       setSaveError(msg);
     },
   });
-
-  function layoutLabel(f: number) {
-    return formatFloorLabel(f);
-  }
 
   function addElement(el: LayoutElement) {
     setSelectedId(el.id);
@@ -195,8 +201,8 @@ export default function AdminFloorPlansPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Floor plan builder"
-        description="Admin category to create custom floor plans (rooms, corridors, elevators, staff areas)."
+        title={t('title')}
+        description={t('subtitle')}
         actions={<AppChromeTools />}
       />
       <AppPageBody>
@@ -204,9 +210,9 @@ export default function AdminFloorPlansPage() {
       <div className={APP_DARK_CARD + ' space-y-4 p-4 md:p-6'}>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="text-xs font-medium text-sidebar-muted">Floor</span>
+            <span className="text-xs font-medium text-sidebar-muted">{tPlan('floor')}</span>
             <nav
-              aria-label="Edit floor"
+              aria-label={t('chooseFloor')}
               className="flex w-full max-w-full overflow-x-auto rounded-xl border border-sidebar-border bg-sidebar p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               <div className="flex min-w-min flex-1 flex-wrap gap-1">
@@ -219,7 +225,7 @@ export default function AdminFloorPlansPage() {
                       floor === f ? 'bg-action text-white shadow-md' : 'bg-transparent text-sidebar-muted hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    {formatFloorLabel(f)}
+                    {floorLabel(f)}
                   </button>
                 ))}
               </div>
@@ -231,10 +237,10 @@ export default function AdminFloorPlansPage() {
             className="border border-sidebar-border bg-transparent text-white hover:bg-white/10"
             onClick={() => setDraft(sourceLayout)}
           >
-            Reload saved
+            {t('reload')}
           </Button>
           <label className="text-xs text-sidebar-muted">
-            Copy from floor
+            {t('copyFrom')}
             <select
               className={clsx(APP_DARK_INPUT, 'mt-1 min-h-[40px]')}
               value={copyFromFloor}
@@ -242,7 +248,7 @@ export default function AdminFloorPlansPage() {
             >
               {FLOOR_CHOICES.filter((f) => f !== floor).map((f) => (
                 <option key={f} value={f}>
-                  {formatFloorLabel(f)}
+                  {floorLabel(f)}
                 </option>
               ))}
             </select>
@@ -254,36 +260,36 @@ export default function AdminFloorPlansPage() {
             onClick={copyLayoutFromFloor}
             disabled={!allPlans.some((p) => p.floor === copyFromFloor && p.layout.length > 0)}
           >
-            Use this floor's layout
+            {t('copyUse')}
           </Button>
           <Button type="button" variant="action" disabled={save.isPending} onClick={() => save.mutate(draft)}>
-            {save.isPending ? 'Saving…' : 'Save floor plan'}
+            {save.isPending ? tCommon('saving') : t('save')}
           </Button>
         </div>
         {saveMessage && <p className="text-sm text-emerald-400">{saveMessage}</p>}
         {saveError && <p className="whitespace-pre-wrap text-sm text-red-400">{saveError}</p>}
 
         <div className="space-y-3">
-          <p className="text-xs text-sidebar-muted">Drag elements from the toolbox and drop them on the floor plan. Move elements by dragging; resize with the bottom-right handle.</p>
+          <p className="text-xs text-sidebar-muted">{t('help')}</p>
           <div className="flex flex-wrap gap-2">
-            {(['corridor', 'elevator', 'staff', 'glass'] as const).map((t) => (
+            {(['corridor', 'elevator', 'staff', 'glass'] as const).map((kind) => (
               <button
-                key={t}
+                key={kind}
                 type="button"
                 draggable
                 onDragStart={(e) => {
-                  const payload = JSON.stringify({ kind: t });
+                  const payload = JSON.stringify({ kind });
                   e.dataTransfer.setData('application/x-floor-element', payload);
                   e.dataTransfer.setData('text/plain', payload);
                 }}
                 className="rounded-btn border border-sidebar-border bg-sidebar px-3 py-2 text-sm font-medium text-white hover:bg-white/10"
               >
-                {t}
+                {kindLabel(kind)}
               </button>
             ))}
           </div>
           <div>
-            <p className="mb-2 text-xs font-medium text-sidebar-muted">Rooms (drag into plan)</p>
+            <p className="mb-2 text-xs font-medium text-sidebar-muted">{t('roomsDrag')}</p>
             <div className="flex max-h-36 flex-wrap gap-2 overflow-auto rounded-btn border border-sidebar-border bg-sidebar p-2">
               {roomOptions.map((r) => (
                 <button
@@ -307,9 +313,9 @@ export default function AdminFloorPlansPage() {
 
       <div className={APP_DARK_CARD + ' p-4 md:p-6'}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold tracking-tight text-white">Preview — {formatFloorLabel(floor)}</h2>
+          <h2 className="text-base font-semibold tracking-tight text-white">{t('preview', { floor: floorLabel(floor) })}</h2>
           <span className="inline-flex items-center rounded-full border border-sidebar-border bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
-            Custom admin layout
+            {tPlan('customAdminLayout')}
           </span>
         </div>
         <FloorPlanCanvasFrame>
@@ -370,14 +376,10 @@ export default function AdminFloorPlansPage() {
                   }}
                 >
                   {el.kind === 'room'
-                    ? el.roomNumber || 'Room'
-                    : el.kind === 'elevator'
-                      ? 'Elevator'
-                      : el.kind === 'staff'
-                        ? 'Staff'
-                        : el.kind === 'glass'
-                          ? 'Glass'
-                          : ''}
+                    ? el.roomNumber || kindLabel('room')
+                    : el.kind === 'corridor'
+                      ? ''
+                      : kindLabel(el.kind)}
                   <button
                     type="button"
                     className="absolute bottom-0 right-0 h-3 w-3 cursor-se-resize rounded-tl border border-ink/20 bg-white/90 shadow-sm"
@@ -393,7 +395,7 @@ export default function AdminFloorPlansPage() {
                         origin: el,
                       });
                     }}
-                    aria-label="Resize"
+                    aria-label={t('resize')}
                   />
                 </div>
               );
@@ -403,7 +405,7 @@ export default function AdminFloorPlansPage() {
       </div>
 
       <div className={APP_DARK_CARD + ' p-4 md:p-6'}>
-        <h2 className="mb-3 text-sm font-semibold text-white">Elements</h2>
+        <h2 className="mb-3 text-sm font-semibold text-white">{t('elements')}</h2>
         <div className="space-y-2">
           {draft.map((el) => (
             <div key={el.id} className="grid items-end gap-2 rounded-btn border border-sidebar-border p-2 md:grid-cols-4">
@@ -413,25 +415,25 @@ export default function AdminFloorPlansPage() {
                 value={el.kind}
                 onChange={(e) => updateEl(el.id, { kind: e.target.value as LayoutElement['kind'] })}
               >
-                <option value="room">room</option>
-                <option value="corridor">corridor</option>
-                <option value="elevator">elevator</option>
-                <option value="staff">staff</option>
-                <option value="glass">glass</option>
+                {ELEMENT_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kindLabel(kind)}
+                  </option>
+                ))}
               </select>
               <input
                 className={clsx(APP_DARK_INPUT, 'min-h-[36px] px-2')}
-                placeholder="roomNumber"
+                placeholder={t('roomNumber')}
                 value={el.roomNumber ?? ''}
                 onChange={(e) => updateEl(el.id, { roomNumber: e.target.value || undefined })}
                 disabled={el.kind !== 'room'}
               />
               <Button type="button" variant="danger" onClick={() => removeEl(el.id)}>
-                Delete
+                {tCommon('delete')}
               </Button>
             </div>
           ))}
-          {draft.length === 0 && <p className="text-sm text-sidebar-muted">No elements yet for this floor.</p>}
+          {draft.length === 0 && <p className="text-sm text-sidebar-muted">{t('empty')}</p>}
         </div>
       </div>
         </div>

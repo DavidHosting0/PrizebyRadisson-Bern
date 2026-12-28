@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
 
 const PRESETS = [
@@ -39,6 +40,7 @@ export function RoleColorPicker({
   value: string;
   onChange: (hex: string) => void;
 }) {
+  const t = useTranslations('admin.rolePage');
   const [hex, setHex] = useState(value);
   useEffect(() => setHex(value), [value]);
 
@@ -55,7 +57,7 @@ export function RoleColorPicker({
           style={{ backgroundColor: HEX.test(hex) ? hex : '#99aab5' }}
         />
         <div className="flex-1">
-          <label className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">Custom hex</label>
+          <label className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">{t('customHex')}</label>
           <input
             value={hex}
             onChange={(e) => commit(e.target.value)}
@@ -67,7 +69,7 @@ export function RoleColorPicker({
         </div>
       </div>
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">Presets</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">{t('presets')}</p>
         <div className="mt-2 grid grid-cols-10 gap-2">
           {PRESETS.map((p) => {
             const active = HEX.test(hex) && hex.toLowerCase() === p.toLowerCase();
@@ -81,7 +83,7 @@ export function RoleColorPicker({
                   active ? 'border-ink shadow-lift' : 'border-border',
                 )}
                 style={{ backgroundColor: p }}
-                aria-label={`Use color ${p}`}
+                aria-label={t('useColor', { color: p })}
                 title={p}
               >
                 {active && (

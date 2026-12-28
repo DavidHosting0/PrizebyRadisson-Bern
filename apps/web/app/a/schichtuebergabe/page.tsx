@@ -39,7 +39,7 @@ function parseApiError(raw: string): string {
   } catch {
     /* plain text */
   }
-  return raw || 'Request failed';
+  return raw || 'Anfrage fehlgeschlagen';
 }
 
 function serializeDraft(tasks: DraftTask[]) {

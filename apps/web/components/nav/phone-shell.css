@@ -564,7 +564,9 @@ html[data-theme='light'] .fo-top-brand img {
     padding-inline: 20px;
   }
   .fo-staff .fo-tabs {
-    max-width: 540px;
+    width: fit-content; /* wider than 540px only when long names need it */
+    min-width: 540px;
+    max-width: calc(100% - 20px);
     padding: 5px;
     border-radius: 18px;
   }

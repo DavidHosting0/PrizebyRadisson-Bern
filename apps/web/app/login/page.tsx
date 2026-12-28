@@ -167,7 +167,7 @@ export default function LoginPage() {
                   />
                   {t('rememberMe')}
                 </label>
-                <span className="text-sidebar-muted/70">Contact admin for access</span>
+                <span className="text-sidebar-muted/70">{t('askAdmin')}</span>
               </div>
 
               {err && (
@@ -186,7 +186,7 @@ export default function LoginPage() {
                 href="/install-help"
                 className="font-medium text-sidebar-muted underline underline-offset-2 transition hover:text-white"
               >
-                App auf dem Handy installieren
+                {t('installOnPhone')}
               </a>
             </p>
           </div>

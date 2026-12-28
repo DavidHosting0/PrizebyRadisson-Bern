@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import clsx from 'clsx';
 import type { DailyCleaningPlanResponse, DailyCleaningTaskDto } from '@housekeeping/shared';
-import { formatFloorLabel, hotelTodayIso } from '@housekeeping/shared';
+import { hotelTodayIso, intlLocale } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { BoardRoomCard, boardTileKindForRoom, type BoardRoom, type BoardTileKind } from '@/components/supervisor/BoardRoomCard';
@@ -15,8 +15,11 @@ import { RoomSlideOver } from '@/components/supervisor/RoomSlideOver';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/toast/ToastProvider';
+import { useRoomStatusLabel } from '@/lib/room-status-label';
 import { useTranslations } from 'next-intl';
 import { useNavCounts } from '@/lib/hooks/useNavCounts';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
+import { useLocale } from '@/lib/locale-context';
 
 type AssignmentRow = {
   id: string;
@@ -55,16 +58,19 @@ function PublicTaskCard({
   onComplete: (taskId: string) => void;
   busy?: boolean;
 }) {
+  const t = useTranslations('supervisorPages.board');
+  const tPublic = useTranslations('supervisor.autoAssignModal');
+  const floorLabel = useFloorLabel();
   return (
     <div className="space-y-2 rounded-card border border-teal-950/40 bg-[#0D5C63] p-3 shadow-[0_1px_2px_rgba(13,92,99,0.35)] transition hover:brightness-110">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-teal-50">{task.publicAreaName}</p>
           {task.floor != null && (
-            <p className="text-[11px] text-teal-100/75">{formatFloorLabel(task.floor)}</p>
+            <p className="text-[11px] text-teal-100/75">{floorLabel(task.floor)}</p>
           )}
           <span className="mt-1 inline-block rounded-btn bg-black/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-teal-50">
-            Public
+            {tPublic('public')}
           </span>
         </div>
         {!task.completedAt && (
@@ -74,12 +80,12 @@ function PublicTaskCard({
             disabled={busy}
             onClick={() => onComplete(task.id)}
           >
-            Done
+            {t('markDone')}
           </Button>
         )}
       </div>
       {task.completedAt ? (
-        <p className="text-[11px] text-emerald-200">Completed</p>
+        <p className="text-[11px] text-emerald-200">{t('completed')}</p>
       ) : (
         <select
           className="min-h-[36px] w-full rounded-btn border border-teal-950/50 bg-teal-950/40 px-2 text-xs text-teal-50"
@@ -90,7 +96,7 @@ function PublicTaskCard({
             if (v) onReassign(task.id, v);
           }}
         >
-          <option value="">— Reassign —</option>
+          <option value="">{t('reassign')}</option>
           {assignees.map((a) => (
             <option key={a.id} value={a.id}>
               {formatUserWithTitlePrefix(a.name, a.titlePrefix)}
@@ -106,7 +112,13 @@ export default function SupervisorBoardPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const t = useTranslations('supervisor');
+  const tBoard = useTranslations('supervisorPages.board');
   const tHouse = useTranslations('nav.house');
+  const tNav = useTranslations('nav');
+  const tPlan = useTranslations('floorPlan');
+  const tCommon = useTranslations('common');
+  const roomStatusLabel = useRoomStatusLabel();
+  const { locale } = useLocale();
   // Whole-house numbers, shared with the sidebar (the page list is hidden on the board).
   const { data: navCounts } = useNavCounts(true);
   const houseRooms = navCounts?.rooms ?? null;
@@ -325,15 +337,15 @@ export default function SupervisorBoardPage() {
       api(`/assignments/daily-plan/reset?date=${encodeURIComponent(today)}`, { method: 'POST' }),
     onSuccess: () => {
       invalidateAll();
-      toast.push('Day restarted — crew back to Mirus shift defaults.', 'success');
+      toast.push(tBoard('restartDone'), 'success');
     },
     onError: (e: Error) => {
       try {
         const j = JSON.parse(e.message) as { message?: string | string[] };
         const msg = Array.isArray(j.message) ? j.message.join(', ') : j.message;
-        toast.push(msg || e.message || 'Could not restart day', 'warning');
+        toast.push(msg || e.message || tBoard('restartFailed'), 'warning');
       } catch {
-        toast.push(e.message || 'Could not restart day', 'warning');
+        toast.push(e.message || tBoard('restartFailed'), 'warning');
       }
     },
   });
@@ -525,7 +537,7 @@ export default function SupervisorBoardPage() {
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col md:h-full">
       <AppPageChrome
-        title="Room assignment"
+        title={t('roomAssignmentButton')}
         description={
           houseRooms
             ? tHouse('summary', {
@@ -539,7 +551,12 @@ export default function SupervisorBoardPage() {
           <>
             {plan?.status === 'SAVED' && plan.savedAt && (
               <span className="hidden truncate text-xs font-medium text-emerald-300 sm:inline">
-                Saved · {new Date(plan.savedAt).toLocaleString()}
+                {tBoard('savedAt', {
+                  when: new Date(plan.savedAt).toLocaleString(intlLocale(locale), {
+                    dateStyle: 'short',
+                    timeStyle: 'short',
+                  }),
+                })}
               </span>
             )}
             {canSave && (
@@ -555,13 +572,13 @@ export default function SupervisorBoardPage() {
               href="/s/public-areas"
               className="inline-flex min-h-[40px] items-center rounded-btn border border-sidebar-border bg-sidebar-hover px-3 text-sm font-medium text-white transition hover:bg-white/10"
             >
-              Public areas
+              {tNav('publicAreas')}
             </Link>
             <Link
               href="/s/departures"
               className="inline-flex min-h-[40px] items-center rounded-btn border border-sidebar-border bg-sidebar-hover px-3 text-sm font-medium text-white transition hover:bg-white/10"
             >
-              Departures
+              {tNav('departures')}
             </Link>
             {canSave && (
               <Button
@@ -570,7 +587,7 @@ export default function SupervisorBoardPage() {
                 disabled={savePlan.isPending}
                 onClick={() => savePlan.mutate()}
               >
-                {savePlan.isPending ? 'Saving…' : 'Save for today'}
+                {savePlan.isPending ? tCommon('saving') : tBoard('saveToday')}
               </Button>
             )}
             <Button
@@ -578,13 +595,11 @@ export default function SupervisorBoardPage() {
               className="min-h-[40px] shrink-0 border border-rose-400/40 bg-transparent px-3 text-xs text-rose-200 hover:bg-rose-500/15 hover:text-rose-100"
               disabled={resetDay.isPending}
               onClick={() => {
-                const ok = window.confirm(
-                  'Restart today?\n\nThis clears all room assignments, working-today crew picks (back to Mirus shifts), late/public/restant choices, inspectors, skips, and unsaves the day.\n\nRoom clean/dirty status is not changed.',
-                );
+                const ok = window.confirm(tBoard('restartConfirm'));
                 if (ok) resetDay.mutate();
               }}
             >
-              {resetDay.isPending ? 'Restarting…' : 'Restart day'}
+              {resetDay.isPending ? tBoard('restarting') : tBoard('restart')}
             </Button>
             <Button
               variant="action"
@@ -599,14 +614,14 @@ export default function SupervisorBoardPage() {
           <>
             <div>
               <label className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                Floor
+                {tPlan('floor')}
               </label>
               <select
                 className="mt-1 min-h-[40px] min-w-[120px] rounded-btn border border-sidebar-border bg-sidebar px-3 text-sm text-white"
                 value={floor}
                 onChange={(e) => setFloor(e.target.value)}
               >
-                <option value="">All</option>
+                <option value="">{tCommon('all')}</option>
                 {floors.map((f) => (
                   <option key={f} value={String(f)}>
                     {f}
@@ -616,18 +631,18 @@ export default function SupervisorBoardPage() {
             </div>
             <div>
               <label className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                Status
+                {tPlan('roomStatus')}
               </label>
               <select
                 className="mt-1 min-h-[40px] min-w-[160px] rounded-btn border border-sidebar-border bg-sidebar px-3 text-sm text-white"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <option value="">All (cleaning)</option>
-                <option value="DIRTY">Dirty</option>
-                <option value="IN_PROGRESS">In progress</option>
-                <option value="CLEAN">Clean</option>
-                <option value="INSPECTED">Inspected</option>
+                <option value="">{tBoard('allCleaning')}</option>
+                <option value="DIRTY">{roomStatusLabel('DIRTY')}</option>
+                <option value="IN_PROGRESS">{roomStatusLabel('IN_PROGRESS')}</option>
+                <option value="CLEAN">{roomStatusLabel('CLEAN')}</option>
+                <option value="INSPECTED">{roomStatusLabel('INSPECTED')}</option>
               </select>
             </div>
           </>
@@ -647,10 +662,10 @@ export default function SupervisorBoardPage() {
             >
               <div className="border-b border-white/10 px-3.5 py-3">
                 <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-sidebar-muted">
-                  Unassigned
+                  {t('unassigned')}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-sidebar-muted/80">
-                  Dirty / in progress only · drop here to unassign
+                  {tBoard('unassignedHint')}
                 </p>
               </div>
               <div className="space-y-2.5 p-3">
@@ -678,12 +693,12 @@ export default function SupervisorBoardPage() {
                 {publicByAssignee.unassigned.length > 0 && (
                   <div className="space-y-2 pt-2">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                      Public (unassigned)
+                      {tBoard('publicUnassigned')}
                     </p>
-                    {publicByAssignee.unassigned.map((t) => (
+                    {publicByAssignee.unassigned.map((task) => (
                       <PublicTaskCard
-                        key={t.id}
-                        task={t}
+                        key={task.id}
+                        task={task}
                         assignees={reassignOptions}
                         busy={publicBusy}
                         onReassign={(taskId, assigneeUserId) =>
@@ -695,7 +710,7 @@ export default function SupervisorBoardPage() {
                   </div>
                 )}
                 {queueRoomsFiltered.length === 0 && publicByAssignee.unassigned.length === 0 && (
-                  <p className="py-6 text-center text-sm text-sidebar-muted">No unassigned rooms.</p>
+                  <p className="py-6 text-center text-sm text-sidebar-muted">{tBoard('noUnassigned')}</p>
                 )}
               </div>
             </div>
@@ -729,7 +744,7 @@ export default function SupervisorBoardPage() {
                         {formatUserWithTitlePrefix(hk.name, hk.titlePrefix)}
                       </h2>
                       <p className="truncate text-[11px] text-sidebar-muted">
-                        {col.length} room{col.length === 1 ? '' : 's'}
+                        {tCommon('roomCount', { count: col.length })}
                         {hk.email ? ` · ${hk.email}` : ''}
                       </p>
                     </div>
@@ -737,7 +752,7 @@ export default function SupervisorBoardPage() {
                   {col.length === 0 && publics.length === 0 && (
                     <div className="px-3 pt-3">
                       <p className="rounded-lg border border-dashed border-white/15 bg-[#141c28] px-4 py-6 text-center text-sm text-sidebar-muted">
-                        Drop rooms here
+                        {tBoard('dropHere')}
                       </p>
                     </div>
                   )}
@@ -777,12 +792,12 @@ export default function SupervisorBoardPage() {
                   {publics.length > 0 && (
                     <div className="space-y-2 border-t border-white/10 bg-black/20 px-3 pb-3 pt-2">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-sidebar-muted">
-                        Public areas
+                        {tNav('publicAreas')}
                       </p>
-                      {publics.map((t) => (
+                      {publics.map((task) => (
                         <PublicTaskCard
-                          key={t.id}
-                          task={t}
+                          key={task.id}
+                          task={task}
                           assignees={reassignOptions}
                           busy={publicBusy}
                           onReassign={(taskId, assigneeUserId) =>
@@ -808,10 +823,10 @@ export default function SupervisorBoardPage() {
             >
               <div className="border-b border-amber-500/20 bg-amber-950/30 px-3.5 py-3">
                 <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-200/90">
-                  Tomorrow
+                  {tCommon('tomorrow')}
                 </h2>
                 <p className="mt-0.5 text-[11px] text-sidebar-muted/80">
-                  Leave for next day · not in today's assignment
+                  {tBoard('tomorrowHint')}
                 </p>
               </div>
               <div className="space-y-2.5 p-3">
@@ -833,7 +848,7 @@ export default function SupervisorBoardPage() {
                 })}
                 {deferredBoardRooms.length === 0 && (
                   <p className="py-6 text-center text-sm text-sidebar-muted">
-                    Drop rooms here for tomorrow
+                    {tBoard('dropTomorrow')}
                   </p>
                 )}
               </div>

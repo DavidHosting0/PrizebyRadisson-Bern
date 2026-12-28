@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
 import type { GuideDetailDto, GuideListItemDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
@@ -60,13 +61,16 @@ function parseApiError(raw: string): string {
   } catch {
     /* plain text */
   }
-  return raw || 'Request failed';
+  return raw;
 }
 
 export default function AdminGuidesPage() {
   const { user: me } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
+  const t = useTranslations('admin.guidePage');
+  const tCommon = useTranslations('common');
+  const tToast = useTranslations('toast');
   const [selectedId, setSelectedId] = useState<string | 'new' | null>(null);
   const [draft, setDraft] = useState<DraftGuide>(emptyDraft());
   const [savedDraft, setSavedDraft] = useState<DraftGuide>(emptyDraft());
@@ -115,7 +119,7 @@ export default function AdminGuidesPage() {
 
   const selectGuide = (id: string | 'new') => {
     if (dirty) {
-      const ok = window.confirm('You have unsaved changes. Discard them?');
+      const ok = window.confirm(t('discard'));
       if (!ok) return;
     }
     setSelectedId(id);
@@ -132,7 +136,7 @@ export default function AdminGuidesPage() {
         published: draft.published,
         sortOrder: draft.sortOrder,
       };
-      if (!payload.title) throw new Error('Title is required');
+      if (!payload.title) throw new Error(t('titleRequired'));
       if (selectedId === 'new') {
         return api<GuideDetailDto>('/guides', {
           method: 'POST',
@@ -151,9 +155,9 @@ export default function AdminGuidesPage() {
       const next = draftFromGuide(saved);
       setDraft(next);
       setSavedDraft(next);
-      toast.push('Guide saved', 'success');
+      toast.push(t('saved'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   const deleteMut = useMutation({
@@ -162,21 +166,21 @@ export default function AdminGuidesPage() {
       qc.invalidateQueries({ queryKey: ['guides'] });
       setSelectedId(null);
       setDeleteOpen(false);
-      toast.push('Guide deleted', 'success');
+      toast.push(t('deleted'), 'success');
     },
-    onError: (e: Error) => toast.push(parseApiError(e.message), 'warning'),
+    onError: (e: Error) => toast.push(parseApiError(e.message) || tToast('error'), 'warning'),
   });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
-        title="Guides"
-        description="Create and publish markdown guides for the reception desk."
+        title={t('title')}
+        description={t('subtitle')}
         actions={
           <>
             <AppChromeTools />
             <Button type="button" variant="action" className="min-h-[40px]" onClick={() => selectGuide('new')}>
-              New guide
+              {t('new')}
             </Button>
           </>
         }
@@ -186,9 +190,9 @@ export default function AdminGuidesPage() {
       <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
         <div className={APP_DARK_CARD + ' h-fit p-0'}>
           <div className="border-b border-sidebar-border/60 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-sidebar-muted">All guides</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-sidebar-muted">{t('all')}</p>
           </div>
-          {isLoading && <p className="p-4 text-sm text-sidebar-muted">Loading…</p>}
+          {isLoading && <p className="p-4 text-sm text-sidebar-muted">{tCommon('loading')}</p>}
           <ul className="max-h-[70vh] overflow-y-auto">
             {guides.map((guide) => (
               <li key={guide.id}>
@@ -204,7 +208,7 @@ export default function AdminGuidesPage() {
                     <span className="text-sm font-medium text-white">{guide.title}</span>
                     {!guide.published && (
                       <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
-                        Draft
+                        {t('draft')}
                       </span>
                     )}
                   </div>
@@ -215,7 +219,7 @@ export default function AdminGuidesPage() {
               </li>
             ))}
             {guides.length === 0 && !isLoading && (
-              <li className="p-4 text-sm text-sidebar-muted">No guides yet.</li>
+              <li className="p-4 text-sm text-sidebar-muted">{t('empty')}</li>
             )}
           </ul>
         </div>
@@ -223,14 +227,14 @@ export default function AdminGuidesPage() {
         <div className="space-y-4">
           {!selectedId ? (
             <div className={APP_DARK_CARD + ' p-5'}>
-              <p className="text-sm text-sidebar-muted">Select a guide or create a new one.</p>
+              <p className="text-sm text-sidebar-muted">{t('select')}</p>
             </div>
           ) : (
             <>
               <div className={APP_DARK_CARD + ' space-y-4 p-5'}>
                 <div className="grid gap-4 md:grid-cols-2">
                   <label className="block">
-                    <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">Title</span>
+                    <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">{t('fieldTitle')}</span>
                     <input
                       className={clsx(APP_DARK_INPUT, 'mt-1 w-full py-2')}
                       value={draft.title}
@@ -238,7 +242,7 @@ export default function AdminGuidesPage() {
                     />
                   </label>
                   <label className="block">
-                    <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">Category</span>
+                    <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">{t('category')}</span>
                     <input
                       className={clsx(APP_DARK_INPUT, 'mt-1 w-full py-2')}
                       value={draft.category}
@@ -254,14 +258,14 @@ export default function AdminGuidesPage() {
                 </div>
 
                 <label className="block">
-                  <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">Summary</span>
+                  <span className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">{t('summary')}</span>
                   <textarea
                     className={clsx(APP_DARK_INPUT, 'mt-1 w-full py-2')}
                     rows={2}
                     maxLength={200}
                     value={draft.summary}
                     onChange={(e) => setDraft((d) => ({ ...d, summary: e.target.value }))}
-                    placeholder="Short excerpt shown on the guide card"
+                    placeholder={t('summaryPlaceholder')}
                   />
                 </label>
 
@@ -272,10 +276,10 @@ export default function AdminGuidesPage() {
                       checked={draft.published}
                       onChange={(e) => setDraft((d) => ({ ...d, published: e.target.checked }))}
                     />
-                    Published
+                    {t('published')}
                   </label>
                   <label className="flex items-center gap-2 text-sm text-white">
-                    <span className="text-sidebar-muted">Sort order</span>
+                    <span className="text-sidebar-muted">{t('sortOrder')}</span>
                     <input
                       type="number"
                       min={0}
@@ -291,20 +295,20 @@ export default function AdminGuidesPage() {
 
               <div className={APP_DARK_CARD + ' p-0'}>
                 <div className="border-b border-sidebar-border/60 px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-sidebar-muted">Body (Markdown)</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-sidebar-muted">{t('body')}</p>
                 </div>
                 <div className="grid min-h-[420px] lg:grid-cols-2">
                   <textarea
                     className="min-h-[420px] w-full resize-y border-0 border-r border-sidebar-border/60 bg-transparent px-4 py-3 font-mono text-sm text-white placeholder:text-sidebar-muted focus:outline-none"
                     value={draft.body}
                     onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-                    placeholder="# Guide title&#10;&#10;Write your guide in markdown…"
+                    placeholder={t('bodyPlaceholder')}
                   />
                   <div className="min-h-[420px] overflow-y-auto border-t border-sidebar-border/60 bg-surface px-4 py-3 lg:border-t-0">
                     {draft.body.trim() ? (
                       <MarkdownContent content={draft.body} />
                     ) : (
-                      <p className="text-sm text-ink-muted">Preview will appear here.</p>
+                      <p className="text-sm text-ink-muted">{t('preview')}</p>
                     )}
                   </div>
                 </div>
@@ -317,7 +321,7 @@ export default function AdminGuidesPage() {
                   disabled={saveMut.isPending || !draft.title.trim()}
                   onClick={() => saveMut.mutate()}
                 >
-                  {saveMut.isPending ? 'Saving…' : 'Save guide'}
+                  {saveMut.isPending ? tCommon('saving') : t('save')}
                 </Button>
                 {selectedId !== 'new' && (
                   <Button
@@ -326,16 +330,16 @@ export default function AdminGuidesPage() {
                     className="border border-sidebar-border bg-transparent text-white hover:bg-white/10"
                     onClick={() => setDeleteOpen(true)}
                   >
-                    Delete
+                    {tCommon('delete')}
                   </Button>
                 )}
-                {dirty && <span className="text-sm text-amber-300">Unsaved changes</span>}
+                {dirty && <span className="text-sm text-amber-300">{t('unsaved')}</span>}
               </div>
 
               {deleteOpen && selectedId !== 'new' && (
                 <div className={APP_DARK_CARD + ' border-red-500/30 bg-red-500/10 p-5'}>
-                  <p className="text-sm font-medium text-white">Delete this guide?</p>
-                  <p className="mt-1 text-sm text-sidebar-muted">This cannot be undone.</p>
+                  <p className="text-sm font-medium text-white">{t('deleteTitle')}</p>
+                  <p className="mt-1 text-sm text-sidebar-muted">{t('deleteText')}</p>
                   <div className="mt-4 flex gap-2">
                     <Button
                       type="button"
@@ -343,7 +347,7 @@ export default function AdminGuidesPage() {
                       disabled={deleteMut.isPending}
                       onClick={() => deleteMut.mutate()}
                     >
-                      {deleteMut.isPending ? 'Deleting…' : 'Delete'}
+                      {deleteMut.isPending ? t('deleting') : tCommon('delete')}
                     </Button>
                     <Button
                       type="button"
@@ -351,7 +355,7 @@ export default function AdminGuidesPage() {
                       className="border border-sidebar-border bg-transparent text-white hover:bg-white/10"
                       onClick={() => setDeleteOpen(false)}
                     >
-                      Cancel
+                      {tCommon('cancel')}
                     </Button>
                   </div>
                 </div>

@@ -1,5 +1,5 @@
-import type { RoomOccupancy } from '@housekeeping/shared';
-import { compareRoomNumbers, floorFromRoomNumber, formatFloorLabel } from '@housekeeping/shared';
+import type { RoomOccupancy, SupportedLocale } from '@housekeeping/shared';
+import { compareRoomNumbers, floorFromRoomNumber, intlLocale } from '@housekeeping/shared';
 
 export type TechnicianRoomRow = {
   id: string;
@@ -24,6 +24,20 @@ export type OccupancySummary = {
   oooCount: number;
 };
 
+/** Texts of the downloaded list, in the reader's language. */
+export type OccupancyReportText = Record<RoomOccupancyStatus, string> & {
+  title: string;
+  generated: (when: string) => string;
+  basis: string;
+  total: string;
+  legendFree: string;
+  legendOccupied: string;
+  room: string;
+  status: string;
+};
+
+type FloorLabel = (floor: number | null) => string;
+
 export function roomFloor(r: TechnicianRoomRow): number {
   return r.floor ?? floorFromRoomNumber(r.roomNumber) ?? Number.POSITIVE_INFINITY;
 }
@@ -39,7 +53,7 @@ export function isRoomOccupied(r: TechnicianRoomRow): boolean {
   return roomOccupancyStatus(r) === 'occupied';
 }
 
-export function summarizeRooms(rooms: TechnicianRoomRow[]): OccupancySummary {
+export function summarizeRooms(rooms: TechnicianRoomRow[], floorLabel: FloorLabel): OccupancySummary {
   const byFloor = new Map<number, TechnicianRoomRow[]>();
   let occupiedCount = 0;
   let freeCount = 0;
@@ -61,18 +75,12 @@ export function summarizeRooms(rooms: TechnicianRoomRow[]): OccupancySummary {
     .sort(([a], [b]) => a - b)
     .map(([floor, floorRooms]) => ({
       floor,
-      label: formatFloorLabel(floor === Number.POSITIVE_INFINITY ? null : floor),
+      label: floorLabel(floor === Number.POSITIVE_INFINITY ? null : floor),
       rooms: [...floorRooms].sort((a, b) => compareRoomNumbers(a.roomNumber, b.roomNumber)),
     }));
 
   return { floors, occupiedCount, freeCount, oooCount };
 }
-
-const STATUS_LABEL: Record<RoomOccupancyStatus, string> = {
-  free: 'Free',
-  occupied: 'Occupied',
-  ooo: 'Out of order',
-};
 
 function escapeHtml(value: string): string {
   return value
@@ -82,8 +90,8 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function formatReportTimestamp(date: Date): string {
-  return date.toLocaleString(undefined, {
+function formatReportTimestamp(date: Date, locale: SupportedLocale): string {
+  return date.toLocaleString(intlLocale(locale), {
     weekday: 'short',
     year: 'numeric',
     month: 'short',
@@ -100,10 +108,11 @@ function filenameTimestamp(date: Date): string {
 
 export function buildOccupancyReportHtml(
   summary: OccupancySummary,
-  options?: { generatedAt?: Date; hotelName?: string },
+  options: { text: OccupancyReportText; locale: SupportedLocale; generatedAt?: Date; hotelName?: string },
 ): string {
-  const generatedAt = options?.generatedAt ?? new Date();
-  const hotelName = options?.hotelName ?? 'Prize by Radisson Bern';
+  const { text, locale } = options;
+  const when = formatReportTimestamp(options.generatedAt ?? new Date(), locale);
+  const hotelName = options.hotelName ?? 'Prize by Radisson Bern';
   const { floors, occupiedCount, freeCount, oooCount } = summary;
   const total = occupiedCount + freeCount + oooCount;
 
@@ -114,7 +123,7 @@ export function buildOccupancyReportHtml(
           const status = roomOccupancyStatus(r);
           return `<tr class="row-${status}">
   <td class="room">${escapeHtml(r.roomNumber)}</td>
-  <td><span class="badge badge-${status}">${STATUS_LABEL[status]}</span></td>
+  <td><span class="badge badge-${status}">${escapeHtml(text[status])}</span></td>
 </tr>`;
         })
         .join('\n');
@@ -124,8 +133,8 @@ export function buildOccupancyReportHtml(
   <table>
     <thead>
       <tr>
-        <th>Room</th>
-        <th>Status</th>
+        <th>${escapeHtml(text.room)}</th>
+        <th>${escapeHtml(text.status)}</th>
       </tr>
     </thead>
     <tbody>
@@ -137,11 +146,11 @@ ${rows}
     .join('\n');
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${locale}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Room occupancy — ${escapeHtml(hotelName)}</title>
+  <title>${escapeHtml(text.title)} — ${escapeHtml(hotelName)}</title>
   <style>
     :root {
       --ink: #1a1a1a;
@@ -290,28 +299,28 @@ ${rows}
 </head>
 <body>
   <header>
-    <h1>Room occupancy list</h1>
-    <p class="meta">${escapeHtml(hotelName)} · Generated ${escapeHtml(formatReportTimestamp(generatedAt))}</p>
-    <p class="meta">Based on PMS check-in status. Reservations not yet checked in are shown as free.</p>
+    <h1>${escapeHtml(text.title)}</h1>
+    <p class="meta">${escapeHtml(hotelName)} · ${escapeHtml(text.generated(when))}</p>
+    <p class="meta">${escapeHtml(text.basis)}</p>
   </header>
 
   <div class="summary">
-    <div class="summary-card total"><strong>${total}</strong><span>Total rooms</span></div>
-    <div class="summary-card free"><strong>${freeCount}</strong><span>Free</span></div>
-    <div class="summary-card occupied"><strong>${occupiedCount}</strong><span>Occupied</span></div>
-    ${oooCount > 0 ? `<div class="summary-card ooo"><strong>${oooCount}</strong><span>Out of order</span></div>` : ''}
+    <div class="summary-card total"><strong>${total}</strong><span>${escapeHtml(text.total)}</span></div>
+    <div class="summary-card free"><strong>${freeCount}</strong><span>${escapeHtml(text.free)}</span></div>
+    <div class="summary-card occupied"><strong>${occupiedCount}</strong><span>${escapeHtml(text.occupied)}</span></div>
+    ${oooCount > 0 ? `<div class="summary-card ooo"><strong>${oooCount}</strong><span>${escapeHtml(text.ooo)}</span></div>` : ''}
   </div>
 
   <div class="legend">
-    <span class="legend-item"><span class="legend-swatch free" aria-hidden="true"></span> Free — vacant</span>
-    <span class="legend-item"><span class="legend-swatch occupied" aria-hidden="true"></span> Occupied — guest checked in</span>
-    <span class="legend-item"><span class="legend-swatch ooo" aria-hidden="true"></span> Out of order</span>
+    <span class="legend-item"><span class="legend-swatch free" aria-hidden="true"></span> ${escapeHtml(text.legendFree)}</span>
+    <span class="legend-item"><span class="legend-swatch occupied" aria-hidden="true"></span> ${escapeHtml(text.legendOccupied)}</span>
+    <span class="legend-item"><span class="legend-swatch ooo" aria-hidden="true"></span> ${escapeHtml(text.ooo)}</span>
   </div>
 
   ${floorSections}
 
   <footer>
-  Housekeeping · Room occupancy report · ${escapeHtml(formatReportTimestamp(generatedAt))}
+  Housekeeping · ${escapeHtml(text.title)} · ${escapeHtml(when)}
   </footer>
 </body>
 </html>`;
@@ -319,11 +328,18 @@ ${rows}
 
 export function downloadOccupancyReport(
   rooms: TechnicianRoomRow[],
-  options?: { generatedAt?: Date; hotelName?: string },
+  options: {
+    text: OccupancyReportText;
+    locale: SupportedLocale;
+    floorLabel: FloorLabel;
+    generatedAt?: Date;
+    hotelName?: string;
+  },
 ): void {
-  const generatedAt = options?.generatedAt ?? new Date();
-  const summary = summarizeRooms(rooms);
-  const html = buildOccupancyReportHtml(summary, { generatedAt, hotelName: options?.hotelName });
+  const { floorLabel, ...report } = options;
+  const generatedAt = options.generatedAt ?? new Date();
+  const summary = summarizeRooms(rooms, floorLabel);
+  const html = buildOccupancyReportHtml(summary, { ...report, generatedAt });
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

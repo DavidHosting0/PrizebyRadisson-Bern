@@ -141,7 +141,7 @@ export function RosterView({
           <div>
             <h1 className="text-2xl font-semibold text-ink">{t('title')}</h1>
             <p className="mt-1 text-sm text-ink-muted">
-              Wer arbeitet wann. Wird alle 15 Minuten von Mirus NEO synchronisiert.
+              {t('subtitle')}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -226,8 +226,7 @@ export function RosterView({
         >
           <p className={clsx('text-base font-medium', dark ? 'text-white' : 'text-ink')}>{t('noShifts')}</p>
           <p className={clsx('mt-1 text-sm', dark ? 'text-sidebar-muted' : 'text-ink-muted')}>
-            Sobald Mirus synchronisiert ist und Mitarbeiter zugeordnet sind, erscheinen
-            sie hier. Admins können das unter „Integrationen" einrichten.
+            {t('emptyHint')}
           </p>
         </div>
       )}
@@ -321,7 +320,7 @@ export function RosterView({
       <div className="flex min-h-0 flex-1 flex-col">
         <AppPageChrome
           title={t('title')}
-          description="Wer arbeitet wann. Wird alle 15 Minuten von Mirus NEO synchronisiert."
+          description={t('subtitle')}
           actions={<AppChromeTools onEnterMobile={onEnterMobile} />}
         />
         <AppPageBody>{content}</AppPageBody>

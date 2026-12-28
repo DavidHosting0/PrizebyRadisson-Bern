@@ -407,12 +407,13 @@ export function startAnimatedMockRun(itemCount = 8): ArrivalCheckRunDetail {
   return advanceMockRun(run);
 }
 
-export const MOCK_PRESET_LABELS: Record<ArrivalCheckMockPreset, string> = {
-  running: 'Läuft (Mitte)',
-  success: 'Erfolgreich abgeschlossen',
-  'manual-mixed': 'Mit manuellen Fällen',
-  'vcc-declined': 'VCC abgelehnt',
-  cancelled: 'Abgebrochen',
-  'all-skipped': 'Alle übersprungen',
-  watching: 'Läuft bis Night Audit',
-};
+/** In the order of the preview page; their names are in `admin.arrivalPreview.preset`. */
+export const ARRIVAL_CHECK_MOCK_PRESETS: ArrivalCheckMockPreset[] = [
+  'running',
+  'success',
+  'manual-mixed',
+  'vcc-declined',
+  'cancelled',
+  'all-skipped',
+  'watching',
+];
