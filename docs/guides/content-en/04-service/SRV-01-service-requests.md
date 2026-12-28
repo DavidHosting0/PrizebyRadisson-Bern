@@ -7,7 +7,7 @@ audience: Reception, Room attendants, Housekeeping
 where: Left sidebar › «Service» › «Service requests»
 device: Computer, Phone for room attendants
 version: 1.0
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: service request, request, guest request, guest wish, extra pillow, extra towels, blanket, baby cot, cot, crib, room cleaning, priority, urgent, escalate, cancel, claim, mark as done, room attendant, phone, notification
 related: GRU-01, ZIM-03, SRV-05
 ---
@@ -171,22 +171,26 @@ For room attendants: new requests arrive as a notification on your phone and are
 title: The «Requests» page on a room attendant's phone
 device: phone
 url: /h/requests
+height: 680
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Maria Lopez</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">EN</span></div></div>
-  <div class="ph-bd">
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">ML</span><div>Maria Lopez<small>Cleaner</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists">
     <div><div class="t20 b">Requests</div><div class="t14 mut mt4">Claim open work or complete what you started.</div></div>
-    <div class="sh mt8">Open</div>
-    <div class="card">
-      <div class="row between"><div><div class="t18 b">Room 208</div><div class="t14 mut mt4">Extra Pillow</div><span class="bdg normal dk mt8">Normal</span><div style="width:fit-content;margin-top:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);color:#E2E8F0;font-size:13px">Two pillows, please, by 6 pm</div></div><span class="btn xl" data-pin="A" data-at="l">Claim</span></div>
+    <div>
+      <div class="hk-h">Open<span class="hk-count">1</span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoService"></i></span><div><div class="hk-title">Room 208</div><div class="hk-line">Extra Pillow</div></div><span class="hk-button is-main" data-pin="A" data-at="l">Claim</span><div class="hk-note">Two pillows, please, by 6 pm</div></div>
+      </div>
     </div>
-    <div class="sh mt8">My active tasks</div>
-    <div class="card">
-      <div class="t18 b">Room 412</div><div class="t14 mut mt4">Extra Towels</div>
-      <div class="row mt12"><span class="btn out" data-pin="B" data-at="r">Mark as done</span></div>
+    <div>
+      <div class="hk-h">My active tasks<span class="hk-count">1</span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoService"></i></span><div><div class="hk-title">Room 412</div><div class="hk-line">Extra Towels</div><div class="hk-labels"><span class="hk-label is-red">Urgent</span></div></div><div class="hk-actions"><span class="hk-button is-main" data-pin="B" data-at="in">Mark as done</span></div></div>
+      </div>
     </div>
   </div>
-  <div class="tabbar"><div class="tb"><i data-i="IconRooms"></i>Rooms</div><div class="tb on"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs"><div class="fo-tab"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab on"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: You claim the request. The others then no longer see it as open.

@@ -111,11 +111,14 @@ export async function loadIcons(repoRoot) {
       icons.set(m[1], jsxToSvg(m[2]));
     }
     // <Duo soft="…">…</Duo>: a soft filled layer under the outline (see Duo in duotone-icons.tsx)
-    const duo = /export function (\w+)\([^)]*\)\s*\{\s*return\s*\(\s*<Duo\b([^>]*)>([\s\S]*?)<\/Duo>\s*\);?\s*\}/g;
+    // A shape used in both layers may stand in a constant before the return.
+    const duo = /export function (\w+)\([^)]*\)\s*\{\s*(?:const (\w+) = '([^']*)';\s*)?return\s*\(\s*<Duo\b([^>]*)>([\s\S]*?)<\/Duo>\s*\);?\s*\}/g;
     while ((m = duo.exec(src))) {
-      const soft = m[2].match(/soft="([^"]+)"/);
+      const [, name, shape, d, attrs, body] = m;
+      const fill = (s) => (shape ? s.replace(/\{`([^`]*)`\}/g, (_, t) => `"${t.replace('${' + shape + '}', d)}"`).replace(`{${shape}}`, `"${d}"`) : s);
+      const soft = fill(attrs).match(/soft="([^"]+)"/);
       const layer = soft ? `<path class="duo" d="${soft[1]}" opacity="0.24" stroke="none"/>` : '';
-      icons.set(m[1], jsxToSvg(`<svg viewBox="0 0 256 256" fill="currentColor" stroke="currentColor" stroke-width="6" aria-hidden="true">${layer}${m[3]}</svg>`));
+      icons.set(name, jsxToSvg(`<svg viewBox="0 0 256 256" fill="currentColor" stroke="currentColor" stroke-width="6" aria-hidden="true">${layer}${fill(body)}</svg>`));
     }
   }
   return icons;
