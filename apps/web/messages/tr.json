@@ -3792,7 +3792,9 @@
       "ratePerWeek": "Haftalık, 100 çıkış başına değerlendirme",
       "reviewsPerWeek": "Haftalık değerlendirmeler",
       "printTitle": "QR kodları ve baskı dosyaları",
-      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir. Afişler her zaman A3 boyutundadır. Bagaj etiketleri aynı numarayı taşıyan iki parçadan oluşur, biri bagaj, diğeri misafir içindir; her dosyada yeni numaralar vardır.",
+      "printHint": "Her yer için ayrı bir kod kullanın, yoksa karşılaştırılamaz. Matbaa dosyasında taşma payı vardır, A4 sayfası ofis yazıcısı içindir. Masa kartları matbaadan A6, A4 sayfasından A7 boyutunda çıkar; ikisi de yapıştırmadan katlanıp birbirine geçirilir. Afişler her zaman A3 boyutundadır. Bagaj etiketleri aynı numarayı taşıyan iki parçadan oluşur, biri bagaj, diğeri misafir içindir; her dosyada yeni numaralar vardır. Kahve bardakları ve su şişeleri dönüş yolu içindir; her üreticinin kendi şablonu vardır, matbaa tasarımı buna uyarlar.",
+      "guestCardTitle": "Misafir kartı A6",
+      "guestCardHint": "Konaklamasında bir sorun yaşayan misafirler için. QR kodu yoktur ve değerlendirme istemez. A4 PDF dosyasında her misafir için ayrı metin yazılabilir, matbaadan gelen kartlar elle yazılır.",
       "showArchived": "Arşivlenenleri göster ({count})",
       "hideArchived": "Arşivlenenleri gizle",
       "pieces": "{count} adet",
@@ -3838,7 +3840,9 @@
         "TENT": "Üçgen masa kartı",
         "POSTER": "Afiş",
         "VOUCHER": "İçecek kuponu",
-        "LUGGAGE": "Bagaj etiketi"
+        "LUGGAGE": "Bagaj etiketi",
+        "CUP": "Kahve bardağı",
+        "BOTTLE": "Su şişesi"
       },
       "placements": {
         "ROOM": "Oda",

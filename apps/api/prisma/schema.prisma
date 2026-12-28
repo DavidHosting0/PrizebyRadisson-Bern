@@ -2634,6 +2634,8 @@ enum ReviewQrMaterial {
   POSTER
   VOUCHER
   LUGGAGE
+  CUP
+  BOTTLE
 }
 
 /// One printed QR code. The slug is on paper, so it never changes and rows are never deleted.

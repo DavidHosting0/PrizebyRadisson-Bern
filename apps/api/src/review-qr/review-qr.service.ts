@@ -5,6 +5,7 @@ import {
   type ReviewDesign,
   type ReviewPrintFormat,
   type ReviewQrCodeRow,
+  type ReviewQrMaterial,
   type ReviewQrSettings,
   type ReviewQrStats,
 } from '@housekeeping/shared';
@@ -14,7 +15,7 @@ import { ReviewAnalyticsService } from '../review-analyzer/review-analytics.serv
 import { addDays, isDateKey } from '../review-analyzer/review-timeline.logic';
 import type { CreateReviewQrCodeDto, UpdateReviewQrCodeDto, UpdateReviewQrSettingsDto } from './review-qr.dto';
 import { luggageNumber } from './print/luggage';
-import { LUGGAGE_PER_SHEET, renderReviewPrint } from './print/review-print';
+import { LUGGAGE_PER_SHEET, renderGuestCard, renderReviewPrint } from './print/review-print';
 import { cleanHttpsUrl, isSlug, parseQrSettings, qrUrl, randomSlug, ScanLimiter, scansPerWeek } from './review-qr.logic';
 
 const SETTINGS_KEY = 'reviewQr';
@@ -25,6 +26,16 @@ const MAX_RANGE_DAYS = 800;
 const LUGGAGE_OFFICE = 10 * LUGGAGE_PER_SHEET;
 const LUGGAGE_SHOP = 200;
 const LUGGAGE_MAX = 1000;
+
+const FILE_NAMES: Record<ReviewQrMaterial, string> = {
+  CARD_A7: 'karte-a7',
+  TENT: 'aufsteller',
+  POSTER: 'plakat',
+  VOUCHER: 'voucher',
+  LUGGAGE: 'gepaeckanhaenger',
+  CUP: 'becher',
+  BOTTLE: 'wasserflasche',
+};
 
 @Injectable()
 export class ReviewQrService {
@@ -136,9 +147,12 @@ export class ReviewQrService {
       },
       format,
     );
-    const kind = { CARD_A7: 'karte-a7', TENT: 'aufsteller', POSTER: 'plakat', VOUCHER: 'voucher', LUGGAGE: 'gepaeckanhaenger' }[code.material];
     const sheet = format === 'shop' ? 'druckerei' : code.material === 'POSTER' ? 'a3' : 'a4';
-    return { body, filename: `${kind}-${code.slug}-${sheet}.pdf` };
+    return { body, filename: `${FILE_NAMES[code.material]}-${code.slug}-${sheet}.pdf` };
+  }
+
+  async guestCard(format: ReviewPrintFormat) {
+    return { body: await renderGuestCard(format), filename: `gaestekarte-${format === 'shop' ? 'druckerei' : 'a4'}.pdf` };
   }
 
   /** Every file gets numbers of its own, so two tags in the luggage room never carry the same one. */

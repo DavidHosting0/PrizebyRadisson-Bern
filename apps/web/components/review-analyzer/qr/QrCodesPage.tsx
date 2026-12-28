@@ -19,7 +19,7 @@ import { formatNumber } from '@/lib/format-locale';
 import { useLocale } from '@/lib/locale-context';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 import { dayLabel, hotelToday, ONE_DECIMAL, per100, presetRange, spanLabel, type RangePreset } from '@/lib/review-periods';
-import { downloadPrintFile, reviewQrApi } from '@/lib/review-qr-api';
+import { downloadGuestCard, downloadPrintFile, reviewQrApi } from '@/lib/review-qr-api';
 import { RaSection } from '../RaUi';
 import { Segmented, StatTile } from '../review-ui';
 import { REVIEW_COLORS } from '../review-style';
@@ -202,6 +202,13 @@ export function QrCodesPage() {
                     ))}
                 </ul>
               </RaSection>
+
+              <RaSection title={t('guestCardTitle')}>
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <p className="max-w-3xl text-[13px] leading-relaxed text-sidebar-muted">{t('guestCardHint')}</p>
+                  <PrintButtons save={downloadGuestCard} />
+                </div>
+              </RaSection>
             </>
           )}
         </div>
@@ -213,16 +220,39 @@ export function QrCodesPage() {
   );
 }
 
+const ACTION = 'rounded-lg px-2.5 py-1.5 text-[13px] transition-colors disabled:opacity-50';
+
+function PrintButtons({ save, poster }: { save: (format: ReviewPrintFormat) => Promise<void>; poster?: boolean }) {
+  const t = useTranslations('reviews.qr');
+  const print = useMutation({ mutationFn: save });
+  return (
+    <>
+      {print.error ? <span className="text-xs text-rose-300">{t('actionError')}</span> : null}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(['shop', 'office'] as const).map((format) => (
+          <button
+            key={format}
+            type="button"
+            disabled={print.isPending}
+            onClick={() => print.mutate(format)}
+            className={clsx(ACTION, 'border border-sidebar-border bg-sidebar text-white hover:bg-sidebar-hover')}
+          >
+            {t(`print.${format === 'office' && poster ? 'officePoster' : format}`)}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function CodeRow({ code, onEdit }: { code: ReviewQrCodeRow; onEdit: () => void }) {
   const t = useTranslations('reviews.qr');
   const { locale } = useLocale();
   const queryClient = useQueryClient();
-  const print = useMutation({ mutationFn: (format: ReviewPrintFormat) => downloadPrintFile(code, format) });
   const archive = useMutation({
     mutationFn: () => reviewQrApi.update(code.id, { active: !code.active }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['review-qr'] }),
   });
-  const action = 'rounded-lg px-2.5 py-1.5 text-[13px] transition-colors disabled:opacity-50';
 
   return (
     <li className={clsx('flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3', !code.active && 'opacity-60')}>
@@ -242,28 +272,18 @@ function CodeRow({ code, onEdit }: { code: ReviewQrCodeRow; onEdit: () => void }
             .filter(Boolean)
             .join(' · ')}
         </p>
-        {print.error || archive.error ? <p className="mt-1 text-xs text-rose-300">{t('actionError')}</p> : null}
+        {archive.error ? <p className="mt-1 text-xs text-rose-300">{t('actionError')}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        {(['shop', 'office'] as const).map((format) => (
-          <button
-            key={format}
-            type="button"
-            disabled={print.isPending}
-            onClick={() => print.mutate(format)}
-            className={clsx(action, 'border border-sidebar-border bg-sidebar text-white hover:bg-sidebar-hover')}
-          >
-            {t(`print.${format === 'office' && code.material === 'POSTER' ? 'officePoster' : format}`)}
-          </button>
-        ))}
-        <button type="button" onClick={onEdit} className={clsx(action, 'text-sidebar-muted hover:text-white')}>
+        <PrintButtons save={(format) => downloadPrintFile(code, format)} poster={code.material === 'POSTER'} />
+        <button type="button" onClick={onEdit} className={clsx(ACTION, 'text-sidebar-muted hover:text-white')}>
           {t('edit')}
         </button>
         <button
           type="button"
           disabled={archive.isPending}
           onClick={() => archive.mutate()}
-          className={clsx(action, 'text-sidebar-muted hover:text-white')}
+          className={clsx(ACTION, 'text-sidebar-muted hover:text-white')}
         >
           {code.active ? t('archive') : t('restore')}
         </button>

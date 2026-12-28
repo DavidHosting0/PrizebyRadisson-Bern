@@ -5,6 +5,7 @@ import {
   DEFAULT_REVIEW_QR_SETTINGS,
   designsFor,
   REVIEW_CARD_DESIGNS,
+  REVIEW_CUP_DESIGNS,
   REVIEW_QR_MATERIALS,
   REVIEW_QR_PLACEMENTS,
   REVIEW_QR_SLUG_MAX,
@@ -22,11 +23,23 @@ import {
   ScanLimiter,
   scansPerWeek,
 } from './review-qr.logic';
+import { BOTTLE } from './print/bottle';
+import { CUP_SHEET } from './print/cup';
 import { A7, qrMatrix } from './print/drawing';
+import { A6, GUEST_FROM, GUEST_TEXT } from './print/guest-card';
 import { LUGGAGE, luggageNumber } from './print/luggage';
-import { renderReviewPrint } from './print/review-print';
+import { renderGuestCard, renderReviewPrint } from './print/review-print';
 import { TENT, TENT_FOLDS, TENT_HEIGHT, TENT_SLITS } from './print/tent-net';
-import { CHECKOUT_CARDS, LUGGAGE_TEXTS, SAYINGS, VOUCHER } from './print/print-texts';
+import {
+  BOTTLE as BOTTLE_TITLE,
+  CHECKOUT_CARDS,
+  CUPS,
+  GUEST_CARD,
+  LUGGAGE_TEXTS,
+  ON_THE_WAY,
+  SAYINGS,
+  VOUCHER,
+} from './print/print-texts';
 
 const mm = (points: number) => Math.round((points / 72) * 254) / 10;
 
@@ -75,7 +88,7 @@ test('the voucher never ties the drink to a review (Booking.com forbids it)', ()
 });
 
 test('cards and sayings ask neutrally: no reward, no wish for a good review, no address of ours', () => {
-  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS, LUGGAGE_TEXTS]);
+  const texts = JSON.stringify([CHECKOUT_CARDS, SAYINGS, LUGGAGE_TEXTS, CUPS, BOTTLE_TITLE, ON_THE_WAY]);
   assert.doesNotMatch(texts, /Getränk|drink|Rabatt|discount|Voucher|gute Bewertung|good review|Sterne|stars|prizebern/i);
 });
 
@@ -83,6 +96,7 @@ test('each kind only offers the designs that are drawn for it', () => {
   assert.deepEqual(designsFor('CARD_A7', 'CHECKOUT'), ['CLASSIC', ...Object.keys(REVIEW_CARD_DESIGNS)]);
   assert.deepEqual(designsFor('CARD_A7', 'ROOM'), ['CLASSIC']);
   assert.deepEqual(designsFor('VOUCHER', 'CHECKIN'), ['CLASSIC']);
+  assert.deepEqual(designsFor('CUP', 'CHECKOUT'), ['CLASSIC', ...Object.keys(REVIEW_CUP_DESIGNS)]);
   for (const material of ['TENT', 'POSTER'] as const) {
     assert.deepEqual(designsFor(material, 'BAR'), ['CLASSIC', ...Object.keys(REVIEW_SAYINGS)]);
   }
@@ -118,6 +132,8 @@ test('every place and material gives print files in the right size', async () =>
     POSTER: { width: 297, height: 420, shopPages: 1 },
     // Front and back of five tags, then the die line.
     LUGGAGE: { width: LUGGAGE.width, height: LUGGAGE.height, shopPages: 11 },
+    CUP: { ...CUP_SHEET, shopPages: 2 },
+    BOTTLE: { width: BOTTLE.width, height: BOTTLE.height, shopPages: 2 },
   };
   // The plain design everywhere, every other design once per kind.
   const pieces: Array<{ placement: ReviewQrPlacement; material: ReviewQrMaterial; design: ReviewDesign }> = [];
@@ -149,9 +165,27 @@ test('every place and material gives print files in the right size', async () =>
 
     const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
     // Four luggage tags fit on a sheet, so five need two sheets.
-    const officePages = { CARD_A7: 2, VOUCHER: 2, TENT: 1, POSTER: 1, LUGGAGE: 2 };
+    const officePages = { CARD_A7: 2, VOUCHER: 2, TENT: 1, POSTER: 1, LUGGAGE: 2, CUP: 1, BOTTLE: 1 };
     assert.equal(office.getPageCount(), officePages[material]);
     const sheet = office.getPage(0);
     assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), material === 'POSTER' ? [297, 420] : [210, 297]);
   }
+});
+
+test('the guest card never asks for a review and has a field for every guest', async () => {
+  assert.doesNotMatch(JSON.stringify(GUEST_CARD), /bewert|review|booking|prizebern/i);
+
+  const shop = await PDFDocument.load(await renderGuestCard('shop'));
+  assert.equal(shop.getPageCount(), 2);
+  for (const page of shop.getPages()) assert.deepEqual([mm(page.getWidth()), mm(page.getHeight())], [A6.width + 6, A6.height + 6]);
+  assert.equal(shop.getForm().getFields().length, 0);
+
+  const office = await PDFDocument.load(await renderGuestCard('office'));
+  assert.equal(office.getPageCount(), 2);
+  const fields = office.getForm().getFields();
+  assert.equal(fields.length, 4);
+  assert.equal(new Set(fields.map((f) => f.getName())).size, 4);
+  // The fields lie on the cards: placed in millimetres like the drawing, not in points.
+  const widths = fields.map((f) => mm(f.acroField.getWidgets()[0]!.getRectangle().width));
+  assert.deepEqual(widths, [GUEST_TEXT.width - 8, GUEST_FROM.width, GUEST_TEXT.width - 8, GUEST_FROM.width]);
 });

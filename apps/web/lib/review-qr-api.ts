@@ -37,10 +37,17 @@ export const reviewQrApi = {
     api<ReviewQrSettings>('/review-qr/settings', { method: 'PATCH', body: JSON.stringify(body) }),
 };
 
+export const downloadPrintFile = ({ id, slug }: ReviewQrCodeRow, format: ReviewPrintFormat) =>
+  savePdf(`codes/${id}/print?format=${format}`, `qr-${slug}-${format}.pdf`);
+
+/** Card for a guest whose stay is not going well; the A4 file has fields to type in. */
+export const downloadGuestCard = (format: ReviewPrintFormat) =>
+  savePdf(`guest-card?format=${format}`, `gaestekarte-${format}.pdf`);
+
 /** Saves the print file; a plain link cannot send the login. */
-export async function downloadPrintFile({ id, slug }: ReviewQrCodeRow, format: ReviewPrintFormat): Promise<void> {
+async function savePdf(path: string, fallbackName: string): Promise<void> {
   const load = (access: string | null) =>
-    fetch(`${API_BASE}/review-qr/codes/${id}/print?format=${format}`, {
+    fetch(`${API_BASE}/review-qr/${path}`, {
       headers: access ? { Authorization: `Bearer ${access}` } : {},
     });
   let res = await load(getTokens().access);
@@ -50,7 +57,7 @@ export async function downloadPrintFile({ id, slug }: ReviewQrCodeRow, format: R
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement('a');
   a.href = url;
-  a.download = name ?? `qr-${slug}-${format}.pdf`;
+  a.download = name ?? fallbackName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
