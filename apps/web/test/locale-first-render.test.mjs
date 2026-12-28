@@ -18,13 +18,20 @@ const bundle = await build({
   stdin: {
     contents: `
       import { renderToString } from 'react-dom/server';
+      import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
       import { useTranslations } from 'next-intl';
       import { LocaleProvider, useLocale } from '@/lib/locale-context';
       export { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@housekeeping/shared';
       function Page() {
         return <p lang={useLocale().locale}>{useTranslations('common')('loading')}</p>;
       }
-      export const render = () => renderToString(<LocaleProvider><Page /></LocaleProvider>);
+      // Nested as in app/providers.tsx.
+      export const render = () =>
+        renderToString(
+          <QueryClientProvider client={new QueryClient()}>
+            <LocaleProvider><Page /></LocaleProvider>
+          </QueryClientProvider>,
+        );
     `,
     loader: 'tsx',
     resolveDir: here('..'),
