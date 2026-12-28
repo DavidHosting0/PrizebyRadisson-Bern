@@ -23,6 +23,9 @@ export type NotificationMessageKey =
   | 'teamChatMessage'
   | 'teamChatMentionBody'
   | 'teamChatPhoto'
+  | 'directMessage'
+  | 'directFile'
+  | 'directVideo'
   | 'teamChatVideo'
   | 'teamChatPhotos'
   | 'teamChatMedia'
@@ -57,6 +60,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Team-Chat',
     teamChatMentionBody: 'Team-Chat öffnen, um die Nachricht zu lesen',
     teamChatPhoto: 'Foto',
+    directMessage: '{authorName} · Privat',
+    directFile: 'Datei: {name}',
+    directVideo: 'Video',
     teamChatVideo: 'Video',
     teamChatPhotos: '{count} Fotos',
     teamChatMedia: '{count} Fotos und Videos',
@@ -102,6 +108,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Team chat',
     teamChatMentionBody: 'Open team chat to read the message',
     teamChatPhoto: 'Photo',
+    directMessage: '{authorName} · Private',
+    directFile: 'File: {name}',
+    directVideo: 'Video',
     teamChatVideo: 'Video',
     teamChatPhotos: '{count} photos',
     teamChatMedia: '{count} photos and videos',
@@ -147,6 +156,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Chat del equipo',
     teamChatMentionBody: 'Abre el chat del equipo para leer el mensaje',
     teamChatPhoto: 'Foto',
+    directMessage: '{authorName} · Privado',
+    directFile: 'Archivo: {name}',
+    directVideo: 'Vídeo',
     teamChatVideo: 'Vídeo',
     teamChatPhotos: '{count} fotos',
     teamChatMedia: '{count} fotos y vídeos',
@@ -192,6 +204,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Chat da equipa',
     teamChatMentionBody: 'Abrir o chat da equipa para ler a mensagem',
     teamChatPhoto: 'Foto',
+    directMessage: '{authorName} · Privado',
+    directFile: 'Ficheiro: {name}',
+    directVideo: 'Vídeo',
     teamChatVideo: 'Vídeo',
     teamChatPhotos: '{count} fotos',
     teamChatMedia: '{count} fotos e vídeos',
@@ -237,6 +252,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Ekip sohbeti',
     teamChatMentionBody: 'Mesajı okumak için ekip sohbetini açın',
     teamChatPhoto: 'Fotoğraf',
+    directMessage: '{authorName} · Özel',
+    directFile: 'Dosya: {name}',
+    directVideo: 'Video',
     teamChatVideo: 'Video',
     teamChatPhotos: '{count} fotoğraf',
     teamChatMedia: '{count} fotoğraf ve video',
@@ -282,6 +300,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Командний чат',
     teamChatMentionBody: 'Відкрийте командний чат, щоб прочитати повідомлення',
     teamChatPhoto: 'Фото',
+    directMessage: '{authorName} · Приватно',
+    directFile: 'Файл: {name}',
+    directVideo: 'Відео',
     teamChatVideo: 'Відео',
     teamChatPhotos: '{count} фото',
     teamChatMedia: '{count} фото й відео',
@@ -327,6 +348,9 @@ export const CATALOG: Record<SupportedLocale, Record<NotificationMessageKey, str
     teamChatMessage: '{authorName} · Czat zespołu',
     teamChatMentionBody: 'Otwórz czat zespołu, aby przeczytać wiadomość',
     teamChatPhoto: 'Zdjęcie',
+    directMessage: '{authorName} · Prywatnie',
+    directFile: 'Plik: {name}',
+    directVideo: 'Wideo',
     teamChatVideo: 'Wideo',
     teamChatPhotos: 'Zdjęcia: {count}',
     teamChatMedia: 'Zdjęcia i wideo: {count}',

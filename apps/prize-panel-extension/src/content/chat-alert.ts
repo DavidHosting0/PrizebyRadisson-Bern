@@ -1,5 +1,7 @@
-import { isSameTeamChatAlbum } from '@housekeeping/shared';
+import { type DirectChatUnreadDto, isSameTeamChatAlbum } from '@housekeeping/shared';
 import type { LatestChatResult } from '../background';
+import { type DirectShown, onDirectShown } from '../lib/direct-messages';
+import { personMark } from '../lib/person-mark';
 import {
   PANEL_MESSAGE,
   SIDEBAR_BORDER,
@@ -22,7 +24,6 @@ const TOAST_STYLE_ID = 'prize-panel-chat-toast-style';
 const POLL_MS = 8_000;
 const AUTO_DISMISS_MS = 7_000;
 
-
 function isWebsiteChatPath(pathname: string): boolean {
   // App routes: /r/chat, /r/m/chat, /s/chat, /s/m/chat, /h/chat, /t/chat
   return /\/(?:r|s|h|t)(?:\/m)?\/chat(?:\/|$)/.test(pathname);
@@ -31,6 +32,11 @@ function isWebsiteChatPath(pathname: string): boolean {
 /** Reception web app already shows Socket.IO chat toasts — avoid a second popup. */
 function isReceptionWebAppPath(pathname: string): boolean {
   return pathname === '/r' || pathname.startsWith('/r/');
+}
+
+/** The whole website announces private messages itself. */
+function isPrizeBernSite(hostname: string): boolean {
+  return /(^|\.)prizebern\.com$/i.test(hostname);
 }
 
 function previewBody(body: string, max = 72): string {
@@ -83,7 +89,7 @@ function ensureToastStyles() {
     #${TOAST_HOST_ID} .pb-ct-avatar{
       width:28px;height:28px;flex-shrink:0;margin-top:1px;
       display:flex;align-items:center;justify-content:center;
-      border-radius:999px;background:#2B4A6B;color:#CFE0F1;
+      border-radius:999px;
       font-size:11px;font-weight:600;letter-spacing:.02em;line-height:1;
       user-select:none;
     }
@@ -171,16 +177,16 @@ function playNotificationSound() {
   }
 }
 
-/** "Anna Muster" → "AM", "Anna" → "A". */
-function initialsOf(name: string): string {
-  const parts = name.split(/\s+/).filter(Boolean);
-  const first = (s: string) => Array.from(s)[0] ?? '';
-  const letters = parts.length > 1 ? first(parts[0]) + first(parts[parts.length - 1]) : first(parts[0] ?? '');
-  return letters.toLocaleUpperCase();
-}
+type Toast = {
+  /** Null = no name known: logo + "Neue Nachricht von Team". */
+  authorName: string | null;
+  /** Grey after the name: which chat it is about. */
+  place?: string;
+  text: string;
+  onClick?: () => void;
+};
 
-/** `authorName` null = no name known: logo + "Neue Nachricht von Team", as before. */
-function showChatToast(authorName: string | null, body: string) {
+function showChatToast({ authorName, place, text: line, onClick }: Toast) {
   ensureToastStyles();
   dismissToast(false);
 
@@ -194,7 +200,9 @@ function showChatToast(authorName: string | null, body: string) {
     mark = document.createElement('div');
     mark.className = 'pb-ct-avatar';
     mark.setAttribute('aria-hidden', 'true');
-    mark.textContent = initialsOf(authorName);
+    const { initials, background, color } = personMark(authorName);
+    mark.textContent = initials;
+    Object.assign(mark.style, { background, color });
   } else {
     const logo = document.createElement('img');
     logo.className = 'pb-ct-logo';
@@ -216,15 +224,18 @@ function showChatToast(authorName: string | null, body: string) {
   if (authorName) {
     const nameEl = document.createElement('span');
     nameEl.textContent = authorName;
-    const subEl = document.createElement('span');
-    subEl.className = 'pb-ct-title-sub';
-    subEl.textContent = ` · ${msgs.nav.chatTitle}`;
-    titleEl.append(nameEl, subEl);
+    titleEl.append(nameEl);
+    if (place) {
+      const subEl = document.createElement('span');
+      subEl.className = 'pb-ct-title-sub';
+      subEl.textContent = ` · ${place}`;
+      titleEl.append(subEl);
+    }
     titleEl.title = authorName;
   } else {
     titleEl.textContent = interpolate(msgs.toast.newMessageFrom, { author: 'Team' });
   }
-  previewEl.textContent = previewBody(body);
+  previewEl.textContent = previewBody(line);
 
   const close = document.createElement('button');
   close.type = 'button';
@@ -238,7 +249,10 @@ function showChatToast(authorName: string | null, body: string) {
     dismissToast(true);
   });
 
-  el.addEventListener('click', () => dismissToast(true));
+  el.addEventListener('click', () => {
+    dismissToast(true);
+    onClick?.();
+  });
 
   el.appendChild(mark);
   el.appendChild(text);
@@ -268,12 +282,20 @@ function askLatestChat(): Promise<LatestChatResult> {
   });
 }
 
-/**
- * `onToastShown` runs right after a toast for a new message appears
- * (inject.ts uses it for the unread dot on the collapsed panel tab).
- */
-export function startChatAlertWatcher(getPanelChatOpen: () => boolean, onToastShown?: () => void) {
+type Watcher = {
+  getPanelChatOpen: () => boolean;
+  /** Right after a toast for a new team message appears. */
+  onTeamToast: () => void;
+  /** Whether private messages wait that are not muted; asked again with every look at the server. */
+  onDirectWaiting: (waiting: boolean) => void;
+  openDirect: (personId: string) => void;
+};
+
+export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectWaiting, openDirect }: Watcher) {
   let stopped = false;
+  /** Time of the newest private message known here; null until the first look. */
+  let lastDirectAt: string | null = null;
+  let directShown: DirectShown = null;
   /** In-memory per tab so every window can toast independently. */
   let lastSeen: LatestChatResult['msg'] = null;
   let notificationsEnabled = true;
@@ -295,12 +317,58 @@ export function startChatAlertWatcher(getPanelChatOpen: () => boolean, onToastSh
       if (changes[STORAGE_KEYS.chatNotificationsEnabled]) {
         const next = changes[STORAGE_KEYS.chatNotificationsEnabled].newValue;
         notificationsEnabled = next === undefined ? true : Boolean(next);
-        if (!notificationsEnabled) dismissToast(false);
+        if (!notificationsEnabled) {
+          dismissToast(false);
+          onDirectWaiting(false);
+        }
       }
     });
   } catch {
     // ignore
   }
+
+  onDirectShown((shown) => {
+    directShown = shown;
+  });
+
+  const lookAtDirect = ({ latest }: DirectChatUnreadDto) => {
+    onDirectWaiting(!!latest);
+    const before = lastDirectAt;
+    lastDirectAt = latest && latest.createdAt > (before ?? '') ? latest.createdAt : (before ?? '');
+    // Older messages show up again as the newest unread one once a later one has been read.
+    if (!latest || before === null || latest.createdAt <= before) return;
+    // The list and the open chat show it themselves.
+    if (directShown && (directShown.personId ?? latest.person.id) === latest.person.id) return;
+    if (isPrizeBernSite(window.location.hostname)) return;
+    showChatToast({
+      authorName: latest.person.name,
+      // Never the text: at the desk others look at the same screen.
+      text: msgs.direct.newMessage,
+      onClick: () => openDirect(latest.person.id),
+    });
+  };
+
+  const lookAtTeam = ({ msg, meId }: LatestChatResult) => {
+    if (!msg?.id) return;
+
+    const before = lastSeen;
+    lastSeen = msg;
+    if (!before || msg.id === before.id) return;
+    // One toast for photos that somebody sends one after the other.
+    if (isSameTeamChatAlbum(before.part, msg.part)) return;
+
+    if (msg.author?.id && meId && msg.author.id === meId) return;
+    if (getPanelChatOpen()) return;
+    if (isWebsiteChatPath(window.location.pathname)) return;
+    if (isReceptionWebAppPath(window.location.pathname)) return;
+
+    showChatToast({
+      authorName: msg.author?.name?.trim() || null,
+      place: msgs.nav.chatTitle,
+      text: msg.body ?? '',
+    });
+    onTeamToast();
+  };
 
   const tick = async () => {
     if (stopped) return;
@@ -308,23 +376,13 @@ export function startChatAlertWatcher(getPanelChatOpen: () => boolean, onToastSh
       if (!notificationsEnabled) return;
 
       const result = await askLatestChat();
-      if (!result.ok) return;
-      const msg = result.msg;
-      if (!msg?.id) return;
-
-      const before = lastSeen;
-      lastSeen = msg;
-      if (!before || msg.id === before.id) return;
-      // One toast for photos that somebody sends one after the other.
-      if (isSameTeamChatAlbum(before.part, msg.part)) return;
-
-      if (msg.author?.id && result.meId && msg.author.id === result.meId) return;
-      if (getPanelChatOpen()) return;
-      if (isWebsiteChatPath(window.location.pathname)) return;
-      if (isReceptionWebAppPath(window.location.pathname)) return;
-
-      showChatToast(msg.author?.name?.trim() || null, msg.body ?? '');
-      onToastShown?.();
+      if (!result.ok) {
+        // Signed out, or the server cannot be reached.
+        onDirectWaiting(false);
+        return;
+      }
+      lookAtTeam(result);
+      if (result.direct) lookAtDirect(result.direct);
     } catch {
       // Ignore network / auth errors — next poll retries.
     }

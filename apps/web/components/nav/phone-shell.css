@@ -151,7 +151,7 @@
   padding-bottom: var(--phone-bar);
 }
 /* The chat and the map reach behind the bottom bar. */
-.is-full .fo-page-area:has([data-chat-composer-dock], .monitor-map) {
+.is-full .fo-page-area:has(.dm-page, .monitor-map) {
   padding-bottom: 0;
 }
 .fo-page-actions {
@@ -297,6 +297,51 @@ html[data-chat-keyboard='1'] .fo-phone-app::after {
 }
 [data-mobile-shell-chat].fo-phone [data-chat-composer-dock] {
   padding-bottom: var(--phone-bar);
+}
+
+/* Chat in the bar: holding or swiping it changes between team and private; two dots show the side. */
+.fo-tabs a.is-chat {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.fo-tabs .is-chat i {
+  translate: var(--pull, 0) 0;
+  transition:
+    translate 0.2s cubic-bezier(0.2, 0.8, 0.25, 1),
+    background-color 0.15s;
+}
+.fo-tabs .is-chat.is-pulled i {
+  transition: background-color 0.15s;
+}
+.fo-tabs .is-chat i > svg {
+  translate: 0 -3px;
+}
+.fo-sides {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  display: flex;
+  gap: 3px;
+  translate: -50% 0;
+}
+.fo-sides::before,
+.fo-sides::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.4;
+  transition:
+    width 0.2s,
+    opacity 0.2s;
+}
+.fo-sides[data-side='team']::before,
+.fo-sides[data-side='private']::after {
+  width: 9px;
+  opacity: 1;
 }
 
 /* Round button above the bottom bar (new request) */
@@ -504,7 +549,10 @@ html[data-chat-keyboard='1'] .fo-phone-app::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.fo-menu, .fo-shade, .fo-tabs i) {
+  :is(.fo-menu, .fo-shade, .fo-tabs i),
+  .fo-tabs .is-chat i,
+  .fo-sides::before,
+  .fo-sides::after {
     transition: none;
   }
 }

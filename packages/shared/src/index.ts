@@ -41,6 +41,7 @@ export * from './front-office-backup';
 export * from './shift-handover';
 export * from './reception-ops';
 export * from './team-chat-media';
+export * from './direct-chat';
 export * from './room-suggestion';
 export * from './room-suggestion-plan';
 export * from './room-holds';
@@ -59,6 +60,8 @@ export const WS_EVENTS = {
   /** Its text has changed; nobody has to be told. */
   NOTIFICATION_UPDATED: 'notification.updated',
   TEAM_CHAT_MESSAGE: 'team_chat.message',
+  /** Goes only to the two people of the private chat, see DirectChatEvent. */
+  DIRECT_CHAT: 'direct_chat',
 } as const;
 
 export type NotificationType =
@@ -70,6 +73,7 @@ export type NotificationType =
   | 'LOST_FOUND_CREATED'
   | 'TEAM_CHAT_MENTION'
   | 'TEAM_CHAT_ANNOUNCEMENT'
+  | 'DIRECT_MESSAGE'
   | 'EMMA_DOWN'
   | 'EMMA_RESTORED';
 
@@ -97,6 +101,7 @@ const KIND_OF_TYPE: Record<NotificationType, NotificationKind> = {
   LOST_FOUND_CREATED: 'lost',
   TEAM_CHAT_MENTION: 'chat',
   TEAM_CHAT_ANNOUNCEMENT: 'announcement',
+  DIRECT_MESSAGE: 'chat',
   EMMA_DOWN: 'emma-down',
   EMMA_RESTORED: 'emma-up',
 };

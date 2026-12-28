@@ -21,6 +21,7 @@ import { RealtimeModule } from './realtime/realtime.module';
 import { StorageModule } from './storage/storage.module';
 import { FloorPlansModule } from './floor-plans/floor-plans.module';
 import { TeamChatModule } from './team-chat/team-chat.module';
+import { DirectChatModule } from './direct-chat/direct-chat.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { RolesModule } from './roles/roles.module';
 import { ShiftsModule } from './shifts/shifts.module';
@@ -80,6 +81,7 @@ import configuration from './config/configuration';
     RoomTypesModule,
     FloorPlansModule,
     TeamChatModule,
+    DirectChatModule,
     RolesModule,
     ShiftsModule,
     MirusModule,

@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
-import imageCompression from 'browser-image-compression';
 import { api } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import { useAuth, usePermission } from '@/lib/auth-context';
@@ -54,7 +53,7 @@ import {
   rejectTeamChatMediaFile,
   TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE,
 } from '@housekeeping/shared';
-import { compressChatVideo } from '@/lib/compress-chat-video';
+import { CHAT_MEDIA_ACCEPT, prepareChatMedia } from '@/lib/chat-media';
 import {
   fetchLatestTeamChatMessages,
   prependTeamChatMessages,
@@ -68,53 +67,22 @@ import { joinAlbum, messageIds, messagePhotoUrls, type Album } from '@/lib/photo
 import { ChatPhotoAlbum, ChatPhotoLightbox } from '@/components/team-chat/ChatPhotoAlbum';
 import { useKeyboardBottomInset } from '@/lib/hooks/useVisualViewportBottomOverlap';
 import { DuoCamera, DuoMegaphone, DuoSend, DuoTranslate, DuoWrench, IconPlus } from '@/components/nav/duotone-icons';
+import {
+  distanceFromOldest,
+  formatClock,
+  formatDayLabel,
+  hasTouchKeyboard,
+  isNearLatest,
+  sameDay,
+  truncateBody,
+} from '@/components/team-chat/chat-helpers';
+import { useMessageTouch } from '@/components/team-chat/useMessageTouch';
 import './chat.css';
 
-const NEAR_BOTTOM_THRESHOLD_PX = 80;
 const LOAD_OLDER_THRESHOLD_PX = 480;
 /** How far back the chat looks for the message of a notification. */
 const SEARCH_PAGE_SIZE = 500;
 const SEARCH_PAGES = 4;
-
-/**
- * With `flex-col-reverse`, the scroll origin is the visual bottom (newest messages):
- * scrollTop is 0 there and turns negative as you scroll up (current Chrome, Safari and
- * Firefox; very old engines counted up instead). So always use the absolute value.
- * No scroll-into-view needed on open — the browser starts there.
- */
-function distanceFromLatest(el: HTMLElement): number {
-  return Math.abs(el.scrollTop);
-}
-
-/** Pixels left until the visual top (the oldest loaded message). */
-function distanceFromOldest(el: HTMLElement): number {
-  return el.scrollHeight - el.clientHeight - distanceFromLatest(el);
-}
-
-function isNearLatest(el: HTMLElement, threshold = NEAR_BOTTOM_THRESHOLD_PX): boolean {
-  return distanceFromLatest(el) <= threshold;
-}
-const LONG_PRESS_MS = 480;
-const PHOTO_COMPRESS_MS = 20_000;
-const VIDEO_COMPRESS_MS = 180_000;
-const CHAT_MEDIA_ACCEPT =
-  'image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif,video/mp4,video/quicktime,video/webm,video/*,.mp4,.mov,.webm,.m4v';
-
-function withTimeout<T>(promise: Promise<T>, ms: number, error: Error): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const id = setTimeout(() => reject(error), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(id);
-        resolve(value);
-      },
-      (err) => {
-        clearTimeout(id);
-        reject(err);
-      },
-    );
-  });
-}
 
 type ReactionSummary = {
   emoji: string;
@@ -268,36 +236,6 @@ type ReplyTarget = {
   author: ChatAuthor;
 };
 
-/* ---------- helpers ---------- */
-
-function sameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-function formatDayLabel(iso: string, t: (key: 'today' | 'yesterday') => string): string {
-  const d = new Date(iso);
-  const now = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(now.getDate() - 1);
-  if (sameDay(d, now)) return t('today');
-  if (sameDay(d, yesterday)) return t('yesterday');
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-
-function formatClock(iso: string): string {
-  try {
-    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return iso;
-  }
-}
-
-function truncateBody(s: string, max = 100) {
-  const t = s.trim();
-  if (t.length <= max) return t;
-  return `${t.slice(0, max)}…`;
-}
-
 type MsgItem = { kind: 'msg'; at: string; key: string; msg: ChatMsg };
 type ReqItem = { kind: 'req'; at: string; key: string; req: ReqRow };
 type DmgItem = { kind: 'dmg'; at: string; key: string; dmg: DmgRow };
@@ -343,11 +281,6 @@ function computeIsGroupHead(items: TimelineItem[]): Record<string, boolean> {
 }
 
 /* ---------- component ---------- */
-
-/** Only devices with an on-screen keyboard move the message field; with a mouse the page stays as it is. */
-function hasTouchKeyboard(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-}
 
 export function TeamChatView({
   className,
@@ -424,11 +357,6 @@ export function TeamChatView({
   } | null>(null);
   const reactionHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const touchStartX = useRef<number | null>(null);
-  const touchStartY = useRef<number | null>(null);
-  const touchMsgId = useRef<string | null>(null);
-  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const longPressTriggered = useRef(false);
   const loadingOlderRef = useRef(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -648,12 +576,6 @@ export function TeamChatView({
 
   useEffect(() => {
     return () => {
-      if (longPressTimer.current) clearTimeout(longPressTimer.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
       for (const url of photoPreviewUrlsRef.current) URL.revokeObjectURL(url);
     };
   }, []);
@@ -719,48 +641,7 @@ export function TeamChatView({
 
   const uploadChatPhoto = useCallback(
     async (file: File): Promise<string> => {
-      const isVideo = isTeamChatVideoFile(file);
-      let compressed: File | Blob = file;
-      if (isVideo) {
-        try {
-          compressed = await withTimeout(
-            compressChatVideo(file),
-            VIDEO_COMPRESS_MS,
-            new Error(tChat('videoCompressFailed')),
-          );
-        } catch (e) {
-          const code = e instanceof Error ? e.message : '';
-          if (code === 'VIDEO_TOO_LARGE_AFTER_COMPRESS') {
-            throw new Error(tChat('videoTooLarge'));
-          }
-          throw new Error(tChat('videoCompressFailed'));
-        }
-      } else {
-        const skipCompress =
-          file.size <= 500_000 && /image\/(jpeg|jpg|png|webp)/i.test(file.type);
-        compressed = skipCompress
-          ? file
-          : await withTimeout(
-              imageCompression(file, {
-                maxSizeMB: 0.6,
-                maxWidthOrHeight: 1600,
-                useWebWorker: true,
-              }),
-              PHOTO_COMPRESS_MS,
-              new Error(tChat('photoUploadFailed')),
-            );
-      }
-      const rawType = compressed.type || file.type || (isVideo ? 'video/webm' : 'image/jpeg');
-      let contentType: string;
-      if (isVideo) {
-        contentType = rawType.startsWith('video/') ? rawType.split(';')[0]! : 'video/webm';
-        if (!contentType.includes('webm') && !contentType.includes('mp4')) {
-          contentType = 'video/webm';
-        }
-      } else {
-        contentType =
-          rawType.startsWith('image/') && !/heic|heif/i.test(rawType) ? rawType : 'image/jpeg';
-      }
+      const { blob, contentType, isVideo } = await prepareChatMedia(file, tChat);
       const presign = await api<{ uploadUrl: string; key: string }>('/team-chat/presign', {
         method: 'POST',
         body: JSON.stringify({ contentType }),
@@ -768,7 +649,7 @@ export function TeamChatView({
       const putRes = await fetch(presign.uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': contentType },
-        body: compressed,
+        body: blob,
       });
       if (!putRes.ok) {
         throw new Error(isVideo ? tChat('videoCompressFailed') : tChat('photoUploadFailed'));
@@ -1042,74 +923,7 @@ export function TeamChatView({
     composerFormRef.current?.querySelector('textarea')?.focus();
   }, []);
 
-  const clearLongPress = useCallback(() => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-  }, []);
-
-  const onMsgTouchStart = useCallback(
-    (e: React.TouchEvent, m: ChatMsg) => {
-      touchStartX.current = e.touches[0].clientX;
-      touchStartY.current = e.touches[0].clientY;
-      touchMsgId.current = m.id;
-      longPressTriggered.current = false;
-      clearLongPress();
-      const touch = e.touches[0];
-      longPressTimer.current = setTimeout(() => {
-        longPressTriggered.current = true;
-        openMenu(m, touch.clientX, touch.clientY);
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          try {
-            navigator.vibrate(12);
-          } catch {
-            /* ignore */
-          }
-        }
-      }, LONG_PRESS_MS);
-    },
-    [clearLongPress, openMenu],
-  );
-
-  const onMsgTouchMove = useCallback(
-    (e: React.TouchEvent) => {
-      if (touchStartX.current == null || touchStartY.current == null) return;
-      const dx = Math.abs(e.touches[0].clientX - touchStartX.current);
-      const dy = Math.abs(e.touches[0].clientY - touchStartY.current);
-      if (dx > 12 || dy > 12) clearLongPress();
-    },
-    [clearLongPress],
-  );
-
-  const onMsgTouchEnd = useCallback(
-    (e: React.TouchEvent, m: ChatMsg) => {
-      clearLongPress();
-      if (longPressTriggered.current) {
-        // Otherwise lifting the finger counts as a click and closes the menu again.
-        if (e.cancelable) e.preventDefault();
-        longPressTriggered.current = false;
-        touchStartX.current = null;
-        touchStartY.current = null;
-        touchMsgId.current = null;
-        return;
-      }
-      if (touchMsgId.current !== m.id || touchStartX.current == null || touchStartY.current == null) {
-        touchStartX.current = null;
-        touchMsgId.current = null;
-        return;
-      }
-      const dx = e.changedTouches[0].clientX - touchStartX.current;
-      const dy = Math.abs(e.changedTouches[0].clientY - touchStartY.current);
-      if (dx > 64 && dy < 55) {
-        startReply(m);
-      }
-      touchStartX.current = null;
-      touchStartY.current = null;
-      touchMsgId.current = null;
-    },
-    [clearLongPress, startReply],
-  );
+  const msgTouch = useMessageTouch<ChatMsg>({ onHold: openMenu, onSwipeRight: startReply });
 
   const onMsgContextMenu = useCallback(
     (e: React.MouseEvent, m: ChatMsg) => {
@@ -1428,10 +1242,7 @@ export function TeamChatView({
                   isHead ? 'mt-4' : 'mt-1',
                   menu?.message.id === m.id && 'z-10',
                 )}
-                onTouchStart={(e) => onMsgTouchStart(e, m)}
-                onTouchMove={onMsgTouchMove}
-                onTouchEnd={(e) => onMsgTouchEnd(e, m)}
-                onTouchCancel={clearLongPress}
+                {...msgTouch(m)}
                 onContextMenu={(e) => onMsgContextMenu(e, m)}
               >
                 <div

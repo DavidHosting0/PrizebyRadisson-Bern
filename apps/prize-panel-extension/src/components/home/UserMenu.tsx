@@ -86,7 +86,7 @@ export function UserMenu({ onClose, onEmmaDisplay }: { onClose: () => void; onEm
         className="absolute right-2 top-[48px] z-50 w-[256px] rounded-xl border border-sidebar-border bg-[#202A39] p-1 shadow-lift"
       >
         <div className="flex items-center gap-2.5 px-2.5 pb-2.5 pt-2">
-          <Avatar name={user.name} url={user.avatarUrl} size={32} className="!ring-0" />
+          <Avatar name={user.name} url={user.avatarUrl} size={32} />
           <div className="min-w-0">
             <p className="truncate text-[12.5px] font-semibold text-white">{user.name}</p>
             <p className="truncate text-[10.5px] text-sidebar-muted">{user.email}</p>

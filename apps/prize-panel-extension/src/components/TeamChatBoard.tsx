@@ -10,7 +10,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
@@ -52,15 +51,10 @@ import {
 } from '@/components/team-chat/ChatCreate';
 import { ChatPhotos, PickedPhotos, type PickedPhoto } from '@/components/team-chat/ChatPhotos';
 import { AnnouncementBanner } from '@/components/team-chat/Announcements';
+import { ConfirmDelete } from '@/components/team-chat/ConfirmDelete';
+import { MessageMenu } from '@/components/team-chat/MessageMenu';
 import { AreaHeader, SendButton } from '@/components/ui/panel-ui';
 import { useI18n } from '@/i18n';
-
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
-const MORE_EMOJIS = [
-  '👍', '👎', '❤️', '🔥', '😂', '😮', '😢', '🙏', '👏', '🎉',
-  '✅', '👀', '⁉️', '💯', '🤝', '💪', '😅', '🤔', '😴', '🙌',
-  '⭐', '🍀', '☕', '🍕',
-] as const;
 
 type ReactionSummary = {
   emoji: string;
@@ -319,165 +313,6 @@ function MentionComposer({
   );
 }
 
-function MessageMenu({
-  open,
-  x,
-  y,
-  canReact,
-  canDelete,
-  onReact,
-  onReply,
-  onDelete,
-  onClose,
-  ui,
-}: {
-  open: boolean;
-  x: number;
-  y: number;
-  canReact: boolean;
-  canDelete: boolean;
-  onReact: (emoji: string) => void;
-  onReply: () => void;
-  onDelete: () => void;
-  onClose: () => void;
-  ui: ChatUiStrings;
-}) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-  const [showMore, setShowMore] = useState(false);
-
-  useEffect(() => {
-    if (!open) setShowMore(false);
-  }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const el = panelRef.current;
-    if (!el) {
-      setPos({ left: x, top: y });
-      return;
-    }
-    const pad = 8;
-    const rect = el.getBoundingClientRect();
-    setPos({
-      left: Math.max(pad, Math.min(x - rect.width / 2, window.innerWidth - rect.width - pad)),
-      top: Math.max(pad, Math.min(y - rect.height - 6, window.innerHeight - rect.height - pad)),
-    });
-  }, [open, x, y, showMore]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      const t = e.target as Node | null;
-      if (t && panelRef.current?.contains(t)) return;
-      onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('touchstart', onDown, { passive: true });
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('touchstart', onDown);
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-[80]">
-      <div
-        ref={panelRef}
-        role="menu"
-        className="pointer-events-auto absolute min-w-[200px] overflow-hidden rounded-xl border border-white/15 bg-sidebar shadow-lift"
-        style={{ left: pos.left, top: pos.top }}
-      >
-        {canReact && (
-          <div className="border-b border-white/10 px-1.5 py-1.5">
-            {!showMore ? (
-              <div className="flex flex-wrap items-center gap-0.5">
-                {QUICK_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-base hover:bg-white/10"
-                    onClick={() => onReact(emoji)}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-sidebar-muted hover:bg-white/10"
-                  onClick={() => setShowMore(true)}
-                  title={ui.more}
-                  aria-label={ui.moreEmojis}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-                    <path
-                      d="M12 5v14M5 12h14"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="mb-1 flex items-center justify-between px-1">
-                  <span className="text-[11px] font-semibold text-sidebar-muted">{ui.emojis}</span>
-                  <button
-                    type="button"
-                    className="text-[11px] text-sky-300"
-                    onClick={() => setShowMore(false)}
-                  >
-                    {ui.back}
-                  </button>
-                </div>
-                <div className="grid max-h-36 grid-cols-6 gap-0.5 overflow-y-auto">
-                  {MORE_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-base hover:bg-white/10"
-                      onClick={() => onReact(emoji)}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-        <div className="py-0.5">
-          <button
-            type="button"
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-slate-100 hover:bg-white/10"
-            onClick={onReply}
-          >
-            {ui.reply}
-          </button>
-          {canDelete && (
-            <button
-              type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-red-300 hover:bg-white/10"
-              onClick={onDelete}
-            >
-              {ui.delete}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 function MessageBody({
   msg,
   mentions,
@@ -583,7 +418,11 @@ const CHAT_PAGE_SIZE = 60;
 /** Start loading the next older page this close to the top of the list. */
 const LOAD_OLDER_THRESHOLD_PX = 200;
 
-export function TeamChatBoard() {
+/** Begun message; stays while the private chats or another area are open. */
+let begunText = '';
+
+/** `top` stands under the header: the switch between team and private. */
+export function TeamChatBoard({ top }: { top?: ReactNode }) {
   const { user } = useAuth();
   const canPost = usePermission('TEAM_CHAT_POST');
   const canDelete = usePermission('TEAM_CHAT_DELETE');
@@ -600,7 +439,10 @@ export function TeamChatBoard() {
   const bottomSentinelRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   const hasPinnedRef = useRef(false);
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(begunText);
+  useEffect(() => {
+    begunText = body;
+  }, [body]);
   const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
@@ -977,6 +819,7 @@ export function TeamChatBoard() {
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-sidebar">
       <AreaHeader title={tx.nav.chatTitle} />
+      {top}
       <AnnouncementBanner />
       {chatReady && (
         <OpenStrip requests={openRequests} damages={openDamages} ui={ui} onJump={jumpToFeedItem} />
@@ -1353,49 +1196,18 @@ export function TeamChatBoard() {
         }}
         onClose={() => setMenu(null)}
       />
-      {pendingDelete ? (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-3"
-          role="presentation"
-          onClick={() => {
-            if (!deleteMessage.isPending) setPendingDelete(null);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="ext-chat-delete-title"
-            className="w-full max-w-[260px] rounded-xl border border-sidebar-border bg-[#1A2332] p-3 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="ext-chat-delete-title" className="text-[12px] font-semibold text-white">
-              {ui.delete}
-            </h3>
-            <p className="mt-1.5 text-[11px] text-sidebar-muted">
-              {ui.deleteConfirm}
-              {messagePhotoUrls(pendingDelete).length > 1 && ` (${ui.photoCount(messagePhotoUrls(pendingDelete))})`}
-            </p>
-            <div className="mt-3 flex justify-end gap-1.5">
-              <button
-                type="button"
-                disabled={deleteMessage.isPending}
-                className="rounded-md px-2.5 py-1.5 text-[11px] text-sidebar-muted hover:bg-white/10 hover:text-white"
-                onClick={() => setPendingDelete(null)}
-              >
-                {ui.cancel}
-              </button>
-              <button
-                type="button"
-                disabled={deleteMessage.isPending}
-                className="rounded-md bg-rose-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-rose-500"
-                onClick={() => deleteMessage.mutate(messageIds(pendingDelete))}
-              >
-                {ui.delete}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {pendingDelete && (
+        <ConfirmDelete
+          text={
+            ui.deleteConfirm +
+            (messagePhotoUrls(pendingDelete).length > 1 ? ` (${ui.photoCount(messagePhotoUrls(pendingDelete))})` : '')
+          }
+          ui={ui}
+          busy={deleteMessage.isPending}
+          onCancel={() => setPendingDelete(null)}
+          onDelete={() => deleteMessage.mutate(messageIds(pendingDelete))}
+        />
+      )}
     </div>
   );
 }

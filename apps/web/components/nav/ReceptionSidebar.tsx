@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { NavCountsDto, ReservationOverview, ShiftHandoverStateDto } from '@housekeeping/shared';
+import { useDirectChatBadge } from '@/lib/hooks/useDirectChatBadge';
 import { api, type Me } from '@/lib/api';
 import { useMinuteClock } from '@/lib/hooks/useMinuteClock';
 import { useLocale } from '@/lib/locale-context';
@@ -79,6 +80,7 @@ type ReceptionMenuSource = {
 /** Categories with their pages and counters, and the card of the day; for the sidebar and the phone menu. */
 export function useReceptionMenu({ nav, counts, canReadReservations, canReadShift }: ReceptionMenuSource) {
   const tNav = useTranslations('nav');
+  const chatBadge = useDirectChatBadge();
   const tReception = useTranslations('reception');
 
   const { data: overview } = useQuery({
@@ -111,6 +113,8 @@ export function useReceptionMenu({ nav, counts, canReadReservations, canReadShif
 
     const badge = (href: string): NavBadge | null => {
       switch (href) {
+        case '/r/chat':
+          return chatBadge;
         case '/r/requests': {
           const urgent = counts?.serviceRequestsUrgent ?? 0;
           const b = open(counts?.serviceRequestsOpen, urgent > 0 ? 'urgent' : 'attention');
@@ -153,7 +157,7 @@ export function useReceptionMenu({ nav, counts, canReadReservations, canReadShif
       warning: def.id === 'backup',
       startsGroup: GROUP_STARTS.has(def.id),
     }));
-  }, [nav, counts, overview, tNav, tReception]);
+  }, [nav, counts, overview, chatBadge, tNav, tReception]);
 
   return { areas, card: <ReceptionDesk overview={overview} shift={shift} /> };
 }

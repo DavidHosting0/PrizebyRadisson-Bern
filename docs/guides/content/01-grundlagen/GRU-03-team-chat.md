@@ -9,7 +9,7 @@ device: Computer, Tablet, Handy
 version: 1.0
 updated: 2026-12-28
 keywords: Chat, Team-Chat, Nachricht, schreiben, senden, erwähnen, Erwähnung, @, Foto, Video, Anhang, Foto vergrössern, Antworten, Reaktion, reagieren, Emoji, Löschen, Übersetzung, Von KI übersetzt, Original anzeigen, Serviceanfrage, Schadensmeldung, Wartungsmeldung, Schraubenschlüssel, Übernehmen, Bestätigen, Erledigt markieren, offene Anfragen, Ankündigung, roter Balken, Abstimmung, Umfrage, Verstanden, Benachrichtigung, Pop-up, Mitteilung, iPhone, Profilfoto
-related: GRU-01, SRV-01, SRV-03, GST-03
+related: GRU-05, GRU-01, SRV-01, SRV-03, GST-03
 ---
 
 Rezeption, Housekeeping, Küche und Technik schreiben alle in denselben Chat. Dort stehen auch Serviceanfragen und Schadensmeldungen als Karten, und Ankündigungen erscheinen rot ganz oben. Jede Nachricht wird in die Sprache übersetzt, die du in PrizeBern eingestellt hast.
