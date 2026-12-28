@@ -55,6 +55,8 @@ export type RoomManagementDamageDto = {
   id: string;
   damageType: string;
   description: string;
+  /** The description in the other languages, by language code. */
+  descriptionTranslations: Record<string, string> | null;
   status: string;
   reportedAt: string;
   photoUrl: string;

@@ -10,6 +10,8 @@ type PushPayload = {
   body: string;
   linkPath: string;
   tag: string;
+  /** Picture of the kind of notification. The iPhone always shows the icon of the app instead. */
+  icon: string;
 };
 
 /** A push server that does not answer must not hold up the sending for minutes. */

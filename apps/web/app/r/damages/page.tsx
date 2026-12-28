@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { DamageDescription, type DescribedDamage } from '@/components/DamageDescription';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { usePermission } from '@/lib/auth-context';
@@ -11,10 +12,9 @@ import { AppPageChrome, AppPageBody, APP_DARK_CARD, APP_DARK_INPUT } from '@/com
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 
-type Row = {
+type Row = DescribedDamage & {
   id: string;
   damageType: string;
-  description: string;
   status: string;
   reportedAt: string;
   photoUrl: string | null;
@@ -107,7 +107,7 @@ export default function ReceptionDamageReportsPage() {
                     <p className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">
                       {damageLabel(item.damageType)}
                     </p>
-                    <p className="mt-1 font-medium leading-snug text-white">{item.description}</p>
+                    <DamageDescription dmg={item} className="mt-1 font-medium leading-snug text-white" />
                     <p className="mt-2 text-sm text-sidebar-muted">
                       {t('roomLine', {
                         roomNumber: item.room.roomNumber,

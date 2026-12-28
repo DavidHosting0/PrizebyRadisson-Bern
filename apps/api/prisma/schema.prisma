@@ -1274,6 +1274,8 @@ model RoomDamageReport {
   reportedBy         User                   @relation(fields: [reportedByUserId], references: [id])
   damageType         RoomDamageType
   description        String
+  /// The description in the other languages of the app, by language code. Null until it is translated.
+  descriptionTranslations Json?
   photoS3Key         String?
   status             RoomDamageReportStatus @default(REPORTED)
   reportedAt         DateTime               @default(now())

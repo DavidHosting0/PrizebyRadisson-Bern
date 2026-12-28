@@ -13,6 +13,7 @@ import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { RoomOccupancySection } from '@/components/rooms/RoomOccupancyDisplay';
 import { RoomPhotoTimeline } from '@/components/room-management/RoomPhotoTimeline';
+import { DamageDescription } from '@/components/DamageDescription';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Card } from '@/components/ui/Card';
 import { PageHeader, PageShell } from '@/components/ui/PageShell';
@@ -363,7 +364,7 @@ export function RoomManagementDetail({
                   )}
                   <div className="min-w-0 flex-1">
                     <p className={clsx('font-medium', bodyText)}>{damageLabel(d.damageType)}</p>
-                    <p className={clsx('mt-1 text-sm line-clamp-3', mutedText)}>{d.description}</p>
+                    <DamageDescription dmg={d} className={clsx('mt-1 text-sm line-clamp-3', mutedText)} />
                     <p className={clsx('mt-2 text-xs', mutedText)}>
                       {formatUserWithTitlePrefix(d.reportedBy.name, d.reportedBy.titlePrefix)} ·{' '}
                       {formatWhen(d.reportedAt)}

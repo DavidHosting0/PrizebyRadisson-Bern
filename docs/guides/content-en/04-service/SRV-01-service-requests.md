@@ -16,7 +16,7 @@ When a guest wants something for the room, you create a service request. All roo
 
 ## In short
 
-- A request only needs a room, a request type and the priority.
+- A request only needs a room, the wish and the priority.
 - Room attendants claim it on their phones and mark it as done.
 - Done and cancelled requests disappear from your list.
 
@@ -30,15 +30,15 @@ When a guest wants something for the room, you create a service request. All roo
 ## Creating a request
 
 1. **Open the form.** Click «+ New request» at the top right.
-2. **Choose the room.** Type the room number in the search field (A) and check the room in the field below.
-3. **Choose type and priority.** Choose the «Request type» (B). Only use «Urgent» (C) if it must happen right away.
+2. **Choose the room.** Type the room number (A). Or click the floor and then the room.
+3. **Choose wish and priority.** Under «What is needed?», click the wish (B). Only use «Urgent» (C) if it must happen right away.
 4. **Create.** Add a note if needed and click «Create request» (D).
 
 ```screen
 title: A new request for room 208
 url: /r/requests
 width: 1120
-height: 610
+height: 700
 ---
 <div class="shell">
   <nav class="rail">
@@ -71,25 +71,25 @@ height: 610
   </main>
   <div class="overlay" style="align-items:flex-start;padding-top:24px">
     <div class="modal" style="width:500px">
-      <div class="mh"><div class="mh-t">New service request</div><div class="mh-s">Room, request type, and priority.</div></div>
+      <div class="mh"><div class="mh-t">New service request</div><div class="mh-s">Goes to housekeeping and the chat</div></div>
       <div class="mb">
-        <div class="field"><div class="lbl">Room</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="inp sel">208</div></div>
-        <div class="field"><div class="lbl">Request type</div><div class="inp sel" data-pin="B" data-at="r">Extra Pillow</div></div>
-        <div class="field"><div class="lbl">Priority</div><div class="row g16"><span class="radio on">Normal</span><span class="radio" data-pin="C" data-at="r">Urgent</span></div></div>
+        <div class="field"><div class="lbl">Room</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="floors"><i>Floor</i><span>−1</span><span>0</span><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div></div>
+        <div class="field"><div class="lbl">What is needed?</div><div class="picks free" data-pin="B" data-at="r"><span>Extra Blanket</span><span class="on">Extra Pillow</span><span>Extra Towels</span><span>Room Cleaning</span><span>Other</span></div></div>
+        <div class="field"><div class="lbl">Priority</div><div class="picks two" data-pin="C" data-at="r"><span class="on">Normal</span><span>Urgent</span></div></div>
         <div class="field"><div class="lbl">Notes (optional)</div><div class="inp ta">Two pillows, please, by 6 pm</div></div>
       </div>
-      <div class="mf"><span class="btn" data-pin="D" data-at="b">Create request</span><span class="btn out">Cancel</span></div>
+      <div class="mf"><span class="btn out">Cancel</span><span class="btn" style="flex:1" data-pin="D" data-at="r">Create request</span></div>
     </div>
   </div>
 </div>
 ---
-A: Search for the room here.
+A: Type the room number here.
 B: What the guest wants.
 C: «Urgent» for anything that must happen right away.
 D: Creates the request.
 ```
 
-> **Important:** When the form opens, a room is already in the field: the first one in the list. Check that it is the right room before you create the request.
+> **Tip:** A green check mark appears behind the room number as soon as the room is found.
 
 Then “Request created” appears, and all room attendants get a notification. Your note is part of it. PrizeBern translates it, so everyone reads it in their own language.
 
@@ -199,8 +199,8 @@ If a colleague claims the request before you, it is no longer open for you.
 
 | Problem | What you do |
 | --- | --- |
-| «Create request» is grey. | Choose a room and a request type. |
-| The «Request type» field says “No request types”. | Tell an admin. They set up the request types. |
+| There is a red message in the form. | The room or the wish is still missing there. Fill it in and click «Create request» again. |
+| Under «What is needed?» it says “No request types”. | Tell an admin. They set up the request types. |
 | A warning appears when you tap «Claim». | A colleague was faster. Reload the page. |
 | A room attendant did not get a notification. | Tell the person directly. Notifications must be allowed on their phone (see GRU-01). |
 | The request has the wrong room. | Click «Cancel» and create it again. |
