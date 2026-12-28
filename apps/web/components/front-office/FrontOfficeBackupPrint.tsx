@@ -2,6 +2,7 @@
 
 import type { FrontOfficeBackupOverview } from '@housekeeping/shared';
 import { formatAge, formatTimestamp } from '@/lib/format-age';
+import { backupFolioSplit, backupGuestName } from './backup-row-text';
 
 type Props = {
   data: FrontOfficeBackupOverview;
@@ -40,6 +41,10 @@ const PRINT_CSS = `
 `;
 
 export function FrontOfficeBackupPrint({ data, locale }: Props) {
+  // Ages count from "Generated", so they stay right on a report printed while the server is away.
+  const generated = new Date(data.freshness.generatedAt).getTime();
+  const age = (iso: string | null) => formatAge(iso, locale, generated);
+
   return (
     <div data-backup-print className="hidden print:block">
       <style>{PRINT_CSS}</style>
@@ -58,12 +63,13 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
         </p>
         <p className="mt-3 text-xs text-gray-700">
           Generated {formatTimestamp(data.freshness.generatedAt, locale)} · Reservations cache{' '}
-          {formatAge(data.freshness.reservationsLastSyncedAt, locale)} · Room status sync{' '}
-          {formatAge(
-            data.freshness.roomsLastStatusSyncedAt ?? data.freshness.roomsNewestEmmaSyncedAt,
-            locale,
-          )} · Oldest room EMMA data{' '}
-          {formatAge(data.freshness.roomsOldestEmmaSyncedAt, locale)}
+          {age(data.freshness.reservationsLastSyncedAt)} · Room status sync{' '}
+          {age(data.freshness.roomsLastStatusSyncedAt ?? data.freshness.roomsNewestEmmaSyncedAt)} ·
+          Oldest room EMMA data {age(data.freshness.roomsOldestEmmaSyncedAt)}
+        </p>
+        <p className="mt-1 text-xs text-gray-700">
+          Balance: “—” means not known, not zero. Folio 1 is paid by the guest, the others usually by the
+          company or the booking portal.
         </p>
       </header>
 
@@ -84,7 +90,7 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
                 <td className="py-1 font-semibold">{room.roomNumber}</td>
                 <td className="py-1">{room.derivedStatus}</td>
                 <td className="py-1">{room.emmaStatusCode ?? '—'}</td>
-                <td className="py-1">{formatAge(room.emmaSyncedAt, locale)}</td>
+                <td className="py-1">{age(room.emmaSyncedAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -92,15 +98,17 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">Checked in (in house)</h2>
-        <PrintReservationTable rows={data.checkedIn} locale={locale} />
+        <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">
+          Checked in (in house) — outstanding balance
+        </h2>
+        <PrintReservationTable rows={data.checkedIn} age={age} />
       </section>
 
       <section className="mb-8">
         <h2 className="mb-2 text-sm font-bold uppercase tracking-wide">
           Pending check-in — outstanding balance
         </h2>
-        <PrintReservationTable rows={data.pendingCheckIn} locale={locale} showBalance />
+        <PrintReservationTable rows={data.pendingCheckIn} age={age} />
       </section>
 
       <section>
@@ -111,7 +119,7 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
           data.sharedRooms.map((group) => (
             <div key={group.roomNumber} className="mb-4 break-inside-avoid">
               <p className="text-xs font-bold">Room {group.roomNumber}</p>
-              <PrintReservationTable rows={group.reservations} locale={locale} showBalance embedded />
+              <PrintReservationTable rows={group.reservations} age={age} embedded />
             </div>
           ))
         )}
@@ -122,13 +130,11 @@ export function FrontOfficeBackupPrint({ data, locale }: Props) {
 
 function PrintReservationTable({
   rows,
-  locale,
-  showBalance,
+  age,
   embedded,
 }: {
   rows: FrontOfficeBackupOverview['checkedIn'];
-  locale: string;
-  showBalance?: boolean;
+  age: (iso: string | null) => string;
   embedded?: boolean;
 }) {
   return (
@@ -139,21 +145,24 @@ function PrintReservationTable({
           <th className="py-1 text-left">Room</th>
           <th className="py-1 text-left">Arrival</th>
           <th className="py-1 text-left">Departure</th>
-          {showBalance ? <th className="py-1 text-left">Balance</th> : null}
-          <th className="py-1 text-left">Age</th>
+          <th className="py-1 text-left">Balance</th>
+          <th className="py-1 text-left">Balance age</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={row.id} className="border-b border-gray-300">
-            <td className="py-1">{row.mainGuestName ?? '—'}</td>
+            <td className="py-1">{backupGuestName(row)}</td>
             <td className="py-1">{row.roomNumber ?? '—'}</td>
             <td className="py-1">{row.arrivalDate}</td>
             <td className="py-1">{row.departureDate}</td>
-            {showBalance ? <td className="py-1 font-semibold">{row.balance ?? '—'}</td> : null}
-            <td className="py-1">
-              {formatAge(showBalance ? row.balanceFetchedAt : row.syncedAt, locale)}
+            <td className="py-1 font-semibold">
+              {row.balance ?? '—'}
+              {row.balanceFolios.length > 0 ? (
+                <span className="block font-normal">{backupFolioSplit(row)}</span>
+              ) : null}
             </td>
+            <td className="py-1">{age(row.balanceFetchedAt)}</td>
           </tr>
         ))}
       </tbody>

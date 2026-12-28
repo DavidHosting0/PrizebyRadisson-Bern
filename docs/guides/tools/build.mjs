@@ -693,7 +693,7 @@ function documentHtml({ meta, topic, cover, body, css, lang = 'de' }) {
 <head>
 <meta charset="utf-8">
 <title>${esc(meta.code)} ${esc(meta.title)}</title>
-<style>${fontFaces()}</style>
+<style>${fontFaces()}:root{--logo:url('${LOGO}')}</style>
 <style>${css}</style>
 <style>
   :root { ${paletteVars(meta.topic)} }

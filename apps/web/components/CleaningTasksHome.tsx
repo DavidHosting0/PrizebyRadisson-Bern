@@ -1,19 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import clsx from 'clsx';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import type { InspectionQueueResponse, MyDailyTaskDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
-import { StatusBadge } from '@/components/StatusBadge';
-import { PriorityBadge } from '@/components/PriorityBadge';
-import { RequestNote } from '@/components/RequestNote';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import type { ServiceRequestRow } from '@/lib/service-requests';
+import { DuoBuildings, DuoCheck, DuoCleaning, DuoRooms, DuoService } from '@/components/nav/duotone-icons';
+import { RequestTaskRow } from '@/components/tasks/RequestTaskRow';
+import { TaskEmpty, TaskLabel, TaskRow, TaskSection } from '@/components/tasks/TaskList';
 import { useToast } from '@/components/toast/ToastProvider';
 import { NoCleaningRequestedModal } from '@/components/housekeeper/NoCleaningRequestedModal';
 
@@ -38,7 +35,6 @@ function parseApiError(raw: string): string {
 export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) {
   const t = useTranslations('housekeeper');
   const { user } = useAuth();
-  const typeLabel = useRequestTypeLabel();
   const qc = useQueryClient();
   const toast = useToast();
   const [noCleaningTask, setNoCleaningTask] = useState<{
@@ -128,146 +124,192 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
   );
   const inspectionTasks = inspectionQueue?.onDuty ? inspectionQueue.tasks : [];
 
-  const cardClass = 'transition-shadow hover:border-action/30 hover:shadow-lift';
+  const floor = (task: { floor?: number | null }) => task.floor != null && t('floor', { floor: task.floor });
 
-  function DepartureStatus({ task }: { task: MyDailyTaskDto }) {
-    if (!task.isDepartureToday) return null;
-    return (
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <span className="rounded-btn bg-red-500/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-100 ring-1 ring-inset ring-red-400/40">
-          {t('departureToday')}
-        </span>
+  const departure = (task: MyDailyTaskDto) =>
+    task.isDepartureToday && (
+      <>
+        <TaskLabel>{t('departureToday')}</TaskLabel>
         {task.guestCheckedOut ? (
-          <span className="rounded-btn bg-emerald-400/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-950">
-            {t('guestCheckedOut')}
-          </span>
+          <TaskLabel tone="green">{t('guestCheckedOut')}</TaskLabel>
         ) : (
-          <span className="rounded-btn bg-amber-300/95 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-950">
-            {t('guestStillInRoom')}
-          </span>
+          <TaskLabel tone="amber">{t('guestStillInRoom')}</TaskLabel>
         )}
-      </div>
+      </>
     );
-  }
 
-  if (dailyLoading) {
-    return (
-      <div className="p-4">
-        <p className="text-sm text-sidebar-muted">{t('loadingRooms')}</p>
-      </div>
-    );
-  }
-  if (dailyError) {
-    return (
-      <div className="p-4">
-        <p className="text-sm text-danger">{t('loadRoomsError')}</p>
-      </div>
-    );
-  }
+  const roomsNotice = dailyLoading ? t('loadingRooms') : dailyError ? t('loadRoomsError') : dirtyTasks.length === 0 && t('noDirtyRooms');
 
   return (
-    <div className="space-y-8 p-4">
-      <section>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">{t('myRooms')}</h2>
-        <ul className="mt-3 space-y-3">
+    <div className="tl">
+      <div className="tl-column">
+        <TaskSection title={t('myRooms')} count={dirtyTasks.length} hint={dirtyTasks.length > 0 ? t('tapToFinish') : undefined}>
+          {roomsNotice && <TaskEmpty icon={DuoRooms}>{roomsNotice}</TaskEmpty>}
           {dirtyTasks.map((task) => (
-            <li key={task.id}>
-              <Link href={paths.room(task.roomId!)} className="block tap-scale">
-                <Card tone="dark" className={cardClass}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-lg font-semibold tracking-tight text-white">
-                        {t('room', { number: task.roomNumber ?? '—' })}
-                      </p>
-                      {task.floor != null && (
-                        <p className="mt-0.5 text-xs text-sidebar-muted">
-                          {t('floor', { floor: task.floor })}
-                        </p>
-                      )}
-                      {task.overdueDays != null && task.overdueDays > 0 && (
-                        <p className="mt-1 text-xs font-semibold text-red-300">
-                          {t('overdueDays', { days: task.overdueDays })}
-                        </p>
-                      )}
-                      {task.guestName && (
-                        <p className="mt-1 truncate text-xs text-sidebar-muted">{task.guestName}</p>
-                      )}
-                      <DepartureStatus task={task} />
-                    </div>
-                    <StatusBadge status="DIRTY" variant="dark" />
-                  </div>
-                  <p className="mt-3 text-sm text-sidebar-muted">{t('tapToFinish')}</p>
-                </Card>
-              </Link>
-            </li>
+            <TaskRow
+              key={task.id}
+              href={paths.room(task.roomId!)}
+              icon={DuoRooms}
+              tone="red"
+              title={t('room', { number: task.roomNumber ?? '—' })}
+              details={[floor(task), task.guestName]}
+              labels={
+                (task.isDepartureToday || !!task.overdueDays) && (
+                  <>
+                    {!!task.overdueDays && task.overdueDays > 0 && (
+                      <TaskLabel tone="red">{t('overdueDays', { days: task.overdueDays })}</TaskLabel>
+                    )}
+                    {departure(task)}
+                  </>
+                )
+              }
+            />
           ))}
-        </ul>
-        {dirtyTasks.length === 0 && (
-          <p className="mt-2 text-sm text-sidebar-muted">{t('noDirtyRooms')}</p>
-        )}
-      </section>
+        </TaskSection>
 
-      {restantTasks.length > 0 && (
-        <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
-            {t('restants')}
-          </h2>
-          <ul className="mt-3 space-y-3">
+        {restantTasks.length > 0 && (
+          <TaskSection title={t('restants')} count={restantTasks.length}>
             {restantTasks.map((task) => (
-              <li key={task.id}>
-                <Card
-                  tone="dark"
-                  className={clsx(
-                    cardClass,
-                    'flex flex-col gap-3',
-                    task.isExtensiveRestant && 'ring-2 ring-orange-400/70',
-                  )}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-lg font-semibold text-white">
-                        {t('room', { number: task.roomNumber ?? '—' })}
-                      </p>
-                      {task.floor != null && (
-                        <p className="text-xs text-sidebar-muted">{t('floor', { floor: task.floor })}</p>
-                      )}
-                      <p className="mt-1 text-xs text-sidebar-muted">{t('stayoverRestant')}</p>
-                      {task.isExtensiveRestant && (
-                        <span className="mt-1.5 inline-block rounded-btn bg-orange-400/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-orange-950">
-                          {t('extensiveRestant')}
-                        </span>
-                      )}
-                      <DepartureStatus task={task} />
-                    </div>
-                    <Button
-                      variant="action"
-                      className="min-h-[44px] px-4 py-2 text-sm"
+              <TaskRow
+                key={task.id}
+                icon={DuoCleaning}
+                tone={task.isExtensiveRestant ? 'amber' : undefined}
+                title={t('room', { number: task.roomNumber ?? '—' })}
+                details={[floor(task), t('stayoverRestant')]}
+                labels={
+                  (task.isExtensiveRestant || task.isDepartureToday) && (
+                    <>
+                      {task.isExtensiveRestant && <TaskLabel tone="amber">{t('extensiveRestant')}</TaskLabel>}
+                      {departure(task)}
+                    </>
+                  )
+                }
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      className="tl-button"
+                      disabled={completeTask.isPending}
+                      onClick={() => setNoCleaningTask({ id: task.id, roomNumber: task.roomNumber ?? '—' })}
+                    >
+                      {t('noCleaningRequested')}
+                    </button>
+                    <button
+                      type="button"
+                      className="tl-button is-main"
                       disabled={completeTask.isPending}
                       onClick={() => completeTask.mutate(task.id)}
                     >
                       {t('fertig')}
-                    </Button>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghostOnDark"
-                    className="min-h-[44px] w-full border border-sidebar-border/70 px-3 py-2 text-sm"
-                    disabled={completeTask.isPending}
-                    onClick={() =>
-                      setNoCleaningTask({
-                        id: task.id,
-                        roomNumber: task.roomNumber ?? '—',
-                      })
-                    }
-                  >
-                    {t('noCleaningRequested')}
-                  </Button>
-                </Card>
-              </li>
+                    </button>
+                  </>
+                }
+              />
             ))}
-          </ul>
-        </section>
-      )}
+          </TaskSection>
+        )}
+
+        {publicTasks.length > 0 && (
+          <TaskSection title={t('publicAreas')} count={publicTasks.length}>
+            {publicTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                icon={DuoBuildings}
+                title={task.publicAreaName ?? t('publicCleaning')}
+                details={[floor(task)]}
+                side={
+                  <button
+                    type="button"
+                    className="tl-button is-main"
+                    disabled={completeTask.isPending}
+                    onClick={() => completeTask.mutate(task.id)}
+                  >
+                    {t('markDone')}
+                  </button>
+                }
+              />
+            ))}
+          </TaskSection>
+        )}
+      </div>
+
+      <div className="tl-column">
+        {inspectionQueue?.onDuty && (
+          <TaskSection title={t('inspections')} count={inspectionTasks.length} hint={t('inspectionsHint')}>
+            {inspectionTasks.length === 0 && <TaskEmpty icon={DuoCheck}>{t('noInspections')}</TaskEmpty>}
+            {inspectionTasks.map((task) => {
+              const claimed = task.status === 'CLAIMED';
+              return (
+                <TaskRow
+                  key={task.id}
+                  icon={DuoCheck}
+                  title={t('room', { number: task.roomNumber ?? '—' })}
+                  details={[floor(task), claimed && task.claimedByName && t('claimedBy', { name: task.claimedByName })]}
+                  side={
+                    !claimed && (
+                      <button
+                        type="button"
+                        className="tl-button is-main"
+                        disabled={claimInspection.isPending}
+                        onClick={() => claimInspection.mutate(task.id)}
+                      >
+                        {t('claim')}
+                      </button>
+                    )
+                  }
+                  actions={
+                    task.claimedByUserId === user?.id && (
+                      <>
+                        <button
+                          type="button"
+                          className="tl-button"
+                          disabled={releaseInspection.isPending}
+                          onClick={() => releaseInspection.mutate(task.id)}
+                        >
+                          {t('release')}
+                        </button>
+                        <Link href={paths.inspect(task.roomId)} className="tl-button is-main">
+                          {t('inspect')}
+                        </Link>
+                      </>
+                    )
+                  }
+                />
+              );
+            })}
+          </TaskSection>
+        )}
+
+        <TaskSection title={t('openRequests')} count={open.length}>
+          {(reqLoading || open.length === 0) && (
+            <TaskEmpty icon={DuoService}>{t(reqLoading ? 'loadingRequests' : 'noOpenRequests')}</TaskEmpty>
+          )}
+          {open.map((r) => (
+            <RequestTaskRow
+              key={r.id}
+              req={r}
+              side={
+                <button
+                  type="button"
+                  className="tl-button is-main"
+                  disabled={claim.isPending}
+                  onClick={() => claim.mutate(r.id)}
+                >
+                  {t('claim')}
+                </button>
+              }
+            />
+          ))}
+        </TaskSection>
+
+        {mine.length > 0 && (
+          <TaskSection title={t('myActiveTasks')} count={mine.length} hint={t('inProgressHint')}>
+            {mine.map((r) => (
+              <RequestTaskRow key={r.id} req={r} href={paths.requests} />
+            ))}
+          </TaskSection>
+        )}
+      </div>
 
       <NoCleaningRequestedModal
         open={!!noCleaningTask}
@@ -275,182 +317,6 @@ export function CleaningTasksHome({ paths }: { paths: CleaningTasksHomePaths }) 
         taskId={noCleaningTask?.id ?? ''}
         roomNumber={noCleaningTask?.roomNumber ?? ''}
       />
-
-      {publicTasks.length > 0 && (
-        <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
-            {t('publicAreas')}
-          </h2>
-          <ul className="mt-3 space-y-3">
-            {publicTasks.map((task) => (
-              <li key={task.id}>
-                <Card tone="dark" className={clsx(cardClass, 'flex flex-wrap items-center justify-between gap-3')}>
-                  <div>
-                    <p className="font-semibold text-white">
-                      {task.publicAreaName ?? t('publicCleaning')}
-                    </p>
-                    {task.floor != null && (
-                      <p className="text-xs text-sidebar-muted">{t('floor', { floor: task.floor })}</p>
-                    )}
-                  </div>
-                  <Button
-                    variant="action"
-                    className="min-h-[44px] px-4 py-2 text-sm"
-                    disabled={completeTask.isPending}
-                    onClick={() => completeTask.mutate(task.id)}
-                  >
-                    {t('markDone')}
-                  </Button>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {inspectionQueue?.onDuty && (
-        <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
-            {t('inspections')}
-          </h2>
-          <p className="mt-1 text-xs text-sidebar-muted">{t('inspectionsHint')}</p>
-          {inspectionTasks.length === 0 ? (
-            <p className="mt-3 text-sm text-sidebar-muted">{t('noInspections')}</p>
-          ) : (
-            <ul className="mt-3 space-y-3">
-              {inspectionTasks.map((task) => {
-                const isMine = task.claimedByUserId === user?.id;
-                const claimed = task.status === 'CLAIMED';
-                return (
-                  <li key={task.id}>
-                    <Card tone="dark" className={cardClass}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-lg font-semibold tabular-nums text-white">
-                            {t('room', { number: task.roomNumber ?? '—' })}
-                          </p>
-                          {task.floor != null && (
-                            <p className="mt-0.5 text-xs text-sidebar-muted">
-                              {t('floor', { floor: task.floor })}
-                            </p>
-                          )}
-                          {claimed && task.claimedByName && (
-                            <p className="mt-1 text-xs text-sidebar-muted">
-                              {t('claimedBy', { name: task.claimedByName })}
-                            </p>
-                          )}
-                        </div>
-                        <StatusBadge status="CLEAN" variant="dark" />
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {!claimed && (
-                          <Button
-                            type="button"
-                            variant="action"
-                            className="min-h-[44px]"
-                            disabled={claimInspection.isPending}
-                            onClick={() => claimInspection.mutate(task.id)}
-                          >
-                            {t('claim')}
-                          </Button>
-                        )}
-                        {isMine && (
-                          <>
-                            <Link
-                              href={paths.inspect(task.roomId)}
-                              className="inline-flex min-h-[44px] items-center justify-center rounded-btn bg-action px-4 text-sm font-medium text-white"
-                            >
-                              {t('inspect')}
-                            </Link>
-                            <Button
-                              type="button"
-                              variant="ghostOnDark"
-                              className="min-h-[44px]"
-                              disabled={releaseInspection.isPending}
-                              onClick={() => releaseInspection.mutate(task.id)}
-                            >
-                              {t('release')}
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </Card>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      )}
-
-      <section>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
-          {t('openRequests')}
-        </h2>
-        {reqLoading ? (
-          <p className="mt-3 text-sm text-sidebar-muted">{t('loadingRequests')}</p>
-        ) : (
-          <ul className="mt-3 space-y-3">
-            {open.map((r) => (
-              <li key={r.id}>
-                <Card tone="dark" className={cardClass}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-white">
-                        {t('room', { number: r.room.roomNumber })}
-                        <span className="font-normal text-sidebar-muted"> · {typeLabel(r.type)}</span>
-                      </p>
-                      <div className="mt-2">
-                        <PriorityBadge priority={r.priority} tone="dark" />
-                      </div>
-                      <RequestNote req={r} className="mt-3" />
-                    </div>
-                    <Button
-                      variant="action"
-                      className="min-h-[44px] px-4 py-2 text-sm"
-                      disabled={claim.isPending}
-                      onClick={() => claim.mutate(r.id)}
-                    >
-                      {t('claim')}
-                    </Button>
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!reqLoading && open.length === 0 && (
-          <p className="mt-2 text-sm text-sidebar-muted">{t('noOpenRequests')}</p>
-        )}
-      </section>
-
-      {mine.length > 0 && (
-        <section>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
-            {t('myActiveTasks')}
-          </h2>
-          <ul className="mt-3 space-y-3">
-            {mine.map((r) => (
-              <li key={r.id}>
-                <Card tone="dark" className={cardClass}>
-                  <p className="font-semibold text-white">
-                    {t('room', { number: r.room.roomNumber })}
-                    <span className="font-normal text-sidebar-muted"> · {typeLabel(r.type)}</span>
-                  </p>
-                  <RequestNote req={r} className="mt-2" />
-                  <p className="mt-2 text-xs text-sidebar-muted">{t('inProgressHint')}</p>
-                  <Link
-                    href={paths.requests}
-                    className="mt-3 inline-block text-sm font-medium text-action underline underline-offset-2"
-                  >
-                    {t('goToRequests')}
-                  </Link>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

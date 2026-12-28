@@ -326,7 +326,7 @@ export function BreakfastBoard() {
     ) : null;
 
   const shell =
-    'flex min-h-0 flex-1 flex-col gap-3 px-3 pb-1 pt-3 lg:px-5';
+    'flex min-h-0 flex-1 flex-col gap-3 px-4 pb-1 pt-3 md:px-5';
 
   if (todayQ.isError && !todayQ.data) {
     return (
@@ -370,7 +370,7 @@ export function BreakfastBoard() {
                 {kiosk}
               </div>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1 [mask-image:linear-gradient(#000_calc(100%-32px),transparent)]">
               <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 pb-20">
                 {loading ? (
                   <BreakfastTileSkeleton rows={false} />
