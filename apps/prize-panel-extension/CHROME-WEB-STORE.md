@@ -42,7 +42,7 @@ PrizeBern Panel is the companion Chrome extension for Prize by Radisson Bern Hou
 What it does:
 • Shows a compact, collapsible panel on the right side of http(s) websites
 • Sign in with the same PrizeBern account as the web app
-• Team chat with notifications while working in other tabs
+• Team chat and private chats with notifications while working in other tabs
 • To-do / shift handover checklist
 • Shift notes, guest complaints, and room loans
 • BernTicket: look up / create activation codes (separate bernticket.com login); EMMA check-in toolbar shows the code or create option
@@ -69,7 +69,7 @@ Disclose accurately (check what applies):
 |----------|-----------|
 | Personally identifiable information | Yes (name, email via account; guest name for BernTicket) |
 | Authentication information | Yes (PrizeBern + optional BernTicket login/tokens) |
-| Personal communications | Yes (team chat messages / attachments when used) |
+| Personal communications | Yes (team and private chat messages / attachments when used) |
 | Website content | **No** for general sites; EMMA check-in uses booking number / visible guest fields only for BernTicket |
 | Web history | **No** |
 | Location | **No** |

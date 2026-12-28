@@ -1,3 +1,4 @@
+import type { DirectChatUnreadDto } from '@housekeeping/shared';
 import {
   DEFAULT_API_BASE,
   PANEL_MESSAGE,
@@ -28,11 +29,22 @@ export type LatestChatResult = {
   ok: boolean;
   meId?: string | null;
   msg?: ChatMsg | null;
+  /** Private messages; missing when they could not be asked for. */
+  direct?: DirectChatUnreadDto;
 };
 
 const CACHE_MS = 8_000;
 let cache: { at: number; result: LatestChatResult } | null = null;
 let inFlight: Promise<LatestChatResult> | null = null;
+
+async function fetchDirectUnread(apiBase: string, headers: HeadersInit): Promise<DirectChatUnreadDto | undefined> {
+  try {
+    const res = await fetch(`${apiBase}/direct-chats/unread`, { headers });
+    return res.ok ? ((await res.json()) as DirectChatUnreadDto) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function fetchLatestChat(): Promise<LatestChatResult> {
   const stored = await storageGet([
@@ -59,13 +71,14 @@ async function fetchLatestChat(): Promise<LatestChatResult> {
   }
 
   try {
-    const chatRes = await fetch(`${apiBase}/team-chat/messages?limit=1&order=desc`, {
-      headers,
-    });
+    const [chatRes, direct] = await Promise.all([
+      fetch(`${apiBase}/team-chat/messages?limit=1&order=desc`, { headers }),
+      fetchDirectUnread(apiBase, headers),
+    ]);
     if (!chatRes.ok) return { ok: false };
     const list = (await chatRes.json()) as ChatMsg[];
     const msg = Array.isArray(list) && list.length > 0 ? list[0] : null;
-    return { ok: true, meId, msg };
+    return { ok: true, meId, msg, direct };
   } catch {
     return { ok: false };
   }

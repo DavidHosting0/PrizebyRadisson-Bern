@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import clsx from 'clsx';
+import { personMark } from '@/lib/person-mark';
 
 type Props = {
   name: string;
@@ -7,13 +8,6 @@ type Props = {
   size?: number;
   className?: string;
 };
-
-function initialsFor(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-}
 
 export function Avatar({ name, url, size = 32, className }: Props) {
   const stableRef = useRef(url || '');
@@ -26,21 +20,23 @@ export function Avatar({ name, url, size = 32, className }: Props) {
     stableRef.current = '';
   }
   const src = url ? stableRef.current : null;
+  const { initials, background, color } = personMark(name);
 
   return (
     <span
       className={clsx(
-        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-action font-semibold text-white select-none ring-2 ring-white/20',
+        'inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold',
         className,
       )}
-      style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.36)) }}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.max(10, Math.round(size * 0.36)),
+        ...(!src && { background, color }),
+      }}
       aria-label={name}
     >
-      {src ? (
-        <img src={src} alt="" className="h-full w-full object-cover" draggable={false} />
-      ) : (
-        <span>{initialsFor(name)}</span>
-      )}
+      {src ? <img src={src} alt="" className="h-full w-full object-cover" draggable={false} /> : <span>{initials}</span>}
     </span>
   );
 }

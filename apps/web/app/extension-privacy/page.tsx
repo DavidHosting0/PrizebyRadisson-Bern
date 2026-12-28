@@ -86,9 +86,9 @@ export default function ExtensionPrivacyPage() {
       <Section id="zweck" title="1. Zweck der Extension">
         <p>
           PrizeBern Panel ist die Begleit-Extension für Mitarbeitende von Prize by Radisson Bern. Sie
-          zeigt ein einklappbares Seitenpanel auf http(s)-Websites, damit Team-Chat, To-dos /
-          Schichtübergabe, Schichtnotizen, Gästebeschwerden, Leihartikel und BernTicket-Aktivierungscodes
-          während der Arbeit in anderen Systemen (z.&nbsp;B. PMS/EMMA, E-Mail) erreichbar bleiben.
+          zeigt ein einklappbares Seitenpanel auf http(s)-Websites, damit Team-Chat,
+          private Chats, To-dos / Schichtübergabe, Schichtnotizen, Gästebeschwerden, Leihartikel und
+          BernTicket-Aktivierungscodes während der Arbeit in anderen Systemen (z.&nbsp;B. PMS/EMMA, E-Mail) erreichbar bleiben.
         </p>
       </Section>
 
@@ -139,8 +139,9 @@ export default function ExtensionPrivacyPage() {
             BernTicket-API gesendet.
           </li>
           <li>
-            <Strong>Persönliche Kommunikation:</Strong> Inhalte des Team-Chats (Nachrichten und
-            optionale Anhänge/Fotos), sofern die Funktion genutzt wird und das Konto berechtigt ist.
+            <Strong>Persönliche Kommunikation:</Strong> Inhalte des Team-Chats und der eigenen
+            privaten Chats (Nachrichten und optionale Anhänge/Fotos), sofern die Funktion genutzt wird
+            und das Konto berechtigt ist.
           </li>
           <li>
             <Strong>Betriebs-/Housekeeping-Inhalte:</Strong> To-do- und Schichtübergabe-Status,

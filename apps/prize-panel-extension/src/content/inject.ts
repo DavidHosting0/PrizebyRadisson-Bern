@@ -8,6 +8,7 @@ import {
   storageGetBoolean,
   storageSet,
 } from '../lib/storage';
+import { openDirectInPanel } from '../lib/direct-messages';
 import { getMessages, loadExtensionLocale, watchExtensionLocale, type ExtensionMessages } from '../i18n';
 import { startEmmaDisplay } from '../lib/emma-display';
 import { isEmmaPage } from '../lib/emma-page';
@@ -32,7 +33,9 @@ const UNREAD_DOT_COLOR = '#E0B25C';
 
 let injectMsgs: ExtensionMessages = getMessages('de');
 /** New team-chat message toasted while the panel was collapsed; cleared when the panel opens. */
-let tabUnread = false;
+let teamUnread = false;
+/** Private messages wait to be read. */
+let directWaiting = false;
 
 function logoImgHtml() {
   const url = chrome.runtime.getURL('PrizeByRadisson.png');
@@ -43,14 +46,13 @@ function tabDotHtml() {
   return (
     `<span id="${TAB_DOT_ID}" aria-hidden="true" style="position:absolute;top:5px;left:5px;` +
     `width:8px;height:8px;box-sizing:content-box;border-radius:50%;background:${UNREAD_DOT_COLOR};` +
-    `border:2px solid ${SIDEBAR_COLOR};pointer-events:none;display:${tabUnread ? 'block' : 'none'}"></span>`
+    `border:2px solid ${SIDEBAR_COLOR};pointer-events:none;display:${teamUnread || directWaiting ? 'block' : 'none'}"></span>`
   );
 }
 
-function setTabUnread(tab: HTMLButtonElement, unread: boolean) {
-  tabUnread = unread;
+function updateTabDot(tab: HTMLButtonElement) {
   const dot = tab.querySelector<HTMLElement>(`#${TAB_DOT_ID}`);
-  if (dot) dot.style.display = unread ? 'block' : 'none';
+  if (dot) dot.style.display = teamUnread || directWaiting ? 'block' : 'none';
 }
 
 function applyCollapsed(shell: HTMLElement, tab: HTMLButtonElement, collapsed: boolean) {
@@ -70,7 +72,8 @@ function applyCollapsed(shell: HTMLElement, tab: HTMLButtonElement, collapsed: b
     tab.style.display = 'none';
     tab.title = injectMsgs.inject.panelTitle;
     tab.setAttribute('aria-expanded', 'true');
-    setTabUnread(tab, false);
+    teamUnread = false;
+    updateTabDot(tab);
   }
 
   shell.style.borderRadius = SHELL_RADIUS;
@@ -214,9 +217,22 @@ function injectPanel() {
     }
   });
 
-  // Unread dot only while the tab is what this page shows (panel collapsed here).
-  startChatAlertWatcher(chatFocused, () => {
-    if (tab.style.display !== 'none') setTabUnread(tab, true);
+  startChatAlertWatcher({
+    getPanelChatOpen: chatFocused,
+    onTeamToast: () => {
+      // Unread dot only while the tab is what this page shows (panel collapsed here).
+      if (tab.style.display === 'none') return;
+      teamUnread = true;
+      updateTabDot(tab);
+    },
+    onDirectWaiting: (waiting) => {
+      directWaiting = waiting;
+      updateTabDot(tab);
+    },
+    openDirect: (personId) => {
+      openDirectInPanel(personId);
+      void togglePanel(shell, tab, false);
+    },
   });
   // These show activation codes and room suggestions, so they run on EMMA only.
   if (isEmmaPage()) {
