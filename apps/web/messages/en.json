@@ -207,6 +207,7 @@
     "subtitle": "Local PrizeBern snapshots — not live EMMA.",
     "loading": "Loading backup overview…",
     "loadError": "Could not load backup overview. Is backup mode active?",
+    "loadErrorStale": "Reloading does not work right now. You are seeing the state of {time}.",
     "bannerTitle": "EMMA DOWN — BACKUP SYSTEM",
     "bannerSubtitle": "All figures come from the local cache. Verify manually before acting.",
     "freshnessTitle": "Data age",
@@ -215,7 +216,7 @@
     "freshnessRoomsOldest": "Oldest room EMMA snapshot (current sync)",
     "freshnessGenerated": "This overview generated",
     "syncFailed": "Last sync failed",
-    "balanceHint": "Outstanding amounts come from cached EMMA folio data (arrival check). Without a folio cache this column stays empty.",
+    "balanceHint": "Outstanding amounts come from the EMMA folio and are kept up to date while EMMA is running. “—” means the amount is not known, not that it is zero. Folio 1 is paid by the guest, the others usually by the company or the booking portal.",
     "print": "Print backup report",
     "filterAll": "All",
     "noSharedRooms": "No shared rooms in cache.",
@@ -242,7 +243,8 @@
       "guest": "Guest",
       "arrival": "Arrival",
       "departure": "Departure",
-      "balance": "Outstanding"
+      "balance": "Outstanding",
+      "balanceAge": "Amount from"
     },
     "emmaUpdate": {
       "tab": "EMMA update",

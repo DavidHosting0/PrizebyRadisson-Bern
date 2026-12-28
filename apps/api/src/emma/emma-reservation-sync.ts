@@ -59,8 +59,9 @@ export type EmmaReservationSyncResult = {
 export type EmmaCheckInTabMembership = {
   checkInBusinessDateIso: string;
   arrivalsReservationIds: string[];
-  queueReservationIds: string[];
-  checkInsDoneReservationIds: string[];
+  /** Null when EMMA did not hand out this list: what was known before still counts. */
+  queueReservationIds: string[] | null;
+  checkInsDoneReservationIds: string[] | null;
 };
 
 const log = new Logger('EmmaReservationSync');
@@ -86,8 +87,8 @@ export async function resolveEmmaCheckInDateIso(
 
   for (const dateIso of candidates) {
     const [arrivals, queue, done] = await Promise.all(
-      (['arrivals', 'queue', 'checkInsDone'] as const).map((tab) =>
-        fetchEmmaReservationsForTab(
+      (['arrivals', 'queue', 'checkInsDone'] as const).map((tab) => {
+        const list = fetchEmmaReservationsForTab(
           jar,
           baseUrl,
           hotelId,
@@ -96,9 +97,12 @@ export async function resolveEmmaCheckInDateIso(
           dateIso,
           csrfToken,
           debug,
-        ),
-      ),
+        );
+        return tab === 'arrivals' ? list : rowsOrNull(list);
+      }),
     );
+    // A day is only over when all of its lists say so.
+    if (!arrivals || !queue || !done) return dateIso;
     const total = arrivals.length + queue.length + done.length;
     if (overview) {
       const expected =
@@ -153,6 +157,51 @@ export type ReservationUpsertRow = {
   syncedAt: Date;
 };
 
+/**
+ * EMMA did not hand out a list. Not the same as an empty one.
+ * `reason` must not hold the content of a list: the message is stored and logged.
+ */
+class EmmaListError extends Error {
+  constructor(label: string, reason: string) {
+    super(`EMMA list ${label} not readable (${reason})`);
+  }
+}
+
+/** Null instead of the rows when EMMA does not hand out this list. */
+async function rowsOrNull(
+  list: Promise<Record<string, unknown>[]>,
+): Promise<Record<string, unknown>[] | null> {
+  try {
+    return await list;
+  } catch (err) {
+    if (!(err instanceof EmmaListError)) throw err;
+    log.warn(`[Reservations] ${err.message}`);
+    return null;
+  }
+}
+
+/**
+ * The rows of the one list in this batch answer. EMMA answers the batch itself with success even
+ * when the list in it failed; read as "no rows", that would take today's arrivals off every list.
+ */
+function listRows(raw: string, label: string): Record<string, unknown>[] {
+  const part = parseODataBatchResponse(raw)[0];
+  if (!part) throw new EmmaListError(label, 'no answer');
+  if (part.status < 200 || part.status >= 300) {
+    throw new EmmaListError(label, `HTTP ${part.status}: ${part.body.slice(0, 200)}`);
+  }
+  let parsed: { d?: { results?: unknown }; value?: unknown } | null = null;
+  try {
+    parsed = JSON.parse(part.body);
+  } catch {
+    /* cut off or not JSON */
+  }
+  if (!Array.isArray(parsed?.d?.results) && !Array.isArray(parsed?.value)) {
+    throw new EmmaListError(label, 'not a list');
+  }
+  return parseODataResultsJson(part.body);
+}
+
 export async function fetchEmmaReservationsForTab(
   jar: EmmaCookieJar,
   baseUrl: string,
@@ -187,20 +236,9 @@ export async function fetchEmmaReservationsForTab(
         tmsFilterTab: filterTab,
       },
     );
-    const parts = parseODataBatchResponse(raw);
-    let pageRows = 0;
-    for (const part of parts) {
-      if (part.status >= 200 && part.status < 300) {
-        const batch = parseODataResultsJson(part.body);
-        all.push(...batch);
-        pageRows += batch.length;
-      } else if (part.status >= 400) {
-        log.warn(
-          `[Reservations] tab=${tab} skip=${skip} batch part HTTP ${part.status}: ${part.body.slice(0, 200)}`,
-        );
-      }
-    }
-    if (pageRows < pageSize) break;
+    const batch = listRows(raw, tab);
+    all.push(...batch);
+    if (batch.length < pageSize) break;
   }
 
   return all;
@@ -242,20 +280,9 @@ async function fetchEmmaInHouseListPages(
         tmsFilterTab: 'InHouse',
       },
     );
-    const parts = parseODataBatchResponse(raw);
-    let pageRows = 0;
-    for (const part of parts) {
-      if (part.status >= 200 && part.status < 300) {
-        const batch = parseODataResultsJson(part.body);
-        all.push(...batch);
-        pageRows += batch.length;
-      } else if (part.status >= 400) {
-        log.warn(
-          `[Reservations] ${label} skip=${skip} batch part HTTP ${part.status}: ${part.body.slice(0, 200)}`,
-        );
-      }
-    }
-    if (pageRows < pageSize) break;
+    const batch = listRows(raw, label);
+    all.push(...batch);
+    if (batch.length < pageSize) break;
   }
 
   return all;
@@ -269,39 +296,31 @@ export async function fetchEmmaInHouseList(
   csrfToken: string,
   debug?: EmmaSyncDebug,
 ): Promise<Record<string, unknown>[]> {
-  const primary = await fetchEmmaInHouseListPages(
-    jar,
-    baseUrl,
-    sapClient,
-    csrfToken,
-    (skip, top) => inHouseListBatchPath(hotelId, sapClient, skip, top),
-    'reservations.inhouse-list',
-    debug,
-  );
-  if (primary.length > 0) return primary;
-
-  log.warn('[Reservations] inhouse-list HAR tab returned 0 rows — trying status filter');
-  const byStatus = await fetchEmmaInHouseListPages(
-    jar,
-    baseUrl,
-    sapClient,
-    csrfToken,
-    (skip, top) => inHouseStatusListBatchPath(hotelId, sapClient, skip, top),
-    'reservations.inhouse-list.status',
-    debug,
-  );
-  if (byStatus.length > 0) return byStatus;
-
-  log.warn('[Reservations] inhouse-list status filter returned 0 rows — trying CheckIn fallback');
-  return fetchEmmaInHouseListPages(
-    jar,
-    baseUrl,
-    sapClient,
-    csrfToken,
-    (skip, top) => inHouseCheckInFallbackBatchPath(hotelId, sapClient, skip, top),
-    'reservations.inhouse-list.fallback',
-    debug,
-  );
+  const sources = [
+    { label: 'reservations.inhouse-list', path: inHouseListBatchPath },
+    { label: 'reservations.inhouse-list.status', path: inHouseStatusListBatchPath },
+    { label: 'reservations.inhouse-list.fallback', path: inHouseCheckInFallbackBatchPath },
+  ];
+  let missing = false;
+  for (const { label, path } of sources) {
+    const rows = await rowsOrNull(
+      fetchEmmaInHouseListPages(
+        jar,
+        baseUrl,
+        sapClient,
+        csrfToken,
+        (skip, top) => path(hotelId, sapClient, skip, top),
+        label,
+        debug,
+      ),
+    );
+    if (rows && rows.length > 0) return rows;
+    if (rows) log.warn(`[Reservations] ${label} returned 0 rows`);
+    else missing = true;
+  }
+  // Nobody in the house only counts when every list says so.
+  if (missing) throw new EmmaListError('reservations.inhouse-list', 'some of its lists failed, the others are empty');
+  return [];
 }
 
 export async function fetchEmmaHotelOverview(
@@ -430,7 +449,10 @@ export function mapEmmaReservationRowToUpsert(
     arrivalDate,
     departureDate,
     roomId,
-    checkIn: isEmmaTruthyFlag(row.CheckIn) || isInHouseEmmaStatus(row.Status) || fromInHouseSource,
+    // The status alone does not say it: a confirmed arrival (03) counts among the in-house codes too.
+    checkIn:
+      fromInHouseSource ||
+      (row.CheckIn != null ? isEmmaTruthyFlag(row.CheckIn) : isInHouseEmmaStatus(row.Status)),
     checkOut: isEmmaTruthyFlag(row.CheckOut),
     checkInQueue: isEmmaTruthyFlag(row.CheckInQueue),
     nightsStay:
@@ -496,13 +518,16 @@ export async function syncEmmaReservationsFromJar(
     checkInsDone: 0,
   };
   const merged = new Map<string, Record<string, unknown>>();
-  const arrivalsReservationIds: string[] = [];
-  const queueReservationIds: string[] = [];
-  const checkInsDoneReservationIds: string[] = [];
+  const membership: EmmaCheckInTabMembership = {
+    checkInBusinessDateIso,
+    arrivalsReservationIds: [],
+    queueReservationIds: null,
+    checkInsDoneReservationIds: null,
+  };
   const inHouseSourceIds = new Set<string>();
 
   for (const tab of checkInTabs) {
-    const fetched = await fetchEmmaReservationsForTab(
+    const list = fetchEmmaReservationsForTab(
       jar,
       baseUrl,
       hotelId,
@@ -512,30 +537,35 @@ export async function syncEmmaReservationsFromJar(
       csrfRsrvs,
       opts.debug,
     );
+    // Without the arrivals there is no sync. The two smaller lists may be missing for once.
+    const fetched = tab === 'arrivals' ? await list : await rowsOrNull(list);
+    if (!fetched) continue;
     tabCounts[tab] = fetched.length;
+    const ids: string[] = [];
     for (const row of fetched) {
       const id = String(row.ReservationId ?? '').trim();
       if (!id) continue;
-      if (tab === 'arrivals') arrivalsReservationIds.push(id);
-      if (tab === 'queue') queueReservationIds.push(id);
-      if (tab === 'checkInsDone') checkInsDoneReservationIds.push(id);
+      ids.push(id);
       const prev = merged.get(id);
       merged.set(id, prev ? { ...prev, ...row } : row);
     }
+    membership[`${tab}ReservationIds`] = ids;
   }
 
-  const inhouseFetched = await fetchEmmaReservationsForTab(
-    jar,
-    baseUrl,
-    hotelId,
-    sapClient,
-    'inhouse',
-    checkInBusinessDateIso,
-    csrfRsrvs,
-    opts.debug,
+  const inhouseFetched = await rowsOrNull(
+    fetchEmmaReservationsForTab(
+      jar,
+      baseUrl,
+      hotelId,
+      sapClient,
+      'inhouse',
+      checkInBusinessDateIso,
+      csrfRsrvs,
+      opts.debug,
+    ),
   );
-  const inhouseTabCount = inhouseFetched.length;
-  for (const row of inhouseFetched) {
+  const inhouseTabCount = inhouseFetched?.length ?? 0;
+  for (const row of inhouseFetched ?? []) {
     const id = String(row.ReservationId ?? '').trim();
     if (!id) continue;
     inHouseSourceIds.add(id);
@@ -543,14 +573,10 @@ export async function syncEmmaReservationsFromJar(
     merged.set(id, prev ? { ...prev, ...row } : row);
   }
 
-  const inHouseRows = await fetchEmmaInHouseList(
-    jar,
-    baseUrl,
-    hotelId,
-    sapClient,
-    csrfRsrvs,
-    opts.debug,
+  const inHouseList = await rowsOrNull(
+    fetchEmmaInHouseList(jar, baseUrl, hotelId, sapClient, csrfRsrvs, opts.debug),
   );
+  const inHouseRows = inHouseList ?? [];
   for (const row of inHouseRows) {
     const id = String(row.ReservationId ?? '').trim();
     if (!id) continue;
@@ -558,6 +584,10 @@ export async function syncEmmaReservationsFromJar(
     const prev = merged.get(id);
     // Rows from the Search-Reservations In House list are in-house by definition.
     merged.set(id, prev ? { ...prev, ...row, CheckIn: true } : { ...row, CheckIn: true });
+  }
+  // One of the two is enough for the guests in the house, but an empty house needs both.
+  if (inHouseSourceIds.size === 0 && (!inhouseFetched || !inHouseList)) {
+    throw new EmmaListError('inhouse', 'no list with guests in the house');
   }
 
   const overviewAfterSync = await withInHouseRoomCount(jar, baseUrl, hotelId, sapClient, overview, opts.debug);
@@ -597,12 +627,7 @@ export async function syncEmmaReservationsFromJar(
 
   return {
     rows,
-    membership: {
-      checkInBusinessDateIso,
-      arrivalsReservationIds,
-      queueReservationIds,
-      checkInsDoneReservationIds,
-    },
+    membership,
     result,
   };
 }

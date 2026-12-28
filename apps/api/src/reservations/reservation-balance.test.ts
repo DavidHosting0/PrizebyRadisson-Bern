@@ -60,4 +60,23 @@ describe('resolveOutstandingBalance', () => {
     assert.equal(result.balance, '88');
     assert.equal(result.source, 'list');
   });
+
+  it('takes the open amounts of the folios before the total, which stays after a payment', () => {
+    const folio = {
+      fetchedAt: '2026-01-01T00:00:00.000Z',
+      reservation: { TotalAmountFolios: '126.780000', Currency: 'CHF' },
+      folios: [{ Id: '01', AmountDue: '8.600000' }, { Id: '02', AmountDue: '0.000000' }],
+      charges: [],
+      amount: null,
+      mainCustomer: null,
+      mainGuest: null,
+      loanedItems: [],
+      notices: [],
+      messages: [],
+      remarks: null,
+      depositConcepts: [],
+    };
+    assert.equal(outstandingFromFolio(folio), '8.6 CHF');
+    assert.equal(outstandingFromFolio({ ...folio, folios: [] }), '126.78 CHF');
+  });
 });

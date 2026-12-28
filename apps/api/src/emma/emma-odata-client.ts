@@ -1166,6 +1166,17 @@ export function reservationFoliosBatchPath(
   };
 }
 
+/** Read of one reservation with its folio amounts. Part of what Folio Management reads; takes no folio lock. */
+export function reservationOpenBalanceBatchPath(
+  hotelId: string,
+  reservationId: string,
+  sapClient: string,
+): ODataBatchPartSpec {
+  return {
+    path: `${reservationEntityKey(hotelId, reservationId)}?sap-client=${sapClient}&$expand=Folios`,
+  };
+}
+
 /**
  * Extract an OData v2 error message from a (changeset) response body.
  * EMMA returns `{"error":{"message":{"value":"Error: Not sufficient funds"}}}`

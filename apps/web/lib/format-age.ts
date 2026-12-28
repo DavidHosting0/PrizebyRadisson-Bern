@@ -19,11 +19,15 @@ function justNow(code: string): string {
   }
 }
 
-export function formatAge(iso: string | null | undefined, locale: string = 'de'): string {
+export function formatAge(
+  iso: string | null | undefined,
+  locale: string = 'de',
+  now: number = Date.now(),
+): string {
   if (!iso) return '—';
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return '—';
-  const diffMs = Date.now() - then;
+  const diffMs = now - then;
   const code = locale.slice(0, 2).toLowerCase();
 
   if (diffMs < 0 || Math.floor(diffMs / 60_000) < 1) {

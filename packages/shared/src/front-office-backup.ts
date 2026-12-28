@@ -58,9 +58,14 @@ export type FrontOfficeBackupReservationRow = {
   checkOut: boolean;
   checkInQueue: boolean;
   inTodayArrivals: boolean;
+  /** Open amount of all folios with currency. Null = not known, which is not the same as nothing to pay. */
   balance: string | null;
-  /** When the balance figure was last refreshed (folio/detail fetch or list sync). */
-  balanceFetchedAt: string;
+  /** True when that amount is not zero. */
+  balanceOpen: boolean;
+  /** Filled when a folio other than the guest's (01) has an amount open, e.g. what the company or the portal pays. */
+  balanceFolios: { folio: string; amount: string }[];
+  /** When EMMA was asked for the amount. Null without one. */
+  balanceFetchedAt: string | null;
   syncedAt: string;
 };
 

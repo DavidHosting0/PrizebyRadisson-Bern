@@ -2,7 +2,7 @@ import type {
   ReservationEmmaDetailBundle,
   ReservationEmmaFolioBundle,
 } from './reservations';
-import { rehydrateFolioBundle } from './folio-charges';
+import { normalizeFolioId, rehydrateFolioBundle } from './folio-charges';
 
 export type OutstandingBalanceSource = 'folio' | 'detail' | 'list' | null;
 
@@ -33,17 +33,49 @@ export function formatOutstandingAmount(amount: number, currency?: string | null
 function reservationScalarOutstanding(
   reservation: Record<string, unknown>,
 ): number | null {
-  for (const key of [
-    'TotalAmountDueFolios',
-    'TotalAmountFolios',
-    'Balance',
-    'AmountDue',
-    'OpenBalance',
-  ]) {
+  for (const key of ['TotalAmountDueFolios', 'Balance', 'AmountDue', 'OpenBalance']) {
     const n = parseEmmaAmount(reservation[key]);
     if (n != null) return n;
   }
   return null;
+}
+
+/** Everything charged, paid or not: only a stand-in while EMMA gives no open amount. */
+function reservationTotal(reservation: Record<string, unknown>): number | null {
+  return parseEmmaAmount(reservation.TotalAmountFolios);
+}
+
+export type OpenBalance = {
+  amount: number;
+  currency: string | null;
+  /** Per folio, by folio number. Empty when EMMA gives only the sum. */
+  byFolio: { folio: string; amount: number }[];
+};
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Open amount of a reservation as Folio Management shows it: AmountDue of every folio.
+ * Null when EMMA names none, so that "unknown" is never read as "nothing to pay".
+ */
+export function openBalanceFromFolios(
+  reservation: Record<string, unknown>,
+  folios: Record<string, unknown>[],
+): OpenBalance | null {
+  const byFolio: OpenBalance['byFolio'] = [];
+  let currency = String(reservation.Currency ?? '').trim() || null;
+  for (const folio of folios) {
+    const due = parseEmmaAmount(folio.AmountDue);
+    if (due == null) continue;
+    byFolio.push({ folio: normalizeFolioId(folio.Id), amount: cents(due) });
+    currency ??= String(folio.Currency ?? '').trim() || null;
+  }
+  if (byFolio.length > 0) {
+    byFolio.sort((a, b) => a.folio.localeCompare(b.folio));
+    return { amount: cents(byFolio.reduce((sum, f) => sum + f.amount, 0)), currency, byFolio };
+  }
+  const total = parseEmmaAmount(reservation.TotalAmountDueFolios);
+  return total == null ? null : { amount: cents(total), currency, byFolio: [] };
 }
 
 function sumFolioHeaderAmountDue(
@@ -94,7 +126,8 @@ export function outstandingFromFolio(
     if (total != null) return formatOutstandingAmount(total, currency);
   }
 
-  return null;
+  const charged = reservationTotal(reservation);
+  return charged != null ? formatOutstandingAmount(charged, currency) : null;
 }
 
 /** Outstanding balance from stored EMMA reservation detail snapshot. */
@@ -104,7 +137,7 @@ export function outstandingFromDetail(
   if (!detail) return null;
   const reservation = detail.reservation;
   const currency = String(reservation.Currency ?? '').trim() || null;
-  const scalar = reservationScalarOutstanding(reservation);
+  const scalar = reservationScalarOutstanding(reservation) ?? reservationTotal(reservation);
   if (scalar != null) return formatOutstandingAmount(scalar, currency);
   return null;
 }
@@ -125,33 +158,4 @@ export function resolveOutstandingBalance(input: {
   if (fromList) return { balance: fromList, source: 'list' };
 
   return { balance: null, source: null };
-}
-
-export function outstandingBalanceFetchedAt(input: {
-  source: OutstandingBalanceSource;
-  folioFetchedAt: Date | string | null | undefined;
-  detailFetchedAt: Date | string | null | undefined;
-  syncedAt: Date | string;
-}): string {
-  if (input.source === 'folio' && input.folioFetchedAt) {
-    return typeof input.folioFetchedAt === 'string'
-      ? input.folioFetchedAt
-      : input.folioFetchedAt.toISOString();
-  }
-  if (input.source === 'detail' && input.detailFetchedAt) {
-    return typeof input.detailFetchedAt === 'string'
-      ? input.detailFetchedAt
-      : input.detailFetchedAt.toISOString();
-  }
-  return typeof input.syncedAt === 'string' ? input.syncedAt : input.syncedAt.toISOString();
-}
-
-/** Plain numeric string for persisting into sensitiveEnc (no currency suffix). */
-export function outstandingBalanceForStorage(
-  input: Parameters<typeof resolveOutstandingBalance>[0],
-): string | null {
-  const resolved = resolveOutstandingBalance(input);
-  if (!resolved.balance) return null;
-  const n = parseEmmaAmount(resolved.balance);
-  return n != null ? String(n) : resolved.balance;
 }

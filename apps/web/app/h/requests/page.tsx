@@ -1,16 +1,16 @@
 'use client';
 
+import clsx from 'clsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useShownEntry } from '@/lib/hooks/useShownEntry';
-import { useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
-import { PriorityBadge } from '@/components/PriorityBadge';
-import { RequestNote } from '@/components/RequestNote';
+import type { ServiceRequestRow } from '@/lib/service-requests';
+import { DuoService, DuoTasks } from '@/components/nav/duotone-icons';
+import { RequestTaskRow } from '@/components/tasks/RequestTaskRow';
+import { TaskEmpty, TaskSection } from '@/components/tasks/TaskList';
 import { UnlistedRequest } from '@/components/UnlistedRequest';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/toast/ToastProvider';
 
 export default function HousekeeperRequestsPage() {
@@ -18,7 +18,6 @@ export default function HousekeeperRequestsPage() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const toast = useToast();
-  const typeLabel = useRequestTypeLabel();
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['service-requests'],
     queryFn: () => api<ServiceRequestRow[]>('/service-requests'),
@@ -65,94 +64,64 @@ export default function HousekeeperRequestsPage() {
   );
   const { mark, unlisted, closeUnlisted } = useShownEntry(rows, !isFetching, [...open, ...mine]);
 
-  if (isLoading) {
-    return (
-      <div className="p-4">
-        <p className="text-sm text-sidebar-muted">{t('loadingRequests')}</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-8 p-4">
-      <div>
+    <div className="tl">
+      <div className="tl-wide">
         <h1 className="text-xl font-semibold tracking-tight text-white">{t('requestsTitle')}</h1>
         <p className="mt-1 text-sm text-sidebar-muted">{t('requestsSubtitle')}</p>
       </div>
 
       {unlisted && (
-        <div {...mark(unlisted.id)}>
+        <div data-entry={unlisted.id} className={clsx('tl-wide', mark(unlisted.id).className)}>
           <UnlistedRequest req={unlisted} onClose={closeUnlisted} />
         </div>
       )}
 
-      <section>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">{t('open')}</h2>
-        <ul className="mt-3 space-y-3">
-          {open.map((r) => (
-            <li key={r.id} {...mark(r.id)}>
-              <Card tone="dark">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-lg font-semibold text-white">
-                      {t('room', { number: r.room.roomNumber })}
-                    </p>
-                    <p className="mt-1 text-sm text-sidebar-muted">{typeLabel(r.type)}</p>
-                    <div className="mt-2">
-                      <PriorityBadge priority={r.priority} tone="dark" />
-                    </div>
-                    <RequestNote req={r} className="mt-3" />
-                  </div>
-                  <Button
-                    variant="action"
-                    className="min-h-[48px] min-w-[96px]"
-                    disabled={claim.isPending}
-                    onClick={() => claim.mutate(r.id)}
-                  >
-                    {t('claim')}
-                  </Button>
-                </div>
-              </Card>
-            </li>
-          ))}
-        </ul>
+      <TaskSection title={t('open')} count={open.length}>
         {open.length === 0 && (
-          <p className="mt-2 text-sm text-sidebar-muted">{t('noOpenRequests')}</p>
+          <TaskEmpty icon={DuoService}>{t(isLoading ? 'loadingRequests' : 'noOpenRequests')}</TaskEmpty>
         )}
-      </section>
+        {open.map((r) => (
+          <RequestTaskRow
+            key={r.id}
+            {...mark(r.id)}
+            req={r}
+            side={
+              <button
+                type="button"
+                className="tl-button is-main"
+                disabled={claim.isPending}
+                onClick={() => claim.mutate(r.id)}
+              >
+                {t('claim')}
+              </button>
+            }
+          />
+        ))}
+      </TaskSection>
 
-      <section>
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-sidebar-muted">
-          {t('myActiveTasks')}
-        </h2>
-        <ul className="mt-3 space-y-3">
+      {!isLoading && (
+        <TaskSection title={t('myActiveTasks')} count={mine.length}>
+          {mine.length === 0 && <TaskEmpty icon={DuoTasks}>{t('noClaimedRequests')}</TaskEmpty>}
           {mine.map((r) => (
-            <li key={r.id} {...mark(r.id)}>
-              <Card tone="dark">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-lg font-semibold text-white">
-                      {t('room', { number: r.room.roomNumber })}
-                    </p>
-                    <p className="mt-1 text-sm text-sidebar-muted">{typeLabel(r.type)}</p>
-                    <RequestNote req={r} className="mt-3" />
-                  </div>
-                  <Button
-                    variant="ghostOnDark"
-                    disabled={resolve.isPending}
-                    onClick={() => resolve.mutate(r.id)}
-                  >
-                    {t('markAsDone')}
-                  </Button>
-                </div>
-              </Card>
-            </li>
+            <RequestTaskRow
+              key={r.id}
+              {...mark(r.id)}
+              req={r}
+              actions={
+                <button
+                  type="button"
+                  className="tl-button is-main"
+                  disabled={resolve.isPending}
+                  onClick={() => resolve.mutate(r.id)}
+                >
+                  {t('markAsDone')}
+                </button>
+              }
+            />
           ))}
-        </ul>
-        {mine.length === 0 && (
-          <p className="mt-2 text-sm text-sidebar-muted">{t('noClaimedRequests')}</p>
-        )}
-      </section>
+        </TaskSection>
+      )}
     </div>
   );
 }
