@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { CommandPaletteTrigger } from '@/components/command/CommandPaletteTrigger';
 import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
+import { usePageBar } from '@/components/nav/page-bar-context';
 
-/** Shared desktop tools for dark AppPageChrome actions (s/r/a). */
+/** Tools next to the title for areas without PageBar, which has its own. */
 export function AppChromeTools({
   onEnterMobile,
   mobileLabel = 'Mobile view',
@@ -16,6 +17,7 @@ export function AppChromeTools({
   mobileLabel?: string;
   commandLabel?: string;
 }) {
+  if (usePageBar()) return null;
   return (
     <div className="hidden items-center gap-2 md:flex">
       <CommandPaletteTrigger

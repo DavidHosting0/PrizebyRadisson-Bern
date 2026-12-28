@@ -10,6 +10,7 @@ import { reviewApi } from '@/lib/review-analyzer-api';
 
 export function SettingsPage() {
   const tNav = useTranslations('nav');
+  const t = useTranslations('reviewAnalyzer');
   const { enterMobile } = useReceptionMobileMode();
   const [form, setForm] = useState<Record<string, unknown> | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export function SettingsPage() {
       <div className="flex min-h-0 flex-1 flex-col">
         <AppPageChrome title={tNav('reviewAnalyzerSettings')} actions={<AppChromeTools onEnterMobile={enterMobile} />} />
         <AppPageBody>
-          <p className="p-6 text-sm text-sidebar-muted">{msg ?? 'Loading…'}</p>
+          <p className="p-6 text-sm text-sidebar-muted">{msg ?? t('loading')}</p>
         </AppPageBody>
       </div>
     );
@@ -40,10 +41,10 @@ export function SettingsPage() {
       <AppPageBody>
         <div className="max-w-xl space-y-4 p-4 md:p-6">
           <p className="text-xs text-sidebar-muted">
-            Admin only. The Claude key and model for review analysis are set under Admin → KI («Bewertungsanalyse»).
+            {t('settings.adminOnly')}
           </p>
           <label className="block text-sm text-white">
-            <span className="text-xs text-sidebar-muted">Enabled</span>
+            <span className="text-xs text-sidebar-muted">{t('settings.enabled')}</span>
             <input
               type="checkbox"
               className="ml-2"
@@ -52,13 +53,10 @@ export function SettingsPage() {
             />
           </label>
           <p className="text-xs leading-relaxed text-sidebar-muted">
-            When enabled, the server runs an automatic import every hour. Incremental sync only
-            fetches the newest Booking reviews and stops at the first review already in the database
-            (it does not re-walk the full history each time). Manual &quot;Run import&quot; uses the same
-            smart mode once reviews exist.
+            {t('settings.enabledHint')}
           </p>
           <label className="block text-sm text-white">
-            <span className="text-xs text-sidebar-muted">Booking URL</span>
+            <span className="text-xs text-sidebar-muted">{t('settings.bookingUrl')}</span>
             <input
               className="mt-1 w-full rounded-btn border border-sidebar-border bg-transparent px-3 py-2"
               value={String(form.bookingUrl ?? '')}
@@ -66,7 +64,7 @@ export function SettingsPage() {
             />
           </label>
           <label className="block text-sm text-white">
-            <span className="text-xs text-sidebar-muted">Historical months</span>
+            <span className="text-xs text-sidebar-muted">{t('settings.historicalMonths')}</span>
             <input
               type="number"
               className="mt-1 w-full rounded-btn border border-sidebar-border bg-transparent px-3 py-2"
@@ -75,7 +73,7 @@ export function SettingsPage() {
             />
           </label>
           <label className="block text-sm text-white">
-            <span className="text-xs text-sidebar-muted">Score drop threshold</span>
+            <span className="text-xs text-sidebar-muted">{t('settings.scoreDrop')}</span>
             <input
               type="number"
               step="0.1"
@@ -85,7 +83,7 @@ export function SettingsPage() {
             />
           </label>
           <label className="block text-sm text-white">
-            <span className="text-xs text-sidebar-muted">Topic spike multiplier</span>
+            <span className="text-xs text-sidebar-muted">{t('settings.topicSpike')}</span>
             <input
               type="number"
               step="0.1"
@@ -99,37 +97,37 @@ export function SettingsPage() {
               variant="secondary"
               onClick={async () => {
                 await reviewApi.updateSettings(form);
-                setMsg('Saved');
+                setMsg(t('settings.saved'));
               }}
             >
-              Save
+              {t('settings.save')}
             </Button>
             <Button
               variant="secondary"
               onClick={async () => {
                 await reviewApi.importNow('historical');
-                setMsg('Historical import started');
+                setMsg(t('settings.importOldStarted'));
               }}
             >
-              Historical import (24 months)
+              {t('settings.importOld')}
             </Button>
             <Button
               variant="secondary"
               onClick={async () => {
                 await reviewApi.analyze();
-                setMsg('Analyze queued');
+                setMsg(t('settings.analyzeStarted'));
               }}
             >
-              Analyze pending
+              {t('settings.analyze')}
             </Button>
             <Button
               variant="secondary"
               onClick={async () => {
                 await reviewApi.recompute();
-                setMsg('Recompute started');
+                setMsg(t('settings.recomputeStarted'));
               }}
             >
-              Recompute metrics
+              {t('settings.recompute')}
             </Button>
           </div>
           {msg ? <p className="text-sm text-emerald-300">{msg}</p> : null}

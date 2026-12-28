@@ -20,9 +20,9 @@ export function PushPermissionBanner() {
   }
 
   return (
-    <div className="border-b border-action/20 bg-action-muted/50 px-4 py-2">
+    <div className="border-b border-sidebar-border/60 bg-[#121a26] px-4 py-2">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-ink">{message}</p>
+        <p className="text-xs text-sidebar-muted">{message}</p>
         {canEnable && (
           <button
             type="button"

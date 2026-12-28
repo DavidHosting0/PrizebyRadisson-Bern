@@ -10,3 +10,9 @@ export function matchNavHref(path: string, hrefs: string[], rootHref: string): s
   }
   return best;
 }
+
+/** The area whose pages match the current path best. */
+export function findNavArea<A extends { hrefs: string[] }>(path: string, areas: A[], rootHref: string): A | undefined {
+  const href = matchNavHref(path, areas.flatMap((area) => area.hrefs), rootHref);
+  return areas.find((area) => href !== null && area.hrefs.includes(href));
+}

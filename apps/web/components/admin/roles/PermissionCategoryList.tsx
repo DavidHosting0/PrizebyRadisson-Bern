@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
 import { PermissionToggle } from '@/components/admin/PermissionToggle';
+import { useLocale } from '@/lib/locale-context';
+import { permissionDescription, permissionTitle } from '@/lib/permission-texts';
 
 type Group = { id: string; label: string; codes: string[] };
 
@@ -19,6 +22,8 @@ export function PermissionCategoryList({
   selected: Set<string>;
   onToggle: (code: string) => void;
 }) {
+  const tGroup = useTranslations('permissions.groups');
+  const { locale } = useLocale();
   const [open, setOpen] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(groups.map((g) => [g.id, true])),
   );
@@ -48,7 +53,7 @@ export function PermissionCategoryList({
                 >
                   ▶
                 </span>
-                <span className="text-sm font-semibold text-white">{g.label}</span>
+                <span className="text-sm font-semibold text-white">{tGroup.has(g.id) ? tGroup(g.id) : g.label}</span>
               </div>
               <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-sidebar-muted">
                 {enabled}/{g.codes.length}
@@ -59,8 +64,8 @@ export function PermissionCategoryList({
                 {g.codes.map((code) => (
                   <PermissionToggle
                     key={code}
-                    title={labels[code] ?? code}
-                    description={descriptions[code]}
+                    title={permissionTitle(code, locale, { labels })}
+                    description={permissionDescription(code, locale, { labels, descriptions })}
                     checked={selected.has(code)}
                     onChange={() => onToggle(code)}
                   />

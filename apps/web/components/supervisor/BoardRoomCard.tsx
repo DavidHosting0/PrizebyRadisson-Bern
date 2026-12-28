@@ -41,7 +41,7 @@ const TILE: Record<
 > = {
   default: {
     card: 'border-sidebar-border/10 bg-white hover:border-action/25',
-    accent: 'bg-gradient-to-b from-action to-sidebar',
+    accent: 'bg-gradient-to-b from-action to-ink',
     title: 'text-ink',
     grip: 'text-sidebar-muted/70 group-hover:text-action',
     link: 'text-action',
@@ -274,7 +274,11 @@ export function BoardRoomCard({
               )}
             </div>
           )}
-          <RoomOccupancyGuestLine occupancy={room.occupancy} onColor={onDark} />
+          <RoomOccupancyGuestLine
+            occupancy={room.occupancy}
+            onColor={onDark}
+            colorClass={kind === 'restant' ? t.title : undefined}
+          />
           <RoomOccupancyBadges occupancy={room.occupancy} onColor={onDark} size="sm" />
           {kind === 'departure' && room.occupancy && !(room.occupancy.checkOut || room.occupancy.ocoDone) && (
             <p className={clsx('mt-1 text-[11px] font-medium', onDark ? 'text-amber-100' : 'text-amber-900')}>

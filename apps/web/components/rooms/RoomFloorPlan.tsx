@@ -7,10 +7,10 @@ import {
   compareRoomNumbers,
   floorFromRoomNumber,
   floorPlanGridCols,
-  formatFloorLabel,
 } from '@housekeeping/shared';
 import type { RoomOccupancy } from '@housekeeping/shared';
 import { api } from '@/lib/api';
+import { useFloorLabel } from '@/lib/hooks/useFloorLabel';
 import { StatusBadge, roomStatusLabel } from '@/components/StatusBadge';
 import { FloorPlanCanvasFrame, floorTabClass } from '@/components/rooms/FloorPlanChrome';
 import { RoomOccupancyBadges, RoomOccupancyGuestLine } from '@/components/rooms/RoomOccupancyDisplay';
@@ -72,6 +72,15 @@ function roomSuffix(roomNumber: string, floor: number): number | null {
   return n;
 }
 
+/** Grid for the room tiles; on a phone at most six in a row, so they stay easy to tap. */
+function tileGrid(count: number) {
+  const cols = floorPlanGridCols(count);
+  return {
+    className: clsx('grid gap-2', cols > 6 && 'max-md:!grid-cols-6'),
+    style: { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` },
+  };
+}
+
 function roomButton(
   room: FloorPlanRoom,
   onRoomClick: (roomId: string) => void,
@@ -90,7 +99,7 @@ function roomButton(
               'rounded-xl px-2 py-2 text-center font-medium transition-shadow hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
               complaintHeatClass(count),
             )
-          : roomTileClass(room.derivedStatus)
+          : clsx(roomTileClass(room.derivedStatus), 'max-md:min-h-[48px]')
       }
       onClick={() => onRoomClick(room.id)}
       title={
@@ -99,15 +108,22 @@ function roomButton(
     >
       <span className="flex items-center justify-center gap-1 text-sm font-semibold tabular-nums">
         <span>{room.roomNumber}</span>
-        {!heat && <RoomOccupancyBadges occupancy={room.occupancy} onColor />}
+        {!heat && (
+          <span className="max-md:sr-only md:contents">
+            <RoomOccupancyBadges occupancy={room.occupancy} onColor />
+          </span>
+        )}
       </span>
       {heat ? (
         <span className="mt-1 text-xs font-semibold tabular-nums opacity-90">{count}</span>
       ) : (
         <>
-          <RoomOccupancyGuestLine occupancy={room.occupancy} compact onColor />
-          <span className="mt-1 flex justify-center">
-            <StatusBadge status={room.derivedStatus} variant="onColor" />
+          {/* Up to six tiles in a row on a phone: only the number fits, the colour shows the status. */}
+          <span className="block max-md:sr-only">
+            <RoomOccupancyGuestLine occupancy={room.occupancy} compact onColor />
+            <span className="mt-1 flex justify-center">
+              <StatusBadge status={room.derivedStatus} variant="onColor" />
+            </span>
           </span>
         </>
       )}
@@ -211,6 +227,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
   const t = useTranslations('floorPlan');
   const tOccupancy = useTranslations('occupancy');
   const tRoom = useTranslations('room.status');
+  const floorLabel = useFloorLabel();
 
   const labels: FloorPlanLabels = useMemo(
     () => ({
@@ -364,7 +381,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
               onClick={() => setActiveFloor(f)}
               className={`min-h-[40px] shrink-0 rounded-lg px-3.5 text-sm font-medium transition-colors sm:px-4 ${floorTabClass(activeFloor === f)}`}
             >
-              {formatFloorLabel(f)}
+              {floorLabel(f)}
             </button>
           ))}
           {unplaced.length > 0 && (
@@ -439,13 +456,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-sidebar-muted">
               {t('unplacedSectionNoFloor')}
             </h2>
-            <div
-              className="gap-2"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(${floorPlanGridCols(unplaced.length)}, minmax(0, 1fr))`,
-              }}
-            >
+            <div {...tileGrid(unplaced.length)}>
               {unplaced.map((r) => roomButton(r, onRoomClick, labels, countFor(r.id)))}
             </div>
           </section>
@@ -454,7 +465,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
         {typeof activeFloor === 'number' && savedPlan?.layout?.length ? (
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-white">{formatFloorLabel(activeFloor)}</h2>
+              <h2 className="text-base font-semibold tracking-tight text-white">{floorLabel(activeFloor)}</h2>
               <span className="inline-flex items-center rounded-full border border-sidebar-border/60 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
                 {t('customAdminLayout')}
               </span>
@@ -523,7 +534,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
         ) : typeof activeFloor === 'number' && oneToSixLayout ? (
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-white">{formatFloorLabel(activeFloor)}</h2>
+              <h2 className="text-base font-semibold tracking-tight text-white">{floorLabel(activeFloor)}</h2>
               <span className="inline-flex items-center rounded-full border border-sidebar-border/60 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
                 {t('physicalLayout')}
               </span>
@@ -573,13 +584,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-sidebar-muted">
                   {t('roomsWithoutMappedSlot')}
                 </h3>
-                <div
-                  className="gap-2"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${floorPlanGridCols(oneToSixLayout.fallback.length)}, minmax(0, 1fr))`,
-                  }}
-                >
+                <div {...tileGrid(oneToSixLayout.fallback.length)}>
                   {oneToSixLayout.fallback.map((r) => roomButton(r, onRoomClick, labels, countFor(r.id)))}
                 </div>
               </div>
@@ -592,19 +597,12 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
           floorKeys.map((f) => {
             const list = byFloor.get(f) ?? [];
             if (list.length === 0) return null;
-            const cols = floorPlanGridCols(list.length);
             return (
               <section key={f}>
                 <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-sidebar-muted">
-                  {formatFloorLabel(f)}
+                  {floorLabel(f)}
                 </h2>
-                <div
-                  className="gap-2"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                  }}
-                >
+                <div {...tileGrid(list.length)}>
                   {list.map((r) => roomButton(r, onRoomClick, labels, countFor(r.id)))}
                 </div>
               </section>
@@ -616,13 +614,7 @@ export function RoomFloorPlan({ rooms, onRoomClick, complaintCountByRoomId }: Pr
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-sidebar-muted">
               {t('unplacedSectionSetFloor')}
             </h2>
-            <div
-              className="gap-2"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: `repeat(${floorPlanGridCols(unplaced.length)}, minmax(0, 1fr))`,
-              }}
-            >
+            <div {...tileGrid(unplaced.length)}>
               {unplaced.map((r) => roomButton(r, onRoomClick, labels, countFor(r.id)))}
             </div>
           </section>

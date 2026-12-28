@@ -63,7 +63,7 @@ export default function SupervisorMobileInspectionRoomPage() {
   }
 
   return (
-    <div className="space-y-4 p-4 pb-[calc(5rem+var(--safe-bottom)+4.5rem)]">
+    <div className="space-y-4 p-4 pb-[4.5rem]">
       <div className="flex items-center gap-2">
         <Link
           href="/s/m"
@@ -116,7 +116,7 @@ export default function SupervisorMobileInspectionRoomPage() {
         </Button>
       </div>
 
-      <div className="fixed bottom-[calc(5rem+var(--safe-bottom))] left-0 right-0 z-30 border-t border-sidebar-border/60 bg-[#121a26]/95 px-4 py-3 backdrop-blur-sm">
+      <div className="fixed bottom-[var(--phone-bar)] left-0 right-0 z-30 border-t border-sidebar-border/60 bg-[#121a26]/95 px-4 py-3 backdrop-blur-sm">
         <Button
           type="button"
           variant="action"

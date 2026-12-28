@@ -79,7 +79,7 @@ export function NextStepButton({
 
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={href} className={CHROME_BTN}>
+    <Link href={href} className={CHROME_BTN} aria-label={label}>
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
         <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
