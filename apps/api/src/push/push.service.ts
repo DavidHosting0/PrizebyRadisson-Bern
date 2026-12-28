@@ -4,15 +4,49 @@ import { type PushSubscription, UserSessionEndReason } from '@prisma/client';
 import * as webpush from 'web-push';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { PushTokens } from './push-tokens';
 
-type PushPayload = {
+/** A button in the message. It sends one request, without opening the app. */
+export type PushButton = {
+  action: string;
+  title: string;
+  /** Makes the button a text field, where the device can do that. The text goes into `body.body`. */
+  placeholder?: string;
+  path: string;
+  body?: Record<string, unknown>;
+  /** What the message says afterwards; without it, the message goes away. */
+  done?: string;
+  /** Somebody else was faster, or it is over (409). */
+  gone?: string;
+  failed: string;
+};
+
+/**
+ * What `apps/web/public/sw.js` shows. The iPhone and the watches only take title and text from it,
+ * so these two have to be enough on their own; pictures and buttons are for Android and computers.
+ */
+export type PushPayload = {
+  /** Of the notification under the bell. */
+  id: string;
   title: string;
   body: string;
   linkPath: string;
   tag: string;
-  /** Picture of the kind of notification. The iPhone always shows the icon of the app instead. */
+  /** Picture of the kind of notification. */
   icon: string;
+  /** Number on the icon of the app. */
+  unread: number;
+  /** Several ordinary chat messages become one, with a line for each. */
+  group?: { title: string; author: string };
+  /** Shown instead of the kind; `picture` is the path of the profile picture. */
+  person?: { initials: string; background: string; color: string; picture?: string; mention: boolean };
+  /** Path of the photo. */
+  photo?: string;
+  buttons?: PushButton[];
 };
+
+/** Path of a stored picture, for the device that got it in a push. */
+export const pushPicturePath = (key: string) => `/push/picture?key=${encodeURIComponent(key)}`;
 
 /** A push server that does not answer must not hold up the sending for minutes. */
 const SEND_TIMEOUT_MS = 10_000;
@@ -25,6 +59,7 @@ export class PushService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly tokens: PushTokens,
     sessions: SessionsService,
   ) {
     this.initVapid();
@@ -124,11 +159,20 @@ export class PushService {
   /** To all devices of these people, at the same time. */
   async sendToUsers(messages: { userId: string; payload: PushPayload }[]) {
     if (!this.configured || messages.length === 0) return;
-    const payloadOf = new Map(messages.map((m) => [m.userId, JSON.stringify(m.payload)]));
+    const payloadOf = new Map(messages.map((m) => [m.userId, m.payload]));
     const subs = await this.prisma.pushSubscription.findMany({
       where: { userId: { in: [...payloadOf.keys()] } },
     });
-    await Promise.all(subs.map((sub) => this.sendWithRetry(sub, payloadOf.get(sub.userId)!)));
+    await Promise.all(subs.map((sub) => this.sendWithRetry(sub, this.textFor(sub, payloadOf.get(sub.userId)!))));
+  }
+
+  /** The message with the token for its own pictures and buttons, if it has any. */
+  private textFor(sub: PushSubscription, payload: PushPayload): string {
+    const allow = [
+      ...[payload.person?.picture, payload.photo].flatMap((path) => (path ? [`GET ${path}`] : [])),
+      ...(payload.buttons ?? []).map(({ path }) => `POST ${path}`),
+    ];
+    return JSON.stringify(allow.length > 0 ? { ...payload, token: this.tokens.create(sub, payload.id, allow) } : payload);
   }
 
   private async sendWithRetry(sub: PushSubscription, body: string) {

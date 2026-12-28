@@ -19,6 +19,7 @@ import { startEmmaFolioChargesWatcher } from './emma-folio-charges';
 import { startEmmaHrsAddressWatcher } from './emma-hrs-address';
 import { startEmmaPrintWatcher } from './emma-print';
 import { startEmmaRoomSuggestWatcher } from './emma-room-suggest';
+import { showPhotoFrame } from './photo-frame';
 
 const HOST_ID = 'prize-panel-host';
 const TAB_DOT_ID = 'prize-panel-tab-dot';
@@ -203,6 +204,9 @@ function injectPanel() {
     }
     if (event.data?.type === PANEL_MESSAGE.chatClosed) {
       panelChatOpen = false;
+    }
+    if (event.data?.type === PANEL_MESSAGE.photosOpen && event.source === iframe.contentWindow) {
+      showPhotoFrame(iframe);
     }
   });
 

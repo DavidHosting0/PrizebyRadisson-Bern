@@ -7,7 +7,8 @@ import { WS_EVENTS, type NotificationDto, type NotificationType } from '@houseke
 import { NotificationToast } from '@/components/notifications/NotificationToast';
 import { useToast } from '@/components/toast/ToastProvider';
 import { api } from '@/lib/api';
-import { useRefreshNotifications } from '@/lib/hooks/useNotifications';
+import { closeChatOnDevice } from '@/lib/device-notifications';
+import { useMarkNotificationRead, useRefreshNotifications } from '@/lib/hooks/useNotifications';
 import { useNotificationText } from '@/lib/hooks/useNotificationText';
 import { isChatPath, isShownOnPage } from '@/lib/notification-page';
 import { getSocket } from '@/lib/socket';
@@ -30,25 +31,15 @@ export function useNotificationsRealtime() {
   const path = usePathname() ?? '';
   const router = useRouter();
   const refresh = useRefreshNotifications();
+  const markRead = useMarkNotificationRead();
   const textOf = useNotificationText();
   const qc = useQueryClient();
   const inChat = isChatPath(path);
 
-  const markRead = useCallback(
-    async (id: string) => {
-      try {
-        await api(`/notifications/${id}/read`, { method: 'PATCH' });
-      } catch {
-        // It stays marked as new under the bell.
-      }
-      refresh();
-    },
-    [refresh],
-  );
-
   /** Whoever has the chat in front of them has read its messages. */
   const readChat = useCallback(async () => {
     if (document.visibilityState !== 'visible') return;
+    void closeChatOnDevice();
     try {
       await api('/notifications/read-chat', { method: 'POST' });
     } catch {
@@ -92,12 +83,14 @@ export function useNotificationsRealtime() {
     };
 
     socket.on(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
+    socket.on(WS_EVENTS.NOTIFICATION_UPDATED, refresh);
     // The server removes the notification of a deleted chat message or an ended announcement,
     // and marks it as read when the person closes the announcement.
     socket.on('team_chat.deleted', refresh);
     socket.on('team_chat.announcement', refresh);
     return () => {
       socket.off(WS_EVENTS.NOTIFICATION_CREATED, onNotification);
+      socket.off(WS_EVENTS.NOTIFICATION_UPDATED, refresh);
       socket.off('team_chat.deleted', refresh);
       socket.off('team_chat.announcement', refresh);
     };

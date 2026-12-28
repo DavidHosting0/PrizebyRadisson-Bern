@@ -73,6 +73,11 @@ export const PANEL_MESSAGE = {
   /** Panel iframe → content script: user is viewing team chat in this tab's panel. */
   chatOpen: 'prize-panel:chat-open',
   chatClosed: 'prize-panel:chat-closed',
+  /** Panel iframe → content script: photos lie ready (lib/photos), show them over the whole window. */
+  photosOpen: 'prize-panel:photos-open',
+  /** Photo page → content script: the photos are on the page / were closed. */
+  photosReady: 'prize-panel:photos-ready',
+  photosClose: 'prize-panel:photos-close',
   /** Content script → background: fetch latest chat without the page Origin. */
   latestChat: 'prize-panel:latest-chat',
   /** Content script (admin.booking.com) → background: signed in, and may suggest replies? */

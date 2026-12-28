@@ -159,7 +159,7 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
       if (!n) return;
       setOpen(false);
       if (n.linkPath) router.push(n.linkPath);
-      if (!n.readAt) void markRead(n.id).catch(() => undefined);
+      if (!n.readAt) void markRead(n.id);
     },
     [markRead, router],
   );

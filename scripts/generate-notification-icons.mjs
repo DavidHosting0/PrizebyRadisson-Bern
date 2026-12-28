@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { logoMark } from './logo-mark.mjs';
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'apps', 'web');
 const outDir = path.join(web, 'public', 'icons', 'notifications');
@@ -48,35 +49,9 @@ function tile(name, color) {
   </svg>`);
 }
 
-/** The mark stands on its own left of the lettering, so it is the shape connected to the leftmost pixel. */
-async function mark() {
-  const { data, info } = await sharp(path.join(web, 'public', 'PrizeByRadisson.png'))
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const { width, height } = info;
-  const alpha = (i) => data[i * 4 + 3];
-  let start = -1;
-  for (let x = 0; x < width && start < 0; x++) {
-    for (let y = 0; y < height && start < 0; y++) if (alpha(y * width + x) > 128) start = y * width + x;
-  }
-  const out = Buffer.alloc(width * height * 4);
-  const seen = new Uint8Array(width * height);
-  const queue = [start];
-  seen[start] = 1;
-  while (queue.length) {
-    const i = queue.pop();
-    out.set([255, 255, 255, alpha(i)], i * 4);
-    const x = i % width;
-    for (const n of [x > 0 && i - 1, x < width - 1 && i + 1, i - width, i + width]) {
-      if (n === false || n < 0 || n >= seen.length || seen[n] || !alpha(n)) continue;
-      seen[n] = 1;
-      queue.push(n);
-    }
-  }
-  const shape = await sharp(out, { raw: { width, height, channels: 4 } }).trim().png().toBuffer();
+async function badge() {
   const pad = 6;
-  return sharp(shape)
+  return sharp(await logoMark([255, 255, 255]))
     .resize(BADGE_SIZE - 2 * pad, BADGE_SIZE - 2 * pad, { fit: 'contain', background: '#0000' })
     .extend({ top: pad, bottom: pad, left: pad, right: pad, background: '#0000' });
 }
@@ -85,5 +60,5 @@ fs.mkdirSync(outDir, { recursive: true });
 for (const [kind, [icon, color]] of Object.entries(TILES)) {
   await sharp(tile(icon, color)).png({ palette: true }).toFile(path.join(outDir, `${kind}.png`));
 }
-await (await mark()).png().toFile(path.join(outDir, 'badge.png'));
+await (await badge()).png().toFile(path.join(outDir, 'badge.png'));
 console.log(`Wrote ${Object.keys(TILES).length + 1} files to ${path.relative(process.cwd(), outDir)}`);

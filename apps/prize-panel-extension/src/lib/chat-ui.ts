@@ -1,4 +1,4 @@
-import { resolveLocale, type SupportedLocale } from '@housekeeping/shared';
+import { isTeamChatVideoUrl, resolveLocale, type SupportedLocale } from '@housekeeping/shared';
 
 type BaseChatUiStrings = {
   title: string;
@@ -25,7 +25,6 @@ type BaseChatUiStrings = {
   removePhoto: string;
   photoMessage: string;
   photoAlt: string;
-  photoReady: string;
   photoUploadFailed: string;
   videoNotAllowed: string;
   photoTooLarge: string;
@@ -138,6 +137,14 @@ type PluralForms = { one: string; few?: string; many?: string; other: string };
 type ChatExtraRaw = {
   openRequests: PluralForms;
   openDamages: PluralForms;
+  photosReady: PluralForms;
+  /** More than one of them. */
+  photos: string;
+  photosAndVideos: string;
+  video: string;
+  close: string;
+  prevPhoto: string;
+  nextPhoto: string;
   show: string;
   hide: string;
   urgent: string;
@@ -176,9 +183,15 @@ type ChatExtraRaw = {
   descriptionRequired: string;
 };
 
-type ChatExtraStrings = Omit<ChatExtraRaw, 'openRequests' | 'openDamages' | 'requestShort' | 'damageShort'> & {
+type ChatExtraStrings = Omit<
+  ChatExtraRaw,
+  'openRequests' | 'openDamages' | 'photosReady' | 'photos' | 'photosAndVideos' | 'video' | 'requestShort' | 'damageShort'
+> & {
   openRequests: (n: number) => string;
   openDamages: (n: number) => string;
+  photosReady: (n: number) => string;
+  /** "Foto", "8 Fotos", "3 Fotos und Videos". */
+  photoCount: (urls: string[]) => string;
   requestShort: (roomNumber: string) => string;
   damageShort: (roomNumber: string) => string;
 };
@@ -189,6 +202,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   de: {
     openRequests: { one: '{n} offene Anfrage', other: '{n} offene Anfragen' },
     openDamages: { one: '{n} Schaden', other: '{n} Schäden' },
+    photosReady: { one: '{n} Foto bereit', other: '{n} Fotos bereit' },
+    photos: '{n} Fotos',
+    photosAndVideos: '{n} Fotos und Videos',
+    video: 'Video',
+    close: 'Schließen',
+    prevPhoto: 'Vorheriges Foto',
+    nextPhoto: 'Nächstes Foto',
     show: 'anzeigen',
     hide: 'ausblenden',
     urgent: 'Dringend',
@@ -229,6 +249,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   en: {
     openRequests: { one: '{n} open request', other: '{n} open requests' },
     openDamages: { one: '{n} damage report', other: '{n} damage reports' },
+    photosReady: { one: '{n} photo ready', other: '{n} photos ready' },
+    photos: '{n} photos',
+    photosAndVideos: '{n} photos and videos',
+    video: 'Video',
+    close: 'Close',
+    prevPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
     show: 'show',
     hide: 'hide',
     urgent: 'Urgent',
@@ -269,6 +296,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   es: {
     openRequests: { one: '{n} solicitud abierta', other: '{n} solicitudes abiertas' },
     openDamages: { one: '{n} daño', other: '{n} daños' },
+    photosReady: { one: '{n} foto lista', other: '{n} fotos listas' },
+    photos: '{n} fotos',
+    photosAndVideos: '{n} fotos y vídeos',
+    video: 'Vídeo',
+    close: 'Cerrar',
+    prevPhoto: 'Foto anterior',
+    nextPhoto: 'Foto siguiente',
     show: 'mostrar',
     hide: 'ocultar',
     urgent: 'Urgente',
@@ -309,6 +343,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   pl: {
     openRequests: { one: '{n} otwarte zlecenie', few: '{n} otwarte zlecenia', many: '{n} otwartych zleceń', other: '{n} otwartych zleceń' },
     openDamages: { one: '{n} szkoda', few: '{n} szkody', many: '{n} szkód', other: '{n} szkód' },
+    photosReady: { one: '{n} zdjęcie gotowe', few: '{n} zdjęcia gotowe', many: '{n} zdjęć gotowych', other: '{n} zdjęcia gotowe' },
+    photos: 'Zdjęcia: {n}',
+    photosAndVideos: 'Zdjęcia i wideo: {n}',
+    video: 'Wideo',
+    close: 'Zamknij',
+    prevPhoto: 'Poprzednie zdjęcie',
+    nextPhoto: 'Następne zdjęcie',
     show: 'pokaż',
     hide: 'ukryj',
     urgent: 'Pilne',
@@ -349,6 +390,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   pt: {
     openRequests: { one: '{n} pedido aberto', other: '{n} pedidos abertos' },
     openDamages: { one: '{n} dano', other: '{n} danos' },
+    photosReady: { one: '{n} foto pronta', other: '{n} fotos prontas' },
+    photos: '{n} fotos',
+    photosAndVideos: '{n} fotos e vídeos',
+    video: 'Vídeo',
+    close: 'Fechar',
+    prevPhoto: 'Foto anterior',
+    nextPhoto: 'Foto seguinte',
     show: 'mostrar',
     hide: 'ocultar',
     urgent: 'Urgente',
@@ -389,6 +437,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   tr: {
     openRequests: { one: '{n} açık talep', other: '{n} açık talep' },
     openDamages: { one: '{n} hasar', other: '{n} hasar' },
+    photosReady: { one: '{n} fotoğraf hazır', other: '{n} fotoğraf hazır' },
+    photos: '{n} fotoğraf',
+    photosAndVideos: '{n} fotoğraf ve video',
+    video: 'Video',
+    close: 'Kapat',
+    prevPhoto: 'Önceki fotoğraf',
+    nextPhoto: 'Sonraki fotoğraf',
     show: 'göster',
     hide: 'gizle',
     urgent: 'Acil',
@@ -429,6 +484,13 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
   uk: {
     openRequests: { one: '{n} відкритий запит', few: '{n} відкриті запити', many: '{n} відкритих запитів', other: '{n} відкритих запитів' },
     openDamages: { one: '{n} пошкодження', few: '{n} пошкодження', many: '{n} пошкоджень', other: '{n} пошкоджень' },
+    photosReady: { one: '{n} фото готове', few: '{n} фото готові', many: '{n} фото готові', other: '{n} фото готові' },
+    photos: '{n} фото',
+    photosAndVideos: '{n} фото й відео',
+    video: 'Відео',
+    close: 'Закрити',
+    prevPhoto: 'Попереднє фото',
+    nextPhoto: 'Наступне фото',
     show: 'показати',
     hide: 'сховати',
     urgent: 'Терміново',
@@ -515,7 +577,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Foto entfernen',
     photoMessage: 'Foto',
     photoAlt: 'Chat-Foto',
-    photoReady: 'Foto bereit zum Senden',
     photoUploadFailed: 'Foto konnte nicht hochgeladen werden',
     videoNotAllowed: 'Videos können nicht im Chat gesendet werden. Bitte nur ein Foto anhängen.',
     photoTooLarge: 'Die Datei ist zu groß (maximal 25 MB).',
@@ -565,7 +626,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Remove photo',
     photoMessage: 'Photo',
     photoAlt: 'Chat photo',
-    photoReady: 'Photo ready to send',
     photoUploadFailed: 'Could not upload photo',
     videoNotAllowed: 'Videos cannot be sent in chat. Please attach a photo instead.',
     photoTooLarge: 'That file is too large (max 25 MB).',
@@ -615,7 +675,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Remover foto',
     photoMessage: 'Foto',
     photoAlt: 'Foto do chat',
-    photoReady: 'Foto pronta para enviar',
     photoUploadFailed: 'Não foi possível carregar a foto',
     videoNotAllowed: 'Não é possível enviar vídeos no chat. Anexa uma foto.',
     photoTooLarge: 'O ficheiro é demasiado grande (máx. 25 MB).',
@@ -665,7 +724,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Quitar foto',
     photoMessage: 'Foto',
     photoAlt: 'Foto del chat',
-    photoReady: 'Foto lista para enviar',
     photoUploadFailed: 'No se pudo subir la foto',
     videoNotAllowed: 'No se pueden enviar videos en el chat. Adjunta una foto.',
     photoTooLarge: 'El archivo es demasiado grande (máx. 25 MB).',
@@ -715,7 +773,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Fotoğrafı kaldır',
     photoMessage: 'Fotoğraf',
     photoAlt: 'Sohbet fotoğrafı',
-    photoReady: 'Fotoğraf gönderilmeye hazır',
     photoUploadFailed: 'Fotoğraf yüklenemedi',
     videoNotAllowed: 'Sohbete video gönderilemez. Lütfen bir fotoğraf ekleyin.',
     photoTooLarge: 'Dosya çok büyük (en fazla 25 MB).',
@@ -765,7 +822,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Прибрати фото',
     photoMessage: 'Фото',
     photoAlt: 'Фото в чаті',
-    photoReady: 'Фото готове до надсилання',
     photoUploadFailed: 'Не вдалося завантажити фото',
     videoNotAllowed: 'Відео не можна надсилати в чат. Будь ласка, додайте фото.',
     photoTooLarge: 'Файл завеликий (максимум 25 МБ).',
@@ -815,7 +871,6 @@ const STRINGS: Record<SupportedLocale, RawStrings> = {
     removePhoto: 'Usuń zdjęcie',
     photoMessage: 'Zdjęcie',
     photoAlt: 'Zdjęcie z czatu',
-    photoReady: 'Zdjęcie gotowe do wysłania',
     photoUploadFailed: 'Nie udało się przesłać zdjęcia',
     videoNotAllowed: 'Nie można wysyłać filmów na czacie. Dołącz zdjęcie.',
     photoTooLarge: 'Plik jest za duży (maks. 25 MB).',
@@ -852,6 +907,12 @@ export function chatUi(preferredLocale?: string | null): ChatUiStrings {
     ...x,
     openRequests: (n: number) => plural(locale, x.openRequests, n),
     openDamages: (n: number) => plural(locale, x.openDamages, n),
+    photosReady: (n: number) => plural(locale, x.photosReady, n),
+    photoCount: (urls: string[]) => {
+      const video = urls.some(isTeamChatVideoUrl);
+      if (urls.length < 2) return video ? x.video : s.photoMessage;
+      return (video ? x.photosAndVideos : x.photos).replace('{n}', String(urls.length));
+    },
     requestShort: (roomNumber: string) => x.requestShort.replace('{room}', roomNumber),
     damageShort: (roomNumber: string) => x.damageShort.replace('{room}', roomNumber),
     replyingTo: (name: string) => s.replyingTo.replace('{name}', name),

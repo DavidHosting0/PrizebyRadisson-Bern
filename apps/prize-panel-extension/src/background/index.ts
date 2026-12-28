@@ -1,3 +1,5 @@
+import type { TeamChatAlbumPart } from '@housekeeping/shared';
+import { albumPart, messagePhotoUrls } from '@web/lib/photo-albums';
 import {
   DEFAULT_API_BASE,
   PANEL_MESSAGE,
@@ -6,6 +8,8 @@ import {
   storageGet,
   storageSet,
 } from '../lib/storage';
+import { loadExtensionLocale } from '../i18n';
+import { chatUi } from '../lib/chat-ui';
 import { registerReviewReplyHandlers } from './review-reply';
 
 registerReviewReplyHandlers();
@@ -22,6 +26,8 @@ type ChatMsg = {
   id: string;
   body: string;
   author?: { id?: string; name?: string };
+  /** To see whether the next photo belongs to the same album. */
+  part: TeamChatAlbumPart;
 };
 
 export type LatestChatResult = {
@@ -63,9 +69,13 @@ async function fetchLatestChat(): Promise<LatestChatResult> {
       headers,
     });
     if (!chatRes.ok) return { ok: false };
-    const list = (await chatRes.json()) as ChatMsg[];
-    const msg = Array.isArray(list) && list.length > 0 ? list[0] : null;
-    return { ok: true, meId, msg };
+    const list = (await chatRes.json()) as Parameters<typeof albumPart>[0][];
+    const msg = Array.isArray(list) ? list[0] : null;
+    if (!msg) return { ok: true, meId, msg: null };
+    const photos = messagePhotoUrls(msg);
+    const text = msg.body.trim() || (photos.length > 0 ? chatUi(await loadExtensionLocale()).photoCount(photos) : '');
+    const body = photos.length > 0 ? `📷 ${text}` : text;
+    return { ok: true, meId, msg: { id: msg.id, author: msg.author, body, part: albumPart(msg) } };
   } catch {
     return { ok: false };
   }
