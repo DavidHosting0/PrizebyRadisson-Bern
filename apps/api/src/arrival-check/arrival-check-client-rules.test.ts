@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { ReservationEmmaFolioBundle } from '@housekeeping/shared';
+import { arrivalCheckCategoryLabel, type ReservationEmmaFolioBundle } from '@housekeeping/shared';
 import type { ReservationSensitivePayload } from '../reservations/reservation-sensitive';
-import { buildArrivalCheckDecision, detectSource } from './arrival-check-rules';
+import {
+  buildArrivalCheckDecision,
+  detectSource,
+  RADISSON_PREPAYMENT_MANUAL_REASON,
+} from './arrival-check-rules';
 import { computeExpectedVccChargeAmount } from './arrival-check-payment-guard';
 import { planVccPayment } from './arrival-check-vcc';
 
@@ -28,7 +32,7 @@ function charge(
 }
 
 function folioBundle(opts: {
-  folios: { Id: string; NameHolder?: string }[];
+  folios: { Id: string; NameHolder?: string; AmountPaid?: string }[];
   charges: ReservationEmmaFolioBundle['charges'];
 }): ReservationEmmaFolioBundle {
   return {
@@ -257,5 +261,92 @@ describe('BCD / ATG / Trivago arrival-check rules', () => {
     assert.ok(plan);
     assert.equal(plan!.folioId, '02');
     assert.equal(plan!.amount, '125.00');
+  });
+});
+
+describe('Radisson bookings go to Folio 1 unless a prepayment exists', () => {
+  const clients = ['REZIDOR BIGMOUTHMEDIA', 'APPSMEDIA - ANDROID ADS', 'APPSMEDIA - IOS'];
+  const roomAndTaxOnFolio2 = [
+    charge({ id: '1', folioId: '02', concept: 'RO', amount: '180' }),
+    charge({ id: '2', folioId: '01', concept: 'BB', amount: '20' }),
+    charge({ id: '3', folioId: '02', concept: 'CTAX', amount: '5' }),
+  ];
+
+  function decide(client: string, folio: ReservationEmmaFolioBundle, rateCode: string | null) {
+    return buildArrivalCheckDecision({
+      sensitive: sensitive({ mainClientName: client, rateCode }),
+      detail: null,
+      folio,
+    });
+  }
+
+  for (const client of clients) {
+    for (const rateCode of ['Prepaid - Level 01 IO', 'Flexible']) {
+      it(`${client} / ${rateCode}: moves everything to Folio 1`, () => {
+        const decision = decide(
+          client,
+          folioBundle({
+            folios: [
+              { Id: '01', NameHolder: 'Guest', AmountPaid: '0.00' },
+              { Id: '02', NameHolder: 'Company', AmountPaid: '0.00' },
+            ],
+            charges: roomAndTaxOnFolio2,
+          }),
+          rateCode,
+        );
+        assert.equal(decision.scenario, 'DIRECT');
+        assert.equal(decision.requiresManual, false);
+        assert.deepEqual(
+          decision.moves.map((m) => [m.chargeRowId, m.destinationFolioId]),
+          [
+            ['1', '01'],
+            ['3', '01'],
+          ],
+        );
+      });
+    }
+
+    it(`${client}: a prepayment line on any folio moves nothing and goes manual`, () => {
+      for (const folioId of ['01', '02']) {
+        const decision = decide(
+          client,
+          folioBundle({
+            folios: [
+              { Id: '01', NameHolder: 'Guest' },
+              { Id: '02', NameHolder: 'Company' },
+            ],
+            charges: [
+              ...roomAndTaxOnFolio2,
+              charge({ id: '9', folioId, concept: 'PPWO', amount: '-205' }),
+            ],
+          }),
+          'Prepaid - Level 01 IO',
+        );
+        assert.equal(decision.requiresManual, true);
+        assert.equal(decision.manualReason, RADISSON_PREPAYMENT_MANUAL_REASON);
+        assert.equal(decision.moves.length, 0);
+      }
+    });
+
+    it(`${client}: a paid amount on the folio header counts as a prepayment`, () => {
+      const decision = decide(
+        client,
+        folioBundle({
+          folios: [
+            { Id: '01', NameHolder: 'Guest', AmountPaid: '0.00' },
+            { Id: '02', NameHolder: 'Company', AmountPaid: '205.00' },
+          ],
+          charges: roomAndTaxOnFolio2,
+        }),
+        null,
+      );
+      assert.equal(decision.requiresManual, true);
+      assert.equal(decision.moves.length, 0);
+    });
+  }
+
+  it('labels App Media iOS as Folio 1', () => {
+    assert.equal(arrivalCheckCategoryLabel('APPSMEDIA_IOS', 'DIRECT'), 'App Media iOS – Folio 1');
+    assert.equal(arrivalCheckCategoryLabel('CTRIP', 'DIRECT'), 'CTrip – Folio 2');
   });
 });
