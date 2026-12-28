@@ -187,7 +187,7 @@ E: Deine Benachrichtigungen.
 
 ## Auf Handy und Tablet
 
-Housekeeping, Technik und Küche arbeiten meistens auf dem Handy oder Tablet. Oben stehen dein Name, die Sprache, die helle oder dunkle Ansicht und die Glocke. Unten wechselst du mit den Knöpfen zwischen den Seiten.
+Housekeeping, Technik und Küche arbeiten meistens auf dem Handy oder Tablet. Oben stehen dein Foto und dein Name, die Sprache, die helle oder dunkle Ansicht und die Glocke. Unten wechselst du mit den Knöpfen zwischen den Seiten.
 
 ```screen
 title: PrizeBern auf dem Handy im Housekeeping
@@ -195,31 +195,37 @@ device: phone
 url: /h
 ---
 <div class="ph-app">
-  <div class="fo-top"><span class="fo-logo"></span><div class="fo-top-user">Mira Muster<small>Cleaner</small></div><span class="fo-tool" data-pin="A" data-at="b"><span class="flag de"></span></span><span class="fo-tool" data-pin="B" data-at="b"><i data-i="DuoSun"></i></span><span class="fo-tool" data-pin="C" data-at="b"><i data-i="DuoBell"></i></span></div>
-  <div class="ph-bd" style="padding-top:20px">
-    <div class="sh">Meine Zimmer</div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b white">Zimmer 204</div><div class="t12 mut">Etage 2</div></div><span class="bdg s-dirty">Schmutzig</span></div>
-      <div class="row g4 mt8"><span class="chip redd">Abreise heute</span><span class="chip green">Ausgecheckt</span></div>
-      <div class="t14 mut mt12">Tippen zum Abschließen</div>
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user" data-pin="A" data-at="b"><span class="fo-photo">MM</span><div>Mira Muster<small>Cleaner</small></div></div><span class="fo-tool" data-pin="B" data-at="b"><span class="flag de"></span></span><span class="fo-tool" data-pin="C" data-at="b"><i data-i="DuoSun"></i></span><span class="fo-tool" data-pin="D" data-at="b"><i data-i="DuoBell"></i></span></div>
+  <div class="hk-lists" style="padding-top:44px">
+    <div>
+      <div class="hk-h">Meine Zimmer<span class="hk-count">2</span></div>
+      <div class="hk-hint">Tippen zum Abschließen</div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoRooms"></i></span><div><div class="hk-title">Zimmer 204</div><div class="hk-line">Etage 2 · Anna Keller</div><div class="hk-labels"><span class="hk-label">Abreise heute</span><span class="hk-label is-green">Ausgecheckt</span></div></div><i data-i="CaretRight" class="hk-caret"></i></div>
+        <div class="hk-row"><span class="hk-tile is-red"><i data-i="DuoRooms"></i></span><div><div class="hk-title">Zimmer 207</div><div class="hk-line">Etage 2 · Jonas Weber</div><div class="hk-labels"><span class="hk-label">Abreise heute</span><span class="hk-label is-amber">Gast noch im Zimmer</span></div></div><i data-i="CaretRight" class="hk-caret"></i></div>
+      </div>
     </div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b white">Zimmer 207</div><div class="t12 mut">Etage 2</div></div><span class="bdg s-dirty">Schmutzig</span></div>
-      <div class="t14 mut mt12">Tippen zum Abschließen</div>
-    </div>
-    <div class="sh mt8">Restanten</div>
-    <div class="card">
-      <div class="row between top"><div><div class="t18 b white">Zimmer 311</div><div class="t12 mut">Etage 3</div><div class="t12 mut mt4">Stayover / Restant</div></div><span class="btn">Fertig</span></div>
+    <div>
+      <div class="hk-h">Restanten<span class="hk-count">1</span></div>
+      <div class="hk-card">
+        <div class="hk-row"><span class="hk-tile"><i data-i="DuoCleaning"></i></span><div><div class="hk-title">Zimmer 311</div><div class="hk-line">Etage 3 · Stayover / Restant</div></div><div class="hk-actions"><span class="hk-button">Keine Reinigung gewünscht</span><span class="hk-button is-main">Fertig</span></div></div>
+      </div>
     </div>
   </div>
-  <div class="fo-tabs" data-pin="D" data-at="t"><div class="fo-tab on"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
+  <div class="fo-tabs" data-pin="E" data-at="t"><div class="fo-tab on"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
-A: Stellt die Sprache um.
-B: Wechselt zwischen heller und dunkler Ansicht.
-C: Deine Benachrichtigungen.
-D: Die Seiten deines Bereichs.
+A: Dein Profil und «Abmelden».
+B: Stellt die Sprache um.
+C: Wechselt zwischen heller und dunkler Ansicht.
+D: Deine Benachrichtigungen.
+E: Die Seiten deines Bereichs.
 ```
+
+So meldest du dich ab:
+
+1. **Profil öffnen.** Tippe oben auf dein Foto oder deinen Namen (A). Ohne Foto stehen dort deine Anfangsbuchstaben.
+2. **Abmelden.** Tippe unten im Fenster auf «Abmelden».
 
 Welche Knöpfe unten stehen, hängt von deiner Arbeit ab:
 
