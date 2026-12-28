@@ -514,6 +514,108 @@
 .scr-vp .bc.pub { background: #0d5c63; color: #fff; }
 .scr-vp .bc.dep::before, .scr-vp .bc.rest::before, .scr-vp .bc.ausf::before, .scr-vp .bc.pub::before { background: rgba(0, 0, 0, 0.25); }
 
+/*
+  ---------- team chat (website since December 2026)
+  Same class names, sizes and dark colours as apps/web/components/team-chat/chat.css.
+  Icons: DuoMegaphone, DuoService, DuoWrench, DuoCamera, DuoSend, DuoTranslate, DuoCheck, IconPlus.
+*/
+.scr-vp {
+  --ch-line: #2f3d52;
+  --ch-red: #f09595;
+  --ch-amber: #f5c27a;
+  --ch-blue: #9cc0e4;
+  --ch-green: #7fc79e;
+}
+.scr-vp .ch { display: flex; flex-direction: column; gap: 14px; width: 768px; margin: 0 auto; letter-spacing: -0.006em; }
+.scr-vp .ch-tile { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: var(--fo-tile); color: var(--fo-icon); }
+.scr-vp .ch-tile .ic { width: 20px; height: 20px; }
+.scr-vp .ch-news, .scr-vp .ch-strip { display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 0 14px 0 8px; border-radius: 14px; font-weight: 600; }
+.scr-vp .ch-news { background: #7a1f2b; color: #fff; font-size: 13.5px; }
+.scr-vp .ch-strip { border: 1px solid var(--fo-line); background: var(--pn); }
+.scr-vp .ch-news .ch-tile, .scr-vp .ch-strip .ch-tile { width: 32px; height: 32px; border-radius: 10px; }
+.scr-vp .ch-news .ch-tile { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.scr-vp .ch-strip .ch-tile { background: rgba(224, 160, 74, 0.18); color: var(--ch-amber); }
+.scr-vp .ch-news .poll { padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); color: #ffe4e6; font-size: 11px; font-weight: 500; }
+.scr-vp .ch-news small { color: #fecdd3; font-size: 12px; font-weight: 400; }
+.scr-vp .ch-strip small { color: var(--mu); font-size: 13px; font-weight: 500; }
+.scr-vp .ch-news .fo-caret, .scr-vp .ch-strip .fo-caret { margin-left: -4px; }
+.scr-vp .ch-news .fo-caret { color: #fecdd3; }
+.scr-vp .ch-day { display: flex; align-items: center; gap: 14px; color: var(--mu); font-size: 12px; font-weight: 500; }
+.scr-vp .ch-day::before, .scr-vp .ch-day::after { content: ''; flex: 1; height: 1px; background: var(--fo-line); }
+
+/* Message: the avatar stands beside it, name and department are its first line */
+.scr-vp .ch-msg { position: relative; align-self: flex-start; padding-left: 42px; }
+.scr-vp .ch-msg.is-mine { align-self: flex-end; padding-left: 0; }
+.scr-vp .ch-msg > .av { position: absolute; left: 0; top: 0; }
+.scr-vp .ch-bubble { padding: 9px 13px; border: 1px solid var(--ch-line); border-radius: 5px 16px 16px; background: #1e293a; font-size: 15px; }
+.scr-vp .is-mine .ch-bubble { border-color: transparent; border-radius: 16px 16px 5px; background: var(--act); color: #fff; }
+.scr-vp .ch-author { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; }
+.scr-vp .ch-role { padding: 0 7px; border-radius: 6px; background: var(--fo-tile); color: var(--mu); font-size: 11.5px; font-weight: 500; line-height: 19px; }
+.scr-vp .ch-time { color: var(--mu); font-size: 11.5px; font-weight: 400; line-height: 16px; }
+.scr-vp .is-mine .ch-time { color: rgba(255, 255, 255, 0.92); }
+.scr-vp .ch-foot { display: flex; align-items: flex-end; gap: 5px; margin-top: 8px; }
+.scr-vp .ch-foot .ch-time, .scr-vp .ch-author .ch-time { margin-left: auto; padding-left: 12px; }
+.scr-vp .ch-end { display: flex; align-items: flex-end; gap: 12px; }
+.scr-vp .ch-end .ch-time { margin: 0 -2px -3px auto; }
+.scr-vp .ch-quote { position: relative; margin: 1px -5px 7px; padding: 6px 11px 6px 19px; border-radius: 10px; background: rgba(9, 20, 34, 0.24); color: rgba(255, 255, 255, 0.88); font-size: 13px; }
+.scr-vp .ch-quote b { display: block; color: #fff; font-weight: 600; }
+.scr-vp .ch-quote::before { content: ''; position: absolute; left: 8px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: #fff; }
+.scr-vp .ch-reaction { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px 0 8px; border-radius: 9px; background: var(--fo-tile); font-size: 12.5px; font-weight: 600; }
+.scr-vp .ch-reaction.is-me { background: rgba(59, 111, 160, 0.42); box-shadow: inset 0 0 0 1.5px #4a7fb2; }
+.scr-vp .ch-translated { display: flex; align-items: center; gap: 6px; margin: 9px -13px -3px; padding: 7px 13px 0; border-top: 1px solid var(--ch-line); color: var(--mu); font-size: 12px; line-height: 20px; }
+.scr-vp .ch-translated .ic { width: 16px; height: 16px; }
+.scr-vp .ch-translated b { margin-left: auto; padding-left: 14px; color: var(--tx); font-weight: 600; }
+
+/* Requests and damage reports */
+.scr-vp .ch-card { width: 460px; }
+.scr-vp .ch-card .ch-bubble { padding-bottom: 13px; }
+.scr-vp .ch-card .ch-author { margin-bottom: 9px; }
+.scr-vp .ch-head { display: flex; align-items: center; gap: 11px; }
+.scr-vp .ch-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.scr-vp .ch-title small { display: block; margin-top: 1px; color: var(--mu); font-size: 12.5px; font-weight: 400; line-height: 1.35; }
+.scr-vp .ch-text { margin: 10px 0 0 47px; font-size: 14px; line-height: 1.45; }
+.scr-vp .ch-pill { padding: 0 9px; border-radius: 8px; font-size: 12px; font-weight: 600; line-height: 24px; white-space: nowrap; }
+.scr-vp .ch-pill.is-amber { background: rgba(224, 160, 74, 0.18); color: var(--ch-amber); }
+.scr-vp .ch-pill.is-blue { background: rgba(59, 111, 160, 0.32); color: var(--ch-blue); }
+.scr-vp .ch-pill.is-green { background: rgba(61, 154, 106, 0.2); color: var(--ch-green); }
+.scr-vp .is-damage .ch-tile { background: var(--fo-strong); color: var(--fo-on-strong); }
+.scr-vp .is-damage .duo { opacity: 0.38; }
+.scr-vp .is-damage .ch-translated { margin: 6px 0 0 47px; padding: 0; border: 0; }
+.scr-vp .is-damage .ch-translated b { margin-left: 0; padding-left: 6px; }
+.scr-vp .ch-thumb { flex: none; position: relative; width: 84px; height: 84px; overflow: hidden; border-radius: 12px; }
+.scr-vp .ch-thumb .ic { position: absolute; right: 5px; bottom: 5px; width: 24px; height: 24px; padding: 5px; border-radius: 8px; background: rgba(12, 18, 28, 0.62); color: #fff; }
+.scr-vp .ch-steps { flex: 1; display: flex; gap: 5px; color: var(--mu); font-size: 12px; font-weight: 500; line-height: 18px; }
+.scr-vp .ch-steps span { flex: 1; }
+.scr-vp .ch-steps span::before { content: ''; display: block; height: 4px; margin-bottom: 7px; border-radius: 2px; background: #35445a; }
+.scr-vp .ch-steps .is-reached::before { background: #e0a04a; }
+.scr-vp .ch-steps .is-now { color: var(--tx); font-weight: 600; }
+.scr-vp .ch-next { flex: none; height: 36px; padding: 0 16px; border-radius: 10px; background: var(--act); color: #fff; font-size: 13px; font-weight: 600; line-height: 36px; }
+.scr-vp .ch-slim { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 11px 0 8px; border: 1px solid var(--ch-line); border-radius: 14px; background: #1e293a; font-size: 13.5px; font-weight: 500; }
+.scr-vp .ch-slim .ch-tile { width: 30px; height: 30px; border-radius: 9px; background: rgba(61, 154, 106, 0.2); color: var(--ch-green); }
+.scr-vp .ch-slim .ch-tile .ic { width: 17px; height: 17px; }
+
+/* Message field and small windows over the chat */
+.scr-vp .ch-box { display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--fo-line); border-radius: 18px; background: var(--pn); }
+.scr-vp .ch-tool, .scr-vp .ch-send { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--fo-icon); }
+.scr-vp .ch-tool .ic, .scr-vp .ch-send .ic { width: 20px; height: 20px; }
+.scr-vp .ch-tool.is-on, .scr-vp .ch-send { background: var(--act); color: #fff; }
+.scr-vp .ch-send.is-off { background: var(--fo-tile); color: var(--mu); }
+.scr-vp .ch-input { flex: 1; min-width: 0; padding: 0 8px; color: var(--mu); font-size: 15px; }
+.scr-vp .ph-app .ch-box { padding: 5px; border-radius: 20px; }
+.scr-vp .ph-app .ch-tool, .scr-vp .ph-app .ch-send { width: 44px; height: 44px; border-radius: 15px; }
+.scr-vp .ph-app .ch-input { font-size: 16px; }
+.scr-vp .ch-pop { border: 1px solid var(--fo-line); border-radius: 16px; background: var(--pn); box-shadow: 0 18px 44px -14px rgba(12, 18, 28, 0.45); }
+.scr-vp .ch-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 5px 14px; font-size: 15px; font-weight: 500; }
+.scr-vp .ch-item > .ic { width: 20px; height: 20px; color: var(--fo-icon); }
+.scr-vp .ch-item.is-danger, .scr-vp .ch-item.is-danger > .ic { color: var(--ch-red); }
+.scr-vp .ch-emojis { display: flex; gap: 2px; padding: 6px; border-bottom: 1px solid var(--fo-line); }
+.scr-vp .ch-emojis > span { display: grid; place-items: center; width: 40px; height: 40px; font-size: 22px; line-height: 1; }
+
+/* Notification on the lock screen of an iPhone, with the app icon of PrizeBern */
+.scr-vp .ios { display: flex; align-items: center; gap: 11px; width: 100%; padding: 12px 14px 12px 12px; border-radius: 22px; background: rgba(224, 232, 242, 0.2); color: #f4f7fb; font-size: 14.5px; line-height: 1.35; }
+.scr-vp .ios b { display: block; font-weight: 600; }
+.scr-vp .ios-app { flex: none; width: 40px; height: 40px; border-radius: 10px; background: #fff var(--logo) center / 32px auto no-repeat; }
+
 /* ---------- light theme (other apps, light pages) */
 .scr-vp.light {
   --pg: #f4f4f2; --pn: #ffffff; --pn2: #f8fafc; --hv: #f1f5f9; --bd: #e2e8f0; --bd6: rgba(226, 232, 240, 0.9);
