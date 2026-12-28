@@ -87,7 +87,7 @@ export function stayDefaultsFromReservation(
   };
 }
 
-async function getReservationEntity(
+export async function getReservationEntity(
   booking: string,
   select: string | null,
   signal: AbortSignal,

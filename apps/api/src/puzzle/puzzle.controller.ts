@@ -27,6 +27,7 @@ import {
 import { PuzzelActionsService } from './puzzel-actions.service';
 import { MAX_ATTACHMENT_BYTES } from './puzzel-attachments';
 import { PuzzelDraftService } from './puzzel-draft.service';
+import { parseForwardRequest } from './puzzel-forward';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
 import { safeErrorText } from './puzzel-sync-logic';
@@ -128,6 +129,17 @@ export class PuzzleController {
     const payload = checked(() => parseReplyPayload(body ?? {}));
     await this.puzzle.assertTicketAccess(id, user);
     return this.actions.request(id, user, PuzzelActionType.REPLY, payload, key);
+  }
+
+  /** Forward the ticket's newest mail to the hotel's general mailbox and resolve the ticket. Where it goes is fixed (FORWARD_TO). */
+  @Post('tickets/:id/forward')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
+  async forward(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
+    const key = checked(() => parseDedupeKey(body?.dedupeKey));
+    const seen = checked(() => parseForwardRequest(body ?? {}));
+    await this.puzzle.assertTicketAccess(id, user);
+    return this.actions.requestForward(id, user, seen, key);
   }
 
   /**

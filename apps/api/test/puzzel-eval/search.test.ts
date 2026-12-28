@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
 import { emptyReservation } from '../../src/puzzle/puzzel-guest-request';
 import { replyInstructions } from '../../src/puzzle/puzzel-reply';
+import { searchRequests } from '../../src/puzzle/puzzel-reservation-search.service';
 import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary, signature } from './evaluate';
 import { emmaSource, liveSource } from './emma';
 import { STAYS } from './hotel';
@@ -77,6 +78,31 @@ test('all rooms of a booking number: the number in the mail counts for the sende
   ]);
 });
 
+test('somebody writes for others and names only the codes: every reservation is found, and the codes are proof enough', async () => {
+  const mail = TEST_MAILS.find((m) => m.id === 'booking-codes-of-others')!;
+  const { team1, team2 } = STAYS;
+  const outcome = async (m: typeof mail) => (await evaluateSearch([m], () => liveSource())).map((r) => [r.result?.status, r.result?.match?.reservationId, r.result?.sender?.reason]);
+  assert.deepEqual(await outcome(mail), [
+    ['found', team1.id, 'code'],
+    ['found', team2.id, 'code'],
+  ]);
+  // The codes are in the ticket, but in the hotel's mail: a person has to look at the sender.
+  const later = { ...mail, mails: [{ ...mail.mails[0], by: 'hotel' as const }, { sent: '2026-11-21', body: 'Hello, please send me these invoices as well.\n\nNoemi Kalbermatten' }] };
+  assert.deepEqual(await outcome(later), [
+    ['found', team1.id, 'stranger'],
+    ['found', team2.id, 'stranger'],
+  ]);
+  // It stays so once the reservations are confirmed.
+  const sender = { address: mail.from.address, name: mail.from.name, signedName: null, signedCompany: null, codes: ['3B64H7TX'] };
+  const requests = mail.requests.map((r) => ({ action: r.action, label: '', reservation: { ...emptyReservation(), ...r.reservation }, allStays: false, changes: [], sendTo: null }));
+  const decided = [team1, team2].map((s, requestIndex) => ({ reservationId: s.id, decision: 'CONFIRMED' as const, requestIndex }));
+  const confirmed = await searchRequests(liveSource(), requests as never, '2026-11-20', sender, decided);
+  assert.deepEqual(confirmed.map((r) => [r.confirmed, r.sender?.fits, r.sender?.reason]), [
+    [true, true, 'code'],
+    [true, false, 'stranger'],
+  ]);
+});
+
 test('the sender is compared with every reservation that is found', async () => {
   const reports = [...(await evaluateSearch(TEST_MAILS)), ...(await evaluateSearch(TEST_MAILS, emmaSource))];
   const found = reports.filter((r) => r.result?.status === 'found');
@@ -85,7 +111,7 @@ test('the sender is compared with every reservation that is found', async () => 
     found.map((r) => [label(r), r.result!.sender?.reason]),
     found.map((r) => [label(r), r.expected.sender]),
   );
-  const fits = (r: (typeof found)[number]) => ['hotel', 'email', 'colleague', 'company', 'name'].includes(r.expected.sender!);
+  const fits = (r: (typeof found)[number]) => ['hotel', 'email', 'colleague', 'company', 'name', 'code'].includes(r.expected.sender!);
   assert.deepEqual(found.filter((r) => r.result!.sender!.fits !== fits(r)).map(label), []);
 });
 
@@ -112,9 +138,14 @@ test('the reply follows the search: it asks for details only where the reservati
     ['name-only', 'invoice_attached'],
     ['regular-guest', 'ask_for_details'],
     ['all-invoices-of-two-months', 'invoice_attached'],
-    ['future-stay', null],
+    // Not among the stored reservations, which are all that is searched here. In the app the reply waits for EMMA, which has it.
+    ['future-stay', 'ask_for_details'],
     ['parking-question', null],
   ]);
+  // One of three codes is not in EMMA: asked for, and no invoice is promised.
+  const [codes] = await evaluateWithAi(TEST_MAILS.filter((m) => m.id === 'one-invoice-for-several-codes'), async (_input, m) => perfectAnswer(m), async (_input, details) => ({ kind: 'answer_only', text: replyInstructions(details) }), () => liveSource());
+  assert.equal(codes.reply?.expected, 'ask_for_details');
+  assert.match(codes.reply?.text ?? '', /bekannt\n[^]*bekannt\n[^]*nicht gefunden mit 9T45P6NV/);
   // Nothing from the hotel system gets into the prompt of a reply.
   const replies = await evaluateWithAi(TEST_MAILS, async (_input, m) => perfectAnswer(m), async (_input, details) => ({ kind: 'answer_only', text: replyInstructions(details) }));
   for (const r of replies) {

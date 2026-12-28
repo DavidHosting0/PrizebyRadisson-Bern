@@ -7,6 +7,8 @@ import {
   ReviewSentiment,
   ReviewSource,
 } from '@prisma/client';
+import { REVIEW_GRANULARITIES, type ReviewGranularity } from '@housekeeping/shared';
+import { zurichDateKey } from '../event-radar/event-radar-time';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReviewAnalyzerSettingsService } from './review-analyzer-settings.service';
 import { ReviewImportService } from './review-import.service';
@@ -19,6 +21,7 @@ import {
   REVIEW_PERIOD_KEYS,
   type ReviewPeriodKey,
 } from './review-utils';
+import { addDays, dateKey, isDateKey } from './review-timeline.logic';
 
 export type ReviewListQuery = {
   q?: string;
@@ -296,7 +299,8 @@ export class ReviewAnalyzerService {
         ? {
             reviewedAt: {
               ...(query.from ? { gte: new Date(query.from) } : {}),
-              ...(query.to ? { lte: new Date(query.to) } : {}),
+              // A plain date means the whole day.
+              ...(query.to ? { lte: isDateKey(query.to) ? new Date(`${query.to}T23:59:59.999Z`) : new Date(query.to) } : {}),
             },
           }
         : {}),
@@ -358,6 +362,28 @@ export class ReviewAnalyzerService {
   async overview() {
     const s = await this.settingsSvc.get();
     return this.analytics.overview(s.hotelKey);
+  }
+
+  async timeline(granularityRaw?: string, fromRaw?: string, toRaw?: string) {
+    const granularity: ReviewGranularity = REVIEW_GRANULARITIES.includes(granularityRaw as ReviewGranularity)
+      ? (granularityRaw as ReviewGranularity)
+      : 'week';
+    const today = zurichDateKey(new Date());
+    const to = isDateKey(toRaw) && toRaw < today ? toRaw : today;
+    let from = isDateKey(fromRaw) && fromRaw <= to ? fromRaw : await this.firstReviewDay(to);
+    // One row per day for more than two years helps nobody and would make the page slow.
+    if (granularity === 'day' && from < addDays(to, -800)) from = addDays(to, -800);
+    return this.analytics.timeline({ granularity, from, to });
+  }
+
+  private async firstReviewDay(fallback: string): Promise<string> {
+    const { hotelKey } = await this.settingsSvc.get();
+    const first = await this.prisma.guestReview.findFirst({
+      where: { hotelKey },
+      orderBy: { reviewedAt: 'asc' },
+      select: { reviewedAt: true },
+    });
+    return first ? dateKey(first.reviewedAt) : fallback;
   }
 
   async daily(opts?: { limit?: number; from?: string; to?: string }) {

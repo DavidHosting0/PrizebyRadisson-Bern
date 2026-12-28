@@ -145,6 +145,17 @@ const GROUPS: { id: string; label: string; entries: Entry[] }[] = [
     ],
   },
   {
+    id: 'occupancy-forecast',
+    label: 'Occupancy Forecast',
+    entries: [
+      {
+        code: PermissionCode.OCCUPANCY_FORECAST_READ,
+        title: 'View Occupancy Forecast',
+        description: 'See arrivals, departures, in-house and free rooms per day, read from EMMA.',
+      },
+    ],
+  },
+  {
     id: 'print',
     label: 'Printing',
     entries: [

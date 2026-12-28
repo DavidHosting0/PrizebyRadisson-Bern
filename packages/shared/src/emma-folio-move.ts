@@ -21,8 +21,11 @@ export function involvesArrivalCheckForbiddenFolio(
   );
 }
 
-function folioHeaderHasBalance(folio: Record<string, unknown>): boolean {
-  for (const key of ['AmountDue', 'AmountPaid', 'AmountTotal', 'Amount', 'Balance']) {
+function folioHeaderHasBalance(
+  folio: Record<string, unknown>,
+  keys: readonly string[] = ['AmountDue', 'AmountPaid', 'AmountTotal', 'Amount', 'Balance'],
+): boolean {
+  for (const key of keys) {
     const raw = folio[key];
     if (raw == null || raw === '') continue;
     const n = Number(String(raw).replace(',', '.').replace(/[^\d.-]/g, ''));
@@ -159,4 +162,22 @@ export function isArrivalCheckPrepaymentCharge(charge: {
   if (String(charge.conceptNature ?? '').trim() === ARRIVAL_CHECK_PREPAYMENT_NATURE) return true;
   const desc = String(charge.description ?? '').trim();
   return Boolean(desc && PREPAYMENT_TEXT_RX.test(desc));
+}
+
+/**
+ * True when money was already received on any folio: a pre-payment / deposit line,
+ * or a folio header that shows a paid amount.
+ */
+export function hasArrivalCheckPrepayment(bundle: {
+  folios?: Record<string, unknown>[] | null;
+  charges?:
+    | {
+        concept?: string | null;
+        description?: string | null;
+        conceptNature?: string | null;
+      }[]
+    | null;
+}): boolean {
+  if ((bundle.charges ?? []).some((charge) => isArrivalCheckPrepaymentCharge(charge))) return true;
+  return (bundle.folios ?? []).some((folio) => folioHeaderHasBalance(folio, ['AmountPaid']));
 }

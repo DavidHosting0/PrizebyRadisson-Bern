@@ -14,6 +14,7 @@ export const TICKET_TOPICS = [
   'complaint',
   'cancellation',
   'booking',
+  'reconfirmation',
   'lost_and_found',
   'tax',
   'information',
@@ -52,6 +53,8 @@ export const CHANGE_FIELDS = [
   'reference',
   'billing_email',
   'split',
+  /** One invoice for several reservations. The hotel has none: every reservation has its own invoice. */
+  'combined',
   'remove_charge',
   'amount',
   'payment',
@@ -138,7 +141,12 @@ export type AnalysisDetails = {
   reservationSearch: StoredReservationSearch | null;
   /** Confirmed stays with an invoice that a booking platform sends, as last seen in the hotel system (see puzzel-reply). */
   platformInvoices: PlatformInvoice[];
+  /** Confirmed stays whose invoice cannot be sent as the guest wants it, as last seen in the hotel system (see puzzel-reply). */
+  invoiceGaps: InvoiceGap[];
 };
+
+/** none: there is no invoice yet. ask: what only the guest can tell, like the address of the company (German). */
+export type InvoiceGap = { reservationId: string; none: boolean; ask: string[] };
 
 /** ours: the hotel has an invoice for the guest too, e.g. for the city tax paid on arrival. */
 export type PlatformInvoice = { reservationId: string; platform: string; ours: boolean };
@@ -246,13 +254,14 @@ export type StepOutcome = (typeof STEP_OUTCOMES)[number];
 
 export type SearchStepRun = SearchStep & { outcome: StepOutcome; hits: number };
 
-export const SENDER_REASONS = ['hotel', 'email', 'colleague', 'company', 'name', 'name_only', 'other_email', 'last_name', 'stranger'] as const;
+export const SENDER_REASONS = ['hotel', 'email', 'colleague', 'company', 'name', 'code', 'name_only', 'other_email', 'last_name', 'stranger'] as const;
 /**
  * Why the sender of the mail fits the reservation, or why not:
  * hotel: a colleague of the hotel wrote (forwarded mail); email: their address
  * is on the reservation; colleague: same company mail domain as an address on
  * it; company: they write for a company on it; name: the guest's name, and the
- * mail knows the number, the dates or the room.
+ * mail knows the number, the dates or the room; code: they wrote the code of
+ * the booking confirmation themselves.
  * Not enough: name_only: the same name, but nothing else shows it is them;
  * other_email: the same name, but the reservation has another address and the
  * mail knows no date or number; last_name: only the last name is the same;
@@ -479,6 +488,19 @@ function coercePlatformInvoices(raw: unknown): PlatformInvoice[] {
   });
 }
 
+function coerceInvoiceGaps(raw: unknown): InvoiceGap[] {
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_REQUESTS * MAX_STAYS).flatMap((x) => {
+    const o = record(x);
+    const reservationId = str(o.reservationId, 40);
+    const gap = { reservationId, none: o.none === true, ask: stringList(o.ask, 5) };
+    return reservationId && (gap.none || gap.ask.length) ? [gap] : [];
+  });
+}
+
+/** "One invoice for the whole booking" is no splitting: analyses from before "combined" have it there. */
+const COMBINED = /gesamtrechnung|sammelrechnung|zusammen(?:gefasst|fassen|legen)|\beine? (?:einzige |gemeinsame )?rechnung für (?:alle|die (?:ganze|gesamte)|beide)|\b(?:one|a single|1) invoice\b|\bcombined?\b/i;
+const changeField = (field: ChangeField, ...texts: (string | null)[]): ChangeField => (field === 'split' && texts.some((t) => t && COMBINED.test(t)) ? 'combined' : field);
+
 /** "All invoices from … to …": the dates are the ends of the period, not of one stay. */
 const datesAsPeriod = (r: ReservationKeys): ReservationKeys => ({
   ...r,
@@ -495,11 +517,8 @@ export function coerceRequest(raw: unknown): GuestRequest {
   const changes = Array.isArray(r.changes)
     ? r.changes.slice(0, MAX_CHANGES).map((c) => {
         const o = record(c);
-        return {
-          field: oneOf(o.field, CHANGE_FIELDS, 'other'),
-          value: strOrNull(o.value, 500),
-          note: strOrNull(o.note, 300),
-        };
+        const [value, note] = [strOrNull(o.value, 500), strOrNull(o.note, 300)];
+        return { field: changeField(oneOf(o.field, CHANGE_FIELDS, 'other'), value, note), value, note };
       })
     : [];
   return {
@@ -530,6 +549,7 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
     topics: coerceTopics(d.topics),
     reservationSearch: coerceReservationSearch(d.reservationSearch),
     platformInvoices: coercePlatformInvoices(d.platformInvoices),
+    invoiceGaps: coerceInvoiceGaps(d.invoiceGaps),
     urgency: oneOf(d.urgency, URGENCIES, 'normal'),
     issueLabel: str(d.issueLabel, 120),
     requestsLeftOut: typeof d.requestsLeftOut === 'number' && d.requestsLeftOut > 0 ? Math.floor(d.requestsLeftOut) : 0,
@@ -640,6 +660,24 @@ export function lookupGap(r: ReservationKeys): string {
   if (r.guestName && !hasDate) return 'An- oder Abreisedatum (oder Reservierungsnummer), um die Reservierung zu finden';
   if (hasDate && !r.guestName) return 'Name des Gastes (oder Reservierungsnummer), um die Reservierung zu finden';
   return 'Reservierungsnummer oder Name des Gastes mit An- oder Abreisedatum, um die Reservierung zu finden';
+}
+
+/**
+ * The mail said enough to search with, and the hotel system has no such
+ * reservation. tried: what it was searched with; ask: what helps to find it
+ * after all (German, for staff and for the reply).
+ */
+export function notFoundGap(r: ReservationKeys): { tried: string; ask: string } {
+  const numbers = [r.reservationNumber, r.bookingReference, r.invoiceNumber].filter((n): n is string => !!n);
+  const dates = r.datesText ?? ([r.arrivalDate, r.departureDate].filter(Boolean).join(' bis ') || null);
+  const tried = numbers.length ? numbers : [r.guestName, dates, r.roomNumber && `Zimmer ${r.roomNumber}`].filter((x): x is string => !!x);
+  const ask = [
+    r.guestName ? null : 'Name, auf den gebucht wurde',
+    r.arrivalDate && r.departureDate ? null : 'An- und Abreisedatum',
+    numbers.length ? null : 'Reservierungsnummer',
+    r.bookingPlatform ? 'Buchungsbestätigung' : 'Buchungsbestätigung (oder wo gebucht wurde)',
+  ].filter(Boolean);
+  return { tried: tried.join(', '), ask: ask.join(', ') };
 }
 
 /** Requests whose answer needs an invoice PDF (a copy, a corrected or a new one). */

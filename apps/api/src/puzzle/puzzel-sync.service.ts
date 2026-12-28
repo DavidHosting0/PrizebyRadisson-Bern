@@ -12,6 +12,7 @@ import { PuzzelAiNotConfiguredError, PuzzelAiService, aiInputOf } from './puzzel
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails } from './puzzel-guest-request';
+import { awaitsEmma } from './puzzel-reply';
 import { PuzzelReplyService, isGeneralAiFailure } from './puzzel-reply.service';
 import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
 import type { PuzzelHttpReader } from './puzzel-http-client';
@@ -429,7 +430,9 @@ export class PuzzelSyncService implements OnModuleInit {
       return { analyzed: true };
     }
     if (!(await this.replies.isDue(ticketId))) return { analyzed: false };
-    if (!normalizeAnalysisDetails(ticket.analysis?.details).reservationSearch) await this.reservations.searchAfterAnalysis(ticketId);
+    const details = normalizeAnalysisDetails(ticket.analysis?.details);
+    // Not searched yet, or EMMA did not answer then: maybe it does now.
+    if (!details.reservationSearch || awaitsEmma(details)) await this.reservations.searchAfterAnalysis(ticketId);
     await this.replies.update(ticketId);
     return { analyzed: true };
   }

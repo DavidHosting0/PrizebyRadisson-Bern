@@ -5,6 +5,7 @@
 export type ReceptionAreaId =
   | 'start'
   | 'chat'
+  | 'forecast'
   | 'guests'
   | 'arrivalCheck'
   | 'bernticket'
@@ -21,6 +22,7 @@ export type ReceptionAreaDef = { id: ReceptionAreaId; hrefs: string[] };
 export const RECEPTION_AREAS: ReceptionAreaDef[] = [
   { id: 'start', hrefs: ['/r', '/r/monitor-map', '/r/event-radar'] },
   { id: 'chat', hrefs: ['/r/chat'] },
+  { id: 'forecast', hrefs: ['/r/forecast'] },
   {
     id: 'guests',
     hrefs: ['/r/arrivals', '/r/room-suggestions', '/r/in-house', '/r/reservations'],
@@ -32,7 +34,7 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
     id: 'service',
     hrefs: ['/r/requests', '/r/fruehstueck-sonderwuensche', '/r/leihartikel', '/r/lost', '/r/beschwerden'],
   },
-  { id: 'rooms', hrefs: ['/r/rooms', '/r/floor-plan', '/r/room-management', '/r/damages'] },
+  { id: 'rooms', hrefs: ['/r/rooms', '/r/floor-plan', '/r/room-holds', '/r/room-management', '/r/damages'] },
   { id: 'puzzle', hrefs: ['/r/puzzle'] },
   { id: 'shift', hrefs: ['/r/schichtuebergabe', '/r/todo', '/r/schichtplan'] },
   { id: 'guides', hrefs: ['/r/guides'] },
@@ -44,6 +46,7 @@ export const RECEPTION_AREAS: ReceptionAreaDef[] = [
       '/r/review-analyzer/problems',
       '/r/review-analyzer/strengths',
       '/r/review-analyzer/trends',
+      '/r/review-analyzer/qr',
       '/r/review-analyzer/reports',
       '/r/review-analyzer/alerts',
       '/r/review-analyzer/settings',

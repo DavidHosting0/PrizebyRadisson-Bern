@@ -49,7 +49,7 @@ export function madeUpEmma(stays = allStays(), asked: string[] = []): EmmaReserv
       const s = stays.find((x) => x.id === id);
       // An unknown number is no error: a reservation without a number.
       if (!s) return { ReservationId: '', ArrivalDate: null, DepartureDate: null };
-      return { ...listRow(s), Voucher: s.platformNumber ?? '', ExternalReference: s.platformNumber ? `${s.platformNumber},1A23B4CD` : '' };
+      return { ...listRow(s), Voucher: s.platformNumber ?? '', ExternalReference: s.platformNumber ? `${s.platformNumber},${s.platformCode ?? '1A23B4CD'}` : '' };
     },
     guests: async (_hotel, id) => {
       asked.push(`guests ${id}`);
@@ -75,7 +75,7 @@ export function madeUpEmma(stays = allStays(), asked: string[] = []): EmmaReserv
     },
     staysOfNumber: async (_hotel, number) => {
       asked.push(`number ${number}`);
-      return stays.filter((s) => s.platformNumber === number).map(listRow);
+      return stays.filter((s) => [s.platformNumber, s.platformCode].includes(number)).map(listRow);
     },
     reservationOfInvoice: async (_hotel, number) => {
       asked.push(`invoice ${number}`);
@@ -91,13 +91,14 @@ export const liveSource = (asked?: string[]): ReservationSource => new EmmaReser
 export function emmaSource(): ReservationSource {
   const stays = allStays();
   const list = new StoredReservationSource(madeUpDatabase(stays), cipher, 'CHBRNPR');
-  const open = async (found: MadeUpStay[]): Promise<ReservationCandidate[]> => (await Promise.all(found.map((s) => list.findByNumber('reservationNumber', s.id)))).flat();
+  const numbers = (s: MadeUpStay) => [s.platformNumber, s.platformCode, s.bookingFile].filter((n): n is string => !!n);
+  const open = async (found: MadeUpStay[]): Promise<ReservationCandidate[]> =>
+    (await Promise.all(found.map(async (s) => (await list.findByNumber('reservationNumber', s.id)).map((c) => ({ ...c, references: numbers(s) }))))).flat();
   return {
     findByNumber: (kind, value) => {
       if (kind === 'reservationNumber') return list.findByNumber(kind, value);
       const key = referenceKey(value);
-      const numbers = (s: MadeUpStay) => (kind === 'invoiceNumber' ? (s.invoices ?? []) : [s.platformNumber, s.bookingFile].filter((n): n is string => !!n));
-      return open(stays.filter((s) => numbers(s).some((n) => referenceKey(n) === key)));
+      return open(stays.filter((s) => (kind === 'invoiceNumber' ? (s.invoices ?? []) : numbers(s)).some((n) => referenceKey(n) === key)));
     },
     findByStay: (from, to) => list.findByStay(from, to),
     findByAddress: (address, from, to) => open(stays.filter((s) => s.mails?.includes(address) && s.arrival <= to && s.departure >= from)),

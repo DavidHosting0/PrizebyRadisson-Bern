@@ -124,9 +124,22 @@ export function AreaIconTicket({ className }: IconProps) {
   );
 }
 
+/** Calendar page with columns: rooms per day. */
+export function AreaIconForecast({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path
+        fillRule="evenodd"
+        d="M7 2.5a1 1 0 011 1V4h8v-.5a1 1 0 012 0V4h1a2 2 0 012 2v13a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h1v-.5a1 1 0 011-1zM7.6 12a1.1 1.1 0 00-1.1 1.1v3.3a1.1 1.1 0 002.2 0v-3.3A1.1 1.1 0 007.6 12zm4.4-3.5a1.1 1.1 0 00-1.1 1.1v6.8a1.1 1.1 0 002.2 0V9.6A1.1 1.1 0 0012 8.5zm4.4 2a1.1 1.1 0 00-1.1 1.1v4.8a1.1 1.1 0 002.2 0v-4.8a1.1 1.1 0 00-1.1-1.1z"
+      />
+    </svg>
+  );
+}
+
 export const RECEPTION_AREA_ICONS: Record<ReceptionAreaId, ComponentType<IconProps>> = {
   start: AreaIconStart,
   chat: AreaIconChat,
+  forecast: AreaIconForecast,
   guests: AreaIconGuests,
   arrivalCheck: AreaIconArrivalCheck,
   bernticket: AreaIconTicket,
@@ -178,6 +191,7 @@ export function AreaIconSetup({ className }: IconProps) {
 export const SUPERVISOR_AREA_ICONS: Record<SupervisorAreaId, ComponentType<IconProps>> = {
   start: AreaIconStart,
   chat: AreaIconChat,
+  forecast: AreaIconForecast,
   board: AreaIconBoard,
   cleaning: AreaIconCleaning,
   rooms: AreaIconRooms,

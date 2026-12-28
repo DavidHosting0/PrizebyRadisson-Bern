@@ -45,6 +45,11 @@ export type SnapshotLike = {
   groupProvisional: number;
   occupancyPercent: number;
   guests: number | null;
+  guestsIn: number | null;
+  guestsOut: number | null;
+  adults: number | null;
+  children: number | null;
+  infants: number | null;
 };
 
 export function toOccupancyDayDto(
@@ -61,9 +66,16 @@ export function toOccupancyDayDto(
     blocked: row.blocked,
     arrivals: row.arrivals,
     departures: row.departures,
+    // Confirmed = rooms occupied that night, so what did not arrive today stays from yesterday.
+    stays: Math.max(0, row.confirmed - row.arrivals),
     groupRooms: row.groupConfirmed + row.groupProvisional,
     occupancyPercent: row.occupancyPercent,
     guests: row.guests,
+    guestsIn: row.guestsIn,
+    guestsOut: row.guestsOut,
+    adults: row.adults,
+    children: row.children,
+    infants: row.infants,
     capturedAt: row.capturedAt.toISOString(),
     pickup24h: base24h ? row.confirmed - base24h.confirmed : null,
     pickup7d: base7d ? row.confirmed - base7d.confirmed : null,

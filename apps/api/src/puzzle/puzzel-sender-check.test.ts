@@ -23,6 +23,7 @@ type Case = {
   name?: string | null;
   signedName?: string | null;
   signedCompany?: string | null;
+  codes?: string[];
   match?: Partial<ReservationCandidate>;
   contacts?: Partial<ReservationContacts>;
   via?: SearchStepKind;
@@ -30,7 +31,7 @@ type Case = {
 };
 
 function check(c: Case): string {
-  const sender: MailSender = { address: c.address ?? 'someone@gmail.com', name: c.name ?? null, signedName: c.signedName ?? null, signedCompany: c.signedCompany ?? null };
+  const sender: MailSender = { address: c.address ?? 'someone@gmail.com', name: c.name ?? null, signedName: c.signedName ?? null, signedCompany: c.signedCompany ?? null, codes: c.codes ?? [] };
   const r = checkSender({
     sender,
     request: { reservation: { ...emptyReservation(), ...c.reservation } },
@@ -92,14 +93,40 @@ test('sender: a first name or last name alone is not the guest', () => {
   assert.equal(check({ name: 'Web Guest', match: { guestNames: ['WEB GUEST'] } }), 'no:stranger');
 });
 
+test('sender: whoever wrote the code of the confirmation belongs to that reservation, and only to that one', () => {
+  const match = { references: ['4417882310', '1X23Y4ZQ'] };
+  assert.equal(check({ match, codes: ['5X67Y8ZQ', '1X23Y4ZQ'] }), 'fits:code');
+  assert.equal(check({ match, codes: ['5X67Y8ZQ'] }), 'no:stranger');
+  assert.equal(check({ match: { references: ['0X23Y4ZQ'] }, codes: ['0X23Y4ZQ'] }), 'fits:code', 'a zero in front is part of the code');
+  // It also settles a doubt about the name.
+  assert.equal(check({ match, codes: ['1X23Y4ZQ'], signedName: 'Mia Beispiel', via: 'guestMailWindow' }), 'fits:code');
+  assert.equal(check({ match, codes: ['1X23Y4ZQ'], signedName: 'Leo Beispiel' }), 'fits:code');
+  // Numbers stay what they were: they can be guessed or counted on.
+  assert.equal(check({ match, codes: ['4417882310'] }), 'no:stranger');
+  assert.equal(check({ match: { references: ['PO123456'] }, codes: ['PO123456'] }), 'no:stranger');
+  assert.equal(check({ match, reservation: { bookingReference: '1X23Y4ZQ' }, via: 'bookingReference' }), 'no:stranger', 'the code came from somebody else in the ticket');
+});
+
+test('newestSender: the codes they wrote themselves, in any of their mails', () => {
+  const mail = (puzzelEmailId: number, fromAddress: string, bodyText: string, bodyHtml: string | null = null, direction = 'INBOUND') => ({ puzzelEmailId, direction, fromAddress, fromName: null, bodyText, bodyHtml });
+  const codes = (...mails: ReturnType<typeof mail>[]) => newestSender(mails, { name: null, company: null })?.codes;
+  assert.deepEqual(codes(mail(1, 'Mia@example.com', 'Codes:\n1x23y4zq, 5X67Y8ZQ\nBooking 4417882310, room 12345678, INVOICES'), mail(2, 'mia@example.com', 'Any news? 5X67Y8ZQ')), ['5X67Y8ZQ', '1X23Y4ZQ']);
+  assert.deepEqual(codes(mail(1, 'mia@example.com', '', '<p>Codes</p><ul><li>1X23Y4ZQ</li></ul><table><tr><th>Room</th><th>Code</th></tr><tr><td>1</td><td>5X67Y8ZQ</td></tr></table>')), ['1X23Y4ZQ', '5X67Y8ZQ']);
+  // Not what somebody else wrote: another sender, the hotel, or the hotel quoted below their own words.
+  assert.deepEqual(codes(mail(1, 'mia@example.com', '1X23Y4ZQ'), mail(2, 'leo@example.com', 'Please send it to me.')), []);
+  assert.deepEqual(codes(mail(2, 'hotel@example.com', '1X23Y4ZQ', null, 'OUTBOUND'), mail(3, 'leo@example.com', 'Thank you, please send the invoice.\n\nOn 5 January 2027 the hotel wrote:\n\n> Your code is 1X23Y4ZQ')), []);
+  assert.deepEqual(codes(mail(3, 'leo@example.com', '', '<p>Thank you</p><div class="gmail_quote"><p>Your code is 1X23Y4ZQ</p></div>')), []);
+});
+
 test('newestSender: the newest mail from outside, as the reply goes there', () => {
-  const mail = (puzzelEmailId: number, direction: string, fromAddress: string | null, fromName: string | null = null) => ({ puzzelEmailId, direction, fromAddress, fromName });
+  const mail = (puzzelEmailId: number, direction: string, fromAddress: string | null, fromName: string | null = null) => ({ puzzelEmailId, direction, fromAddress, fromName, bodyText: '', bodyHtml: null });
   const signed = { name: 'Mia Beispiel', company: null };
   assert.deepEqual(newestSender([mail(3, 'OUTBOUND', 'hotel@example.com'), mail(2, 'INBOUND', ' Mia@Example.com ', ' Mia '), mail(1, 'INBOUND', 'old@example.com')], signed), {
     address: 'mia@example.com',
     name: 'Mia',
     signedName: 'Mia Beispiel',
     signedCompany: null,
+    codes: [],
   });
   assert.equal(newestSender([mail(1, 'OUTBOUND', 'hotel@example.com'), mail(2, 'INBOUND', null)], signed), null);
 });

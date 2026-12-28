@@ -45,7 +45,7 @@ export type ReplyPayload = {
 export class ActionInputError extends Error {}
 
 const isSettable = (v: unknown): v is SettableStatus => SETTABLE_STATUSES.includes(v as SettableStatus);
-const isTicketStatus = (v: unknown): v is PuzzelTicketStatus =>
+export const isTicketStatus = (v: unknown): v is PuzzelTicketStatus =>
   Object.values(PuzzelTicketStatus).includes(v as PuzzelTicketStatus);
 
 export function parseDedupeKey(raw: unknown): string {

@@ -48,6 +48,8 @@ export const RECEPTION_NAV: NavItem[] = [
 
   { href: '/r/room-suggestions', labelKey: 'roomSuggestions', permission: 'RESERVATIONS_READ' },
 
+  { href: '/r/room-holds', labelKey: 'roomHolds', permission: 'RESERVATIONS_READ' },
+
   { href: '/r/arrival-check', labelKey: 'arrivalCheck', permission: 'ARRIVAL_CHECK' },
 
   { href: '/r/in-house', labelKey: 'inHouse', permission: 'RESERVATIONS_READ' },
@@ -88,6 +90,8 @@ export const RECEPTION_NAV: NavItem[] = [
 
   { href: '/r/event-radar', labelKey: 'eventRadar', permission: 'EVENT_RADAR_READ' },
 
+  { href: '/r/forecast', labelKey: 'occupancyForecast', permission: 'OCCUPANCY_FORECAST_READ' },
+
   { href: '/r/room-management', labelKey: 'roomManagement', permission: 'ROOM_MANAGEMENT_READ' },
 
   { href: '/r/front-office/backup', labelKey: 'frontOfficeBackup', permission: 'FRONT_OFFICE_READ' },
@@ -97,6 +101,7 @@ export const RECEPTION_NAV: NavItem[] = [
   { href: '/r/review-analyzer/problems', labelKey: 'reviewAnalyzerProblems', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/strengths', labelKey: 'reviewAnalyzerStrengths', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/trends', labelKey: 'reviewAnalyzerTrends', permission: 'REVIEW_ANALYZER_READ' },
+  { href: '/r/review-analyzer/qr', labelKey: 'reviewAnalyzerQr', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/reports', labelKey: 'reviewAnalyzerReports', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/alerts', labelKey: 'reviewAnalyzerAlerts', permission: 'REVIEW_ANALYZER_READ' },
   { href: '/r/review-analyzer/settings', labelKey: 'reviewAnalyzerSettings', permission: 'REVIEW_ANALYZER_READ' },
@@ -150,6 +155,8 @@ export const SUPERVISOR_NAV: NavItem[] = [
   { href: '/s/monitor-map', labelKey: 'monitorMap', permission: 'MONITOR_MAP_READ' },
 
   { href: '/s/event-radar', labelKey: 'eventRadar', permission: 'EVENT_RADAR_READ' },
+
+  { href: '/s/forecast', labelKey: 'occupancyForecast', permission: 'OCCUPANCY_FORECAST_READ' },
 
   { href: '/s/room-management', labelKey: 'roomManagement', permission: 'ROOM_MANAGEMENT_READ' },
 

@@ -256,7 +256,9 @@ export function ReservationCard({
           const v = lookupVerdict(r, t);
           const searched = result?.status === 'found' && result.sender?.fits === false ? 'choose' : result?.status;
           const seen = !!result && result.status !== 'skipped';
-          const dot = hit && !seen ? SEARCH_DOT.found : searched && searched !== 'skipped' ? SEARCH_DOT[searched] : v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20';
+          // "Not found" is true only once EMMA itself has answered.
+          const unanswered = ticket.waitsForEmma === true && result?.status === 'not_found';
+          const dot = unanswered ? SEARCH_DOT.choose : hit && !seen ? SEARCH_DOT.found : searched && searched !== 'skipped' ? SEARCH_DOT[searched] : v.strength ? STRENGTH_DOT[v.strength] : 'bg-white/20';
           return (
             <div key={i} className={clsx(i > 0 && 'border-t border-sidebar-border pt-3')}>
               {requests.length > 1 && (
@@ -268,7 +270,9 @@ export function ReservationCard({
               <div className="mb-3 flex items-start gap-2 text-sm text-slate-100">
                 <span className={clsx('mt-1.5 h-2 w-2 shrink-0 rounded-full', dot)} />
                 <div className="min-w-0 flex-1">
-                  {seen ? (
+                  {unanswered ? (
+                    t('search.noAnswer')
+                  ) : seen ? (
                     <SearchResultView
                       result={result}
                       hidden={hidden}

@@ -364,6 +364,14 @@ const PERMISSION_TEXTS: Record<string, Record<Exclude<SupportedLocale, 'en'>, Pe
     tr: ['Etkinlik radarını görme', "Bern, Thun, Fribourg ve Interlaken'deki fuar, kongre, konser ve maçları görür."],
     uk: ['Перегляд радара подій', 'Бачити ярмарки, конгреси, концерти та матчі в Берні, Туні, Фрібурзі та Інтерлакені.'],
   },
+  OCCUPANCY_FORECAST_READ: {
+    de: ['Belegungsvorschau ansehen', 'Anreisen, Abreisen, Zimmer im Haus und freie Zimmer pro Tag sehen, aus EMMA gelesen.'],
+    es: ['Ver previsión de ocupación', 'Ver llegadas, salidas, habitaciones ocupadas y libres por día, leídas de EMMA.'],
+    pl: ['Podgląd prognozy obłożenia', 'Przyjazdy, wyjazdy, pokoje zajęte i wolne na każdy dzień, odczytane z EMMA.'],
+    pt: ['Ver previsão de ocupação', 'Ver chegadas, partidas, quartos ocupados e livres por dia, lidos do EMMA.'],
+    tr: ['Doluluk tahminini görme', "Günlük girişleri, çıkışları, dolu ve boş odaları görür; veriler EMMA'dan okunur."],
+    uk: ['Перегляд прогнозу завантаження', 'Бачити заїзди, виїзди, зайняті та вільні номери на кожен день, дані з EMMA.'],
+  },
   ARRIVAL_CHECK: {
     de: ['Arrival Check ausführen', 'Arrival Check öffnen und die täglichen Läufe starten.'],
     es: ['Ejecutar Arrival Check', 'Abrir Arrival Check e iniciar los procesos diarios.'],

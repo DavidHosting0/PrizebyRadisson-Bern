@@ -141,7 +141,7 @@ describe('suggestRoomForReservation', () => {
     assert.notEqual(result?.roomNumber, '108');
   });
 
-  it('places repeat guests in the middle ahead of a pure premium guest', () => {
+  it('gives a scarce room to a repeat guest ahead of a pure premium guest', () => {
     const rooms = [room('308')];
     const guests = [
       guest({ reservationId: 'prem', guestName: 'Prem', vipDesc: 'Premium', nights: 2 }),

@@ -12,8 +12,8 @@ import type { Prisma } from '@prisma/client';
 type Names = { guest: string; client?: string; company?: string; group?: string; bookingFile?: string };
 /** mails and others: in the details of the reservation, which PrizeBern has only for some. */
 type Contacts = { mails?: string[]; others?: string[] };
-/** What only EMMA itself knows (emma.ts): invoice numbers, the platform's booking number, and stays that are still to come. */
-type OnlyInEmma = { invoices?: string[]; platformNumber?: string; notStored?: boolean };
+/** What only EMMA itself knows (emma.ts): invoice numbers, the platform's booking number and code, and stays that are still to come. */
+type OnlyInEmma = { invoices?: string[]; platformNumber?: string; notStored?: boolean; /** The booking code beside it. */ platformCode?: string };
 type More = Partial<Names> & Contacts & OnlyInEmma;
 export type MadeUpStay = Names & Contacts & OnlyInEmma & { id: string; arrival: string; departure: string; room: string | null };
 
@@ -116,6 +116,13 @@ export const STAYS = {
   rooms1: stay('NIEDERBERGER, TIMO', '2026-11-20', '2026-11-22', '578', { client: 'Booking.com', platformNumber: '5120099812' }),
   rooms2: stay('NIEDERBERGER, TIMO', '2026-11-20', '2026-11-22', '579', { client: 'Booking.com', platformNumber: '5120099812' }),
   rooms3: stay('STUCKI, EVELYNE', '2026-11-20', '2026-11-22', '590', { client: 'Booking.com', platformNumber: '5120099812' }),
+  // One guest, several rooms, each booked with a code of its own
+  codes1: stay('IMBODEN, SELINA', '2026-11-27', '2026-11-29', '591', { client: 'Booking.com', platformNumber: '6230114401', platformCode: '1X23Y4ZQ' }),
+  codes2: stay('IMBODEN, SELINA', '2026-11-27', '2026-11-29', '592', { client: 'Booking.com', platformNumber: '6230114402', platformCode: '5X67Y8ZQ' }),
+  codesOther: stay('IMBODEN, SELINA', '2026-09-04', '2026-09-05', '593', { client: 'Booking.com', platformNumber: '6230114403', platformCode: '7K81M2WR' }),
+  // Booked for others, with the hotel itself: the code is the voucher.
+  team1: stay('ZUMSTEIN, ALOIS', '2026-11-16', '2026-11-18', '594', { platformNumber: '3B64H7TX' }),
+  team2: stay('ODERMATT, FLURINA', '2026-11-16', '2026-11-18', '595', { platformNumber: '8D20R5LK' }),
 } satisfies Record<string, MadeUpStay>;
 
 /** An agency books with its own address: that address says nothing about one stay. */

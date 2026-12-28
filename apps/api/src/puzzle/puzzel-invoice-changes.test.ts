@@ -8,7 +8,7 @@ import { EMMA_ADDRESS, EMMA_NUMBER, GUEST_ADDRESS, sampleEmmaInvoice } from '../
 import { EmmaInvoiceBridge, chooseInvoices } from './puzzel-emma-invoices';
 import { emptyReservation, type ChangeField, type GuestRequest, type StoredSearchResult } from './puzzel-guest-request';
 import { NOT_IN_EMMA_NOTE, runInvoiceStep, type InvoicePdf, type InvoiceStepOutcome, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
-import { addressLines, inEmma, proposeRecipient } from './puzzel-invoice-changes';
+import { addressLines, inEmma, leftWishes, missingForWishes, proposeRecipient } from './puzzel-invoice-changes';
 import { platformInList, platformNamed, platformOnInvoice } from './puzzel-platform-invoices';
 
 // All names, numbers and addresses below are made up.
@@ -24,6 +24,9 @@ const wishes = (...changes: [ChangeField, string | null][]): GuestRequest => ({
 const COMPANY = wishes(['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern, Schweiz'], ['vat_number', 'CHE-000.000.000'], ['reference', 'PO-123']);
 /** A booking platform as EMMA prints it; the address is made up. */
 const EXPEDIA = ['EXPEDIA TRAVEL', 'SAMPLE STREET 1', '1011 AB', 'AMSTERDAM - Netherlands'];
+/** What the reply asks for when a company comes without its address. */
+const ADDRESS = 'vollständige Rechnungsadresse (Strasse, Postleitzahl, Ort, Land)';
+const CLEAR = { doubts: [], missing: [], hints: [] };
 const COMPANY_LINES = ['Beispiel AG', 'Beispielweg 7', '3011 Bern', 'Schweiz', 'VAT No.: CHE-000.000.000', 'Ref.: PO-123'];
 
 test('who the invoice is for goes into the PDF, money and dates belong to EMMA', () => {
@@ -31,6 +34,11 @@ test('who the invoice is for goes into the PDF, money and dates belong to EMMA',
   assert.deepEqual(inEmma(wishes(['company_name', 'X'], ['split', null], ['amount', '5'], ['billing_email', 'a@example.org'])), ['Aufteilung', 'Betrag']);
   assert.deepEqual(inEmma(wishes()), ['Korrektur laut Mail']);
   assert.deepEqual(inEmma({ ...wishes(), action: 'resend_only' }), []);
+  // One invoice for several reservations: the hotel has none, so there is nothing to change either.
+  assert.deepEqual(inEmma(wishes(['combined', null])), []);
+  // For staff and for the reply, in the guest's words.
+  assert.deepEqual(leftWishes(wishes(['company_name', 'X'], ['amount', 'CHF  100'], ['other', 'x'.repeat(80)], ['stay_dates', null])), ['Betrag (CHF 100)', `Sonstiges (${'x'.repeat(59)}…)`, 'Aufenthaltsdaten']);
+  assert.deepEqual([leftWishes(COMPANY), leftWishes(wishes())], [[], ['Korrektur laut Mail']]);
 });
 
 test('addresses are split into lines', () => {
@@ -40,44 +48,83 @@ test('addresses are split into lines', () => {
 });
 
 test('a new company replaces the booking platform with its address', () => {
-  assert.deepEqual(proposeRecipient(SAMPLE_RECIPIENT, COMPANY), { lines: COMPANY_LINES, changed: true, doubts: [], hints: [] });
+  assert.deepEqual(proposeRecipient(SAMPLE_RECIPIENT, COMPANY), { lines: COMPANY_LINES, changed: true, ...CLEAR });
   const both = proposeRecipient(SAMPLE_RECIPIENT, wishes(['recipient_name', 'Erika Muster'], ['company_name', 'Beispiel AG'], ['address', 'Beispiel AG, Beispielweg 7, 3011 Bern']));
   assert.deepEqual(both.lines, ['Beispiel AG', 'Erika Muster', 'Beispielweg 7', '3011 Bern']);
 });
 
 test('the old address stays only with the same recipient', () => {
   const now = ['Erika Muster', 'Beispielweg 7', '3011 Bern'];
-  assert.deepEqual(proposeRecipient(now, wishes(['recipient_name', 'Erika Muster-Beispiel'])), { lines: ['Erika Muster-Beispiel', 'Beispielweg 7', '3011 Bern'], changed: true, doubts: [], hints: [] });
+  assert.deepEqual(proposeRecipient(now, wishes(['recipient_name', 'Erika Muster-Beispiel'])), { lines: ['Erika Muster-Beispiel', 'Beispielweg 7', '3011 Bern'], changed: true, ...CLEAR });
   for (const other of ['Erika Vorlage', 'Muster Immobilien AG']) {
     const p = proposeRecipient(now, wishes(['company_name', other]));
-    assert.deepEqual(p, { lines: [other], changed: true, doubts: ['Die Adresse des neuen Empfängers fehlt'], hints: [] }, other);
+    assert.deepEqual(p, { lines: [other], changed: true, doubts: ['Die Adresse des neuen Empfängers fehlt'], missing: [ADDRESS], hints: [] }, other);
   }
+  // A guest who wants their own name on it does not have to send an address.
+  assert.deepEqual(proposeRecipient(now, wishes(['recipient_name', 'Max Vorlage'])), { lines: ['Max Vorlage'], changed: true, ...CLEAR, hints: ['Ohne Adresse, die Mail nennt keine'] });
   assert.deepEqual(proposeRecipient(now, wishes(['vat_number', 'UID CHE-000.000.000'])).lines, [...now, 'UID CHE-000.000.000']);
   assert.deepEqual(proposeRecipient([...now, 'VAT No.: OLD1'], wishes(['vat_number', 'NEW2'])).lines, [...now, 'VAT No.: NEW2']);
 });
 
 test("in EMMA's own form the new recipient stands in EMMA's order", () => {
   const p = proposeRecipient(EMMA_ADDRESS, COMPANY, true);
-  assert.deepEqual(p, { lines: ['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 7', '3011', 'Bern - Switzerland', 'Ref.: PO-123'], changed: true, doubts: [], hints: [] });
+  assert.deepEqual(p, { lines: ['CHE-000.000.000', 'Beispiel AG', 'Beispielweg 7', '3011', 'Bern - Switzerland', 'Ref.: PO-123'], changed: true, ...CLEAR });
   const of = (...changes: [ChangeField, string | null][]) => proposeRecipient(EMMA_ADDRESS, wishes(...changes), true);
-  assert.deepEqual(of(['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern']), { lines: ['Beispiel AG', 'Beispielweg 7', '3011', 'Bern'], changed: true, doubts: [], hints: ['Das Land ist nicht genannt'] });
+  assert.deepEqual(of(['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern']), { lines: ['Beispiel AG', 'Beispielweg 7', '3011', 'Bern'], changed: true, ...CLEAR, hints: ['Das Land ist nicht genannt'] });
   // The same company: its numbers stay, a new VAT number replaces the old one.
   assert.deepEqual(of(['address', 'Neuweg 1, 1012 AB Amsterdam, NL']).lines.slice(0, 5), ['NL000000000B00', '00000000', 'SAMPLE TRAVEL BV', 'Neuweg 1', '1012 AB']);
   assert.deepEqual(of(['vat_number', 'VAT: NL111111111B11']).lines, ['NL111111111B11', ...EMMA_ADDRESS.slice(1)]);
   assert.equal(of(['company_name', 'Sample Travel BV'], ['address', 'Musterkade 12-3, 1011 AB Amsterdam, Netherlands'], ['vat_number', 'NL000000000B00']).changed, false);
   assert.deepEqual(of(['company_name', 'Beispiel AG']).doubts, ['Die Adresse des neuen Empfängers fehlt']);
-  assert.deepEqual(of(['company_name', 'Beispiel AG'], ['address', 'Bern']).doubts, ['Die Adresse ist unvollständig oder nicht eindeutig']);
+  const town = of(['company_name', 'Beispiel AG'], ['address', 'Bern']);
+  assert.deepEqual([town.doubts, town.missing], [['Die Adresse ist unvollständig'], [ADDRESS]]);
+  // Not to be sorted into EMMA's form, and a number EMMA does not know: written as the guest has them, nobody has to do it by hand.
+  const odd = of(['company_name', 'Beispiel AG'], ['address', 'Halle 7 beim Musterhof'], ['vat_number', 'folgt 123']);
+  assert.deepEqual([odd.lines, odd.doubts], [['Beispiel AG', 'Halle 7 beim Musterhof', 'VAT No.: folgt 123'], []]);
+  assert.deepEqual(odd.hints, ['Die Adresse steht so da, wie sie in der Mail steht', 'Die USt-Nummer steht so da, wie sie in der Mail steht']);
 });
 
 test('nothing to do when the invoice already is as wanted', () => {
   assert.equal(proposeRecipient(['BEISPIEL AG', 'Beispielweg 7', 'CH-3011 Bern'], wishes(['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern'])).changed, false);
 });
 
-test('unclear wishes are for a person', () => {
-  const doubts = (r: GuestRequest) => proposeRecipient(SAMPLE_RECIPIENT, r).doubts.join('; ');
-  assert.match(doubts(wishes(['company_name', null])), /Firma ist nicht genannt/);
-  assert.match(doubts(wishes(['company_name', 'A AG'], ['company_name', 'B AG'], ['address', 'Weg 1, 3000 Bern'])), /mehrmals verschieden/);
-  assert.match(doubts(wishes(['company_name', 'A AG'], ['address', 'Bern'])), /unvollständig/);
+test('what only the guest can clear up is asked for', async () => {
+  const of = (r: GuestRequest) => {
+    const { doubts, missing } = proposeRecipient(SAMPLE_RECIPIENT, r);
+    return [doubts.join('; '), missing.join('; ')];
+  };
+  const [noName, askName] = of(wishes(['company_name', null], ['address', 'Weg 1, 3000 Bern']));
+  assert.match(noName, /Firma ist nicht genannt/);
+  assert.equal(askName, 'Name der Firma, auf die die Rechnung lauten soll');
+  const [twice, askWhich] = of(wishes(['company_name', 'A AG'], ['company_name', 'B AG'], ['address', 'Weg 1, 3000 Bern']));
+  assert.match(twice, /mehrmals verschieden/);
+  assert.match(askWhich, /welche Angabe gilt$/);
+  assert.deepEqual(of(wishes(['company_name', 'A AG'], ['address', 'Bern'])), ['Die Adresse ist unvollständig', ADDRESS]);
+
+  // The same on the invoice itself. A PDF nobody can read is nothing the guest could help with.
+  const known = { holder: SAMPLE_HOLDER, invoiceNumber: SAMPLE_NUMBER };
+  const pdf = await sampleInvoice({ number: SAMPLE_NUMBER });
+  assert.deepEqual(await missingForWishes(pdf, wishes(['company_name', 'Beispiel AG']), known), [ADDRESS]);
+  for (const r of [COMPANY, wishes(['amount', '100']), wishes()]) assert.deepEqual(await missingForWishes(pdf, r, known), []);
+  assert.deepEqual(await missingForWishes(Buffer.from('%PDF-1.4 x'), wishes(['company_name', 'Beispiel AG']), known), []);
+});
+
+test('what the PDF cannot show does not hold the invoice back: attached, and the note names it', async () => {
+  const one = await invoice();
+  const out = await runInvoiceStep(bridge([one]), [{ ...COMPANY, changes: [...COMPANY.changes, { field: 'amount', value: 'CHF 100', note: null }, { field: 'other', value: 'als PDF', note: null }] }], [confirmed(0)]);
+  assert.equal(out.step, 'DONE');
+  if (out.step !== 'DONE') return;
+  assert.deepEqual(await recipientOf(out.files[0].data, 'Beispiel AG'), COMPANY_LINES);
+  assert.equal(out.note, `Empfänger «Beispiel AG» statt «SAMPLE TRAVEL BV». ${NOT_IN_EMMA_NOTE} Nicht geändert, das geht nur in EMMA: Betrag (CHF 100), Sonstiges (als PDF).`);
+  // Only such wishes, or none that is clear: the invoice as it is.
+  for (const r of [wishes(['amount', '100']), wishes()]) {
+    const plain = await runInvoiceStep(bridge([one]), [r], [confirmed(0)]);
+    assert.ok(plain.step === 'DONE' && Buffer.from(plain.files[0].data).equals(one.pdf));
+    assert.match(plain.step === 'DONE' ? (plain.note ?? '') : '', /^Nicht geändert, das geht nur in EMMA: /);
+  }
+  // Several reservations, one invoice wanted: each has its own.
+  const combined = await runInvoiceStep(bridge([one]), [{ ...wishes(['combined', null]), action: 'resend_only' }], [confirmed(0)]);
+  assert.deepEqual([combined.step, combined.step === 'DONE' && combined.note], ['DONE', null]);
 });
 
 // --- The whole step, with a hotel system that has real PDFs ---------------------
@@ -149,7 +196,7 @@ test('paid in advance through Expedia: only the invoice for what was paid on arr
   const nothing = await runInvoiceStep(only.bridge, [COMPANY], [confirmed(0)]);
   assert.deepEqual(nothing, { step: 'TODO', note: `${LEFT_OUT} Bitte prüfen, ob der Text dazu passt.` });
   // "Fetch it as it is" does not get around the rule.
-  assert.deepEqual(await runInvoiceStep(only.bridge, [COMPANY], [confirmed(0)], { changesDone: true }), nothing);
+  assert.deepEqual(await runInvoiceStep(only.bridge, [COMPANY], [confirmed(0)], { asItIs: true }), nothing);
 });
 
 test('only the address top left on the invoice counts, not how the stay was booked', async () => {
@@ -256,19 +303,19 @@ test('a plain copy is not touched', async () => {
   assert.ok(out.step === 'DONE' && out.note === null && Buffer.from(out.files[0].data).equals(one.pdf));
 });
 
-test('when it is not clear, a person gets the editor, or the invoice as it is', async () => {
+test('when the recipient cannot be written, a person gets the editor, or the invoice as it is', async () => {
   const noAddress = wishes(['company_name', 'Beispiel AG']);
   const one = await invoice();
   const wait = await runInvoiceStep(bridge([one]), [noAddress], [confirmed(0)]);
-  assert.deepEqual(wait, { step: 'TODO', note: 'Bitte im Rechnungs-Editor prüfen: Die Adresse des neuen Empfängers fehlt.' });
-  const asIs = await runInvoiceStep(bridge([one]), [noAddress], [confirmed(0)], { changesDone: true });
+  assert.deepEqual(wait, { step: 'TODO', note: 'Der Empfänger konnte nicht von selbst geändert werden: Die Adresse des neuen Empfängers fehlt. Bitte im Rechnungs-Editor eintragen.' });
+  const asIs = await runInvoiceStep(bridge([one]), [noAddress], [confirmed(0)], { asItIs: true });
   assert.ok(asIs.step === 'DONE' && Buffer.from(asIs.files[0].data).equals(one.pdf));
   assert.match(asIs.step === 'DONE' ? (asIs.note ?? '') : '', /nicht geändert/);
 
   const unknownHolder = await runInvoiceStep(bridge([await invoice(SAMPLE_NUMBER, { holder: null })]), [COMPANY], [confirmed(0)]);
   assert.match(unknownHolder.step === 'TODO' ? unknownHolder.note : '', /nicht eindeutig zu erkennen/);
   const broken = await runInvoiceStep(bridge([await invoice(SAMPLE_NUMBER, { pdf: Buffer.from('%PDF-1.4 x') })]), [COMPANY], [confirmed(0)]);
-  assert.match(broken.step === 'TODO' ? broken.note : '', /kann nicht gelesen werden\.$/);
+  assert.match(broken.step === 'TODO' ? broken.note : '', /kann nicht gelesen werden\. Bitte im Rechnungs-Editor eintragen\.$/);
   const other = wishes(['company_name', 'Vorlage GmbH'], ['address', 'Musterweg 1, 3011 Bern']);
   const twoWishes = await runInvoiceStep(bridge([one]), [COMPANY, other], [confirmed(0), confirmed(1)]);
   assert.match(twoWishes.step === 'TODO' ? twoWishes.note : '', /Firma ist mehrmals verschieden genannt/);

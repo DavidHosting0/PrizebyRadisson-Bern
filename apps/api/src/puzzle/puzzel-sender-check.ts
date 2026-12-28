@@ -1,12 +1,15 @@
 import { isOtaPlaceholderGuestEmail } from '@housekeeping/shared';
+import { emailBody, type EmailBlock } from './puzzel-email-body';
 import type { GuestRequest, SearchStepKind, SenderCheck, SenderReason } from './puzzel-guest-request';
 import {
   companyWords,
   hasCompany,
+  isConfirmationCode,
   nameWords,
   sameGuest,
   sameLastName,
   samePerson,
+  sameReference,
   sameRoom,
   type ReservationCandidate,
   type ReservationContacts,
@@ -30,15 +33,29 @@ export type MailSender = {
   /** Name and company in the signature, as the analysis read them. */
   signedName: string | null;
   signedCompany: string | null;
+  /** Codes of booking confirmations this address wrote itself, not those in mails it only quotes. */
+  codes: string[];
 };
 
-export type SenderMessage = { puzzelEmailId: number; direction: string; fromName: string | null; fromAddress: string | null };
+export type SenderMessage = { puzzelEmailId: number; direction: string; fromName: string | null; fromAddress: string | null; bodyText: string; bodyHtml: string | null };
+
+const blockText = (b: EmailBlock): string => (b.kind === 'list' ? b.items.join('\n') : b.kind === 'table' ? b.rows.flat().join('\n') : b.text);
+
+/** The hotel's own answer may name a code, and stands below the next mail of the guest: only what they wrote counts. */
+function codesIn(m: Pick<SenderMessage, 'bodyText' | 'bodyHtml'>): string[] {
+  const own = emailBody(m.bodyHtml, m.bodyText).blocks.map(blockText).join('\n');
+  return (own.toUpperCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(isConfirmationCode);
+}
 
 /** The sender of the newest mail from outside: the reply goes to this address (see replyRecipients on the page). */
 export function newestSender(messages: SenderMessage[], signed: { name: string | null; company: string | null }): MailSender | null {
-  const last = messages.filter((m) => m.direction === 'INBOUND' && m.fromAddress?.includes('@')).sort((a, b) => b.puzzelEmailId - a.puzzelEmailId)[0];
+  const addressOf = (m: SenderMessage) => m.fromAddress?.trim().toLowerCase() ?? '';
+  const inbound = messages.filter((m) => m.direction === 'INBOUND' && addressOf(m).includes('@')).sort((a, b) => b.puzzelEmailId - a.puzzelEmailId);
+  const last = inbound[0];
   if (!last) return null;
-  return { address: last.fromAddress!.trim().toLowerCase(), name: last.fromName?.trim() || null, signedName: signed.name, signedCompany: signed.company };
+  const address = addressOf(last);
+  const codes = [...new Set(inbound.filter((m) => addressOf(m) === address).flatMap(codesIn))];
+  return { address, name: last.fromName?.trim() || null, signedName: signed.name, signedCompany: signed.company, codes };
 }
 
 /** Mail domains of the hotel: a colleague forwards a guest's mail. */
@@ -135,12 +152,17 @@ export function checkSender({ sender, request, match, via, contacts }: SenderChe
     return yes('company');
   }
 
+  // Somebody books for others and has the confirmations: each code opens only its own reservation.
+  const knowsCode = (match.references ?? []).some((r) => isConfirmationCode(r) && sameReference(r, sender.codes));
+
   const persons = [...match.guestNames.filter((n) => !isChannel(n)), ...contacts.names];
   const names = [sender.signedName, sender.name, localName(address)].filter((x): x is string => !!x);
   if (names.some((n) => samePerson(n, persons))) {
     const knowsStay = !NAME_ONLY_STEPS.includes(via) || sameRoom(request.reservation.roomNumber, match.roomNumber);
     if (knowsStay) return yes('name');
+    if (knowsCode) return yes('code');
     return no(own.length ? 'other_email' : 'name_only');
   }
+  if (knowsCode) return yes('code');
   return no(names.some((n) => sameLastName(n, persons)) ? 'last_name' : 'stranger');
 }

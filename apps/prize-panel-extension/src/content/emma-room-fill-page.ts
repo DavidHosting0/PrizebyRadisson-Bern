@@ -67,56 +67,72 @@ function writeRoom(control: RoomControl, value: string) {
   control.fireChange?.({ value, newValue: value });
 }
 
-type ListRow = { id: string; room: string };
+type RowContext = {
+  getPath?: () => string;
+  getModel?: () => RowModel | null;
+  getObject?: () => Record<string, unknown> | null | undefined;
+};
 
-function textProp(obj: Record<string, unknown>, keys: string[]): string {
-  for (const key of keys) {
-    const value = obj[key];
-    if (value == null) continue;
-    const text = String(value).trim();
-    if (text) return text;
-  }
-  return '';
-}
+type RowModel = {
+  getMetadata?: () => { getName?: () => string };
+  read?: (path: string, params: Record<string, unknown>) => unknown;
+  setProperty?: (path: string, value: string) => void;
+};
 
-function checkInListRows(): ListRow[] {
+type RowsBinding = { refresh?: (force?: boolean) => void };
+
+const stripZeros = (value: unknown) => String(value ?? '').trim().replace(/^0+/, '');
+
+/**
+ * Lets EMMA's check-in list show rooms that were just assigned. Reading the few rows again keeps
+ * the scroll position and the selection; only when that is not possible the whole list reloads.
+ */
+function refreshCheckInRows(wanted: Array<{ id: string; room: string }>) {
   const core = ui5Core();
   const tableEl = document.querySelector('table[id*="checkInList.table-table"]');
-  if (!core || !tableEl) return [];
-  const control = core.byId(tableEl.id.replace(/-table$/, '')) as {
-    getBinding?: (name: string) => {
-      getLength?: () => number;
-      getContexts?: (start: number, length: number) => Array<{ getObject?: () => Record<string, unknown> | null }>;
-    };
+  if (!core || !tableEl) return;
+  const table = core.byId(tableEl.id.replace(/-table$/, '')) as unknown as {
+    getRows?: () => Array<{ getBindingContext?: (model?: string) => RowContext | null }>;
+    getBinding?: (name: string) => RowsBinding | undefined;
+    getBindingInfo?: (name: string) => { model?: string } | undefined;
   };
-  const binding = control?.getBinding?.('rows');
-  const length = binding?.getLength?.() ?? 0;
-  const contexts = binding?.getContexts?.(0, length) ?? [];
-  const rows: ListRow[] = [];
-  for (const ctx of contexts) {
+  const modelName = table.getBindingInfo?.('rows')?.model;
+  const rooms = new Map(wanted.map((row) => [stripZeros(row.id), row.room]));
+  let reload = false;
+  const reloadAll = () => {
+    if (reload) return;
+    reload = true;
+    table.getBinding?.('rows')?.refresh?.(true);
+  };
+  for (const row of table.getRows?.() ?? []) {
+    const ctx = row.getBindingContext?.(modelName);
     const obj = ctx?.getObject?.();
-    if (!obj) continue;
-    const id = textProp(obj, ['ReservationId', 'reservationId']);
-    if (!id) continue;
-    rows.push({ id, room: textProp(obj, ['RoomId', 'roomId', 'Room']) });
+    const path = ctx?.getPath?.();
+    const model = ctx?.getModel?.();
+    const room = obj ? rooms.get(stripZeros(obj.ReservationId)) : undefined;
+    if (!room || !obj || !path || !model || !('RoomId' in obj)) continue;
+    if (stripZeros(obj.RoomId) === stripZeros(room)) continue;
+    if (model.getMetadata?.().getName?.() === 'sap.ui.model.json.JSONModel') {
+      model.setProperty?.(`${path}/RoomId`, room);
+    } else if (model.read) {
+      model.read(path, {
+        urlParameters: { $select: 'HotelId,ReservationId,RoomId' },
+        error: reloadAll,
+      });
+    } else {
+      reloadAll();
+    }
   }
-  return rows.length === length && length > 0 ? rows : [];
 }
 
-document.addEventListener('prize-ra-checkin-rows', (event) => {
-  const detail = (event as CustomEvent<{ requestId: string }>).detail;
-  if (!detail?.requestId) return;
-  let rows: ListRow[] = [];
+document.addEventListener('prize-ra-refresh-rows', (event) => {
+  const rows = (event as CustomEvent<{ rows: Array<{ id: string; room: string }> }>).detail?.rows;
+  if (!Array.isArray(rows) || !rows.length) return;
   try {
-    rows = checkInListRows();
+    refreshCheckInRows(rows);
   } catch {
-    rows = [];
+    // The room is assigned either way; our own mark in the row says so.
   }
-  document.dispatchEvent(
-    new CustomEvent('prize-ra-checkin-rows-done', {
-      detail: { requestId: detail.requestId, rows },
-    }),
-  );
 });
 
 document.addEventListener('prize-ra-fill-room', (event) => {

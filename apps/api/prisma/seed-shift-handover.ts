@@ -287,9 +287,16 @@ export async function seedShiftHandover(prisma: PrismaClient) {
     }
   }
 
+  // Local calendar day as UTC midnight (DATE column), same as ensureState() in ShiftHandoverService.
+  const now = new Date();
   await prisma.shiftHandoverState.upsert({
     where: { id: 'singleton' },
-    create: { id: 'singleton', activeShift: ReceptionHandoverShift.NIGHT, completions: {} },
+    create: {
+      id: 'singleton',
+      activeShift: ReceptionHandoverShift.NIGHT,
+      activeDate: new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())),
+      completions: {},
+    },
     update: {},
   });
 }

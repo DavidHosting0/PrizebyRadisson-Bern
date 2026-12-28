@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  applyMorningBriefEdits,
   formatMorningBriefDate,
   formatOccupancyPercent,
+  hasMorningBriefEdits,
   morningBriefHtml,
   morningBriefHighlightRows,
+  morningBriefLineDrafts,
   morningBriefPlainText,
+  morningBriefSectionDrafts,
+  normalizeMorningBriefTime,
   type MorningBrief,
 } from '@housekeeping/shared';
 import {
@@ -119,6 +124,14 @@ describe('morning brief teams', () => {
     assert.equal(teamForPerson(person('Andrea Muster', 'KITCHEN')), 'KITCHEN');
   });
 
+  it('always lists Martin and Yevhen as Duty', () => {
+    assert.equal(teamForPerson(person('Martin Muster', 'RECEPTION')), 'DUTY');
+    assert.equal(teamForPerson(person('Yevhen Muster', 'RECEPTION', { roleNames: ['Bar'] })), 'DUTY');
+    assert.equal(teamForPerson(person(' MARTIN ', 'ADMIN', { role: 'ADMIN' })), 'DUTY');
+    assert.equal(teamForPerson(person('Martina Muster', 'RECEPTION')), 'RECEPTION');
+    assert.equal(teamForPerson(person('Elias Martin', 'KITCHEN')), 'KITCHEN');
+  });
+
   it('uses role badges for admins and a Bar role for anyone', () => {
     assert.equal(
       teamForPerson(person('Admin Muster', 'ADMIN', { role: 'ADMIN', roleNames: ['Reception — Full'] })),
@@ -171,10 +184,11 @@ describe('morning brief roster', () => {
         key: 'RECEPTION',
         title: 'Rezeption',
         rows: [
+          { label: 'Duty', start: '14:00', end: '23:00', names: ['Martin'] },
+          { label: 'Duty', start: '22:00', end: '07:00', names: ['Yevhen'] },
           { label: 'Früh', start: '07:00', end: '16:00', names: ['Elias', 'Maria'] },
-          { label: 'Spät', start: '14:00', end: '23:00', names: ['Martin'] },
           { label: 'Spät', start: '14:30', end: '23:30', names: ['Sarah'] },
-          { label: 'Nacht', start: '22:00', end: '07:00', names: ['Julian', 'Yevhen'] },
+          { label: 'Nacht', start: '22:00', end: '07:00', names: ['Julian'] },
         ],
       },
       {
@@ -285,6 +299,112 @@ describe('morning brief text', () => {
     assert.ok(html.includes('&lt;b&gt;X&lt;/b&gt;'));
     assert.ok(!html.includes('<b>X</b>'));
     assert.ok(html.includes('64,32 %'));
+  });
+});
+
+describe('morning brief changed by hand', () => {
+  const brief: MorningBrief = {
+    dateIso: TODAY,
+    generatedAt: '2026-12-12T06:12:00.000Z',
+    figures: {
+      arrivals: 83,
+      departures: 105,
+      stayovers: 36,
+      departuresTomorrow: 96,
+      occupiedRooms: 119,
+      occupancyPercent: 64.32,
+    },
+    highlights: {
+      vipArrivals: [],
+      groupsToday: { arrivals: 0, departures: 0 },
+      upcomingGroupArrivals: [],
+      freeRoomsTonight: 66,
+      tomorrow: null,
+      earlyCheckIns: null,
+      lateCheckOuts: null,
+      remark: null,
+    },
+    figuresAt: null,
+    figuresError: null,
+    sections: [
+      {
+        key: 'RECEPTION',
+        title: 'Rezeption',
+        rows: [{ label: 'Früh', start: '07:00', end: '16:00', names: ['Elias', 'Maria'] }],
+      },
+      { key: 'TEAMS', title: 'Weitere Teams', rows: [] },
+    ],
+  };
+
+  it('shows the same card without changes', () => {
+    assert.equal(hasMorningBriefEdits({}), false);
+    assert.equal(hasMorningBriefEdits({ figures: {} }), false);
+    assert.equal(morningBriefPlainText(applyMorningBriefEdits(brief, {})), morningBriefPlainText(brief));
+    const untouched = { sections: morningBriefSectionDrafts(brief), highlights: morningBriefLineDrafts(brief) };
+    assert.equal(hasMorningBriefEdits(untouched), true);
+    assert.equal(morningBriefPlainText(applyMorningBriefEdits(brief, untouched)), morningBriefPlainText(brief));
+  });
+
+  it('takes over people, times, lines and figures', () => {
+    const sections = morningBriefSectionDrafts(brief);
+    sections[0].rows[0] = { ...sections[0].rows[0], start: '06:30', names: 'Elias, David ,, ' };
+    sections[0].rows.push({ id: 'new', label: 'Nacht', start: '22:00', end: '', names: 'Julian' });
+    sections[0].rows.push({ id: 'empty', label: ' ', start: '', end: '', names: '' });
+    sections[1].rows.push({ id: 'bar', label: 'Rooftopbar', start: '', end: '', names: 'Andrea' });
+    const card = applyMorningBriefEdits(brief, {
+      sections,
+      highlights: [
+        { id: 'a', label: 'Hinweis', value: 'Feueralarm-Test 10:00' },
+        { id: 'b', label: '', value: ' ' },
+      ],
+      figures: { arrivals: '84', occupancyPercent: '65,1 %', departures: '' },
+    });
+    const text = morningBriefPlainText(card);
+    assert.match(text, /Anreisen: 84\nAbreisen: –\nBleiber: 36\n/);
+    assert.match(text, /Belegung: 65,10 % \(119 Zimmer\)/);
+    assert.ok(
+      text.endsWith(
+        [
+          'Heute wichtig',
+          'Hinweis: Feueralarm-Test 10:00',
+          '',
+          'Rezeption',
+          'Früh 06:30–16:00: Elias, David',
+          'Nacht ab 22:00: Julian',
+          '',
+          'Weitere Teams',
+          'Rooftopbar: Andrea',
+        ].join('\n'),
+      ),
+      text,
+    );
+    assert.ok(morningBriefHtml(card).includes('Elias, David'));
+  });
+
+  it('reads times however they are typed', () => {
+    for (const [typed, time] of [
+      ['7', '07:00'],
+      ['22', '22:00'],
+      ['730', '07:30'],
+      ['1430', '14:30'],
+      ['7.30', '07:30'],
+      [' 6:45 ', '06:45'],
+      ['', ''],
+      ['2560', '2560'],
+      ['offen', 'offen'],
+    ]) {
+      assert.equal(normalizeMorningBriefTime(typed), time);
+    }
+  });
+
+  it('lets the figures be typed when EMMA does not answer', () => {
+    const card = applyMorningBriefEdits(
+      { ...brief, figures: null, highlights: null },
+      { figures: { arrivals: '12', occupiedRooms: '80' } },
+    );
+    const text = morningBriefPlainText(card);
+    assert.match(text, /Anreisen: 12\nAbreisen: –/);
+    assert.match(text, /Belegung: – \(80 Zimmer\)/);
   });
 });
 

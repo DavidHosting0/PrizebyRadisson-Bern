@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { decryptDetailBundle } from '../reservations/reservation-detail-bundle';
 import { decryptSensitivePayload, type ReservationSensitivePayload } from '../reservations/reservation-sensitive';
-import type { NumberKind, ReservationCandidate, ReservationContacts, ReservationSource } from './puzzel-reservation-match';
+import { isBookingCode, type NumberKind, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
 
 /**
  * The reservations PrizeBern already keeps from EMMA (ReservationSnapshot:
@@ -61,7 +61,7 @@ const de = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
  */
 export function reservationNumberVariants(value: string): string[] {
   const raw = value.trim();
-  const digits = raw.replace(/\D/g, '');
+  const digits = isBookingCode(raw) ? '' : raw.replace(/\D/g, '');
   const out = new Set<string>();
   if (raw && raw.length <= 30) out.add(raw);
   if (digits.length >= 6 && digits.length <= 10) {
