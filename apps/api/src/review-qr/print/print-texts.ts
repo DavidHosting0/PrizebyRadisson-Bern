@@ -100,15 +100,19 @@ export const LUGGAGE_TEXTS = {
   tag: {
     title: { de: 'Nur kurz\ngeparkt.', en: 'Just parked for a bit.' },
     name: 'Name',
+    ask: { de: 'Scannen und uns auf Booking.com bewerten.', en: 'Scan and review us on Booking.com.' },
   },
   slip: {
     name: { de: 'Abholschein', en: 'Claim ticket' },
-    title: { de: 'Hände frei.\nKurz Zeit?', en: 'Hands free. Got a minute?' },
     show: { de: 'Beim Abholen zeigen', en: 'Show this to collect your bag' },
+    title: 'Hände frei. Kurz Zeit?',
+    ask: { de: 'Scannen und auf Booking.com bewerten.', en: 'Scan and review us on Booking.com.' },
   },
-  ask: { de: 'Scannen und uns auf Booking.com bewerten.', en: 'Scan and review us on Booking.com.' },
   /** For whoever prints and cuts the A4 sheet; guests never see it. */
-  sheet: 'Einseitig und in Originalgrösse (100 %) drucken. An den gestrichelten Linien schneiden, oben im Kreis lochen.',
+  sheet: {
+    parts: 'Pink: kommt ans Gepäck. Hellrosa: Abholschein für den Gast.',
+    print: 'Einseitig und in Originalgrösse (100 %) drucken. An den gestrichelten Linien schneiden, oben im Kreis lochen.',
+  },
 };
 
 export const VOUCHER: {

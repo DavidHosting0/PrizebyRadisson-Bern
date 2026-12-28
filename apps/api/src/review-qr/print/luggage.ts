@@ -9,13 +9,14 @@ import { fitting } from './sayings';
  */
 
 const TAG = 164;
-const SLIP = 116;
+const SLIP = 85;
 export const LUGGAGE = { width: 50, height: TAG + SLIP, tag: TAG, slip: SLIP, hole: { y: 9, diameter: 6 } };
 
 const { width } = LUGGAGE;
 const EDGE = 6;
 const INNER = width - EDGE * 2;
 const LOGO = 12.5;
+const SLIP_LOGO = 11;
 
 /** Every number from 1000 to 9999 once, in a fixed random order. */
 const NUMBERS = shuffled(Array.from({ length: 9000 }, (_, i) => String(1000 + i)));
@@ -62,7 +63,7 @@ export function luggageBack(): Side {
     draw(doc, c, bleed) {
       parts(doc, c, bleed, false);
       holeMark(doc, c);
-      const logo = 30;
+      const logo = 28;
       const x = (width - logo) / 2;
       drawLogo(doc, c.white, x, (TAG - logoHeight(logo)) / 2, logo);
       drawLogo(doc, c.ink, x, TAG + (SLIP - logoHeight(logo)) / 2, logo);
@@ -104,24 +105,29 @@ function tagPart(doc: Doc, c: Palette, url: string, number: string) {
   text(doc, LUGGAGE_TEXTS.tag.name, EDGE + 3, top + 15.8, { size: 2.3, colour: c.muted, width: INNER });
   doc.moveTo(EDGE + 3, top + 22.8).lineTo(width - EDGE - 3, top + 22.8).lineWidth(0.2).stroke(c.line);
 
-  codeAndAsk(doc, c, url, 100, c.white, c.white);
+  const { ask } = LUGGAGE_TEXTS.tag;
+  const below = text(doc, ask.de, EDGE, codeField(doc, c, url, 100) + 2, { size: 2.6, colour: c.white, bold: true, width: INNER });
+  text(doc, ask.en, EDGE, below + 0.4, { size: 2.2, colour: c.white, width: INNER });
   drawLogo(doc, c.white, EDGE, TAG - EDGE - logoHeight(LOGO), LOGO);
 }
 
+/** About the size of a bank card, so it fits in a wallet. Its name comes first: it is the guest's receipt. */
 function slipPart(doc: Doc, c: Palette, url: string, number: string) {
-  const { name, title, show } = LUGGAGE_TEXTS.slip;
-  const y = text(doc, `${name.de} · ${name.en}`, EDGE, 5.6, { size: 2.4, colour: c.muted, width: INNER });
-  const below = text(doc, title.de, EDGE, y + 0.6, { size: 6.4, colour: c.ink, bold: true, width, leading: 1.04 });
-  text(doc, title.en, EDGE, below + 1.2, { size: 2.8, colour: c.muted, width: INNER });
+  const { name, title, show, ask } = LUGGAGE_TEXTS.slip;
+  const y = text(doc, name.de, EDGE, 4.6, { size: 4.5, colour: c.ink, bold: true, width: INNER, leading: 1.1 });
+  text(doc, name.en, EDGE, y, { size: 2.4, colour: c.muted, width: INNER });
+  drawLogo(doc, c.ink, width - EDGE - SLIP_LOGO, 5.4, SLIP_LOGO);
 
-  const top = 30;
-  whiteField(doc, c, top, 22.4);
-  bigNumber(doc, c, number, top);
-  const line = text(doc, show.de, EDGE + 3, top + 15.2, { size: 2.3, colour: c.ink, width: INNER - 6 });
+  const top = 14;
+  whiteField(doc, c, top, 21.4);
+  bigNumber(doc, c, number, top - 0.4);
+  const line = text(doc, show.de, EDGE + 3, top + 14.6, { size: 2.3, colour: c.ink, width: INNER - 6 });
   text(doc, show.en, EDGE + 3, line, { size: 2.1, colour: c.muted, width: INNER - 6 });
 
-  codeAndAsk(doc, c, url, 55.4, c.ink, c.muted);
-  drawLogo(doc, c.ink, EDGE, SLIP - EDGE - logoHeight(LOGO), LOGO);
+  const below = codeField(doc, c, url, 37.2);
+  const next = text(doc, title, EDGE, below + 1.3, { size: 3.3, colour: c.ink, bold: true, width: INNER, leading: 1.15 });
+  const last = text(doc, ask.de, EDGE, next + 0.5, { size: 2, colour: c.ink, width });
+  text(doc, ask.en, EDGE, last, { size: 2, colour: c.muted, width });
 }
 
 function whiteField(doc: Doc, c: Palette, y: number, height: number) {
@@ -132,14 +138,12 @@ function bigNumber(doc: Doc, c: Palette, number: string, y: number) {
   text(doc, number, EDGE, y, { size: 13.6, colour: c.ink, bold: true, width: INNER, align: 'center', leading: 1.12 });
 }
 
-function codeAndAsk(doc: Doc, c: Palette, url: string, y: number, main: Palette['ink'], second: Palette['ink']) {
+/** As wide as the field with the number, the code in its middle. Returns where the field ends. */
+function codeField(doc: Doc, c: Palette, url: string, y: number): number {
   const qr = 32;
-  // As wide as the field with the number, the code in its middle.
   whiteField(doc, c, y, qr);
   drawQr(doc, c, url, (width - qr) / 2, y, qr);
-  const { de, en } = LUGGAGE_TEXTS.ask;
-  const below = text(doc, de, EDGE, y + qr + 2, { size: 2.6, colour: main, bold: true, width: INNER });
-  text(doc, en, EDGE, below + 0.4, { size: 2.2, colour: second, width: INNER });
+  return y + qr;
 }
 
 /** A suitcase next to a parking sign; the "P" on the sign is the one from our logo. */

@@ -452,7 +452,7 @@ function luggageSheets(doc: Doc, job: PrintJob) {
   const { numbers } = job.luggage!;
   const { width, height, tag } = LUGGAGE;
   const left = (A4.width - LUGGAGE_PER_SHEET * width) / 2;
-  const top = 7;
+  const top = (A4.height - height) / 2;
   for (let i = 0; i < numbers.length; i += LUGGAGE_PER_SHEET) {
     addPage(doc, A4.width, A4.height);
     const strips = numbers.slice(i, i + LUGGAGE_PER_SHEET);
@@ -460,7 +460,9 @@ function luggageSheets(doc: Doc, job: PrintJob) {
     for (let n = 0; n <= strips.length; n++) doc.moveTo(left + n * width, top).lineTo(left + n * width, top + height);
     for (const y of [0, tag, height]) doc.moveTo(left, top + y).lineTo(left + strips.length * width, top + y);
     doc.lineWidth(0.2).dash(1.6, { space: 1.4 }).stroke(RGB.muted).undash();
-    text(doc, LUGGAGE_TEXTS.sheet, left, top + height + 1.6, { size: 2.5, colour: RGB.muted, width: A4.width - left * 2, align: 'center' });
+    const note = { colour: RGB.muted, width: A4.width - left * 2, align: 'center' as const };
+    text(doc, LUGGAGE_TEXTS.sheet.parts, left, top - 8, { ...note, size: 3.6 });
+    text(doc, LUGGAGE_TEXTS.sheet.print, left, top + height + 4, { ...note, size: 2.8 });
   }
 }
 
