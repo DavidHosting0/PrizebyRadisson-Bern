@@ -370,6 +370,8 @@ enum NotificationType {
   EMMA_DOWN
   /// All-clear after EMMA_DOWN.
   EMMA_RESTORED
+  /// Private message; goes to the other person of the chat only.
+  DIRECT_MESSAGE
 }
 
 /// What a person wants to hear from the team chat: every message, only mentions, or nothing.
@@ -892,6 +894,9 @@ model User {
   teamChatAnnouncements    TeamChatAnnouncement[]
   teamChatAnnouncementVotes TeamChatAnnouncementVote[]
   teamChatAnnouncementSeen TeamChatAnnouncementSeen[]
+  directConversations      DirectConversationMember[]
+  directMessages           DirectMessage[]
+  directMessageReactions   DirectMessageReaction[]
   notifications            Notification[]
   pushSubscriptions        PushSubscription[]
   permissionGrants         UserPermissionGrant[]
@@ -1723,6 +1728,96 @@ model TeamChatAnnouncementSeen {
 
   @@id([announcementId, userId])
   @@index([userId])
+}
+
+/// Private chat. Only its members can read it, also in the administration.
+model DirectConversation {
+  id        String                     @id @default(cuid())
+  /// Both user ids, sorted, with a colon: one chat per pair. Null is kept free for groups.
+  pairKey   String?                    @unique
+  createdAt DateTime                   @default(now())
+  members   DirectConversationMember[]
+  messages  DirectMessage[]
+}
+
+model DirectConversationMember {
+  conversationId String
+  conversation   DirectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Time of the newest message this person has read; the other one sees it as ticks.
+  lastReadAt     DateTime?
+  /// Marked as unread by hand.
+  markedUnread   Boolean            @default(false)
+  pinned         Boolean            @default(false)
+  /// No notifications from this chat.
+  muted          Boolean            @default(false)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+model DirectMessage {
+  id             String                     @id @default(cuid())
+  conversationId String
+  conversation   DirectConversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User                       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body           String                     @db.VarChar(2000)
+  replyToId      String?
+  replyTo        DirectMessage?             @relation("DirectMessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        DirectMessage[]            @relation("DirectMessageReplies")
+  attachments    DirectMessageAttachment[]
+  reactions      DirectMessageReaction[]
+  translations   DirectMessageTranslation[]
+  createdAt      DateTime                   @default(now())
+  /// Deleted by its author. Text, files, reactions and translations are gone then, only the line stays.
+  deletedAt      DateTime?
+
+  @@index([conversationId, createdAt])
+  @@index([replyToId])
+}
+
+enum DirectAttachmentKind {
+  IMAGE
+  VIDEO
+  FILE
+}
+
+model DirectMessageAttachment {
+  id        String               @id @default(cuid())
+  messageId String
+  message   DirectMessage        @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  s3Key     String               @unique
+  kind      DirectAttachmentKind
+  /// As it was called on the device of the sender.
+  name      String               @db.VarChar(255)
+  sizeBytes Int
+  position  Int
+
+  @@index([messageId])
+}
+
+model DirectMessageReaction {
+  messageId String
+  message   DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String        @db.VarChar(32)
+  createdAt DateTime      @default(now())
+
+  @@id([messageId, userId, emoji])
+  @@index([userId])
+}
+
+/// Written once, for the language of the other person.
+model DirectMessageTranslation {
+  messageId String
+  message   DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  locale    String
+  body      String
+
+  @@id([messageId, locale])
 }
 
 model ReservationSnapshot {

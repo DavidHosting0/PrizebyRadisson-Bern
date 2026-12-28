@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   type ChatNotificationMode,
+  type DirectAttachmentKind,
   Notification,
   NotificationType,
   Prisma,
@@ -34,7 +35,11 @@ export const KEEP_DAYS = 30;
 const SNIPPET_LENGTH = 140;
 
 /** Notifications of the tab "Chat" in the bell; all others are tasks. */
-const CHAT_TYPES: NotificationType[] = [NotificationType.TEAM_CHAT_MENTION, NotificationType.TEAM_CHAT_ANNOUNCEMENT];
+const CHAT_TYPES: NotificationType[] = [
+  NotificationType.TEAM_CHAT_MENTION,
+  NotificationType.TEAM_CHAT_ANNOUNCEMENT,
+  NotificationType.DIRECT_MESSAGE,
+];
 
 const ofGroup = (group: NotificationGroup): Prisma.NotificationWhereInput => ({
   type: group === 'chat' ? { in: CHAT_TYPES } : { notIn: CHAT_TYPES },
@@ -48,6 +53,14 @@ export type ChatMessageInfo = TypedText & {
   authorId: string;
   authorName: string;
   hasPhoto: boolean;
+};
+
+export type DirectMessageInfo = TypedText & {
+  id: string;
+  authorId: string;
+  authorName: string;
+  /** What stands there instead of a text: the first photo, video or file. */
+  attachment: { kind: DirectAttachmentKind; name: string } | null;
 };
 
 /** A value for everyone, or one that depends on the language, e.g. a list of names. */
@@ -195,6 +208,26 @@ export class NotificationsService {
         metadata: { path: ['messageId'], equals: messageId },
       },
     });
+  }
+
+  /** The person has the private chat with `authorId` open. Returns whether something was new. */
+  async markDirectChatRead(userId: string, authorId: string): Promise<boolean> {
+    const { count } = await this.prisma.notification.updateMany({
+      where: { ...this.ofDirectChat(userId, authorId), readAt: null },
+      data: { readAt: new Date() },
+    });
+    return count > 0;
+  }
+
+  /** A deleted private message must not stay readable under the bell. */
+  async removeForDirectMessage(messageId: string) {
+    await this.prisma.notification.deleteMany({
+      where: { type: NotificationType.DIRECT_MESSAGE, metadata: { path: ['messageId'], equals: messageId } },
+    });
+  }
+
+  private ofDirectChat(userId: string, authorId: string): Prisma.NotificationWhereInput {
+    return { userId, type: NotificationType.DIRECT_MESSAGE, metadata: { path: ['authorId'], equals: authorId } };
   }
 
   /** Whoever closed the big window of an announcement has read it. */
@@ -526,6 +559,30 @@ export class NotificationsService {
       titleKey: 'teamChatMessage',
       titleParams: { authorName: message.authorName },
       pushTag: CHAT_TAG,
+    });
+  }
+
+  /**
+   * Private message, whatever the person chose for the team chat. The bell and the phone keep
+   * one entry per sender: the newest message takes the place of the one before.
+   */
+  async notifyDirectMessage(message: DirectMessageInfo, toUserId: string) {
+    const { authorId, authorName, attachment } = message;
+    const body = this.snippet(message.text)
+      ? { bodyText: (locale: string) => this.snippetOf(message, locale) }
+      : attachment?.kind === 'FILE'
+        ? { bodyKey: 'directFile' as const, bodyParams: { name: this.snippet(attachment.name) } }
+        : { bodyKey: attachment?.kind === 'VIDEO' ? ('directVideo' as const) : ('teamChatPhoto' as const) };
+    await this.prisma.notification.deleteMany({ where: this.ofDirectChat(toUserId, authorId) });
+    return this.createForUsers({
+      userIds: [toUserId],
+      type: NotificationType.DIRECT_MESSAGE,
+      titleKey: 'directMessage',
+      titleParams: { authorName },
+      ...body,
+      metadata: { messageId: message.id, authorId, authorName },
+      entryId: authorId,
+      pushTag: `hk-direct-${authorId}`,
     });
   }
 }
