@@ -10,11 +10,12 @@ import { fitting } from './sayings';
 
 const TAG = 164;
 const SLIP = 116;
-export const LUGGAGE = { width: 49, height: TAG + SLIP, tag: TAG, slip: SLIP, hole: { y: 9, diameter: 6 } };
+export const LUGGAGE = { width: 50, height: TAG + SLIP, tag: TAG, slip: SLIP, hole: { y: 9, diameter: 6 } };
 
 const { width } = LUGGAGE;
-const EDGE = 5;
+const EDGE = 6;
 const INNER = width - EDGE * 2;
+const LOGO = 12.5;
 
 /** Every number from 1000 to 9999 once, in a fixed random order. */
 const NUMBERS = shuffled(Array.from({ length: 9000 }, (_, i) => String(1000 + i)));
@@ -35,13 +36,16 @@ function shuffled(list: string[]): string[] {
   return list;
 }
 
-export function luggageFront(job: PrintJob, number: string): Side {
+/**
+ * `framed` is for the office printer: each part is a panel with a white border, so four strips on a
+ * sheet stay apart and a cut that is slightly off does not show. The print shop gets colour up to the edge.
+ */
+export function luggageFront(job: PrintJob, number: string, framed = false): Side {
   return {
     width,
     height: LUGGAGE.height,
     draw(doc, c, bleed) {
-      background(doc, c.blush, width, LUGGAGE.height, bleed);
-      doc.rect(-bleed, -bleed, width + bleed * 2, TAG + bleed).fill(c.pink);
+      parts(doc, c, bleed, framed);
       tagPart(doc, c, job.url, number);
       doc.save().translate(0, TAG);
       slipPart(doc, c, job.luggage!.slipUrl, number);
@@ -50,18 +54,34 @@ export function luggageFront(job: PrintJob, number: string): Side {
   };
 }
 
-/** The same on every tag and without a number, so a sheet that slips in the printer mixes nothing up. */
+/** Print shop only. The same on every tag and without a number, so nothing can be mixed up. */
 export function luggageBack(): Side {
   return {
     width,
     height: LUGGAGE.height,
     draw(doc, c, bleed) {
-      background(doc, c.white, width, LUGGAGE.height, bleed);
+      parts(doc, c, bleed, false);
       holeMark(doc, c);
       const logo = 30;
-      for (const middle of [TAG / 2, TAG + SLIP / 2]) drawLogo(doc, c.ink, (width - logo) / 2, middle - logoHeight(logo) / 2, logo);
+      const x = (width - logo) / 2;
+      drawLogo(doc, c.white, x, (TAG - logoHeight(logo)) / 2, logo);
+      drawLogo(doc, c.ink, x, TAG + (SLIP - logoHeight(logo)) / 2, logo);
     },
   };
+}
+
+/** The coloured ground of both parts. */
+function parts(doc: Doc, c: Palette, bleed: number, framed: boolean) {
+  if (framed) {
+    const border = 2;
+    const panel = (y: number, height: number) => doc.roundedRect(border, y + border, width - border * 2, height - border * 2, 3.5);
+    background(doc, c.white, width, LUGGAGE.height, 0);
+    panel(0, TAG).fill(c.pink);
+    panel(TAG, SLIP).fill(c.blush);
+  } else {
+    background(doc, c.blush, width, LUGGAGE.height, bleed);
+    doc.rect(-bleed, -bleed, width + bleed * 2, TAG + bleed).fill(c.pink);
+  }
 }
 
 function holeMark(doc: Doc, c: Palette) {
@@ -73,53 +93,59 @@ function holeMark(doc: Doc, c: Palette) {
 function tagPart(doc: Doc, c: Palette, url: string, number: string) {
   holeMark(doc, c);
   const { title } = LUGGAGE_TEXTS.tag;
-  const y = text(doc, title.de, EDGE, 15.2, { size: fitting(doc, 'semibold', title.de, INNER), colour: c.white, bold: true, width, leading: 1.02 });
-  text(doc, title.en, EDGE, y + 1.4, { size: 3.4, colour: c.white, width: INNER });
-  parkedSuitcase(doc, c, EDGE, 42.4);
+  const y = text(doc, title.de, EDGE, 15.5, { size: fitting(doc, 'semibold', title.de, INNER), colour: c.white, bold: true, width, leading: 1.02 });
+  text(doc, title.en, EDGE, y + 2.6, { size: 3.2, colour: c.white, width: INNER });
+  parkedSuitcase(doc, c, EDGE, 45);
 
-  // White field: the number to find the bag, and room to write on.
-  const top = 69;
-  doc.roundedRect(EDGE, top, INNER, 27, 2.2).fill(c.white);
-  bigNumber(doc, c, number, top + 0.6);
-  text(doc, LUGGAGE_TEXTS.tag.name, EDGE + 3, top + 16.6, { size: 2.3, colour: c.muted, width: INNER });
-  doc.moveTo(EDGE + 3, top + 24.4).lineTo(width - EDGE - 3, top + 24.4).lineWidth(0.2).stroke(c.line);
+  // White field: the number to find the bag, and room for a name.
+  const top = 71.5;
+  whiteField(doc, c, top, 25.5);
+  bigNumber(doc, c, number, top + 0.4);
+  text(doc, LUGGAGE_TEXTS.tag.name, EDGE + 3, top + 15.8, { size: 2.3, colour: c.muted, width: INNER });
+  doc.moveTo(EDGE + 3, top + 22.8).lineTo(width - EDGE - 3, top + 22.8).lineWidth(0.2).stroke(c.line);
 
-  codeAndAsk(doc, c, url, 99.5, c.white, c.white);
-  drawLogo(doc, c.white, EDGE, TAG - EDGE - logoHeight(14), 14);
+  codeAndAsk(doc, c, url, 100, c.white, c.white);
+  drawLogo(doc, c.white, EDGE, TAG - EDGE - logoHeight(LOGO), LOGO);
 }
 
 function slipPart(doc: Doc, c: Palette, url: string, number: string) {
   const { name, title, show } = LUGGAGE_TEXTS.slip;
-  const y = text(doc, `${name.de} · ${name.en}`, EDGE, 5, { size: 2.5, colour: c.muted, width: INNER });
-  const below = text(doc, title.de, EDGE, y + 0.6, { size: 6.6, colour: c.ink, bold: true, width, leading: 1.04 });
-  text(doc, title.en, EDGE, below + 1, { size: 2.9, colour: c.muted, width: INNER });
+  const y = text(doc, `${name.de} · ${name.en}`, EDGE, 5.6, { size: 2.4, colour: c.muted, width: INNER });
+  const below = text(doc, title.de, EDGE, y + 0.6, { size: 6.4, colour: c.ink, bold: true, width, leading: 1.04 });
+  text(doc, title.en, EDGE, below + 1.2, { size: 2.8, colour: c.muted, width: INNER });
 
-  const top = 29.5;
-  doc.roundedRect(EDGE, top, INNER, 23, 2.2).fill(c.white);
-  bigNumber(doc, c, number, top + 0.2);
-  const line = text(doc, show.de, EDGE + 3, top + 15.6, { size: 2.3, colour: c.ink, width: INNER - 6 });
+  const top = 30;
+  whiteField(doc, c, top, 22.4);
+  bigNumber(doc, c, number, top);
+  const line = text(doc, show.de, EDGE + 3, top + 15.2, { size: 2.3, colour: c.ink, width: INNER - 6 });
   text(doc, show.en, EDGE + 3, line, { size: 2.1, colour: c.muted, width: INNER - 6 });
 
-  codeAndAsk(doc, c, url, 55.5, c.ink, c.muted);
-  drawLogo(doc, c.ink, EDGE, SLIP - EDGE - logoHeight(14), 14);
+  codeAndAsk(doc, c, url, 55.4, c.ink, c.muted);
+  drawLogo(doc, c.ink, EDGE, SLIP - EDGE - logoHeight(LOGO), LOGO);
+}
+
+function whiteField(doc: Doc, c: Palette, y: number, height: number) {
+  doc.roundedRect(EDGE, y, INNER, height, 2.2).fill(c.white);
 }
 
 function bigNumber(doc: Doc, c: Palette, number: string, y: number) {
-  text(doc, number, EDGE, y, { size: 14, colour: c.ink, bold: true, width: INNER, align: 'center', leading: 1.12 });
+  text(doc, number, EDGE, y, { size: 13.6, colour: c.ink, bold: true, width: INNER, align: 'center', leading: 1.12 });
 }
 
 function codeAndAsk(doc: Doc, c: Palette, url: string, y: number, main: Palette['ink'], second: Palette['ink']) {
   const qr = 32;
-  drawQr(doc, c, url, EDGE, y, qr);
+  // As wide as the field with the number, the code in its middle.
+  whiteField(doc, c, y, qr);
+  drawQr(doc, c, url, (width - qr) / 2, y, qr);
   const { de, en } = LUGGAGE_TEXTS.ask;
-  const below = text(doc, de, EDGE, y + qr + 2, { size: 2.7, colour: main, bold: true, width: INNER });
-  text(doc, en, EDGE, below + 0.4, { size: 2.3, colour: second, width: INNER });
+  const below = text(doc, de, EDGE, y + qr + 2, { size: 2.6, colour: main, bold: true, width: INNER });
+  text(doc, en, EDGE, below + 0.4, { size: 2.2, colour: second, width: INNER });
 }
 
 /** A suitcase next to a parking sign; the "P" on the sign is the one from our logo. */
 function parkedSuitcase(doc: Doc, c: Palette, x: number, y: number) {
   doc.save().translate(x, y).lineCap('round').lineJoin('round');
-  doc.moveTo(0, 23.4).lineTo(39, 23.4).lineWidth(0.7).stroke(c.rose);
+  doc.moveTo(0, 23.4).lineTo(38, 23.4).lineWidth(0.7).stroke(c.rose);
   // Suitcase.
   doc.path('M6.4 6 V1.6 Q6.4 0.6 7.4 0.6 H13 Q14 0.6 14 1.6 V6').lineWidth(1).stroke(c.white);
   doc.roundedRect(1.6, 5.4, 17.2, 16, 2.2).fill(c.white);

@@ -28,6 +28,7 @@ import {
   BACK_TITLE,
   HEADLINES,
   HOUSEKEEPING_NAME,
+  LUGGAGE_TEXTS,
   TENT_HELP,
   TENT_STEPS,
   VOUCHER,
@@ -446,18 +447,20 @@ function sheet(doc: Doc, sides: Side[], cols: number, gap: number) {
   cutMarks(doc, pieces, sides[0]!, page);
 }
 
-/** Four strips side by side without a gap, so one cut separates two of them. */
+/** Four strips on one A4 page, printed on one side; the dashed lines show where to cut. */
 function luggageSheets(doc: Doc, job: PrintJob) {
   const { numbers } = job.luggage!;
-  const back = luggageBack();
+  const { width, height, tag } = LUGGAGE;
+  const left = (A4.width - LUGGAGE_PER_SHEET * width) / 2;
+  const top = 7;
   for (let i = 0; i < numbers.length; i += LUGGAGE_PER_SHEET) {
-    const fronts = numbers.slice(i, i + LUGGAGE_PER_SHEET).map((number) => luggageFront(job, number));
-    sheet(doc, fronts, LUGGAGE_PER_SHEET, 0);
-    // Where to separate the two parts.
-    const top = (A4.height - LUGGAGE.height) / 2 + LUGGAGE.tag;
-    const left = (A4.width - LUGGAGE_PER_SHEET * LUGGAGE.width) / 2;
-    doc.moveTo(left, top).lineTo(A4.width - left, top).lineWidth(0.25).dash(1.5, { space: 1.5 }).stroke(RGB.muted).undash();
-    sheet(doc, fronts.map(() => back), LUGGAGE_PER_SHEET, 0);
+    addPage(doc, A4.width, A4.height);
+    const strips = numbers.slice(i, i + LUGGAGE_PER_SHEET);
+    strips.forEach((number, n) => drawSide(doc, RGB, luggageFront(job, number, true), left + n * width, top, 0));
+    for (let n = 0; n <= strips.length; n++) doc.moveTo(left + n * width, top).lineTo(left + n * width, top + height);
+    for (const y of [0, tag, height]) doc.moveTo(left, top + y).lineTo(left + strips.length * width, top + y);
+    doc.lineWidth(0.2).dash(1.6, { space: 1.4 }).stroke(RGB.muted).undash();
+    text(doc, LUGGAGE_TEXTS.sheet, left, top + height + 1.6, { size: 2.5, colour: RGB.muted, width: A4.width - left * 2, align: 'center' });
   }
 }
 

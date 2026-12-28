@@ -107,6 +107,8 @@ export const LUGGAGE_TEXTS = {
     show: { de: 'Beim Abholen zeigen', en: 'Show this to collect your bag' },
   },
   ask: { de: 'Scannen und uns auf Booking.com bewerten.', en: 'Scan and review us on Booking.com.' },
+  /** For whoever prints and cuts the A4 sheet; guests never see it. */
+  sheet: 'Einseitig und in Originalgrösse (100 %) drucken. An den gestrichelten Linien schneiden, oben im Kreis lochen.',
 };
 
 export const VOUCHER: {

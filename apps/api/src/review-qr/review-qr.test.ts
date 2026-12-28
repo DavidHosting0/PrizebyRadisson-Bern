@@ -149,7 +149,7 @@ test('every place and material gives print files in the right size', async () =>
 
     const office = await PDFDocument.load(await renderReviewPrint(job, 'office'));
     // Four luggage tags fit on a sheet, so five need two sheets.
-    const officePages = { CARD_A7: 2, VOUCHER: 2, TENT: 1, POSTER: 1, LUGGAGE: 4 };
+    const officePages = { CARD_A7: 2, VOUCHER: 2, TENT: 1, POSTER: 1, LUGGAGE: 2 };
     assert.equal(office.getPageCount(), officePages[material]);
     const sheet = office.getPage(0);
     assert.deepEqual([mm(sheet.getWidth()), mm(sheet.getHeight())].sort(), material === 'POSTER' ? [297, 420] : [210, 297]);
