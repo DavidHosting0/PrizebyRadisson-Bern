@@ -239,7 +239,7 @@ No. Ask someone who can delete messages to delete it, and write it again.
 
 ### Who gets a notification?
 
-For every new message, everyone else gets “… wrote”. The person who is mentioned gets “You were mentioned by …”, the others get “… mentioned …”. You read the start of the message in your own language.
+Everyone else is told about every new message, with the name of the person at the top. The person who is mentioned gets “… mentioned you”, the others get “… mentioned …”. You read the start of the message in your own language.
 
 You find the notifications under the bell, in the «Chat» tab (see GRU-01). Click one to jump to the message, which is highlighted for a moment.
 

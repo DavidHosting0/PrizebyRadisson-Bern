@@ -239,7 +239,7 @@ Nein. Bitte jemanden, der löschen darf, die Nachricht zu löschen, und schreib 
 
 ### Wer bekommt eine Benachrichtigung?
 
-Bei jeder neuen Nachricht bekommen alle anderen „… hat geschrieben“. Wer erwähnt wird, bekommt „Du wurdest von … erwähnt“, die anderen „… hat … erwähnt“. Den Anfang der Nachricht liest du in deiner Sprache.
+Jede neue Nachricht wird allen anderen gemeldet, oben steht der Name der Person. Wer erwähnt wird, bekommt „… hat dich erwähnt“, die anderen „… hat … erwähnt“. Den Anfang der Nachricht liest du in deiner Sprache.
 
 Die Benachrichtigungen findest du in der Glocke unter «Chat» (siehe GRU-01). Ein Klick darauf springt zur Nachricht und hebt sie kurz hervor.
 

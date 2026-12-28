@@ -15,13 +15,15 @@ import {
 import { IconBell } from '@/components/icons';
 import { DuoBell } from '@/components/nav/duotone-icons';
 import { ChatNotificationSetting } from '@/components/notifications/ChatNotificationSetting';
+import { NotificationIcon } from '@/components/notifications/NotificationIcon';
 import { useNotifications } from '@/lib/hooks/useNotifications';
 import { useNotificationText } from '@/lib/hooks/useNotificationText';
 import { useListKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import { useLocale } from '@/lib/locale-context';
 
-const MENU_WIDTH = 352;
+const MENU_WIDTH = 392;
 const MENU_MIN_HEIGHT = 160;
+const MENU_MAX_HEIGHT = 640;
 const GAP = 4;
 const VIEWPORT_PAD = 8;
 
@@ -58,6 +60,7 @@ function useMenuPosition(open: boolean, buttonRef: React.RefObject<HTMLButtonEle
     const width = Math.min(window.innerWidth - VIEWPORT_PAD * 2, MENU_WIDTH);
     const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_PAD;
     const spaceAbove = rect.top - VIEWPORT_PAD;
+    const maxHeight = (space: number) => Math.min(space - GAP, MENU_MAX_HEIGHT);
     const openUp = spaceBelow < MENU_MIN_HEIGHT && spaceAbove > spaceBelow;
 
     let left = rect.right - width;
@@ -69,6 +72,7 @@ function useMenuPosition(open: boolean, buttonRef: React.RefObject<HTMLButtonEle
         left,
         bottom: window.innerHeight - rect.top + GAP,
         width,
+        maxHeight: maxHeight(spaceAbove),
         zIndex: 50,
         visibility: 'visible',
       });
@@ -78,6 +82,7 @@ function useMenuPosition(open: boolean, buttonRef: React.RefObject<HTMLButtonEle
         left,
         top: rect.bottom + GAP,
         width,
+        maxHeight: maxHeight(spaceBelow),
         zIndex: 50,
         visibility: 'visible',
       });
@@ -179,11 +184,11 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
       role="menu"
       aria-label={t('title')}
       style={menuStyle}
-      className="overflow-hidden rounded-xl border border-border bg-surface shadow-lift"
+      className="nt-menu"
     >
-      <div className="border-b border-border px-3 pt-2" {...buttons}>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-semibold text-ink">{t('title')}</span>
+      <div {...buttons}>
+        <div className="nt-head">
+          <b>{t('title')}</b>
           {unread.count > 0 && (
             <button
               type="button"
@@ -192,42 +197,25 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                 setOnButton(false);
                 void markAllRead();
               }}
-              className="text-xs font-medium text-action hover:underline"
             >
               {t('markAllRead')}
             </button>
           )}
         </div>
-        <div className="mt-1 flex gap-5">
+        <div className="nt-seg mx-4 mt-1">
           {TABS.map(({ group, label }) => (
-            <button
-              key={group}
-              type="button"
-              aria-pressed={group === tab}
-              onClick={() => setTab(group)}
-              className={clsx(
-                '-mb-px flex min-h-[40px] items-center gap-1.5 border-b-2 text-sm font-medium transition',
-                group === tab ? 'border-action text-ink' : 'border-transparent text-ink-muted hover:text-ink',
-              )}
-            >
+            <button key={group} type="button" aria-pressed={group === tab} onClick={() => setTab(group)}>
               {t(label)}
               {unread[group] > 0 && (
-                <span
-                  className={clsx(
-                    'flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
-                    group === tab ? 'bg-action text-white' : 'bg-surface-muted text-ink-muted',
-                  )}
-                >
-                  {upTo99(unread[group])}
-                </span>
+                <span className={clsx('fo-count', group !== tab && 'is-info')}>{upTo99(unread[group])}</span>
               )}
             </button>
           ))}
         </div>
       </div>
-      <ul className="max-h-[min(20rem,45dvh)] overflow-y-auto" role="none">
+      <ul className="nt-list" role="none">
         {notifications.length === 0 ? (
-          <li className="px-3 py-6 text-center text-sm text-ink-muted">{isLoading ? '…' : t('empty')}</li>
+          <li className="nt-empty">{isLoading ? '…' : t('empty')}</li>
         ) : (
           notifications.map((n, i) => {
             const { title, body } = resolveText(n);
@@ -241,15 +229,19 @@ export function NotificationBell({ variant = 'default' }: { variant?: 'default' 
                   role="menuitem"
                   onClick={() => activate(n)}
                   onMouseEnter={() => setActiveIndex(i)}
-                  className={clsx(
-                    'w-full border-b border-border/60 px-3 py-2.5 text-left transition',
-                    i === activeIndex ? 'bg-surface-muted' : 'hover:bg-surface-muted',
-                    !n.readAt && 'bg-action-muted/20',
-                  )}
+                  className={clsx('nt-row', i === activeIndex && 'is-active', !n.readAt && 'is-new')}
                 >
-                  <p className="text-sm font-medium text-ink">{title}</p>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{body}</p>
-                  <p className="mt-1 text-[10px] text-ink-muted">{formatRelativeTime(n.createdAt, t, locale)}</p>
+                  <NotificationIcon n={n} />
+                  <span className="nt-text">
+                    <span className="nt-line">
+                      <b>{title}</b>
+                      <small>{formatRelativeTime(n.createdAt, t, locale)}</small>
+                    </span>
+                    <span className="nt-line">
+                      <span className="nt-body">{body}</span>
+                      {!n.readAt && <span className="nt-dot" role="img" aria-label={t('unreadOne')} />}
+                    </span>
+                  </span>
                 </button>
               </li>
             );

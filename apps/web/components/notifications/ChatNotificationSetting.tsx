@@ -1,6 +1,5 @@
 'use client';
 
-import clsx from 'clsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import {
@@ -37,15 +36,9 @@ export function ChatNotificationSetting() {
   const current = save.isPending ? save.variables : data?.chat;
 
   return (
-    <div className="border-t border-border px-3 py-2.5">
-      <p id="chat-notifications" className="text-xs font-medium text-ink">
-        {t('chatSetting')}
-      </p>
-      <div
-        role="group"
-        aria-labelledby="chat-notifications"
-        className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg bg-surface-muted p-1"
-      >
+    <div className="nt-foot">
+      <p id="chat-notifications">{t('chatSetting')}</p>
+      <div role="group" aria-labelledby="chat-notifications" className="nt-seg">
         {CHAT_NOTIFICATION_MODES.map((mode) => (
           <button
             key={mode}
@@ -53,16 +46,12 @@ export function ChatNotificationSetting() {
             aria-pressed={mode === current}
             disabled={!data || save.isPending}
             onClick={() => mode !== current && save.mutate(mode)}
-            className={clsx(
-              'min-h-[36px] rounded-md px-2 text-xs font-medium transition',
-              mode === current ? 'bg-action text-white' : 'text-ink-muted hover:text-ink',
-            )}
           >
             {t(LABELS[mode])}
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[11px] text-ink-muted">{t('chatSettingHint')}</p>
+      <p>{t('chatSettingHint')}</p>
     </div>
   );
 }
