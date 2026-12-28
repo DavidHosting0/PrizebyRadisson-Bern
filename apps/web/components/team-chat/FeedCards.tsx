@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
+import { DamageDescription, type DescribedDamage } from '@/components/DamageDescription';
 import { Avatar } from '@/components/ui/Avatar';
 import { userTitlePrefixLabel } from '@/lib/userTitlePrefix';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
@@ -22,12 +23,11 @@ export type FeedUser = {
 
 export type ReqRow = ServiceRequestRow & { createdBy?: FeedUser | null };
 
-export type DmgRow = {
+export type DmgRow = DescribedDamage & {
   id: string;
   reportedAt: string;
   status: string;
   damageType: string;
-  description: string;
   photoUrl: string | null;
   room: { roomNumber: string };
   reportedBy: FeedUser;
@@ -87,11 +87,6 @@ function requestClaimLine(r: ReqRow, t: ChatT): string | null {
   if (r.status === 'CLAIMED') return t('requestStatus.claimedBy', who);
   if (r.status === 'IN_PROGRESS') return t('requestStatus.inProgressBy', who);
   return null;
-}
-
-function truncate(s: string, max: number) {
-  const v = s.trim();
-  return v.length <= max ? v : `${v.slice(0, max)}…`;
 }
 
 export function Pill({ tone, tablet, children }: { tone: Tone; tablet?: boolean; children: ReactNode }) {
@@ -196,7 +191,7 @@ export function DamageFeedCard({
               </span>
               {onCollapse && <CollapseButton onClick={onCollapse} label={t('toggleDetails')} />}
             </div>
-            {dmg.description.trim() && <p className="ch-text">{truncate(dmg.description, 220)}</p>}
+            <DamageDescription dmg={dmg} max={220} className="ch-text" footClassName="ch-translated" />
           </div>
           {dmg.photoUrl && (
             <button type="button" data-photo className="ch-thumb" onClick={(e) => onOpenPhoto(dmg.photoUrl!, e.currentTarget)}>

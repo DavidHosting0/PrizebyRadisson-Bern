@@ -13,6 +13,7 @@ import {
   UserRole,
 } from '@prisma/client';
 import { SUPPORTED_LOCALES } from '@housekeeping/shared';
+import { DamageReportsService } from '../damage-reports/damage-reports.service';
 import { EmmaOutageNotifierService } from '../emma/emma-outage-notifier.service';
 import { LostFoundService } from '../lost-found/lost-found.service';
 import { PushService } from '../push/push.service';
@@ -29,6 +30,13 @@ const people = [
   { id: 'tom', role: UserRole.TECHNICIAN, preferredLocale: 'pl' },
   { id: 'ada', role: UserRole.ADMIN, preferredLocale: 'en' },
 ];
+
+const damage = {
+  id: 'd1',
+  damageType: RoomDamageType.BATHROOM,
+  description: 'Dusche\n\ntropft',
+  room: { roomNumber: '204' },
+};
 
 type Row = { userId: string; type: NotificationType; title: string; body: string; linkPath: string; metadata: Record<string, unknown> };
 
@@ -192,17 +200,18 @@ test('a finished request goes to whoever created it, unless they finished it the
   assert.equal(rows.length, 1);
 });
 
-test('damage goes to the technicians, with the kind of damage in their language', async () => {
+test('damage goes to the technicians, with the kind of damage and the description in their language', async () => {
   const { service, rows } = notifications();
-  await service.notifyDamageReported({
-    id: 'd1',
-    damageType: RoomDamageType.BATHROOM,
-    description: 'Dusche\n\ntropft',
-    room: { roomNumber: '204' },
-  });
+  await service.notifyDamageReported(damage);
+  await service.notifyDamageReported(damage, { pl: 'Prysznic\ncieknie', en: 'Shower drips' });
   assert.deepEqual(
     rows.map((r) => [r.userId, r.title, r.body, r.linkPath]),
-    [['tom', 'Nowe uszkodzenie — Pokój 204: Łazienka', 'Dusche tropft', '/t/maintenance?show=d1']],
+    ['Dusche tropft', 'Prysznic cieknie'].map((body) => [
+      'tom',
+      'Nowe uszkodzenie — Pokój 204: Łazienka',
+      body,
+      '/t/maintenance?show=d1',
+    ]),
   );
   assert.equal((rows[0]!.metadata.messageParams as Record<string, string>).damageTypeKey, 'BATHROOM');
 });
@@ -360,6 +369,21 @@ function requests(row: Partial<Request>) {
   return { service, db, sent, events, translate, fail: () => (failing = true) };
 }
 
+/** The service for damage reports, with a stand-in for the translation. */
+function damages(translate: () => Promise<{ byLocale: Map<string, string> }>) {
+  const saved: object[] = [];
+  const sent: string[] = [];
+  const events: string[] = [];
+  const service = new DamageReportsService(
+    { roomDamageReport: { update: async ({ data }: { data: object }) => saved.push(data) } } as never,
+    {} as never,
+    { emitDamageReport: (event: string, { id }: { id: string }) => events.push(`${event} ${id}`) } as never,
+    { notifyDamageReported: async (_: unknown, translations: object) => sent.push(JSON.stringify(translations)) } as never,
+    { translateChatBodyToAllLocales: translate } as never,
+  );
+  return { service, saved, sent, events };
+}
+
 const reception = { id: 'rita', role: UserRole.RECEPTION } as never;
 const after = (from: Date, ms: number) => new Date(from.getTime() + ms);
 
@@ -452,6 +476,34 @@ test('a slow or failing translation does not hold the request back, a cancelled 
   const cancelled = requests({ status: 'CANCELLED' });
   await cancelled.service.announce(created, 'rita');
   assert.deepEqual(cancelled.sent, []);
+});
+
+test('a damage is translated before the technicians hear of it, and the chat loads it again', async () => {
+  const { service, saved, sent, events } = damages(async () => ({ byLocale: new Map([['pl', 'Prysznic cieknie']]) }));
+  await service.announce(damage);
+  assert.deepEqual(saved, [{ descriptionTranslations: { pl: 'Prysznic cieknie' } }]);
+  assert.deepEqual([sent, events], [['{"pl":"Prysznic cieknie"}'], ['damage_report.updated d1']]);
+});
+
+test('without a translation the damage still arrives, as it was written', async () => {
+  const none = damages(async () => ({ byLocale: new Map() }));
+  await none.service.announce(damage);
+  const broken = damages(async () => {
+    throw new Error('no connection');
+  });
+  await broken.service.announce(damage);
+  for (const { saved, sent, events } of [none, broken]) assert.deepEqual([saved, sent, events], [[], ['{}'], []]);
+
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const slow = damages(() => new Promise(() => {}));
+    const done = slow.service.announce(damage);
+    mock.timers.tick(5_000);
+    await done;
+    assert.deepEqual(slow.sent, ['{}']);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('a problem with the message does not undo the cancellation', async () => {

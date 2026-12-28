@@ -15,6 +15,8 @@ export const DAMAGE_TYPE_VALUES = [
   'OTHER',
 ] as const;
 
+export type DamageTypeValue = (typeof DAMAGE_TYPE_VALUES)[number];
+
 export function useDamageTypeOptions() {
   const t = useTranslations('damage');
   return DAMAGE_TYPE_VALUES.map((value) => ({

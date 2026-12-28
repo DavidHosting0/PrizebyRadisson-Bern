@@ -4,16 +4,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { DamageDescription, type DescribedDamage } from '@/components/DamageDescription';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { useShownEntry } from '@/lib/hooks/useShownEntry';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { usePermission } from '@/lib/auth-context';
 import { Card } from '@/components/ui/Card';
 
-type Row = {
+type Row = DescribedDamage & {
   id: string;
   damageType: string;
-  description: string;
   status: string;
   reportedAt: string;
   photoUrl: string | null;
@@ -111,7 +111,7 @@ export default function TechnicianMaintenancePage() {
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                   {damageLabel(item.damageType)}
                 </p>
-                <p className="mt-1 text-sm font-medium leading-snug text-slate-100">{item.description}</p>
+                <DamageDescription dmg={item} className="mt-1 text-sm font-medium leading-snug text-slate-100" />
                 <p className="mt-2 text-xs text-slate-400">
                   {tPage('roomLine', {
                     roomNumber: item.room.roomNumber,
