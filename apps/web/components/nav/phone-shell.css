@@ -117,6 +117,20 @@
   padding: 12px 16px;
 }
 
+.fo-banners > [data-push-hint] {
+  margin: 4px 14px 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--fo-line);
+  border-radius: 16px;
+  background: var(--fo-surface);
+  box-shadow: var(--fo-shadow);
+}
+.fo-banners > [data-push-hint] p {
+  color: var(--fo-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* Page */
 .fo-page-area {
   /* Nothing on a page may widen the screen, also not hidden texts inside wide tables. */
@@ -550,29 +564,61 @@ html[data-chat-keyboard='1'] .fo-phone-app::after {
 
 /*
  * Housekeeping, technicians and kitchen: all pages are in the bottom bar, so there is no menu.
- * The header shows the logo and who is signed in.
+ * The header shows the sign from the logo and who is signed in, on one line with the buttons.
  */
+.fo-staff {
+  --staff-edge: 16px;
+}
+.fo-staff .fo-top {
+  padding-inline: var(--staff-edge);
+}
+.fo-staff .fo-banners > [data-push-hint] {
+  margin-inline: var(--staff-edge);
+}
 .fo-top-brand {
   flex: none;
-  padding: 2px 4px 2px 2px;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-right: 4px;
   border-radius: 10px;
 }
 .fo-top-brand img {
   width: auto;
-  height: 36px;
+  height: 34px;
   filter: invert(1);
 }
 html[data-theme='light'] .fo-top-brand img {
   filter: none;
 }
 .fo-top-user {
-  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-right: auto;
+  border-radius: 14px;
+  color: var(--fo-icon);
+  text-align: left;
+}
+.fo-top-user .fo-photo {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border: 1px solid var(--fo-line);
+  border-radius: 14px;
+  background: var(--fo-surface);
+  font-size: 14px;
+}
+.fo-top-user:active .fo-photo {
+  background: var(--fo-hover);
+}
+.fo-top-user .fo-top-name {
   min-width: 0;
   overflow: hidden;
-  color: var(--fo-text);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -580,67 +626,79 @@ html[data-theme='light'] .fo-top-brand img {
   display: block;
   overflow: hidden;
   color: var(--fo-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
-  line-height: 16px;
+  line-height: 17px;
   text-overflow: ellipsis;
 }
-.fo-staff .fo-top > div > button {
+.fo-top-user .fo-caret {
+  rotate: 90deg;
+}
+/* Language: only the flag; its short form is in the list */
+.fo-staff .fo-top [aria-haspopup='listbox'] {
+  justify-content: center;
+  width: 44px;
   height: 44px;
+  padding: 0;
   border: 1px solid var(--fo-line);
   border-radius: 14px;
   background: var(--fo-surface);
-  color: var(--fo-text);
 }
-/* Phones: only the flag, so the name has room */
-@media (max-width: 479px) {
-  .fo-staff .fo-top > div > button {
-    width: 44px;
-    padding: 0;
-    justify-content: center;
-  }
-  .fo-staff .fo-top > div > button > :not(:first-child) {
+.fo-staff .fo-top [aria-haspopup='listbox'] > :first-child {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+html[data-theme='light'] .fo-staff .fo-top [aria-haspopup='listbox'] > :first-child {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
+}
+.fo-staff .fo-top [aria-haspopup='listbox'] > :not(:first-child) {
+  display: none;
+}
+/* Phones: the name needs the room of the arrow, on small ones also a little more */
+@media (max-width: 413px) {
+  .fo-top-user .fo-caret {
     display: none;
   }
 }
-/* Tablets (kitchen): icon and name next to each other, so the bar stays low */
+@media (max-width: 379px) {
+  .fo-staff .fo-top {
+    gap: 6px;
+  }
+  .fo-top-brand {
+    margin-right: 2px;
+  }
+  .fo-top-brand img {
+    height: 30px;
+  }
+  .fo-top-user {
+    gap: 7px;
+  }
+  .fo-top-user .fo-top-name {
+    font-size: 14px;
+  }
+}
+/* Tablets (kitchen) and computers: the same order with more room */
 @media (min-width: 768px) {
   .fo-staff {
-    --phone-bar: calc(76px + var(--safe-bottom));
+    --staff-edge: 20px;
   }
-  .fo-staff .fo-top {
-    padding-inline: 20px;
+  .fo-staff .fo-page-area > :is(.p-4, .p-6, .md\:p-6) {
+    padding-inline: var(--staff-edge);
   }
-  .fo-staff .fo-tabs {
-    width: fit-content; /* wider than 540px only when long names need it */
-    min-width: 540px;
-    max-width: calc(100% - 20px);
-    padding: 5px;
-    border-radius: 18px;
+  .fo-top-brand {
+    margin-right: 8px;
+  }
+  .fo-top-brand img {
+    height: 36px;
+  }
+  .fo-top-user {
+    gap: 10px;
   }
   .fo-staff .fo-tabs a {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    height: 48px;
-    padding: 0 12px;
-    border-radius: 13px;
-    font-size: 15px;
+    font-size: 13.5px;
+    line-height: 17px;
   }
   .fo-staff .fo-tabs i {
-    width: 24px;
-    height: 24px;
-    background: none;
-  }
-  .fo-staff .fo-sides {
-    bottom: -5px;
-  }
-  .fo-staff .fo-tabs [aria-current] {
-    background: var(--fo-strong);
-    color: var(--fo-on-strong);
-  }
-  .fo-staff .fo-tabs [aria-current] i {
-    color: inherit;
+    width: 56px;
   }
 }

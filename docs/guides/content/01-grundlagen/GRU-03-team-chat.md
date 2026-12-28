@@ -4,12 +4,12 @@ title: Team-Chat
 subtitle: Ein Chat für das ganze Haus. Du schreibst Nachrichten, erwähnst Kolleginnen und Kollegen, schickst Fotos und siehst Anfragen, Schäden und Ankündigungen auf einen Blick.
 topic: grundlagen
 audience: alle Mitarbeitenden
-where: Linke Leiste › «Postfach» › «Chat» · Handy und Tablet › «Chat»
+where: Linke Leiste › «Chat» · Handy und Tablet › «Chat»
 device: Computer, Tablet, Handy
 version: 1.0
 updated: 2026-12-28
-keywords: Chat, Team-Chat, Nachricht, schreiben, senden, erwähnen, Erwähnung, @, Foto, Video, Anhang, Antworten, Reaktion, Emoji, Löschen, Übersetzung, übersetzt, Original anzeigen, Serviceanfrage, Schadensmeldung, Wartungsmeldung, Übernehmen, Erledigt markieren, offene Anfragen, Ankündigung, roter Balken, Abstimmung, Umfrage, Verstanden, Benachrichtigung, Profilfoto
-related: GRU-01, SRV-01, SRV-03, GST-03
+keywords: Chat, Team-Chat, Nachricht, schreiben, senden, erwähnen, Erwähnung, @, Foto, Video, Anhang, Foto vergrössern, Antworten, Reaktion, reagieren, Emoji, Löschen, Übersetzung, Von KI übersetzt, Original anzeigen, Serviceanfrage, Schadensmeldung, Wartungsmeldung, Schraubenschlüssel, Übernehmen, Bestätigen, Erledigt markieren, offene Anfragen, Ankündigung, roter Balken, Abstimmung, Umfrage, Verstanden, Benachrichtigung, Pop-up, Mitteilung, iPhone, Profilfoto
+related: GRU-05, GRU-01, SRV-01, SRV-03, GST-03
 ---
 
 Rezeption, Housekeeping, Küche und Technik schreiben alle in denselben Chat. Dort stehen auch Serviceanfragen und Schadensmeldungen als Karten, und Ankündigungen erscheinen rot ganz oben. Jede Nachricht wird in die Sprache übersetzt, die du in PrizeBern eingestellt hast.
@@ -22,191 +22,257 @@ Rezeption, Housekeeping, Küche und Technik schreiben alle in denselben Chat. Do
 
 ## Bevor du startest
 
-So öffnest du den Chat: Am Computer an der Rezeption klickst du in der linken Leiste auf «Postfach» und dann auf «Chat». In der Housekeeping-Leitung findest du ihn unter «Service» › «Chat». Auf dem Handy und auf dem Tablet tippst du unten auf «Chat».
+So öffnest du den Chat: Am Computer klickst du links in der Leiste auf «Chat», an der Rezeption genauso wie in der Housekeeping-Leitung. Auf dem Handy und auf dem Tablet tippst du unten auf «Chat».
 
 ## Den Chat lesen
 
-Die neuesten Nachrichten stehen unten. Ältere siehst du, wenn du nach oben scrollst. Bist du weit oben, bringt dich «Zu den neuesten Nachrichten» zurück ans Ende.
+Die neuesten Nachrichten stehen unten, ältere siehst du, wenn du nach oben scrollst. Bist du weit oben, bringt dich «Zu den neuesten Nachrichten» zurück ans Ende. Ist inzwischen etwas dazugekommen, heisst der Knopf «Neue Nachrichten».
 
 ```screen
 title: Der Team-Chat an der Rezeption, mit einer Ankündigung und offenen Anfragen
 url: /r/chat
-width: 1100
-height: 580
+width: 1200
+height: 700
 cover: ja
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra"><i data-i="AreaIconGuests"></i>Gäste</div>
-    <div class="ra"><i data-i="AreaIconArrivalCheck"></i><span style="text-align:center;line-height:1.15">Arrival<br>Check</span></div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra on"><i data-i="AreaIconInbox"></i>Postfach</div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
-  </nav>
-  <aside class="panel">
-    <div class="desk"><div class="desk-d">So., 13. Dez. · Frühschicht</div><div class="desk-c"><div><b>9</b><span>Anreisen</span></div><div><b>12</b><span>Abreisen</span></div><div><b>61</b><span>Im Haus</span></div></div></div>
-    <div class="pa-t">Postfach</div><div class="pa-s">Team-Chat und Gäste-E-Mails</div>
-    <div class="pl"><div class="pi on">Chat</div><div class="pi">Puzzel-Tickets</div></div>
+<div class="fo-shell">
+  <aside class="fo-side">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="DuoSidebar"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Start</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area is-here"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Gäste</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Zimmer</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Schicht</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-desk"><p>So., 13. Dez. · Frühschicht</p><div><span><b>9</b>Anreisen</span><span><b>12</b>Abreisen</span><span><b>61</b>Im Haus</span></div></div>
+      <div class="fo-user"><span class="fo-photo">MK</span><span class="fo-label">Marco Keller<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
   </aside>
-  <main class="mn" style="background:#121a26">
-    <header class="hd">
-      <div class="hd-t">Team-Chat</div>
-      <div class="row g8"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">DE</span><span class="btn out mut sm">Mobile view</span></div>
-    </header>
-    <div style="background:#7A1F2B;border-bottom:1px solid #8A2A36;color:#fff;padding:0 24px">
-      <div class="row g8" style="max-width:720px;margin:0 auto;padding:9px 0 9px 30px;font-size:13px" data-pin="A" data-at="l">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" style="color:#FECDD3;flex:none"><path d="M3.5 10.5v3a1 1 0 001 1h2.2L14 18.5v-13L6.7 9.5H4.5a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 14.5l1.4 4.5h2.3l-1-3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M17.5 9.2a3.5 3.5 0 010 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span class="grow b">Weihnachtsessen am 20. Dezember</span>
-        <span style="border-radius:999px;background:rgba(255,255,255,.15);padding:2px 8px;font-size:11px;color:#FFE4E6">Abstimmung</span>
-        <span style="font-size:12px;color:#FECDD3">noch 5 Tage</span>
-        <i data-i="chevron-right" class="s14"></i>
+  <main class="mn">
+    <div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoChat"></i></span><div><b>Team-Chat</b></div></div><span class="fo-tool fo-search" style="width:290px"><i data-i="DuoSearch"></i><span class="fo-label">Gast, Zimmer oder Seite suchen…</span></span><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+    <div class="ch" style="flex:1;padding:6px 0 16px">
+      <div class="col">
+        <div class="ch-news" data-pin="A" data-at="l"><span class="ch-tile"><i data-i="DuoMegaphone"></i></span><span class="grow">Weihnachtsessen am 20. Dezember</span><span class="poll">Abstimmung</span><small>noch 5 Tage</small><i data-i="CaretRight" class="fo-caret"></i></div>
+        <div class="ch-strip" data-pin="B" data-at="l"><span class="ch-tile"><i data-i="DuoService"></i></span><span class="grow">2 offene Anfragen · 1 Schaden</span><small>anzeigen</small><i data-i="CaretRight" class="fo-caret"></i></div>
       </div>
-    </div>
-    <div style="background:#1E2836;border-bottom:1px solid var(--bd);padding:0 24px">
-      <div class="row between" style="max-width:720px;margin:0 auto;padding:8px 0 8px 30px;font-size:12px;color:#cbd5e1" data-pin="B" data-at="l"><span>2 offene Anfragen · 1 Schaden</span><span style="color:#85B7EB">anzeigen</span></div>
-    </div>
-    <div style="flex:1;padding:14px 24px;background:radial-gradient(ellipse at top,rgba(59,111,160,.14),transparent 55%)">
-      <div class="col" style="max-width:720px;margin:0 auto;gap:12px">
-        <div style="align-self:center;border-radius:999px;background:rgba(255,255,255,.06);padding:4px 12px;font-size:11px;color:var(--mu)">Heute</div>
-        <div style="max-width:70%">
-          <div class="row g6" style="margin-bottom:4px;font-size:12px"><span class="av a3" style="width:22px;height:22px;font-size:9px">RS</span><span style="color:#86efac;font-weight:500">Rita Sousa</span><span style="color:#7C8AA0;font-size:11px">Cleaner</span><span style="margin-left:auto;color:#7C8AA0;font-size:11px">08:12</span></div>
-          <div style="margin-left:28px;background:#222E40;color:#E2E8F0;border-radius:4px 14px 14px 14px;padding:7px 11px;font-size:14px">Guten Morgen! Zimmer 214 ist fertig, nur die Minibar fehlt noch.<div class="row" style="justify-content:flex-end;gap:4px;margin-top:3px;font-size:11px;color:rgba(148,163,184,.75)"><span>Diese Nachricht wurde von KI übersetzt</span><span data-pin="C" data-at="r" style="display:inline-flex;padding-right:6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M7 8h11l-2.5-2.5M18 16H7l2.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div></div>
-        </div>
-        <div style="max-width:62%">
-          <div class="row g6" style="margin-bottom:4px;font-size:12px"><span class="av a2" style="width:22px;height:22px;font-size:9px">LB</span><span style="color:#7dd3fc;font-weight:500">Lea Brunner</span><span style="color:#7C8AA0;font-size:11px">Reception</span><span style="margin-left:auto;color:#7C8AA0;font-size:11px">08:20</span></div>
-          <div style="margin-left:28px;background:#1A2534;border:1px solid #2B4560;border-radius:4px 14px 14px 14px;padding:8px 11px" data-pin="D" data-at="r">
-            <div class="row between"><span style="font-size:11px;font-weight:500;color:#8DB4DA">Serviceanfrage</span><span style="border-radius:999px;padding:1px 8px;font-size:11px;background:rgba(224,160,74,.18);color:#F5C27A">Offen</span></div>
-            <div style="margin-top:4px;font-size:14px;font-weight:500;color:#fff">Zimmer 312 · Babybett</div>
-          </div>
-        </div>
-        <div style="align-self:flex-end;max-width:60%;background:#3B6FA0;color:#fff;border-radius:14px 14px 4px 14px;padding:7px 11px;font-size:14px"><b>@Rita Sousa</b> Danke, ich gebe es der Bar weiter.</div>
-      </div>
-    </div>
-    <div style="border-top:1px solid rgba(45,58,79,.6);background:#121a26;padding:10px 24px">
-      <div class="row g8" style="max-width:720px;margin:0 auto">
-        <div class="row g6" data-pin="E" data-at="t">
-          <span class="av a4" style="width:40px;height:40px">MK</span>
-          <span class="sq" style="width:40px;height:40px;border-radius:999px;border:1px solid var(--bd)"><i data-i="plus"></i></span>
-          <span class="sq" style="width:40px;height:40px;border-radius:999px;border:1px solid var(--bd)"><i data-i="edit"></i></span>
-          <span class="sq" style="width:40px;height:40px;border-radius:999px;border:1px solid var(--bd)"><i data-i="camera"></i></span>
-        </div>
-        <div class="inp ph grow" style="border-radius:999px;min-height:40px">Nachricht…</div>
-        <span class="sq" style="width:40px;height:40px;border-radius:999px;background:#3B6FA0;color:#fff"><i data-i="send"></i></span>
-      </div>
+      <div class="ch-day">Heute</div>
+      <div class="ch-msg"><span class="av" style="background:#99f6e4;color:#134e4a">RS</span><div class="ch-bubble">
+        <div class="ch-author">Rita Sousa<span class="ch-role">Cleaner</span></div>
+        Guten Morgen! Zimmer 214 ist fertig, nur die Minibar fehlt noch.
+        <div class="ch-foot"><span class="ch-reaction is-me"><span>👍</span>2</span><span class="ch-time">08:12</span></div>
+        <div class="ch-translated" data-pin="C" data-at="r"><i data-i="DuoTranslate"></i>Von KI übersetzt<b>Original anzeigen</b></div>
+      </div></div>
+      <div class="ch-msg ch-card"><span class="av" style="background:#a7f3d0;color:#064e3b">LB</span><div class="ch-bubble" data-pin="D" data-at="r">
+        <div class="ch-author">Lea Brunner<span class="ch-role">Reception</span><span class="ch-time">08:20</span></div>
+        <div class="ch-head"><span class="ch-tile"><i data-i="DuoService"></i></span><span class="ch-title">Zimmer 312 · Extra Handtücher<small>Serviceanfrage</small></span><span class="ch-pill is-amber">Offen</span></div>
+      </div></div>
+      <div class="ch-msg is-mine"><div class="ch-bubble">
+        <div class="ch-quote"><b>Rita Sousa</b>Guten Morgen! Zimmer 214 ist fertig, nur die Minibar fehlt noch.</div>
+        <div class="ch-end"><span><b>@Rita Sousa</b> Danke, ich gebe es weiter.</span><span class="ch-time">08:21</span></div>
+      </div></div>
+      <div class="ch-box" style="margin-top:auto" data-pin="E" data-at="l"><span class="ch-tool"><span class="av" style="background:#c7d2fe;color:#312e81">MK</span></span><span class="ch-tool"><i data-i="IconPlus"></i></span><span class="ch-tool"><i data-i="DuoWrench"></i></span><span class="ch-tool"><i data-i="DuoCamera"></i></span><span class="ch-input">Nachricht…</span><span class="ch-send is-off"><i data-i="DuoSend"></i></span></div>
     </div>
   </main>
 </div>
 ---
 A: Eine Ankündigung für alle. Ein Klick öffnet sie.
-B: Offene Anfragen und Schäden. «anzeigen» listet sie auf.
-C: Die Nachricht wurde übersetzt. Das Pfeil-Zeichen zeigt das Original.
+B: Offene Anfragen und Schäden. Ein Klick öffnet die Liste.
+C: Die Nachricht wurde übersetzt. Rechts wechselst du zum Original.
 D: Eine Serviceanfrage als Karte, mit ihrem Stand.
-E: Profilfoto, neue Serviceanfrage, neue Wartungsmeldung und Foto anhängen.
+E: Dein Profilfoto, neue Serviceanfrage (Plus), neue Wartungsmeldung (Schraubenschlüssel) und Foto anhängen (Kamera).
 ```
 
-Schreibt jemand in einer anderen Sprache, siehst du die Nachricht in deiner Sprache. Darunter steht „Diese Nachricht wurde von KI übersetzt“. Mit dem kleinen Pfeil-Zeichen daneben (C) wechselst du zum Original und zurück.
+Schreibt jemand in einer anderen Sprache, siehst du die Nachricht in deiner Sprache. Darunter steht „Von KI übersetzt“. Das gilt auch für die Beschreibung auf einer Schadensmeldung.
+
+Mit «Original anzeigen» (C) liest du den Text, wie er geschrieben wurde. Mit «Übersetzung anzeigen» kommst du zurück.
+
+### Fotos gross ansehen
+
+Klicke auf ein Foto im Chat, um es gross zu sehen. Unten steht, von wem es ist.
+
+- **Vergrössern.** Am Computer klickst du noch einmal auf das Foto. Auf Handy und Tablet tippst du zweimal schnell darauf oder ziehst es mit zwei Fingern auf.
+- **Weitere Fotos.** Am Computer blätterst du mit den Pfeilen links und rechts. Auf Handy und Tablet wischst du zur Seite.
+- **Zurück zum Chat.** Tippe neben das Foto oder auf «Schließen».
 
 ## Eine Nachricht schreiben
 
 1. **Text eingeben.** Tippe unten ins Feld „Nachricht…“.
 2. **Jemanden erwähnen.** Tippe **@** und den Anfang des Namens. Wähle die Person aus der Liste.
-3. **Senden.** Klicke auf den blauen Knopf mit dem Pfeil. Am Computer reicht die Eingabetaste.
+3. **Senden.** Klicke rechts auf den Knopf mit dem Papierflieger. Am Computer reicht die Eingabetaste.
 
 Am Computer macht Umschalt und Eingabetaste eine neue Zeile. Auf Handy und Tablet macht die Eingabetaste immer eine neue Zeile, dort sendest du nur mit dem Knopf.
 
 ### Fotos und Videos schicken
 
-Am Computer klickst du auf das Kamera-Zeichen neben dem Feld. Auf dem Handy tippst du auf das **+** links und dann auf «Foto oder Video anhängen» (A). Über dem Feld steht danach „Foto bereit zum Senden“. Schreib bei Bedarf etwas dazu und sende.
+Klicke auf die Kamera im Eingabefeld. Am Computer und auf dem Tablet steht sie links, auf dem Handy rechts (A). Das **+** auf dem Handy zeigt dir noch mehr.
 
 ```screen
 title: Auf dem Handy öffnet das Plus die weiteren Aktionen
 device: phone
 url: /h/chat
-height: 720
+height: 640
 ---
-<div class="ph-app" style="background:#121a26">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Cleaner · Rita Sousa</div></div><div class="row g8"><span class="sq"><i data-i="IconBell"></i></span><span class="lang">DE</span></div></div>
-  <div class="ph-bd" style="gap:10px;opacity:.45">
-    <div style="max-width:85%">
-      <div class="row g6" style="margin-bottom:4px;font-size:12px"><span class="av a2" style="width:22px;height:22px;font-size:9px">LB</span><span style="color:#7dd3fc;font-weight:500">Lea Brunner</span><span style="margin-left:auto;color:#7C8AA0;font-size:11px">08:20</span></div>
-      <div style="margin-left:28px;background:#222E40;color:#E2E8F0;border-radius:4px 14px 14px 14px;padding:7px 11px;font-size:14px">Zimmer 312 braucht ein Babybett.</div>
-    </div>
+<div class="ph-app">
+  <div class="fo-top"><span class="fo-logo"></span><div class="fo-top-user">Rita Sousa<small>Cleaner</small></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="ch" style="width:auto;flex:1;margin:0;padding:6px 14px 0">
+    <div class="ch-strip"><span class="ch-tile"><i data-i="DuoService"></i></span><span class="grow">2 offene Anfragen</span><i data-i="CaretRight" class="fo-caret"></i></div>
+    <div class="ch-day">Heute</div>
+    <div class="ch-msg"><span class="av" style="background:#a7f3d0;color:#064e3b">LB</span><div class="ch-bubble">
+      <div class="ch-author">Lea Brunner<span class="ch-role">Reception</span></div>
+      <div class="ch-end"><span>Zimmer 312 braucht noch zwei Handtücher.</span><span class="ch-time">08:20</span></div>
+    </div></div>
   </div>
-  <div style="position:relative;padding:8px 12px;border-top:1px solid rgba(45,58,79,.6)">
-    <div style="position:absolute;left:12px;bottom:100px;width:256px;border:1px solid var(--bd);border-radius:14px;background:#1E2836;padding:4px 0;box-shadow:0 8px 24px rgba(0,0,0,.4)">
-      <div class="row g12" style="padding:12px 14px;font-size:15px;color:#fff" data-pin="A" data-at="r"><i data-i="camera" class="s20"></i>Foto oder Video anhängen</div>
-      <div class="row g12" style="padding:12px 14px;font-size:15px;color:#fff" data-pin="B" data-at="r"><i data-i="edit" class="s20"></i>Neue Wartungsmeldung</div>
-      <div style="border-top:1px solid var(--bd);margin:4px 0"></div>
-      <div class="row g12" style="padding:12px 14px;font-size:15px;color:#fff" data-pin="C" data-at="r"><span class="av a3" style="width:22px;height:22px;font-size:9px">RS</span>Profilfoto bearbeiten</div>
+  <div style="position:relative;padding:0 14px 8px">
+    <div class="ch-pop" style="position:absolute;left:14px;bottom:78px;width:264px;padding:5px 0">
+      <div class="ch-item" data-pin="B" data-at="r"><i data-i="DuoCamera"></i>Foto oder Video anhängen</div>
+      <div class="ch-item" data-pin="C" data-at="r"><i data-i="DuoWrench"></i>Neue Wartungsmeldung</div>
+      <div style="height:1px;margin:5px 0;background:var(--fo-line)"></div>
+      <div class="ch-item"><span class="av" style="width:22px;height:22px;font-size:9px;background:#99f6e4;color:#134e4a">RS</span>Profilfoto bearbeiten</div>
     </div>
-    <div class="row g8">
-      <span class="sq" style="width:44px;height:44px;border-radius:999px;background:#3B6FA0;color:#fff" data-pin="D" data-at="t"><i data-i="x"></i></span>
-      <div class="inp ph grow" style="border-radius:999px;min-height:44px">Nachricht…</div>
-      <span class="sq" style="width:44px;height:44px;border-radius:999px;background:#3B6FA0;color:#fff"><i data-i="send"></i></span>
-    </div>
+    <div class="ch-box"><span class="ch-tool is-on"><i data-i="IconX"></i></span><span class="ch-input">Nachricht…</span><span class="ch-tool" data-pin="A" data-at="t"><i data-i="DuoCamera"></i></span><span class="ch-send is-off"><i data-i="DuoSend"></i></span></div>
   </div>
-  <div class="tabbar"><div class="tb"><i data-i="IconRooms"></i>Zimmer</div><div class="tb"><i data-i="IconRequests"></i>Anfragen</div><div class="tb on"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs" style="margin-top:0"><div class="fo-tab"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab on"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
 A: Wählt Fotos oder ein Video aus oder öffnet die Kamera.
-B: Meldet einen Schaden an die Technik.
-C: Ändert das Foto, das neben deinem Namen steht.
-D: Das Plus wird zum Kreuz. Ein Tipp darauf schliesst das Menü.
+B: Macht dasselbe. Brauchst du, wenn schon Text im Feld steht, denn dann ist die Kamera im Feld weg.
+C: Meldet einen Schaden an die Technik.
 ```
 
-In einer Nachricht haben bis zu 100 Fotos Platz. Ein Foto darf höchstens 25 MB gross sein, ein Video höchstens 250 MB. Videos werden vor dem Senden verkleinert. Das kann bei langen Videos einen Moment dauern.
+Die Fotos stehen danach klein über dem Text, darunter zum Beispiel „2 Fotos bereit“. Mit dem **×** nimmst du ein Foto wieder weg, mit dem **+** daneben fügst du eines hinzu. Schreib bei Bedarf etwas dazu und sende.
+
+In einer Nachricht haben bis zu 100 Fotos Platz. Ein Foto darf höchstens 25 MB gross sein, ein Video höchstens 250 MB. Videos werden vor dem Senden verkleinert, das kann bei langen Videos einen Moment dauern.
 
 ## Antworten, reagieren, löschen
 
-Halte auf dem Handy den Finger auf eine Nachricht. Am Computer klickst du mit der rechten Maustaste darauf. Es öffnet sich ein Menü:
+Halte auf Handy und Tablet den Finger auf eine Nachricht. Am Computer klickst du mit der rechten Maustaste darauf. Es öffnet sich ein kleines Fenster:
 
-- **Reagieren.** Tippe auf ein Emoji. Weitere findest du unter «Mehr Emojis». Tippst du dasselbe Emoji noch einmal, nimmst du es zurück.
-- **«Antworten».** Deine Nachricht steht dann als Antwort unter einem Zitat. Auf dem Handy geht das auch, wenn du die Nachricht nach rechts wischst.
-- **«Löschen».** Siehst du nur, wenn du Nachrichten löschen darfst, meist an der Rezeption.
+```screen
+title: Das Fenster zu einer Nachricht auf dem Handy
+device: phone
+url: /r/m/chat
+height: 620
+---
+<div class="ph-app">
+  <div class="fo-top"><span class="fo-tool"><i data-i="IconMenu"></i></span><b class="grow" style="padding:0 4px;font-size:19px;font-weight:600">Chat</b><span class="fo-tool"><i data-i="DuoSearch"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div class="ch" style="width:auto;flex:1;margin:0;padding:6px 14px 10px">
+    <div class="ch-day" style="opacity:.6">Heute</div>
+    <div class="ch-pop" style="width:308px;margin-top:4px">
+      <div class="ch-emojis" data-pin="A" data-at="r"><span>👍</span><span>❤️</span><span>😂</span><span>😮</span><span>😢</span><span>🙏</span><span><i data-i="plus" class="s20"></i></span></div>
+      <div style="padding:4px 0"><div class="ch-item" data-pin="B" data-at="r"><i data-i="reply"></i>Antworten</div><div class="ch-item is-danger" data-pin="C" data-at="r"><i data-i="trash"></i>Löschen</div></div>
+    </div>
+    <div class="ch-msg"><span class="av" style="background:#99f6e4;color:#134e4a">RS</span><div class="ch-bubble" style="box-shadow:0 0 0 2px rgba(59,111,160,.5)">
+      <div class="ch-author">Rita Sousa<span class="ch-role">Cleaner</span></div>
+      Zimmer 214 ist fertig, nur die Minibar fehlt noch.
+      <div class="ch-foot"><span class="ch-reaction is-me"><span>👍</span>2</span><span class="ch-reaction" data-pin="D" data-at="r"><span>🙏</span>1</span><span class="ch-time">08:12</span></div>
+      <div class="ch-translated"><i data-i="DuoTranslate"></i>Von KI übersetzt<b>Original anzeigen</b></div>
+    </div></div>
+    <div class="ch-box" style="margin-top:auto"><span class="ch-tool" style="background:var(--fo-tile)"><i data-i="IconPlus"></i></span><span class="ch-input">Nachricht…</span><span class="ch-tool"><i data-i="DuoCamera"></i></span><span class="ch-send is-off"><i data-i="DuoSend"></i></span></div>
+  </div>
+  <div class="fo-tabs" style="margin-top:0"><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab on"><i data-i="DuoChat"></i>Chat</div><div class="fo-tab"><i data-i="DuoLost"></i>Fundsachen</div></div>
+</div>
+---
+A: Tippe auf ein Emoji, um zu reagieren. Das Plus zeigt «Mehr Emojis».
+B: Deine Nachricht bekommt ein Zitat der alten Nachricht.
+C: Siehst du nur, wenn du Nachrichten löschen darfst, meist an der Rezeption.
+D: Die Emojis stehen mit ihrer Anzahl in der Nachricht. Deine eigenen sind umrandet.
+```
+
+- **Mitreagieren.** Tippe auf ein Emoji in der Nachricht (D), um dich anzuschliessen. Tippst du noch einmal darauf, nimmst du deine Reaktion zurück.
+- **Sehen, wer reagiert hat.** Zeige am Computer mit der Maus auf das Emoji.
+- **Schneller antworten.** Wische auf dem Handy die Nachricht nach rechts.
 
 > **Wichtig:** Wer löschen darf, kann jede Nachricht löschen, auch die von anderen. Nach der Frage „Diese Nachricht wirklich löschen?“ ist sie für alle weg.
 
 ## Anfragen und Schäden im Chat
 
-Neue Serviceanfragen und Schadensmeldungen erscheinen im Chat als Karten. So sieht das ganze Haus, was gerade los ist.
+Neue Serviceanfragen und Schadensmeldungen erscheinen im Chat als Karten, so sieht das ganze Haus, was gerade los ist. Ganz oben im Chat steht, wie viele noch offen sind. Ein Klick darauf zeigt die Liste, und von dort springst du zur Karte.
 
-| Karte | Was du dort tust |
-| --- | --- |
-| «Serviceanfrage» | Zeigt Zimmer, Wunsch und Stand, zum Beispiel «Offen» oder «Übernommen». Im Housekeeping tippst du auf «Übernehmen» und später auf «Erledigt markieren». |
-| «Schadensmeldung» | Zeigt Foto, Zimmer und Beschreibung. Wer Schäden bearbeitet, wählt direkt auf der Karte «Gemeldet», «Bestätigt» oder «Erledigt». |
+### Serviceanfragen erledigen
 
-Erledigte Karten schrumpfen auf eine Zeile. Ein Klick darauf öffnet sie wieder. Was noch offen ist, zählt der graue Streifen oben (B). Mit «anzeigen» siehst du die Liste, ein Klick springt zur Karte.
+Die Karte zeigt das Zimmer, den Wunsch und den Stand. Im Housekeeping arbeitest du direkt auf der Karte:
 
-Eine neue Anfrage oder Meldung legst du direkt im Chat an, mit «Neue Serviceanfrage» oder «Neue Wartungsmeldung». Wie die Formulare funktionieren, steht in den Anleitungen SRV-01 und SRV-03.
+1. **Übernehmen.** Tippe auf «Übernehmen». Auf der Karte steht jetzt dein Name.
+2. **Erledigen.** Bist du fertig, tippe auf «Erledigt markieren».
+
+### Schadensmeldungen bearbeiten
+
+Die Karte zeigt mit drei Schritten, wie weit ein Schaden ist. Wer Schäden bearbeitet, sieht dazu einen Knopf für den nächsten Schritt.
+
+```screen
+title: Eine neue Schadensmeldung, darunter eine erledigte
+device: bare
+width: 700
+height: 300
+cover: nein
+---
+<div class="ch" style="width:460px;padding:20px 0">
+  <div class="ch-msg ch-card is-damage"><span class="av" style="background:#99f6e4;color:#134e4a">RS</span><div class="ch-bubble">
+    <div class="ch-author">Rita Sousa<span class="ch-role">Cleaner</span><span class="ch-time">08:26</span></div>
+    <div class="row top" style="gap:14px"><div class="grow">
+      <div class="ch-head"><span class="ch-tile"><i data-i="DuoWrench"></i></span><span class="ch-title">Zimmer 118 · Bad<small>Schadensmeldung</small></span></div>
+      <div class="ch-text">Der Duschkopf tropft.</div>
+      <div class="ch-translated"><i data-i="DuoTranslate"></i>Von KI übersetzt<b>Original anzeigen</b></div></div>
+      <div data-pin="A" data-at="r"><div class="ch-thumb" style="background:#8fa5ba"><svg viewBox="0 0 84 84" width="84" height="84"><path d="M0 28h84M0 56h84M28 0v84M56 0v84" stroke="#a9bccd" stroke-width="2"/><path d="M42 0v22" stroke="#3c4e63" stroke-width="5"/><path d="M24 34a18 13 0 0 1 36 0z" fill="#3c4e63"/><path d="M33 42v7M42 45v9M51 42v7" stroke="#e6f0fa" stroke-width="3" stroke-linecap="round"/></svg><i data-i="expand"></i></div></div>
+    </div>
+    <div class="row " style="gap:12px 18px;margin:14px 0 0 47px"><div class="ch-steps" data-pin="B" data-at="l"><span class="is-reached is-now">Gemeldet</span><span>Bestätigt</span><span>Erledigt</span></div><span class="ch-next" data-pin="C" data-at="r">Bestätigen</span></div>
+  </div></div>
+  <div style="margin-left:42px"><div class="ch-slim" data-pin="D" data-at="r"><span class="ch-tile"><i data-i="DuoCheck"></i></span><span class="grow">Schaden 207 · Möbel</span><span class="ch-pill is-green">Erledigt</span></div></div>
+</div>
+---
+A: Ein Klick zeigt das Foto gross.
+B: Die drei Schritte. Der fette ist der aktuelle.
+C: Bringt die Meldung einen Schritt weiter.
+D: Erledigtes schrumpft auf eine Zeile. Ein Klick öffnet die Karte wieder.
+```
+
+1. **Bestätigen.** Klicke auf «Bestätigen» (C), sobald du die Meldung gesehen hast.
+2. **Abschliessen.** Ist der Schaden behoben, klicke auf «Erledigt markieren». Der Knopf steht an derselben Stelle.
+
+Hast du dich verklickt, klicke bei den drei Schritten (B) auf den richtigen.
+
+### Neue Anfrage oder Meldung
+
+Beides legst du direkt im Eingabefeld an. Am Computer klickst du auf das **+** für «Neue Serviceanfrage» oder auf den Schraubenschlüssel für «Neue Wartungsmeldung». Auf dem Handy tippst du zuerst auf das **+** und wählst dann aus.
+
+Wie die Formulare funktionieren, steht in den Anleitungen SRV-01 und SRV-03.
 
 ## Ankündigungen lesen
 
-Wichtige Mitteilungen für alle kommen als Ankündigung. Du bekommst dazu eine Nachricht aufs Handy. Beim nächsten Öffnen von PrizeBern erscheint sie einmal als Fenster. Danach steht sie als roter Balken oben im Chat, bis sie abläuft.
+Wichtige Mitteilungen für alle kommen als Ankündigung. Beim nächsten Öffnen von PrizeBern erscheint sie einmal als Fenster. Danach steht sie als roter Balken oben im Chat, bis sie abläuft.
 
 ```screen
 title: Eine neue Ankündigung mit Abstimmung erscheint beim Öffnen
-device: bare
-width: 760
-height: 480
+device: phone
+url: /h
+height: 610
 ---
-<div style="height:480px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.65)">
-  <div style="width:448px;border:1px solid #8A2A36;border-radius:18px;background:#1E2836;overflow:hidden">
-    <div class="row g8" style="background:#7A1F2B;color:#FFE4E6;padding:10px 16px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3.5 10.5v3a1 1 0 001 1h2.2L14 18.5v-13L6.7 9.5H4.5a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 14.5l1.4 4.5h2.3l-1-3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M17.5 9.2a3.5 3.5 0 010 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span style="font-size:13px;font-weight:600">Ankündigung</span><span style="margin-left:auto;padding-left:12px;font-size:12px;color:#FECDD3" data-pin="A" data-at="l">noch 5 Tage</span></div>
+<div style="display:flex;flex-direction:column;background:#070b11">
+  <div class="fo-top" style="opacity:.35"><span class="fo-logo"></span><div class="fo-top-user">Rita Sousa<small>Cleaner</small></div><span class="fo-tool"><span class="flag de"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div style="margin:auto 12px 12px;border:1px solid #8a2a36;border-radius:18px;background:#1e2836;overflow:hidden">
+    <div class="row g8" style="background:#7a1f2b;color:#ffe4e6;padding:10px 16px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3.5 10.5v3a1 1 0 001 1h2.2L14 18.5v-13L6.7 9.5H4.5a1 1 0 00-1 1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 14.5l1.4 4.5h2.3l-1-3.6" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M17.5 9.2a3.5 3.5 0 010 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span style="font-size:13px;font-weight:600">Ankündigung</span><span style="margin-left:auto;font-size:12px;color:#fecdd3" data-pin="A" data-at="l">noch 5 Tage</span></div>
     <div style="padding:14px 16px 16px">
-      <div style="font-size:19px;font-weight:600;color:#fff">Weihnachtsessen am 20. Dezember</div>
+      <div style="font-size:19px;font-weight:600;line-height:1.35;color:#fff">Weihnachtsessen am 20. Dezember</div>
       <div style="font-size:12px;color:var(--mu);margin-top:4px">von Sandra Huber · 13.12.2026, 09:15</div>
-      <div style="margin-top:12px;font-size:15px;line-height:1.55;color:#E2E8F0">Wir feiern ab 19 Uhr im Restaurant. Bitte stimmt bis Mittwoch ab, damit die Küche planen kann.</div>
-      <div style="margin-top:16px;font-size:12px;font-weight:500;color:var(--mu)"><span data-pin="B" data-at="r" style="display:inline-block;padding-right:12px">Abstimmung</span></div>
-      <div class="col" style="gap:8px;margin-top:8px">
-        <div class="row g12" style="min-height:44px;border:1px solid var(--bd);border-radius:10px;padding:0 12px;background:rgba(255,255,255,.03);font-size:15px;color:#fff"><span style="width:18px;height:18px;border-radius:999px;border:1.5px solid rgba(148,163,184,.7)"></span>Ich komme</div>
+      <div style="margin-top:12px;font-size:15px;line-height:1.6;color:#e2e8f0">Wir feiern ab 19 Uhr im Restaurant. Bitte stimmt bis Mittwoch ab, damit die Küche planen kann.</div>
+      <div style="margin-top:16px;font-size:12px;font-weight:500;color:var(--mu)">Abstimmung</div>
+      <div class="col" style="gap:8px;margin-top:10px">
+        <div class="row g12" style="min-height:44px;border:1px solid var(--bd);border-radius:10px;padding:0 12px;background:rgba(255,255,255,.03);font-size:15px;color:#fff"><span style="width:18px;height:18px;border-radius:999px;border:1.5px solid rgba(148,163,184,.7)"></span><span data-pin="B" data-at="r">Ich komme</span></div>
         <div class="row g12" style="min-height:44px;border:1px solid var(--bd);border-radius:10px;padding:0 12px;background:rgba(255,255,255,.03);font-size:15px;color:#fff"><span style="width:18px;height:18px;border-radius:999px;border:1.5px solid rgba(148,163,184,.7)"></span>Ich komme nicht</div>
       </div>
       <div style="margin-top:8px;font-size:12px;color:var(--mu)">12 Personen haben abgestimmt</div>
     </div>
-    <div class="row" style="border-top:1px solid var(--bd);padding:12px 16px;justify-content:flex-end"><span class="btn" style="min-width:132px;background:rgba(255,255,255,.06);color:var(--mu);font-weight:600" data-pin="C" data-at="l">Schließen in 3</span></div>
+    <div class="row" style="border-top:1px solid var(--bd);padding:12px 16px;justify-content:flex-end"><span class="btn" style="min-width:132px;min-height:44px;background:rgba(255,255,255,.06);color:var(--mu);font-size:15px;font-weight:600" data-pin="C" data-at="l">Schließen in 3</span></div>
   </div>
 </div>
 ---
@@ -221,6 +287,34 @@ C: Nach 5 Sekunden heisst der Knopf «Verstanden».
 
 Später öffnest du die Ankündigung mit einem Klick auf den roten Balken im Chat. Dort kannst du deine Stimme auch noch ändern. Tippst du deine Antwort noch einmal an, nimmst du sie zurück.
 
+## Benachrichtigungen vom Chat
+
+Schreibt jemand im Chat, bekommen alle anderen eine Benachrichtigung. Auf dem Handy erscheint sie als kleines Fenster, auch wenn PrizeBern gerade zu ist. Oben steht der Name der Person. Du liest den Anfang der Nachricht in deiner Sprache.
+
+```screen
+title: So kommen die Benachrichtigungen auf dem iPhone an
+device: phone
+url: /h
+height: 520
+---
+<div style="display:flex;flex-direction:column;align-items:flex-start;gap:17px;padding:26px 22px 20px;background:linear-gradient(170deg,#33475f,#141d2a)">
+  <div style="align-self:center;margin-bottom:16px;text-align:center;color:#fff"><div style="font-size:17px;font-weight:500">Sonntag, 13. Dezember</div><div style="font-size:72px;font-weight:600;line-height:1.05;letter-spacing:-0.03em">9:41</div></div>
+  <div class="ios" data-pin="A" data-at="tr"><span class="ios-app"></span><div class="grow"><b>Lea Brunner hat dich erwähnt</b>@Rita Sousa Kannst du kurz in Zimmer 312 schauen?</div></div>
+  <div class="ios" data-pin="B" data-at="tr"><span class="ios-app"></span><div class="grow"><b>Marco Keller · Team-Chat</b>Danke, ich gebe es weiter.</div></div>
+  <div class="ios" data-pin="C" data-at="tr"><span class="ios-app"></span><div class="grow"><b>Ankündigung · Weihnachtsessen am 20. Dezember</b>Wir feiern ab 19 Uhr im Restaurant. Bitte stimmt bis Mittwoch ab…</div></div>
+</div>
+---
+A: Jemand hat dich mit @ erwähnt.
+B: Eine neue Nachricht im Chat.
+C: Eine neue Ankündigung für alle.
+```
+
+- **Öffnen.** Tippe auf die Benachrichtigung. PrizeBern springt zur Nachricht und hebt sie kurz hervor.
+- **Später lesen.** Alle Benachrichtigungen findest du auch in der Glocke unter «Chat».
+- **Weniger bekommen.** Tippe auf die Glocke. Unten bei «Meldungen aus dem Chat» wählst du «Alle», «Nur @» oder «Aus». Bei «Nur @» hörst du nur noch von Nachrichten, in denen du erwähnt wirst.
+
+> **Hinweis:** Ankündigungen bekommst du bei jeder Einstellung. Auf dem iPhone kommen Benachrichtigungen nur an, wenn PrizeBern als App auf dem Home-Bildschirm liegt. Wie das geht, steht in GRU-01.
+
 ## Wenn etwas nicht klappt
 
 | Problem | Was du tust |
@@ -229,7 +323,7 @@ Später öffnest du die Ankündigung mit einem Klick auf den roten Balken im Cha
 | „Das Foto ist zu groß (maximal 25 MB).“ | Wähle ein kleineres Foto oder mach einen Screenshot davon. |
 | „Das Video ist zu groß …“ | Schick ein kürzeres Video oder teile es in zwei auf. |
 | Unten fehlt das Feld zum Schreiben. | Du kannst den Chat nur lesen. Gib dem Admin Bescheid, wenn du schreiben musst. |
-| „Chat konnte nicht geladen werden.“ | Lade die Seite neu. Hilft das nicht, prüfe das Internet. |
+| Der Chat bleibt leer oder zeigt lange „Laden…“. | Lade die Seite neu. Hilft das nicht, prüfe das Internet. |
 
 ## Häufige Fragen
 
@@ -237,21 +331,13 @@ Später öffnest du die Ankündigung mit einem Klick auf den roten Balken im Cha
 
 Nein. Bitte jemanden, der löschen darf, die Nachricht zu löschen, und schreib sie neu.
 
-### Wer bekommt eine Benachrichtigung?
-
-Jede neue Nachricht wird allen anderen gemeldet, oben steht der Name der Person. Wer erwähnt wird, bekommt „… hat dich erwähnt“, die anderen „… hat … erwähnt“. Den Anfang der Nachricht liest du in deiner Sprache.
-
-Die Benachrichtigungen findest du in der Glocke unter «Chat» (siehe GRU-01). Ein Klick darauf springt zur Nachricht und hebt sie kurz hervor.
-
-Ist dir das zu viel, tippe auf die Glocke. Unten bei «Meldungen aus dem Chat» wählst du «Alle», «Nur @» oder «Aus». Bei «Nur @» hörst du nur noch von Nachrichten, in denen du erwähnt wirst. Ankündigungen kommen immer an.
-
 ### Sehen andere, wie ich abgestimmt habe?
 
 Nach deiner Stimme siehst du die Prozente aller Antworten. Wer was gewählt hat, sieht nur ein Admin.
 
 ### Die Übersetzung klingt falsch. Was tun?
 
-Schau dir mit dem Pfeil-Zeichen das Original an. Bei wichtigen Dingen wie Zimmernummern oder Uhrzeiten frag kurz nach.
+Tippe unter der Nachricht auf «Original anzeigen». Bei wichtigen Dingen wie Zimmernummern oder Uhrzeiten frag kurz nach.
 
 ### Wer schreibt Ankündigungen?
 

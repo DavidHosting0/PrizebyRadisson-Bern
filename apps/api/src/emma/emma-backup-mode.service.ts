@@ -3,6 +3,7 @@ import type { EmmaBackupModeState } from '@housekeeping/shared';
 import { resolveBackupModeWithNightAudit } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmmaIntegrationAlertService } from './emma-integration-alert.service';
+import { reservationSyncFailingSince } from './reservation-sync-outage';
 
 const EMMA_BACKUP_MODE_KEY = 'emmaBackupMode';
 
@@ -65,17 +66,17 @@ export class EmmaBackupModeService {
   }
 
   async getState(now = new Date()): Promise<EmmaBackupModeState> {
-    const [pushAlert, manual, lastSyncRun] = await Promise.all([
+    const [pushAlert, manual, syncFailingSince] = await Promise.all([
       this.integrationAlert.getState(),
       this.getManualState(),
-      this.prisma.reservationSyncRun.findFirst({ orderBy: { startedAt: 'desc' } }),
+      reservationSyncFailingSince(this.prisma),
     ]);
 
     const resolved = resolveBackupModeWithNightAudit({
       pushActive: pushAlert.active,
       pushSince: pushAlert.since,
-      reservationSyncError: lastSyncRun?.status === 'error',
-      reservationSyncErrorSince: lastSyncRun?.finishedAt?.toISOString() ?? null,
+      reservationSyncError: syncFailingSince !== null,
+      reservationSyncErrorSince: syncFailingSince?.toISOString() ?? null,
       manual: manual.manual === true,
       now,
     });

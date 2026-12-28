@@ -36,6 +36,7 @@ import { fetchEmmaReservationDetailFromJar } from './emma-reservation-detail-fet
 import { fetchEmmaHouseStatusFromJar } from './emma-house-status-fetch';
 import { fetchEmmaReservationFolioFromJar } from './emma-reservation-folio-fetch';
 import { fetchEmmaInvoicePdf, fetchEmmaInvoices, type EmmaInvoice } from './emma-invoice-fetch';
+import { fetchEmmaOpenBalancesFromJar } from './emma-open-balance-fetch';
 import { fetchEmmaOccupancyFromJar, type EmmaOccupancyDay } from './emma-occupancy-fetch';
 import { moveEmmaFolioChargeFromJar, moveEmmaFolioChargesFromJar } from './emma-folio-move-charge';
 import { clearStaleEmmaFolioPostBlock } from './emma-folio-edit-session';
@@ -58,6 +59,7 @@ import type {
   EmmaMoveFolioChargeParams,
   EmmaMoveFolioChargeResult,
   EmmaMoveFolioChargesParams,
+  OpenBalance,
 } from '@housekeeping/shared';
 import { todayIsoDate } from '../reservations/reservation-sensitive';
 
@@ -773,6 +775,12 @@ export class EmmaService {
       jar = await this.loadEmmaHttpJar();
     }
     return { jar, baseUrl, hotelId, sapClient };
+  }
+
+  /** Read-only: what is open on the folios of these reservations. Unreadable ones are missing in the answer. */
+  async fetchOpenBalancesFromEmma(reservationIds: string[], hotelId: string): Promise<Map<string, OpenBalance>> {
+    const { jar, baseUrl, sapClient } = await this.readSession('Open balances');
+    return fetchEmmaOpenBalancesFromJar(jar, baseUrl, { hotelId, sapClient, reservationIds });
   }
 
   /** Read-only: the invoices of a reservation, as Folio Management lists them. */

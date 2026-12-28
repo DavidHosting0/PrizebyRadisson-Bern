@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import clsx from 'clsx';
 import type { Me } from '@/lib/api';
+import { useAuth } from '@/lib/auth-context';
 import { matchNavHref } from '@/lib/nav-areas';
 import { getHomePath } from '@/lib/permission-routes';
 import { resolveChatTitlePrefix, userTitlePrefixLabel } from '@/lib/userTitlePrefix';
@@ -12,15 +15,19 @@ import { LanguageSwitcher } from '@/components/i18n/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { NotificationsRuntime } from '@/components/notifications/NotificationsRuntime';
 import { PushPermissionBanner } from '@/components/notifications/PushPermissionBanner';
+import { CaretRight } from '@/components/nav/duotone-icons';
 import { PhoneTabs, type PhoneTab } from '@/components/nav/PhoneTabs';
 import { ThemeToggle } from '@/components/nav/ThemeToggle';
+import { UserPhoto } from '@/components/nav/UserPhoto';
+import { ProfilePhotoSheet } from '@/components/profile/ProfilePhotoSheet';
 import './category-nav.css';
 import './phone-shell.css';
 
 /**
- * Frame of housekeeping, technicians and kitchen: a header with logo, name, language, light/dark
- * and notifications, and a bar at the bottom with all pages. Same look as PhoneShell; on tablets
- * the bar is lower and stays in the middle.
+ * Frame of housekeeping, technicians and kitchen: a header with the sign from the logo, the
+ * signed-in person (opens the profile with the sign-out), language, light/dark and notifications,
+ * and a bar at the bottom with all pages. Same look as PhoneShell; on tablets the bar stays in the
+ * middle.
  */
 export function TabShell({
   tabs,
@@ -39,6 +46,10 @@ export function TabShell({
   full?: boolean;
   children: ReactNode;
 }) {
+  const { logout } = useAuth();
+  const router = useRouter();
+  const tProfile = useTranslations('profile');
+  const [profileOpen, setProfileOpen] = useState(false);
   const chat = path === `${rootHref}/chat` || path.startsWith(`${rootHref}/chat/`);
   const fills = full || chat;
   const activeHref = matchNavHref(path, tabs.map((tab) => tab.href), rootHref);
@@ -48,13 +59,25 @@ export function TabShell({
       <div className="fo-phone-app">
         <header className="fo-top">
           <Link href={getHomePath(user)} className="fo-top-brand" title="Prize by Radisson Bern">
-            {/* eslint-disable-next-line @next/next/no-img-element -- 8 kB, same file as in the sidebar */}
-            <img src="/prize-logo.png" alt="Prize by Radisson Bern" width={224} height={142} />
+            {/* eslint-disable-next-line @next/next/no-img-element -- small, cut from PrizeByRadisson.png */}
+            <img src="/prize-sign.png" alt="Prize by Radisson Bern" width={130} height={176} />
           </Link>
-          <span className="fo-top-user">
-            {user.name}
-            <small>{userTitlePrefixLabel(resolveChatTitlePrefix(user))}</small>
-          </span>
+          <button
+            type="button"
+            className="fo-top-user"
+            onClick={() => setProfileOpen(true)}
+            title={tProfile('openProfile')}
+            aria-haspopup="dialog"
+          >
+            <span className="fo-photo">
+              <UserPhoto user={user} />
+            </span>
+            <span className="fo-top-name">
+              {user.name}
+              <small>{userTitlePrefixLabel(resolveChatTitlePrefix(user))}</small>
+            </span>
+            <CaretRight className="fo-caret" />
+          </button>
           <LanguageSwitcher touch onDark />
           <ThemeToggle className="fo-tool" />
           <NotificationBell variant="bar" />
@@ -67,6 +90,14 @@ export function TabShell({
         <PhoneTabs tabs={tabs} activeHref={activeHref} />
       </div>
       {!chat && <InstallAppBanner />}
+      <ProfilePhotoSheet
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onSignOut={() => {
+          logout();
+          router.replace('/login');
+        }}
+      />
     </div>
   );
 }
