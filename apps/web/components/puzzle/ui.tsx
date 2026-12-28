@@ -205,6 +205,7 @@ export function WorkChip({ row }: { row: Pick<PuzzelTicketRow, 'draftState' | 'a
   if (state === 'needs_invoice' && reservation) {
     return <Chip tone={reservation === 'found' ? 'ok' : 'warn'}>{t(`filter.reservationLong.${reservation}`)}</Chip>;
   }
+  if (row.analysis?.forward && (!state || state === 'superseded' || state === 'discarded')) return <Chip tone="ok">{t('forward.chip')}</Chip>;
   if (state && state !== 'superseded') return <DraftStateChip state={state} />;
   if (!row.analysis) return <Chip tone="muted">{t('categoryNone')}</Chip>;
   return null;

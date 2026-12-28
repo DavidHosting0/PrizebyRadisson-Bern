@@ -2000,11 +2000,25 @@
       "reference": "Referans / sipariş no.",
       "billing_email": "Fatura e-postası",
       "split": "Bölme",
+      "combined": "Toplu fatura",
       "remove_charge": "Kalem kaldır",
       "amount": "Tutar",
       "payment": "Ödeme",
       "stay_dates": "Konaklama tarihleri",
       "other": "Diğer"
+    },
+    "forward": {
+      "chip": "İlet",
+      "title": "Muhasebe için değil: bir seyahat acentesi bir rezervasyonun onaylanmasını istiyor.",
+      "text": "Puzzel e-postayı {to} adresine iletir ve talebi “{status}” yapar.",
+      "send": "İlet ve çöz",
+      "sending": "İletiliyor …",
+      "sent": "İletildi. Talep çözüldü.",
+      "failed": "İletilmedi.",
+      "unclear": "Lütfen Puzzel’de kontrol et.",
+      "answerInstead": "Bunun yerine kendin yanıtla",
+      "byHand": "{to} adresine ilet ve “{status}” yap",
+      "confirm": "Bu talebin en yeni e-postası {to} adresine iletilsin ve talep “{status}” yapılsın mı?"
     },
     "topic": {
       "invoice": "Fatura",
@@ -2013,6 +2027,7 @@
       "complaint": "Şikâyet",
       "cancellation": "İptal",
       "booking": "Rezervasyon",
+      "reconfirmation": "Acente için onay",
       "lost_and_found": "Kayıp eşya",
       "tax": "Vergi",
       "information": "Bilgi",
@@ -2031,6 +2046,7 @@
       },
       "unavailable": "Bu otel için EMMA girişi tanımlı değil, bu yüzden rezervasyon aranmıyor.",
       "notYet": "Henüz aranmadı",
+      "noAnswer": "EMMA henüz yanıt vermedi",
       "foundHidden": "Rezervasyon bulundu (hangisi olduğunu yalnızca rezervasyon erişimi olanlar görür)",
       "choose": "{count, plural, one {Bir rezervasyon uygun olabilir, lütfen kontrol edin} other {# rezervasyon uygun olabilir, lütfen seçin}}",
       "chooseHidden": "Kesin değil: rezervasyon erişimi olan biri seçmeli",
@@ -2067,6 +2083,7 @@
         "colleague": "Gönderen: misafirle aynı şirket (e-posta adresi)",
         "company": "Gönderen: rezervasyondaki şirket adına yazıyor",
         "name": "Gönderen: rezervasyondaki ad, konaklama bilgileri uyuyor",
+        "code": "Gönderen: bu rezervasyonun kodunu kendisi yazdı",
         "name_only": "Göndereni kontrol edin: yalnızca ad uyuyor. E-postada kesin bir gün veya numara yok.",
         "other_email": "Göndereni kontrol edin: ad aynı, ama rezervasyonda başka bir e-posta adresi var.",
         "last_name": "Göndereni kontrol edin: yalnızca soyadı uyuyor.",
@@ -2156,7 +2173,9 @@
       "waiting": "Sırada",
       "fetching": "Alınıyor ve uyarlanıyor …",
       "writing": "Yazılıyor …",
-      "ready": "Kontrole hazır",
+      "ready": "Göndermeye hazır",
+      "waitingEmma": "EMMA bekleniyor",
+      "waitsForEmma": "EMMA şu anda yanıt vermiyor. EMMA rezervasyonu kontrol eder etmez yanıt kendiliğinden yazılır.",
       "notNeeded": "Gerekli değil",
       "confirmIt": "Lütfen onayla",
       "pdfs": "{count, plural, one {# PDF eklendi} other {# PDF eklendi}}",
@@ -2373,7 +2392,8 @@
       "type": {
         "ASSIGN": "Üstlenme",
         "STATUS": "Durum: {status}",
-        "REPLY": "Yanıt · sonra {status}"
+        "REPLY": "Yanıt · sonra {status}",
+        "FORWARD": "{to} adresine iletildi · sonra {status}"
       },
       "state": {
         "QUEUED": "Bekliyor",

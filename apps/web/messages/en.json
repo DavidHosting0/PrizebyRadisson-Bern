@@ -2037,11 +2037,25 @@
       "reference": "Reference / PO number",
       "billing_email": "Billing email",
       "split": "Split",
+      "combined": "One invoice for all",
       "remove_charge": "Remove item",
       "amount": "Amount",
       "payment": "Payment",
       "stay_dates": "Stay dates",
       "other": "Other"
+    },
+    "forward": {
+      "chip": "Forward",
+      "title": "Not for billing: a travel agency wants a reservation confirmed.",
+      "text": "Puzzel forwards the email to {to} and sets the ticket to “{status}”.",
+      "send": "Forward & resolve",
+      "sending": "Forwarding …",
+      "sent": "Forwarded. The ticket is resolved.",
+      "failed": "Not forwarded.",
+      "unclear": "Please check in Puzzel.",
+      "answerInstead": "Answer it yourself instead",
+      "byHand": "Forward to {to} and set to “{status}”",
+      "confirm": "Forward the newest email of this ticket to {to} and set the ticket to “{status}”?"
     },
     "topic": {
       "invoice": "Invoice",
@@ -2050,6 +2064,7 @@
       "complaint": "Complaint",
       "cancellation": "Cancellation",
       "booking": "Booking",
+      "reconfirmation": "Confirmation for agency",
       "lost_and_found": "Lost and found",
       "tax": "Tax",
       "information": "Information",
@@ -2068,6 +2083,7 @@
       },
       "unavailable": "No EMMA login is set up for this hotel, so no reservations are searched.",
       "notYet": "Not searched yet",
+      "noAnswer": "EMMA has not answered yet",
       "foundHidden": "Reservation found (only people with access to reservations see which one)",
       "choose": "{count, plural, one {One reservation could fit, please check} other {# reservations could fit, please choose}}",
       "chooseHidden": "Not clear: someone with access to reservations has to choose",
@@ -2104,6 +2120,7 @@
         "colleague": "Sender: same company as the guest (email address)",
         "company": "Sender: writes for the company on the reservation",
         "name": "Sender: name on the reservation, details of the stay match",
+        "code": "Sender: named the booking code of this reservation",
         "name_only": "Check the sender: only the name matches. The email gives no exact day and no number.",
         "other_email": "Check the sender: same name, but the reservation has a different email address.",
         "last_name": "Check the sender: only the last name matches.",
@@ -2193,7 +2210,9 @@
       "waiting": "Next",
       "fetching": "Being fetched and adjusted …",
       "writing": "Being written …",
-      "ready": "Ready to check",
+      "ready": "Ready to send",
+      "waitingEmma": "Waiting for EMMA",
+      "waitsForEmma": "EMMA is not answering right now. The reply is written by itself as soon as EMMA has checked the reservation.",
       "notNeeded": "Not needed",
       "confirmIt": "Please confirm",
       "pdfs": "{count, plural, one {# PDF attached} other {# PDFs attached}}",
@@ -2410,7 +2429,8 @@
       "type": {
         "ASSIGN": "Take over",
         "STATUS": "Status: {status}",
-        "REPLY": "Reply · then {status}"
+        "REPLY": "Reply · then {status}",
+        "FORWARD": "Forwarded to {to} · then {status}"
       },
       "state": {
         "QUEUED": "Waiting",

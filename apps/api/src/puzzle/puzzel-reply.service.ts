@@ -5,18 +5,21 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService, aiInputOf } from './puzzel-ai.service';
 import { planDraft, sendStateOf } from './puzzel-draft-logic';
+import { isForForwarding } from './puzzel-forward';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails, type AnalysisDetails } from './puzzel-guest-request';
 import type { PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
-import { expectsNoReply, replyBasis, replyDue, type WrittenReply } from './puzzel-reply';
+import { awaitsEmma, expectsNoReply, needsReservation, replyBasis, replyDue, type WrittenReply } from './puzzel-reply';
 import { ACTIVE_TICKET_STATUSES, fitsMails, latestMail, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /**
  * Has the AI write a ticket's reply after its reservations were searched, and
- * hands it to the draft. Also catches up: a reply that failed, a draft that
- * asks the guest for details although a later search found the reservation,
- * and one that promises an invoice Expedia sends. Never sends anything.
+ * hands it to the draft. While EMMA has not answered there is no reply yet
+ * (the user's rule), unless a person asks for one. Also catches up: a reply
+ * that failed or waited for EMMA, a draft that asks the guest for details
+ * although a later search found the reservation, and one that promises an
+ * invoice Expedia sends or nobody can find. Never sends anything.
  */
 
 /** Replies caught up per sync run. */
@@ -145,10 +148,12 @@ export class PuzzelReplyService {
     // Newer mails came in: their analysis brings its own reply.
     const usable = isDraftWanted(ticket, force) && (force || fitsMails(analysis.messagesHash, ticket.messages));
     const stored = normalizeAnalysisDetails(analysis.details);
-    const details = usable ? await this.withPlatformInvoices(ticketId, analysis, stored, invoices) : stored;
-    const due = usable && isReplyDue(ticket, details, force);
+    const details = usable ? await this.withInvoiceFacts(ticketId, analysis, stored, invoices) : stored;
+    const due = usable && isReplyDue(ticket, details, force) && (force || !(await this.waitsForEmma(ticket)));
     if (due) {
-      const reply = expectsNoReply(analysis.category, details) ? NO_REPLY : await this.ask(ticketId, ticket, details);
+      // What is forwarded needs no reply, unless a person asks for one.
+      const silent = expectsNoReply(analysis.category, details) || (!force && isForForwarding(analysis.category, details));
+      const reply = silent ? NO_REPLY : await this.ask(ticketId, ticket, details);
       const kept = await this.store(ticketId, analysis, { suggestedReply: reply.text }, { replyKind: reply.kind, replyBasis: replyBasis(details) });
       if (!kept) {
         this.log.log(`[Puzzel] Ticket ${ticket.reference}: Antwort verworfen (Analyse inzwischen neu)`);
@@ -161,13 +166,15 @@ export class PuzzelReplyService {
 
   /**
    * Before the reply is written: does Expedia send the invoice of a confirmed
-   * stay? Kept before the AI is asked, so a reply that fails now is still due.
+   * stay, is there one at all, and does the guest have to say more for it?
+   * Kept before the AI is asked, so a reply that fails now is still due.
    */
-  private async withPlatformInvoices(ticketId: string, analysis: AnalysisVersion, details: AnalysisDetails, invoices: PuzzelInvoiceBridge): Promise<AnalysisDetails> {
-    const platformInvoices = await this.drafts.platformInvoices(details, invoices);
-    if (!platformInvoices || JSON.stringify(platformInvoices) === JSON.stringify(details.platformInvoices)) return details;
-    await this.store(ticketId, analysis, {}, { platformInvoices });
-    return { ...details, platformInvoices };
+  private async withInvoiceFacts(ticketId: string, analysis: AnalysisVersion, details: AnalysisDetails, invoices: PuzzelInvoiceBridge): Promise<AnalysisDetails> {
+    const facts = await this.drafts.invoiceFacts(details, invoices);
+    const { platformInvoices, invoiceGaps } = details;
+    if (!facts || JSON.stringify(facts) === JSON.stringify({ platformInvoices, invoiceGaps })) return details;
+    await this.store(ticketId, analysis, {}, facts);
+    return { ...details, ...facts };
   }
 
   private async ask(ticketId: string, ticket: Parameters<typeof aiInputOf>[0], details: AnalysisDetails): Promise<WrittenReply> {
@@ -225,7 +232,7 @@ export class PuzzelReplyService {
         orderBy: { lastActivityAt: { sort: 'desc', nulls: 'last' } },
       });
       const due: TicketState[] = [];
-      for (const t of tickets) if (this.wanted(t) && !(await this.searchComesFirst(t))) due.push(t);
+      for (const t of tickets) if (this.wanted(t) && !(await this.waitsForEmma(t))) due.push(t);
       if (!due.length || !(await this.ai.isConfigured())) return warnings;
       for (const t of due.slice(0, REPLIES_PER_RUN)) {
         try {
@@ -242,10 +249,18 @@ export class PuzzelReplyService {
     return warnings;
   }
 
-  /** Its reservations were never searched (the analysis is just being made, or was cut off); retryOpenTickets does that. */
-  private async searchComesFirst(t: TicketState): Promise<boolean> {
+  /**
+   * No reply yet: EMMA has not said whether it knows the reservations. Either
+   * it did not answer, or nobody has searched (the analysis is just being made,
+   * or was cut off). retryOpenTickets asks again. A hotel without an EMMA
+   * sign-in is not waited for.
+   */
+  async waitsForEmma(t: Pick<TicketState, 'team'> & { analysis: { category: string; details: Prisma.JsonValue | null } | null }): Promise<boolean> {
     if (!t.analysis || t.analysis.category === 'SPAM') return false;
     const details = normalizeAnalysisDetails(t.analysis.details);
-    return !details.reservationSearch && details.requests.length > 0 && this.hotels.canSearch(await this.hotels.ofTeam(t.team));
+    if (awaitsEmma(details)) return true;
+    if (details.reservationSearch || !details.requests.length) return false;
+    const hotel = await this.hotels.ofTeam(t.team);
+    return !!hotel && (hotel.home || details.requests.some(needsReservation));
   }
 }

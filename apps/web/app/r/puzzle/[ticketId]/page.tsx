@@ -7,6 +7,7 @@ import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { TicketActionPanel, assignedByName } from '@/components/puzzle/TicketActions';
+import { ForwardBanner, useForwarding } from '@/components/puzzle/Forwarding';
 import { TicketThread } from '@/components/puzzle/TicketThread';
 import { RelatedCard, ReservationCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
 import { BackLink, Banner, DraftStateChip, LINK_BTN, NextStepButton, OpenInPuzzel, useNextStepKey } from '@/components/puzzle/ui';
@@ -14,7 +15,10 @@ import { isForbidden, useListPosition, usePuzzelTicket } from '@/components/puzz
 import { apiErrorText } from '@/lib/puzzel';
 import { REPLY_STATUSES } from '@/lib/puzzel-review';
 
-/** Step 2: read the emails and what the AI made of them. Top right, or Enter, leads to the prepared reply. */
+/**
+ * Step 2: read the emails and what the AI made of them. Top right, or Enter,
+ * leads to the prepared reply; a mail that is not for billing is forwarded instead.
+ */
 export default function PuzzelTicketPage() {
   const ticketId = String(useParams().ticketId ?? '');
   // From one ticket to a related one: start afresh.
@@ -26,12 +30,20 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
   const { locale } = useLocale();
   const loc = intlLocale(locale);
   const router = useRouter();
-  const { listHref } = useListPosition(ticketId);
-  const { ticket, error, aiConfigured, loadingEmails, reloadEmails, loadError, analyzing, analyzeError } = usePuzzelTicket(ticketId);
+  const { listHref, nextId } = useListPosition(ticketId);
+  const { ticket, error, aiConfigured, loadingEmails, reloadEmails, loadError, analyzing, analyzeError, actionBusy } = usePuzzelTicket(ticketId);
 
   const answerHref = `/r/puzzle/${encodeURIComponent(ticketId)}/antwort`;
   const canAnswer = Boolean(ticket && REPLY_STATUSES.includes(ticket.status));
-  useNextStepKey(() => router.push(answerHref), canAnswer);
+
+  const forwarding = useForwarding(ticket, { waiting: loadingEmails || analyzing, busy: actionBusy });
+  const forwards = forwarding.state === 'offer' || forwarding.state === 'wait' || forwarding.state === 'sending';
+  const forwarded = forwarding.state === 'sent';
+  const nextHref = nextId ? `/r/puzzle/${encodeURIComponent(nextId)}` : listHref;
+  useNextStepKey(
+    () => (forwarded ? router.push(nextHref) : forwards ? forwarding.send() : router.push(answerHref)),
+    forwarded || (forwards ? forwarding.ready : canAnswer),
+  );
 
   const draftState = ticket?.draft?.state;
   return (
@@ -45,7 +57,18 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
             <BackLink href={listHref} label={t('detail.back')} />
             {ticket && <OpenInPuzzel href={ticket.ticketUrl} />}
             <AppChromeTools />
-            {ticket && <NextStepButton label={t('detail.answer')} href={answerHref} disabled={!canAnswer} title={canAnswer ? undefined : t('actions.notChangeable')} />}
+            {!ticket ? null : forwarded ? (
+              <NextStepButton label={t(nextId ? 'review.next' : 'review.toList')} href={nextHref} />
+            ) : forwards ? (
+              <NextStepButton
+                label={t(forwarding.state === 'sending' ? 'forward.sending' : 'forward.send')}
+                onClick={forwarding.send}
+                disabled={!forwarding.ready}
+                busy={forwarding.state === 'sending'}
+              />
+            ) : (
+              <NextStepButton label={t('detail.answer')} href={answerHref} disabled={!canAnswer} title={canAnswer ? undefined : t('actions.notChangeable')} />
+            )}
           </>
         }
       />
@@ -58,6 +81,7 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
         ) : (
           <div className="lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
             <div className="sidebar-scroll relative min-w-0 space-y-3 p-4 md:p-6 lg:overflow-y-auto">
+              <ForwardBanner ticket={ticket} forwarding={forwarding} answerHref={answerHref} />
               {ticket.messagesStale && !loadingEmails && (
                 <Banner>
                   {t('detail.staleHint')}{' '}
@@ -99,7 +123,7 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
               <ReservationCard ticket={ticket} found={ticket.draft?.reservations ?? null} analyzing={analyzing} loc={loc} />
               <RelatedCard ticket={ticket} loc={loc} />
               <TicketInfoCard ticket={ticket} takenOverBy={assignedByName(ticket)} loc={loc} />
-              <TicketActionPanel ticket={ticket} loc={loc} />
+              <TicketActionPanel ticket={ticket} forwarding={forwarding} loc={loc} />
             </aside>
           </div>
         )}
