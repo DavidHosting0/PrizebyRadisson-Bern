@@ -1748,6 +1748,13 @@ model ReservationSnapshot {
   detailFetchedAt DateTime?
   folioEnc      String?  @db.Text
   folioFetchedAt DateTime?
+  /// Open amount of all folios. Only folio reads write these four; the lists the sync reads have no amounts.
+  openBalance   Decimal? @db.Decimal(12, 2)
+  openBalanceCurrency String?
+  /// [{ folio: "01", amount: 8.6 }]
+  openBalanceByFolio Json?
+  /// When EMMA was asked for the amount.
+  openBalanceFetchedAt DateTime?
   arrivalCheckCompletedAt   DateTime?
   arrivalCheckLastRunId     String?
   arrivalCheckLastRunItemId String?

@@ -1558,6 +1558,14 @@ export class ArrivalCheckService implements OnModuleInit {
           arrivalCheckLastRunId: item.runId,
         },
       });
+      // The folio was last read before the card was charged: without this the paid amount stays open here.
+      if (payment.paymentStatus === 'PAID') {
+        await this.reservations
+          .fetchFolioFromEmma(item.reservationId, hotelId)
+          .catch((e: unknown) =>
+            this.log.warn(`[ArrivalCheck] ${item.reservationId}: folio not read after payment: ${String(e)}`),
+          );
+      }
     } catch (err: unknown) {
       const raw = err instanceof Error ? err.message : String(err);
       const isManual = raw.startsWith('MANUAL:');

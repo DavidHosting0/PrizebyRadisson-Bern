@@ -207,6 +207,7 @@
     "subtitle": "Snapshots locais do PrizeBern — não é EMMA em direto.",
     "loading": "A carregar visão geral do backup…",
     "loadError": "Não foi possível carregar a visão geral do backup. O modo backup está ativo?",
+    "loadErrorStale": "Neste momento não é possível recarregar. Está a ver os dados de {time}.",
     "bannerTitle": "EMMA DOWN — SISTEMA DE BACKUP",
     "bannerSubtitle": "Todos os dados vêm da cache local. Verifique manualmente antes de agir.",
     "freshnessTitle": "Idade dos dados",
@@ -215,7 +216,7 @@
     "freshnessRoomsOldest": "Snapshot EMMA de quarto mais antigo (sync atual)",
     "freshnessGenerated": "Esta visão geral gerada",
     "syncFailed": "Última sincronização falhou",
-    "balanceHint": "Valores em aberto vêm de dados de folio EMMA em cache (arrival check). Sem cache de folio esta coluna fica vazia.",
+    "balanceHint": "Os valores em aberto vêm do folio do EMMA e são atualizados enquanto o EMMA funciona. «—» significa que o valor não é conhecido, não que seja zero. O folio 1 é pago pelo hóspede; os outros, normalmente pela empresa ou pelo portal de reservas.",
     "print": "Imprimir relatório de backup",
     "filterAll": "Todos",
     "noSharedRooms": "Nenhum quarto partilhado na cache.",
@@ -242,7 +243,8 @@
       "guest": "Hóspede",
       "arrival": "Chegada",
       "departure": "Partida",
-      "balance": "Em aberto"
+      "balance": "Em aberto",
+      "balanceAge": "Valor de"
     },
     "emmaUpdate": {
       "tab": "Atualização EMMA",

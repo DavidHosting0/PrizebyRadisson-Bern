@@ -2,22 +2,26 @@ import { Inject, Injectable, Logger, NotFoundException, forwardRef } from '@nest
 import { Prisma } from '@prisma/client';
 import type {
   ReservationDetail,
-  ReservationEmmaDetailBundle,
-  ReservationEmmaFolioBundle,
   ReservationListItem,
   ReservationOverview,
   ReservationSyncStatus,
   ReservationTab,
 } from '@housekeeping/shared';
-import { compareRoomNumbers, deriveGuestStaySignals, formatHotelDateOnly } from '@housekeeping/shared';
+import {
+  compareRoomNumbers,
+  deriveGuestStaySignals,
+  formatHotelDateOnly,
+  openBalanceFromFolios,
+  resolveOutstandingBalance,
+} from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { EmmaService } from '../emma/emma.service';
 import type { EmmaReservationSyncResult, ReservationUpsertRow } from '../emma/emma-reservation-sync';
 import { RoomGuestStayService } from '../room-management/room-guest-stay.service';
+import { openBalanceColumns } from './open-balance.service';
 import {
   decryptSensitivePayload,
-  encryptSensitivePayload,
   todayIsoDate,
   dateOnlyFromIso,
 } from './reservation-sensitive';
@@ -29,10 +33,6 @@ import {
   decryptFolioBundle,
   encryptFolioBundle,
 } from './reservation-folio-bundle';
-import {
-  resolveOutstandingBalance,
-  outstandingBalanceForStorage,
-} from './reservation-balance';
 import {
   RESERVATION_LIST_LIMIT,
   RESERVATION_SEARCH_BATCH,
@@ -129,15 +129,18 @@ export class ReservationsService {
     }, debounceMs);
   }
 
-  async runBackgroundSync(trigger: 'cron' | 'view' | 'manual', source?: string): Promise<void> {
-    if (process.env.EMMA_RESERVATION_AUTO_SYNC === 'false' && trigger !== 'manual') return;
-    if (this.syncInProgress) return;
+  /** True when this call has brought the reservations up to date. */
+  async runBackgroundSync(trigger: 'cron' | 'view' | 'manual', source?: string): Promise<boolean> {
+    if (process.env.EMMA_RESERVATION_AUTO_SYNC === 'false' && trigger !== 'manual') return false;
+    if (this.syncInProgress) return false;
     this.syncInProgress = true;
     const label = source ? `${trigger}:${source}` : trigger;
     try {
       await this.syncFromEmma(undefined, label);
+      return true;
     } catch (err) {
       this.log.warn(`[Reservations] background sync failed (${label}): ${(err as Error).message}`);
+      return false;
     } finally {
       this.syncInProgress = false;
     }
@@ -157,8 +160,12 @@ export class ReservationsService {
       const hotelId = result.hotelId;
       const businessDate = dateOnlyFromIso(membership.checkInBusinessDateIso);
       const arrivalsSet = new Set(membership.arrivalsReservationIds);
-      const queueSet = new Set(membership.queueReservationIds);
-      const checkInsDoneSet = new Set(membership.checkInsDoneReservationIds);
+      const queueSet = new Set(
+        membership.queueReservationIds ?? (await this.storedListIds(hotelId, businessDate, 'checkInQueue')),
+      );
+      const checkInsDoneSet = new Set(
+        membership.checkInsDoneReservationIds ?? (await this.storedListIds(hotelId, businessDate, 'inCheckInDone')),
+      );
 
       const reservationIds = rows.map((r) => r.reservationId);
       const existingRows =
@@ -428,16 +435,20 @@ export class ReservationsService {
     }
 
     this.log.log(`[Reservations] EMMA detail stored for ${reservationId}`);
-    await this.persistBalanceOnSnapshot(hid, reservationId, { detail: bundle });
     return this.findOne(reservationId, hid);
   }
 
   /** Manually fetch Folio Management data from EMMA (read-only, no draft/lock). */
   async fetchFolioFromEmma(reservationId: string, hotelId?: string): Promise<ReservationDetail> {
     const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
+    const askedAt = new Date();
     const { upsert, bundle } = await this.emma.fetchReservationFolioFromEmma(reservationId, hid);
-    const folioEnc = encryptFolioBundle(this.cipher, bundle);
-    const folioFetchedAt = new Date();
+    const open = openBalanceFromFolios(bundle.reservation, bundle.folios);
+    const folio = {
+      folioEnc: encryptFolioBundle(this.cipher, bundle),
+      folioFetchedAt: new Date(),
+      ...(open ? openBalanceColumns(open, askedAt) : {}),
+    };
 
     const existing = await this.prisma.reservationSnapshot.findUnique({
       where: { hotelId_reservationId: { hotelId: hid, reservationId } },
@@ -455,13 +466,12 @@ export class ReservationsService {
           ...this.snapshotFieldsFromUpsert(upsert),
           inTodayArrivals: false,
           inCheckInDone: false,
-          folioEnc,
-          folioFetchedAt,
+          ...folio,
         },
         select: onlyId,
       });
     } else {
-      const data: Prisma.ReservationSnapshotUpdateInput = { folioEnc, folioFetchedAt };
+      const data: Prisma.ReservationSnapshotUpdateInput = { ...folio };
       if (upsert) Object.assign(data, this.snapshotFieldsFromUpsert(upsert));
       await this.prisma.reservationSnapshot.update({
         where: { id: existing.id },
@@ -473,7 +483,6 @@ export class ReservationsService {
     this.log.log(
       `[Reservations] EMMA folio stored for ${reservationId} (${bundle.charges.length} charges)`,
     );
-    await this.persistBalanceOnSnapshot(hid, reservationId, { folio: bundle });
     return this.findOne(reservationId, hid);
   }
 
@@ -518,44 +527,6 @@ export class ReservationsService {
       sensitiveEnc: upsert.sensitiveEnc,
       syncedAt: upsert.syncedAt,
     };
-  }
-
-  /**
-   * After arrival-check detail/folio fetches, merge the authoritative outstanding
-   * balance into sensitiveEnc so list views and backup reports stay aligned.
-   */
-  private async persistBalanceOnSnapshot(
-    hotelId: string,
-    reservationId: string,
-    opts: {
-      folio?: ReservationEmmaFolioBundle;
-      detail?: ReservationEmmaDetailBundle;
-    },
-  ): Promise<void> {
-    const row = await this.prisma.reservationSnapshot.findUnique({
-      where: { hotelId_reservationId: { hotelId, reservationId } },
-    });
-    if (!row) return;
-
-    const sensitive = decryptSensitivePayload(this.cipher, row.sensitiveEnc);
-    if (!sensitive) return;
-
-    const folio = opts.folio ?? decryptFolioBundle(this.cipher, row.folioEnc);
-    const detail = opts.detail ?? decryptDetailBundle(this.cipher, row.detailEnc);
-    const balance = outstandingBalanceForStorage({
-      sensitiveBalance: sensitive.balance,
-      folio,
-      detail,
-    });
-    if (!balance || balance === sensitive.balance) return;
-
-    await this.prisma.reservationSnapshot.update({
-      where: { id: row.id },
-      data: {
-        sensitiveEnc: encryptSensitivePayload(this.cipher, { ...sensitive, balance }),
-      },
-      select: onlyId,
-    });
   }
 
   async overview(hotelId?: string): Promise<ReservationOverview> {
@@ -674,6 +645,19 @@ export class ReservationsService {
     if (cleared.count > 0) {
       this.log.log(`[Reservations] cleared ${cleared.count} stale in-house flags`);
     }
+  }
+
+  /** Who was on this list of the day at the last sync. */
+  private async storedListIds(
+    hotelId: string,
+    businessDate: Date,
+    flag: 'checkInQueue' | 'inCheckInDone',
+  ): Promise<string[]> {
+    const rows = await this.prisma.reservationSnapshot.findMany({
+      where: { hotelId, checkInBusinessDate: businessDate, [flag]: true },
+      select: { reservationId: true },
+    });
+    return rows.map((r) => r.reservationId);
   }
 
   /** EMMA Check-In → Arrivals tab membership (synced from EMMA, not wall-clock date). */
