@@ -172,6 +172,9 @@ export const REVIEW_SAYINGS = {
 export const REVIEW_CUP_DESIGNS = {
   CUP_OPEN: 'Koffer zu. Becher auf.',
   CUP_ROUTE: 'Wach bis zur Haustür',
+  CUP_BEAR: 'Bärenstark',
+  CUP_WARM: 'Ein warmer Abschied',
+  CUP_LUGGAGE: 'Handgepäck',
 } as const;
 
 /** Water bottles to take along; the classic one is «Keine trockene Heimreise». */
