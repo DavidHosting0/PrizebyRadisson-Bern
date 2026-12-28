@@ -24,6 +24,7 @@ import { PutShiftHandoverTemplateDto } from './dto/put-shift-handover-template.d
 import { ShiftHandoverHandoverDto } from './dto/shift-handover-handover.dto';
 import { type HandedOverTask, HandoverSheetService } from './handover-sheet.service';
 import { HANDOVER_MESSAGES } from './shift-handover-texts';
+import { HandoverNotesService, mayDeleteNote, noteText } from './handover-notes.service';
 import { TaskLabelsService } from './task-labels.service';
 
 type CompletionEntry = {
@@ -76,11 +77,15 @@ function addCalendarDays(d: Date, days: number): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days));
 }
 
+/** Extensions up to 1.1.48 only let a shift hand over once this many mandatory tasks are done. */
+const NOTHING_MANDATORY = { essentialCompletedCount: 0, essentialTotalCount: 0 };
+
 @Injectable()
 export class ShiftHandoverService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly labels: TaskLabelsService,
+    private readonly notes: HandoverNotesService,
     private readonly sheet: HandoverSheetService,
   ) {}
 
@@ -112,16 +117,18 @@ export class ShiftHandoverService {
     return new Map(rows.map((u) => [u.id, u]));
   }
 
-  private async buildStateDto(locale: SupportedLocale): Promise<ShiftHandoverStateDto> {
+  private async buildStateDto(user: AuthenticatedUser): Promise<ShiftHandoverStateDto> {
+    const locale = localeOf(user);
     const state = await this.ensureState();
     const completions = this.parseCompletions(state.completions);
 
-    const templateTasks = await this.prisma.shiftHandoverTemplateTask.findMany({
-      where: { shift: state.activeShift },
-      orderBy: { sortOrder: 'asc' },
-    });
+    const [templateTasks, notes] = await Promise.all([
+      this.prisma.shiftHandoverTemplateTask.findMany({ where: { shift: state.activeShift }, orderBy: { sortOrder: 'asc' } }),
+      this.notes.ofRunningShift(),
+    ]);
 
     const userIds = [
+      ...notes.map((note) => note.createdByUserId),
       ...Object.values(completions)
         .map((c) => c.completedByUserId)
         .filter((id): id is string => !!id),
@@ -142,7 +149,6 @@ export class ShiftHandoverService {
         label: labels.get(t.label) ?? t.label,
         code: t.code,
         sortOrder: t.sortOrder,
-        essential: t.essential,
         completed,
         completedAt: entry?.completedAt ?? null,
         completedBy: completedById ? users.get(completedById) ?? null : null,
@@ -150,8 +156,6 @@ export class ShiftHandoverService {
     });
 
     const completedCount = tasks.filter((t) => t.completed).length;
-    const essentialTasks = tasks.filter((t) => t.essential);
-    const essentialCompletedCount = essentialTasks.filter((t) => t.completed).length;
     const activeShift = state.activeShift as ShiftType;
     const nextShift = nextHandoverShift(activeShift);
 
@@ -165,8 +169,14 @@ export class ShiftHandoverService {
       tasks,
       completedCount,
       totalCount: tasks.length,
-      essentialCompletedCount,
-      essentialTotalCount: essentialTasks.length,
+      notes: notes.map((note) => ({
+        id: note.id,
+        text: noteText(note, locale),
+        createdAt: note.createdAt.toISOString(),
+        createdBy: users.get(note.createdByUserId) ?? null,
+        canDelete: mayDeleteNote(note, user),
+      })),
+      ...NOTHING_MANDATORY,
       lastHandoverAt: state.lastHandoverAt?.toISOString() ?? null,
       lastHandoverBy: state.lastHandoverByUserId
         ? users.get(state.lastHandoverByUserId) ?? null
@@ -176,7 +186,7 @@ export class ShiftHandoverService {
   }
 
   async getState(user: AuthenticatedUser) {
-    return this.buildStateDto(localeOf(user));
+    return this.buildStateDto(user);
   }
 
   async updateTask(taskId: string, completed: boolean, user: AuthenticatedUser) {
@@ -204,7 +214,17 @@ export class ShiftHandoverService {
       data: { completions },
     });
 
-    return this.buildStateDto(localeOf(user));
+    return this.buildStateDto(user);
+  }
+
+  async addNote(body: string, user: AuthenticatedUser) {
+    await this.notes.add(body, user);
+    return this.buildStateDto(user);
+  }
+
+  async removeNote(noteId: string, user: AuthenticatedUser) {
+    await this.notes.remove(noteId, user, HANDOVER_MESSAGES[localeOf(user)].listChanged);
+    return this.buildStateDto(user);
   }
 
   async handover(dto: ShiftHandoverHandoverDto, user: AuthenticatedUser): Promise<ShiftHandoverHandoverResultDto> {
@@ -231,18 +251,11 @@ export class ShiftHandoverService {
         label: t.label,
         code: t.code,
         sortOrder: t.sortOrder,
-        essential: t.essential,
         completed: !!entry?.completed,
         completedAt: entry?.completedAt ?? null,
         completedByUserId: entry?.completedByUserId ?? null,
       };
     });
-
-    const incompleteEssential = snapshot.filter((t) => t.essential && !t.completed);
-    if (incompleteEssential.length > 0) {
-      const labels = await this.labels.inLanguage(incompleteEssential.map((t) => t.label), locale);
-      throw new BadRequestException(messages.essentialOpen(incompleteEssential.length, [...labels.values()].join('; ')));
-    }
 
     const incompleteCount = snapshot.filter((t) => !t.completed).length;
     const now = new Date();
@@ -264,9 +277,11 @@ export class ShiftHandoverService {
         },
       });
       if (!count) throw new ConflictException(messages.listChanged);
-      return tx.shiftHandoverLog.create({
+      const handover = await tx.shiftHandoverLog.create({
         data: { fromShift: activeShift, toShift: nextShift, forDate: fromDate, handedOverByUserId: user.id, incompleteCount, snapshot, createdAt: now },
       });
+      await tx.shiftHandoverNote.updateMany({ where: { handoverId: null }, data: { handoverId: handover.id } });
+      return handover;
     });
     const sheet = await this.sheet.print(log, user.id);
 
@@ -295,7 +310,6 @@ export class ShiftHandoverService {
           label: t.label,
           code: t.code,
           sortOrder: t.sortOrder,
-          essential: t.essential,
         })),
     }));
   }
@@ -329,7 +343,6 @@ export class ShiftHandoverService {
               label: t.label,
               code: t.code,
               sortOrder: t.sortOrder,
-              essential: t.essential ?? false,
             },
           });
         } else {
@@ -339,7 +352,6 @@ export class ShiftHandoverService {
               label: t.label,
               code: t.code,
               sortOrder: t.sortOrder,
-              essential: t.essential ?? false,
             },
           });
           keepIds.add(created.id);
@@ -367,7 +379,6 @@ export class ShiftHandoverService {
         label: t.label,
         code: t.code,
         sortOrder: t.sortOrder,
-        essential: t.essential,
       })),
     };
   }

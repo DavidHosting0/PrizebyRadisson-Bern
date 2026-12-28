@@ -2043,6 +2043,7 @@ model ShiftHandoverTemplateTask {
   label     String
   code      String
   sortOrder Int                    @default(0)
+  /// Not used any more: no task is mandatory. The version before still reads it during an update.
   essential Boolean                @default(false)
 
   @@unique([shift, code])
@@ -2078,8 +2079,24 @@ model ShiftHandoverLog {
   incompleteCount    Int
   snapshot           Json
   createdAt          DateTime               @default(now())
+  notes              ShiftHandoverNote[]
 
   @@index([createdAt])
+}
+
+/// Something special that happened during a shift. Printed on the handover sheet.
+model ShiftHandoverNote {
+  id              String            @id @default(cuid())
+  body            String            @db.Text
+  /// Locale → text, as far as it could be translated.
+  texts           Json              @default("{}")
+  createdByUserId String
+  createdAt       DateTime          @default(now())
+  /// Null: written during the shift that is still running.
+  handoverId      String?
+  handover        ShiftHandoverLog? @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+
+  @@index([handoverId])
 }
 
 /// Reception shift notebook entries (separate from the To-Do checklist).

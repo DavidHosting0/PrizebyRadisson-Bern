@@ -43,11 +43,22 @@ export type ShiftHandoverTaskDto = {
   label: string;
   code: string;
   sortOrder: number;
-  essential: boolean;
   completed: boolean;
   completedAt: string | null;
   completedBy: { id: string; name: string } | null;
 };
+
+/** Something special that happened during the shift. Printed on the handover sheet. */
+export type ShiftHandoverNoteDto = {
+  id: string;
+  /** In the language of the person who asks, as far as it is translated. */
+  text: string;
+  createdAt: string;
+  createdBy: { id: string; name: string } | null;
+  canDelete: boolean;
+};
+
+export const SHIFT_HANDOVER_NOTE_MAX_LENGTH = 1000;
 
 export type ShiftHandoverStateDto = {
   /** Operating calendar day for the active shift (YYYY-MM-DD). Advances only after Nacht → Früh. */
@@ -61,8 +72,7 @@ export type ShiftHandoverStateDto = {
   tasks: ShiftHandoverTaskDto[];
   completedCount: number;
   totalCount: number;
-  essentialCompletedCount: number;
-  essentialTotalCount: number;
+  notes: ShiftHandoverNoteDto[];
   lastHandoverAt: string | null;
   lastHandoverBy: { id: string; name: string } | null;
   /** The sheet of the last handover can be printed (again). */
@@ -77,7 +87,6 @@ export type ShiftHandoverTemplateTaskDto = {
   label: string;
   code: string;
   sortOrder: number;
-  essential: boolean;
 };
 
 export type ShiftHandoverTemplateDto = {
@@ -113,7 +122,6 @@ export type PutShiftHandoverTemplatePayload = {
     label: string;
     code?: string;
     sortOrder: number;
-    essential?: boolean;
   }>;
 };
 

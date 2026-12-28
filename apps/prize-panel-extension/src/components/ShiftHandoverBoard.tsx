@@ -9,8 +9,9 @@ import {
 } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
+import { HandoverNotes } from './HandoverNotes';
 import { HandoverSheetLine } from './HandoverSheetLine';
-import { AreaHeader, Icon, Notice, Pill, SectionLabel, Sheet, SheetTitle, btnPrimary, btnSecondary, fieldInput } from './ui/panel-ui';
+import { AreaHeader, Icon, Notice, SectionLabel, Sheet, SheetTitle, btnPrimary, btnSecondary, fieldInput } from './ui/panel-ui';
 
 function parseApiError(raw: string, fallback: string): string {
   try {
@@ -28,6 +29,7 @@ export function ShiftHandoverBoard() {
   const qc = useQueryClient();
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [confirmName, setConfirmName] = useState('');
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [sheet, setSheet] = useState<ShiftHandoverSheetDto | null>(null);
   const [toast, setToast] = useState<{ msg: string; kind: 'success' | 'warning' } | null>(null);
 
@@ -36,6 +38,8 @@ export function ShiftHandoverBoard() {
     queryFn: () => api<ShiftHandoverStateDto>('/shift-handover'),
     refetchInterval: 30_000,
   });
+
+  const warn = (err: Error) => setToast({ msg: parseApiError(err.message, m.handover.toggleError), kind: 'warning' });
 
   const toggleTask = useMutation({
     mutationFn: ({ taskId, completed }: { taskId: string; completed: boolean }) =>
@@ -58,19 +62,17 @@ export function ShiftHandoverBoard() {
             : task,
         );
         const completedCount = tasks.filter((task) => task.completed).length;
-        const essentialCompletedCount = tasks.filter((task) => task.essential && task.completed).length;
         qc.setQueryData<ShiftHandoverStateDto>(['shift-handover'], {
           ...prev,
           tasks,
           completedCount,
-          essentialCompletedCount,
         });
       }
       return { prev };
     },
     onError: (err: Error, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(['shift-handover'], ctx.prev);
-      setToast({ msg: parseApiError(err.message, m.handover.toggleError), kind: 'warning' });
+      warn(err);
       qc.invalidateQueries({ queryKey: ['shift-handover'] });
     },
     onSuccess: (next) => {
@@ -92,22 +94,10 @@ export function ShiftHandoverBoard() {
       setToast({ msg: m.handover.success, kind: 'success' });
     },
     onError: (err: Error) => {
-      setToast({ msg: parseApiError(err.message, m.handover.toggleError), kind: 'warning' });
+      warn(err);
       qc.invalidateQueries({ queryKey: ['shift-handover'] });
     },
   });
-
-  const incompleteOptionalCount = useMemo(
-    () => (data ? data.tasks.filter((task) => !task.essential && !task.completed).length : 0),
-    [data],
-  );
-
-  const incompleteEssentialCount = useMemo(
-    () => (data ? data.essentialTotalCount - data.essentialCompletedCount : 0),
-    [data],
-  );
-
-  const essentialComplete = incompleteEssentialCount === 0;
 
   useEffect(() => {
     if (!toast) return;
@@ -177,7 +167,6 @@ export function ShiftHandoverBoard() {
               </span>
             )}
           </span>
-          {task.essential && !task.completed && <Pill tone="blue">{m.handover.essentialBadge}</Pill>}
         </button>
       </li>
     );
@@ -189,14 +178,9 @@ export function ShiftHandoverBoard() {
 
       <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
         <div className="mx-1.5 mt-3 rounded-[12px] border border-[#2D3A4F] bg-[#1F2938] px-3 py-2.5">
-          <div className="flex items-baseline justify-between gap-2 text-[12px]">
-            <span className="font-medium text-[#E8EDF4]">
-              {interpolate(m.panel.todoProgress, { done: data.completedCount, total: data.totalCount })}
-            </span>
-            <span className="tabular-nums text-sidebar-muted">
-              {interpolate(m.panel.todoEssential, { done: data.essentialCompletedCount, total: data.essentialTotalCount })}
-            </span>
-          </div>
+          <p className="text-[12px] font-medium text-[#E8EDF4]">
+            {interpolate(m.panel.todoProgress, { done: data.completedCount, total: data.totalCount })}
+          </p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
             <div className="h-full rounded-full bg-success transition-[width] duration-300" style={{ width: `${pct}%` }} />
           </div>
@@ -206,6 +190,8 @@ export function ShiftHandoverBoard() {
             </p>
           )}
         </div>
+
+        <HandoverNotes notes={data.notes} draft={noteDraft} onDraft={setNoteDraft} onError={warn} />
 
         {data.tasks.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-sidebar-muted">{m.handover.noTasks}</p>
@@ -227,16 +213,12 @@ export function ShiftHandoverBoard() {
         <button
           type="button"
           className={clsx(btnPrimary, 'w-full')}
-          disabled={!essentialComplete}
           onClick={() => {
             setConfirmName('');
             setHandoverOpen(true);
           }}
         >
-          <span className="truncate">
-            {interpolate(m.handover.handoffButton, { nextShift: data.nextShiftLabel })}
-            {!essentialComplete && ` · ${interpolate(m.panel.handoffRemaining, { count: incompleteEssentialCount })}`}
-          </span>
+          <span className="truncate">{interpolate(m.handover.handoffButton, { nextShift: data.nextShiftLabel })}</span>
         </button>
       </div>
 
@@ -250,15 +232,16 @@ export function ShiftHandoverBoard() {
             onClose={() => setHandoverOpen(false)}
             closeLabel={m.panel.close}
           />
-          {incompleteEssentialCount > 0 && (
-            <p className="mb-2 rounded-[10px] border border-rose-400/20 bg-rose-500/10 px-2.5 py-2 text-[11.5px] text-rose-100">
-              {interpolate(m.handover.incompleteEssential, { count: incompleteEssentialCount })}
-            </p>
-          )}
-          {incompleteOptionalCount > 0 && essentialComplete && (
-            <p className="mb-2 rounded-[10px] border border-[#5A4A2C] bg-[#33291B] px-2.5 py-2 text-[11.5px] text-[#F2D49B]">
-              {interpolate(m.handover.incompleteOptional, { count: incompleteOptionalCount })}
-            </p>
+          {[
+            open.length > 0 && interpolate(m.handover.openTasks, { count: open.length }),
+            !!noteDraft?.trim() && m.handover.noteUnsaved,
+          ].map(
+            (warning) =>
+              warning && (
+                <p key={warning} className="mb-2 rounded-[10px] border border-[#5A4A2C] bg-[#33291B] px-2.5 py-2 text-[11.5px] text-[#F2D49B]">
+                  {warning}
+                </p>
+              ),
           )}
           <label htmlFor="pb-handover-confirm" className="mb-1 block text-[11px] font-medium text-sidebar-muted">
             {interpolate(m.handover.confirmLabel, { shift: data.nextShiftLabel })}
@@ -278,7 +261,7 @@ export function ShiftHandoverBoard() {
             <button
               type="button"
               className={btnPrimary}
-              disabled={!confirmMatches || !essentialComplete || handover.isPending}
+              disabled={!confirmMatches || handover.isPending}
               onClick={() => handover.mutate(confirmName.trim())}
             >
               {handover.isPending ? m.handover.pending : m.handover.confirm}

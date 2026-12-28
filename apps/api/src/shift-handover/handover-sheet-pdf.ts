@@ -11,6 +11,8 @@ export type HandoverSheet = {
   handedOverBy: string;
   handedOverAt: Date;
   tasks: { label: string; completed: boolean; completedBy: string | null; completedAt: Date | null }[];
+  /** What was special about the shift. */
+  notes: { text: string; writtenBy: string; writtenAt: Date }[];
 };
 
 const LEFT = 58;
@@ -38,18 +40,24 @@ const PINK_TINT = '#fdf0f6';
 const TEXT = { family: 'carlito', weight: 400, size: 11, color: INK } as const;
 const BOLD = { ...TEXT, weight: 700 } as const;
 const LINE_HEIGHT = 14;
+/** With more, a note runs on without its line breaks. A row has to fit on one page. */
+const MAX_LINES = 30;
 /** From the top of a line of text to the middle of its capitals. */
 const TEXT_MIDDLE = 7;
 const HEAD_HEIGHT = 25;
 /** Rows get higher while there is room, so that a short list fills the sheet too. */
 const ROW_MIN = 21;
 /** Lower rows are fine when that saves a second sheet. */
-const ROW_TIGHT = 17.5;
+const ROW_TIGHT = 17;
 const ROW_MAX = 35;
-const BOX_GAP = 18;
-const SIGNATURE_GAP = 62;
-/** Tasks that come along when the signature needs a new page. It never stands there alone. */
+/** Below each table, and above the signature. */
+const ROOMY = { gap: 18, signature: 62 };
+/** Also only to save a second sheet. */
+const TIGHT = { gap: 11, signature: 36 };
+/** Rows that come along when the signature needs a new page. It never stands there alone. */
 const WITH_SIGNATURE = 3;
+/** Where the pages after the first begin. */
+const NEXT_PAGE_TOP = 62;
 
 const SHIFTS = SHIFT_HANDOVER_LABELS.en;
 
@@ -113,6 +121,10 @@ function drawFacts(doc: PDFKit.PDFDocument, top: number, facts: { label: string;
   return bottom;
 }
 
+type Cell = { x: number; width: number; style: Omit<typeof TEXT, 'weight' | 'color'> & { weight: 400 | 700; color: string }; lines: string[] };
+type Row = { cells: Cell[]; /** Tinted: the task is not done. */ open: boolean; text: number };
+type Table = { fill: string; color: string; head: [label: string, x: number][]; rows: Row[] };
+
 export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   const days = daysOf(sheet);
   const day = days.includes('–') ? days : `${weekday.format(new Date(`${sheet.forDate}T12:00:00Z`))}, ${days}`;
@@ -140,70 +152,99 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   // Handed over days late, the time alone would not be clear.
   const late = sheet.handedOverAt.getTime() - Date.parse(`${sheet.forDate}T12:00:00Z`) > 36 * 3_600_000;
   const clock = (at: Date) => (late ? `${shortDate.format(at)} ${time.format(at)}` : time.format(at));
-  const rows = inOrder(sheet.tasks).map((task, i) => {
-    const cell = (value: string, x: number, end: number, style: typeof TEXT | typeof BOLD = TEXT, color: string = INK) => {
-      const width = end - x - 2 * PADDING;
-      return { x: x + PADDING, width, style: { ...style, color }, lines: wrapText(doc, value.replace(/\u00a0/g, ' '), { ...style, maxWidth: width }) };
-    };
-    const cells = [
-      cell(`${i + 1}`, LEFT, TASK_X + PADDING, TEXT, GREY),
-      cell(task.label, TASK_X, PERSON_X, task.completed ? TEXT : BOLD),
-      ...(task.completed
-        ? [cell(task.completedBy ?? '–', PERSON_X, TIME_X), cell(task.completedAt ? clock(task.completedAt) : '–', TIME_X, RIGHT + PADDING)]
-        : [cell('Not done', PERSON_X, RIGHT, BOLD, PINK_TEXT)]),
-    ];
-    return { cells, open: !task.completed, text: Math.max(1, ...cells.map(({ lines }) => lines.length)) * LINE_HEIGHT };
-  });
+  const cell = (value: string, x: number, end: number, style: typeof TEXT | typeof BOLD = TEXT, color: string = INK): Cell => {
+    const width = end - x - 2 * PADDING;
+    const wrap = (text: string) => wrapText(doc, text.replace(/\u00a0/g, ' '), { ...style, maxWidth: width });
+    const lines = value.split('\n').flatMap(wrap);
+    return { x: x + PADDING, width, style: { ...style, color }, lines: lines.length > MAX_LINES ? wrap(value) : lines };
+  };
+  const row = (cells: Cell[], open = false): Row => ({ cells, open, text: Math.max(1, ...cells.map(({ lines }) => lines.length)) * LINE_HEIGHT });
+  const tasks: Table = {
+    fill: PINK,
+    color: '#ffffff',
+    head: [['No.', LEFT], ['Task', TASK_X], ['Done by', PERSON_X], ['Time', TIME_X]],
+    rows: inOrder(sheet.tasks).map((task, i) =>
+      row(
+        [
+          cell(`${i + 1}`, LEFT, TASK_X + PADDING, TEXT, GREY),
+          cell(task.label, TASK_X, PERSON_X, task.completed ? TEXT : BOLD),
+          ...(task.completed
+            ? [cell(task.completedBy ?? '–', PERSON_X, TIME_X), cell(task.completedAt ? clock(task.completedAt) : '–', TIME_X, RIGHT + PADDING)]
+            : [cell('Not done', PERSON_X, RIGHT, BOLD, PINK_TEXT)]),
+        ],
+        !task.completed,
+      ),
+    ),
+  };
+  const notes: Table = {
+    fill: PINK_TINT,
+    color: PINK_TEXT,
+    head: [['Notable events', LEFT], ['Noted by', PERSON_X], ['Time', TIME_X]],
+    rows: sheet.notes.map((note) =>
+      row([cell(note.text, LEFT, PERSON_X), cell(note.writtenBy, PERSON_X, TIME_X), cell(clock(note.writtenAt), TIME_X, RIGHT + PADDING)]),
+    ),
+  };
+  const tables = notes.rows.length ? [tasks, notes] : [tasks];
   const confirmation = handoverConfirmation(sheet).flatMap((sentence) => wrapText(doc, sentence, { ...TEXT, maxWidth: RIGHT - LEFT - 2 * PADDING - 6 }));
-  const boxHeight = 14 + confirmation.length * LINE_HEIGHT + SIGNATURE_GAP + 28;
+  const boxHeight = 14 + confirmation.length * LINE_HEIGHT + 28;
 
-  const wrapped = rows.reduce((sum, row) => sum + row.text - LINE_HEIGHT, 0);
-  const room = SINGLE_BOTTOM - boxHeight - BOX_GAP - y - HEAD_HEIGHT - wrapped;
-  const fitting = room / Math.max(1, rows.length);
-  const single = fitting >= ROW_TIGHT;
-  const padding = (single ? Math.min(ROW_MAX, fitting) : ROW_MIN) - LINE_HEIGHT;
+  const rows = tables.flatMap((table) => table.rows);
+  const wrapped = rows.reduce((sum, { text }) => sum + text - LINE_HEIGHT, 0);
+  const top = y;
+  const fitting = ({ gap, signature }: typeof ROOMY) =>
+    (SINGLE_BOTTOM - boxHeight - signature - top - tables.length * (HEAD_HEIGHT + gap) - wrapped) / Math.max(1, rows.length);
+  const single = [ROOMY, TIGHT].find((spacing) => fitting(spacing) >= ROW_TIGHT);
+  const { gap, signature } = single ?? ROOMY;
+  const padding = (single ? Math.min(ROW_MAX, fitting(single)) : ROW_MIN) - LINE_HEIGHT;
   // Rounding must not push the last row off a sheet that was measured to fit.
   const bottom = single ? SINGLE_BOTTOM + 1 : BOTTOM;
 
-  let tableTop = y;
-  const startTable = () => {
-    tableTop = y;
-    doc.rect(LEFT, y, RIGHT - LEFT, HEAD_HEIGHT).fill(PINK);
-    for (const [label, x] of [['No.', LEFT], ['Task', TASK_X], ['Done by', PERSON_X], ['Time', TIME_X]] as const) {
-      drawLine(doc, label, x + PADDING, y + HEAD_HEIGHT / 2 - TEXT_MIDDLE, { ...BOLD, color: '#ffffff' });
-    }
-    y += HEAD_HEIGHT;
-  };
   const nextPage = () => {
     doc.addPage();
     drawLine(doc, title, LEFT, 40, { ...TEXT, size: 9.5, color: GREY });
-    y = 62;
+    y = NEXT_PAGE_TOP;
   };
+  const drawTable = ({ fill, color, head, rows }: Table, after: number) => {
+    let from = y;
+    const start = () => {
+      from = y;
+      doc.rect(LEFT, y, RIGHT - LEFT, HEAD_HEIGHT).fill(fill);
+      for (const [label, x] of head) drawLine(doc, label, x + PADDING, y + HEAD_HEIGHT / 2 - TEXT_MIDDLE, { ...BOLD, color });
+      y += HEAD_HEIGHT;
+    };
+    /** What has to fit on the page for row i to stand there: the row, or the last rows with what follows. */
+    const needed = (i: number) => {
+      const height = (rows[i]?.text ?? 0) + padding;
+      if (!after || i !== Math.max(0, rows.length - WITH_SIGNATURE)) return height;
+      const rest = rows.slice(i).reduce((sum, { text }) => sum + text + padding, 0) + after;
+      return NEXT_PAGE_TOP + HEAD_HEIGHT + rest <= bottom ? rest : height;
+    };
+    if (y + HEAD_HEIGHT + needed(0) > bottom) nextPage();
+    start();
+    rows.forEach(({ cells, open, text }, i) => {
+      const height = text + padding;
+      if (i && y + needed(i) > bottom) {
+        frame(doc, from, y);
+        nextPage();
+        start();
+      }
+      if (open) doc.rect(LEFT, y, RIGHT - LEFT, height).fill(TINT);
+      if (y > from + HEAD_HEIGHT) rule(doc, y);
+      for (const { x, width, style, lines } of cells) {
+        const first = y + height / 2 - TEXT_MIDDLE - ((lines.length - 1) * LINE_HEIGHT) / 2;
+        lines.forEach((value, n) => drawLine(doc, value, x, first + n * LINE_HEIGHT, { ...style, maxWidth: width, minSize: 6 }));
+      }
+      y += height;
+    });
+    frame(doc, from, y);
+    y += gap;
+  };
+  tables.forEach((table, i) => drawTable(table, i === tables.length - 1 ? gap + boxHeight + signature : 0));
 
-  startTable();
-  rows.forEach(({ cells, open, text }, i) => {
-    const height = text + padding;
-    const last = i === rows.length - WITH_SIGNATURE ? rows.slice(i).reduce((sum, row) => sum + row.text + padding, 0) + BOX_GAP + boxHeight : 0;
-    if (y + Math.max(height, last) > bottom) {
-      frame(doc, tableTop, y);
-      nextPage();
-      startTable();
-    }
-    if (open) doc.rect(LEFT, y, RIGHT - LEFT, height).fill(TINT);
-    if (i) rule(doc, y);
-    for (const { x, width, style, lines } of cells) {
-      const first = y + height / 2 - TEXT_MIDDLE - ((lines.length - 1) * LINE_HEIGHT) / 2;
-      lines.forEach((value, n) => drawLine(doc, value, x, first + n * LINE_HEIGHT, { ...style, maxWidth: width, minSize: 6 }));
-    }
-    y += height;
-  });
-  frame(doc, tableTop, y);
-
-  if (y + BOX_GAP + boxHeight > bottom) nextPage();
-  else y += BOX_GAP;
-  frame(doc, y, y + boxHeight);
+  if (y + boxHeight + signature > bottom) nextPage();
+  frame(doc, y, y + boxHeight + signature);
   confirmation.forEach((value, i) => drawLine(doc, value, LEFT + PADDING, y + 12 + i * LINE_HEIGHT, TEXT));
-  y += 14 + confirmation.length * LINE_HEIGHT + SIGNATURE_GAP;
+  y += 14 + confirmation.length * LINE_HEIGHT + signature;
   const signatureX = LEFT + 190;
   rule(doc, y, LEFT + PADDING, signatureX - 28, INK);
   rule(doc, y, signatureX, RIGHT - PADDING, INK);

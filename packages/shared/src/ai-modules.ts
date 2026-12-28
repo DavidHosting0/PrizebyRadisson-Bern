@@ -56,7 +56,7 @@ export const AI_MODULES: Record<AiModuleId, AiModuleInfo> = {
   chatTranslation: {
     label: 'Team-Chat-Übersetzung',
     description:
-      'Übersetzt Chat-Nachrichten und selbst angelegte Aufgaben der To-Do-Liste in die Sprachen des Teams (Website und Extension).',
+      'Übersetzt Chat-Nachrichten und selbst angelegte Aufgaben und Notizen der To-Do-Liste in die Sprachen des Teams (Website und Extension).',
     defaultTier: 'fast',
     active: true,
   },

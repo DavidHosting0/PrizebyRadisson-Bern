@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isShiftName, SHIFT_HANDOVER_LABELS, SUPPORTED_LOCALES } from '@housekeeping/shared';
+import { isShiftName, SHIFT_HANDOVER_LABELS, SHIFT_HANDOVER_NOTE_MAX_LENGTH, SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { SHIFT_TASKS } from '../../prisma/seed-shift-handover';
 import { PrinterUnavailableException } from '../print/print-jobs.service';
 import { type HandoverSheet, handoverConfirmation, renderHandoverSheetPdf } from './handover-sheet-pdf';
+import { HandoverNotesService } from './handover-notes.service';
 import { HandoverSheetService } from './handover-sheet.service';
 import { ShiftHandoverService } from './shift-handover.service';
 import { STANDARD_TASK_TEXTS } from './task-label-texts';
@@ -110,7 +111,9 @@ describe('handover sheet', () => {
       completedBy: i % 4 ? 'Nina Graf' : null,
       completedAt: i % 4 ? new Date('2026-12-28T01:15:00Z') : null,
     })),
+    notes: [],
   });
+  const note = (text: string) => ({ text, writtenBy: 'Nina Graf', writtenAt: new Date('2026-12-28T02:40:00Z') });
 
   it('fits on one page for a normal shift and continues on the next for a long list', async () => {
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(0))), 1);
@@ -127,9 +130,21 @@ describe('handover sheet', () => {
           completedBy: completed ? 'Nina Graf' : null,
           completedAt: completed ? new Date('2026-12-28T05:00:00Z') : null,
         }));
-        assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list })), 1, `${shift}, done: ${completed}`);
+        const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.')];
+        assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes })), 1, `${shift}, done: ${completed}`);
       }
     }
+  });
+
+  it('continues on the next page for many or long notes', async () => {
+    const long = note('Water in the corridor of the third floor. '.repeat(24).slice(0, SHIFT_HANDOVER_NOTE_MAX_LENGTH));
+    assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(21), notes: [long] })), 2);
+    assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(21), notes: [long, long, long, long] })), 3);
+    assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), notes: [note('One line')] })), 1);
+    // Every line of the note is a line on the paper, unless that would take more than a page.
+    const lines = (count: number) => note(Array(count).fill('Line').join('\n'));
+    assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(11), notes: [lines(30)] })), 2);
+    assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(11), notes: [lines(200)] })), 2);
   });
 
   it('lets the person sign what is still open', () => {
@@ -143,9 +158,11 @@ describe('handover sheet', () => {
 function reception(printAutomatically: (kind: string, userId: string, render: () => Promise<Buffer>) => Promise<unknown>) {
   const state: Row = { id: 'singleton', activeShift: 'LATE', activeDate: new Date('2026-12-27'), completions: {}, lastHandoverAt: null };
   const logs: Row[] = [];
+  const notes: Row[] = [];
+  const sameNote = (where: Row) => (note: Row) => Object.entries(where).every(([key, value]) => note[key] === value);
   const tasks = [
-    { id: 't1', shift: 'LATE', label: 'E-Mails beantworten', code: 'mails', sortOrder: 0, essential: true },
-    { id: 't2', shift: 'LATE', label: 'Raucherbereich sauber halten', code: 'smoking', sortOrder: 1, essential: false },
+    { id: 't1', shift: 'LATE', label: 'E-Mails beantworten', code: 'mails', sortOrder: 0 },
+    { id: 't2', shift: 'LATE', label: 'Raucherbereich sauber halten', code: 'smoking', sortOrder: 1 },
   ];
   const prisma = {
     shiftHandoverState: {
@@ -165,13 +182,32 @@ function reception(printAutomatically: (kind: string, userId: string, render: ()
       create: async ({ data }: { data: Row }) => (logs.push({ id: `l${logs.length + 1}`, ...data }), logs.at(-1)),
       findFirst: async () => logs.at(-1) ?? null,
     },
+    shiftHandoverNote: {
+      create: async ({ data }: { data: Row }) => (notes.push({ id: `n${notes.length + 1}`, texts: {}, handoverId: null, createdAt: new Date(), ...data }), notes.at(-1)),
+      findUnique: async ({ where }: { where: Row }) => notes.find(sameNote(where)) ?? null,
+      findMany: async ({ where }: { where: Row }) => notes.filter(sameNote(where)).map((note) => ({ ...note })),
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => notes.filter(sameNote(where)).forEach((note) => Object.assign(note, data)),
+      deleteMany: async ({ where }: { where: Row }) => {
+        const found = notes.filter(sameNote(where));
+        for (const note of found) notes.splice(notes.indexOf(note), 1);
+        return { count: found.length };
+      },
+    },
     user: { findMany: async () => [{ id: 'u1', name: 'Nina Graf' }] },
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(prisma),
   };
+  const ai = { busy: false };
   const { labels } = labelsWithAi(translated);
   const stations = { automaticTarget: async () => ({ state: 'ON' }) };
-  const sheets = new HandoverSheetService(prisma as never, { printAutomatically } as never, stations as never, labels);
-  return { service: new ShiftHandoverService(prisma as never, labels, sheets), sheets, state, logs };
+  const translation = {
+    translateChatBodyToAllLocales: async (body: string, _mentions: unknown, _source: unknown, only: string[] = ['en', 'pl']) => ({
+      sourceLocale: 'de',
+      byLocale: new Map(ai.busy ? [] : only.map((locale) => [locale, `${locale}: ${body}`])),
+    }),
+  };
+  const noteService = new HandoverNotesService(prisma as never, translation as never);
+  const sheets = new HandoverSheetService(prisma as never, { printAutomatically } as never, stations as never, labels, noteService);
+  return { service: new ShiftHandoverService(prisma as never, labels, noteService, sheets), noteService, sheets, state, logs, ai };
 }
 
 describe('handing over', () => {
@@ -220,10 +256,44 @@ describe('handing over', () => {
     assert.equal(sheets, 1);
   });
 
+  it('works with open tasks, also for extensions that still know mandatory ones', async () => {
+    const { service } = reception(async () => job);
+    const { essentialCompletedCount, essentialTotalCount } = (await service.getState(nina)) as unknown as Record<string, number>;
+    assert.equal(essentialTotalCount - essentialCompletedCount, 0);
+    assert.equal((await service.handover({ confirmShiftName: 'Night shift' }, nina)).incompleteCount, 2);
+  });
+
+  it('takes the notes on special events along, in English', async () => {
+    const { service, noteService, logs, ai } = reception(async (_kind, _user, render) => (await render(), job));
+    await service.addNote('Feueralarm', nina);
+    ai.busy = true;
+    await service.addNote('Wasserschaden', nina);
+    await nextTick();
+    const { notes } = await service.getState(nina);
+    assert.deepEqual(notes.map(({ text, createdBy, canDelete }) => [text, createdBy?.name, canDelete]), [
+      ['en: Feueralarm', 'Nina Graf', true],
+      ['Wasserschaden', 'Nina Graf', true],
+    ]);
+
+    ai.busy = false;
+    await service.handover({ confirmShiftName: 'Night shift' }, nina);
+    assert.deepEqual((await service.getState(nina)).notes, []);
+    assert.deepEqual((await noteService.inEnglish(logs[0].id as string)).map(({ text }) => text), ['en: Feueralarm', 'en: Wasserschaden']);
+    await assert.rejects(service.removeNote('n1', nina), /The list has changed/);
+  });
+
+  it('lets only the author and admins delete a note', async () => {
+    const { service } = reception(async () => job);
+    const colleague = { id: 'u2', role: 'RECEPTION', preferredLocale: 'en' } as never;
+    await service.addNote('Feueralarm', nina);
+    assert.equal((await service.getState(colleague)).notes[0].canDelete, false);
+    await assert.rejects(service.removeNote('n1', colleague), /The list has changed/);
+    assert.equal((await service.removeNote('n1', { id: 'u3', role: 'ADMIN', preferredLocale: 'en' } as never)).notes.length, 0);
+  });
+
   it("is refused in the person's language", async () => {
     const { service, logs } = reception(async () => assert.fail('must not print'));
     await assert.rejects(service.handover({ confirmShiftName: SHIFT_HANDOVER_LABELS.en.MORNING }, nina), /Expected: “Night shift”/);
-    await assert.rejects(service.handover({ confirmShiftName: 'Night shift' }, nina), /1 required task\(s\) open — Answer the e-mails/);
     assert.equal(logs.length, 0);
   });
 });

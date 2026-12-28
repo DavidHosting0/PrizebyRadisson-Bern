@@ -6,6 +6,7 @@ import { PrintJobsService, PrinterUnavailableException } from '../print/print-jo
 import { PrintStationsService } from '../print/print-stations.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { type HandoverSheet, renderHandoverSheetPdf } from './handover-sheet-pdf';
+import { HandoverNotesService } from './handover-notes.service';
 import { TaskLabelsService } from './task-labels.service';
 
 /** One task as it stood when the shift was handed over (ShiftHandoverLog.snapshot). */
@@ -14,7 +15,6 @@ export type HandedOverTask = {
   label: string;
   code: string;
   sortOrder: number;
-  essential: boolean;
   completed: boolean;
   completedAt: string | null;
   completedByUserId: string | null;
@@ -30,6 +30,7 @@ export class HandoverSheetService {
     private readonly jobs: PrintJobsService,
     private readonly stations: PrintStationsService,
     private readonly labels: TaskLabelsService,
+    private readonly notes: HandoverNotesService,
   ) {}
 
   async isPrintedHere(): Promise<boolean> {
@@ -60,11 +61,12 @@ export class HandoverSheetService {
 
   private async sheet(handover: ShiftHandoverLog): Promise<HandoverSheet> {
     const tasks = handover.snapshot as HandedOverTask[];
-    const userIds = [handover.handedOverByUserId, ...tasks.flatMap((task) => task.completedByUserId ?? [])];
-    const [english, users] = await Promise.all([
+    const [english, notes] = await Promise.all([
       this.labels.inLanguageNow(tasks.map((task) => task.label), 'en'),
-      this.prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, name: true } }),
+      this.notes.inEnglish(handover.id),
     ]);
+    const userIds = [handover.handedOverByUserId, ...tasks.flatMap((task) => task.completedByUserId ?? []), ...notes.map((note) => note.userId)];
+    const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, name: true } });
     const names = new Map(users.map((user) => [user.id, user.name]));
     // Older entries have no operating day; a night shift started the day before.
     const started = new Date(handover.createdAt.getTime() - (handoverAdvancesCalendarDay(handover.fromShift) ? 86_400_000 : 0));
@@ -80,6 +82,7 @@ export class HandoverSheetService {
         completedBy: task.completedByUserId ? (names.get(task.completedByUserId) ?? 'Unknown') : null,
         completedAt: task.completedAt ? new Date(task.completedAt) : null,
       })),
+      notes: notes.map(({ text, userId, at }) => ({ text, writtenBy: names.get(userId) ?? 'Unknown', writtenAt: at })),
     };
   }
 }

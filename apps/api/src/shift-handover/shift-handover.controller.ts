@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { PermissionCode } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
+import { CreateShiftHandoverNoteDto } from './dto/create-shift-handover-note.dto';
 import { PutShiftHandoverTemplateDto } from './dto/put-shift-handover-template.dto';
 import { ShiftHandoverHandoverDto } from './dto/shift-handover-handover.dto';
 import { UpdateShiftHandoverTaskDto } from './dto/update-shift-handover-task.dto';
@@ -49,6 +50,18 @@ export class ShiftHandoverController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.shiftHandover.updateTask(taskId, dto.completed, user);
+  }
+
+  @Post('notes')
+  @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
+  addNote(@Body() dto: CreateShiftHandoverNoteDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.shiftHandover.addNote(dto.body, user);
+  }
+
+  @Delete('notes/:noteId')
+  @RequirePermissions(PermissionCode.SHIFT_HANDOVER_READ)
+  removeNote(@Param('noteId') noteId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.shiftHandover.removeNote(noteId, user);
   }
 
   @Post('handover')

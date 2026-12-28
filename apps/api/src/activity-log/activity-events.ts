@@ -603,6 +603,15 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
         : 'hat bei der Schichtübergabe {task} abgehakt',
     { targets: { task: param('handoverTask', 'taskId') } },
   ),
+  'POST /shift-handover/notes': ev('shift_handover.note.create', TEAM, NORMAL, 'hat bei der Schichtübergabe ein besonderes Ereignis notiert', {
+    keep: 'all',
+  }),
+  'DELETE /shift-handover/notes/:noteId': ev(
+    'shift_handover.note.delete',
+    TEAM,
+    NORMAL,
+    'hat bei der Schichtübergabe eine Notiz zu einem besonderen Ereignis gelöscht',
+  ),
   'POST /shift-handover/handover': ev('shift_handover.handover', TEAM, NORMAL, 'hat die Schicht übergeben', {
     keep: 'all',
   }),
