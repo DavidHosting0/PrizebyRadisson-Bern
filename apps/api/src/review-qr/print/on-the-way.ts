@@ -5,7 +5,7 @@ import { ON_THE_WAY } from './print-texts';
  * The code bends around the cup or bottle. The larger it is, the more it bends, and phones that look
  * down on it cannot read it any more: 21 mm without the white field reads better than 27 mm.
  */
-const CODE_FIELD = 27;
+export const CODE_FIELD = 27;
 
 /** Code with the question next to it, for pieces the guest takes along (cups and the bottle). */
 export function onTheWay(doc: Doc, c: Palette, job: PrintJob, x: number, y: number, size: { column: number; white: boolean }) {
