@@ -14,11 +14,16 @@ html[data-theme='light'] .nt-tile.is-amber { --nt-bg: #fdf0db; --nt-fg: #8a4b03;
 html[data-theme='light'] .nt-tile.is-violet { --nt-bg: #f0eafe; --nt-fg: #6930c3; }
 html[data-theme='light'] .nt-tile.is-pink { --nt-bg: #fde8f2; --nt-fg: #b81a68; }
 html[data-theme='light'] .nt-tile.is-grey { --nt-bg: var(--fo-tile); --nt-fg: #475467; }
+/* Whoever wrote in the chat; the @ says that they mean the reader */
+.nt-person { flex: none; position: relative; display: block; width: 40px; height: 40px; }
+.nt-person i { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 21px; height: 21px; border: 2px solid var(--fo-surface); border-radius: 50%; background: #e62e8a; color: #fff; font-size: 12px; font-style: normal; font-weight: 700; line-height: 1; }
 .nt-tile svg { width: 22px; height: 22px; }
 .nt-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .nt-text b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.35; letter-spacing: -0.006em; }
 /* The type of a request and its note stand on two lines */
 .nt-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 2px; color: var(--fo-muted); font-size: 13.5px; line-height: 1.4; white-space: pre-line; }
+
+.nt-photo { display: block; width: 100%; margin-top: 9px; border-radius: 12px; aspect-ratio: 2 / 1; object-fit: cover; background: var(--fo-tile); }
 
 /* On the screen */
 .nt-toast { pointer-events: auto; position: relative; width: 384px; max-width: 100%; border: 1px solid var(--fo-line); border-radius: 18px; background: var(--fo-surface); color: var(--fo-text); box-shadow: 0 2px 6px rgb(10 16 26 / 0.08), 0 18px 40px -12px rgb(10 16 26 / 0.35); animation: nt-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }

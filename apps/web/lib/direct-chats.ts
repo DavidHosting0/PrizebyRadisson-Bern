@@ -25,6 +25,7 @@ import {
 import { api } from '@/lib/api';
 import { usePermission } from '@/lib/auth-context';
 import { prepareChatMedia } from '@/lib/chat-media';
+import { closeDirectOnDevice } from '@/lib/device-notifications';
 import { useRefreshNotifications } from '@/lib/hooks/useNotifications';
 import { useLocale } from '@/lib/locale-context';
 import { getSocket } from '@/lib/socket';
@@ -142,6 +143,7 @@ export function useReadDirectChat() {
   const refreshBell = useRefreshNotifications();
   return useCallback(
     async (personId: string, messageId: string) => {
+      void closeDirectOnDevice(personId);
       qc.setQueriesData<DirectChatDto[]>({ queryKey: LIST }, (old) =>
         old?.map((chat) => (chat.person.id === personId ? { ...chat, unread: 0, marked: false } : chat)),
       );

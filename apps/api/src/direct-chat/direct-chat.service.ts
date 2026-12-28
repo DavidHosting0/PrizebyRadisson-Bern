@@ -468,6 +468,7 @@ export class DirectChatService {
         id: row.id,
         authorId: author.id,
         authorName: author.name,
+        authorAvatarKey: author.avatarS3Key,
         text: row.body,
         translations: translated ? { [locale]: translated } : {},
         attachment: first ? { kind: first.kind, name: first.name } : null,

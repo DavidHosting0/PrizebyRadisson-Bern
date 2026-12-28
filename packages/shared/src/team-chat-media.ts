@@ -147,6 +147,24 @@ export function orderTeamChatWindow<T>(newestFirst: T[], order: 'asc' | 'desc'):
   return order === 'asc' ? [...newestFirst].reverse() : newestFirst;
 }
 
+/** Photos that somebody sends one after the other make one album, as long as no more than this passes between two. */
+export const TEAM_CHAT_ALBUM_GAP_MS = 2 * 60_000;
+
+export type TeamChatAlbumPart = {
+  authorId: string;
+  /** Photos or videos and nothing else: no text, no answer to somebody. */
+  mediaOnly: boolean;
+  createdAt: Date | string;
+};
+
+/** Both messages belong to one album. They have to follow each other in the chat. */
+export function isSameTeamChatAlbum(before: TeamChatAlbumPart, next: TeamChatAlbumPart): boolean {
+  const gap = new Date(next.createdAt).getTime() - new Date(before.createdAt).getTime();
+  return (
+    before.mediaOnly && next.mediaOnly && before.authorId === next.authorId && Math.abs(gap) <= TEAM_CHAT_ALBUM_GAP_MS
+  );
+}
+
 export type TeamChatMergeMsg = {
   id: string;
   body: string;

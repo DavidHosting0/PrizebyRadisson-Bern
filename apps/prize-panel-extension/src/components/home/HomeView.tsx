@@ -9,6 +9,7 @@ import type {
   ShiftHandoverStateDto,
   ShiftNoteDto,
 } from '@housekeeping/shared';
+import { joinAlbum, messagePhotoUrls, type Album } from '@web/lib/photo-albums';
 import { api } from '@/lib/api';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import { chatUi } from '@/lib/chat-ui';
@@ -29,13 +30,15 @@ export type AreaView =
   | 'bernticket'
   | 'emmaDisplay';
 
-type ChatPreviewMsg = {
+type ChatPreviewMsg = Album & {
   id: string;
   body: string;
   bodyTranslated?: string | null;
   photoUrl?: string | null;
+  photoUrls?: string[] | null;
   createdAt: string;
   author: { id: string; name: string };
+  replyTo: unknown;
 };
 
 export function localIso(d: Date = new Date()) {
@@ -87,7 +90,10 @@ function ChatCard({ onOpen }: { onOpen: () => void }) {
     ...LIVE,
   });
 
-  const messages = chatQ.data ?? [];
+  const messages = (chatQ.data ?? []).reduce<ChatPreviewMsg[]>((all, msg) => {
+    const album = all.length > 0 && joinAlbum(all[all.length - 1]!, msg);
+    return album ? [...all.slice(0, -1), album] : [...all, msg];
+  }, []);
   const last = messages.reduce<ChatPreviewMsg | null>(
     (best, msg) => (!best || new Date(msg.createdAt) > new Date(best.createdAt) ? msg : best),
     null,
@@ -120,8 +126,9 @@ function ChatCard({ onOpen }: { onOpen: () => void }) {
     meta = `${ago} · ${count}`;
   }
 
+  const photos = last ? messagePhotoUrls(last) : [];
   const preview = last
-    ? (last.bodyTranslated?.trim() || last.body.trim() || (last.photoUrl ? ui.photoMessage : '')).replace(/\s+/g, ' ')
+    ? (last.bodyTranslated?.trim() || last.body.trim() || (photos.length > 0 ? ui.photoCount(photos) : '')).replace(/\s+/g, ' ')
     : '';
   const author = last ? (last.author.id === user?.id ? null : last.author.name.trim().split(/\s+/)[0]) : null;
 

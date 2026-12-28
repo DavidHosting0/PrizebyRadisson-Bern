@@ -13,6 +13,7 @@ import {
 } from '@housekeeping/shared';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PermissionsService } from '../permissions/permissions.service';
+import { type PushPayload, pushPicturePath } from '../push/push.service';
 import { DirectChatService, pairKeyOf } from './direct-chat.service';
 
 const person = (id: string, more = {}) => ({
@@ -169,12 +170,15 @@ test('the bell keeps one entry per person, whatever the setting for the team cha
         rows.push(...data);
         return data.map((d, i) => ({ ...d, id: `n${i}`, readAt: null, createdAt: new Date() }));
       },
+      groupBy: async () => [],
     },
   };
+  const sent: PushPayload[] = [];
   const service = new NotificationsService(
     prisma as never,
     { emitToUser: () => {} } as never,
-    { sendToUsers: async () => {} } as never,
+    { sendToUsers: async (messages: { payload: PushPayload }[]) => void sent.push(...messages.map((m) => m.payload)) } as never,
+    { presignGet: async (key: string) => ({ url: `https://files/${key}` }) } as never,
   );
   const from = (authorId: string, id: string, text: string, file?: string) =>
     service.notifyDirectMessage(
@@ -182,6 +186,7 @@ test('the bell keeps one entry per person, whatever the setting for the team cha
         id,
         authorId,
         authorName: authorId,
+        authorAvatarKey: `avatars/${authorId}.jpg`,
         text,
         translations: {},
         attachment: file ? { kind: 'FILE', name: file } : null,
@@ -199,4 +204,11 @@ test('the bell keeps one entry per person, whatever the setting for the team cha
       ['tom · Privat', 'Bist du da?', '/r/chat?with=tom'],
     ],
   );
+
+  // On the phone: one message per person, with their picture. The team chat's button "Antworten" and
+  // its joined message must never appear here, or a private answer would go to everyone.
+  await new Promise(setImmediate);
+  assert.deepEqual(sent.map((p) => p.tag), ['hk-direct-tom', 'hk-direct-ada', 'hk-direct-tom']);
+  assert.ok(sent.every((p) => !p.buttons && !p.group));
+  assert.equal(sent[0]!.person?.picture, pushPicturePath('avatars/tom.jpg'));
 });

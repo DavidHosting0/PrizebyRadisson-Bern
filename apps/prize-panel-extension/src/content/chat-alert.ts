@@ -1,4 +1,5 @@
-import type { DirectChatUnreadDto } from '@housekeeping/shared';
+import { type DirectChatUnreadDto, isSameTeamChatAlbum } from '@housekeeping/shared';
+import type { LatestChatResult } from '../background';
 import { type DirectShown, onDirectShown } from '../lib/direct-messages';
 import { personMark } from '../lib/person-mark';
 import {
@@ -22,13 +23,6 @@ const TOAST_HOST_ID = 'prize-panel-chat-toast';
 const TOAST_STYLE_ID = 'prize-panel-chat-toast-style';
 const POLL_MS = 8_000;
 const AUTO_DISMISS_MS = 7_000;
-
-type LatestChatResult = {
-  ok: boolean;
-  meId?: string | null;
-  msg?: { id: string; body: string; author?: { id?: string; name?: string } } | null;
-  direct?: DirectChatUnreadDto;
-};
 
 function isWebsiteChatPath(pathname: string): boolean {
   // App routes: /r/chat, /r/m/chat, /s/chat, /s/m/chat, /h/chat, /t/chat
@@ -303,7 +297,7 @@ export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectW
   let lastDirectAt: string | null = null;
   let directShown: DirectShown = null;
   /** In-memory per tab so every window can toast independently. */
-  let lastSeenId: string | null = null;
+  let lastSeen: LatestChatResult['msg'] = null;
   let notificationsEnabled = true;
 
   void loadExtensionLocale().then((locale) => {
@@ -357,12 +351,11 @@ export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectW
   const lookAtTeam = ({ msg, meId }: LatestChatResult) => {
     if (!msg?.id) return;
 
-    if (lastSeenId === null) {
-      lastSeenId = msg.id;
-      return;
-    }
-    if (msg.id === lastSeenId) return;
-    lastSeenId = msg.id;
+    const before = lastSeen;
+    lastSeen = msg;
+    if (!before || msg.id === before.id) return;
+    // One toast for photos that somebody sends one after the other.
+    if (isSameTeamChatAlbum(before.part, msg.part)) return;
 
     if (msg.author?.id && meId && msg.author.id === meId) return;
     if (getPanelChatOpen()) return;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { API_BASE } from '@/lib/api';
 
 export function ServiceWorkerRegister() {
   useEffect(() => {
@@ -8,7 +9,7 @@ export function ServiceWorkerRegister() {
     if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost') return;
 
     void navigator.serviceWorker
-      .register('/sw.js')
+      .register(`/sw.js?api=${encodeURIComponent(API_BASE)}`)
       .then((reg) => {
         // Pick up SW changes (sound/vibrate options) without waiting for a full reload cycle.
         void reg.update();

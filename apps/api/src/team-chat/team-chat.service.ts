@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { PermissionCode, User } from '@prisma/client';
 import {
   isAllowedTeamChatUploadMime,
+  isSameTeamChatAlbum,
   isSupportedLocale,
   isTeamChatStoredMediaTooLarge,
   orderTeamChatWindow,
@@ -95,6 +96,20 @@ function messagePhotoKeys(row: {
   const legacy = row.photoS3Key?.trim();
   return legacy ? [legacy] : [];
 }
+
+/** What decides whether a message belongs to the album before it. */
+const albumPart = (row: {
+  authorId: string;
+  body: string;
+  photoS3Key: string | null;
+  photoS3Keys: string[];
+  replyToId: string | null;
+  createdAt: Date;
+}) => ({
+  authorId: row.authorId,
+  mediaOnly: messagePhotoKeys(row).length > 0 && !row.body.trim() && !row.replyToId,
+  createdAt: row.createdAt,
+});
 
 type TranslateMode = 'none' | 'cache';
 
@@ -733,6 +748,9 @@ export class TeamChatService {
           select: { deletedAt: true },
         });
         if (!current || current.deletedAt) return;
+        const album = await this.albumBefore(msg);
+        if (album) return this.notifications.updateAlbum(album.id, [...album.mediaKeys, ...photoKeys]);
+
         const mentioned = new Set(
           validMentionIds.filter((id) => id !== user.id),
         );
@@ -744,9 +762,10 @@ export class TeamChatService {
           id: row.id,
           authorId: user.id,
           authorName: user.name,
+          authorAvatarKey: row.author.avatarS3Key,
           text: row.body,
           translations,
-          hasPhoto: messagePhotoKeys(row).length > 0,
+          mediaKeys: photoKeys,
         };
 
         let mentionedNames: string[] = [];
@@ -785,6 +804,27 @@ export class TeamChatService {
       });
 
     return mapped;
+  }
+
+  /** First message and media of the album that `msg` continues, or null when it stands on its own. */
+  private async albumBefore(msg: Parameters<typeof albumPart>[0]) {
+    let part = albumPart(msg);
+    if (!part.mediaOnly) return null;
+    const earlier = await this.prisma.teamChatMessage.findMany({
+      where: { deletedAt: null, createdAt: { lt: msg.createdAt } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    let id = '';
+    const mediaKeys: string[] = [];
+    for (const row of earlier) {
+      const before = albumPart(row);
+      if (!isSameTeamChatAlbum(before, part)) break;
+      id = row.id;
+      mediaKeys.unshift(...messagePhotoKeys(row));
+      part = before;
+    }
+    return id ? { id, mediaKeys } : null;
   }
 
   /**
@@ -826,7 +866,7 @@ export class TeamChatService {
     return translationsByLocale;
   }
 
-  async toggleReaction(messageId: string, emojiRaw: string, user: User) {
+  async toggleReaction(messageId: string, emojiRaw: string, user: User, keep = false) {
     const emoji = normalizeEmoji(emojiRaw);
     const msg = await this.prisma.teamChatMessage.findFirst({
       where: { id: messageId, deletedAt: null },
@@ -840,7 +880,7 @@ export class TeamChatService {
     });
 
     if (existing) {
-      await this.prisma.teamChatMessageReaction.delete({ where: { id: existing.id } });
+      if (!keep) await this.prisma.teamChatMessageReaction.delete({ where: { id: existing.id } });
     } else {
       await this.prisma.teamChatMessageReaction.create({
         data: { messageId, userId: user.id, emoji },

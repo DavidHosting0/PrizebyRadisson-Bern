@@ -31,7 +31,7 @@ function texts(locale) {
 }
 
 const saved = {
-  title: 'Dringende Anfrage · Zimmer 112',
+  title: 'Dringend · Zimmer 112',
   body: 'Extra Handtücher\nZwei {grosse} <b>bitte</b>',
   metadata: {
     messageKey: 'requestNewUrgent',
@@ -44,7 +44,7 @@ const saved = {
 test('a notification follows the language of the page, the words of a person stay as they are', () => {
   assert.deepEqual(resolveNotificationText(saved, texts('de')), { title: saved.title, body: saved.body });
   assert.deepEqual(resolveNotificationText(saved, texts('en')), {
-    title: 'Urgent request · Room 112',
+    title: 'Urgent · Room 112',
     body: 'Extra Towels\nZwei {grosse} <b>bitte</b>',
   });
 });
@@ -61,7 +61,7 @@ test('a damage names its kind in the language of the page', () => {
     },
   };
   assert.deepEqual(resolveNotificationText(damage, texts('pl')), {
-    title: 'Nowe uszkodzenie · Pokój 204',
+    title: 'Uszkodzenie · Pokój 204',
     body: 'Łazienka: Dusche tropft',
   });
 });

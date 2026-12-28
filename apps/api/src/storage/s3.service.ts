@@ -9,6 +9,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomUUID } from 'crypto';
+import { Readable } from 'stream';
 
 @Injectable()
 export class S3Service {
@@ -136,6 +137,19 @@ export class S3Service {
       return bytes ? Uint8Array.from(bytes) : null;
     } catch (e) {
       this.log.debug(`getObjectPrefix failed: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
+  /** The whole file as a stream, so that it never lies in the memory of the API. */
+  async getObject(key: string): Promise<{ body: Readable; contentType?: string; contentLength?: number } | null> {
+    if (!this.configured) return null;
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      if (!(res.Body instanceof Readable)) return null;
+      return { body: res.Body, contentType: res.ContentType, contentLength: res.ContentLength };
+    } catch (e) {
+      this.log.debug(`getObject failed: ${e instanceof Error ? e.message : String(e)}`);
       return null;
     }
   }

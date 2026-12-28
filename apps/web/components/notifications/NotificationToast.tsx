@@ -27,6 +27,7 @@ export function NotificationToast({
         <span className="nt-text">
           <b>{title}</b>
           {body && <span className="nt-body">{body}</span>}
+          {n.photoUrl && <img src={n.photoUrl} alt="" className="nt-photo" />}
         </span>
       </button>
       <button type="button" className="nt-x" onClick={onClose} aria-label={t('dismiss')}>

@@ -63,6 +63,7 @@ import {
   upsertTeamChatMessage,
   teamChatQueryOptions,
 } from '@/lib/team-chat-cache';
+import { joinAlbum, messageIds, messagePhotoUrls, type Album } from '@/lib/photo-albums';
 import { ChatPhotoAlbum, ChatPhotoLightbox } from '@/components/team-chat/ChatPhotoAlbum';
 import { useKeyboardBottomInset } from '@/lib/hooks/useVisualViewportBottomOverlap';
 import { DuoCamera, DuoMegaphone, DuoSend, DuoTranslate, DuoWrench, IconPlus } from '@/components/nav/duotone-icons';
@@ -82,12 +83,6 @@ const LOAD_OLDER_THRESHOLD_PX = 480;
 /** How far back the chat looks for the message of a notification. */
 const SEARCH_PAGE_SIZE = 500;
 const SEARCH_PAGES = 4;
-
-function messagePhotoUrls(msg: { photoUrl?: string | null; photoUrls?: string[] | null }): string[] {
-  const urls = (msg.photoUrls ?? []).filter(Boolean);
-  if (urls.length > 0) return urls;
-  return msg.photoUrl ? [msg.photoUrl] : [];
-}
 
 type ReactionSummary = {
   emoji: string;
@@ -143,7 +138,7 @@ type ChatAuthor = {
   avatarUrl?: string | null;
 };
 
-type ChatMsg = {
+type ChatMsg = Album & {
   id: string;
   body: string;
   bodyTranslated?: string | null;
@@ -301,6 +296,7 @@ export function TeamChatView({
   const { user } = useAuth();
   const { locale } = useLocale();
   const tChat = useTranslations('chat');
+  const tNotifications = useTranslations('notifications');
   const tCommon = useTranslations('common');
   const damageLabel = useDamageTypeLabel();
   const typeLabel = useRequestTypeLabel();
@@ -351,7 +347,7 @@ export function TeamChatView({
     x: number;
     y: number;
   } | null>(null);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ChatMsg | null>(null);
   const [reactionInfo, setReactionInfo] = useState<{
     emoji: string;
     users: ReactionReactor[];
@@ -466,7 +462,10 @@ export function TeamChatView({
         });
         lastDay = d;
       }
-      withDividers.push(item);
+      const before = withDividers[withDividers.length - 1];
+      const album = item.kind === 'msg' && before?.kind === 'msg' && joinAlbum(before.msg, item.msg);
+      if (album) withDividers[withDividers.length - 1] = { ...before, msg: album } as MsgItem;
+      else withDividers.push(item);
     }
     return withDividers;
   }, [messageList, chatReady, requests, damages, tChat]);
@@ -544,7 +543,9 @@ export function TeamChatView({
     }
   }, [loadOlderMessages]);
 
-  const timelineTailKey = timeline.length > 0 ? timeline[timeline.length - 1].key : null;
+  const pendingPhotos = pendingDelete ? messagePhotoUrls(pendingDelete) : [];
+  const tail = timeline[timeline.length - 1];
+  const timelineTailKey = !tail ? null : tail.kind === 'msg' ? messageIds(tail.msg).at(-1)! : tail.key;
   const feedReady = chatReady && timeline.length > 0;
 
   // Ensure we sit on the latest once the feed exists (flex-col-reverse default is
@@ -739,8 +740,10 @@ export function TeamChatView({
     },
     onError: (e: unknown, payload, ctx) => {
       if (ctx?.tempId) removeTeamChatMessage(qc, ctx.tempId);
-      for (const url of ctx?.previews ?? []) URL.revokeObjectURL(url);
       setBody((current) => (current.trim() ? current : payload.text));
+      // Nobody should have to pick ten photos a second time.
+      setPhotoFiles((current) => [...(payload.photos ?? []), ...current]);
+      setPhotoPreviewUrls((current) => [...(ctx?.previews ?? []), ...current]);
       toast.push(e instanceof Error ? e.message : tChat('sendFailed'), 'warning');
     },
   });
@@ -764,12 +767,12 @@ export function TeamChatView({
   });
 
   const deleteMessage = useMutation({
-    mutationFn: (messageId: string) =>
-      api(`/team-chat/messages/${messageId}`, { method: 'DELETE' }),
-    onSuccess: (_data, messageId) => {
+    mutationFn: (ids: string[]) =>
+      Promise.all(ids.map((id) => api(`/team-chat/messages/${id}`, { method: 'DELETE' }))),
+    onSuccess: (_data, ids) => {
       setMenu(null);
-      setPendingDeleteId(null);
-      removeTeamChatMessage(qc, messageId);
+      setPendingDelete(null);
+      for (const id of ids) removeTeamChatMessage(qc, id);
       toast.push(tChat('messageDeleted'), 'success');
     },
     onError: (e: unknown) => {
@@ -835,8 +838,9 @@ export function TeamChatView({
   }, [askedMessage]);
   useEffect(() => {
     if (!askedMessage || !chatReady || refreshingMsg || loadingOlder || loadingReq || loadingDmg) return;
-    if (messageList.some((m) => m.id === askedMessage)) {
-      jumpToFeedItem(`m-${askedMessage}`, 'auto');
+    const asked = timeline.find((i) => i.kind === 'msg' && messageIds(i.msg).includes(askedMessage));
+    if (asked) {
+      jumpToFeedItem(asked.key, 'auto');
       messageDone();
       return;
     }
@@ -846,7 +850,7 @@ export function TeamChatView({
     else messageDone();
   }, [
     askedMessage, chatReady, hasMoreOlder, jumpToFeedItem, loadOlderMessages, loadingDmg, loadingOlder,
-    loadingReq, locale, messageDone, messageList, qc, refreshingMsg,
+    loadingReq, locale, messageDone, qc, refreshingMsg, timeline,
   ]);
 
   const closeReactionInfo = useCallback(() => {
@@ -1269,7 +1273,7 @@ export function TeamChatView({
                         mine ? isTail && 'is-tail' : isHead && 'is-head',
                         menu?.message.id === m.id && 'ring-2 ring-action/35',
                         flashKey === item.key && 'ring-2 ring-action/70',
-                        m.id.startsWith('temp-') && 'opacity-70',
+                        messageIds(m).some((id) => id.startsWith('temp-')) && 'opacity-70',
                       )}
                     >
                       {!mine && isHead && (
@@ -1773,16 +1777,16 @@ export function TeamChatView({
         }}
         onDelete={() => {
           if (!menu) return;
-          setPendingDeleteId(menu.message.id);
+          setPendingDelete(menu.message);
           closeMenu();
         }}
       />
-      {pendingDeleteId ? (
+      {pendingDelete ? (
         <div
           className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
           role="presentation"
           onClick={() => {
-            if (!deleteMessage.isPending) setPendingDeleteId(null);
+            if (!deleteMessage.isPending) setPendingDelete(null);
           }}
         >
           <div
@@ -1795,14 +1799,18 @@ export function TeamChatView({
             <h3 id="team-chat-delete-title" className="text-base font-semibold">
               {tChat('delete')}
             </h3>
-            <p className="ch-meta mt-2 text-sm">{tChat('deleteConfirm')}</p>
+            <p className="ch-meta mt-2 text-sm">
+              {tChat('deleteConfirm')}
+              {pendingPhotos.length > 1 &&
+                ` (${tNotifications(pendingPhotos.some(isTeamChatVideoUrl) ? 'teamChatMedia' : 'teamChatPhotos', { count: pendingPhotos.length })})`}
+            </p>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Button
                 type="button"
                 variant="secondary"
                 className="border-sidebar-border bg-transparent text-white hover:bg-white/10"
                 disabled={deleteMessage.isPending}
-                onClick={() => setPendingDeleteId(null)}
+                onClick={() => setPendingDelete(null)}
               >
                 {tCommon('cancel')}
               </Button>
@@ -1810,7 +1818,7 @@ export function TeamChatView({
                 type="button"
                 variant="danger"
                 disabled={deleteMessage.isPending}
-                onClick={() => deleteMessage.mutate(pendingDeleteId)}
+                onClick={() => deleteMessage.mutate(messageIds(pendingDelete))}
               >
                 {tChat('delete')}
               </Button>

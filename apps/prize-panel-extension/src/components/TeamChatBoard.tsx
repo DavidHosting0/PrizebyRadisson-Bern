@@ -10,7 +10,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { api } from '@/lib/api';
@@ -18,11 +17,14 @@ import { useAuth, usePermission } from '@/lib/auth-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/Button';
 import { chatUi, dayLabel, type ChatUiStrings } from '@/lib/chat-ui';
+import { openPhotos } from '@/lib/photos';
 import {
+  TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE,
   keepOlderTeamChatPages,
   mergeTeamChatMessage,
   prependTeamChatMessages,
 } from '@housekeeping/shared';
+import { joinAlbum, messageIds, messagePhotoUrls, type Album } from '@web/lib/photo-albums';
 import {
   AuthorLine,
   DamageCard,
@@ -47,6 +49,7 @@ import {
   prepareUploadImage,
   type CreateKind,
 } from '@/components/team-chat/ChatCreate';
+import { ChatPhotos, PickedPhotos, type PickedPhoto } from '@/components/team-chat/ChatPhotos';
 import { AnnouncementBanner } from '@/components/team-chat/Announcements';
 import { ConfirmDelete } from '@/components/team-chat/ConfirmDelete';
 import { MessageMenu } from '@/components/team-chat/MessageMenu';
@@ -67,13 +70,14 @@ type ChatAuthor = {
   avatarUrl?: string | null;
 };
 
-type ChatMsg = {
+type ChatMsg = Album & {
   id: string;
   body: string;
   bodyTranslated?: string | null;
   sourceLocale?: string | null;
   isTranslated?: boolean;
   photoUrl?: string | null;
+  photoUrls?: string[] | null;
   createdAt: string;
   author: ChatAuthor;
   replyTo: {
@@ -309,92 +313,42 @@ function MentionComposer({
   );
 }
 
-function ChatPhoto({
-  url,
-  alt,
-  hasText,
-  onOpen,
-}: {
-  url: string;
-  alt: string;
-  hasText: boolean;
-  onOpen?: () => void;
-}) {
-  const [failed, setFailed] = useState(false);
-  // Keep prior signed URL while the object path is unchanged (poll re-signs query string)
-  const stableRef = useRef(url);
-  const base = url.split('?')[0];
-  if (stableRef.current.split('?')[0] !== base) {
-    stableRef.current = url;
-  }
-  const src = stableRef.current;
-  if (failed) return null;
-  return (
-    <button
-      type="button"
-      className={clsx('block w-full overflow-hidden rounded-md text-left', hasText ? 'mb-1' : '')}
-      onClick={(e) => {
-        e.stopPropagation();
-        onOpen?.();
-      }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        onError={() => setFailed(true)}
-        className="max-h-40 w-full object-cover"
-      />
-    </button>
-  );
-}
-
 function MessageBody({
   msg,
   mentions,
   ui,
+  locale,
 }: {
   msg: ChatMsg;
   mentions?: ChatAuthor[];
   ui: ChatUiStrings;
+  locale: string;
 }) {
   const [showOriginal, setShowOriginal] = useState(false);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
   const hasTranslation = !!msg.isTranslated && !!msg.bodyTranslated;
   const displayBody = hasTranslation && showOriginal ? msg.bodyTranslated! : msg.body;
   const hasText = !!displayBody.trim();
+  const photos = messagePhotoUrls(msg);
 
   return (
     <>
-      {msg.photoUrl && (
-        <ChatPhoto
-          url={msg.photoUrl}
-          alt={ui.photoAlt}
-          hasText={hasText}
-          onOpen={() => setLightboxOpen(true)}
-        />
-      )}
-      {lightboxOpen && msg.photoUrl && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4"
-              role="dialog"
-              aria-modal="true"
-              onClick={() => setLightboxOpen(false)}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={msg.photoUrl}
-                alt={ui.photoAlt}
-                className="max-h-full max-w-full object-contain"
-                onClick={(e) => e.stopPropagation()}
-              />
-            </div>,
-            document.body,
-          )
-        : null}
+      <ChatPhotos
+        urls={photos}
+        alt={ui.photoAlt}
+        hasText={hasText}
+        onOpen={(index, keyboard) =>
+          void openPhotos({
+            urls: photos,
+            index,
+            name: msg.author.name,
+            avatarUrl: msg.author.avatarUrl,
+            time: formatClock(msg.createdAt, locale),
+            alt: ui.photoAlt,
+            labels: { close: ui.close, prev: ui.prevPhoto, next: ui.nextPhoto },
+            keyboard,
+          })
+        }
+      />
       {hasText && (
         <MentionText body={displayBody} mentions={mentions} className="text-[13px] leading-snug" />
       )}
@@ -430,6 +384,35 @@ function MessageBody({
   );
 }
 
+/** Several at a time, because ten photos one after the other take too long. */
+const PHOTO_UPLOADS_AT_ONCE = 4;
+
+async function uploadChatPhoto(file: File, failedMessage: string): Promise<string> {
+  const { blob, contentType } = await prepareUploadImage(file, failedMessage);
+  const presign = await api<{ uploadUrl: string; key: string }>('/team-chat/presign', {
+    method: 'POST',
+    body: JSON.stringify({ contentType }),
+  });
+  const put = await fetch(presign.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': contentType },
+    body: blob,
+  });
+  if (!put.ok) throw new Error(failedMessage);
+  return presign.key;
+}
+
+/** Keys of the uploaded photos, in the order in which they were picked. */
+async function uploadChatPhotos(files: File[], failedMessage: string): Promise<string[]> {
+  const keys: string[] = [];
+  let next = 0;
+  const upload = async () => {
+    for (let i = next++; i < files.length; i = next++) keys[i] = await uploadChatPhoto(files[i]!, failedMessage);
+  };
+  await Promise.all(Array.from({ length: PHOTO_UPLOADS_AT_ONCE }, upload));
+  return keys;
+}
+
 /** Messages per request: the newest page on open, then one more page each time you reach the top. */
 const CHAT_PAGE_SIZE = 60;
 /** Start loading the next older page this close to the top of the list. */
@@ -462,14 +445,13 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
   }, [body]);
   const [mentionUserIds, setMentionUserIds] = useState<string[]>([]);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
-  const photoPreviewUrlRef = useRef<string | null>(null);
-  photoPreviewUrlRef.current = photoPreviewUrl;
+  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ message: ChatMsg; x: number; y: number } | null>(null);
-  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ChatMsg | null>(null);
   /** Finished requests / damage reports opened again from their one-line form. */
   const [expandedFeed, setExpandedFeed] = useState<Set<string>>(() => new Set());
   /** Card briefly outlined after jumping to it from the open-items strip. */
@@ -554,61 +536,44 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
 
   const isLoading = !chatReady || loadingReq || (canReadDamage && loadingDmg);
 
-  useEffect(() => {
-    return () => {
-      if (photoPreviewUrlRef.current) URL.revokeObjectURL(photoPreviewUrlRef.current);
-    };
-  }, []);
+  useEffect(() => () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
 
-  const clearPhoto = useCallback(() => {
-    setPhotoFile(null);
-    setPhotoPreviewUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return null;
-    });
-    if (photoInputRef.current) photoInputRef.current.value = '';
-  }, []);
+  function pickPhotos(files: File[]) {
+    const rejected = files.map((file) => photoRejectMessage(file, ui));
+    setErr(rejected.find(Boolean) ?? null);
+    const add = files
+      .filter((_, i) => !rejected[i])
+      .slice(0, TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE - photos.length)
+      .map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setPhotos((current) => [...current, ...add]);
+  }
 
   const send = useMutation({
+    // Text and photos go out together, as one message.
     mutationFn: async (payload: {
       text: string;
       replyToId?: string;
       mentionUserIds: string[];
-      photo?: File | null;
+      photos: PickedPhoto[];
     }) => {
-      let photoS3Key: string | undefined;
-      if (payload.photo) {
-        const { blob: compressed, contentType } = await prepareUploadImage(payload.photo, ui.photoUploadFailed);
-        const presign = await api<{ uploadUrl: string; key: string }>('/team-chat/presign', {
-          method: 'POST',
-          body: JSON.stringify({ contentType }),
-        });
-        const putRes = await fetch(presign.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': contentType },
-          body: compressed,
-        });
-        if (!putRes.ok) throw new Error(ui.photoUploadFailed);
-        photoS3Key = presign.key;
-      }
+      const photoS3Keys = await uploadChatPhotos(payload.photos.map((p) => p.file), ui.photoUploadFailed);
       return api<ChatMsg>(`/team-chat/messages?lang=${locale}`, {
         method: 'POST',
         body: JSON.stringify({
           body: payload.text,
           replyToId: payload.replyToId,
           mentionUserIds: payload.mentionUserIds,
-          photoS3Key,
+          photoS3Keys,
         }),
       });
     },
     onMutate: async (payload) => {
-      if (!user) return { tempId: '', preview: null as string | null };
+      if (!user) return { tempId: '' };
       const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const preview = payload.photo ? photoPreviewUrl : null;
       const optimistic: ChatMsg = {
         id: tempId,
         body: payload.text,
-        photoUrl: preview,
+        photoUrls: payload.photos.map((p) => p.url),
         createdAt: new Date().toISOString(),
         author: {
           id: user.id,
@@ -632,22 +597,20 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
       setBody('');
       setMentionUserIds([]);
       setReplyTo(null);
-      setPhotoFile(null);
-      setPhotoPreviewUrl(null);
+      setPhotos([]);
       setErr(null);
-      if (photoInputRef.current) photoInputRef.current.value = '';
       qc.setQueriesData<ChatMsg[]>({ queryKey: ['team-chat-messages'] }, (old) =>
         mergeTeamChatMessage(old, optimistic),
       );
-      return { tempId, preview };
+      return { tempId };
     },
-    onSuccess: (msg, _payload, ctx) => {
+    onSuccess: (msg, payload) => {
       if (msg && typeof msg === 'object' && 'id' in msg) {
         qc.setQueriesData<ChatMsg[]>({ queryKey: ['team-chat-messages'] }, (old) =>
           mergeTeamChatMessage(old, msg),
         );
       }
-      if (ctx?.preview) URL.revokeObjectURL(ctx.preview);
+      payload.photos.forEach((p) => URL.revokeObjectURL(p.url));
     },
     onError: (e: Error, payload, ctx) => {
       if (ctx?.tempId) {
@@ -655,8 +618,8 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
           (old ?? []).filter((m) => m.id !== ctx.tempId),
         );
       }
-      if (ctx?.preview) URL.revokeObjectURL(ctx.preview);
       setBody((current) => (current.trim() ? current : payload.text));
+      setPhotos((current) => [...payload.photos, ...current]);
       setErr(e.message);
     },
   });
@@ -674,11 +637,11 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
   });
 
   const deleteMessage = useMutation({
-    mutationFn: (messageId: string) =>
-      api(`/team-chat/messages/${messageId}`, { method: 'DELETE' }),
+    mutationFn: (ids: string[]) =>
+      Promise.all(ids.map((id) => api(`/team-chat/messages/${id}`, { method: 'DELETE' }))),
     onSuccess: () => {
       setMenu(null);
-      setPendingDeleteId(null);
+      setPendingDelete(null);
       qc.invalidateQueries({ queryKey: ['team-chat-messages'] });
     },
     onError: (e: Error) => setErr(e.message),
@@ -749,7 +712,10 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
         });
         lastDay = d;
       }
-      items.push(item);
+      const before = items[items.length - 1];
+      const album = item.kind === 'msg' && before?.kind === 'msg' ? joinAlbum(before.msg, item.msg) : null;
+      if (album) items[items.length - 1] = { ...before, msg: album } as TimelineItem;
+      else items.push(item);
     }
     return items;
   }, [messageList, chatReady, requests, damages, locale]);
@@ -841,8 +807,8 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
 
   function doSend() {
     const text = body.trim();
-    if ((!text && !photoFile) || !canPost) return;
-    send.mutate({ text, replyToId: replyTo?.id, mentionUserIds, photo: photoFile });
+    if ((!text && photos.length === 0) || !canPost) return;
+    send.mutate({ text, replyToId: replyTo?.id, mentionUserIds, photos });
   }
 
   function onSubmit(e: FormEvent) {
@@ -1002,7 +968,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
             const m = item.msg;
             const mine = user?.id === m.author.id;
             const isHead = groupHeads[m.id];
-            const isTemp = m.id.startsWith('temp-');
+            const isTemp = messageIds(m).some((id) => id.startsWith('temp-'));
 
             return (
               <li
@@ -1065,7 +1031,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                         </p>
                       </div>
                     )}
-                    <MessageBody msg={m} mentions={m.mentions} ui={ui} />
+                    <MessageBody msg={m} mentions={m.mentions} ui={ui} locale={locale} />
                     {mine && (
                       <span className="mt-0.5 block text-right text-[11px] leading-none tabular-nums text-[#CFE0F1]">
                         {formatClock(m.createdAt, locale)}
@@ -1133,22 +1099,14 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
         </div>
       )}
 
-      {photoPreviewUrl && (
-        <div className="flex shrink-0 items-center gap-2 border-t border-sidebar-border px-2 py-1.5">
-          <div className="relative h-12 w-12 overflow-hidden rounded-md border border-white/10">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoPreviewUrl} alt="" className="h-full w-full object-cover" />
-            <button
-              type="button"
-              onClick={clearPhoto}
-              className="absolute right-0 top-0 inline-flex h-5 w-5 items-center justify-center rounded-bl bg-black/70 text-[11px] text-white"
-              aria-label={ui.removePhoto}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
+      <PickedPhotos
+        photos={photos}
+        ui={ui}
+        onRemove={(photo) => {
+          URL.revokeObjectURL(photo.url);
+          setPhotos((current) => current.filter((p) => p !== photo));
+        }}
+      />
 
       {canPost ? (
         <form onSubmit={onSubmit} className="shrink-0 border-t border-[#243044] px-2.5 pb-2.5 pt-2">
@@ -1157,22 +1115,11 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
               ref={photoInputRef}
               type="file"
               accept={CHAT_PHOTO_ACCEPT}
+              multiple
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0];
+                pickPhotos([...(e.target.files ?? [])]);
                 e.target.value = '';
-                if (!file) return;
-                const reject = photoRejectMessage(file, ui);
-                if (reject) {
-                  setErr(reject);
-                  return;
-                }
-                setErr(null);
-                setPhotoFile(file);
-                setPhotoPreviewUrl((prev) => {
-                  if (prev) URL.revokeObjectURL(prev);
-                  return URL.createObjectURL(file);
-                });
               }}
             />
             <CreateMenuButton
@@ -1191,7 +1138,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
               placeholder={ui.placeholder}
               onSubmitShortcut={doSend}
             />
-            <SendButton label={tx.panel.send} disabled={!body.trim() && !photoFile} />
+            <SendButton label={tx.panel.send} disabled={!body.trim() && photos.length === 0} />
           </div>
           {err && <p className="mt-1 text-[12px] text-red-300">{err}</p>}
         </form>
@@ -1244,18 +1191,21 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
         }}
         onDelete={() => {
           if (!menu) return;
-          setPendingDeleteId(menu.message.id);
+          setPendingDelete(menu.message);
           setMenu(null);
         }}
         onClose={() => setMenu(null)}
       />
-      {pendingDeleteId && (
+      {pendingDelete && (
         <ConfirmDelete
-          text={ui.deleteConfirm}
+          text={
+            ui.deleteConfirm +
+            (messagePhotoUrls(pendingDelete).length > 1 ? ` (${ui.photoCount(messagePhotoUrls(pendingDelete))})` : '')
+          }
           ui={ui}
           busy={deleteMessage.isPending}
-          onCancel={() => setPendingDeleteId(null)}
-          onDelete={() => deleteMessage.mutate(pendingDeleteId)}
+          onCancel={() => setPendingDelete(null)}
+          onDelete={() => deleteMessage.mutate(messageIds(pendingDelete))}
         />
       )}
     </div>
