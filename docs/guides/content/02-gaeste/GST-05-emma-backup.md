@@ -120,21 +120,15 @@ D: Druckt den Backup-Bericht.
 | --- | --- |
 | «Zimmer» | Jedes Zimmer mit Status. Oben kannst du nach Status filtern, zum Beispiel nur «Sauber». |
 | «Eingecheckt» | Alle Gäste im Haus mit Zimmer und offenem Betrag |
-| «Anreise offen» | Wer noch anreist, mit dem offenen Betrag |
+| «Anreise offen» | Wer heute noch anreist, mit dem offenen Betrag. Ab Mitternacht gilt der neue Tag |
 | «Geteilte Zimmer» | Zimmer mit mehr als einer Reservierung |
 | «EMMA-Update» | Die offenen Check-ins neu laden (siehe unten) |
 
 > **Wichtig:** Die Liste zeigt den letzten Stand vor dem Ausfall. Was seither in EMMA passiert ist, fehlt. Frag bei Unklarheit das Housekeeping oder schau im Zimmer nach.
 
-## Anreisen in der Nacht
-
-Nach Mitternacht stehen zuoberst die Gäste von gestern, die noch fehlen. Darunter kommen die Anreisen des neuen Tages.
-
-Ist der Night Audit gemacht, bleiben nur die Anreisen des neuen Tages. Hake den Night Audit darum gleich in der «To-Do-Liste» ab (siehe SCH-02). Das geht auch, wenn EMMA weg ist.
-
 ## Die offenen Beträge
 
-PrizeBern holt die Beträge laufend aus EMMA, solange EMMA läuft. Nur während des Night Audits macht es Pause. Unter «Betrag von» steht, wie alt ein Betrag ist.
+PrizeBern holt die Beträge laufend aus EMMA, solange EMMA läuft. Unter «Betrag von» steht, wie alt ein Betrag ist.
 
 - **Nur ein Betrag.** Das ist noch offen. Steht dort 0.00, ist alles bezahlt.
 - **Aufgeteilt nach Folio.** Folio 1 zahlt der Gast. Die anderen zahlt meist die Firma oder das Buchungsportal.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it, mock } from 'node:test';
+import { describe, it } from 'node:test';
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { OpenBalance } from '@housekeeping/shared';
@@ -36,17 +36,9 @@ type Row = {
 const MAX_AGE = 15 * 60_000;
 
 /** Keeps `rows` in memory. findMany answers the two questions the service asks. */
-function setup(
-  rows: Row[],
-  answer: (ids: string[]) => Map<string, OpenBalance> | Promise<Map<string, OpenBalance>>,
-  auditDone = true,
-) {
+function setup(rows: Row[], answer: (ids: string[]) => Map<string, OpenBalance> | Promise<Map<string, OpenBalance>>) {
   const asked: string[][] = [];
   const prisma = {
-    shiftHandoverTemplateTask: { findMany: async () => [] },
-    shiftHandoverState: { findUnique: async () => null },
-    shiftHandoverLog: { findFirst: async () => (auditDone ? { id: 'log' } : null) },
-    reservationSyncRun: { findMany: async () => [] },
     reservationSnapshot: {
       findMany: async ({ where }: { where: Record<string, unknown> }) =>
         where.folioFetchedAt
@@ -111,18 +103,6 @@ describe('open balances of the current guests', () => {
     });
     assert.deepEqual(await service.refresh('H'), { asked: 1, stored: 0 });
     assert.equal(rows[0].openBalance, 0);
-  });
-
-  it('leaves EMMA alone while the night audit runs, and goes on when it is done', async () => {
-    const answer = (ids: string[]) => new Map(ids.map((id) => [id, open(9)]));
-    // 03:00 in Bern.
-    mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-28T02:00:00.000Z') });
-    try {
-      assert.deepEqual(await setup([row(1)], answer, false).service.refresh('H'), { asked: 0, stored: 0 });
-      assert.deepEqual(await setup([row(1)], answer, true).service.refresh('H'), { asked: 1, stored: 1 });
-    } finally {
-      mock.timers.reset();
-    }
   });
 
   it('takes the amount from a stored folio even while EMMA is away', async () => {

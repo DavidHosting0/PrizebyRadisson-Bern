@@ -10,9 +10,8 @@ import { SecretCipherService } from '../common/crypto/secret-cipher.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmmaBackupModeService } from '../emma/emma-backup-mode.service';
 import { readEmmaMetadata, normalizeEmmaRoomNumber } from '../emma/emma-room-status-sync';
-import { nightAuditDone } from '../reservations/night-audit';
 import { currentGuestsWhere } from '../reservations/open-balance.service';
-import { dateOnlyFromIso, decryptSensitivePayload } from '../reservations/reservation-sensitive';
+import { decryptSensitivePayload } from '../reservations/reservation-sensitive';
 import { RoomStatusService } from '../rooms/room-status.service';
 import { compareRoomNumbers, floorFromRoomNumber } from '../rooms/room-layout';
 import { SettingsService } from '../settings/settings.service';
@@ -37,7 +36,6 @@ const backupSnapshotSelect = {
 } as const;
 
 const GUEST_FOLIO = '01';
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const money = new Intl.NumberFormat('de-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -69,7 +67,7 @@ export class FrontOfficeBackupService {
     const hid = hotelId?.trim() || process.env.EMMA_HOTEL_ID?.trim() || 'CHBRNPR';
     const generatedAt = new Date();
 
-    const [rooms, currentGuests, lateArrivals, lastOkSync, lastSyncRun, roomStatusSync] = await Promise.all([
+    const [rooms, currentGuests, lastOkSync, lastSyncRun, roomStatusSync] = await Promise.all([
       this.prisma.room.findMany({
         include: {
           checklistStates: {
@@ -85,7 +83,6 @@ export class FrontOfficeBackupService {
         where: currentGuestsWhere(hid),
         select: backupSnapshotSelect,
       }),
-      this.lateArrivals(hid, generatedAt),
       this.prisma.reservationSyncRun.findFirst({
         where: { status: 'ok' },
         orderBy: { finishedAt: 'desc' },
@@ -94,9 +91,7 @@ export class FrontOfficeBackupService {
       this.settings.getEmmaRoomStatusSyncMeta(),
     ]);
 
-    const isPending = (r: (typeof currentGuests)[number]) => !r.checkIn && (r.inTodayArrivals || r.checkInQueue);
-    const listed = new Set(currentGuests.map((r) => r.id));
-    const pending = [...currentGuests.filter(isPending), ...lateArrivals.filter((r) => !listed.has(r.id))];
+    const pending = currentGuests.filter((r) => !r.checkIn && (r.inTodayArrivals || r.checkInQueue));
     const inHouse = currentGuests.filter((r) => r.checkIn);
 
     rooms.sort((a, b) => {
@@ -164,10 +159,7 @@ export class FrontOfficeBackupService {
       .map(toReservationRow)
       .sort((a, b) => compareRoomNumbers(a.roomNumber ?? '', b.roomNumber ?? '') || byGuest(a, b));
 
-    // Those still expected from yesterday first.
-    const pendingCheckIn = pending
-      .map(toReservationRow)
-      .sort((a, b) => a.arrivalDate.localeCompare(b.arrivalDate) || byGuest(a, b));
+    const pendingCheckIn = pending.map(toReservationRow).sort(byGuest);
 
     const activeForSharing = [...inHouse, ...pending].filter((r) => r.roomId?.trim());
 
@@ -236,36 +228,5 @@ export class FrontOfficeBackupService {
       pendingCheckIn,
       sharedRooms,
     };
-  }
-
-  /**
-   * Yesterday's guests who are still expected. From midnight on the sync reads the arrivals of the new
-   * day, although yesterday's late arrivals can come until the night audit is through. After it nobody of
-   * yesterday is an arrival any more. They are the ones the last sync of yesterday still had on its list.
-   */
-  private async lateArrivals(hotelId: string, now: Date) {
-    if (await nightAuditDone(this.prisma, now)) return [];
-    const yesterday = new Date(dateOnlyFromIso(formatHotelDateOnly(now)).getTime() - DAY_MS);
-    const lastSync = await this.prisma.reservationSyncRun.findFirst({
-      where: {
-        status: 'ok',
-        startedAt: { gte: new Date(now.getTime() - 2 * DAY_MS) },
-        overview: { path: ['checkInBusinessDateIso'], equals: yesterday.toISOString().slice(0, 10) },
-      },
-      orderBy: { startedAt: 'desc' },
-      select: { startedAt: true },
-    });
-    if (!lastSync) return [];
-    return this.prisma.reservationSnapshot.findMany({
-      where: {
-        hotelId,
-        arrivalDate: yesterday,
-        checkInBusinessDate: yesterday,
-        checkIn: false,
-        checkOut: false,
-        syncedAt: { gte: lastSync.startedAt },
-      },
-      select: backupSnapshotSelect,
-    });
   }
 }
