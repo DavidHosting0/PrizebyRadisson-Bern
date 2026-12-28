@@ -1,3 +1,5 @@
+import type { PrintProblem } from '@housekeeping/shared';
+
 /** Flat param interpolation: "Hello {{name}}" + { name: "Ada" } */
 export function interpolate(
   template: string,
@@ -162,7 +164,6 @@ export type ExtensionMessages = {
   };
   handover: {
     title: string;
-    essentialBadge: string;
     loading: string;
     loadError: string;
     retry: string;
@@ -171,13 +172,23 @@ export type ExtensionMessages = {
     handoffButton: string;
     dialogTitle: string;
     dialogDescription: string;
-    incompleteOptional: string;
-    incompleteEssential: string;
+    openTasks: string;
     confirmLabel: string;
     confirm: string;
     pending: string;
     success: string;
     toggleError: string;
+    notesTitle: string;
+    noteAdd: string;
+    notePlaceholder: string;
+    noteUnsaved: string;
+    sheetPrinting: string;
+    sheetWaiting: string;
+    sheetPrinted: string;
+    sheetFailed: string;
+    sheetAgain: string;
+    sheetLast: string;
+    sheetProblem: Record<PrintProblem, string>;
   };
   notes: {
     title: string;
@@ -420,9 +431,7 @@ export type ExtensionMessages = {
     topRoomsHint: string;
     complaintsEmpty: string;
     todoProgress: string;
-    todoEssential: string;
     done: string;
-    handoffRemaining: string;
     notesDone: string;
     depositShort: string;
     prevDay: string;

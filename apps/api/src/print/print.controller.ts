@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, Patch, Post, Put, Res, UseGuards } from '@nestjs/common';
 import { PermissionCode, UserRole } from '@prisma/client';
+import { AUTOMATIC_PRINT_KINDS, type AutomaticPrintKind } from '@housekeeping/shared';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../common/decorators/require-permissions.decorator';
@@ -8,7 +9,7 @@ import { RolesGuard } from '../common/guards/roles.guard';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrintJobsService } from './print-jobs.service';
 import { PrintStationsService } from './print-stations.service';
-import { CreateStationDto, PrintRegistrationCardDto, UpdatePrinterDto } from './print.dto';
+import { ChooseAutomaticPrinterDto, CreateStationDto, PrintRegistrationCardDto, UpdatePrinterDto } from './print.dto';
 import { RegistrationCardService } from './registration-card.service';
 
 /** The card shows ID number and date of birth, so it is for the reception only, not for supervisors. */
@@ -90,6 +91,22 @@ export class PrintController {
   @Roles(UserRole.ADMIN)
   updatePrinter(@Param('id') id: string, @Body() dto: UpdatePrinterDto) {
     return this.stations.updatePrinter(id, dto);
+  }
+
+  /** Printers for the documents the server prints by itself. */
+  @Get('automatic')
+  @Roles(UserRole.ADMIN)
+  automatic() {
+    return Promise.all(AUTOMATIC_PRINT_KINDS.map((kind) => this.stations.automaticTarget(kind)));
+  }
+
+  @Put('automatic/:kind')
+  @Roles(UserRole.ADMIN)
+  chooseAutomatic(
+    @Param('kind', new ParseEnumPipe(Object.fromEntries(AUTOMATIC_PRINT_KINDS.map((kind) => [kind, kind])))) kind: AutomaticPrintKind,
+    @Body() dto: ChooseAutomaticPrinterDto,
+  ) {
+    return this.stations.chooseAutomatic(kind, dto.printerId);
   }
 
   @Post('printers/:id/test-page')

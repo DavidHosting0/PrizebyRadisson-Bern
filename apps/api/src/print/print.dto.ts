@@ -9,6 +9,7 @@ import {
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -29,6 +30,15 @@ export class UpdatePrinterDto {
   @IsOptional()
   @IsBoolean()
   enabled?: boolean;
+}
+
+export class ChooseAutomaticPrinterDto {
+  /** Null: this document is not printed. */
+  @ValidateIf((dto: ChooseAutomaticPrinterDto) => dto.printerId !== null)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  printerId!: string | null;
 }
 
 export class PrintRegistrationCardDto {

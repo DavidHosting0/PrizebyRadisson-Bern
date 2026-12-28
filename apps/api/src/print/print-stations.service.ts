@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import type { PrintPairingCodeDto, PrintPrinterOption, PrintStationDto } from '@housekeeping/shared';
+import type { AutomaticPrintDto, AutomaticPrintKind, PrintPairingCodeDto, PrintPrinterOption, PrintStationDto } from '@housekeeping/shared';
 import type { PrintPrinter, PrintStation } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrintHub } from './print-hub';
@@ -51,6 +51,26 @@ export class PrintStationsService {
       orderBy: [{ station: { createdAt: 'asc' } }, { createdAt: 'asc' }],
     });
     return printers.map((printer) => this.option(printer));
+  }
+
+  /** Where a document goes that the server prints by itself: the chosen printer, or the only one there is. */
+  async automaticTarget(kind: AutomaticPrintKind): Promise<AutomaticPrintDto> {
+    const [choice, printers] = await Promise.all([
+      this.prisma.printAutomatic.findUnique({ where: { kind } }),
+      this.prisma.printPrinter.findMany({ where: { enabled: true }, select: { id: true } }),
+    ]);
+    if (!printers.length || (choice && !choice.printerId)) return { kind, state: 'OFF', printerId: null };
+    const printer = choice ? printers.find(({ id }) => id === choice.printerId) : printers.length === 1 ? printers[0] : undefined;
+    return printer ? { kind, state: 'ON', printerId: printer.id } : { kind, state: 'UNCHOSEN', printerId: null };
+  }
+
+  /** `printerId` null: do not print this document. */
+  async chooseAutomatic(kind: AutomaticPrintKind, printerId: string | null): Promise<AutomaticPrintDto> {
+    if (printerId && !(await this.prisma.printPrinter.findUnique({ where: { id: printerId, enabled: true } }))) {
+      throw new NotFoundException('Diesen Drucker gibt es nicht mehr.');
+    }
+    await this.prisma.printAutomatic.upsert({ where: { kind }, create: { kind, printerId }, update: { printerId } });
+    return this.automaticTarget(kind);
   }
 
   private option(printer: PrintPrinter): PrintPrinterOption {

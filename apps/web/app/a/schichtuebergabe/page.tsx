@@ -21,7 +21,6 @@ type DraftTask = {
   id?: string;
   label: string;
   sortOrder: number;
-  essential: boolean;
 };
 
 function reorder<T>(list: T[], from: number, to: number): T[] {
@@ -47,7 +46,6 @@ function serializeDraft(tasks: DraftTask[]) {
     id: t.id ?? null,
     label: t.label,
     sortOrder: i,
-    essential: t.essential,
   }));
 }
 
@@ -76,7 +74,6 @@ export default function AdminShiftHandoverPage() {
       id: t.id,
       label: t.label,
       sortOrder: t.sortOrder,
-      essential: t.essential,
     }));
     setDraft(next);
     setSavedDraft(next);
@@ -97,7 +94,6 @@ export default function AdminShiftHandoverPage() {
           id: t.id,
           label: t.label,
           sortOrder: i,
-          essential: t.essential,
         })),
       };
       return api<ShiftHandoverTemplateDto>(`/shift-handover/templates/${shift}`, {
@@ -112,7 +108,6 @@ export default function AdminShiftHandoverPage() {
         id: t.id,
         label: t.label,
         sortOrder: t.sortOrder,
-        essential: t.essential,
       }));
       setDraft(next);
       setSavedDraft(next);
@@ -132,7 +127,7 @@ export default function AdminShiftHandoverPage() {
   const addTask = () => {
     setDraft([
       ...sortedDraft,
-      { label: 'Neue Aufgabe', sortOrder: sortedDraft.length, essential: false },
+      { label: 'Neue Aufgabe', sortOrder: sortedDraft.length },
     ]);
   };
 
@@ -142,7 +137,7 @@ export default function AdminShiftHandoverPage() {
     setDraft(ordered.map((t, i) => ({ ...t, sortOrder: i })));
   };
 
-  const updateAt = (index: number, patch: Partial<Pick<DraftTask, 'label' | 'essential'>>) => {
+  const updateAt = (index: number, patch: Pick<DraftTask, 'label'>) => {
     const ordered = [...sortedDraft];
     const row = ordered[index];
     if (!row) return;
@@ -163,7 +158,7 @@ export default function AdminShiftHandoverPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
         title="Schichtübergabe"
-        description="Checklisten für Nacht-, Früh- und Spätschicht bearbeiten. Pflichtaufgaben blockieren die Übergabe an die nächste Schicht."
+        description="Checklisten für Nacht-, Früh- und Spätschicht bearbeiten."
         actions={<AppChromeTools />}
       />
       <AppPageBody>
@@ -225,15 +220,6 @@ export default function AdminShiftHandoverPage() {
                     value={t.label}
                     onChange={(e) => updateAt(index, { label: e.target.value })}
                   />
-                </label>
-                <label className="mt-3 flex min-h-[44px] cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5 rounded border-sidebar-border accent-action"
-                    checked={t.essential}
-                    onChange={(e) => updateAt(index, { essential: e.target.checked })}
-                  />
-                  <span className="text-sm text-white">Pflicht für Schichtübergabe</span>
                 </label>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button

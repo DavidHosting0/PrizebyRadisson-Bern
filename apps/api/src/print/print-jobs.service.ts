@@ -1,13 +1,14 @@
 import { ConflictException, GoneException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
-import type { PrintJobDto, PrintJobLogDto, PrintJobStatus } from '@housekeeping/shared';
+import type { AutomaticPrintKind, PrintJobDto, PrintJobLogDto, PrintJobStatus, PrintProblem } from '@housekeeping/shared';
 import { type PrintJob, PrintJobKind, type PrintPrinter, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrintHub } from './print-hub';
+import { PrintStationsService } from './print-stations.service';
 import { RegistrationCardService } from './registration-card.service';
 import { renderTestPagePdf } from './test-page-pdf';
 
-const TITLES: Record<PrintJobKind, string> = { REGISTRATION_CARD: 'Meldeschein', TEST_PAGE: 'Testseite' };
+const TITLES: Record<PrintJobKind, string> = { REGISTRATION_CARD: 'Meldeschein', TEST_PAGE: 'Testseite', SHIFT_HANDOVER: 'Übergabeblatt' };
 
 const SWEEP_MS = 10_000;
 /** A job that is stuck in one status this long has failed. Nothing is ever sent twice. */
@@ -22,6 +23,16 @@ const KEEP_DAYS = 30;
 
 type JobWithPrinter = PrintJob & { printer: PrintPrinter };
 
+/** Nothing can be printed right now, and nothing was sent. */
+export class PrinterUnavailableException extends ConflictException {
+  constructor(
+    readonly problem: PrintProblem,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export type StationJob = { id: string; queue: string; title: string; pdf: string };
 
 @Injectable()
@@ -32,6 +43,7 @@ export class PrintJobsService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly hub: PrintHub,
     private readonly cards: RegistrationCardService,
+    private readonly stations: PrintStationsService,
   ) {}
 
   /** The PDFs were only in memory, so jobs from before a restart cannot be printed any more. */
@@ -55,6 +67,16 @@ export class PrintJobsService implements OnModuleInit {
     return this.create(printerId, PrintJobKind.TEST_PAGE, userId, (printer) => renderTestPagePdf(printer.name));
   }
 
+  /** For documents the server prints by itself, without anyone choosing a printer. Null: this one is not printed here. */
+  async printAutomatically(kind: AutomaticPrintKind, userId: string, render: () => Promise<Buffer>): Promise<PrintJobDto | null> {
+    const { state, printerId } = await this.stations.automaticTarget(kind);
+    if (state === 'OFF') return null;
+    if (!printerId) {
+      throw new PrinterUnavailableException('NO_PRINTER_CHOSEN', `Für «${TITLES[kind]}» ist kein Drucker gewählt (Admin → Drucker).`);
+    }
+    return this.create(printerId, kind, userId, render);
+  }
+
   /** Makes the document and hands it over. Errors reach the person who pressed "print" directly. */
   private async create(
     printerId: string,
@@ -65,8 +87,15 @@ export class PrintJobsService implements OnModuleInit {
   ): Promise<PrintJobDto> {
     const printer = await this.prisma.printPrinter.findUnique({ where: { id: printerId } });
     if (!printer || !printer.enabled) throw new NotFoundException('Diesen Drucker gibt es nicht mehr. Bitte einen anderen wählen.');
-    if (!this.hub.isOnline(printer.stationId)) throw new ConflictException('Der Druck-PC ist offline. Es wurde nichts gedruckt.');
-    if (!printer.present) throw new ConflictException(`Der Druck-PC findet «${printer.name}» nicht. Ist der Drucker eingeschaltet und eingesteckt?`);
+    if (!this.hub.isOnline(printer.stationId)) {
+      throw new PrinterUnavailableException('PC_OFFLINE', 'Der Druck-PC ist offline. Es wurde nichts gedruckt.');
+    }
+    if (!printer.present) {
+      throw new PrinterUnavailableException(
+        'PRINTER_MISSING',
+        `Der Druck-PC findet «${printer.name}» nicht. Ist der Drucker eingeschaltet und eingesteckt?`,
+      );
+    }
 
     const job = await this.prisma.printJob.create({ data: { printerId, kind, reservationId, createdByUserId: userId } });
     try {
