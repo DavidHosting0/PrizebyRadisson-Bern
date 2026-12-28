@@ -7,7 +7,7 @@ audience: Housekeeping supervisors
 where: Left sidebar › «Cleaning» › «Open tasks»
 device: Computer, Phone
 version: 1.0
-updated: 2026-12-21
+updated: 2026-12-29
 keywords: open tasks, Open tasks, open rooms, departures, restant, restants, stayover, thorough, thorough restant, overdue, d overdue, unassigned, room attendant, cleaner, done, finished, no cleaning requested, move rooms, room management, phone view, Mobile view
 related: ZIM-02, ZIM-05, ZIM-03, ZIM-08
 ---
@@ -155,7 +155,7 @@ What the labels on the rooms mean:
 
 | Label | Meaning |
 | --- | --- |
-| «Thorough» with an orange frame | The guest has stayed at least 5 nights. The room usually needs more time. |
+| «Thorough» with an orange frame | This room gets a thorough clean today and needs more time. That happens every 5 nights. |
 | “1d overdue” | The room was moved to tomorrow on the assignment board. The number shows how many days it has been waiting. |
 | “Floor 2” | The floor the room is on. |
 
@@ -163,7 +163,7 @@ What the labels on the rooms mean:
 
 1. **Compare the cards.** The number at the top right of each card shows how much work someone still has.
 2. **Move rooms.** In the left sidebar, open «Board» and drag rooms to someone with less work (see ZIM-02).
-3. **Move to tomorrow.** If a room does not fit in today, put it in the «Tomorrow» column on the board. After half a minute at the latest, «Open tasks» shows the new plan.
+3. **Move to tomorrow.** If a room does not fit in today, put it on the card «For tomorrow» on the board. After half a minute at the latest, «Open tasks» shows the new plan.
 
 ## Looking at a room more closely
 
@@ -181,7 +181,7 @@ A click on a room opens its page in «Room management». The status of the room 
 | --- | --- |
 | “Could not load today's cleaning plan.” | Reload the page. If that does not help, tell the admin. |
 | All rooms are on «Unassigned». | Today's rooms have not been handed out yet. Hand them out on the assignment board (see ZIM-02). |
-| A room is missing from the list. | It is already clean, moved to tomorrow or out of order. On the board, also look in «Tomorrow». |
+| A room is missing from the list. | It is already clean, moved to tomorrow or out of order. On the board, also look at «For tomorrow». |
 | A restant is cleaned but still in the list. | The room attendant has not tapped «Done» yet. Remind them. |
 | It says “No open departures right now.” | Everything is done at the moment. Also look in the «Restant» tab. |
 

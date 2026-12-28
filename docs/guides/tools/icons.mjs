@@ -15,6 +15,8 @@ const APP_ICON_FILES = [
   'apps/web/components/nav/area-icons.tsx',
   // Two-tone icons of the category sidebar, the top bar and the phone views (DuoX, IconMenu, CaretRight)
   'apps/web/components/nav/duotone-icons.tsx',
+  // Small signs on a room: guest still in, checked out, stayover
+  'apps/web/components/reception/GuestStayTypeIcons.tsx',
 ];
 
 const line = (body) =>
@@ -84,7 +86,7 @@ export const EXTRA_ICONS = {
 function jsxToSvg(jsx) {
   const camel = ['strokeWidth', 'strokeLinecap', 'strokeLinejoin', 'strokeMiterlimit', 'strokeDasharray', 'strokeOpacity', 'fillRule', 'fillOpacity', 'clipRule', 'clipPath', 'stopColor', 'stopOpacity'];
   let s = jsx
-    .replace(/\s*className=\{[^}]*\}/g, '')
+    .replace(/\s*className=(\{[^}]*\}|"[^"]*")/g, '')
     .replace(/\saria-hidden(?!=)/g, ' aria-hidden="true"')
     .replace(/=\{(-?[\d.]+)\}/g, '="$1"')
     .replace(/=\{'([^']*)'\}/g, '="$1"');
@@ -103,6 +105,10 @@ export async function loadIcons(repoRoot) {
       src = await readFile(path.join(repoRoot, rel), 'utf8');
     } catch {
       continue; // the guides still build without the app sources
+    }
+    // A number that several icons share stands in a constant at the top (strokeWidth={STROKE}).
+    for (const [, name, value] of src.matchAll(/^const (\w+) = ([\d.]+);$/gm)) {
+      src = src.replace(new RegExp(`\\{${name}(?: \\+ ([\\d.]+))?\\}`, 'g'), (_, plus) => `{${Number(value) + Number(plus ?? 0)}}`);
     }
     const re = /export function (\w+)\([^)]*\)\s*\{\s*return\s*\(\s*(<svg[\s\S]*?<\/svg>)\s*\);?\s*\}/g;
     let m;

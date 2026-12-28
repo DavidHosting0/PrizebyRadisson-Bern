@@ -7,7 +7,7 @@ audience: Housekeeping-Leitung, Rezeption
 where: Linke Leiste › «Reinigung» › «Abreisen»
 device: Computer
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-29
 keywords: Abreisen, Abreise, Daily departures, Departures, Check-out, Auschecken, ausgecheckt, Checked out, In room, Gast noch im Zimmer, späte Abreise, Late Check-out, Spätabreise, Abreisezeit, Checkout, Assigned, Unassigned, nicht zugewiesen, Refresh from EMMA, Last synced, Stale, Unmapped EMMA rooms, EMMA expected, Zimmerzuweisung, Etage, Floor
 related: ZIM-02, ZIM-06, ZIM-03, GST-01
 ---
@@ -91,7 +91,7 @@ A: Wann die Daten zuletzt aus EMMA kamen.
 B: Holt die Abreisen neu aus EMMA.
 C: So viele Abreisen reinigt noch niemand.
 D: Der Gast ist noch im Zimmer.
-E: Öffnet das Fenster «Zimmerzuweisung».
+E: Öffnet das Fenster zum Verteilen der Zimmer.
 ```
 
 Die Seite lädt sich jede Minute von selbst neu. Im Feld «Date» kannst du auch einen anderen Tag wählen.
@@ -123,7 +123,7 @@ Bleibt ein Gast länger, steht bei ihm weiter «In room». In der Spalte «Check
 3. **Spät einplanen.** Reist der Gast erst am Nachmittag ab, gib das Zimmer auf dem Zuweisungsboard jemandem, der dann noch arbeitet (siehe ZIM-02).
 4. **Auf das Auschecken achten.** Sobald der Gast in EMMA ausgecheckt ist, wechselt die Zeile auf «Checked out». Jetzt kann die Reinigung beginnen.
 
-> **Beispiel:** Paul Sommer in Zimmer 214 reist um 14:00 ab. Bis die Rezeption ihn auscheckt, steht bei ihm «In room». Auf dem Zuweisungsboard steht bei seinem Zimmer „Gast noch im Zimmer — zuerst anklopfen“.
+> **Beispiel:** Paul Sommer in Zimmer 214 reist um 14:00 ab. Bis die Rezeption ihn auscheckt, steht bei ihm «In room». Auf dem Zuweisungsboard steht bei seinem Zimmer „Gast ist noch da“.
 
 ## So hängt die Seite mit der Reinigung zusammen
 

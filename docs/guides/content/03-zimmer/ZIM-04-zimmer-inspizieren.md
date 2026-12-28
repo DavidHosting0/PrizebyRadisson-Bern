@@ -135,7 +135,7 @@ Was danach passiert, hängt vom Ergebnis ab.
 
 Wer das Housekeeping leitet, kann auch am Computer inspizieren.
 
-1. **Zimmer öffnen.** Klicke auf dem Zuweisungsboard bei der Karte auf «Details öffnen». Oder klicke im Grundriss auf das Zimmer.
+1. **Zimmer öffnen.** Klicke auf dem Zuweisungsboard auf das Zimmer und dann auf «Details». Oder klicke im Grundriss auf das Zimmer.
 2. **Inspektion starten.** Klicke im Zimmerfenster auf «Zimmer inspizieren».
 3. **Wie auf dem Handy.** Es öffnet sich dasselbe Fenster. Lade ein Foto hoch, wähle das Ergebnis und speichere.
 

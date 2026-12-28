@@ -6,9 +6,9 @@ topic: zimmer
 audience: Reception, Housekeeping, Maintenance
 where: Left sidebar › «Rooms»
 device: Computer, Phone
-version: 1.0
-updated: 2026-12-21
-keywords: room board, rooms, room status, change status, dirty, clean, inspected, in progress, out of order, floor plan, floor, rack, phone, mobile view, occupancy, free, occupied, maintenance, Rooms, Occupancy, urgent, HK, grid, table
+version: 2.0
+updated: 2026-12-29
+keywords: room board, rooms, room status, change status, dirty, clean, inspected, in progress, out of order, floor plan, floor, rack, phone, mobile view, due out, departed, stayover, occupancy, occupancy list, free, occupied, vacant, maintenance, urgent, HK, grid, table
 related: GRU-02, ZIM-02, ZIM-04, ZIM-08, SRV-01
 ---
 
@@ -28,54 +28,23 @@ In the left sidebar, click «Rooms» and then «Room board».
 title: The room board, grouped by floor
 url: /r/rooms
 width: 1240
-height: 640
+height: 704
 cover: ja
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Home</div>
-    <div class="ra"><i data-i="AreaIconGuests"></i>Guests</div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-    <div class="ra on"><i data-i="AreaIconRooms"></i>Rooms</div>
-    <div class="ra"><i data-i="AreaIconInbox"></i>Chat</div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Shift</div>
-  </nav>
-  <aside class="panel">
-    <div class="desk"><div class="desk-d">Sun, Dec 13 · Morning shift</div><div class="desk-c"><div><b>9</b><span>Arrivals</span></div><div><b>12</b><span>Departures</span></div><div><b>58</b><span>In house</span></div></div></div>
-    <div class="pa-t">Rooms</div><div class="pa-s">Status, floor plan and damage</div>
-    <div class="pl"><div class="pi on">Room board</div><div class="pi">Floor plan</div><div class="pi">Room management</div><div class="pi">Damage reports</div></div>
-  </aside>
-  <main class="mn">
-    <header class="hd">
-      <div><div class="hd-t">Rooms</div><div class="hd-s">Live status and housekeeper assignments</div></div>
-      <div class="row g8"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">EN</span><span class="btn out mut sm">Mobile view</span></div>
-    </header>
-    <div class="bd" style="padding:20px 24px">
-      <div class="row between" style="align-items:flex-end;margin-bottom:20px">
-        <div class="row g12" style="align-items:flex-end;padding-right:44px" data-pin="A" data-at="in">
-          <div class="field"><span class="flbl">Search</span><div class="inp sm ph" style="width:120px">Room #</div></div>
-          <div class="field"><span class="flbl">Floor</span><div class="inp sm sel" style="width:100px">All</div></div>
-          <div class="field"><span class="flbl">Status</span><div class="inp sm sel" style="width:120px">All</div></div>
-          <div class="field"><span class="flbl">Group</span><div class="inp sm sel" style="width:130px">By floor</div></div>
-        </div>
-        <div class="seg sm" data-pin="B" data-at="l"><span class="on">Grid</span><span>Table</span></div>
-      </div>
-      <div class="sh" style="margin-bottom:12px">Floor 1</div>
-      <div class="grid4" style="gap:12px">
-        <div class="tile big t-dirty" data-pin="C" data-at="tl"><div class="row between"><span class="no">101</span><span class="bdg oncolor">Dirty</span></div><div class="gn" style="font-weight:500">Huber Marc · Checked out</div><div class="t12" style="opacity:.8">Floor 1</div><div class="t12 mt8" style="opacity:.85">HK: Cleaner · Ana Pereira</div></div>
-        <div class="tile big t-clean"><div class="row between"><span class="no">102</span><span class="bdg oncolor">Clean</span></div><div class="gn" style="font-weight:500">Checked in today</div><div class="t12" style="opacity:.8">Floor 1</div><div class="t12 mt8" style="opacity:.85">HK: —</div></div>
-        <div class="tile big t-insp"><div class="row between"><span class="no">103</span><span class="bdg oncolor">Inspected</span></div><div class="gn" style="font-weight:500">&nbsp;</div><div class="t12" style="opacity:.8">Floor 1</div><div class="t12 mt8" style="opacity:.85">HK: —</div></div>
-        <div class="tile big t-dirty t-urgent"><div class="row between"><span class="no">104</span><span class="bdg oncolor">Dirty</span></div><div class="gn" style="font-weight:500">Keller Anna</div><div class="t12" style="opacity:.8">Floor 1</div><div class="row g8 mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Luca Moser</span><span class="chip red" style="background:#c45c5c;color:#fff" data-pin="E" data-at="r">Urgent</span></div></div>
-      </div>
-      <div class="grid4" style="gap:12px;margin-top:12px">
-        <div class="tile big t-prog"><div class="row between"><span class="no">105</span><span class="bdg" style="font-size:10px">In progress</span></div><div class="gn" style="font-weight:500">Restant</div><div class="t12" style="opacity:.8">Floor 1</div><div class="t12 mt8" style="opacity:.85">HK: Cleaner · Ana Pereira</div></div>
-        <div class="tile big t-ooo"><div class="row between"><span class="no">106</span><span class="bdg oncolor">Out of order</span></div><div class="gn">&nbsp;</div><div class="t12" style="opacity:.8">Floor 1</div><div class="t12 mt8" style="opacity:.85">HK: —</div></div>
-        <div class="tile big t-clean"><div class="row between"><span class="no">107</span><span class="bdg oncolor">Clean</span></div><div class="gn">&nbsp;</div><div class="t12" style="opacity:.8">Floor 1</div><div class="t12 mt8" style="opacity:.85" data-pin="D" data-at="r">HK: Cleaner · Bruno Costa</div></div>
-      </div>
-    </div>
-  </main>
+<div class="fo-shell">
+<aside class="fo-side"><div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="DuoSidebar"></i></span></div><div class="fo-list"><div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Home</span><i data-i="CaretRight" class="fo-caret"></i></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div><div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div><div class="fo-gap"></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Guests</span><i data-i="CaretRight" class="fo-caret"></i></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div><div class="fo-gap"></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><span class=fo-count>2</span><i data-i="CaretRight" class="fo-caret"></i></div><div class="fo-area is-here is-open"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Rooms</span><i data-i="CaretRight" class="fo-caret"></i></div><div class="fo-pages"><div class="fo-page on">Room board</div><div class="fo-page">Floor plan</div><div class="fo-page">Keep rooms free</div><div class="fo-page">Room management</div><div class="fo-page">Damage reports</div></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Shift</span><i data-i="CaretRight" class="fo-caret"></i></div><div class="fo-gap"></div><div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div></div><div class="fo-foot"><div class="fo-desk"><p>Sun, 13 Dec · Early shift</p><div><span><b>9</b>Arrivals</span><span><b>12</b>Departures</span><span><b>58</b>In house</span></div></div><div class="fo-user"><span class="fo-photo">MK</span><span class="fo-label">Marco Keller<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div></div></aside>
+<main class="mn">
+<div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoRooms"></i></span><div style="min-width:0"><b>Rooms</b><small style="overflow:hidden;text-overflow:ellipsis">Live status and housekeeping assignments</small></div></div><span class="fo-tool fo-search" style="width:260px"><i data-i="DuoSearch"></i><span class="fo-label">Search guest, room, or page…</span></span><span class="fo-tool lang2"><span class="flag en"></span>EN<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+<div style="padding:16px 24px">
+<div class="row between" style="align-items:flex-end;margin-bottom:18px">
+<div class="row g12" style="align-items:flex-end;padding-right:44px" data-pin="A" data-at="in"><div class="field"><span class="flbl">Search</span><div class="inp sm ph" style="width:120px;white-space:nowrap">Room #</div></div><div class="field"><span class="flbl">Floor</span><div class="inp sm sel" style="width:100px;white-space:nowrap">All</div></div><div class="field"><span class="flbl">Status</span><div class="inp sm sel" style="width:120px;white-space:nowrap">All</div></div><div class="field"><span class="flbl">Group</span><div class="inp sm sel" style="width:130px;white-space:nowrap">By floor</div></div></div>
+<div class="seg sm" data-pin="B" data-at="l"><span class="on">Grid</span><span>Table</span></div>
 </div>
+<div class="sh" style="margin-bottom:18px">Floor 1</div>
+<div class="grid4" style="gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))"><div class="tile big t-dirty" data-pin="C" data-at="tl"><div class="row between"><span class="no">101</span><span class="bdg oncolor">Dirty</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Huber Marc · Checked out</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Ana Pereira</span></div></div><div class="tile big t-clean"><div class="row between"><span class="no">102</span><span class="bdg oncolor">Clean</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Weber Tim · Checked out</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Ana Pereira</span></div></div><div class="tile big t-insp"><div class="row between"><span class="no">103</span><span class="bdg oncolor">Inspected</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">&nbsp;</div><div class="row g6" style="min-height:18px"><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: —</span></div></div><div class="tile big t-dirty t-urgent"><div class="row between"><span class="no">104</span><span class="bdg oncolor">Dirty</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Keller Anna · Guest still in r…</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-guest"><i data-i="IconDeparture"></i></span><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">HK: Cleaner · Luca Moser</span><span class="chip red" style="background:#c45c5c;color:#fff" data-pin="E" data-at="r">Urgent</span></div></div><div class="tile big t-prog"><div class="row between"><span class="no">105</span><span class="bdg" style="font-size:10px">In progress</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Frei Paula · Stayover</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Ana Pereira</span></div></div><div class="tile big t-ooo"><div class="row between"><span class="no">106</span><span class="bdg oncolor">Out of order</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">&nbsp;</div><div class="row g6" style="min-height:18px"><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: —</span></div></div><div class="tile big t-clean"><div class="row between"><span class="no">107</span><span class="bdg oncolor">Clean</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">&nbsp;</div><div class="row g6" style="min-height:18px"><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85" data-pin="D" data-at="r">HK: Cleaner · Bruno Costa</span></div></div><div class="tile big t-insp"><div class="row between"><span class="no">108</span><span class="bdg oncolor">Inspected</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Rossi Luca · Checked in tod…</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-restant"><i data-i="IconRestant"></i></span><span class="t12" style="opacity:.8">Floor 1</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Bruno Costa</span></div></div></div>
+<div class="sh" style="margin:20px 0 14px">Floor 2</div>
+<div class="grid4" style="gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))"><div class="tile big t-insp"><div class="row between"><span class="no">201</span><span class="bdg oncolor">Inspected</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">&nbsp;</div><div class="row g6" style="min-height:18px"><span class="t12" style="opacity:.8">Floor 2</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: —</span></div></div><div class="tile big t-dirty"><div class="row between"><span class="no">202</span><span class="bdg oncolor">Dirty</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Graf Nina · Checked out</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><span class="t12" style="opacity:.8">Floor 2</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Olha Koval</span></div></div><div class="tile big t-clean"><div class="row between"><span class="no">203</span><span class="bdg oncolor">Clean</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">Roth Jan · Checked out</div><div class="row g6" style="min-height:18px"><span class="ra-chip is-free"><i data-i="IconCheckedOut"></i></span><span class="t12" style="opacity:.8">Floor 2</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: Cleaner · Olha Koval</span></div></div><div class="tile big t-insp"><div class="row between"><span class="no">204</span><span class="bdg oncolor">Inspected</span></div><div class="t12 m" style="min-height:17px;white-space:nowrap">&nbsp;</div><div class="row g6" style="min-height:18px"><span class="t12" style="opacity:.8">Floor 2</span></div><div class="row between mt8"><span class="t12" style="opacity:.85">HK: —</span></div></div></div>
+</div></main></div>
 ---
 A: Searches for a room or filters by floor and status.
 B: Switches between tiles and table.
@@ -84,7 +53,7 @@ D: Who cleans the room today.
 E: There is an urgent service request for this room.
 ```
 
-Under the guest you see what is going on with the room, for example “Checked out” or “Checked in today”. The colours mean:
+Next to the guest you see what is going on with the room, for example “Checked out” or “Guest still in room”. The colours mean:
 
 | Colour | Status | What it means |
 | --- | --- | --- |
@@ -104,40 +73,35 @@ Under the guest you see what is going on with the room, for example “Checked o
 title: The room window for room 302
 device: bare
 url: /r/rooms
-width: 760
-height: 600
+width: 960
+height: 632
 ---
-<div style="height:600px;display:flex;justify-content:center;padding:16px 0">
-<div style="width:448px;background:#1A2332;border:1px solid var(--bd);border-radius:12px;overflow:hidden">
+<div style="display:flex;justify-content:center;padding:18px 0">
+<div style="width:448px;background:#1A2332;border:1px solid var(--bd);border-radius:12px">
   <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--bd6)">
     <div><div class="t20 b">Room 302 <span class="t14 mut" style="font-weight:400">· Floor 3</span></div><span class="bdg s-clean mt4" style="display:inline-block" data-pin="A" data-at="r">Clean</span></div>
-    <span class="x" style="border:0"><i data-i="x"></i></span>
+    <span class="x" style="border:0"><i data-i="IconX"></i></span>
   </div>
-  <div class="col g16" style="padding:20px">
-    <div class="card" style="padding:14px">
+  <div class="col g16" style="padding:18px 20px 20px">
+    <div class="card" style="padding:14px" data-pin="B" data-at="r">
       <div class="sh">Room status</div>
       <div class="t12 mut mt4">Changes status in PrizeBern and syncs to EMMA.</div>
-      <div style="padding-right:40px" data-pin="B" data-at="in"><div class="grid3 g8 mt12"><span class="btn out sm">Dirty</span><span class="btn sm" style="background:#ea580c;opacity:.9">Clean</span><span class="btn out sm">Inspected</span></div></div>
+      <div class="grid3 g8 mt12"><span class="btn out sm">Dirty</span><span class="btn out sm" style="background:rgba(249,115,22,.25);border-color:rgba(251,146,60,.5);color:#ffedd5">Clean</span><span class="btn out sm">Inspected</span></div>
     </div>
-    <div>
-      <div class="sh" style="display:inline-block" data-pin="C" data-at="r">Last cleaning</div>
-      <div class="card" style="padding:10px 12px;margin-top:14px"><div class="t14 m">Cleaner · Ana Pereira</div><div class="t12 mut">Today, 10:42</div><div class="t12 mut mt4">Marked clean by housekeeper</div></div>
+    <div><div class="sh"><span data-pin="C" data-at="r">Last cleaning</span></div>
+      <div class="card" style="padding:10px 12px;margin-top:12px"><div class="t14 m">Cleaner · Ana Pereira</div><div class="t12 mut">Today, 10:42</div><div class="t12 mut mt4">Marked clean by housekeeper</div></div>
     </div>
-    <div class="card" style="padding:14px">
-      <div class="sh" style="display:inline-block" data-pin="D" data-at="r">Guest / occupancy</div>
-      <div class="row between" style="margin-top:14px"><span class="t12 mut">Guest</span><span class="t14 m">Meier Sara</span></div>
-      <div class="row between mt4"><span class="t12 mut">Departure</span><span class="t14">2026-12-15</span></div>
+    <div class="card" style="padding:14px"><div class="sh"><span data-pin="D" data-at="r">Guest / occupancy</span></div>
+      <div class="t11 mut m" style="margin-top:8px;text-transform:uppercase;letter-spacing:.03em">Guest</div><div class="t14">Meier Sara</div><div class="t11 mut m" style="margin-top:8px;text-transform:uppercase;letter-spacing:.03em">Departure</div><div class="t14">2026-12-15</div>
     </div>
-    <div class="card" style="padding:14px">
-      <div class="sh" style="display:inline-block" data-pin="E" data-at="r">Assigned to</div>
-      <div class="t14 m" style="margin-top:14px">Cleaner · Ana Pereira</div>
+    <div class="card" style="padding:14px"><div class="sh"><span data-pin="E" data-at="r">Assigned to</span></div>
+      <div class="t14 m" style="margin-top:12px">Cleaner · Ana Pereira</div>
     </div>
   </div>
-</div>
-</div>
+</div></div>
 ---
 A: The current status. It has the colour of the tile.
-B: Changes the status. The current button is greyed out.
+B: Changes the status. The current button is coloured.
 C: Who last marked the room clean, and when.
 D: The guest who is staying in the room now.
 E: Who cleans the room today.
@@ -161,47 +125,37 @@ url: /s/m/rack
 height: 760
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Supervisor · Sara Kunz</div></div><div class="row g8"><span class="btn out mut sm" style="font-size:11px">Desktop view</span></div></div>
-  <div class="ph-bd" style="gap:10px">
-    <div><div class="t20 b">Rack</div><div class="t12 mut mt4">All rooms by floor. Tap a room for actions.</div></div>
-    <div class="row g4" style="flex-wrap:wrap;padding-right:40px" data-pin="A" data-at="in">
-      <span class="chip" style="background:rgba(255,255,255,.04);border:1px solid var(--bd);color:#cbd5e1;text-transform:none;letter-spacing:0"><span style="width:9px;height:9px;border-radius:3px;background:#dc2626;display:inline-block"></span>Dirty <b style="color:#fff">14</b></span>
-      <span class="chip" style="background:rgba(255,255,255,.04);border:1px solid var(--bd);color:#cbd5e1;text-transform:none;letter-spacing:0"><span style="width:9px;height:9px;border-radius:3px;background:#f97316;display:inline-block"></span>Clean <b style="color:#fff">9</b></span>
-      <span class="chip" style="background:rgba(255,255,255,.04);border:1px solid var(--bd);color:#cbd5e1;text-transform:none;letter-spacing:0"><span style="width:9px;height:9px;border-radius:3px;background:#059669;display:inline-block"></span>Inspected <b style="color:#fff">31</b></span>
-    </div>
-    <div class="row between" style="border-bottom:1px solid var(--bd);padding-bottom:6px;margin-top:4px"><span class="b">Floor 1</span><span class="t12 mut" data-pin="B" data-at="l">12 rooms · 3 dirty</span></div>
-    <div class="grid5" style="gap:8px">
-      <div class="tile t-dirty" style="min-height:44px;align-items:center;justify-content:center"><span class="no">101</span></div>
-      <div class="tile t-clean" style="min-height:44px;align-items:center;justify-content:center"><span class="no">102</span></div>
-      <div class="tile t-insp" style="min-height:44px;align-items:center;justify-content:center"><span class="no">103</span></div>
-      <div class="tile t-dirty" style="min-height:44px;align-items:center;justify-content:center;outline:2px solid #fff;outline-offset:2px" data-pin="C" data-at="b"><span class="no">104</span></div>
-      <div class="tile t-insp" style="min-height:44px;align-items:center;justify-content:center"><span class="no">105</span></div>
-    </div>
+  <div class="fo-top"><span class="fo-tool"><i data-i="IconMenu"></i></span><div class="fo-top-user" style="font-size:18px;padding-left:4px">Rack</div><span class="fo-tool"><i data-i="DuoSearch"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div style="padding:8px 16px">
+    <div class="row wrap g8"><span class="rk-chip"><i style="background:#dc2626"></i>Dirty <b>14</b></span><span class="rk-chip"><i style="background:#f97316"></i>Clean <b>9</b></span><span class="rk-chip"><i style="background:#059669"></i>Inspected <b>31</b></span><span class="rk-chip" data-pin="A" data-at="r"><i style="background:#7c3aed"></i>Out of order <b>1</b></span></div>
+    <div class="row g8" style="margin-top:8px"><span class="t12 mut">Today:</span><span class="rk-chip"><span class="rk-tag">Due out</span> <b>6</b></span><span class="rk-chip"><span class="rk-tag">Departed</span> <b>11</b></span><span class="rk-chip"><span class="rk-tag is-dark">Stayover</span> <b>4</b></span></div>
+    <div class="row between" style="border-bottom:1px solid var(--bd);padding:14px 0 8px;margin-bottom:12px"><span class="b">Floor 1</span><span class="t12 mut" data-pin="B" data-at="l">12 rooms · 3 dirty · 4 departures</span></div>
+    <div class="grid5" style="gap:8px;grid-template-columns:repeat(5,minmax(0,1fr))"><div class="tile t-insp rk-tile"><span class="no">101</span><span class="rk-tag">Departed</span></div><div class="tile t-clean rk-tile"><span class="no">102</span><span class="rk-tag">Departed</span></div><div class="tile t-insp rk-tile"><span class="no">103</span><span class="rk-tag">Due out</span></div><div class="tile t-dirty rk-tile" data-pin="C" data-at="b" style="outline:2px solid #fff;outline-offset:2px"><span class="no">104</span><span class="rk-tag">Departed</span></div><div class="tile t-dirty rk-tile"><span class="no">105</span><span class="rk-tag is-dark">Stayover</span></div></div>
   </div>
   <div class="overlay sheet-o" style="background:rgba(0,0,0,.45)">
-    <div class="modal sheet" style="padding:8px 16px 20px">
-      <div style="width:36px;height:4px;border-radius:9px;background:var(--bd);margin:0 auto 10px"></div>
-      <div class="row between top"><div><div class="t20 b">Room 104 <span class="t14 mut" style="font-weight:400">· Floor 1</span></div><span class="bdg s-dirty mt4" style="display:inline-block">Dirty</span></div><span class="x" style="border:0"><i data-i="x"></i></span></div>
-      <div class="card mt12" style="padding:12px">
-        <div class="sh">Room status</div>
-        <div style="padding-right:40px" data-pin="D" data-at="in"><div class="grid3 g8 mt8"><span class="btn sm" style="background:#b91c1c;opacity:.9">Dirty</span><span class="btn out sm">Clean</span><span class="btn out sm">Inspected</span></div></div>
-      </div>
-      <div class="col g8 mt12" style="padding-right:40px" data-pin="E" data-at="in">
-        <span class="btn out full" style="justify-content:flex-start">Report damage</span>
-        <span class="btn out full" style="justify-content:flex-start">Report lost &amp; found</span>
-      </div>
+    <div class="modal sheet" style="padding:8px 16px 20px;border-radius:20px 20px 0 0">
+      <div style="width:36px;height:4px;border-radius:9px;background:var(--bd);margin:0 auto 12px"></div>
+      <div class="row between top"><div><div class="t20 b">Room 104 <span class="t14 mut" style="font-weight:400">· Floor 1</span></div><span class="bdg s-dirty mt4" style="display:inline-block">Dirty</span><div class="row g6 mt8 t12"><span class="rk-tag">Departed</span>Checked out</div></div><span class="x" style="border:0;border-radius:50%;background:var(--hv)"><i data-i="IconX"></i></span></div>
+      <div class="card mt12" style="padding:12px"><div class="sh"><span data-pin="D" data-at="r">Room status</span></div><div class="grid3 g8 mt12"><span class="btn out sm" style="background:rgba(239,68,68,.25);border-color:rgba(248,113,113,.5);color:#fee2e2">Dirty</span><span class="btn out sm">Clean</span><span class="btn out sm">Inspected</span></div></div>
+      <div class="col g8 mt12" style="padding-right:42px" data-pin="E" data-at="in"><span class="btn out full" style="justify-content:flex-start;gap:12px;min-height:50px"><i style="display:inline-flex;color:#f3a3a3"><i data-i="DuoWrench"></i></i><span class="grow" style="text-align:left">Report damage</span><i data-i="CaretRight"></i></span><span class="btn out full" style="justify-content:flex-start;gap:12px;min-height:50px"><i style="display:inline-flex;color:#7dd3fc"><i data-i="DuoLost"></i></i><span class="grow" style="text-align:left">Report lost & found</span><i data-i="CaretRight"></i></span></div>
     </div>
   </div>
 </div>
 ---
 A: How many rooms have which status.
-B: Rooms per floor and how many of them are dirty.
+B: Rooms per floor, how many are dirty and how many guests leave today.
 C: The room you tapped has a white frame.
 D: Changes the status, like on the computer.
 E: Reports damage or a lost item.
 ```
 
-«Desktop view» takes you back to the normal view.
+The small label on the tile says what happens with the guest today:
+
+- «Due out»: The guest leaves today and is still here.
+- «Departed»: The guest has left. The room can be cleaned.
+- «Stayover»: The guest stays.
+
+To go back to the normal view, choose «Desktop» in the menu at the top left.
 
 ## The floor plan
 
@@ -216,15 +170,34 @@ The floor plan reloads every 15 seconds. For housekeeping, the room window also 
 
 ## Occupancy for maintenance
 
-Under «Rooms», maintenance only sees whether a room is free. The page is called «Rooms» and is always in English.
+Maintenance has two pages about the rooms on the phone. On «Rooms» you see right away whether a guest is checked in.
 
-| Colour | Means |
-| --- | --- |
-| {green} Green «Free» | No guest is checked in. You can go into the room. |
-| {red} Red «Occupied» | A guest is checked in. Knock or ask reception. |
-| {grey} Grey «OOO» | The room is out of order. |
+```screen
+title: The «Rooms» page for maintenance
+device: phone
+url: /t/rooms
+height: 496
+---
+<div class="ph-app">
+  <div class="fo-top"><span class="fo-sign"></span><div class="fo-top-user"><span class="fo-photo">MW</span><div>Marco Wyss<small>Technician</small></div></div><span class="fo-tool"><span class="flag en"></span></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+  <div style="padding:14px 16px">
+    <div class="t20 b">Rooms</div>
+    <div class="t14 mut m" style="padding:14px 0 16px"><span data-pin="A" data-at="r">Download occupancy list</span></div>
+    <div class="row g8"><span class="chip" style="background:#22c55e;color:#fff;text-transform:none;letter-spacing:0;font-size:13px;padding:5px 11px">Free · 23</span><span class="chip" style="background:#ef4444;color:#fff;text-transform:none;letter-spacing:0;font-size:13px;padding:5px 11px">Occupied · 24</span></div>
+    <div class="t12 mut b" style="margin:16px 0 10px">FLOOR 1</div>
+    <div class="grid3" style="gap:8px"><div class="tile" style="min-height:52px;align-items:center;justify-content:center;gap:1px;background:#22c55e"><span class="no" style="font-size:16px">101</span><span style="font-size:10px;font-weight:600;text-transform:uppercase">Free</span></div><div class="tile" style="min-height:52px;align-items:center;justify-content:center;gap:1px;background:#ef4444"><span class="no" style="font-size:16px">102</span><span style="font-size:10px;font-weight:600;text-transform:uppercase">Occupied</span></div><div class="tile" style="min-height:52px;align-items:center;justify-content:center;gap:1px;background:#22c55e" data-pin="B" data-at="tr"><span class="no" style="font-size:16px">103</span><span style="font-size:10px;font-weight:600;text-transform:uppercase">Free</span></div><div class="tile" style="min-height:52px;align-items:center;justify-content:center;gap:1px;background:#22c55e"><span class="no" style="font-size:16px">104</span><span style="font-size:10px;font-weight:600;text-transform:uppercase">Free</span></div><div class="tile" style="min-height:52px;align-items:center;justify-content:center;gap:1px;background:#ef4444" data-pin="C" data-at="b"><span class="no" style="font-size:16px">105</span><span style="font-size:10px;font-weight:600;text-transform:uppercase">Occupied</span></div><div class="tile" style="min-height:52px;align-items:center;justify-content:center;gap:1px;background:#22c55e"><span class="no" style="font-size:16px">106</span><span style="font-size:10px;font-weight:600;text-transform:uppercase">Free</span></div></div>
+  </div>
+  <div class="fo-tabs"><div class="fo-tab"><i data-i="DuoWrench"></i>Maintenance</div><div class="fo-tab on"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoRack"></i>Rack</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
+</div>
+---
+A: Downloads a list of all rooms.
+B: No guest is checked in. You can go into the room.
+C: A guest is checked in. Knock or ask reception.
+```
 
-The colour only shows who is checked in now, not later bookings. With «Download occupancy list» you download a list of all rooms that you can open in your browser. Reload the page when you need the latest information.
+«Rack» also shows whether the room is dirty or clean, and the name of the guest. If it says «Vacant», nobody is checked in.
+
+> **Note:** Both pages only show who is checked in now, not later bookings. «OOO» means: the room is out of order.
 
 ## If something goes wrong
 

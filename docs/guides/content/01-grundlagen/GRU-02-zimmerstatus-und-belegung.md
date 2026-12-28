@@ -7,7 +7,7 @@ audience: alle Mitarbeitenden
 where: «Zimmerboard», «Grundriss», Rack, «Board», Handy
 device: Computer, Handy
 version: 1.0
-updated: 2026-12-13
+updated: 2026-12-29
 keywords: Zimmerstatus, Status, Farbe, Farben, Schmutzig, In Bearbeitung, Sauber, Inspeziert, Inspiziert, Außer Betrieb, ausser Betrieb, OOO, Out of Order, Belegung, frei, belegt, Belegt, Anreise, Anreise heute, Heute eingecheckt, Abreise, Abreise heute, Ausgecheckt, Gast noch im Zimmer, Restant, Ausführliche Restant, Ausführlich, Stayover, Bleibegast, Haus heute, In Arbeit, Kontrolle, Free, Occupied, EMMA
 related: ZIM-01, ZIM-02, ZIM-03, ZIM-04, ZIM-08
 ---
@@ -93,7 +93,7 @@ height: 100
 ---
 A: Der Gast ist heute angereist.
 B: Der Gast bleibt. Er reist heute weder an noch ab.
-C: Der Gast bleibt und wohnt schon seit mindestens 5 Nächten hier. Die Reinigung ist gründlicher.
+C: Der Gast bleibt, und das Zimmer wird heute gründlich gereinigt. Das ist alle 5 Nächte so.
 D: Der Gast reist heute ab, ist aber noch nicht ausgecheckt.
 E: Der Gast ist heute abgereist. Das Zimmer kann gereinigt werden.
 ```
