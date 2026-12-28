@@ -821,7 +821,9 @@
     "videoCompressFailed": "Não foi possível comprimir ou carregar o vídeo.",
     "photoTooLarge": "A foto é demasiado grande (máx. 25 MB).",
     "photoNotSupported": "Tipo de ficheiro não suportado. Escolhe uma foto ou um vídeo.",
-    "aiTranslated": "Esta mensagem foi traduzida por IA"
+    "aiTranslated": "Traduzido por IA",
+    "originalText": "Texto original",
+    "acknowledge": "Confirmar"
   },
   "notifications": {
     "title": "Notificações",

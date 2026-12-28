@@ -111,7 +111,7 @@ export function AnnouncementComposerModal({ open, onClose }: { open: boolean; on
         role="dialog"
         aria-modal="true"
         aria-labelledby="announcement-new-title"
-        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-sidebar-border bg-[#1E2836] shadow-lift"
+        className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[18px] border border-sidebar-border bg-[#1E2836] light:bg-white shadow-lift"
       >
         <div className="flex items-center gap-2.5 border-b border-sidebar-border px-4 py-3">
           <span className={clsx('flex h-8 w-8 items-center justify-center rounded-full text-[#FFE4E6]', ANNOUNCEMENT_RED)}>

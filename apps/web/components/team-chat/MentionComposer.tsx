@@ -70,26 +70,24 @@ export function MentionComposer({
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [newlineOnEnter, setNewlineOnEnter] = useState(false);
   const tablet = density === 'tablet';
-  // Start as a single line and grow with the text up to a fixed height (about 5 lines on a
-  // phone). Past that the field keeps its size and scrolls inside.
-  const maxHeightPx = tablet ? 180 : 132;
-  const minHeightPx = tablet ? 56 : 44;
+  // Starts as a single line and grows with the text up to about five lines, then it scrolls
+  // inside. Both limits are the min-height and max-height of .ch-input in chat.css.
 
   const fitHeight = useCallback(
     (el: HTMLTextAreaElement, text: string) => {
       // Empty field must stay single-line. Measuring scrollHeight with a wrapped
       // placeholder otherwise leaves a tall empty box after blur.
       if (!text) {
-        el.style.height = `${minHeightPx}px`;
+        el.style.height = '';
         return;
       }
-      // Collapsing to 0 to measure can reset the inner scroll position; keep it.
+      // Collapsing it to measure can reset the inner scroll position; keep it.
       const scrollTop = el.scrollTop;
       el.style.height = '0px';
-      el.style.height = `${Math.max(Math.min(el.scrollHeight, maxHeightPx), minHeightPx)}px`;
+      el.style.height = `${el.scrollHeight}px`;
       el.scrollTop = scrollTop;
     },
-    [maxHeightPx, minHeightPx],
+    [],
   );
 
   useEffect(() => {
@@ -219,14 +217,10 @@ export function MentionComposer({
         className={clsx(
           // block: an inline-block textarea leaves a gap under it, which pushed the field
           // above the plus and send buttons.
-          'box-border block w-full resize-none overflow-y-auto overscroll-contain border border-transparent bg-[#222E40] text-[#E2E8F0] placeholder:text-sidebar-muted transition-colors focus:border-action/50 focus:outline-none',
-          tablet
-            ? 'min-h-[56px] rounded-[28px] px-5 py-3.5 text-[17px] leading-snug'
-            : 'min-h-11 rounded-[22px] px-4 py-2.5 text-base leading-snug sm:text-sm',
-          !tablet && phoneTrailing ? 'pr-12 sm:pr-4' : null,
+          'ch-input box-border block w-full resize-none overflow-y-auto overscroll-contain focus:outline-none',
+          !tablet && phoneTrailing ? 'has-camera' : null,
           className,
         )}
-        style={{ maxHeight: maxHeightPx }}
         placeholder={placeholder}
         value={value}
         onChange={onInputChange}
@@ -234,7 +228,7 @@ export function MentionComposer({
         onFocus={onFocus}
         onBlur={(e) => {
           if (!value && textareaRef.current) {
-            textareaRef.current.style.height = `${minHeightPx}px`;
+            textareaRef.current.style.height = '';
           } else {
             resizeToContent();
           }
@@ -245,15 +239,12 @@ export function MentionComposer({
       />
 
       {!tablet && phoneTrailing && (
-        <div className="absolute bottom-0 right-1 flex h-11 items-center sm:hidden">{phoneTrailing}</div>
+        <div className="absolute bottom-0 right-0 sm:hidden">{phoneTrailing}</div>
       )}
 
       {mentionQuery !== null && suggestions.length > 0 && (
         <ul
-          className={clsx(
-            'absolute bottom-full left-0 z-20 mb-1 w-full overflow-y-auto rounded-xl border border-sidebar-border bg-sidebar py-1 shadow-lift',
-            tablet ? 'max-h-64' : 'max-h-48',
-          )}
+          className="ch-pop ch-names"
           role="listbox"
         >
           {suggestions.map((u, i) => (
@@ -262,11 +253,7 @@ export function MentionComposer({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pickMention(u)}
-                className={clsx(
-                  'flex w-full items-center gap-2 text-left transition',
-                  tablet ? 'px-4 py-3.5 text-base' : 'px-3 py-2.5 text-sm',
-                  i === highlightIdx ? 'bg-action/20 text-white' : 'text-white hover:bg-white/10',
-                )}
+                className={clsx('ch-item', i === highlightIdx && 'is-on')}
               >
                 <Avatar name={u.name} url={u.avatarUrl} size={tablet ? 36 : 28} />
                 <span className="min-w-0 truncate font-medium">

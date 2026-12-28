@@ -122,11 +122,11 @@ export function MessageContextMenu({
         role="menu"
         aria-label={labels.react}
         data-chat-message-menu
-        className="pointer-events-auto absolute min-w-[220px] overflow-hidden rounded-2xl border border-sidebar-border bg-sidebar shadow-lift"
+        className="ch-pop pointer-events-auto absolute min-w-[220px]"
         style={{ left: pos.left, top: pos.top }}
       >
         {canReact && (
-          <div className="border-b border-sidebar-border px-2 py-2">
+          <div className="ch-emojis">
             {!showMore ? (
               <div className="flex items-center gap-0.5">
                 {QUICK_REACTION_EMOJIS.map((emoji) => (
@@ -135,7 +135,7 @@ export function MessageContextMenu({
                     type="button"
                     role="menuitem"
                     title={emoji}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-[22px] transition hover:bg-white/10 active:scale-95"
+                    className="ch-emoji"
                     onClick={() => onReact(emoji)}
                   >
                     {emoji}
@@ -146,7 +146,7 @@ export function MessageContextMenu({
                   role="menuitem"
                   title={labels.moreEmojis}
                   aria-label={labels.moreEmojis}
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-sidebar-muted transition hover:bg-white/10"
+                  className="ch-emoji"
                   onClick={() => setShowMore(true)}
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -161,13 +161,13 @@ export function MessageContextMenu({
               </div>
             ) : (
               <div>
-                <div className="mb-1.5 flex items-center justify-between px-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-sidebar-muted">
+                <div className="flex items-center justify-between pb-1 pl-2">
+                  <span className="text-[13px] font-semibold">
                     {labels.moreEmojis}
                   </span>
                   <button
                     type="button"
-                    className="rounded-md px-2 py-0.5 text-[11px] font-medium text-action hover:bg-action/15"
+                    className="ch-quiet"
                     onClick={() => setShowMore(false)}
                   >
                     {labels.close}
@@ -180,7 +180,7 @@ export function MessageContextMenu({
                       type="button"
                       role="menuitem"
                       title={emoji}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-[22px] transition hover:bg-white/10 active:scale-95"
+                      className="ch-emoji"
                       onClick={() => onReact(emoji)}
                     >
                       {emoji}
@@ -196,10 +196,10 @@ export function MessageContextMenu({
           <button
             type="button"
             role="menuitem"
-            className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-white transition hover:bg-white/10"
+            className="ch-item"
             onClick={onReply}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="text-sidebar-muted">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
               <path
                 d="M10 9V5L3 12l7 7v-4.1c5 0 8.5 1.6 11 5.1-1-6-4.5-12-11-13z"
                 stroke="currentColor"
@@ -214,7 +214,7 @@ export function MessageContextMenu({
             <button
               type="button"
               role="menuitem"
-              className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-rose-400 transition hover:bg-rose-500/10"
+              className="ch-item is-danger"
               onClick={onDelete}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
