@@ -1,3 +1,4 @@
+import { PRIZE_PANEL_VERSION_HEADER } from '@housekeeping/shared';
 import {
   DEFAULT_API_BASE,
   STORAGE_KEYS,
@@ -117,6 +118,8 @@ export async function apiResponse(
   if (!headers.has('Content-Type') && rest.body && typeof rest.body === 'string') {
     headers.set('Content-Type', 'application/json');
   }
+  // Tells the server which extension asks; old ones get no room suggestions.
+  headers.set(PRIZE_PANEL_VERSION_HEADER, chrome.runtime.getManifest().version);
   let res = await fetch(`${apiBase}${path}`, { ...rest, headers });
   if (res.status === 401 && !skipAuth) {
     access = await refreshAccess();

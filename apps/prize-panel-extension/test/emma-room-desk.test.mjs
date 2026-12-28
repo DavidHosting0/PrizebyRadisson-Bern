@@ -16,7 +16,7 @@ async function load(file) {
 }
 
 const { createRoomDesk } = await load('../src/content/emma-room-desk.ts');
-const { emmaRefusal, emmaRoomFromEntity } = await load('../src/content/emma-room-assign.ts');
+const { emmaRefusal } = await load('../src/content/emma-room-assign.ts');
 
 const A = '0990000001';
 const B = '0990000002';
@@ -34,23 +34,36 @@ function hotel(plan, emma = {}) {
   let silent = false;
   let serverDown = false;
   const strip = (id) => id.replace(/^0+/, '');
-  const live = (id) => ({ reservationId: id, room: rooms.get(id) ?? null, closed: closed.has(id) });
+  const waiting = new Set();
+  const checkedIn = new Set();
+  const auto = [];
+  const announced = [];
+  const live = (id) => ({
+    reservationId: id,
+    room: rooms.get(id) ?? null,
+    closed: closed.has(id),
+    waiting: waiting.has(id),
+    checkedIn: checkedIn.has(id),
+    noMove: false,
+  });
   const items = () => {
     if (serverDown) throw new Error('Failed to fetch');
-    return [...suggestions]
+    return { items: open(), auto: auto.filter((row) => !row.kept) };
+  };
+  const open = () =>
+    [...suggestions]
       .filter(([id]) => !known.get(id))
       .map(([id, roomNumber]) => ({
         reservationId: id,
         suggestion: roomNumber && { reservationId: id, roomNumber, floor: 1, readyNow: true, reasons: [] },
       }));
-  };
   /** What our server believes; EMMA may already know better. */
   const known = new Map();
   const desk = createRoomDesk({
     emma: {
       // EMMA finds a number with and without the leading zero.
       readRoom: async (id) => live(id.padStart(10, '0')),
-      readArrivals: async () => [...rooms.keys()].map(live),
+      readArrivals: async () => [...rooms.keys()].filter((id) => !waiting.has(id) && !checkedIn.has(id)).map(live),
       assign: async (id, room) => {
         writes.push([id, room]);
         if (refused.has(room)) throw Object.assign(new Error('not available'), { refusal: true });
@@ -71,15 +84,22 @@ function hotel(plan, emma = {}) {
       },
       shift: async (id) => {
         suggestions.set(id, '199');
-        return items().find((item) => item.reservationId === id).suggestion;
+        return open().find((item) => item.reservationId === id).suggestion;
       },
       readyNow: async () => null,
+      keep: async (id, room) => {
+        const row = auto.find((item) => strip(item.reservationId) === strip(id) && item.roomNumber === room);
+        if (!row) throw new Error('409');
+        row.kept = true;
+        return items();
+      },
     },
     onChange: () => undefined,
-    onAssigned: () => undefined,
+    onAssigned: (rows) => announced.push(...rows),
     texts: {
       notTaken: () => 'not taken',
       closed: () => 'closed',
+      checkedIn: () => 'checked in',
       emmaFailed: (err) => err.message,
       serverFailed: (err) => err.message,
     },
@@ -95,6 +115,10 @@ function hotel(plan, emma = {}) {
     accepted,
     refused,
     closed,
+    waiting,
+    checkedIn,
+    auto,
+    announced,
     later: (ms) => (clock += ms),
     emmaIgnoresWrites: () => (silent = true),
     stopServer: () => (serverDown = true),
@@ -203,10 +227,78 @@ test('EMMA refusals are recognised, also inside a successful answer', () => {
   assert.equal(emmaRefusal(part(message('info'), '{"d":{}}')), null);
 });
 
-test('rooms and closed bookings are read from the EMMA entity', () => {
-  const read = (RoomId, Status) => emmaRoomFromEntity({ ReservationId: A, RoomId, Status });
-  assert.deepEqual(read('0412', '03'), { reservationId: A, room: '412', closed: false });
-  assert.deepEqual(read('', '03').room, null);
-  assert.deepEqual(read('0000', '03').room, null);
-  for (const status of ['04', '05', '06']) assert.equal(read('', status).closed, true);
+test('assign all never touches a guest who waits at the desk or is checked in', async () => {
+  const { desk, rooms, writes, waiting, checkedIn } = hotel({ [A]: '601', [B]: '602', [C]: '603' });
+  await desk.load();
+  waiting.add(A);
+  checkedIn.add(B);
+  const result = await desk.assignAll(() => undefined);
+  assert.deepEqual(writes, [[C, '603']]);
+  assert.equal(rooms.get(A), null);
+  assert.equal(result.done, 1);
+});
+
+test('a guest who comes to the desk while all rooms are assigned is left alone', async () => {
+  const h = hotel({ [A]: '601', [B]: '602' });
+  await h.desk.load();
+  // On the list when the button is pressed, in the queue right before the write.
+  const result = await h.desk.assignAll((step) => {
+    if (step.phase === 'assigning' && step.done === 0) {
+      h.waiting.add(A);
+      h.checkedIn.add(B);
+    }
+  });
+  assert.deepEqual(h.writes, []);
+  assert.equal(h.desk.row(A), null);
+  assert.equal(h.desk.row(B).message, 'checked in');
+  assert.deepEqual(result, { done: 0, failed: 1, total: 1 });
+});
+
+test('one click may give a waiting guest the first room, but never another one', async () => {
+  const { desk, rooms, writes, waiting, checkedIn } = hotel({ [A]: '601', [B]: '602', [C]: '603' });
+  await desk.load();
+  waiting.add(A).add(B);
+  rooms.set(B, '312');
+  checkedIn.add(C);
+  await desk.assign(A);
+  await desk.assign(B);
+  await desk.assign(C);
+  assert.deepEqual(writes, [[A, '601']]);
+  assert.equal(rooms.get(B), '312');
+  assert.equal(desk.row(C).message, 'checked in');
+});
+
+test('EMMA is asked right before every write, not from memory', async () => {
+  const { desk, rooms, writes } = hotel({ [A]: '601' });
+  await desk.load();
+  await desk.check([A]);
+  rooms.set(A, '312');
+  await desk.assign(A);
+  assert.deepEqual(writes, []);
+});
+
+test('the check mark next to an automatic room keeps it', async () => {
+  const { desk, auto, announced } = hotel({});
+  auto.push({ reservationId: A, roomNumber: '604' }, { reservationId: B, roomNumber: '605', preview: true });
+  await desk.load();
+  assert.deepEqual(desk.autoRoom('990000001', '604'), { busy: false });
+  // Only shown on the website, not in EMMA.
+  assert.equal(desk.autoRoom(B, '605'), null);
+  const saving = desk.keep(A);
+  assert.deepEqual(desk.autoRoom(A, '604'), { busy: true });
+  await saving;
+  assert.equal(desk.autoRoom(A, '604'), null);
+  assert.deepEqual(announced, []);
+});
+
+test('a row with an old room is read again once when the server has changed it', async () => {
+  const { desk, auto, announced, later } = hotel({});
+  auto.push({ reservationId: A, roomNumber: '604' });
+  await desk.load();
+  assert.equal(desk.autoRoom(A, '412'), null);
+  assert.equal(desk.autoRoom(A, '412'), null);
+  assert.deepEqual(announced, [{ id: A, room: '604' }]);
+  later(61_000);
+  desk.autoRoom(A, '412');
+  assert.equal(announced.length, 2);
 });

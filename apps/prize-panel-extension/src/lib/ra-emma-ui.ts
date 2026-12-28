@@ -53,7 +53,13 @@ export function floorText(suggestion: Pick<RoomSuggestion, 'floor' | 'roomNumber
 export type RaChip = {
   room: string;
   status: RaStatus | null;
-  state: { kind: 'busy' } | { kind: 'done' } | { kind: 'error'; refused: boolean } | null;
+  /** auto = our server gave the room and may still change it; the check mark keeps it. */
+  state:
+    | { kind: 'busy' }
+    | { kind: 'done' }
+    | { kind: 'error'; refused: boolean }
+    | { kind: 'auto'; busy: boolean }
+    | null;
 };
 
 /** Check-in list: number, status, check mark. */
@@ -67,22 +73,24 @@ export function roomChipHtml({ room, status, state }: RaChip, m: Texts): string 
         ? m.assigned
         : state?.kind === 'error'
           ? m.notAssigned
-          : status
-            ? m.status[status]
-            : '';
+          : state?.kind === 'auto'
+            ? m.auto
+            : status
+              ? m.status[status]
+              : '';
   const label =
     state?.kind === 'error'
       ? state.refused
         ? m.otherRoom
         : m.retry
-      : interpolate(m.assignRoom, { room: number });
+      : interpolate(state?.kind === 'auto' ? m.keepRoom : m.assignRoom, { room: number });
   const end =
-    state?.kind === 'busy'
+    state?.kind === 'busy' || (state?.kind === 'auto' && state.busy)
       ? SPINNER
       : state?.kind === 'done'
         ? `<span class="pb-ra-ok">${ICON.check}</span>`
         : `<button type="button" class="pb-ra-go" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">` +
-          `${state ? ICON.retry : ICON.check}</button>`;
+          `${state?.kind === 'error' ? ICON.retry : ICON.check}</button>`;
   return (
     `<span class="pb-ra-chip" data-tone="${tone}">` +
     `<span class="pb-ra-num">${escapeHtml(number)}</span>` +
@@ -177,7 +185,7 @@ export function roomSuggestCss(): string {
     /* ---------- Check-in list ---------- */
     .sapUiTableDataCell:has(${row}) .sapUiTableCellInner,
     .sapUiTableDataCell:has(${row}) .sapMVBox{overflow:visible !important;max-height:none !important;}
-    /* The empty room text would only push the chip down a line. */
+    /* The empty room text would only push the chip down a line; next to an automatic room the chip has the number. */
     .sapMText:has(+ ${row}){display:none !important;}
     ${row}{
       zoom:${emmaZoom('roomList')};
@@ -208,6 +216,8 @@ export function roomSuggestCss(): string {
     ${row} [data-tone="busy"] .pb-ra-word::before{display:none;}
     ${row} [data-tone="done"]{--ra-ink:#25694A;--ra-dot:#3E9B6E;}
     ${row} [data-tone="done"] .pb-ra-word::before{display:none;}
+    ${row} [data-tone="auto"]{--ra-ink:#3B6FA0;}
+    ${row} [data-tone="auto"] .pb-ra-word::before{display:none;}
     ${row} [data-tone="error"]{--ra-ink:#9C3030;--ra-dot:#D45656;}
     ${row} .pb-ra-spin{margin:0 0.3125rem;color:#3B6FA0;}
     ${row} .pb-ra-ok{display:inline-flex;padding:0 0.3125rem;color:#3E9B6E;}
