@@ -100,6 +100,11 @@ export function emmaShows(place: EmmaPlace): boolean {
   return current[place].show;
 }
 
+/** 1 at 100 %, 1.6 at 160 %. */
+export function emmaScale(place: EmmaPlace): number {
+  return current[place].size / EMMA_SIZE.normal;
+}
+
 /** Runs when a switch or size changed while EMMA is open. */
 export function onEmmaDisplayChange(listener: () => void): () => void {
   listeners.add(listener);

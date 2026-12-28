@@ -301,3 +301,16 @@ describe('room plan: one room higher or lower', () => {
     assert.equal(up?.roomNumber, '502');
   });
 });
+
+describe('reasons', () => {
+  const reasons = (nights: number) =>
+    plan({ guests: [guest('a', { nights })], rooms: [room('302')] })[0]!.reasons;
+
+  it('names one night and long stays, but not the days in between', () => {
+    assert.ok(reasons(1).includes('one_night'));
+    for (const nights of [2, 4]) {
+      assert.ok(!reasons(nights).includes('one_night') && !reasons(nights).includes('long_stay'));
+    }
+    assert.ok(reasons(5).includes('long_stay'));
+  });
+});

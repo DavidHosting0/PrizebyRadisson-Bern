@@ -5,7 +5,7 @@
  */
 import { floorFromRoomNumber } from '@housekeeping/shared';
 import { isDateToday, parseEmmaDate } from '../lib/emma-dates';
-import { emmaShows } from '../lib/emma-display';
+import { emmaScale, emmaShows } from '../lib/emma-display';
 import {
   RA_ASSIGN_ALL_ID as ASSIGN_ALL_ID,
   RA_ASSIGN_COUNT_ID as ASSIGN_COUNT_ID,
@@ -19,7 +19,7 @@ import { interpolate, type ExtensionMessages } from '../i18n';
 import { reservationKey, type AssignAllProgress, type RoomDesk } from './emma-room-desk';
 
 const ROW = `[${RA_ATTR}="row"]`;
-/** Below this the status goes under the room number instead of next to it. */
+/** Below this (at 100 %) the status goes under the room number instead of next to it. */
 const NARROW_PX = 138;
 const RESULT_MS = 6_000;
 
@@ -143,7 +143,7 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
       }
       const drawing = drawingFor(booking);
       if (!drawing) continue;
-      narrow ??= cell.clientWidth > 0 && cell.clientWidth < NARROW_PX;
+      narrow ??= cell.clientWidth > 0 && cell.clientWidth < NARROW_PX * emmaScale('roomList');
 
       let host = cell.querySelector<HTMLElement>(ROW);
       if (!host) {
@@ -163,7 +163,24 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
     document.querySelectorAll(ROW).forEach((el) => {
       if (!drawn.has(el)) el.remove();
     });
+    alignRows(table);
     if (unknown.length) void desk.check(unknown);
+  }
+
+  /**
+   * EMMA keeps the check boxes (and fixed columns) in a table of their own and measures the rows
+   * only when it draws them. An enlarged chip makes a row taller after that.
+   */
+  function alignRows(table: HTMLTableElement) {
+    const beside = [...(table.closest('.sapUiTable')?.querySelectorAll<HTMLElement>('[data-sap-ui-rowindex]') ?? [])].filter(
+      (part) => !table.contains(part),
+    );
+    const uneven = beside.flatMap((part) => {
+      const row = table.querySelector(`tbody tr[data-sap-ui-rowindex="${part.dataset.sapUiRowindex}"]`);
+      const height = row?.getBoundingClientRect().height ?? 0;
+      return height && Math.abs(height - part.getBoundingClientRect().height) > 0.5 ? [{ part, height }] : [];
+    });
+    for (const { part, height } of uneven) part.style.height = `${height}px`;
   }
 
   /* ---------- Button ---------- */

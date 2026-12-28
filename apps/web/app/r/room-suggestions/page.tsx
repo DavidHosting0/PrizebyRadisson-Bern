@@ -154,20 +154,25 @@ export default function RoomSuggestionsPage() {
               <p className="px-6 py-10 text-sm text-sidebar-muted">{t('empty')}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] text-left text-sm">
+                <table className="w-full text-left text-sm md:min-w-[820px]">
                   <thead className="text-xs text-sidebar-muted">
                     <tr className="border-b border-sidebar-border/60">
                       <th className="px-4 py-3 font-medium">{t('guest')}</th>
-                      <th className="px-4 py-3 font-medium">{t('booked')}</th>
+                      <th className="hidden px-4 py-3 font-medium md:table-cell">{t('booked')}</th>
                       <th className="px-4 py-3 font-medium">{t('suggested')}</th>
-                      <th className="px-4 py-3 font-medium">{t('status')}</th>
-                      <th className="px-4 py-3 font-medium" />
+                      <th className="hidden px-4 py-3 font-medium md:table-cell">{t('status')}</th>
+                      <th className="hidden px-4 py-3 font-medium md:table-cell" />
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => {
                       const suggestion = row.suggestion;
                       const persons = (row.numPax ?? 0) + (row.children ?? 0);
+                      const roomType = row.roomType?.replace(/-+$/, '') || '—';
+                      const stay = [
+                        t('nights', { count: row.nights ?? 1 }),
+                        ...(persons ? [t('persons', { count: persons })] : []),
+                      ].join(' · ');
                       return (
                         <tr
                           key={row.reservationId}
@@ -177,13 +182,12 @@ export default function RoomSuggestionsPage() {
                           <td className="px-4 py-3">
                             <div className="font-medium">{row.guestName || '—'}</div>
                             <div className="text-xs tabular-nums text-sidebar-muted">{row.reservationId}</div>
+                            <div className="mt-1 text-xs text-sidebar-muted md:hidden">{roomType}</div>
+                            <div className="text-xs text-sidebar-muted md:hidden">{stay}</div>
                           </td>
-                          <td className="px-4 py-3 text-slate-300">
-                            <div>{row.roomType?.replace(/-+$/, '') || '—'}</div>
-                            <div className="text-xs text-sidebar-muted">
-                              {t('nights', { count: row.nights ?? 1 })}
-                              {persons ? ` · ${t('persons', { count: persons })}` : ''}
-                            </div>
+                          <td className="hidden px-4 py-3 text-slate-300 md:table-cell">
+                            <div>{roomType}</div>
+                            <div className="text-xs text-sidebar-muted">{stay}</div>
                           </td>
                           <td className="px-4 py-3">
                             {suggestion ? (
@@ -196,21 +200,18 @@ export default function RoomSuggestionsPage() {
                                     })}
                                   </div>
                                 ) : null}
+                                <div className="mt-1.5 md:hidden">
+                                  <SuggestedRoomStatus suggestion={suggestion} />
+                                </div>
                               </>
                             ) : (
                               <span className="text-sidebar-muted">{t('none')}</span>
                             )}
                           </td>
-                          <td className="px-4 py-3">
-                            {suggestion?.stillOccupied ? (
-                              <span className="inline-flex rounded-full border border-sky-400/30 bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-sky-200">
-                                {t('occupied')}
-                              </span>
-                            ) : suggestion?.roomStatus ? (
-                              <StatusBadge status={suggestion.roomStatus} variant="dark" />
-                            ) : null}
+                          <td className="hidden px-4 py-3 md:table-cell">
+                            <SuggestedRoomStatus suggestion={suggestion} />
                           </td>
-                          <td className="px-4 py-3 text-xs text-sidebar-muted">
+                          <td className="hidden px-4 py-3 text-xs text-sidebar-muted md:table-cell">
                             {suggestion
                               ? [
                                   ...(row.chosen ? [t('chosen')] : []),
@@ -232,4 +233,16 @@ export default function RoomSuggestionsPage() {
       </AppPageBody>
     </div>
   );
+}
+
+function SuggestedRoomStatus({ suggestion }: { suggestion: RoomSuggestion | null }) {
+  const t = useTranslations('roomSuggest');
+  if (suggestion?.stillOccupied) {
+    return (
+      <span className="inline-flex rounded-full border border-sky-400/30 bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-sky-200">
+        {t('occupied')}
+      </span>
+    );
+  }
+  return suggestion?.roomStatus ? <StatusBadge status={suggestion.roomStatus} variant="dark" /> : null;
 }

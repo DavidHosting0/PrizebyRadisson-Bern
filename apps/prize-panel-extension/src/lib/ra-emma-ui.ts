@@ -197,6 +197,9 @@ export function roomSuggestCss(): string {
       display:inline-flex;align-items:center;gap:0.25rem;min-width:0;
       font-size:0.75rem;font-weight:400;white-space:nowrap;color:var(--ra-ink) !important;
     }
+    ${row}.is-narrow .pb-ra-chip > *{max-width:100%;}
+    ${row}.is-narrow .pb-ra-word{display:block;overflow:hidden;text-overflow:ellipsis;}
+    ${row}.is-narrow .pb-ra-word::before{display:inline-block;margin-inline-end:0.25rem;vertical-align:0.0625rem;}
     ${row} .pb-ra-word:empty{display:none;}
     ${row} .pb-ra-word::before{
       content:"";flex:none;width:0.4375rem;height:0.4375rem;border-radius:999px;background:var(--ra-dot);

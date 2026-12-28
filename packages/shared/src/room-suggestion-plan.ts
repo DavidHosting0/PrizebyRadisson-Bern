@@ -510,13 +510,20 @@ function toSuggestion(guest: PlanGuest, room: Candidate, board: Board, plan: Pla
   };
 }
 
+/** From here on a stay is called long. */
+const LONG_STAY_NIGHTS = 5;
+
 function reasonsFor(guest: PlanGuest, room: Candidate, board: Board, plan: Plan): RoomSuggestReason[] {
   const reasons: RoomSuggestReason[] = [];
   const person = guest.guest;
   if (guestIsVip(person)) reasons.push('vip');
   else if (guestIsPremium(person)) reasons.push('premium');
   if (guestIsRepeat(person)) reasons.push('repeat');
-  if (!reasons.length) reasons.push((person.nights ?? 1) <= 1 ? 'one_night' : 'long_stay');
+  if (!reasons.length) {
+    const nights = person.nights ?? 1;
+    if (nights <= 1) reasons.push('one_night');
+    else if (nights >= LONG_STAY_NIGHTS) reasons.push('long_stay');
+  }
   if (guest.noBasement) reasons.push('no_basement');
   if (person.waiting) reasons.push('waiting');
 
