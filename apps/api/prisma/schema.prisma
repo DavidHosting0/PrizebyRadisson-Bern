@@ -100,6 +100,7 @@ enum PermissionCode {
   BERNTICKET_WRITE
   EVENT_RADAR_READ
   REVIEW_REPLY_DRAFT
+  PRINT_DOCUMENTS
   PUZZEL_HOTEL_SWITCH
 }
 
@@ -2559,4 +2560,73 @@ model ReviewManagementReport {
 
   @@unique([hotelKey, periodType, periodKey])
   @@index([periodType, periodKey])
+}
+
+enum PrintJobKind {
+  REGISTRATION_CARD
+  TEST_PAGE
+}
+
+enum PrintJobStatus {
+  PREPARING
+  QUEUED
+  /// Handed to the print computer, which has not confirmed it yet.
+  SENT
+  PRINTING
+  PRINTED
+  FAILED
+}
+
+/// A computer at the front office that prints what the server sends it.
+model PrintStation {
+  id               String         @id @default(cuid())
+  name             String
+  /// SHA-256 of the key this computer identifies itself with. Null until it is paired.
+  keyHash          String?        @unique
+  /// SHA-256 of the one-time pairing code.
+  pairingCodeHash  String?        @unique
+  pairingExpiresAt DateTime?
+  lastSeenAt       DateTime?
+  agentVersion     String?
+  createdAt        DateTime       @default(now())
+  printers         PrintPrinter[]
+}
+
+model PrintPrinter {
+  id        String       @id @default(cuid())
+  stationId String
+  station   PrintStation @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  /// Name of the printer queue on the computer.
+  queue     String
+  /// Name people see; an admin can change it.
+  name      String
+  model     String?
+  enabled   Boolean      @default(true)
+  /// The computer lists this printer at the moment.
+  present   Boolean      @default(true)
+  /// What is wrong with it, e.g. "Papier leer". Null = ready.
+  problem   String?
+  createdAt DateTime     @default(now())
+  jobs      PrintJob[]
+
+  @@unique([stationId, queue])
+}
+
+/// Who printed what, where and when. Never the document or guest data; deleted after 30 days.
+model PrintJob {
+  id              String         @id @default(cuid())
+  printerId       String
+  printer         PrintPrinter   @relation(fields: [printerId], references: [id], onDelete: Cascade)
+  kind            PrintJobKind
+  reservationId   String?
+  status          PrintJobStatus @default(PREPARING)
+  message         String?
+  createdByUserId String?
+  createdAt       DateTime       @default(now())
+  /// Last change of the status.
+  updatedAt       DateTime       @updatedAt
+  finishedAt      DateTime?
+
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
 }
