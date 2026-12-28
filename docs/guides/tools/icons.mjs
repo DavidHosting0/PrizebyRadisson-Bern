@@ -13,6 +13,8 @@ const APP_ICON_FILES = [
   'apps/web/components/icons.tsx',
   'apps/web/components/nav/nav-icons.tsx',
   'apps/web/components/nav/area-icons.tsx',
+  // Two-tone icons of the category sidebar, the top bar and the phone views (DuoX, IconMenu, CaretRight)
+  'apps/web/components/nav/duotone-icons.tsx',
 ];
 
 const line = (body) =>
@@ -105,6 +107,13 @@ export async function loadIcons(repoRoot) {
     while ((m = re.exec(src))) {
       if (/\{(?!['\d-])/.test(m[2].replace(/className=\{[^}]*\}/g, ''))) continue; // dynamic JSX, skip
       icons.set(m[1], jsxToSvg(m[2]));
+    }
+    // <Duo soft="…">…</Duo>: a soft filled layer under the outline (see Duo in duotone-icons.tsx)
+    const duo = /export function (\w+)\([^)]*\)\s*\{\s*return\s*\(\s*<Duo\b([^>]*)>([\s\S]*?)<\/Duo>\s*\);?\s*\}/g;
+    while ((m = duo.exec(src))) {
+      const soft = m[2].match(/soft="([^"]+)"/);
+      const layer = soft ? `<path class="duo" d="${soft[1]}" opacity="0.24" stroke="none"/>` : '';
+      icons.set(m[1], jsxToSvg(`<svg viewBox="0 0 256 256" fill="currentColor" stroke="currentColor" stroke-width="6" aria-hidden="true">${layer}${m[3]}</svg>`));
     }
   }
   return icons;

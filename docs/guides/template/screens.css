@@ -206,6 +206,100 @@
   display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none;
 }
 
+/*
+  ---------- category sidebar, top bar and phone views (website since December 2026)
+  Same class names and sizes as apps/web/components/nav/category-nav.css and phone-shell.css,
+  sidebar rows in the height the app uses on laptops. Icons: DuoX, IconMenu, CaretRight.
+  The older .shell/.rail/.panel and .ph-hd/.tabbar above belong to guides that are not redrawn yet.
+*/
+.scr-vp {
+  --fo-line: #2a374b;
+  --fo-active: #28364b;
+  --fo-tile: #263347;
+  --fo-icon: #fff;
+  --fo-strong: #e8edf3;
+  --fo-on-strong: #111a27;
+}
+.scr-vp .fo-shell { display: flex; min-height: 100%; align-items: stretch; }
+.scr-vp .fo-side {
+  width: 248px; flex: none; margin: 12px 0 12px 12px; display: flex; flex-direction: column;
+  background: var(--pn); border: 1px solid var(--fo-line); border-radius: 14px;
+}
+.scr-vp .fo-brand { flex: none; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 20px; }
+.scr-vp .fo-logo { display: block; flex: none; width: 51px; height: 32px; background: var(--logo) center / contain no-repeat; filter: invert(1); }
+.scr-vp .fo-ghost { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--mu); }
+.scr-vp .fo-ghost .ic { width: 20px; height: 20px; }
+.scr-vp .fo-list { padding: 2px 10px; }
+.scr-vp .fo-gap { height: 5px; }
+.scr-vp .fo-area { display: flex; align-items: center; gap: 11px; height: 34px; padding: 0 10px 0 6px; font-weight: 500; }
+.scr-vp .fo-area.is-here { font-weight: 600; }
+.scr-vp .fo-tile { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--fo-tile); color: var(--fo-icon); }
+.scr-vp .fo-tile .ic { width: 18px; height: 18px; }
+.scr-vp .is-here .fo-tile, .scr-vp .fo-tile.is-here { background: var(--fo-strong); color: var(--fo-on-strong); }
+.scr-vp .is-here .duo { opacity: 0.38; }
+.scr-vp .fo-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scr-vp .fo-caret { width: 12px; height: 12px; color: var(--mu); }
+.scr-vp .fo-area.is-open .fo-caret { transform: rotate(90deg); }
+.scr-vp .fo-count { flex: none; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--act); color: #fff; font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; }
+.scr-vp .fo-count.is-info { background: var(--fo-tile); color: var(--mu); }
+.scr-vp .fo-count.is-urgent { background: #c2413a; }
+.scr-vp .fo-pages { padding: 2px 0 4px; }
+.scr-vp .fo-page { display: flex; align-items: center; gap: 8px; height: 28px; margin-left: 39px; padding: 0 6px 0 8px; border-radius: 8px; color: var(--mu); font-size: 13.5px; }
+.scr-vp .fo-page.on { background: var(--fo-active); color: var(--tx); font-weight: 600; }
+.scr-vp .fo-foot { margin-top: auto; padding: 0 10px 10px; }
+.scr-vp .fo-desk { margin-bottom: 8px; padding: 9px 12px 9px; border-radius: 11px; background: var(--fo-tile); color: var(--mu); font-size: 12px; }
+.scr-vp .fo-desk > div { display: grid; grid-template-columns: repeat(3, auto); margin-top: 5px; }
+.scr-vp .fo-desk b { display: block; color: var(--tx); font-size: 16px; font-weight: 600; line-height: 21px; }
+.scr-vp .fo-user { display: flex; align-items: center; padding-left: 4px; }
+.scr-vp .fo-photo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-right: 11px; border-radius: 9px; background: var(--fo-tile); font-size: 11px; font-weight: 600; }
+.scr-vp .fo-user > .fo-label { font-weight: 500; line-height: 1.25; }
+.scr-vp .fo-user small { display: block; color: var(--mu); font-size: 12px; font-weight: 400; }
+
+.scr-vp .fo-bar { display: flex; align-items: center; gap: 8px; padding: 14px 24px 2px; min-height: 76px; }
+.scr-vp .fo-bar .fo-tile { width: 40px; height: 40px; border-radius: 12px; }
+.scr-vp .fo-bar .fo-tile .ic { width: 24px; height: 24px; }
+.scr-vp .fo-bar-title { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0; white-space: nowrap; }
+.scr-vp .fo-bar-title b { display: block; font-size: 20px; font-weight: 600; line-height: 25px; letter-spacing: -0.018em; }
+.scr-vp .fo-bar-title small { display: block; color: var(--mu); font-size: 13px; line-height: 18px; }
+.scr-vp .fo-tool {
+  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 40px; height: 40px; border: 1px solid var(--fo-line); border-radius: 10px; background: var(--pn); color: var(--fo-icon); font-weight: 500;
+}
+.scr-vp .fo-tool .ic { width: 20px; height: 20px; }
+.scr-vp .fo-tool > .fo-count { position: absolute; top: -6px; right: -6px; min-width: 18px; padding: 0 5px; line-height: 18px; box-shadow: 0 0 0 2px var(--pg); }
+.scr-vp .fo-tool.lang2 { padding: 0 9px; }
+.scr-vp .fo-tool.lang2 .fo-caret { transform: rotate(90deg); width: 9px; height: 9px; }
+.scr-vp .fo-search { justify-content: flex-start; width: 220px; padding: 0 9px; color: var(--mu); font-weight: 400; white-space: nowrap; }
+.scr-vp .flag { flex: none; width: 21px; height: 14px; border-radius: 2px; background: center / cover no-repeat; }
+.scr-vp .flag.de { background-image: linear-gradient(#000 33.3%, #d00 33.3% 66.6%, #ffce00 66.6%); }
+.scr-vp .flag.en { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'%3E%3Cpath fill='%23012169' d='M0 0h24v16H0z'/%3E%3Cpath d='M0 0l24 16M24 0L0 16' stroke='%23fff' stroke-width='2.6'/%3E%3Cpath d='M0 0l24 16M24 0L0 16' stroke='%23C8102E' stroke-width='1.4'/%3E%3Cpath d='M12 0v16M0 8h24' stroke='%23fff' stroke-width='4.2'/%3E%3Cpath d='M12 0v16M0 8h24' stroke='%23C8102E' stroke-width='2.4'/%3E%3C/svg%3E"); }
+
+/* Phone: header, menu from the left, floating bar at the bottom */
+.scr-vp .fo-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 10px 14px 8px; }
+.scr-vp .fo-top .fo-logo { width: 57px; height: 36px; }
+.scr-vp .fo-top .fo-tool, .scr-vp .fo-menu .fo-ghost { width: 44px; height: 44px; }
+.scr-vp .fo-top .fo-tool { border-radius: 14px; }
+.scr-vp .fo-top-user { flex: 1; min-width: 0; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.scr-vp .fo-top-user small { display: block; color: var(--mu); font-size: 12.5px; font-weight: 400; line-height: 16px; }
+.scr-vp .fo-tabs {
+  margin: auto 10px 10px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 7px 6px 6px;
+  border: 1px solid var(--fo-line); border-radius: 22px; background: var(--pn);
+}
+.scr-vp .fo-tab { display: grid; justify-items: center; gap: 3px; padding: 2px 0 3px; color: var(--mu); font-size: 12px; font-weight: 500; line-height: 16px; }
+.scr-vp .fo-tab > .ic { width: 46px; height: 34px; padding: 6px 12px; border-radius: 12px; color: var(--fo-icon); }
+.scr-vp .fo-tab.on { color: var(--tx); font-weight: 600; }
+.scr-vp .fo-tab.on > .ic { background: var(--fo-strong); color: var(--fo-on-strong); }
+.scr-vp .fo-tab.on .duo { opacity: 0.4; }
+.scr-vp .fo-menu { width: 318px; margin: 8px; display: flex; flex-direction: column; border: 1px solid var(--fo-line); border-radius: 22px; background: var(--pn); }
+.scr-vp .fo-menu .fo-brand { height: 56px; padding-right: 8px; }
+.scr-vp .fo-menu .fo-area { height: 42px; gap: 12px; padding: 0 12px 0 4px; font-size: 15.5px; }
+.scr-vp .fo-menu .fo-tile { width: 36px; height: 36px; border-radius: 11px; }
+.scr-vp .fo-menu .fo-tile .ic { width: 22px; height: 22px; }
+.scr-vp .fo-menu .fo-desk { margin: 6px 0; }
+.scr-vp .fo-menu .fo-photo { width: 40px; height: 40px; border-radius: 11px; }
+.scr-vp .fo-menu-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.scr-vp .fo-menu-tools .fo-tool { height: 44px; border-radius: 12px; font-size: 13px; }
+
 /* ---------- buttons */
 .scr-vp .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -436,4 +530,6 @@
 .scr-vp.light .ph-sb { background: #fff; color: #1e293b; }
 .scr-vp.light .ph-sb i::before { background: linear-gradient(90deg, #1e293b 70%, rgba(30, 41, 59, 0.3) 70%); }
 .scr-vp.light .tabs > span.on { color: #1e293b; }
+.scr-vp.light { --fo-line: #dde3eb; --fo-active: #eceff4; --fo-tile: #eef1f5; --fo-icon: #000; --fo-strong: #000; --fo-on-strong: #fff; }
+.scr-vp.light .fo-logo { filter: none; }
 .scr-vp.light .card { box-shadow: 0 1px 2px rgba(26, 35, 50, 0.04), 0 4px 12px rgba(26, 35, 50, 0.04); }

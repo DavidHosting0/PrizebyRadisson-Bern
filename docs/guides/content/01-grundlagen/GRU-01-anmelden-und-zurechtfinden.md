@@ -8,7 +8,7 @@ where: prizebern.com
 device: Computer, Tablet, Handy
 version: 1.0
 updated: 2026-12-28
-keywords: Anmelden, Login, Passwort, Benutzername, E-Mail, Abmelden, Seitenleiste, Bereiche, Navigation, Suche, Strg+K, Sprache, Benachrichtigungen, Glocke, Profilfoto, Profil & Einstellungen, Mobile view, Desktop-Ansicht, App installieren, Home-Bildschirm, Push
+keywords: Anmelden, Login, Passwort, Benutzername, E-Mail, Abmelden, Seitenleiste, Bereiche, Navigation, Suche, Strg+K, Sprache, Benachrichtigungen, Glocke, Profilfoto, Profil & Einstellungen, Mobile Ansicht, Mobile view, Desktop-Ansicht, helle Ansicht, dunkle Ansicht, Hell, Dunkel, Dark Mode, App installieren, Home-Bildschirm, Push
 related: GRU-03, GST-01, GST-03
 ---
 
@@ -17,8 +17,9 @@ PrizeBern ist die Website des Hotels für Rezeption, Housekeeping, Küche und Te
 ## In Kürze
 
 - Du meldest dich auf prizebern.com mit deiner E-Mail-Adresse und deinem Passwort an.
-- Am Computer wählst du links in der Leiste einen Bereich und daneben die Seite.
+- Am Computer klappst du links in der Leiste einen Bereich auf und wählst darunter die Seite.
 - Auf Handy und Tablet wechselst du die Seiten mit der Leiste unten.
+- Die Glocke mit deinen Benachrichtigungen ist immer oben rechts.
 
 ## Wo du PrizeBern benutzt
 
@@ -56,7 +57,7 @@ height: 600
       <div class="t14 mut mt8">Willkommen zurück</div>
       <div class="field" style="margin-top:32px"><span class="t14 mut">Benutzername</span><div class="inp" data-pin="A" data-at="in" style="min-height:48px;background:rgba(255,255,255,.05)">lea.beispiel@example.com</div></div>
       <div class="field" style="margin-top:20px"><span class="t14 mut">Passwort</span><div class="inp" style="min-height:48px;background:rgba(255,255,255,.05);letter-spacing:.2em">••••••••</div></div>
-      <div class="row between" style="margin-top:20px"><span class="chk on mut" data-pin="B" data-at="r">Benutzername merken</span><span class="t14" style="color:rgba(148,163,184,.7)">Contact admin for access</span></div>
+      <div class="row between" style="margin-top:20px"><span class="chk on mut" data-pin="B" data-at="l">Benutzername merken</span><span class="t14" style="color:rgba(148,163,184,.7)">Zugang gibt es beim Admin</span></div>
       <span class="btn full" data-pin="C" data-at="in" style="min-height:50px;margin-top:24px">Anmelden</span>
       <div class="t12 mut" style="margin-top:24px;text-decoration:underline">App auf dem Handy installieren</div>
     </div>
@@ -72,50 +73,51 @@ C: Meldet dich an.
 
 ## Am Computer: die linke Leiste
 
-Am Computer arbeiten die Rezeption und die Supervisoren mit der Leiste am linken Rand. Ganz links stehen die Bereiche, daneben die Seiten des Bereichs, den du gerade offen hast.
+Am Computer arbeiten die Rezeption und die Supervisoren mit der Leiste am linken Rand. Dort stehen alle Bereiche untereinander. Die Seiten eines Bereichs klappen direkt darunter auf.
 
 ```screen
-title: Die linke Leiste der Rezeption mit dem Bereich «Gäste»
+title: Die linke Leiste der Rezeption mit dem offenen Bereich «Gäste»
 url: /r/arrivals
 cover: ja
 width: 1200
-height: 640
+height: 700
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra on" data-pin="A"><i data-i="AreaIconGuests"></i>Gäste</div>
-    <div class="ra"><i data-i="AreaIconArrivalCheck"></i><span style="text-align:center;line-height:1.15">Arrival<br>Check</span></div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service<span class="rb">3</span></div>
-    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra"><i data-i="AreaIconInbox"></i>Postfach<span class="rb">2</span></div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
-    <div class="rail-foot"><span class="sq"><i data-i="IconBell"></i></span><span class="sq"><i data-i="IconSettings"></i></span><span class="sq" style="background:none"><i data-i="IconChevronLeft"></i></span></div>
-  </nav>
-  <aside class="panel" style="position:relative">
-    <div class="desk"><div class="desk-d">Sa., 12. Dez. · Frühschicht</div><div class="desk-c"><div><b>8</b><span>Anreisen</span></div><div><b>11</b><span>Abreisen</span></div><div><b>64</b><span>Im Haus</span></div></div></div>
-    <div class="pa-t">Gäste</div><div class="pa-s">Anreise, Aufenthalt und Buchungen</div>
-    <div class="pl" data-pin="C" data-at="r"><div class="pi on">Anreisen <span class="cnt">8</span></div><div class="pi">Zimmer-Vorschläge</div><div class="pi">Im Haus <span class="cnt">64</span></div><div class="pi">Reservierungen</div></div>
-    <div class="pu"><div class="pu-n">Lea Beispiel</div><div class="pu-e">lea.beispiel@example.com</div><div class="pu-o"><span data-pin="E" data-at="r">Abmelden</span></div></div>
-    <span data-pin="B" data-at="c" style="position:absolute;left:236px;top:46px"></span>
-    <span data-pin="D" data-at="c" style="position:absolute;left:26px;top:520px"></span>
+<div class="fo-shell">
+  <aside class="fo-side">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost" data-pin="C" data-at="r"><i data-i="DuoSidebar"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Start</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area is-here is-open" data-pin="A" data-at="r"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Gäste</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-pages" data-pin="B" data-at="r"><div class="fo-page on"><span class="fo-label">Anreisen</span><span class="fo-count is-info">8</span></div><div class="fo-page">Zimmer-Vorschläge</div><div class="fo-page"><span class="fo-label">Im Haus</span><span class="fo-count is-info">64</span></div><div class="fo-page">Reservierungen</div></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><span class="fo-count is-urgent">3</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Zimmer</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Schicht</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-desk" data-pin="D" data-at="r"><p>Mo., 28. Dez. · Frühschicht</p><div><span><b>8</b>Anreisen</span><span><b>11</b>Abreisen</span><span><b>64</b>Im Haus</span></div></div>
+      <div class="fo-user" data-pin="E" data-at="r"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
   </aside>
   <main class="mn">
-    <header class="hd">
-      <div style="padding-left:40px"><div class="hd-t">Anreisen</div><div class="hd-s">Zuletzt synchronisiert 07:42:10</div></div>
-      <div class="row g8"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">DE</span><span class="btn out mut sm">Mobile view</span><span class="btn">Jetzt synchronisieren</span></div>
-    </header>
-    <div class="bd" style="padding-left:64px">
-      <div class="row g12"><div class="card" style="min-width:120px;padding:12px 16px"><div class="flbl">Anreisen</div><div class="t24 b white mt4">8</div></div><div class="card" style="min-width:120px;padding:12px 16px"><div class="flbl">In Liste</div><div class="t24 b white mt4">8</div></div></div>
+    <div class="fo-bar" style="padding:26px 24px 2px 56px"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Anreisen</b><small>Zuletzt synchronisiert 07:42:10</small></div></div><span class="fo-tool fo-search" style="width:190px"><i data-i="DuoSearch"></i><span class="fo-label">Gast, Zimmer oder Seite suchen…</span></span><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i><span class="fo-count">4</span></span><span class="btn">Jetzt synchronisieren</span></div>
+    <div class="bd" style="padding-left:56px">
+      <div class="row g12"><div class="card" style="min-width:112px;padding:12px 16px"><div class="flbl">Anreisen</div><div class="t24 b white mt4">8</div></div><div class="card" style="min-width:112px;padding:12px 16px"><div class="flbl">In Liste</div><div class="t24 b white mt4">8</div></div></div>
       <div class="card flush mt24">
         <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><div class="inp ph" style="min-height:40px">Gast, Res.-Nr., Zimmer…</div></div>
         <table class="tbl">
           <thead><tr><th>Gast</th><th>Res.</th><th>Zimmer</th><th>An / Ab</th><th>Typ</th></tr></thead>
           <tbody>
-            <tr><td>Anna Keller</td><td>0178123401</td><td style="color:#fff">208</td><td>2026-12-12 → 2026-12-14</td><td>Standard</td></tr>
-            <tr><td>Emma Fischer</td><td>0178123402</td><td style="color:#fff">315</td><td>2026-12-12 → 2026-12-13</td><td>Standard</td></tr>
-            <tr><td>Jonas Weber</td><td>0178123403</td><td style="color:#fff">—</td><td>2026-12-12 → 2026-12-15</td><td>Corner</td></tr>
+            <tr><td>Anna Keller</td><td>0178123401</td><td style="color:#fff">208</td><td>2026-12-28 → 2026-12-30</td><td>Standard</td></tr>
+            <tr><td>Emma Fischer</td><td>0178123402</td><td style="color:#fff">315</td><td>2026-12-28 → 2026-12-29</td><td>Standard</td></tr>
+            <tr><td>Jonas Weber</td><td>0178123403</td><td style="color:#fff">—</td><td>2026-12-28 → 2026-12-31</td><td>Corner</td></tr>
           </tbody>
         </table>
       </div>
@@ -123,67 +125,69 @@ height: 640
   </main>
 </div>
 ---
-A: Die Bereiche. Eine rote Zahl heisst: Hier wartet etwas.
-B: Datum, Schicht und die Zahlen des Tages. Ein Klick auf eine Zahl öffnet die Liste.
-C: Die Seiten des offenen Bereichs.
-D: Benachrichtigungen und «Profil & Einstellungen».
-E: Meldet dich ab.
+A: Die Bereiche. Eine rote Zahl heisst: Hier ist etwas Dringendes offen.
+B: Die Seiten des offenen Bereichs.
+C: Klappt die Leiste ein und wieder aus.
+D: Datum, Schicht und die Zahlen des Tages. Ein Klick auf «Anreisen» oder «Im Haus» öffnet die Liste.
+E: Das Zahnrad für «Profil & Einstellungen» und ganz rechts «Abmelden».
 ```
 
 So arbeitest du mit der Leiste:
 
-- **Bereich wählen.** Klicke links auf einen Bereich (A). PrizeBern öffnet die Seite, die du dort zuletzt offen hattest.
-- **Seite wählen.** Klicke daneben auf eine Seite (C). Die helle Zeile ist die Seite, die du gerade siehst.
-- **Platz schaffen.** Der Pfeil ganz unten links klappt die Seitenliste ein und wieder aus.
-- **Abmelden.** Klicke unten unter deinem Namen auf «Abmelden» (E).
+- **Bereich öffnen.** Klicke auf einen Bereich (A). Seine Seiten klappen darunter auf. Hat ein Bereich keinen Pfeil, zum Beispiel «Chat», öffnet sich die Seite sofort.
+- **Seite wählen.** Klicke auf eine Seite (B). Die hervorgehobene Zeile ist die Seite, die du gerade siehst.
+- **Platz schaffen.** Der Knopf oben neben dem Logo (C) klappt die Leiste ein. Dann siehst du nur noch die Symbole der Bereiche.
+- **Profil öffnen.** Das Zahnrad neben deinem Namen (E) öffnet «Profil & Einstellungen» für dein Profilfoto und die Chrome-Erweiterung (siehe GST-03).
+- **Abmelden.** Klicke unten rechts in der Leiste auf das Symbol mit dem Pfeil (E).
 
-Du siehst nur die Bereiche, die du für deine Arbeit brauchst. Bei der Rezeption sind das zum Beispiel:
+Du siehst nur die Bereiche, die du für deine Arbeit brauchst. An der Rezeption gibt es diese:
 
 | Bereich | Was du dort findest |
 | --- | --- |
 | «Start» | Tagesübersicht und Lage in Bern |
+| «Chat» | Nachrichten im Team |
+| «Forecast» | Zimmer und Gäste der nächsten Wochen |
 | «Gäste» | Anreisen, Gäste im Haus und Reservierungen (siehe GST-01) |
 | «Arrival Check» | Reservierungen vor der Anreise prüfen (siehe GST-02) |
+| «BernTicket» | Tickets für Gäste |
 | «Service» | Wünsche und Anliegen der Gäste |
 | «Zimmer» | Zustand der Zimmer, Grundriss und Schäden |
-| «Postfach» | Team-Chat und Gäste-E-Mails |
-| «Schicht» | Übergabe, Aufgaben, Schichtplan und Anleitungen |
-| {orange} «Backup» | Erscheint nur, wenn EMMA ausfällt (siehe GST-05) |
+| «Puzzel» | Gäste-E-Mails aus Puzzel |
+| «Schicht» | Übergabe, Aufgaben und Schichtplan |
+| «Guides» | Anleitungen wie diese |
+| «Bewertung» | Was Gäste über das Hotel schreiben |
+| {orange} «Backup» | Steht ganz unten und erscheint nur, wenn EMMA ausfällt (siehe GST-05) |
 
-Die Supervisoren haben dieselbe Leiste mit den Bereichen «Start», «Board», «Reinigung», «Zimmer», «Service», «Team» und «Vorgaben».
+Die Supervisoren haben dieselbe Leiste mit den Bereichen «Start», «Chat», «Forecast», «Board», «Reinigung», «Zimmer», «Service» und «Team». Ganz unten steht «Vorgaben». Auf dem Board klappt sich die Leiste von selbst ein, damit du mehr Platz hast.
 
 ## Oben auf jeder Seite
 
-Rechts oben stehen auf jeder Seite dieselben Knöpfe.
+Am Computer stehen oben auf jeder Seite dieselben Knöpfe.
 
 ```screen
-title: Die Knöpfe oben rechts
+title: Die Knöpfe oben auf der Seite
 url: /r/arrivals
 width: 1000
-height: 124
+height: 114
 ---
-<header class="hd" style="height:84px">
-  <div><div class="hd-t">Anreisen</div><div class="hd-s">Zuletzt synchronisiert 07:42:10</div></div>
-  <div class="row g16"><span class="btn out mut sm" data-pin="A" data-at="l"><i data-i="IconSearch"></i></span><span class="lang" data-pin="B" data-at="b">DE</span><span class="btn out mut sm" data-pin="C" data-at="b">Mobile view</span><span class="btn">Jetzt synchronisieren</span></div>
-</header>
+<div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Anreisen</b><small>Zuletzt synchronisiert 07:42:10</small></div></div><span class="fo-tool fo-search" style="width:278px" data-pin="A" data-at="b"><i data-i="DuoSearch"></i><span class="fo-label">Gast, Zimmer oder Seite suchen…</span></span><span class="fo-tool lang2" data-pin="B" data-at="b"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool" data-pin="C" data-at="b"><i data-i="DuoSun"></i></span><span class="fo-tool" data-pin="D" data-at="b"><i data-i="DuoPhone"></i></span><span class="fo-tool" data-pin="E" data-at="b"><i data-i="DuoBell"></i><span class="fo-count">4</span></span><span class="btn">Jetzt synchronisieren</span></div>
 ---
 A: Sucht Gäste, Zimmer und Seiten.
 B: Stellt die Sprache um.
-C: Zeigt PrizeBern wie auf dem Handy.
+C: Wechselt zwischen heller und dunkler Ansicht.
+D: Zeigt PrizeBern wie auf dem Handy.
+E: Deine Benachrichtigungen.
 ```
 
 - **Suche (A).** Findet Gäste, Zimmer und Seiten. Schneller geht es mit **Strg + K**.
 - **Sprache (B).** Es gibt sieben Sprachen, darunter Deutsch und Englisch.
-- **«Mobile view» (C).** Zeigt die Seiten wie auf dem Handy. «Desktop-Ansicht» bringt dich zurück.
-
-Unten links in der Leiste stehen zwei weitere Knöpfe:
-
-- **Glocke.** Deine Benachrichtigungen, zum Beispiel neue Anfragen oder Nachrichten im Chat.
-- **Zahnrad.** Öffnet «Profil & Einstellungen» für dein Profilfoto und die Chrome-Erweiterung (siehe GST-03).
+- **Hell oder dunkel (C).** Die Sonne stellt auf die helle Ansicht um, der Mond wieder auf die dunkle.
+- **«Mobile Ansicht» (D).** Zeigt die Seiten wie auf dem Handy. Zurück geht es mit «Desktop» im Menü (siehe „Rezeption und Supervisoren auf dem Handy“).
+- **Glocke (E).** Zeigt dir zum Beispiel neue Anfragen oder Nachrichten im Chat (siehe „Die Glocke“).
 
 ## Auf Handy und Tablet
 
-Housekeeping, Technik und Küche arbeiten meistens auf dem Handy oder Tablet. Oben stehen dein Name, die Glocke und die Sprache. Unten wechselst du mit den Knöpfen zwischen den Seiten.
+Housekeeping, Technik und Küche arbeiten meistens auf dem Handy oder Tablet. Oben stehen dein Name, die Sprache, die helle oder dunkle Ansicht und die Glocke. Unten wechselst du mit den Knöpfen zwischen den Seiten.
 
 ```screen
 title: PrizeBern auf dem Handy im Housekeeping
@@ -191,8 +195,8 @@ device: phone
 url: /h
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Mira Muster</div></div><div class="row g8"><span class="sq" data-pin="A" data-at="l"><i data-i="IconBell"></i></span><span class="lang" data-pin="B" data-at="b">DE</span></div></div>
-  <div class="ph-bd">
+  <div class="fo-top"><span class="fo-logo"></span><div class="fo-top-user">Mira Muster<small>Cleaner</small></div><span class="fo-tool" data-pin="A" data-at="b"><span class="flag de"></span></span><span class="fo-tool" data-pin="B" data-at="b"><i data-i="DuoSun"></i></span><span class="fo-tool" data-pin="C" data-at="b"><i data-i="DuoBell"></i></span></div>
+  <div class="ph-bd" style="padding-top:20px">
     <div class="sh">Meine Zimmer</div>
     <div class="card">
       <div class="row between top"><div><div class="t18 b white">Zimmer 204</div><div class="t12 mut">Etage 2</div></div><span class="bdg s-dirty">Schmutzig</span></div>
@@ -205,15 +209,16 @@ url: /h
     </div>
     <div class="sh mt8">Restanten</div>
     <div class="card">
-      <div class="row between top"><div><div class="t18 b white">Zimmer 311</div><div class="t12 mut">Etage 3</div></div><span class="btn xl">Fertig</span></div>
+      <div class="row between top"><div><div class="t18 b white">Zimmer 311</div><div class="t12 mut">Etage 3</div><div class="t12 mut mt4">Stayover / Restant</div></div><span class="btn">Fertig</span></div>
     </div>
   </div>
-  <div class="tabbar"><div class="tb on" data-pin="C" data-at="t"><i data-i="IconRooms"></i>Zimmer</div><div class="tb"><i data-i="IconRequests"></i>Anfragen</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs" data-pin="D" data-at="t"><div class="fo-tab on"><i data-i="DuoRooms"></i>Zimmer</div><div class="fo-tab"><i data-i="DuoService"></i>Anfragen</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
-A: Deine Benachrichtigungen.
-B: Stellt die Sprache um.
-C: Die Seiten deines Bereichs.
+A: Stellt die Sprache um.
+B: Wechselt zwischen heller und dunkler Ansicht.
+C: Deine Benachrichtigungen.
+D: Die Seiten deines Bereichs.
 ```
 
 Welche Knöpfe unten stehen, hängt von deiner Arbeit ab:
@@ -221,9 +226,55 @@ Welche Knöpfe unten stehen, hängt von deiner Arbeit ab:
 | Arbeit | Knöpfe unten |
 | --- | --- |
 | Housekeeping | «Zimmer», «Anfragen», «Chat» |
-| Technik | «Wartung», «Zimmer», «Chat» |
-| Küche | «Frühstück», «Forecast», «Chat». Die Leiste steht in der Mitte, weil die Küche mit dem Tablet arbeitet. |
-| Rezeption mit «Mobile view» | «Anfragen», «Zimmer», «Chat», «Fundsachen». Oben steht «Desktop-Ansicht». |
+| Technik | «Wartung», «Zimmer», «Rack», «Chat» |
+| Küche | «Frühstück», «Forecast», «Chat» |
+| Rezeption | «Anfragen», «Zimmer», «Chat», «Fundsachen» |
+| Supervisoren | «Zimmer», «Aufgaben», «Rack», «Chat» |
+
+## Rezeption und Supervisoren auf dem Handy
+
+Auf dem Handy erreichst du alle Seiten, die du vom Computer kennst. Die wichtigsten stehen unten in der Leiste, alle anderen im Menü.
+
+1. **Handy-Ansicht einschalten.** Tippe oben auf «Mobile Ansicht». An der Rezeption ist das ein Handy-Symbol. Das Handy merkt sich die Ansicht.
+2. **Menü öffnen.** Tippe oben links auf die drei Striche.
+3. **Seite wählen.** Tippe auf einen Bereich (A) und dann auf die Seite.
+
+```screen
+title: Das offene Menü der Rezeption auf dem Handy
+device: phone
+url: /r/m/requests
+---
+<div style="position:relative;display:flex;background:#0d131c">
+  <div class="fo-menu">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="IconX"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Start</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area" data-pin="A" data-at="r"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Gäste</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area is-here"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><span class="fo-count is-urgent">3</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Zimmer</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Schicht</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+      <div class="fo-desk"><p>Mo., 28. Dez. · Frühschicht</p><div><span><b>8</b>Anreisen</span><span><b>11</b>Abreisen</span><span><b>64</b>Im Haus</span></div></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-menu-tools" data-pin="B" data-at="r"><span class="fo-tool"><i data-i="DuoSun"></i>Hell</span><span class="fo-tool"><span class="flag de"></span>Deutsch</span><span class="fo-tool"><i data-i="DuoDesktop"></i>Desktop</span></div>
+      <div class="fo-user" data-pin="C" data-at="r"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
+  </div>
+  <div class="fo-top" style="position:absolute;top:0;right:0;opacity:.45"><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+</div>
+---
+A: Dieselben Bereiche wie am Computer.
+B: Helle oder dunkle Ansicht, die Sprache und «Desktop» für die Ansicht wie am Computer.
+C: Dein Profil und «Abmelden».
+```
 
 ## Die Glocke
 
@@ -271,10 +322,14 @@ Ja. Ins Feld «Benutzername» kommt die E-Mail-Adresse, mit der dich der Admin a
 
 Ja. PrizeBern merkt sich nur die E-Mail-Adresse, nicht das Passwort. Melde dich trotzdem ab, wenn du den Platz verlässt.
 
-### Warum öffnet ein Klick auf «Gäste» nicht immer die erste Seite?
+### Die linke Leiste zeigt nur noch Symbole. Was nun?
 
-PrizeBern merkt sich pro Bereich, welche Seite du zuletzt offen hattest, und öffnet wieder diese.
+Klicke oben in der Leiste auf den Knopf unter dem Logo. Dann klappt sie wieder auf.
+
+### Sehen die anderen auch die helle Ansicht, wenn ich sie einschalte?
+
+Nein. Alle wählen für sich, auch an einem gemeinsamen Computer. PrizeBern merkt sich deine Wahl auf diesem Gerät.
 
 ### Wo stelle ich die Sprache um?
 
-Am Computer oben rechts mit dem Sprachknopf, zum Beispiel «DE». Auf Handy und Tablet steht er oben rechts neben der Glocke.
+Am Computer oben mit dem Sprachknopf, zum Beispiel «DE». Auf Handy und Tablet tippst du oben rechts auf die Flagge. An der Rezeption und als Supervisor findest du die Sprache auf dem Handy unten im Menü.

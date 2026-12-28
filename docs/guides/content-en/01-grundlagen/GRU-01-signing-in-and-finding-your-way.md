@@ -8,7 +8,7 @@ where: prizebern.com
 device: Computer, Tablet, Phone
 version: 1.0
 updated: 2026-12-28
-keywords: sign in, log in, login, password, username, e-mail, sign out, log out, sidebar, areas, navigation, search, Ctrl+K, language, English, notifications, bell, profile photo, Profile & settings, Mobile view, Desktop view, install app, home screen, push
+keywords: sign in, log in, login, password, username, e-mail, sign out, log out, sidebar, areas, navigation, search, Ctrl+K, language, English, notifications, bell, profile photo, Profile & settings, Mobile view, Desktop view, light view, dark view, light mode, dark mode, install app, home screen, push
 related: GRU-03, GST-01, GST-03
 ---
 
@@ -17,8 +17,9 @@ PrizeBern is the hotel's website for reception, housekeeping, kitchen and mainte
 ## In short
 
 - You sign in on prizebern.com with your e-mail address and your password.
-- On the computer, you choose an area in the left sidebar and then a page next to it.
+- On the computer, you open an area in the left sidebar and choose a page below it.
 - On the phone and the tablet, you change pages with the bar at the bottom.
+- The bell with your notifications is always at the top right.
 
 ## Where you use PrizeBern
 
@@ -56,9 +57,9 @@ height: 600
       <div class="t14 mut mt8">Welcome back</div>
       <div class="field" style="margin-top:32px"><span class="t14 mut">Username</span><div class="inp" data-pin="A" data-at="in" style="min-height:48px;background:rgba(255,255,255,.05)">lea.beispiel@example.com</div></div>
       <div class="field" style="margin-top:20px"><span class="t14 mut">Password</span><div class="inp" style="min-height:48px;background:rgba(255,255,255,.05);letter-spacing:.2em">••••••••</div></div>
-      <div class="row between" style="margin-top:20px"><span class="chk on mut" data-pin="B" data-at="r">Remember username</span><span class="t14" style="color:rgba(148,163,184,.7)">Contact admin for access</span></div>
+      <div class="row between" style="margin-top:20px"><span class="chk on mut" data-pin="B" data-at="l">Remember username</span><span class="t14" style="color:rgba(148,163,184,.7)">Contact admin for access</span></div>
       <span class="btn full" data-pin="C" data-at="in" style="min-height:50px;margin-top:24px">Sign in</span>
-      <div class="t12 mut" style="margin-top:24px;text-decoration:underline">App auf dem Handy installieren</div>
+      <div class="t12 mut" style="margin-top:24px;text-decoration:underline">Install the app on your phone</div>
     </div>
   </div>
 </div>
@@ -72,50 +73,51 @@ C: Signs you in.
 
 ## On the computer: the left sidebar
 
-On the computer, reception and the supervisors work with the left sidebar. On the far left are the areas. Next to them are the pages of the area you have open.
+On the computer, reception and the supervisors work with the left sidebar. It lists all areas one below the other. The pages of an area open directly below it.
 
 ```screen
-title: The reception sidebar with the «Guests» area
+title: The reception sidebar with the «Guests» area open
 url: /r/arrivals
 cover: yes
 width: 1200
-height: 640
+height: 700
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Home</div>
-    <div class="ra on" data-pin="A"><i data-i="AreaIconGuests"></i>Guests</div>
-    <div class="ra"><i data-i="AreaIconArrivalCheck"></i><span style="text-align:center;line-height:1.15">Arrival<br>Check</span></div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service<span class="rb">3</span></div>
-    <div class="ra"><i data-i="AreaIconRooms"></i>Rooms</div>
-    <div class="ra"><i data-i="AreaIconInbox"></i>Puzzel<span class="rb">2</span></div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Shift</div>
-    <div class="rail-foot"><span class="sq"><i data-i="IconBell"></i></span><span class="sq"><i data-i="IconSettings"></i></span><span class="sq" style="background:none"><i data-i="IconChevronLeft"></i></span></div>
-  </nav>
-  <aside class="panel" style="position:relative">
-    <div class="desk"><div class="desk-d">Sat, Dec 12 · Morning shift</div><div class="desk-c"><div><b>8</b><span>Arrivals</span></div><div><b>11</b><span>Departures</span></div><div><b>64</b><span>In house</span></div></div></div>
-    <div class="pa-t">Guests</div><div class="pa-s">Arrivals, stays and bookings</div>
-    <div class="pl" data-pin="C" data-at="r"><div class="pi on">Arrivals <span class="cnt">8</span></div><div class="pi">Room suggestions</div><div class="pi">In house <span class="cnt">64</span></div><div class="pi">Reservations</div></div>
-    <div class="pu"><div class="pu-n">Lea Beispiel</div><div class="pu-e">lea.beispiel@example.com</div><div class="pu-o"><span data-pin="E" data-at="r">Sign out</span></div></div>
-    <span data-pin="B" data-at="c" style="position:absolute;left:236px;top:46px"></span>
-    <span data-pin="D" data-at="c" style="position:absolute;left:26px;top:520px"></span>
+<div class="fo-shell">
+  <aside class="fo-side">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost" data-pin="C" data-at="r"><i data-i="DuoSidebar"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Home</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area is-here is-open" data-pin="A" data-at="r"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Guests</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-pages" data-pin="B" data-at="r"><div class="fo-page on"><span class="fo-label">Arrivals</span><span class="fo-count is-info">8</span></div><div class="fo-page">Room suggestions</div><div class="fo-page"><span class="fo-label">In house</span><span class="fo-count is-info">64</span></div><div class="fo-page">Reservations</div></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><span class="fo-count is-urgent">3</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Rooms</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Shift</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-desk" data-pin="D" data-at="r"><p>Mon, Dec 28 · Morning shift</p><div><span><b>8</b>Arrivals</span><span><b>11</b>Departures</span><span><b>64</b>In house</span></div></div>
+      <div class="fo-user" data-pin="E" data-at="r"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
   </aside>
   <main class="mn">
-    <header class="hd">
-      <div style="padding-left:40px"><div class="hd-t">Arrivals</div><div class="hd-s">Last synced 07:42:10</div></div>
-      <div class="row g8"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">EN</span><span class="btn out mut sm">Mobile view</span><span class="btn">Sync now</span></div>
-    </header>
-    <div class="bd" style="padding-left:64px">
-      <div class="row g12"><div class="card" style="min-width:120px;padding:12px 16px"><div class="flbl">Arrivals</div><div class="t24 b white mt4">8</div></div><div class="card" style="min-width:120px;padding:12px 16px"><div class="flbl">In list</div><div class="t24 b white mt4">8</div></div></div>
+    <div class="fo-bar" style="padding:26px 24px 2px 56px"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Arrivals</b><small>Last synced 07:42:10</small></div></div><span class="fo-tool fo-search" style="width:190px"><i data-i="DuoSearch"></i><span class="fo-label">Search guest, room, or page…</span></span><span class="fo-tool lang2"><span class="flag en"></span>EN<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i><span class="fo-count">4</span></span><span class="btn">Sync now</span></div>
+    <div class="bd" style="padding-left:56px">
+      <div class="row g12"><div class="card" style="min-width:112px;padding:12px 16px"><div class="flbl">Arrivals</div><div class="t24 b white mt4">8</div></div><div class="card" style="min-width:112px;padding:12px 16px"><div class="flbl">In list</div><div class="t24 b white mt4">8</div></div></div>
       <div class="card flush mt24">
         <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><div class="inp ph" style="min-height:40px">Guest, res. no., room…</div></div>
         <table class="tbl">
           <thead><tr><th>Guest</th><th>Res.</th><th>Room</th><th>Arr. / Dep.</th><th>Type</th></tr></thead>
           <tbody>
-            <tr><td>Anna Keller</td><td>0178123401</td><td style="color:#fff">208</td><td>2026-12-12 → 2026-12-14</td><td>Standard</td></tr>
-            <tr><td>Emma Fischer</td><td>0178123402</td><td style="color:#fff">315</td><td>2026-12-12 → 2026-12-13</td><td>Standard</td></tr>
-            <tr><td>Jonas Weber</td><td>0178123403</td><td style="color:#fff">—</td><td>2026-12-12 → 2026-12-15</td><td>Corner</td></tr>
+            <tr><td>Anna Keller</td><td>0178123401</td><td style="color:#fff">208</td><td>2026-12-28 → 2026-12-30</td><td>Standard</td></tr>
+            <tr><td>Emma Fischer</td><td>0178123402</td><td style="color:#fff">315</td><td>2026-12-28 → 2026-12-29</td><td>Standard</td></tr>
+            <tr><td>Jonas Weber</td><td>0178123403</td><td style="color:#fff">—</td><td>2026-12-28 → 2026-12-31</td><td>Corner</td></tr>
           </tbody>
         </table>
       </div>
@@ -123,67 +125,69 @@ height: 640
   </main>
 </div>
 ---
-A: The areas. A red number means: something is waiting here.
-B: Date, shift and today's numbers. Click a number to open the list.
-C: The pages of the open area.
-D: Notifications and «Profile & settings».
-E: Signs you out.
+A: The areas. A red number means: something urgent is open here.
+B: The pages of the open area.
+C: Folds the sidebar and opens it again.
+D: Date, shift and today's numbers. Click «Arrivals» or «In house» to open the list.
+E: The gear for «Profile & settings» and, on the far right, «Sign out».
 ```
 
-How to work with the bar:
+How to work with the sidebar:
 
-- **Choose an area.** Click an area on the left (A). PrizeBern opens the page you last had open there.
-- **Choose a page.** Click a page next to it (C). The light row is the page you are looking at.
-- **Make more space.** The arrow at the bottom left hides the page list and shows it again.
-- **Sign out.** Click «Sign out» at the bottom, under your name (E).
+- **Open an area.** Click an area (A). Its pages open below it. If an area has no arrow, for example «Chat», its page opens straight away.
+- **Choose a page.** Click a page (B). The highlighted row is the page you are looking at.
+- **Make more space.** The button at the top next to the logo (C) folds the sidebar. Then you only see the icons of the areas.
+- **Open your profile.** The gear next to your name (E) opens «Profile & settings» for your profile photo and the Chrome extension (see GST-03).
+- **Sign out.** Click the icon with the arrow at the bottom right of the sidebar (E).
 
-You only see the areas you need for your work. For reception, these are for example:
+You only see the areas you need for your work. Reception has these:
 
 | Area | What you find there |
 | --- | --- |
 | «Home» | Today's overview and what is happening in Bern |
+| «Chat» | Messages within the team |
+| «Forecast» | Rooms and guests for the coming weeks |
 | «Guests» | Arrivals, guests in house and reservations (see GST-01) |
 | «Arrival Check» | Checking reservations before arrival (see GST-02) |
+| «BernTicket» | Tickets for guests |
 | «Service» | Guest wishes and concerns |
 | «Rooms» | Room status, floor plan and damage |
-| «Chat» and «Puzzel» | Team chat and guest e-mails |
-| «Shift» and «Guides» | Handover, tasks, roster and guides |
-| {orange} «Backup» | Only appears when EMMA is down (see GST-05) |
+| «Puzzel» | Guest e-mails from Puzzel |
+| «Shift» | Handover, tasks and roster |
+| «Guides» | Guides like this one |
+| «Reviews» | What guests write about the hotel |
+| {orange} «Backup» | At the very bottom, only appears when EMMA is down (see GST-05) |
 
-The supervisors have the same bar with the areas «Home», «Chat», «Board», «Cleaning», «Rooms», «Service», «Team» and «Standards».
+The supervisors have the same sidebar with the areas «Home», «Chat», «Forecast», «Board», «Cleaning», «Rooms», «Service» and «Team». «Standards» is at the very bottom. On the board, the sidebar folds by itself to give you more space.
 
 ## At the top of every page
 
-At the top right of every page you find the same buttons.
+On the computer, you find the same buttons at the top of every page.
 
 ```screen
-title: The buttons at the top right
+title: The buttons at the top of the page
 url: /r/arrivals
 width: 1000
-height: 124
+height: 114
 ---
-<header class="hd" style="height:84px">
-  <div><div class="hd-t">Arrivals</div><div class="hd-s">Last synced 07:42:10</div></div>
-  <div class="row g16"><span class="btn out mut sm" data-pin="A" data-at="l"><i data-i="IconSearch"></i></span><span class="lang" data-pin="B" data-at="b">EN</span><span class="btn out mut sm" data-pin="C" data-at="b">Mobile view</span><span class="btn">Sync now</span></div>
-</header>
+<div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Arrivals</b><small>Last synced 07:42:10</small></div></div><span class="fo-tool fo-search" style="width:278px" data-pin="A" data-at="b"><i data-i="DuoSearch"></i><span class="fo-label">Search guest, room, or page…</span></span><span class="fo-tool lang2" data-pin="B" data-at="b"><span class="flag en"></span>EN<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool" data-pin="C" data-at="b"><i data-i="DuoSun"></i></span><span class="fo-tool" data-pin="D" data-at="b"><i data-i="DuoPhone"></i></span><span class="fo-tool" data-pin="E" data-at="b"><i data-i="DuoBell"></i><span class="fo-count">4</span></span><span class="btn">Sync now</span></div>
 ---
 A: Searches for guests, rooms and pages.
 B: Changes the language.
-C: Shows PrizeBern like on the phone.
+C: Switches between light and dark view.
+D: Shows PrizeBern like on the phone.
+E: Your notifications.
 ```
 
 - **Search (A).** Finds guests, rooms and pages. It is faster with **Ctrl + K**.
 - **Language (B).** There are seven languages, including German and English.
-- **«Mobile view» (C).** Shows the pages like on the phone. «Desktop view» takes you back.
-
-At the bottom left of the bar there are two more buttons:
-
-- **Bell.** Your notifications, for example new requests or messages in the chat.
-- **Gear.** Opens «Profile & settings» for your profile photo and the Chrome extension (see GST-03).
+- **Light or dark (C).** The sun switches to the light view, the moon back to the dark view.
+- **«Mobile view» (D).** Shows the pages like on the phone. «Desktop» in the menu takes you back (see “Reception and supervisors on the phone”).
+- **Bell (E).** Shows you, for example, new requests or messages in the chat (see “The bell”).
 
 ## On the phone and the tablet
 
-Housekeeping, maintenance and kitchen mostly work on the phone or the tablet. At the top you see your name, the bell and the language. At the bottom you change pages with the buttons.
+Housekeeping, maintenance and kitchen mostly work on the phone or the tablet. At the top you see your name, the language, the light or dark view and the bell. At the bottom you change pages with the buttons.
 
 ```screen
 title: PrizeBern on the phone in housekeeping
@@ -191,8 +195,8 @@ device: phone
 url: /h
 ---
 <div class="ph-app">
-  <div class="ph-hd"><div><div class="ph-logo">prize<small>BY RADISSON</small></div><div class="ph-user">Mira Muster</div></div><div class="row g8"><span class="sq" data-pin="A" data-at="l"><i data-i="IconBell"></i></span><span class="lang" data-pin="B" data-at="b">EN</span></div></div>
-  <div class="ph-bd">
+  <div class="fo-top"><span class="fo-logo"></span><div class="fo-top-user">Mira Muster<small>Cleaner</small></div><span class="fo-tool" data-pin="A" data-at="b"><span class="flag en"></span></span><span class="fo-tool" data-pin="B" data-at="b"><i data-i="DuoSun"></i></span><span class="fo-tool" data-pin="C" data-at="b"><i data-i="DuoBell"></i></span></div>
+  <div class="ph-bd" style="padding-top:20px">
     <div class="sh">My rooms</div>
     <div class="card">
       <div class="row between top"><div><div class="t18 b white">Room 204</div><div class="t12 mut">Floor 2</div></div><span class="bdg s-dirty">Dirty</span></div>
@@ -205,15 +209,16 @@ url: /h
     </div>
     <div class="sh mt8">Restants</div>
     <div class="card">
-      <div class="row between top"><div><div class="t18 b white">Room 311</div><div class="t12 mut">Floor 3</div></div><span class="btn xl">Done</span></div>
+      <div class="row between top"><div><div class="t18 b white">Room 311</div><div class="t12 mut">Floor 3</div><div class="t12 mut mt4">Stayover / restant</div></div><span class="btn">Done</span></div>
     </div>
   </div>
-  <div class="tabbar"><div class="tb on" data-pin="C" data-at="t"><i data-i="IconRooms"></i>Rooms</div><div class="tb"><i data-i="IconRequests"></i>Requests</div><div class="tb"><i data-i="IconChat"></i>Chat</div></div>
+  <div class="fo-tabs" data-pin="D" data-at="t"><div class="fo-tab on"><i data-i="DuoRooms"></i>Rooms</div><div class="fo-tab"><i data-i="DuoService"></i>Requests</div><div class="fo-tab"><i data-i="DuoChat"></i>Chat</div></div>
 </div>
 ---
-A: Your notifications.
-B: Changes the language.
-C: The pages of your area.
+A: Changes the language.
+B: Switches between light and dark view.
+C: Your notifications.
+D: The pages of your area.
 ```
 
 Which buttons you see at the bottom depends on your work:
@@ -222,8 +227,54 @@ Which buttons you see at the bottom depends on your work:
 | --- | --- |
 | Housekeeping | «Rooms», «Requests», «Chat» |
 | Maintenance | «Maintenance», «Rooms», «Rack», «Chat» |
-| Kitchen | «Breakfast», «Forecast», «Chat». The bar is in the middle because the kitchen works with the tablet. |
-| Reception with «Mobile view» | «Requests», «Rooms», «Chat», «Lost & found». «Desktop view» is at the top. |
+| Kitchen | «Breakfast», «Forecast», «Chat» |
+| Reception | «Requests», «Rooms», «Chat», «Lost & found» |
+| Supervisors | «Rooms», «Tasks», «Rack», «Chat» |
+
+## Reception and supervisors on the phone
+
+On the phone you can reach all the pages you know from the computer. The most important ones are in the bar at the bottom, all others are in the menu.
+
+1. **Turn on the phone view.** Tap «Mobile view» at the top. For reception, this is a phone icon. The phone remembers the view.
+2. **Open the menu.** Tap the three lines at the top left.
+3. **Choose a page.** Tap an area (A) and then the page.
+
+```screen
+title: The open reception menu on the phone
+device: phone
+url: /r/m/requests
+---
+<div style="position:relative;display:flex;background:#0d131c">
+  <div class="fo-menu">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="IconX"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Home</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area" data-pin="A" data-at="r"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Guests</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area is-here"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><span class="fo-count is-urgent">3</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Rooms</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Shift</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+      <div class="fo-desk"><p>Mon, Dec 28 · Morning shift</p><div><span><b>8</b>Arrivals</span><span><b>11</b>Departures</span><span><b>64</b>In house</span></div></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-menu-tools" data-pin="B" data-at="r"><span class="fo-tool"><i data-i="DuoSun"></i>Light</span><span class="fo-tool"><span class="flag en"></span>English</span><span class="fo-tool"><i data-i="DuoDesktop"></i>Desktop</span></div>
+      <div class="fo-user" data-pin="C" data-at="r"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
+  </div>
+  <div class="fo-top" style="position:absolute;top:0;right:0;opacity:.45"><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
+</div>
+---
+A: The same areas as on the computer.
+B: Light or dark view, the language and «Desktop» for the view like on the computer.
+C: Your profile and «Sign out».
+```
 
 ## The bell
 
@@ -245,7 +296,7 @@ After that, a banner with «Enable notifications» appears at the top. Tap it an
 
 > **Note:** On the iPhone, sounds only come if you open PrizeBern from the home screen and allow the notifications there.
 
-You can also find these steps on the sign-in page under «App auf dem Handy installieren». This page is only in German.
+You can also find these steps on the sign-in page under «Install the app on your phone».
 
 ## If something goes wrong
 
@@ -271,10 +322,14 @@ Yes. In the «Username» field you type the e-mail address the admin used to cre
 
 Yes. PrizeBern only remembers the e-mail address, not the password. Still, sign out when you leave the computer.
 
-### Why does a click on «Guests» not always open the first page?
+### The left sidebar only shows icons. What now?
 
-PrizeBern remembers which page you last had open in each area and opens that page again.
+Click the button below the logo at the top of the sidebar. Then it opens again.
+
+### Do the others also see the light view when I turn it on?
+
+No. Everyone chooses for themselves, even on a shared computer. PrizeBern remembers your choice on this device.
 
 ### Where do I change the language?
 
-On the computer, use the language button at the top right, for example «EN». On the phone and the tablet, it is at the top right next to the bell.
+On the computer, use the language button at the top, for example «EN». On the phone and the tablet, tap the flag at the top right. For reception and supervisors on the phone, the language is at the bottom of the menu.
