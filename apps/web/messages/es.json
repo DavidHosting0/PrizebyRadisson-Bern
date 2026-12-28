@@ -89,6 +89,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Radar de eventos",
+    "occupancyForecast": "Previsión de ocupación",
     "assignmentBoard": "Panel de asignación",
     "openTasks": "Tareas abiertas",
     "departures": "Salidas",
@@ -111,6 +112,7 @@
     "areas": {
       "start": "Inicio",
       "chat": "Chat",
+      "forecast": "Previsión",
       "guests": "Huéspedes",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -125,6 +127,7 @@
     "areaDescriptions": {
       "start": "Resumen del día y Berna en vivo",
       "chat": "Mensajes del equipo",
+      "forecast": "Habitaciones y huéspedes de las próximas semanas",
       "guests": "Llegadas, estancias y reservas",
       "arrivalCheck": "Revisar reservas antes de la llegada",
       "bernticket": "Billetes de huéspedes e importación",
@@ -139,6 +142,7 @@
     "supervisorAreas": {
       "start": "Inicio",
       "chat": "Chat",
+      "forecast": "Previsión",
       "board": "Panel",
       "cleaning": "Limpieza",
       "rooms": "Habitaciones",
@@ -149,6 +153,7 @@
     "supervisorAreaDescriptions": {
       "start": "Resumen del día y Berna en vivo",
       "chat": "Mensajes del equipo",
+      "forecast": "Habitaciones y huéspedes de las próximas semanas",
       "board": "Asignar habitaciones al personal de limpieza",
       "cleaning": "Habitaciones pendientes y salidas de hoy",
       "rooms": "Estado, plano y daños",
@@ -2017,6 +2022,7 @@
       "guides": "Guías",
       "monitor-map": "Monitor Map",
       "event-radar": "Radar de eventos",
+      "occupancy-forecast": "Previsión de ocupación",
       "integrations": "Integraciones"
     }
   },
@@ -3037,6 +3043,82 @@
         "mentionedButMissing": "El texto menciona un adjunto, pero no hay ninguno."
       },
       "signedAs": "Puzzel añade la firma del equipo, firmada por «{name}»."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Previsión de ocupación",
+    "description": "Llegadas, salidas y habitaciones libres por día",
+    "asOf": "Datos de {time}",
+    "asOfHint": "Última lectura de EMMA. Se hace sola cada hora.",
+    "refresh": "Actualizar",
+    "reading": "Leyendo EMMA…",
+    "refreshTooSoon": "La última lectura fue hace menos de dos minutos. Inténtalo de nuevo en un momento.",
+    "refreshError": "No se pudo iniciar la lectura.",
+    "staleNotice": "EMMA no se pudo leer últimamente. Ves los datos de {time}.",
+    "loading": "Cargando previsión…",
+    "loadError": "No se pudo cargar la previsión.",
+    "retry": "Intentar de nuevo",
+    "neverRead": "Todavía no hay datos de EMMA. Haz clic arriba en «Actualizar».",
+    "neverReadFailed": "No se pudo leer EMMA, por eso todavía no hay datos.",
+    "prev": "Antes",
+    "next": "Después",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "yesterday": "Ayer",
+    "inDays": "en {count} días",
+    "daysAgo": "hace {count} días",
+    "jumpTo": "Ir a",
+    "range": "Periodo",
+    "days": "{count} días",
+    "total": "Total ({count} {count, plural, one {día} other {días}})",
+    "noReading": "No hay datos para este día",
+    "noReadingDay": "No hay datos para este día. EMMA se lee para hoy y unos dos meses más.",
+    "occupied": "{count} de {total} habitaciones ocupadas",
+    "ofRooms": "de {total} habitaciones",
+    "rooms": "{count, plural, one {# habitación} other {# habitaciones}}",
+    "roomsDelta": "{value} habitaciones",
+    "guests": "{count, plural, one {# huésped} other {# huéspedes}}",
+    "col": {
+      "day": "Día",
+      "arrivals": "Llegadas",
+      "departures": "Salidas",
+      "stays": "Restantes",
+      "inHouse": "En casa",
+      "free": "Aún libres",
+      "guests": "Huéspedes"
+    },
+    "hint": {
+      "arrivals": "Habitaciones que llegan este día",
+      "departures": "Habitaciones que salen este día",
+      "stays": "Habitaciones con huéspedes que ya están y se quedan otra noche",
+      "inHouse": "Habitaciones ocupadas esta noche: restantes y llegadas juntas",
+      "free": "Habitaciones que aún se pueden vender para esta noche",
+      "guests": "Huéspedes que duermen esta noche en el hotel"
+    },
+    "availability": {
+      "full": "Lleno",
+      "nearlyFull": "Casi lleno"
+    },
+    "house": {
+      "stays": "Restantes",
+      "arrivals": "Llegadas",
+      "free": "Libres",
+      "blocked": "Bloqueadas"
+    },
+    "peak": {
+      "average": "Ocupación media",
+      "fullest": "Día más lleno",
+      "arrivals": "Más llegadas",
+      "departures": "Más salidas"
+    },
+    "detail": {
+      "blocked": "Habitaciones bloqueadas",
+      "guests": "Huéspedes por la noche",
+      "guestsValue": "{adults, plural, one {# adulto} other {# adultos}}, {children, plural, one {# niño} other {# niños}}",
+      "groups": "Grupos",
+      "tentative": "Opciones",
+      "pickup24h": "Cambio en 24 horas",
+      "pickup7d": "Cambio en 7 días"
     }
   },
   "eventRadar": {

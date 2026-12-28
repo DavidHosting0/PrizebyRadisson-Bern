@@ -13,7 +13,7 @@ import {
 /** EMMA Reports → Occupancy (Fiori app zey_rp_occup), read-only. */
 export const EMMA_ODATA_REPORTS_SRV = 'ZEY004_REPORTS_SRV_01';
 
-/** Room counts only; revenue fields of the same entity are left out on purpose. */
+/** Room and guest counts only; revenue fields of the same entity are left out on purpose. */
 export const OCCUPANCY_SELECT = [
   'Date',
   'Day',
@@ -29,6 +29,11 @@ export const OCCUPANCY_SELECT = [
   'GrpProvisional',
   'Blocked',
   'GuestStay',
+  'GuestsIn',
+  'GuestsOut',
+  'AD',
+  'CH',
+  'IN',
 ].join(',');
 
 /** One night of the forecast, as EMMA reports it. */
@@ -47,7 +52,13 @@ export type EmmaOccupancyDay = {
   groupConfirmed: number;
   groupProvisional: number;
   occupancyPercent: number;
+  /** Guests staying this night (adults + children + infants). */
   guests: number | null;
+  guestsIn: number | null;
+  guestsOut: number | null;
+  adults: number | null;
+  children: number | null;
+  infants: number | null;
 };
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -111,6 +122,11 @@ export function parseEmmaOccupancyRows(rows: Record<string, unknown>[]): EmmaOcc
       groupProvisional: toInt(row.GrpProvisional) ?? 0,
       occupancyPercent: toInt(row.MinimumOccupancy) ?? (total > 0 ? Math.round((confirmed / total) * 100) : 0),
       guests: toInt(row.GuestStay),
+      guestsIn: toInt(row.GuestsIn),
+      guestsOut: toInt(row.GuestsOut),
+      adults: toInt(row.AD),
+      children: toInt(row.CH),
+      infants: toInt(row.IN),
     });
   }
   return [...out.values()].sort((a, b) => a.date.localeCompare(b.date));

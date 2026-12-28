@@ -3,6 +3,7 @@ import { Prisma, type OccupancyForecastSnapshot } from '@prisma/client';
 import type {
   OccupancyDayHistoryResponse,
   OccupancyOverviewResponse,
+  OccupancyRefreshResponse,
   OccupancyRunDto,
   OccupancyStatusDto,
 } from '@housekeeping/shared';
@@ -20,6 +21,8 @@ import {
 } from './occupancy-forecast.logic';
 
 const HOUR_MS = 3_600_000;
+/** Staff may start a read by hand; attempts closer together than this are not sent to EMMA. */
+export const OCCUPANCY_REFRESH_COOLDOWN_MS = 2 * 60_000;
 /** Longest range one overview request may ask for. */
 const MAX_RANGE_DAYS = 400;
 /** Readings are kept until this many months after the night they are for. */
@@ -68,10 +71,12 @@ export class OccupancyForecastService {
     this.running = true;
     const fromKey = zurichDateKey(new Date());
     const toKey = addDaysKey(fromKey, occupancyHorizonDays() - 1);
-    const run = await this.prisma.occupancyForecastRun.create({
-      data: { status: 'running', trigger, fromDate: dbDateOfKey(fromKey), toDate: dbDateOfKey(toKey) },
-    });
+    let runId: string | null = null;
     try {
+      const run = await this.prisma.occupancyForecastRun.create({
+        data: { status: 'running', trigger, fromDate: dbDateOfKey(fromKey), toDate: dbDateOfKey(toKey) },
+      });
+      runId = run.id;
       const { hotelId, days } = await this.emma.fetchOccupancyForecastFromEmma({ fromIso: fromKey, toIso: toKey });
       if (days.length === 0) throw new Error('EMMA lieferte keine Belegungsdaten.');
       const capturedAt = new Date();
@@ -92,6 +97,11 @@ export class OccupancyForecastService {
           groupProvisional: d.groupProvisional,
           occupancyPercent: d.occupancyPercent,
           guests: d.guests,
+          guestsIn: d.guestsIn,
+          guestsOut: d.guestsOut,
+          adults: d.adults,
+          children: d.children,
+          infants: d.infants,
         })),
         skipDuplicates: true,
       });
@@ -102,17 +112,37 @@ export class OccupancyForecastService {
       this.log.log(`Occupancy forecast read (${trigger}): ${count} nights ${fromKey}..${toKey}`);
     } catch (e) {
       const message = (e as Error).message ?? String(e);
-      await this.prisma.occupancyForecastRun
-        .update({
-          where: { id: run.id },
-          data: { status: 'failed', finishedAt: new Date(), error: message.slice(0, 2000) },
-        })
-        .catch(() => undefined);
+      if (runId) {
+        await this.prisma.occupancyForecastRun
+          .update({
+            where: { id: runId },
+            data: { status: 'failed', finishedAt: new Date(), error: message.slice(0, 2000) },
+          })
+          .catch(() => undefined);
+      }
       this.log.warn(`Occupancy forecast read failed (${trigger}): ${message.slice(0, 300)}`);
     } finally {
       this.running = false;
     }
     return { started: true };
+  }
+
+  /**
+   * Read started by staff on the forecast page. Runs in the background; not started again while one
+   * runs or within the cooldown, failed attempts included, so a broken EMMA login is not hammered.
+   */
+  async refresh(): Promise<OccupancyRefreshResponse> {
+    if (this.running) return { started: false, running: true };
+    if (!occupancyForecastEnabled()) return { started: false, running: false };
+    const last = await this.prisma.occupancyForecastRun.findFirst({
+      orderBy: { startedAt: 'desc' },
+      select: { startedAt: true },
+    });
+    if (last && Date.now() - last.startedAt.getTime() < OCCUPANCY_REFRESH_COOLDOWN_MS) {
+      return { started: false, running: false };
+    }
+    void this.capture('manual');
+    return { started: true, running: true };
   }
 
   /** Deletes readings of nights older than 3 months and run rows older than that. */

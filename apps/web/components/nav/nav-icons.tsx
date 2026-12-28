@@ -192,6 +192,15 @@ export function IconEventRadar({ className }: { className?: string }) {
   );
 }
 
+export function IconForecast({ className }: { className?: string }) {
+  return (
+    <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M8 2.5v3M16 2.5v3M8 17v-4M12 17V9.5M16 17v-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconChat({ className }: { className?: string }) {
   return (
     <svg className={className} width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -379,6 +388,7 @@ export const RECEPTION_NAV_ICONS: Record<string, NavIcon> = {
   '/r/bernticket/import': IconClipboard,
   '/r/monitor-map': IconMonitor,
   '/r/event-radar': IconEventRadar,
+  '/r/forecast': IconForecast,
   '/r/room-management': IconRoomManagement,
   '/r/front-office/backup': IconFrontOfficeBackup,
   '/r/review-analyzer': IconReviewAnalyzer,
@@ -407,5 +417,6 @@ export const SUPERVISOR_NAV_ICONS: Record<string, NavIcon> = {
   '/s/performance': IconPerformance,
   '/s/monitor-map': IconMonitor,
   '/s/event-radar': IconEventRadar,
+  '/s/forecast': IconForecast,
   '/s/room-management': IconRoomManagement,
 };

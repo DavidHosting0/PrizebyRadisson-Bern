@@ -89,6 +89,7 @@
     "puzzle": "Puzzel",
     "monitorMap": "Monitor Map",
     "eventRadar": "Etkinlik radarı",
+    "occupancyForecast": "Doluluk tahmini",
     "assignmentBoard": "Atama panosu",
     "openTasks": "Açık görevler",
     "departures": "Ayrılışlar",
@@ -111,6 +112,7 @@
     "areas": {
       "start": "Başlangıç",
       "chat": "Sohbet",
+      "forecast": "Tahmin",
       "guests": "Misafirler",
       "arrivalCheck": "Arrival Check",
       "bernticket": "BernTicket",
@@ -125,6 +127,7 @@
     "areaDescriptions": {
       "start": "Günün özeti ve canlı Bern",
       "chat": "Ekip içi mesajlar",
+      "forecast": "Önümüzdeki haftaların odaları ve misafirleri",
       "guests": "Varışlar, konaklamalar ve rezervasyonlar",
       "arrivalCheck": "Rezervasyonları varıştan önce kontrol et",
       "bernticket": "Misafir biletleri ve içe aktarma",
@@ -139,6 +142,7 @@
     "supervisorAreas": {
       "start": "Başlangıç",
       "chat": "Sohbet",
+      "forecast": "Tahmin",
       "board": "Pano",
       "cleaning": "Temizlik",
       "rooms": "Odalar",
@@ -149,6 +153,7 @@
     "supervisorAreaDescriptions": {
       "start": "Günün özeti ve canlı Bern",
       "chat": "Ekip içi mesajlar",
+      "forecast": "Önümüzdeki haftaların odaları ve misafirleri",
       "board": "Odaları temizlik personeline ata",
       "cleaning": "Açık odalar ve bugünkü ayrılışlar",
       "rooms": "Durum, kat planı ve hasarlar",
@@ -2017,6 +2022,7 @@
       "guides": "Kılavuzlar",
       "monitor-map": "Monitor Map",
       "event-radar": "Etkinlik radarı",
+      "occupancy-forecast": "Doluluk tahmini",
       "integrations": "Entegrasyonlar"
     }
   },
@@ -3037,6 +3043,82 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
+    }
+  },
+  "occupancyForecast": {
+    "title": "Doluluk tahmini",
+    "description": "Gün başına gelişler, ayrılışlar ve boş odalar",
+    "asOf": "Son veri: {time}",
+    "asOfHint": "EMMA’dan son okuma. Her saat kendiliğinden yapılır.",
+    "refresh": "Yenile",
+    "reading": "EMMA okunuyor…",
+    "refreshTooSoon": "Son okuma iki dakikadan kısa süre önceydi. Birazdan tekrar deneyin.",
+    "refreshError": "Okuma başlatılamadı.",
+    "staleNotice": "EMMA son zamanlarda okunamadı. Gördüğünüz veriler: {time}.",
+    "loading": "Tahmin yükleniyor…",
+    "loadError": "Tahmin yüklenemedi.",
+    "retry": "Tekrar dene",
+    "neverRead": "EMMA’dan henüz veri yok. Yukarıda “Yenile”ye tıklayın.",
+    "neverReadFailed": "EMMA okunamadı, bu yüzden henüz veri yok.",
+    "prev": "Önceki",
+    "next": "Sonraki",
+    "today": "Bugün",
+    "tomorrow": "Yarın",
+    "yesterday": "Dün",
+    "inDays": "{count} gün sonra",
+    "daysAgo": "{count} gün önce",
+    "jumpTo": "Tarihe git",
+    "range": "Dönem",
+    "days": "{count} gün",
+    "total": "Toplam ({count} gün)",
+    "noReading": "Bu gün için veri yok",
+    "noReadingDay": "Bu gün için veri yok. EMMA bugün ve yaklaşık iki ay sonrası için okunur.",
+    "occupied": "{total} odadan {count} tanesi dolu",
+    "ofRooms": "{total} odadan",
+    "rooms": "{count} oda",
+    "roomsDelta": "{value} oda",
+    "guests": "{count} misafir",
+    "col": {
+      "day": "Gün",
+      "arrivals": "Gelişler",
+      "departures": "Ayrılışlar",
+      "stays": "Devam eden",
+      "inHouse": "Otelde",
+      "free": "Hâlâ boş",
+      "guests": "Misafirler"
+    },
+    "hint": {
+      "arrivals": "Bu gün gelen odalar",
+      "departures": "Bu gün ayrılan odalar",
+      "stays": "Misafiri zaten burada olan ve bir gece daha kalan odalar",
+      "inHouse": "Bu gece dolu odalar: devam edenler ve gelişler birlikte",
+      "free": "Bu gece için hâlâ satılabilecek odalar",
+      "guests": "Bu gece otelde uyuyan misafirler"
+    },
+    "availability": {
+      "full": "Dolu",
+      "nearlyFull": "Neredeyse dolu"
+    },
+    "house": {
+      "stays": "Devam eden",
+      "arrivals": "Gelişler",
+      "free": "Boş",
+      "blocked": "Bloke"
+    },
+    "peak": {
+      "average": "Ortalama doluluk",
+      "fullest": "En dolu gün",
+      "arrivals": "En çok geliş",
+      "departures": "En çok ayrılış"
+    },
+    "detail": {
+      "blocked": "Bloke odalar",
+      "guests": "Geceleyen misafirler",
+      "guestsValue": "{adults} yetişkin, {children} çocuk",
+      "groups": "Gruplar",
+      "tentative": "Opsiyonlar",
+      "pickup24h": "24 saatteki değişim",
+      "pickup7d": "7 gündeki değişim"
     }
   },
   "eventRadar": {
