@@ -79,6 +79,13 @@ export class PrintController {
     return this.stations.newCode(id);
   }
 
+  /** For the file on the USB stick that sets up the computer. */
+  @Post('stations/:id/stick-code')
+  @Roles(UserRole.ADMIN)
+  newStickCode(@Param('id') id: string) {
+    return this.stations.newCode(id, true);
+  }
+
   @Delete('stations/:id')
   @HttpCode(204)
   @Roles(UserRole.ADMIN)

@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { GoneException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import type { AutomaticPrintDto, AutomaticPrintKind, PrintPairingCodeDto, PrintPrinterOption, PrintStationDto } from '@housekeeping/shared';
 import type { PrintPrinter, PrintStation } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,6 +7,9 @@ import type { ReportedPrinterDto, UpdatePrinterDto } from './print.dto';
 import { newPairingCode, newStationKey, pairingCodeHash, sha256 } from './print-secrets';
 
 const CODE_VALID_MS = 15 * 60_000;
+/** The file for the USB stick: until the computer is set up a few days may pass, so its code is long. */
+const STICK_CODE_VALID_MS = 14 * 24 * 60 * 60_000;
+const STICK_CODE_GROUPS = 6;
 const LAST_SEEN_WRITE_MS = 60_000;
 /** All wrong codes together; a real one is typed or pasted once. */
 const MAX_WRONG_CODES = 20;
@@ -87,10 +90,10 @@ export class PrintStationsService {
     return this.newCode(station.id);
   }
 
-  /** A new code for a computer. Its current key keeps working until the code is used. */
-  async newCode(stationId: string): Promise<PrintPairingCodeDto> {
-    const code = newPairingCode();
-    const expiresAt = new Date(Date.now() + CODE_VALID_MS);
+  /** A new code for a computer; an earlier one stops working. Its current key keeps working until the code is used. */
+  async newCode(stationId: string, forStick = false): Promise<PrintPairingCodeDto> {
+    const code = newPairingCode(forStick ? STICK_CODE_GROUPS : undefined);
+    const expiresAt = new Date(Date.now() + (forStick ? STICK_CODE_VALID_MS : CODE_VALID_MS));
     const { count } = await this.prisma.printStation.updateMany({
       where: { id: stationId },
       data: { pairingCodeHash: pairingCodeHash(code), pairingExpiresAt: expiresAt },
@@ -129,7 +132,8 @@ export class PrintStationsService {
     });
     if (!count) {
       this.wrongCodes.push(now);
-      throw new NotFoundException('Der Code ist falsch oder abgelaufen. Bitte auf der Seite «Drucker» einen neuen erstellen.');
+      // 410, not 404: a server that does not know this address yet answers 404, and then the computer must keep its code.
+      throw new GoneException('Der Code ist falsch oder abgelaufen. Bitte auf der Seite «Drucker» einen neuen erstellen.');
     }
     const station = await this.prisma.printStation.findUniqueOrThrow({ where: { keyHash: sha256(key) } });
     return { key, name: station.name };
@@ -146,8 +150,11 @@ export class PrintStationsService {
     return station;
   }
 
-  /** New printers are added, missing ones are kept (name and history) but cannot be chosen. */
-  async reportPrinters(stationId: string, printers: ReportedPrinterDto[], version?: string): Promise<void> {
+  /**
+   * New printers are added, missing ones are kept (name and history) but cannot be chosen.
+   * Answers with the names people gave them here, for the screen of the print computer.
+   */
+  async reportPrinters(stationId: string, printers: ReportedPrinterDto[], version?: string): Promise<{ printers: { queue: string; name: string }[] }> {
     const queues = printers.map((p) => p.queue);
     await this.prisma.$transaction([
       ...(version ? [this.prisma.printStation.updateMany({ where: { id: stationId }, data: { agentVersion: version } })] : []),
@@ -160,5 +167,8 @@ export class PrintStationsService {
         }),
       ),
     ]);
+    return {
+      printers: await this.prisma.printPrinter.findMany({ where: { stationId, present: true }, select: { queue: true, name: true } }),
+    };
   }
 }
