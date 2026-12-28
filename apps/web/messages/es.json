@@ -3792,7 +3792,9 @@
       "ratePerWeek": "Reseñas por cada 100 salidas, por semana",
       "reviewsPerWeek": "Reseñas por semana",
       "printTitle": "Códigos QR y archivos de impresión",
-      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento. Los carteles son siempre A3. Las etiquetas de equipaje tienen dos partes con el mismo número, una para el equipaje y otra para el huésped; cada archivo contiene números nuevos.",
+      "printHint": "Usa un código propio para cada lugar; si no, no se puede comparar. El archivo para la imprenta tiene sangrado; la hoja A4 es para la impresora de la oficina. Los expositores de la imprenta son A6 y los de la hoja A4 son A7; ambos se pliegan y se encajan sin pegamento. Los carteles son siempre A3. Las etiquetas de equipaje tienen dos partes con el mismo número, una para el equipaje y otra para el huésped; cada archivo contiene números nuevos. Los vasos de café y las botellas de agua son para el camino a casa; cada fabricante tiene su propia plantilla y la imprenta adapta el diseño a ella.",
+      "guestCardTitle": "Tarjeta para huéspedes A6",
+      "guestCardHint": "Para huéspedes que tuvieron algún problema. No lleva código QR ni pide una reseña. En el PDF A4 se puede escribir un texto para cada huésped; las tarjetas de la imprenta se escriben a mano.",
       "showArchived": "Mostrar archivados ({count})",
       "hideArchived": "Ocultar archivados",
       "pieces": "{count} unidades",
@@ -3838,7 +3840,9 @@
         "TENT": "Expositor triangular",
         "POSTER": "Cartel",
         "VOUCHER": "Vale de bebida",
-        "LUGGAGE": "Etiqueta de equipaje"
+        "LUGGAGE": "Etiqueta de equipaje",
+        "CUP": "Vaso de café",
+        "BOTTLE": "Botella de agua"
       },
       "placements": {
         "ROOM": "Habitación",

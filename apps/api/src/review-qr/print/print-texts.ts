@@ -115,6 +115,37 @@ export const LUGGAGE_TEXTS = {
   },
 };
 
+/** What guests take along: they have time to scan on the way. */
+export const ON_THE_WAY: PrintText = { de: 'Unterwegs\nkurz Zeit?', en: 'Got a minute on the way?' };
+
+/** Coffee cups to go. The coffee is for everyone, so nothing here links it to a review. */
+export const CUPS = {
+  classic: { de: 'Noch ein\nSchluck Bern.', en: 'One more sip of Bern.' },
+  open: { de: 'Koffer zu.\nBecher auf.', en: 'Bag closed. Cup open.' },
+  route: { de: 'Wach bis\nzur Haustür.', en: 'Awake all the way home.' },
+  /** Stops on the line around the cup. */
+  stops: [
+    { de: 'Check-out', en: 'Here we go' },
+    { de: 'Noch zu heiss', en: 'Still too hot' },
+    { de: 'Genau richtig', en: 'Just right' },
+    { de: 'Leider leer', en: 'Sadly empty' },
+    { de: 'Haustür', en: 'Front door' },
+  ],
+  hot: { de: 'Vorsicht, heiss', en: 'Caution, hot' },
+} satisfies Record<string, PrintText | PrintText[]>;
+
+/** For guests whose stay is not going well: a sign of care, never a request for a review. */
+export const GUEST_CARD = {
+  title: { de: 'Wir haben an\nSie gedacht.', en: 'We were thinking of you.' },
+  from: { de: 'Persönlich von', en: 'Personally from' },
+  always: { de: 'Rund um die Uhr für Sie da', en: 'Here for you around the clock' },
+  /** For the front office, outside the cards. */
+  sheet: 'Text in das weisse Feld tippen. Beidseitig und in Originalgrösse (100 %) drucken, dann ausschneiden.',
+  field: 'Text für den Gast',
+};
+
+export const BOTTLE: PrintText = { de: 'Keine trockene\nHeimreise.', en: 'No dry trip home.' };
+
 export const VOUCHER: {
   title: PrintText;
   room: PrintText;

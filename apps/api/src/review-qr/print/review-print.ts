@@ -1,7 +1,9 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import type { ReviewPrintFormat, ReviewSaying } from '@housekeeping/shared';
+import { BOTTLE, bottleDieLine, bottleLabel } from './bottle';
 import { checkoutCard } from './checkout-cards';
+import { CUP_SHEET, cupDieLine, cupOutline, cupWrap } from './cup';
 import {
   A7,
   askFor,
@@ -20,12 +22,14 @@ import {
   type PrintJob,
   type Side,
 } from './drawing';
+import { GUEST_FROM, GUEST_TEXT, guestCardBack, guestCardFront } from './guest-card';
 import { LUGGAGE, luggageBack, luggageDieLine, luggageFront } from './luggage';
 import { A3, poster } from './poster';
 import { sayingFace, SCENES } from './sayings';
 import { TENT, TENT_FLAP, TENT_FOLDS, TENT_HEIGHT, TENT_OUTLINE, TENT_SLITS } from './tent-net';
 import {
   BACK_TITLE,
+  GUEST_CARD,
   HEADLINES,
   HOUSEKEEPING_NAME,
   LUGGAGE_TEXTS,
@@ -356,6 +360,8 @@ function sidesOf(job: PrintJob): Side[] {
   if (job.material === 'TENT') return [tentNet(job)];
   if (job.material === 'VOUCHER') return [voucherFront(job), voucherBack(job)];
   if (job.material === 'POSTER') return [poster(job)];
+  if (job.material === 'CUP') return [cupWrap(job)];
+  if (job.material === 'BOTTLE') return [bottleLabel(job, true)];
   return checkoutCard(job) ?? [cardFront(job), cardBack(job)];
 }
 
@@ -381,17 +387,21 @@ function addShopPage(doc: Doc, width: number, height: number) {
   page.dictionary.data.TrimBox = [b, b, width * MM + b, height * MM + b];
 }
 
+function shopPage(doc: Doc, side: Side) {
+  addShopPage(doc, side.width, side.height);
+  drawSide(doc, CMYK, side, SHOP_BLEED, SHOP_BLEED, SHOP_BLEED);
+}
+
 function shopPages(doc: Doc, job: PrintJob) {
   const sides =
     job.material === 'LUGGAGE'
       ? job.luggage!.numbers.flatMap((number) => [luggageFront(job, number), luggageBack()])
       : sidesOf(job);
-  for (const side of sides) {
-    addShopPage(doc, side.width, side.height);
-    drawSide(doc, CMYK, side, SHOP_BLEED, SHOP_BLEED, SHOP_BLEED);
-  }
+  for (const side of sides) shopPage(doc, side);
   if (job.material === 'TENT') dieLinePage(doc, TENT.width, TENT_HEIGHT, tentDieLine);
   if (job.material === 'LUGGAGE') dieLinePage(doc, LUGGAGE.width, LUGGAGE.height, luggageDieLine);
+  if (job.material === 'CUP') dieLinePage(doc, CUP_SHEET.width, CUP_SHEET.height, cupDieLine);
+  if (job.material === 'BOTTLE') dieLinePage(doc, BOTTLE.width, BOTTLE.height, bottleDieLine);
 }
 
 function dieLinePage(doc: Doc, width: number, height: number, draw: (doc: Doc) => void) {
@@ -428,6 +438,11 @@ function officePages(doc: Doc, job: PrintJob) {
     return drawSide(doc, RGB, poster(job), 0, 0, 0);
   }
   if (job.material === 'LUGGAGE') return luggageSheets(doc, job);
+  if (job.material === 'CUP') return cupSheet(doc, job);
+  if (job.material === 'BOTTLE') {
+    const label = bottleLabel(job, false);
+    return sheet(doc, [label, label, label], 1, OFFICE_BLEED * 2);
+  }
   for (const side of sidesOf(job)) sheet(doc, [side, side, side, side], 2, OFFICE_BLEED * 2);
 }
 
@@ -435,9 +450,9 @@ function officePages(doc: Doc, job: PrintJob) {
  * Pieces of the same size on one A4 page, row by row, with cut marks. The page is symmetrical, so
  * front and back meet when printed on both sides.
  */
-function sheet(doc: Doc, sides: Side[], cols: number, gap: number) {
+function sheet(doc: Doc, sides: Side[], cols: number, gap: number): Array<{ x: number; y: number }> {
   const { width, height } = sides[0]!;
-  const page = width > height ? { width: A4.height, height: A4.width } : A4;
+  const page = cols * (width + gap) - gap > A4.width ? { width: A4.height, height: A4.width } : A4;
   const rows = Math.ceil(sides.length / cols);
   addPage(doc, page.width, page.height);
   const x0 = (page.width - cols * width - (cols - 1) * gap) / 2;
@@ -445,6 +460,19 @@ function sheet(doc: Doc, sides: Side[], cols: number, gap: number) {
   const pieces = sides.map((_, i) => ({ x: x0 + (i % cols) * (width + gap), y: y0 + Math.floor(i / cols) * (height + gap) }));
   sides.forEach((side, i) => drawSide(doc, RGB, side, pieces[i]!.x, pieces[i]!.y, OFFICE_BLEED));
   cutMarks(doc, pieces, sides[0]!, page);
+  return pieces;
+}
+
+/** Two wraps on one A4 page, one in the bend of the other, to try a design on a plain white cup. */
+function cupSheet(doc: Doc, job: PrintJob) {
+  addPage(doc, A4.height, A4.width);
+  const x = (A4.height - CUP_SHEET.width) / 2;
+  const step = 86;
+  const y = (A4.width - CUP_SHEET.height - step) / 2;
+  for (const top of [y, y + step]) {
+    drawSide(doc, RGB, cupWrap(job), x, top, 0);
+    doc.save().translate(x, top).path(cupOutline()).lineWidth(0.15).stroke(RGB.line).restore();
+  }
 }
 
 /** Four strips on one A4 page, printed on one side; the dashed lines show where to cut. */
@@ -466,11 +494,38 @@ function luggageSheets(doc: Doc, job: PrintJob) {
   }
 }
 
+/** Two cards on one A4 sheet: the backs with fields to type in first, then the fronts. */
+function guestCardSheet(doc: Doc) {
+  const cards = sheet(doc, [guestCardBack, guestCardBack], 1, 12);
+  // Typed text needs a font with every letter in it; the embedded ones only carry the letters used here.
+  doc.font('Helvetica').initForm();
+  cards.forEach(({ x, y }, i) => {
+    const field = (name: string, box: typeof GUEST_TEXT, inset: number, options: object) =>
+      doc.formText(`${name} ${i + 1}`, x + box.x + inset, y + box.y + inset, box.width - inset * 2, box.height - inset * 2, options);
+    field(GUEST_CARD.field, GUEST_TEXT, 4, { multiline: true, noScroll: true, fontSize: 12 });
+    field(GUEST_CARD.from.de, GUEST_FROM, 0, { fontSize: 12 });
+  });
+  text(doc, GUEST_CARD.sheet, 0, 13, { size: 3.4, colour: RGB.muted, width: A4.width, align: 'center' });
+  sheet(doc, [guestCardFront, guestCardFront], 1, 12);
+}
+
+export function renderGuestCard(format: ReviewPrintFormat): Promise<Buffer> {
+  return pdf('Gästekarte', format, (doc) => {
+    if (format === 'office') return guestCardSheet(doc);
+    shopPage(doc, guestCardFront);
+    shopPage(doc, guestCardBack);
+  });
+}
+
 export function renderReviewPrint(job: PrintJob, format: ReviewPrintFormat): Promise<Buffer> {
+  return pdf(job.name, format, (doc) => (format === 'shop' ? shopPages(doc, job) : officePages(doc, job)));
+}
+
+function pdf(title: string, format: ReviewPrintFormat, draw: (doc: Doc) => void): Promise<Buffer> {
   const doc = new PDFDocument({
     autoFirstPage: false,
     margin: 0,
-    info: { Title: `${job.name} (${format === 'shop' ? 'Druckerei' : 'Selbst drucken'})`, Author: 'Prize by Radisson, Bern City' },
+    info: { Title: `${title} (${format === 'shop' ? 'Druckerei' : 'Selbst drucken'})`, Author: 'Prize by Radisson, Bern City' },
   });
   doc.registerFont('regular', join(FONT_DIR, 'Outfit-Regular.ttf'));
   doc.registerFont('semibold', join(FONT_DIR, 'Outfit-SemiBold.ttf'));
@@ -480,8 +535,7 @@ export function renderReviewPrint(job: PrintJob, format: ReviewPrintFormat): Pro
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
   });
-  if (format === 'shop') shopPages(doc, job);
-  else officePages(doc, job);
+  draw(doc);
   doc.end();
   return done;
 }

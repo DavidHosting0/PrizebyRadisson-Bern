@@ -3829,7 +3829,9 @@
       "ratePerWeek": "Reviews per 100 departures, per week",
       "reviewsPerWeek": "Reviews per week",
       "printTitle": "QR codes and print files",
-      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue. Posters are always A3. Luggage tags have two parts with the same number, one for the bag and one for the guest; every file contains new numbers.",
+      "printHint": "Use a separate code for every place, otherwise it cannot be compared. The file for the print shop has bleed, the A4 sheet is for the office printer. Table tents are A6 from the print shop and A7 from the A4 sheet; both are folded and slotted together without glue. Posters are always A3. Luggage tags have two parts with the same number, one for the bag and one for the guest; every file contains new numbers. Coffee cups and water bottles are for the way home; every supplier has a template of its own, the print shop fits the artwork into it.",
+      "guestCardTitle": "Guest card A6",
+      "guestCardHint": "For guests who had a problem during their stay. It has no QR code and does not ask for a review. In the A4 PDF you can type a text for each guest, the cards from the print shop are written by hand.",
       "showArchived": "Show archived ({count})",
       "hideArchived": "Hide archived",
       "pieces": "{count} pieces",
@@ -3875,7 +3877,9 @@
         "TENT": "Table tent",
         "POSTER": "Poster",
         "VOUCHER": "Drink voucher",
-        "LUGGAGE": "Luggage tag"
+        "LUGGAGE": "Luggage tag",
+        "CUP": "Coffee cup",
+        "BOTTLE": "Water bottle"
       },
       "placements": {
         "ROOM": "Room",

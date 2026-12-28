@@ -3792,7 +3792,9 @@
       "ratePerWeek": "Opinie na 100 wyjazdów, tygodniowo",
       "reviewsPerWeek": "Opinie na tydzień",
       "printTitle": "Kody QR i pliki do druku",
-      "printHint": "Używaj osobnego kodu dla każdego miejsca, inaczej nie da się go porównać. Plik dla drukarni ma spad, arkusz A4 jest dla drukarki w biurze. Stojaki z drukarni mają format A6, z arkusza A4 format A7; oba składa się i łączy bez kleju. Plakaty mają zawsze format A3. Zawieszki na bagaż mają dwie części z tym samym numerem, jedną na bagaż i jedną dla gościa; każdy plik zawiera nowe numery.",
+      "printHint": "Używaj osobnego kodu dla każdego miejsca, inaczej nie da się go porównać. Plik dla drukarni ma spad, arkusz A4 jest dla drukarki w biurze. Stojaki z drukarni mają format A6, z arkusza A4 format A7; oba składa się i łączy bez kleju. Plakaty mają zawsze format A3. Zawieszki na bagaż mają dwie części z tym samym numerem, jedną na bagaż i jedną dla gościa; każdy plik zawiera nowe numery. Kubki na kawę i butelki wody są na drogę do domu; każdy producent ma własny szablon, do którego drukarnia dopasowuje projekt.",
+      "guestCardTitle": "Karta dla gościa A6",
+      "guestCardHint": "Dla gości, u których coś poszło nie tak. Nie ma kodu QR i nie prosi o opinię. W pliku PDF A4 można wpisać tekst dla każdego gościa, karty z drukarni wypełnia się ręcznie.",
       "showArchived": "Pokaż zarchiwizowane ({count})",
       "hideArchived": "Ukryj zarchiwizowane",
       "pieces": "{count} szt.",
@@ -3838,7 +3840,9 @@
         "TENT": "Stojak trójkątny",
         "POSTER": "Plakat",
         "VOUCHER": "Voucher na napój",
-        "LUGGAGE": "Zawieszka na bagaż"
+        "LUGGAGE": "Zawieszka na bagaż",
+        "CUP": "Kubek na kawę",
+        "BOTTLE": "Butelka wody"
       },
       "placements": {
         "ROOM": "Pokój",

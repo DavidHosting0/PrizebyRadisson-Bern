@@ -142,7 +142,7 @@ export const REVIEW_QR_PLACEMENTS = [
 export type ReviewQrPlacement = (typeof REVIEW_QR_PLACEMENTS)[number];
 
 /** What the code is printed on. */
-export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'POSTER', 'VOUCHER', 'LUGGAGE'] as const;
+export const REVIEW_QR_MATERIALS = ['CARD_A7', 'TENT', 'POSTER', 'VOUCHER', 'LUGGAGE', 'CUP', 'BOTTLE'] as const;
 export type ReviewQrMaterial = (typeof REVIEW_QR_MATERIALS)[number];
 
 /** Cards the front office hands out at check-out. The name is the line printed on the front. */
@@ -168,14 +168,22 @@ export const REVIEW_SAYINGS = {
   UP_HERE: 'Was hier oben passiert',
 } as const;
 
+/** Coffee cups to go; the classic one is «Noch ein Schluck Bern». */
+export const REVIEW_CUP_DESIGNS = {
+  CUP_OPEN: 'Koffer zu. Becher auf.',
+  CUP_ROUTE: 'Wach bis zur Haustür',
+} as const;
+
 export type ReviewCardDesign = keyof typeof REVIEW_CARD_DESIGNS;
+export type ReviewCupDesign = keyof typeof REVIEW_CUP_DESIGNS;
 export type ReviewSaying = keyof typeof REVIEW_SAYINGS;
 /** CLASSIC is the plain design; its headline depends on the place. */
-export type ReviewDesign = 'CLASSIC' | ReviewCardDesign | ReviewSaying;
+export type ReviewDesign = 'CLASSIC' | ReviewCardDesign | ReviewSaying | ReviewCupDesign;
 
 export const REVIEW_DESIGN_TITLES: Record<Exclude<ReviewDesign, 'CLASSIC'>, string> = {
   ...REVIEW_CARD_DESIGNS,
   ...REVIEW_SAYINGS,
+  ...REVIEW_CUP_DESIGNS,
 };
 
 /** The designs a piece can be printed in, CLASSIC first. */
@@ -185,7 +193,9 @@ export function designsFor(material: ReviewQrMaterial, placement: ReviewQrPlacem
       ? REVIEW_SAYINGS
       : material === 'CARD_A7' && placement === 'CHECKOUT'
         ? REVIEW_CARD_DESIGNS
-        : {};
+        : material === 'CUP'
+          ? REVIEW_CUP_DESIGNS
+          : {};
   return ['CLASSIC', ...(Object.keys(more) as ReviewDesign[])];
 }
 

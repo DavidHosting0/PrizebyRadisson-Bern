@@ -3792,7 +3792,9 @@
       "ratePerWeek": "Avaliações por 100 partidas, por semana",
       "reviewsPerWeek": "Avaliações por semana",
       "printTitle": "Códigos QR e ficheiros de impressão",
-      "printHint": "Use um código próprio para cada local, senão não é possível comparar. O ficheiro para a gráfica tem sangria, a folha A4 é para a impressora do escritório. Os expositores da gráfica são A6 e os da folha A4 são A7; ambos dobram-se e encaixam-se sem cola. Os cartazes são sempre A3. As etiquetas de bagagem têm duas partes com o mesmo número, uma para a bagagem e outra para o hóspede; cada ficheiro contém números novos.",
+      "printHint": "Use um código próprio para cada local, senão não é possível comparar. O ficheiro para a gráfica tem sangria, a folha A4 é para a impressora do escritório. Os expositores da gráfica são A6 e os da folha A4 são A7; ambos dobram-se e encaixam-se sem cola. Os cartazes são sempre A3. As etiquetas de bagagem têm duas partes com o mesmo número, uma para a bagagem e outra para o hóspede; cada ficheiro contém números novos. Os copos de café e as garrafas de água são para o caminho de casa; cada fabricante tem o seu próprio modelo e a gráfica adapta o desenho a ele.",
+      "guestCardTitle": "Cartão para hóspedes A6",
+      "guestCardHint": "Para hóspedes que tiveram algum problema. Não tem código QR nem pede uma avaliação. No PDF A4 é possível escrever um texto para cada hóspede; os cartões da gráfica são escritos à mão.",
       "showArchived": "Mostrar arquivados ({count})",
       "hideArchived": "Ocultar arquivados",
       "pieces": "{count} unidades",
@@ -3838,7 +3840,9 @@
         "TENT": "Expositor triangular",
         "POSTER": "Cartaz",
         "VOUCHER": "Voucher de bebida",
-        "LUGGAGE": "Etiqueta de bagagem"
+        "LUGGAGE": "Etiqueta de bagagem",
+        "CUP": "Copo de café",
+        "BOTTLE": "Garrafa de água"
       },
       "placements": {
         "ROOM": "Quarto",

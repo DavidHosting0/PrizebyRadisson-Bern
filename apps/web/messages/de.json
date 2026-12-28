@@ -3829,7 +3829,9 @@
       "ratePerWeek": "Bewertungen pro 100 Abreisen, pro Woche",
       "reviewsPerWeek": "Bewertungen pro Woche",
       "printTitle": "QR-Codes und Druckdateien",
-      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt. Plakate sind immer A3. Gepäckanhänger haben zwei Teile mit derselben Nummer, einen für das Gepäck und einen für den Gast; jede Datei enthält neue Nummern.",
+      "printHint": "Für jeden Ort einen eigenen Code verwenden, sonst lässt er sich nicht vergleichen. Die Datei für die Druckerei hat Beschnitt, das A4-Blatt ist für den Drucker im Büro. Aufsteller sind aus der Druckerei A6 gross, vom A4-Blatt A7, beide werden nur gefaltet und gesteckt. Plakate sind immer A3. Gepäckanhänger haben zwei Teile mit derselben Nummer, einen für das Gepäck und einen für den Gast; jede Datei enthält neue Nummern. Kaffeebecher und Wasserflaschen sind für den Weg nach Hause; jeder Hersteller hat eine eigene Vorlage, die Druckerei passt das Motiv darin ein.",
+      "guestCardTitle": "Gästekarte A6",
+      "guestCardHint": "Für Gäste, bei denen etwas nicht gut war. Sie hat keinen QR-Code und bittet nicht um eine Bewertung. Im PDF A4 lässt sich der Text für jeden Gast eintippen, die Karten aus der Druckerei werden von Hand geschrieben.",
       "showArchived": "Archivierte anzeigen ({count})",
       "hideArchived": "Archivierte ausblenden",
       "pieces": "{count} Stück",
@@ -3875,7 +3877,9 @@
         "TENT": "Dreiecksaufsteller",
         "POSTER": "Plakat",
         "VOUCHER": "Getränke-Voucher",
-        "LUGGAGE": "Gepäckanhänger"
+        "LUGGAGE": "Gepäckanhänger",
+        "CUP": "Kaffeebecher",
+        "BOTTLE": "Wasserflasche"
       },
       "placements": {
         "ROOM": "Zimmer",
