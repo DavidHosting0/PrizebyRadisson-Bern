@@ -1,0 +1,109 @@
+/* Forms that open above a page (maintenance report, service request): same surfaces, lines and black actions as the chat (--fo-* from category-nav.css). */
+.fd {
+  --fd-field: #121a26; --fd-line: #2f3d52; --fd-focus: #4a7fb2; --fd-ring: rgb(74 127 178 / 0.25);
+  --fd-on: rgb(59 111 160 / 0.42); --fd-on-line: #4a7fb2; --fd-on-text: #fff; --fd-on-soft: 0.4;
+  --fd-red: #f09595; --fd-red-line: #a94f4f; --fd-red-on: rgb(194 65 58 / 0.3); --fd-green: #7fc79e;
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; margin: 0; background: rgb(6 10 16 / 0.6); color: var(--fo-text); letter-spacing: -0.006em;
+}
+html[data-theme='light'] .fd {
+  --fd-field: #fff; --fd-line: #d5dde7; --fd-focus: #97a3b3; --fd-ring: var(--fo-hover);
+  --fd-on: #000; --fd-on-line: #000; --fd-on-text: #fff; --fd-on-soft: 0.45;
+  --fd-red: #b3261e; --fd-red-line: #dc8a84; --fd-red-on: #b3261e; --fd-green: #1c7146;
+  background: rgb(27 37 51 / 0.42);
+}
+.fd-card { display: flex; flex-direction: column; width: 100%; max-width: 480px; max-height: 94vh; max-height: 94dvh; overflow: hidden; border: 1px solid var(--fo-line); border-bottom: 0; border-radius: 22px 22px 0 0; background: var(--fo-surface); box-shadow: 0 24px 60px -20px rgb(10 16 26 / 0.45); outline: none; }
+.fd-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 14px 14px 13px 18px; border-bottom: 1px solid var(--fo-line); }
+.fd-badge { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: var(--fo-strong); color: var(--fo-on-strong); }
+.fd-badge svg { width: 22px; height: 22px; } .fd-badge .fo-duo { opacity: 0.38; }
+.fd-head h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.fd-head p { margin: 1px 0 0; color: var(--fo-muted); font-size: 13px; line-height: 1.35; text-wrap: balance; }
+.fd-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin: 0 -2px 0 auto; border-radius: 12px; color: var(--fo-muted); }
+.fd-x svg { width: 18px; height: 18px; }
+.fd-x:hover { background: var(--fo-hover); color: var(--fo-text); }
+.fd-form { display: flex; flex-direction: column; min-height: 0; }
+.fd-body { display: flex; flex-direction: column; gap: 18px; min-height: 0; overflow-y: auto; padding: 16px 18px 20px; scrollbar-width: thin; scrollbar-color: var(--fo-line) transparent; }
+.fd-foot { flex: none; display: flex; gap: 10px; padding: 12px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--fo-line); }
+.fd-foot button { min-height: 48px; border-radius: 12px; font-weight: 600; }
+.fd-foot [type='submit'] { flex: 1; }
+.fd-cancel { flex: none; padding: 0 18px; border: 1px solid var(--fd-line); color: var(--fo-text); font-size: 14px; }
+.fd-cancel:hover { background: var(--fo-hover); }
+
+.fd-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fd-label { display: block; margin: 0 0 7px; padding: 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.fd-label span { color: var(--fo-muted); font-weight: 400; }
+.fd-error { margin: 6px 0 0; color: var(--fd-red); font-size: 13px; line-height: 1.35; }
+.fd-input { display: block; width: 100%; border: 1px solid var(--fd-line); border-radius: 12px; background: var(--fd-field); color: var(--fo-text); font-size: 16px; line-height: 1.4; }
+.fd-input::placeholder { color: var(--fo-muted); opacity: 1; }
+.fd .fd-input:focus { outline: none; border-color: var(--fd-focus); box-shadow: 0 0 0 3px var(--fd-ring); }
+.fd .fd-input[aria-invalid='true'], .fd .fd-input[aria-invalid='true']:focus { border-color: var(--fd-red-line); }
+textarea.fd-input { min-height: 84px; max-height: 190px; padding: 11px 13px; resize: none; field-sizing: content; }
+.fd :focus-visible { outline: 2px solid var(--fd-focus); outline-offset: 2px; }
+.fd h2:focus-visible { outline: none; }
+
+/* The room: type the number, or tap the floor and then the room */
+.fd-room { position: relative; }
+.fd-room .fd-input { height: 50px; padding: 0 46px; font-variant-numeric: tabular-nums; }
+.fd-room .fd-input.is-chosen { font-weight: 600; }
+.fd-room-icon { position: absolute; left: 14px; top: 15px; width: 20px; height: 20px; color: var(--fo-muted); pointer-events: none; }
+.is-chosen ~ .fd-room-icon { color: var(--fo-icon); }
+.fd-room-ok { position: absolute; right: 14px; top: 14px; width: 22px; height: 22px; color: var(--fd-green); pointer-events: none; }
+.fd-floors { display: flex; align-items: center; gap: 2px; margin-top: 8px; padding: 3px; border-radius: 12px; background: var(--fo-tile); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fd-floors span { flex: none; padding: 0 5px 0 8px; color: var(--fo-muted); font-size: 12.5px; }
+.fd-floors button { flex: 1 1 0; min-width: 0; height: 38px; border-radius: 9px; }
+.fd-floors button:hover { background: var(--fo-hover); }
+.fd .fd-floors button.is-on { background: var(--fd-on); color: var(--fd-on-text); }
+.fd .fd-floors button:focus-visible { outline-offset: 0; }
+.fd-list { position: absolute; z-index: 5; inset: calc(100% + 6px) 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin: 0; padding: 8px; list-style: none; border: 1px solid var(--fd-line); border-radius: 14px; background: var(--fo-surface); box-shadow: 0 18px 40px -16px rgb(10 16 26 / 0.5); }
+.fd-list.is-typed { top: 56px; max-height: 214px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--fd-line) transparent; }
+.fd-pick { display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--fo-tile); font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; }
+.fd-pick:hover, .fd-pick.is-active { box-shadow: inset 0 0 0 1.5px var(--fd-focus); }
+.fd-pick:is([aria-selected='true'], [aria-pressed='true']) { background: var(--fd-on); color: var(--fd-on-text); }
+.fd-none { grid-column: 1 / -1; padding: 10px; color: var(--fo-muted); font-size: 14px; text-align: center; }
+
+/* Choices to tap: kind of damage with an icon, kind of request, urgency */
+.fd-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-half { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fd-choice { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--fd-line); border-radius: 12px; background: var(--fd-field); font-size: 14px; font-weight: 500; text-align: center; cursor: pointer; }
+.fd-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.fd-tiles .fd-choice { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 68px; padding: 9px 5px 7px; font-size: 12.5px; line-height: 1.2; hyphens: auto; overflow-wrap: anywhere; }
+.fd-tiles svg { flex: none; width: 24px; height: 24px; color: var(--fo-icon); }
+.fd-choice:hover { background: var(--fo-hover); }
+.fd .fd-choice:has(input:checked) { border-color: var(--fd-on-line); background: var(--fd-on); color: var(--fd-on-text); }
+.fd-choice:has(input:checked) svg { color: inherit; } .fd-choice:has(input:checked) .fo-duo { opacity: var(--fd-on-soft); }
+.fd .fd-choice.is-red:has(input:checked) { border-color: var(--fd-red-line); background: var(--fd-red-on); }
+html[data-theme='light'] .fd .fd-choice.is-red:has(input:checked) { border-color: var(--fd-red-on); }
+.fd-choice:has(input:focus-visible) { outline: 2px solid var(--fd-focus); outline-offset: 2px; }
+
+/* Photo: buttons, and the picture itself once it is there */
+.fd-photo { display: flex; gap: 8px; }
+.fd-add { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 52px; padding: 6px 8px; border: 1px dashed var(--fd-line); border-radius: 12px; font-size: 14px; font-weight: 500; line-height: 1.25; }
+html[data-theme='light'] .fd-add { border-color: #b9c4d1; }
+.fd-add svg { flex: none; width: 22px; height: 22px; color: var(--fo-icon); }
+.fd-add:hover, .fd-photo.is-over .fd-add { background: var(--fo-hover); }
+.fd-photo.is-over .fd-add { border-color: var(--fd-focus); }
+.fd-on-pc { display: none; }
+@media (pointer: fine) and (min-width: 640px) { .fd-add.is-camera, .fd-on-phone { display: none; } .fd-on-pc { display: inline; } }
+.fd-shot { flex: 1; display: flex; align-items: center; gap: 12px; padding: 8px; border: 1px solid var(--fd-line); border-radius: 14px; }
+.fd-shot img { flex: none; width: 84px; height: 64px; border-radius: 9px; object-fit: cover; background: var(--fo-tile); }
+.fd-shot div { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; }
+.fd-shot button { min-height: 40px; padding: 0 13px; border-radius: 10px; background: var(--fo-tile); font-size: 13.5px; font-weight: 500; }
+.fd-shot button:hover { background: var(--fo-hover); }
+.fd-shot .is-remove { background: none; color: var(--fd-red); }
+
+/* The narrowest phones */
+@media (max-width: 359px) {
+  .fd-floors span { display: none; }
+  .fd-tiles .fd-choice { padding-inline: 2px; font-size: 12px; letter-spacing: -0.015em; }
+  .fd-add { gap: 6px; padding-inline: 4px; font-size: 13px; }
+  .fd-add svg { width: 20px; height: 20px; }
+}
+
+@media (min-width: 640px) {
+  .fd-list { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+  .fd { align-items: center; padding: 16px; }
+  .fd-card { max-height: 92vh; border-bottom: 1px solid var(--fo-line); border-radius: 20px; }
+  .fd-head { padding: 16px 16px 15px 22px; }
+  .fd-body { padding: 18px 22px 22px; }
+  .fd-foot { padding: 14px 22px 16px; }
+}

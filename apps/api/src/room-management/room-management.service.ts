@@ -91,6 +91,7 @@ export class RoomManagementService {
         id: d.id,
         damageType: d.damageType,
         description: d.description,
+        descriptionTranslations: d.descriptionTranslations as Record<string, string> | null,
         status: d.status,
         reportedAt: d.reportedAt.toISOString(),
         photoUrl: d.photoUrl ?? '',

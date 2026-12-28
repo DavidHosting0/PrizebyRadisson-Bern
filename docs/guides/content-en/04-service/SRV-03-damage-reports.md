@@ -8,7 +8,7 @@ where: Phone, in the room › «Report damage»; Maintenance: «Maintenance»; R
 device: Phone for room attendants and maintenance, Computer for reception
 version: 1.0
 updated: 2026-12-28
-keywords: damage, damage report, report damage, broken, defect, faulty, repair, maintenance, maintenance report, technician, furniture, curtains, bathroom, electrical, window, door, floor, wall, photo, Reported, Acknowledged, Resolved, team chat
+keywords: damage, damage report, report damage, broken, defect, faulty, repair, maintenance, maintenance report, technician, furniture, curtains, bathroom, electrical, window, door, floor, wall, photo, translation, translated, show original, Reported, Acknowledged, Resolved, team chat
 related: SRV-02, ZIM-03, ZIM-08, GRU-03
 ---
 
@@ -18,6 +18,7 @@ If something in a room is broken, you report the damage with a photo. Maintenanc
 
 - Room attendants and housekeeping supervisors report damage right in the room, on their phones.
 - Reception reports damage through the team chat.
+- Everyone reads the description in their own language. PrizeBern translates it.
 - Each report is «Reported», «Acknowledged» or «Resolved». That way, everyone sees how far it has got.
 
 ## How a damage report works
@@ -35,9 +36,9 @@ If something in a room is broken, you report the damage with a photo. Maintenanc
 For room attendants and housekeeping supervisors:
 
 1. **Open the room.** Tap the room, then tap «Report damage».
-2. **Choose the type.** Choose the «Type of damage» (A), for example «Bathroom» or «Furniture».
-3. **Describe.** Write what is broken and where (B).
-4. **Take a photo.** Tap «Take or choose photo» (C).
+2. **Choose the type.** Tap the «Type of damage» (A), for example «Bathroom» or «Furniture».
+3. **Describe.** Write in your language what is broken and where (B).
+4. **Take a photo.** Tap «Take photo» (C). If you already took one, use «Choose photo».
 5. **Send.** Tap «Submit report» (D). “Maintenance report created” appears.
 
 ```screen
@@ -57,17 +58,17 @@ url: /h/room/214
     <div class="modal sheet">
       <div class="mh row between top"><div><div class="mh-t">Report damage</div><div class="mh-s">Room 214</div></div><span class="t18 mut"><i data-i="x"></i></span></div>
       <div class="mb">
-        <div class="field"><div class="lbl">Type of damage *</div><div class="inp sel" data-pin="A" data-at="in">Bathroom</div></div>
-        <div class="field"><div class="lbl">Description *</div><div class="inp ta" data-pin="B" data-at="in">Shower head drips, the holder is loose</div></div>
-        <div class="field"><div class="lbl">Photo (optional)</div><div class="row"><span class="btn out" data-pin="C" data-at="r">Take or choose photo</span></div><div class="t12 mut">A photo is optional, but helps maintenance assess the damage.</div></div>
+        <div class="field"><div class="lbl" data-pin="A" data-at="in">Type of damage</div><div class="picks"><span>Furniture</span><span>Curtains</span><span>Fixtures &amp; fittings</span><span>Wall / ceiling</span><span>Floor</span><span>Window / door</span><span class="on">Bathroom</span><span>Electrical / appliance</span><span>Other</span></div></div>
+        <div class="field"><div class="lbl">Description</div><div class="inp ta" data-pin="B" data-at="in">Shower head drips, the holder is loose</div></div>
+        <div class="field"><div class="lbl" data-pin="C" data-at="in">Photo (optional)</div><div class="picks two"><span class="dash">Take photo</span><span class="dash">Choose photo</span></div></div>
       </div>
-      <div class="mf sticky"><span class="btn xl" data-pin="D" data-at="r">Submit report</span><span class="btn out" style="margin-left:28px">Cancel</span></div>
+      <div class="mf sticky"><span class="btn out xl">Cancel</span><span class="btn xl" style="flex:1" data-pin="D" data-at="tr">Submit report</span></div>
     </div>
   </div>
 </div>
 ---
-A: Where the damage is, for example bathroom, furniture or electrical.
-B: What is broken, and exactly where.
+A: What is broken. Tap a tile.
+B: What exactly is broken, and where.
 C: Opens the camera.
 D: Sends the report to maintenance.
 ```
@@ -79,15 +80,15 @@ D: Sends the report to maintenance.
 If a guest tells you about damage, you enter it through the team chat:
 
 1. **Open the chat.** In the left sidebar, click «Chat».
-2. **Open the report form.** At the bottom, next to the message field, click the pencil icon. «Maintenance report» opens.
-3. **Choose the room.** Type the room number in the search field (A) and check the room in the field below.
-4. **Fill in and send.** Choose the «Type of damage» (B), describe the damage and click «Submit report» (C).
+2. **Open the report form.** At the bottom, next to the message field, click the wrench icon. «Maintenance report» opens.
+3. **Choose the room.** Type the room number (A). Or click the floor (B) and then the room.
+4. **Fill in and send.** Choose the «Type of damage» (C), describe the damage and click «Submit report» (D).
 
 ```screen
 title: A maintenance report from the team chat
 url: /r/chat
 width: 1040
-height: 600
+height: 720
 ---
 <div class="shell">
   <nav class="rail">
@@ -96,34 +97,41 @@ height: 600
     <div class="ra"><i data-i="AreaIconGuests"></i>Guests</div>
     <div class="ra"><i data-i="AreaIconService"></i>Service</div>
     <div class="ra"><i data-i="AreaIconRooms"></i>Rooms</div>
-    <div class="ra on"><i data-i="AreaIconInbox"></i>Chat</div>
+    <div class="ra on"><i data-i="IconChat"></i>Chat</div>
     <div class="ra"><i data-i="AreaIconShift"></i>Shift</div>
   </nav>
   <main class="mn"><header class="hd"><div><div class="hd-t">Chat</div></div></header><div class="bd"></div></main>
   <div class="overlay" style="align-items:flex-start;padding-top:16px">
     <div class="modal" style="width:470px">
-      <div class="mh row between top"><div><div class="mh-t">Maintenance report</div><div class="mh-s">Room, type, description and photo — shows for technicians and in chat.</div></div><span class="t18 mut"><i data-i="x"></i></span></div>
+      <div class="mh row between top"><div><div class="mh-t">Maintenance report</div><div class="mh-s">Goes to the technicians and the chat</div></div><span class="t18 mut"><i data-i="x"></i></span></div>
       <div class="mb" style="gap:12px">
-        <div class="field"><div class="lbl">Room</div><div class="inp focus" data-pin="A" data-at="in">305</div><div class="inp sel">305</div></div>
-        <div class="field"><div class="lbl">Type of damage *</div><div class="inp sel" data-pin="B" data-at="in">Curtains</div></div>
-        <div class="field"><div class="lbl">Description *</div><div class="inp ta" style="min-height:64px">Guest reports: left curtain rail is hanging down</div></div>
-        <div class="field"><div class="lbl">Photo (optional)</div><div class="row"><span class="btn out">Take or choose photo</span></div></div>
+        <div class="field"><div class="lbl">Room</div><div class="inp focus" data-pin="A" data-at="in">305</div><div data-pin="B" data-at="r"><div class="floors"><i>Floor</i><span>−1</span><span>0</span><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>5</span><span>6</span><span>7</span></div></div></div>
+        <div class="field"><div class="lbl" data-pin="C" data-at="in">Type of damage</div><div class="picks"><span>Furniture</span><span class="on">Curtains</span><span>Fixtures &amp; fittings</span><span>Wall / ceiling</span><span>Floor</span><span>Window / door</span><span>Bathroom</span><span>Electrical / appliance</span><span>Other</span></div></div>
+        <div class="field"><div class="lbl">Description</div><div class="inp ta" style="min-height:64px">Guest reports: left curtain rail is hanging down</div></div>
+        <div class="field"><div class="lbl">Photo (optional)</div><div class="picks" style="display:block"><span class="dash">Choose a photo or drop it here</span></div></div>
       </div>
-      <div class="mf sticky"><span class="btn" data-pin="C" data-at="r">Submit report</span><span class="btn out" style="margin-left:28px">Cancel</span></div>
+      <div class="mf sticky"><span class="btn out">Cancel</span><span class="btn" style="flex:1" data-pin="D" data-at="tr">Submit report</span></div>
     </div>
   </div>
 </div>
 ---
-A: Search for the room here.
-B: Where the damage is.
-C: Sends the report to maintenance and to the chat.
+A: Type the room number here.
+B: Shows all rooms on one floor.
+C: What is broken.
+D: Sends the report to maintenance and to the chat.
 ```
 
-> **Important:** Here too, a room is already in the field when the form opens. Check it before you send the report.
+> **Tip:** A green check mark appears behind the room number as soon as the room is found.
 
 ## Viewing reports at reception
 
 Under «Rooms» › «Damage reports» you see all reports with their photos. The number in the left sidebar counts the open ones. With «Filter by status» you only see reports with one status, for example only «Reported». You can also change the status here yourself, for example when a guest says that something works again.
+
+## Reading reports in your language
+
+If someone writes in another language, PrizeBern translates the description by itself. Below it you then see “Translated by AI”. With «Show original» you see what the person wrote.
+
+This is the case for new reports, in the team chat and in the lists. Older reports stay the way they were written.
 
 ## Handling reports
 
@@ -165,13 +173,14 @@ A: Shows «Open», «Resolved» or «All» reports.
 B: The status of the report. You change it here.
 ```
 
-In the team chat, each damage report appears as a card. There you find the same three buttons «Reported», «Acknowledged» and «Resolved», so you can change the status there too.
+In the team chat, each damage report appears as a card. There you see how far it has got, and move it on with «Acknowledge» and then «Mark done».
 
 ## If something goes wrong
 
 | Problem | What you do |
 | --- | --- |
-| A red message appears below the form. | Check that the «Description» is filled in. If that does not help, tell your supervisor. |
+| There is a red message in the form. | Something is still missing there, for example the «Type of damage». Fill it in and send again. |
+| The description is not in your language. | Wait a moment, the translation takes a few seconds. |
 | The «Report damage» button is missing in the room. | Tell your supervisor. They report the damage for you. |
 | The photo is missing in the report. | You cannot add a photo later. Make a new report with a photo and set the old one to «Resolved». |
 | A report was set to «Resolved» by mistake. | Set it back to «Acknowledged». It appears in the list again. |

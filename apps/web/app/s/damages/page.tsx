@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { intlLocale } from '@housekeeping/shared';
 import { api } from '@/lib/api';
+import { DamageDescription, type DescribedDamage } from '@/components/DamageDescription';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { formatUserWithTitlePrefix } from '@/lib/userTitlePrefix';
 import { usePermission } from '@/lib/auth-context';
@@ -13,10 +14,9 @@ import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { useSupervisorMobileMode } from '@/lib/supervisor-mobile-context';
 import { useLocale } from '@/lib/locale-context';
 
-type Row = {
+type Row = DescribedDamage & {
   id: string;
   damageType: string;
-  description: string;
   status: string;
   reportedAt: string;
   photoUrl: string | null;
@@ -101,7 +101,7 @@ export default function SupervisorDamageReportsPage() {
                   )}
                   <div className="p-4">
                     <p className="text-xs font-medium uppercase tracking-wide text-sidebar-muted">{damageLabel(item.damageType)}</p>
-                    <p className="mt-1 font-medium leading-snug text-white">{item.description}</p>
+                    <DamageDescription dmg={item} className="mt-1 font-medium leading-snug text-white" />
                     <p className="mt-2 text-sm text-sidebar-muted">
                       {tDamage('roomLine', {
                         roomNumber: item.room.roomNumber,

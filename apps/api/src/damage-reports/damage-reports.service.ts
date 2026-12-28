@@ -16,6 +16,7 @@ import {
   UserRole,
 } from '@prisma/client';
 import { userPublicSelect } from '../common/user-public.select';
+import { waitAtMost } from '../common/wait-at-most';
 import { PrismaService } from '../prisma/prisma.service';
 import { S3Service } from '../storage/s3.service';
 import { CreateDamageReportDto } from './dto/create-damage-report.dto';
@@ -24,6 +25,12 @@ import { EmmaService } from '../emma/emma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { sendSafely } from '../notifications/send-safely';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { TranslationService } from '../translation/translation.service';
+
+/** How long a new report may wait for the translation before the technicians hear of it. */
+const TRANSLATION_WAIT_MS = 5_000;
+
+type NewReport = Parameters<NotificationsService['notifyDamageReported']>[0];
 
 @Injectable()
 export class DamageReportsService {
@@ -34,6 +41,7 @@ export class DamageReportsService {
     private readonly s3: S3Service,
     private readonly realtime: RealtimeGateway,
     private readonly notifications: NotificationsService,
+    private readonly translation: TranslationService,
     @Optional()
     @Inject(forwardRef(() => EmmaService))
     private readonly emma?: EmmaService,
@@ -121,9 +129,33 @@ export class DamageReportsService {
       },
     });
     this.realtime.emitDamageReport('damage_report.created', row);
-    await sendSafely(this.log, `damage report ${row.id}`, () => this.notifications.notifyDamageReported(row));
+    // Whoever reports the damage does not wait for the translation.
+    void sendSafely(this.log, `damage report ${row.id}`, () => this.announce(row));
     this.emma?.scheduleRoomStatusSync('damageReports.create');
     return row;
+  }
+
+  /** Tells the technicians about a new report, each of them in their language. */
+  async announce(report: NewReport) {
+    const translations = await waitAtMost(TRANSLATION_WAIT_MS, this.translateDescription(report), {});
+    return this.notifications.notifyDamageReported(report, translations);
+  }
+
+  /** Stores the description in the other languages. Never rejects: without a translation people read it as written. */
+  private async translateDescription({ id, description }: NewReport): Promise<Record<string, string>> {
+    try {
+      const { byLocale } = await this.translation.translateChatBodyToAllLocales(description, []);
+      const descriptionTranslations = Object.fromEntries(byLocale);
+      if (byLocale.size > 0) {
+        await this.prisma.roomDamageReport.update({ where: { id }, data: { descriptionTranslations } });
+        // The chat shows the report already, with the description as it was written.
+        this.realtime.emitDamageReport('damage_report.updated', { id });
+      }
+      return descriptionTranslations;
+    } catch (e) {
+      this.log.warn(`Damage report ${id} not translated: ${e instanceof Error ? e.message : String(e)}`);
+      return {};
+    }
   }
 
   async update(id: string, dto: UpdateDamageReportDto) {

@@ -16,7 +16,7 @@ Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Alle Rein
 
 ## In Kürze
 
-- Eine Anfrage braucht nur ein Zimmer, einen Anfragetyp und die Priorität.
+- Eine Anfrage braucht nur ein Zimmer, den Wunsch und die Priorität.
 - Die Reinigung übernimmt sie auf dem Handy und markiert sie als erledigt.
 - Erledigte und abgebrochene Anfragen verschwinden aus deiner Liste.
 
@@ -30,15 +30,15 @@ Wünscht ein Gast etwas fürs Zimmer, legst du eine Serviceanfrage an. Alle Rein
 ## Eine Anfrage anlegen
 
 1. **Formular öffnen.** Klicke oben rechts auf «+ Neue Anfrage».
-2. **Zimmer wählen.** Tippe die Zimmernummer ins Suchfeld (A) und prüfe das Zimmer im Feld darunter.
-3. **Typ und Priorität wählen.** Wähle den «Anfragetyp» (B). «Dringend» (C) nimmst du nur, wenn es sofort sein muss.
+2. **Zimmer wählen.** Tippe die Zimmernummer ein (A). Oder klicke auf die Etage und dann auf das Zimmer.
+3. **Wunsch und Priorität wählen.** Klicke unter «Was wird gebraucht?» auf den Wunsch (B). «Dringend» (C) nimmst du nur, wenn es sofort sein muss.
 4. **Erstellen.** Schreib bei Bedarf eine Notiz und klicke auf «Anfrage erstellen» (D).
 
 ```screen
 title: Eine neue Anfrage für Zimmer 208
 url: /r/requests
 width: 1120
-height: 610
+height: 700
 ---
 <div class="shell">
   <nav class="rail">
@@ -71,25 +71,25 @@ height: 610
   </main>
   <div class="overlay" style="align-items:flex-start;padding-top:24px">
     <div class="modal" style="width:500px">
-      <div class="mh"><div class="mh-t">Neue Serviceanfrage</div><div class="mh-s">Zimmer, Anfragetyp und Priorität.</div></div>
+      <div class="mh"><div class="mh-t">Neue Serviceanfrage</div><div class="mh-s">Geht ans Housekeeping und in den Chat</div></div>
       <div class="mb">
-        <div class="field"><div class="lbl">Zimmer</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="inp sel">208</div></div>
-        <div class="field"><div class="lbl">Anfragetyp</div><div class="inp sel" data-pin="B" data-at="r">Extra Kissen</div></div>
-        <div class="field"><div class="lbl">Priorität</div><div class="row g16"><span class="radio on">Normal</span><span class="radio" data-pin="C" data-at="r">Dringend</span></div></div>
+        <div class="field"><div class="lbl">Zimmer</div><div class="inp focus" data-pin="A" data-at="in">208</div><div class="floors"><i>Etage</i><span>−1</span><span>0</span><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div></div>
+        <div class="field"><div class="lbl">Was wird gebraucht?</div><div class="picks free" data-pin="B" data-at="r"><span>Extra Decke</span><span class="on">Extra Kissen</span><span>Extra Handtücher</span><span>Zimmerreinigung</span><span>Sonstiges</span></div></div>
+        <div class="field"><div class="lbl">Priorität</div><div class="picks two" data-pin="C" data-at="r"><span class="on">Normal</span><span>Dringend</span></div></div>
         <div class="field"><div class="lbl">Notizen (optional)</div><div class="inp ta">Zwei Kissen, bitte bis 18 Uhr</div></div>
       </div>
-      <div class="mf"><span class="btn" data-pin="D" data-at="b">Anfrage erstellen</span><span class="btn out">Abbrechen</span></div>
+      <div class="mf"><span class="btn out">Abbrechen</span><span class="btn" style="flex:1" data-pin="D" data-at="r">Anfrage erstellen</span></div>
     </div>
   </div>
 </div>
 ---
-A: Hier suchst du das Zimmer.
+A: Hier tippst du die Zimmernummer ein.
 B: Was der Gast wünscht.
 C: «Dringend» für alles, was sofort sein muss.
 D: Legt die Anfrage an.
 ```
 
-> **Wichtig:** Beim Öffnen steht schon ein Zimmer im Feld, das erste der Liste. Prüfe vor dem Erstellen, ob es das richtige ist.
+> **Tipp:** Hinter der Zimmernummer erscheint ein grünes Häkchen, sobald das Zimmer gefunden ist.
 
 Danach erscheint „Anfrage erstellt“, und alle Reinigungskräfte bekommen eine Benachrichtigung. Deine Notiz steht gleich mit drin. PrizeBern übersetzt sie, so liest sie jeder in der eigenen Sprache.
 
@@ -199,8 +199,8 @@ B: Meldet der Rezeption, dass alles erledigt ist.
 
 | Problem | Was du tust |
 | --- | --- |
-| «Anfrage erstellen» ist grau. | Wähle ein Zimmer und einen Anfragetyp. |
-| Im Feld «Anfragetyp» steht „Keine Anfragetypen“. | Sag einem Admin Bescheid. Er legt die Anfragetypen an. |
+| Im Formular steht ein roter Hinweis. | Dort fehlt noch das Zimmer oder der Wunsch. Ergänze es und klicke noch einmal auf «Anfrage erstellen». |
+| Unter «Was wird gebraucht?» steht „Keine Anfragetypen“. | Sag einem Admin Bescheid. Er legt die Anfragetypen an. |
 | Beim Übernehmen erscheint eine Warnung. | Eine Kollegin war schneller. Lade die Seite neu. |
 | Die Reinigung hat keine Benachrichtigung bekommen. | Sag der Person direkt Bescheid. Auf ihrem Handy müssen die Benachrichtigungen erlaubt sein (siehe GRU-01). |
 | Die Anfrage hat das falsche Zimmer. | Klicke auf «Abbrechen» und lege sie neu an. |
