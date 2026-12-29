@@ -367,10 +367,10 @@ test('EMMA is asked right before every write, not from memory', async () => {
 
 test('the check mark next to an automatic room keeps it', async () => {
   const { desk, auto, announced } = hotel({});
-  auto.push({ reservationId: A, roomNumber: '604' }, { reservationId: B, roomNumber: '605', preview: true });
+  auto.push({ reservationId: A, roomNumber: '604' }, { reservationId: B, roomNumber: '605', waiting: true });
   await desk.load();
   assert.deepEqual(desk.autoRoom('990000001', '604'), { busy: false });
-  // Only shown on the website, not in EMMA.
+  // The guest is at the desk: nothing changes any more, so there is nothing to keep.
   assert.equal(desk.autoRoom(B, '605'), null);
   const saving = desk.keep(A);
   assert.deepEqual(desk.autoRoom(A, '604'), { busy: true });

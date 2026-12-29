@@ -119,7 +119,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     items = new Map(next.items.map((item) => [reservationKey(item.reservationId), item]));
     auto = new Map(
       next.auto.flatMap((row) =>
-        row.preview || row.kept || row.waiting ? [] : [[reservationKey(row.reservationId), row.roomNumber]],
+        row.kept || row.waiting ? [] : [[reservationKey(row.reservationId), row.roomNumber]],
       ),
     );
     error = null;

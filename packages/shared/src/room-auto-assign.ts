@@ -43,8 +43,6 @@ export type RoomAutoRoomDto = {
   kept: boolean;
   /** The guest waits at the desk, so the room does not change any more. */
   waiting: boolean;
-  /** Not in EMMA: this is what the server would do. */
-  preview: boolean;
 };
 
 export type RoomAutoProblem = {
@@ -55,19 +53,9 @@ export type RoomAutoProblem = {
 
 export type RoomAutoDto = {
   enabled: boolean;
-  /** Only shows what it would do and writes nothing to EMMA. */
-  preview: boolean;
   figures: RoomAutoFigures & { withoutRoom: number };
   rooms: RoomAutoRoomDto[];
   problem: RoomAutoProblem | null;
-};
-
-/** One step of the live test with a single reservation. */
-export type RoomAutoTestStep = {
-  room: string;
-  ok: boolean;
-  /** What EMMA said when it did not take the room. */
-  message: string | null;
 };
 
 /** Sent by every extension that knows about rooms given by the server. Older ones get no suggestions. */
