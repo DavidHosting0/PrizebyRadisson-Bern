@@ -116,10 +116,22 @@ function openFolio(): OpenFolio | null {
   return null;
 }
 
-/** EMMA's dates are UTC midnight, as Date or "/Date(ms)/". */
+/** Formats as YYYY-MM-DD. */
+const HOTEL_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Zurich',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * EMMA sends its dates as UTC midnight, here as Date or "/Date(ms)/". But the model hands out its own Date
+ * objects, and one that was set to midnight on this computer is still the evening before in UTC: the arrival
+ * was then a day too early and one night got two breakfasts. In the hotel's time zone both are the same day.
+ */
 function isoDay(value: unknown): string | null {
   const ms = value instanceof Date ? value.getTime() : Number(/^\/Date\((-?\d+)/.exec(String(value))?.[1] ?? NaN);
-  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : null;
+  return Number.isFinite(ms) ? HOTEL_DAY.format(ms) : null;
 }
 
 /** " 2" → 2 */
