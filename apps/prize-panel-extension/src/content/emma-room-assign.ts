@@ -2,7 +2,7 @@
  * Rooms in EMMA itself, through the user's own session: which room a reservation has right now,
  * and giving it one. Nothing is written until somebody accepts a suggestion.
  */
-import { canonicalRoom } from '@housekeeping/shared';
+import { emmaRoomState, type EmmaRoomState } from '@housekeeping/shared';
 import {
   EMMA_HOTEL_ID as HOTEL_ID,
   EMMA_RSRVS_SERVICE as SERVICE,
@@ -14,16 +14,10 @@ import {
 const TIMEOUT_MS = 20_000;
 /** SAP tokens live as long as the session. Refreshed earlier when EMMA refuses one. */
 const TOKEN_MS = 10 * 60_000;
-/** Lost / declined, no-show, cancelled. EMMA still lists them as arrivals. */
-const CLOSED_STATUS = new Set(['04', '05', '06']);
+/** Everything needed to decide whether a reservation may get a room. */
+const ROOM_SELECT = 'ReservationId,RoomId,Status,CheckIn,CheckOut,CheckInQueue,NoMove';
 
-export type EmmaRoom = {
-  reservationId: string;
-  /** As people say it ("412"); null = no room yet. */
-  room: string | null;
-  /** Cancelled, declined or no-show: must not get a room. */
-  closed: boolean;
-};
+export type EmmaRoom = EmmaRoomState;
 
 /** EMMA answered, but did not give the room. Everything else is a connection problem. */
 export class EmmaRefusedError extends Error {}
@@ -52,24 +46,16 @@ function serviceUrl(path: string): string {
   return `${location.origin}/sap/opu/odata/sap/${SERVICE}/${path}`;
 }
 
-export function emmaRoomFromEntity(row: Record<string, unknown>): EmmaRoom {
-  const raw = String(row.RoomId ?? '').trim();
-  return {
-    reservationId: String(row.ReservationId ?? '').trim(),
-    room: /^0*$/.test(raw) ? null : canonicalRoom(raw),
-    closed: CLOSED_STATUS.has(String(row.Status ?? '').trim()),
-  };
-}
-
-/** One reservation, straight from EMMA. */
+/** One reservation, straight from EMMA. An answer that leaves out the queue or the check-in is no answer. */
 export async function readEmmaRoom(reservationId: string): Promise<EmmaRoom> {
-  const { status, row } = await getReservationEntity(
-    reservationId,
-    'ReservationId,RoomId,Status',
-    AbortSignal.timeout(TIMEOUT_MS),
-  );
-  if (!row) throw new Error(`EMMA ${status}`);
-  return { ...emmaRoomFromEntity(row), reservationId };
+  let { status, row } = await getReservationEntity(reservationId, ROOM_SELECT, AbortSignal.timeout(TIMEOUT_MS));
+  // A field missing from this EMMA release makes $select fail with 400: read the whole entity.
+  if (!row && status === 400) {
+    ({ status, row } = await getReservationEntity(reservationId, null, AbortSignal.timeout(TIMEOUT_MS)));
+  }
+  const room = row && emmaRoomState(row);
+  if (!room) throw new Error(`EMMA ${status}`);
+  return { ...room, reservationId };
 }
 
 /** Everybody who still arrives that day, in one request: the filter of EMMA's own Arrivals tab. */
@@ -80,7 +66,7 @@ export async function readEmmaArrivals(dayIso: string): Promise<EmmaRoom[]> {
   const res = await fetch(
     serviceUrl(
       `Reservations?sap-client=${SAP_CLIENT}&$top=500` +
-        `&$select=${encodeURIComponent('ReservationId,RoomId,Status')}` +
+        `&$select=${encodeURIComponent(ROOM_SELECT)}` +
         `&$filter=${encodeURIComponent(filter)}`,
     ),
     {
@@ -99,7 +85,7 @@ export async function readEmmaArrivals(dayIso: string): Promise<EmmaRoom[]> {
   if (!res.ok) throw new Error(`EMMA ${res.status}`);
   const json = (await res.json()) as { d?: { results?: Array<Record<string, unknown>> } };
   if (!Array.isArray(json.d?.results)) throw new Error('EMMA list');
-  return json.d.results.map(emmaRoomFromEntity).filter((row) => row.reservationId);
+  return json.d.results.flatMap((row) => emmaRoomState(row) ?? []);
 }
 
 /* ---------- Security token ---------- */

@@ -17,6 +17,7 @@ export function FormDialog({
   submitLabel,
   busy,
   onSubmit,
+  cancelable = true,
   children,
 }: {
   open: boolean;
@@ -27,6 +28,8 @@ export function FormDialog({
   submitLabel: string;
   busy: boolean;
   onSubmit: () => void;
+  /** Off when there is nothing left to cancel. */
+  cancelable?: boolean;
   children: ReactNode;
 }) {
   const tCommon = useTranslations('common');
@@ -73,9 +76,11 @@ export function FormDialog({
         <form className="fd-form" onSubmit={submit} noValidate>
           <div className="fd-body">{children}</div>
           <div className="fd-foot">
-            <button type="button" className="fd-cancel" onClick={onClose}>
-              {tCommon('cancel')}
-            </button>
+            {cancelable && (
+              <button type="button" className="fd-cancel" onClick={onClose}>
+                {tCommon('cancel')}
+              </button>
+            )}
             <Button type="submit" variant="action" disabled={busy}>
               {submitLabel}
             </Button>

@@ -339,6 +339,10 @@ export type ExtensionMessages = {
     otherRoom: string;
     notTaken: string;
     closed: string;
+    checkedIn: string;
+    auto: string;
+    autoHint: string;
+    keepRoom: string;
     higher: string;
     lower: string;
     noHigher: string;
