@@ -167,7 +167,17 @@ describe('signatures', () => {
   });
 });
 
-function reception(printAutomatically: (kind: string, userId: string, render: () => Promise<Buffer>) => Promise<unknown>) {
+const team = [
+  { id: 'u1', name: 'Nina Graf' },
+  { id: 'u2', name: 'Tim Vorlage' },
+  { id: 'u3', name: 'Änne Muster' },
+  { id: 'u4', name: 'Martin Beispiel' },
+];
+
+function reception(
+  printAutomatically: (kind: string, userId: string, render: () => Promise<Buffer>) => Promise<unknown>,
+  planned: () => Row[] = () => [],
+) {
   const state: Row = { id: 'singleton', activeShift: 'LATE', activeDate: new Date('2026-12-27'), completions: {}, lastHandoverAt: null };
   const logs: Row[] = [];
   const notes: Row[] = [];
@@ -205,7 +215,8 @@ function reception(printAutomatically: (kind: string, userId: string, render: ()
         return { count: found.length };
       },
     },
-    user: { findMany: async () => [{ id: 'u1', name: 'Nina Graf' }] },
+    user: { findMany: async ({ where }: { where: { id: { in: string[] } } }) => team.filter(({ id }) => where.id.in.includes(id)) },
+    shift: { findMany: async () => planned() },
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(prisma),
   };
   const ai = { busy: false };
@@ -307,5 +318,52 @@ describe('handing over', () => {
     const { service, logs } = reception(async () => assert.fail('must not print'));
     await assert.rejects(service.handover({ confirmShiftName: SHIFT_HANDOVER_LABELS.en.MORNING }, nina), /Expected: “Night shift”/);
     assert.equal(logs.length, 0);
+  });
+});
+
+describe('who signs the sheet', () => {
+  const nina = { id: 'u1', preferredLocale: 'en' } as never;
+  const shift = (id: string, from: string, to: string, more: { label?: string; titlePrefix?: string } = {}) => ({
+    startsAt: new Date(from),
+    endsAt: new Date(to),
+    label: more.label ?? null,
+    user: { ...team.find((user) => user.id === id), role: 'RECEPTION', titlePrefix: more.titlePrefix ?? 'RECEPTION', roleAssignments: [] },
+  });
+  const late = (id: string, more?: { label?: string; titlePrefix?: string }) => shift(id, '2026-12-27T13:30:00Z', '2026-12-27T22:00:00Z', more);
+  /** Nina hands over the late shift of 27 December. */
+  const signedBy = async (planned: () => Row[], { ticked = 'u1', noted = 'u1', at = '2026-12-27T22:05:00Z' } = {}) => {
+    const { service, sheets, logs } = reception(async () => ({ id: 'j1' }), planned);
+    await service.updateTask('t1', true, { id: ticked, preferredLocale: 'en' } as never);
+    await service.addNote('Feueralarm', { id: noted, preferredLocale: 'en' } as never);
+    await service.handover({ confirmShiftName: 'Night shift' }, nina);
+    return (await sheets['sheet']({ ...logs[0], createdAt: new Date(at) } as never)).signedBy;
+  };
+
+  it('is everyone planned at the reception in that shift, first the person who hands over', async () => {
+    assert.deepEqual(await signedBy(() => [late('u2'), late('u3'), late('u1')]), ['Nina Graf', 'Änne Muster', 'Tim Vorlage']);
+    assert.deepEqual(await signedBy(() => [late('u1')]), ['Nina Graf']);
+    assert.deepEqual(await signedBy(() => []), ['Nina Graf']);
+  });
+
+  it('leaves out other shifts, other teams, Duty and people who are away', async () => {
+    const others = [
+      shift('u2', '2026-12-27T05:45:00Z', '2026-12-27T14:00:00Z'),
+      shift('u3', '2026-12-27T21:45:00Z', '2026-12-28T06:00:00Z'),
+      late('u2', { titlePrefix: 'KITCHEN' }),
+      late('u3', { label: 'Krank' }),
+      late('u4'),
+    ];
+    assert.deepEqual(await signedBy(() => others), ['Nina Graf']);
+  });
+
+  it('is also whoever ticked a task or wrote a note, whatever the plan says', async () => {
+    assert.deepEqual(await signedBy(() => [late('u1')], { ticked: 'u4', noted: 'u2' }), ['Nina Graf', 'Martin Beispiel', 'Tim Vorlage']);
+    assert.deepEqual(await signedBy(() => [late('u2')], { ticked: 'u2', noted: 'u2' }), ['Nina Graf', 'Tim Vorlage']);
+  });
+
+  it('does not take the plan for a list that was left open for days, and prints without a plan', async () => {
+    assert.deepEqual(await signedBy(() => [late('u2')], { at: '2026-12-28T06:00:00Z' }), ['Nina Graf', 'Tim Vorlage']);
+    assert.deepEqual(await signedBy(() => [late('u2')], { at: '2026-12-30T22:05:00Z' }), ['Nina Graf']);
+    assert.deepEqual(await signedBy(() => assert.fail('database gone')), ['Nina Graf']);
   });
 });
