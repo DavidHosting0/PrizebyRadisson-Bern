@@ -37,9 +37,10 @@ let teamUnread = false;
 /** Private messages wait to be read. */
 let directWaiting = false;
 
+/** Only the sign: the whole logo cannot be read at this size. */
 function logoImgHtml() {
-  const url = chrome.runtime.getURL('PrizeByRadisson.png');
-  return `<img src="${url}" alt="Prize by Radisson Bern" style="width:21px;height:auto;max-height:28px;object-fit:contain;filter:${CHROME[theme].logo};pointer-events:none" />`;
+  const url = chrome.runtime.getURL('prize-sign.png');
+  return `<img src="${url}" alt="" style="width:19px;height:auto;filter:${CHROME[theme].logo};pointer-events:none" />`;
 }
 
 function tabDotHtml() {
