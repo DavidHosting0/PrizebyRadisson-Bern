@@ -8,6 +8,11 @@ export const STORAGE_KEYS = {
   chatNotificationsEnabled: 'chatNotificationsEnabled',
   /** What shows inside EMMA and how big, per place (lib/emma-display). Everything on when unset. */
   emmaDisplay: 'emmaDisplay',
+  /** Light or dark, as shown on this computer now, and what each user chose (lib/theme). */
+  theme: 'theme',
+  themeChoices: 'themeChoices',
+  /** The bar with the open requests in the team chat is in its small size (lib/open-strip). */
+  chatOpenSmall: 'chatOpenSmall',
   /** Printer this browser printed on last (content/emma-print). */
   lastPrinter: 'lastPrinter',
   /** Mirrors User.preferredLocale for content scripts (de/en/pt/es/tr/uk/pl). */
@@ -58,13 +63,6 @@ export function resolveApiBase(raw: string | undefined): string {
 
 export const PANEL_WIDTH_PX = 300;
 export const PANEL_MAX_HEIGHT_PX = 500;
-export const PANEL_BORDER_RADIUS_PX = 20;
-export const TAB_WIDTH_PX = 40;
-export const TAB_HEIGHT_PX = 72;
-/** Dark navy — main extension chrome (matches web sidebar). */
-export const SIDEBAR_COLOR = '#1A2332';
-export const SIDEBAR_BORDER = '#2D3A4F';
-export const ACTION_COLOR = '#3B6FA0';
 
 export const PANEL_MESSAGE = {
   toggle: 'prize-panel:toggle',
@@ -80,8 +78,8 @@ export const PANEL_MESSAGE = {
   photosClose: 'prize-panel:photos-close',
   /** Content script → background: fetch latest chat without the page Origin. */
   latestChat: 'prize-panel:latest-chat',
-  /** Content script → panel of the same tab: open the private chat with a person. */
-  openDirect: 'prize-panel:open-direct',
+  /** Content script → panel of the same tab: open the private chat with a person, or the team chat. */
+  openChat: 'prize-panel:open-chat',
   /** Panel → content script of the same tab: which private chat is in view. */
   directShown: 'prize-panel:direct-shown',
   /** Content script (admin.booking.com) → background: signed in, and may suggest replies? */

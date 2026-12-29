@@ -1,9 +1,11 @@
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { BREAKFAST_WISH_TAGS, type BreakfastSpecialWishDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useI18n } from '@/i18n';
 import { usePermission } from '@/lib/auth-context';
+import { Calendar } from './ui/Calendar';
 import { DarkSelect } from './ui/DarkSelect';
 import {
   AddButton,
@@ -16,6 +18,7 @@ import {
   RoomBadge,
   Sheet,
   SheetTitle,
+  TickButton,
   btnPrimary,
   btnSecondary,
   fieldInput,
@@ -49,7 +52,8 @@ export function BreakfastWishesBoard() {
   const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const pickerRef = useRef<HTMLInputElement>(null);
+  const pickerRef = useRef<HTMLButtonElement>(null);
+  const [picking, setPicking] = useState(false);
 
   const tagLabel = (tag: string) => {
     switch (tag) {
@@ -156,39 +160,43 @@ export function BreakfastWishesBoard() {
 
   const wishes = listQ.data ?? [];
   const arrow =
-    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-sidebar-muted transition hover:bg-white/[0.06] hover:text-white';
+    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-p-muted transition hover:bg-p-hover hover:text-p-text';
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader
         title={m.nav.breakfastWishesTitle}
         actions={canWrite ? <AddButton label={m.breakfastWishes.newWish} onClick={() => setShowForm(true)} /> : undefined}
       />
 
-      <div className="flex shrink-0 items-center gap-1 border-b border-[#243044] px-1.5 py-1">
+      <div className="mx-2.5 mb-2 flex shrink-0 items-center gap-1 rounded-[12px] border border-p-line bg-p-surface p-[3px] shadow-soft">
         <button type="button" className={arrow} aria-label={m.panel.prevDay} onClick={() => setDate((d) => shiftIso(d, -1))}>
-          <Icon name="back" size={15} />
+          <Icon name="back" size={13} />
         </button>
-        <div className="relative min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={() => pickerRef.current?.showPicker?.()}
-            className="w-full truncate rounded-[8px] px-2 py-1.5 text-center text-[12px] font-medium text-[#E8EDF4] transition hover:bg-white/[0.04]"
-          >
-            {dayLabel}
-          </button>
-          <input
-            ref={pickerRef}
-            type="date"
-            tabIndex={-1}
-            aria-hidden
+        <button
+          ref={pickerRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={picking}
+          onClick={() => setPicking(true)}
+          className={clsx('flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-2 py-1.5 text-[12.5px] font-semibold text-p-text transition hover:bg-p-hover', picking && 'bg-p-tile')}
+        >
+          <Icon name="calendar" size={16} />
+          <span className="truncate">{dayLabel}</span>
+        </button>
+        {picking && (
+          <Calendar
+            anchor={pickerRef.current!.parentElement!}
             value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="pointer-events-none absolute inset-0 opacity-0 [color-scheme:dark]"
+            onPick={setDate}
+            onClose={() => {
+              setPicking(false);
+              pickerRef.current?.focus();
+            }}
           />
-        </div>
+        )}
         <button type="button" className={arrow} aria-label={m.panel.nextDay} onClick={() => setDate((d) => shiftIso(d, 1))}>
-          <Icon name="chevronRight" size={15} />
+          <Icon name="arrow" size={13} />
         </button>
       </div>
 
@@ -198,31 +206,22 @@ export function BreakfastWishesBoard() {
         ) : wishes.length === 0 ? (
           <EmptyState icon="coffee" text={m.breakfastWishes.empty} />
         ) : (
-          <ul className="px-3 py-1">
+          <ul className="rows mx-2 mb-2.5">
             {wishes.map((w) => (
-              <li key={w.id} className="flex items-start gap-2.5 border-b border-[#243044] py-2.5 last:border-0">
+              <li key={w.id} className="flex items-start gap-2.5 px-1.5 py-2.5">
                 <RoomBadge number={w.room.roomNumber} />
                 <div className="min-w-0 flex-1 pt-[3px]">
                   <div className="flex flex-wrap gap-1">
                     {w.tags.map((tag) => (
-                      <span key={tag} className="rounded-full bg-[#2A3346] px-2 py-[1px] text-[11px] text-[#D5DEEA]">
+                      <span key={tag} className="rounded-[7px] bg-p-tile px-2 py-[2px] text-[11.5px] font-medium text-p-text">
                         {tagLabel(tag)}
                       </span>
                     ))}
                   </div>
-                  {w.note && <p className="mt-1 text-[11.5px] leading-snug text-sidebar-muted">{w.note}</p>}
+                  {w.note && <p className="mt-1 text-[11.5px] leading-snug text-p-muted">{w.note}</p>}
                 </div>
                 {canWrite && (
-                  <button
-                    type="button"
-                    aria-label={m.breakfastWishes.markDone}
-                    title={m.breakfastWishes.markDone}
-                    disabled={doneMut.isPending && doneMut.variables === w.id}
-                    onClick={() => doneMut.mutate(w.id)}
-                    className="mt-px inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-success/45 text-[#7FCFA0] transition hover:bg-success hover:text-white disabled:opacity-50"
-                  >
-                    <Icon name="check" size={14} />
-                  </button>
+                  <TickButton label={m.breakfastWishes.markDone} disabled={doneMut.isPending && doneMut.variables === w.id} onClick={() => doneMut.mutate(w.id)} />
                 )}
               </li>
             ))}
@@ -236,7 +235,7 @@ export function BreakfastWishesBoard() {
           <form className="space-y-2.5" onSubmit={onSubmit}>
             <DarkSelect value={roomId} onChange={setRoomId} options={roomOptions} placeholder={m.breakfastWishes.roomPlaceholder} maxListHeight={140} inline />
             <div>
-              <p className="mb-1.5 text-[11px] font-medium text-sidebar-muted">{m.breakfastWishes.tagsLabel}</p>
+              <p className="mb-1.5 text-[12px] font-semibold text-p-text">{m.breakfastWishes.tagsLabel}</p>
               <div className="flex flex-wrap gap-1.5">
                 {BREAKFAST_WISH_TAGS.map((tag) => (
                   <ChoiceChip key={tag} active={tags.includes(tag)} onClick={() => toggleTag(tag)}>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
+import { Icon } from '@/components/ui/Icon';
 import { useAuth } from '@/lib/auth-context';
 import { announcementUi, type AnnouncementUiStrings } from '@/lib/announcement-ui';
 import {
@@ -12,8 +13,8 @@ import {
 } from '@/lib/team-chat-announcements';
 
 /** Same red tones as the website's announcement bar and popup header. */
-const RED_BG = 'bg-[#7A1F2B]';
-const RED_BORDER = 'border-[#8A2A36]';
+const RED_BG = 'bg-[color:var(--p-news)]';
+const RED_BORDER = 'border-[color:var(--p-news)]';
 const POPUP_LOCK_SECONDS = 5;
 /** Matches the query's staleTime: older data is fetched again before a popup opens. */
 const FRESH_MS = 20_000;
@@ -22,21 +23,6 @@ const MAX_BARS = 3;
 function useAnnouncementUi() {
   const { user } = useAuth();
   return useMemo(() => announcementUi(user?.preferredLocale), [user?.preferredLocale]);
-}
-
-export function IconMegaphone({ size = 16, className }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M3.5 10.5v3a1 1 0 001 1h2.2L14 18.5v-13L6.7 9.5H4.5a1 1 0 00-1 1z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path d="M7 14.5l1.4 4.5h2.3l-1-3.6" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M17.5 9.2a3.5 3.5 0 010 5.6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 /** "noch 3 Tage" / "noch 5 Stunden" / "noch 20 Minuten", refreshed every 30 s. */
@@ -96,7 +82,7 @@ function AnnouncementPoll({
 
   return (
     <div className="mt-3">
-      <p className="mb-1.5 text-[11px] font-medium text-sidebar-muted">
+      <p className="mb-1.5 text-[11px] font-medium text-p-muted">
         {ui.pollLabel}
         {poll.multiple ? ` · ${ui.pollMultipleHint}` : ''}
       </p>
@@ -112,10 +98,10 @@ function AnnouncementPoll({
                 onClick={() => pick(o.id)}
                 aria-pressed={selected}
                 className={clsx(
-                  'relative flex min-h-[36px] w-full items-center gap-2 overflow-hidden rounded-[10px] border px-2.5 py-1.5 text-left text-[13px] text-white transition-colors disabled:cursor-wait',
+                  'relative flex min-h-[36px] w-full items-center gap-2 overflow-hidden rounded-[10px] border px-2.5 py-1.5 text-left text-[12.5px] font-medium text-p-text transition-colors disabled:cursor-wait',
                   selected
-                    ? 'border-action/70 bg-action/10'
-                    : 'border-sidebar-border bg-white/[0.03] hover:border-action/40',
+                    ? 'border-[color:var(--p-on-line)] bg-p-surface'
+                    : 'border-p-edge bg-p-surface hover:border-p-ring',
                 )}
               >
                 {showResults && (
@@ -123,7 +109,7 @@ function AnnouncementPoll({
                     aria-hidden
                     className={clsx(
                       'absolute inset-y-0 left-0 transition-[width] duration-300',
-                      selected ? 'bg-action/25' : 'bg-white/[0.07]',
+                      selected ? 'bg-p-pick' : 'bg-p-hover',
                     )}
                     style={{ width: `${pct}%` }}
                   />
@@ -133,7 +119,7 @@ function AnnouncementPoll({
                   className={clsx(
                     'relative flex h-4 w-4 shrink-0 items-center justify-center border-[1.5px]',
                     poll.multiple ? 'rounded-[4px]' : 'rounded-full',
-                    selected ? 'border-action bg-action' : 'border-sidebar-muted/70',
+                    selected ? 'border-transparent bg-p-action' : 'border-p-ring',
                   )}
                 >
                   {selected && (
@@ -150,17 +136,17 @@ function AnnouncementPoll({
                 </span>
                 <span className="relative min-w-0 flex-1 break-words">{o.label}</span>
                 {showResults && (
-                  <span className="relative shrink-0 text-[11px] tabular-nums text-sidebar-muted">{pct}%</span>
+                  <span className="relative shrink-0 text-[11px] tabular-nums text-p-muted">{pct}%</span>
                 )}
               </button>
               {isAdmin && o.voters && o.voters.length > 0 && (
-                <p className="mt-0.5 px-1 text-[11px] leading-snug text-sidebar-muted">{o.voters.join(', ')}</p>
+                <p className="mt-0.5 px-1 text-[11px] leading-snug text-p-muted">{o.voters.join(', ')}</p>
               )}
             </li>
           );
         })}
       </ul>
-      <p className="mt-1.5 text-[11px] text-sidebar-muted">
+      <p className="mt-1.5 text-[11px] text-p-muted">
         {ui.voters(poll.totalVoters)}
         {vote.isError ? ` · ${ui.voteFailed}` : ''}
       </p>
@@ -216,7 +202,7 @@ function AnnouncementDialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 p-2"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-p-scrim p-2"
       onClick={(e) => {
         if (e.target === e.currentTarget && mode === 'view') close();
       }}
@@ -226,35 +212,35 @@ function AnnouncementDialog({
         aria-modal="true"
         aria-labelledby={`pb-announcement-${announcement.id}`}
         className={clsx(
-          'flex max-h-full w-full flex-col overflow-hidden rounded-[16px] border bg-[#1E2836] shadow-lift',
+          'flex max-h-full w-full flex-col overflow-hidden rounded-[18px] border bg-p-surface shadow-lift',
           RED_BORDER,
         )}
       >
-        <div className={clsx('flex items-center gap-1.5 px-3 py-2 text-[#FFE4E6]', RED_BG)}>
-          <IconMegaphone size={15} />
+        <div className={clsx('flex items-center gap-1.5 px-3 py-2 text-white', RED_BG)}>
+          <Icon name="megaphone" size={18} />
           <span className="text-[12px] font-semibold">{ui.label}</span>
-          <span className="ml-auto text-[11px] text-[#FECDD3]">{remaining}</span>
+          <span className="ml-auto text-[11px] text-white/85">{remaining}</span>
         </div>
 
         <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 pt-2.5">
           <h2
             id={`pb-announcement-${announcement.id}`}
-            className="break-words text-[15px] font-semibold leading-snug text-white"
+            className="break-words text-[15px] font-semibold leading-snug text-p-text"
           >
             {announcement.title}
           </h2>
-          <p className="mt-0.5 text-[11px] text-sidebar-muted">
+          <p className="mt-0.5 text-[11px] text-p-muted">
             {ui.byAuthor(announcement.author.name)} · {date}
           </p>
           {announcement.body && (
-            <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[#E2E8F0]">
+            <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-p-text">
               {announcement.body}
             </p>
           )}
           <AnnouncementPoll announcement={announcement} isAdmin={isAdmin} ui={ui} />
         </div>
 
-        <div className="flex items-center gap-2 border-t border-sidebar-border px-3 py-2">
+        <div className="flex items-center gap-2 border-t border-p-line px-3 py-2">
           {isAdmin && mode === 'view' && (
             <button
               type="button"
@@ -268,7 +254,7 @@ function AnnouncementDialog({
               }}
               className={clsx(
                 'min-h-[34px] rounded-[10px] px-2 text-[12px] font-medium transition-colors',
-                confirmEnd ? 'bg-rose-500/20 text-rose-200' : 'text-rose-300 hover:bg-white/5',
+                confirmEnd ? 'bg-p-red-bg text-p-red' : 'text-p-red hover:bg-p-hover',
               )}
             >
               {confirmEnd ? ui.endConfirm : ui.end}
@@ -281,8 +267,8 @@ function AnnouncementDialog({
             className={clsx(
               'ml-auto min-h-[34px] min-w-[104px] rounded-[10px] px-3 text-[13px] font-semibold transition-colors',
               locked
-                ? 'cursor-not-allowed bg-white/[0.06] text-sidebar-muted'
-                : 'bg-action text-white hover:bg-action/90',
+                ? 'cursor-not-allowed bg-p-tile text-p-muted'
+                : 'bg-p-action text-white hover:bg-p-action-hover',
             )}
           >
             {locked ? ui.closeIn(secondsLeft) : mode === 'popup' ? ui.gotIt : ui.close}
@@ -307,7 +293,7 @@ export function AnnouncementBanner() {
 
   return (
     <>
-      <div className="shrink-0">
+      <div className="shrink-0 px-2.5">
         {active.slice(0, MAX_BARS).map((a) => (
           <BannerRow key={a.id} announcement={a} ui={ui} onOpen={() => setOpenId(a.id)} />
         ))}
@@ -338,21 +324,18 @@ function BannerRow({
       type="button"
       onClick={onOpen}
       className={clsx(
-        'flex w-full items-center gap-2 border-b px-2.5 py-[7px] text-left text-white transition-[filter] hover:brightness-110',
+        'mb-1.5 flex w-full items-center gap-2 rounded-[13px] py-[5px] pl-[5px] pr-3 text-left text-white shadow-soft transition-[filter] hover:brightness-110',
         RED_BG,
         RED_BORDER,
       )}
     >
-      <IconMegaphone size={14} className="shrink-0 text-[#FFE4E6]" />
-      <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{announcement.title}</span>
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-white/15"><Icon name="megaphone" size={17} /></span>
+      <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{announcement.title}</span>
       {announcement.poll && (
-        <span className="shrink-0 rounded-full bg-white/15 px-1.5 py-px text-[10px] font-medium text-[#FFE4E6]">
+        <span className="shrink-0 rounded-[6px] bg-white/20 px-1.5 py-px text-[10.5px] font-semibold text-white">
           {ui.pollBadge}
         </span>
       )}
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-[#FECDD3]">
-        <path d="M9 6l6 6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
     </button>
   );
 }

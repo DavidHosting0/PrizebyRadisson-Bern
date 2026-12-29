@@ -77,7 +77,7 @@ function previewHtml(place: EmmaPlace, m: ExtensionMessages): string {
 function Preview({ place, title, display }: { place: EmmaPlace; title: string; display: EmmaPlaceDisplay }) {
   const { m } = useI18n();
   return (
-    <div className="mx-3 mt-3 shrink-0 overflow-hidden rounded-[12px] bg-[#F3F5F7]" aria-hidden>
+    <div className="mx-2.5 shrink-0 overflow-hidden rounded-[14px] border border-p-line bg-[#F3F5F7]" aria-hidden>
       <style>{PREVIEW_CSS}</style>
       <p className="truncate px-3 pt-2 text-[10.5px] leading-4 text-[#6A7686]">
         {m.emmaDisplay.preview} · {title}
@@ -129,7 +129,7 @@ function PlaceRow({
     <li
       onPointerDown={onActivate}
       onFocus={onActivate}
-      className={clsx('rounded-[10px] px-2 py-1 transition-colors duration-tap', active && 'bg-white/[0.04]')}
+      className={clsx('rounded-[10px] px-2 py-1 transition-colors duration-tap', active && 'bg-p-hover')}
     >
       <button
         type="button"
@@ -139,13 +139,13 @@ function PlaceRow({
         className="flex w-full items-center gap-2.5 rounded-[8px] py-1.5 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className={clsx('block text-[12.5px] leading-4', show ? 'text-[#E8EDF4]' : 'text-sidebar-muted')}>{title}</span>
-          {hint && <span className="block text-[11px] leading-[15px] text-sidebar-muted">{hint}</span>}
+          <span className={clsx('block text-[12.5px] font-medium leading-4', show ? 'text-p-text' : 'text-p-muted')}>{title}</span>
+          {hint && <span className="block text-[11px] leading-[15px] text-p-muted">{hint}</span>}
         </span>
         <Switch on={show} />
       </button>
       {show && (
-        <div className="flex items-center gap-2 pb-1.5 text-sidebar-muted">
+        <div className="flex items-center gap-2 pb-1.5 text-p-muted">
           <span className="text-[10px] font-medium leading-none" aria-hidden>
             A
           </span>
@@ -235,7 +235,7 @@ export function EmmaDisplayView() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader title={t.title} sub={t.hint} onBack={nav.back} />
       {display && (
         <>
@@ -244,7 +244,7 @@ export function EmmaDisplayView() {
             {groups.map((group) => (
               <section key={group.title}>
                 <SectionLabel>{group.title}</SectionLabel>
-                <ul className="flex flex-col gap-0.5 px-1">
+                <ul className="mx-1.5 flex flex-col gap-0.5 rounded-[14px] border border-p-line bg-p-surface p-1 shadow-soft">
                   {group.places.map(({ place, title, hint }) => (
                     <PlaceRow
                       key={place}
@@ -269,7 +269,7 @@ export function EmmaDisplayView() {
                 disabled={isDefaultEmmaDisplay(display)}
                 onClick={() => save(DEFAULT_EMMA_DISPLAY)}
               >
-                <Icon name="undo" size={13} />
+                <Icon name="undo" size={15} />
                 {t.reset}
               </button>
             </div>

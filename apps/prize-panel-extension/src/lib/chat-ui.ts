@@ -147,6 +147,8 @@ type ChatExtraRaw = {
   nextPhoto: string;
   show: string;
   hide: string;
+  minimize: string;
+  acknowledge: string;
   urgent: string;
   toggleDetails: string;
   requestShort: string;
@@ -211,6 +213,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Nächstes Foto',
     show: 'anzeigen',
     hide: 'ausblenden',
+    minimize: 'Kleiner anzeigen',
+    acknowledge: 'Bestätigen',
     urgent: 'Dringend',
     toggleDetails: 'Details ein- oder ausblenden',
     requestShort: 'Anfrage {room}',
@@ -258,6 +262,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Next photo',
     show: 'show',
     hide: 'hide',
+    minimize: 'Make smaller',
+    acknowledge: 'Acknowledge',
     urgent: 'Urgent',
     toggleDetails: 'Show or hide details',
     requestShort: 'Request {room}',
@@ -305,6 +311,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Foto siguiente',
     show: 'mostrar',
     hide: 'ocultar',
+    minimize: 'Mostrar más pequeño',
+    acknowledge: 'Reconocer',
     urgent: 'Urgente',
     toggleDetails: 'Mostrar u ocultar detalles',
     requestShort: 'Solicitud {room}',
@@ -352,6 +360,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Następne zdjęcie',
     show: 'pokaż',
     hide: 'ukryj',
+    minimize: 'Pokaż mniejsze',
+    acknowledge: 'Potwierdź',
     urgent: 'Pilne',
     toggleDetails: 'Pokaż lub ukryj szczegóły',
     requestShort: 'Zlecenie {room}',
@@ -399,6 +409,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Foto seguinte',
     show: 'mostrar',
     hide: 'ocultar',
+    minimize: 'Mostrar mais pequeno',
+    acknowledge: 'Confirmar',
     urgent: 'Urgente',
     toggleDetails: 'Mostrar ou ocultar detalhes',
     requestShort: 'Pedido {room}',
@@ -446,6 +458,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Sonraki fotoğraf',
     show: 'göster',
     hide: 'gizle',
+    minimize: 'Küçült',
+    acknowledge: 'Onayla',
     urgent: 'Acil',
     toggleDetails: 'Ayrıntıları göster veya gizle',
     requestShort: 'Talep {room}',
@@ -493,6 +507,8 @@ const EXTRA: Record<SupportedLocale, ChatExtraRaw> = {
     nextPhoto: 'Наступне фото',
     show: 'показати',
     hide: 'сховати',
+    minimize: 'Показати меншим',
+    acknowledge: 'Підтвердити',
     urgent: 'Терміново',
     toggleDetails: 'Показати або сховати деталі',
     requestShort: 'Запит {room}',

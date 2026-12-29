@@ -2,13 +2,12 @@ import {
   PANEL_MAX_HEIGHT_PX,
   PANEL_MESSAGE,
   PANEL_WIDTH_PX,
-  SIDEBAR_BORDER,
-  SIDEBAR_COLOR,
   STORAGE_KEYS,
   storageGetBoolean,
   storageSet,
 } from '../lib/storage';
-import { openDirectInPanel } from '../lib/direct-messages';
+import { openChatInPanel } from '../lib/direct-messages';
+import { CHROME, PINK, loadTheme, watchTheme, type Theme } from '../lib/theme';
 import { getMessages, loadExtensionLocale, watchExtensionLocale, type ExtensionMessages } from '../i18n';
 import { startEmmaDisplay } from '../lib/emma-display';
 import { isEmmaPage } from '../lib/emma-page';
@@ -25,14 +24,14 @@ import { showPhotoFrame } from './photo-frame';
 const HOST_ID = 'prize-panel-host';
 const TAB_DOT_ID = 'prize-panel-tab-dot';
 
-/* Local look values (the shared ones in lib/storage stay as they are). */
+/* Frame of the panel and its button. */
 const SHELL_RADIUS = '16px 0 0 16px';
-const TAB_RADIUS = '12px 0 0 12px';
-const TAB_W_PX = 34;
-const TAB_H_PX = 64;
-const UNREAD_DOT_COLOR = '#E0B25C';
+const TAB_RADIUS = '13px 0 0 13px';
+const TAB_W_PX = 36;
+const TAB_H_PX = 66;
 
 let injectMsgs: ExtensionMessages = getMessages('de');
+let theme: Theme = 'dark';
 /** New team-chat message toasted while the panel was collapsed; cleared when the panel opens. */
 let teamUnread = false;
 /** Private messages wait to be read. */
@@ -40,20 +39,30 @@ let directWaiting = false;
 
 function logoImgHtml() {
   const url = chrome.runtime.getURL('PrizeByRadisson.png');
-  return `<img src="${url}" alt="Prize by Radisson Bern" style="width:22px;height:auto;max-height:28px;object-fit:contain;filter:brightness(0) invert(1);opacity:.92;pointer-events:none" />`;
+  return `<img src="${url}" alt="Prize by Radisson Bern" style="width:21px;height:auto;max-height:28px;object-fit:contain;filter:${CHROME[theme].logo};pointer-events:none" />`;
 }
 
 function tabDotHtml() {
   return (
-    `<span id="${TAB_DOT_ID}" aria-hidden="true" style="position:absolute;top:5px;left:5px;` +
-    `width:8px;height:8px;box-sizing:content-box;border-radius:50%;background:${UNREAD_DOT_COLOR};` +
-    `border:2px solid ${SIDEBAR_COLOR};pointer-events:none;display:${teamUnread || directWaiting ? 'block' : 'none'}"></span>`
+    `<span id="${TAB_DOT_ID}" aria-hidden="true" style="position:absolute;top:-4px;left:-4px;` +
+    `width:8px;height:8px;box-sizing:content-box;border-radius:50%;background:${PINK};` +
+    `border:2px solid #fff;pointer-events:none;display:${teamUnread || directWaiting ? 'block' : 'none'}"></span>`
   );
 }
 
 function updateTabDot(tab: HTMLButtonElement) {
   const dot = tab.querySelector<HTMLElement>(`#${TAB_DOT_ID}`);
   if (dot) dot.style.display = teamUnread || directWaiting ? 'block' : 'none';
+}
+
+/** The frame and the button take the look that was chosen in the panel. */
+function applyColours(shell: HTMLElement, iframe: HTMLElement, tab: HTMLElement) {
+  const c = CHROME[theme];
+  Object.assign(shell.style, { background: c.surface, borderColor: c.line });
+  iframe.style.background = c.surface;
+  Object.assign(tab.style, { background: c.button, borderColor: c.buttonLine });
+  const logo = tab.querySelector('img');
+  if (logo) logo.style.filter = c.logo;
 }
 
 function applyCollapsed(shell: HTMLElement, tab: HTMLButtonElement, collapsed: boolean) {
@@ -128,8 +137,7 @@ function injectPanel() {
     height: `${PANEL_MAX_HEIGHT_PX}px`,
     maxHeight: 'min(72vh, 500px)',
     overflow: 'hidden',
-    background: SIDEBAR_COLOR,
-    border: `1px solid ${SIDEBAR_BORDER}`,
+    border: '1px solid',
     borderRight: 'none',
     borderRadius: SHELL_RADIUS,
     boxShadow: '-8px 0 28px rgba(15, 23, 42, 0.14), -1px 0 3px rgba(15, 23, 42, 0.08)',
@@ -147,7 +155,6 @@ function injectPanel() {
     height: '100%',
     border: 'none',
     display: 'block',
-    background: SIDEBAR_COLOR,
   });
   shell.appendChild(iframe);
 
@@ -162,29 +169,35 @@ function injectPanel() {
     minWidth: `${TAB_W_PX}px`,
     margin: '0',
     padding: '0',
-    border: `1px solid ${SIDEBAR_BORDER}`,
+    border: '1px solid',
     borderRight: 'none',
-    background: SIDEBAR_COLOR,
-    color: 'white',
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: TAB_RADIUS,
-    boxShadow: '-4px 0 16px rgba(15, 23, 42, 0.16), -1px 0 3px rgba(15, 23, 42, 0.1)',
-    transition: 'filter 150ms ease, transform 150ms ease',
+    boxShadow: '0 8px 22px -8px rgba(10, 16, 26, 0.45)',
+    transition: 'width 150ms ease',
     pointerEvents: 'auto',
   });
   tab.innerHTML = logoImgHtml() + tabDotHtml();
   tab.addEventListener('mouseenter', () => {
-    tab.style.filter = 'brightness(1.12)';
+    tab.style.width = `${TAB_W_PX + 4}px`;
   });
   tab.addEventListener('mouseleave', () => {
-    tab.style.filter = '';
+    tab.style.width = `${TAB_W_PX}px`;
   });
   tab.addEventListener('click', () => {
     void togglePanel(shell, tab);
   });
+
+  applyColours(shell, iframe, tab);
+  const setTheme = (next: Theme) => {
+    theme = next;
+    applyColours(shell, iframe, tab);
+  };
+  void loadTheme().then(setTheme);
+  watchTheme(setTheme);
 
   host.appendChild(shell);
   host.appendChild(tab);
@@ -233,8 +246,9 @@ function injectPanel() {
       directWaiting = waiting;
       updateTabDot(tab);
     },
-    openDirect: (personId) => {
-      openDirectInPanel(personId);
+    getTheme: () => theme,
+    openChat: (personId) => {
+      openChatInPanel(personId);
       void togglePanel(shell, tab, false);
     },
   });

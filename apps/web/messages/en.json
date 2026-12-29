@@ -806,6 +806,8 @@
     "openStripDamages": "{count, plural, one {# damage report} other {# damage reports}}",
     "openStripShow": "show",
     "openStripHide": "hide",
+    "openStripMinimize": "Show smaller",
+    "openStripSmall": "{count} open",
     "urgent": "Urgent",
     "toggleDetails": "Show or hide details",
     "requestShort": "Request {roomNumber}",

@@ -806,6 +806,8 @@
     "openStripDamages": "{count, plural, one {# szkoda} few {# szkody} many {# szkód} other {# szkód}}",
     "openStripShow": "pokaż",
     "openStripHide": "ukryj",
+    "openStripMinimize": "Pokaż mniejsze",
+    "openStripSmall": "Otwarte: {count}",
     "urgent": "Pilne",
     "toggleDetails": "Pokaż lub ukryj szczegóły",
     "requestShort": "Zlecenie {roomNumber}",

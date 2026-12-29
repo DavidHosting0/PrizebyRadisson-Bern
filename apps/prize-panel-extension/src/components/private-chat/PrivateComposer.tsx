@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { DIRECT_CHAT_MAX_ATTACHMENTS, DIRECT_CHAT_MAX_TEXT, directFileExtension, formatFileSize } from '@housekeeping/shared';
 import { CHAT_PHOTO_ACCEPT } from '@/components/team-chat/ChatCreate';
-import { Icon, SendButton } from '@/components/ui/panel-ui';
+import { composeBox, Icon, SendButton } from '@/components/ui/panel-ui';
 import { interpolate, useI18n } from '@/i18n';
 import { useQuoteText } from './PrivateBubble';
 import type { Draft, DraftFile } from './drafts';
@@ -45,7 +45,7 @@ export function PrivateComposer({
 
   return (
     <form
-      className="shrink-0 border-t border-[#243044] px-2.5 pb-2.5 pt-2"
+      className={composeBox}
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         submit();
@@ -58,26 +58,24 @@ export function PrivateComposer({
       }}
     >
       {draft.replyTo && (
-        <div className="mb-2 flex items-start gap-2">
-          <div className="min-w-0 flex-1 border-l-2 border-action pl-2 text-[11.5px] leading-4">
-            <p className="truncate font-medium text-sky-300">
-              {interpolate(m.direct.replyingToName, { name: replyName })}
-            </p>
-            <p className="truncate text-sidebar-muted">{quoteText(draft.replyTo)}</p>
+        <div className="flex items-start gap-1.5 px-1 pb-1.5 pt-1">
+          <div className="ch-quote !m-0 min-w-0 flex-1">
+            <p className="truncate font-semibold">{interpolate(m.direct.replyingToName, { name: replyName })}</p>
+            <p className="truncate">{quoteText(draft.replyTo)}</p>
           </div>
           <button
             type="button"
             onClick={() => onChange({ replyTo: null })}
             aria-label={m.common.cancel}
             title={m.common.cancel}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-muted hover:bg-white/10 hover:text-white"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-p-muted hover:bg-p-hover hover:text-p-text"
           >
             <Icon name="x" size={13} />
           </button>
         </div>
       )}
       {draft.files.length > 0 && (
-        <div className="mb-2 flex max-h-[112px] flex-wrap gap-1.5 overflow-y-auto">
+        <div className="flex max-h-[118px] px-0.5 pb-1.5 pt-0.5 flex-wrap gap-1.5 overflow-y-auto">
           {draft.files.map((file) => (
             <PendingFile
               key={file.id}
@@ -104,23 +102,20 @@ export function PrivateComposer({
           }}
         />
       ))}
-      <div className="flex items-end gap-1.5">
+      <div className="flex items-end gap-1">
         <button
           type="button"
           onClick={(e) => {
             const box = e.currentTarget.getBoundingClientRect();
             // Two entries stand above the button.
-            setPlus({ x: box.left, y: box.top - 78 });
+            setPlus({ x: box.left, y: box.top - 86 });
           }}
           disabled={draft.files.length >= DIRECT_CHAT_MAX_ATTACHMENTS}
           aria-label={m.direct.addFile}
           title={m.direct.addFile}
           aria-haspopup="menu"
           aria-expanded={!!plus}
-          className={clsx(
-            'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40',
-            plus ? 'bg-[#22344A] text-white' : 'text-sidebar-muted hover:bg-white/[0.06] hover:text-white',
-          )}
+          className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-[11px] transition disabled:opacity-40', plus ? 'bg-p-strong text-p-on-strong' : 'bg-p-tile text-[color:var(--p-icon)] hover:bg-p-hover')}
         >
           <Icon name="plus" size={15} className={clsx('transition-transform', plus && 'rotate-45')} />
         </button>
@@ -138,7 +133,7 @@ export function PrivateComposer({
           aria-label={m.direct.placeholderMessage}
           maxLength={DIRECT_CHAT_MAX_TEXT}
           autoComplete="off"
-          className="block max-h-[92px] min-h-[36px] min-w-0 flex-1 resize-none rounded-[18px] border border-white/[0.1] bg-white/[0.05] px-3.5 py-[8px] text-[12px] leading-[18px] text-white [field-sizing:content] placeholder:text-sidebar-muted/80 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25"
+          className="ch-input min-w-0 flex-1"
         />
         <SendButton label={m.panel.send} disabled={empty} />
       </div>
@@ -164,7 +159,7 @@ function PendingFile({ file, onRemove }: { file: DraftFile; onRemove: () => void
     <div
       title={name}
       className={clsx(
-        'relative h-[50px] overflow-hidden rounded-[10px] border border-sidebar-border bg-white/[0.05]',
+        'relative h-[50px] overflow-hidden rounded-[12px] border border-p-line bg-p-field',
         file.preview ? 'w-[50px]' : 'flex w-full items-center gap-2.5 pl-2 pr-8',
       )}
     >
@@ -172,12 +167,12 @@ function PendingFile({ file, onRemove }: { file: DraftFile; onRemove: () => void
         <img src={file.preview} alt="" className="h-full w-full object-cover" />
       ) : (
         <>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#22344A] text-[#9CC3E6]">
-            <Icon name="file" size={15} />
+          <span className="t-sky grid h-8 w-8 shrink-0 place-items-center rounded-[10px]">
+            <Icon name="file" size={18} />
           </span>
           <span className="min-w-0 leading-4">
-            <span className="block truncate text-[12px] font-medium text-[#E8EDF4]">{name}</span>
-            <span className="block text-[10.5px] text-sidebar-muted">
+            <span className="block truncate text-[12px] font-medium text-p-text">{name}</span>
+            <span className="block text-[10.5px] text-p-muted">
               {[directFileExtension(name), formatFileSize(size, intl)].filter(Boolean).join(' · ')}
             </span>
           </span>
@@ -187,7 +182,7 @@ function PendingFile({ file, onRemove }: { file: DraftFile; onRemove: () => void
         type="button"
         onClick={onRemove}
         aria-label={interpolate(m.direct.removeFile, { name })}
-        className="absolute right-1 top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-black/65 text-white hover:bg-black"
+        className="absolute right-1 top-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-black/60 text-white hover:bg-black"
       >
         <Icon name="x" size={10} />
       </button>

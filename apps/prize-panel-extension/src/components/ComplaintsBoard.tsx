@@ -1,10 +1,13 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import type { ComplaintHeatmapEntryDto, GuestComplaintCategory, GuestComplaintDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
 import { usePermission } from '@/lib/auth-context';
+import { complaintLook } from '@/lib/topics';
 import { DarkSelect } from './ui/DarkSelect';
+import { NoteText } from './ui/NoteText';
 import {
   AddButton,
   AreaHeader,
@@ -16,6 +19,7 @@ import {
   SectionLabel,
   Sheet,
   SheetTitle,
+  TintTile,
   btnPrimary,
   btnSecondary,
   fieldInput,
@@ -24,6 +28,8 @@ import {
 type RoomOpt = { id: string; roomNumber: string };
 
 const EARLIER_LIMIT = 20;
+/** The room with the most complaints has the strongest colour. */
+const HEAT = ['bg-[color:var(--heat-1)] text-[color:var(--heat-1-text)]', 't-orange', 't-amber'];
 
 function startOfDay(d: Date) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -125,7 +131,6 @@ export function ComplaintsBoard() {
   }, [listQ.data]);
 
   const top = (heatQ.data ?? []).slice(0, 3);
-  const topMax = Math.max(1, ...top.map((t) => t.count));
   const todayCount = groups.today.length;
 
   const entry = (c: GuestComplaintDto, withDate: boolean) => {
@@ -133,20 +138,17 @@ export function ComplaintsBoard() {
     const time = at.toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
     const when = withDate ? `${at.toLocaleDateString(intl, { weekday: 'short', day: 'numeric', month: 'short' })}, ${time}` : time;
     return (
-      <li key={c.id} className="flex items-start gap-2.5 border-b border-[#243044] py-2.5 last:border-0">
-        {c.category === 'ROOM' && c.room ? (
-          <RoomBadge number={c.room.roomNumber} />
-        ) : (
-          <span className="inline-flex h-[26px] min-w-[44px] shrink-0 items-center justify-center rounded-[8px] border border-[#2D3A4F] bg-white/[0.03] px-1.5 text-[11px] text-sidebar-muted">
-            {m.complaints.categoryOther}
-          </span>
-        )}
+      <li key={c.id} className="flex items-start gap-2.5 px-1.5 py-2.5">
+        <TintTile look={complaintLook(c.description)} />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-3 whitespace-pre-wrap text-[12px] leading-[17px] text-[#DCE4EE]">{c.description}</p>
-          <p className="mt-0.5 truncate text-[10.5px] text-sidebar-muted">
-            {c.createdBy.name.split(' ')[0]} · {when}
+          <NoteText quiet className="line-clamp-3 text-[13px] font-medium leading-[18px] text-p-text">
+            {c.description}
+          </NoteText>
+          <p className="mt-0.5 truncate text-[11px] leading-[15px] text-p-muted">
+            {c.createdBy.name.split(' ')[0]}, {when}
           </p>
         </div>
+        {c.category === 'ROOM' && c.room && <RoomBadge number={c.room.roomNumber} className="mt-1" />}
       </li>
     );
   };
@@ -154,7 +156,7 @@ export function ComplaintsBoard() {
   const empty = !listQ.isLoading && (listQ.data ?? []).length === 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader
         title={m.nav.complaintsTitle}
         sub={
@@ -170,20 +172,14 @@ export function ComplaintsBoard() {
       <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
         {top.length > 0 && (
           <>
-            <SectionLabel right={<span className="text-[10.5px] text-[#6B7C93]">{m.panel.topRoomsHint}</span>}>
+            <SectionLabel className="!pt-1" right={<span className="text-[10.5px] text-p-muted">{m.panel.topRoomsHint}</span>}>
               {m.panel.topRooms}
             </SectionLabel>
-            <ul className="mx-3 space-y-2 rounded-[12px] border border-[#2D3A4F] bg-[#1F2938] px-3 py-2.5">
-              {top.map((t) => (
-                <li key={t.roomId} className="flex items-center gap-2.5">
-                  <RoomBadge number={t.roomNumber} />
-                  <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                    <span
-                      className="block h-full rounded-full bg-[#5B87B3]"
-                      style={{ width: `${Math.max(6, Math.round((t.count / topMax) * 100))}%` }}
-                    />
-                  </span>
-                  <span className="w-7 shrink-0 text-right text-[12px] font-medium tabular-nums text-[#CFE0F1]">{t.count}×</span>
+            <ul className="mx-2.5 grid grid-cols-3 gap-1.5">
+              {top.map((t, i) => (
+                <li key={t.roomId} className={clsx('rounded-[14px] px-2 py-2.5 text-center', HEAT[i])}>
+                  <span className="block text-[19px] font-semibold leading-[23px] tracking-[-0.02em] tabular-nums">{t.roomNumber}</span>
+                  <span className="block text-[11px] font-medium leading-[15px]">{interpolate(m.complaints.times, { count: t.count })}</span>
                 </li>
               ))}
             </ul>
@@ -199,19 +195,19 @@ export function ComplaintsBoard() {
             {groups.today.length > 0 && (
               <>
                 <SectionLabel>{m.panel.today}</SectionLabel>
-                <ul className="px-3">{groups.today.map((c) => entry(c, false))}</ul>
+                <ul className="rows mx-2">{groups.today.map((c) => entry(c, false))}</ul>
               </>
             )}
             {groups.week.length > 0 && (
               <>
                 <SectionLabel>{m.panel.thisWeek}</SectionLabel>
-                <ul className="px-3">{groups.week.map((c) => entry(c, true))}</ul>
+                <ul className="rows mx-2">{groups.week.map((c) => entry(c, true))}</ul>
               </>
             )}
             {groups.earlier.length > 0 && (
               <>
                 <SectionLabel>{m.panel.earlier}</SectionLabel>
-                <ul className="px-3">{groups.earlier.map((c) => entry(c, true))}</ul>
+                <ul className="rows mx-2">{groups.earlier.map((c) => entry(c, true))}</ul>
               </>
             )}
           </>

@@ -16,7 +16,7 @@ import {
 } from '@/lib/bernticket-api';
 import { addDaysIso, localTodayIso } from '@/lib/emma-dates';
 import { Alert, Icon } from '@/components/bernticket/bt-ui';
-import { AddButton, AreaHeader } from '@/components/ui/panel-ui';
+import { IconTile, Notice, SectionLabel, card, AddButton, AreaHeader } from '@/components/ui/panel-ui';
 import { TicketCard, TicketRow } from '@/components/bernticket/TicketItem';
 import { TicketForm, type TicketFormValues } from '@/components/bernticket/TicketForm';
 import { CancelSheet, PdfSheet, TwoFaSheet } from '@/components/bernticket/BtSheets';
@@ -45,15 +45,14 @@ function errorText(e: unknown, fallback: string): string {
 
 function SkeletonRows() {
   return (
-    <ul aria-hidden className="animate-pulse">
+    <ul aria-hidden className={clsx(card, 'mx-2.5 mt-2.5 animate-pulse divide-y divide-p-line')}>
       {[0, 1, 2, 3].map((i) => (
-        <li key={i} className="flex items-center gap-2.5 border-t border-[#243044] px-3 py-3">
-          <span className="h-[7px] w-[7px] rounded-full bg-white/10" />
+        <li key={i} className="flex items-center gap-2.5 px-3 py-3">
           <span className="flex-1 space-y-1.5">
-            <span className="block h-2.5 w-2/3 rounded bg-white/10" />
-            <span className="block h-2 w-1/3 rounded bg-white/[0.06]" />
+            <span className="block h-2.5 w-2/3 rounded bg-p-tile" />
+            <span className="block h-2 w-1/3 rounded bg-p-tile" />
           </span>
-          <span className="h-4 w-14 rounded-[7px] bg-white/[0.07]" />
+          <span className="h-4 w-14 rounded-[7px] bg-p-tile" />
         </li>
       ))}
     </ul>
@@ -61,7 +60,7 @@ function SkeletonRows() {
 }
 
 export function BernTicketBoard() {
-  const { m } = useI18n();
+  const { m, intl } = useI18n();
   const b = m.bernticket;
   const qc = useQueryClient();
   const canWrite = usePermission('BERNTICKET_WRITE');
@@ -195,7 +194,7 @@ export function BernTicketBoard() {
   }
 
   if (!canRead) {
-    return <p className="p-3 text-[11px] text-sidebar-muted">{m.nav.noPermission}</p>;
+    return <p className="p-3 text-[11px] text-p-muted">{m.nav.noPermission}</p>;
   }
 
   const sheets = (
@@ -232,15 +231,7 @@ export function BernTicketBoard() {
           }}
         />
       )}
-      {notice && (
-        <div
-          role="status"
-          className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex items-center gap-2 rounded-xl border border-[#2F5443] bg-[#1F332B] px-3 py-2 text-[12px] text-[#CDEBDA] shadow-lift"
-        >
-          <Icon name="check" size={14} className="text-[#7FCFA0]" />
-          <span className="min-w-0 truncate">{notice}</span>
-        </div>
-      )}
+      {notice && <Notice>{notice}</Notice>}
     </>
   );
 
@@ -257,7 +248,7 @@ export function BernTicketBoard() {
             ticketsAmount: Math.max(1, view.ticket.ticketsAmount),
           });
     return (
-      <div className="flex h-full min-h-0 flex-col bg-sidebar">
+      <div className="flex h-full min-h-0 flex-col bg-p-canvas">
         <TicketForm
           key={view.kind === 'edit' ? view.ticket.id : 'create'}
           mode={view.kind}
@@ -306,11 +297,27 @@ export function BernTicketBoard() {
         }}
       />
     ) : (
-      <TicketRow key={t.id} ticket={t} onOpen={() => setOpenId(t.id)} />
+      <TicketRow key={t.id} ticket={t} withDay={!!query} onOpen={() => setOpenId(t.id)} />
     );
 
+  /** The last tickets under the day they were made. */
+  const days: [string, BtTicket[]][] = [];
+  if (!query) {
+    const key = (d: Date) => d.toDateString();
+    const now = new Date();
+    const before = new Date(now);
+    before.setDate(before.getDate() - 1);
+    for (const t of list) {
+      const d = new Date(t.createdAt);
+      const label = key(d) === key(now) ? b.today : key(d) === key(before) ? b.yesterday : d.toLocaleDateString(intl, { weekday: 'long', day: 'numeric', month: 'long' });
+      const last = days[days.length - 1];
+      if (last?.[0] === label) last[1].push(t);
+      else days.push([label, [t]]);
+    }
+  }
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader
         title={b.title}
         actions={
@@ -321,9 +328,9 @@ export function BernTicketBoard() {
               onClick={() => askTwoFa(() => undefined)}
               title={b.twoFaPending}
               aria-label={b.twoFaPending}
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-[#3A3222] px-2 text-[11px] font-medium text-[#F2D49B] transition hover:bg-[#4A3F2A]"
+              className="inline-flex h-8 items-center gap-1 rounded-[10px] bg-p-amber-bg px-2 text-[11.5px] font-semibold text-p-amber transition hover:opacity-80"
             >
-              <Icon name="lock" size={11} />
+              <Icon name="lock" size={14} />
               2FA
             </button>
           )}
@@ -331,7 +338,7 @@ export function BernTicketBoard() {
           </>
         }
       />
-      <div className="shrink-0 border-b border-[#243044] px-3 py-2.5">
+      <div className="shrink-0 px-2.5 pb-1">
         <form
           className="flex gap-1.5"
           role="search"
@@ -341,21 +348,21 @@ export function BernTicketBoard() {
           }}
         >
           <label className="relative flex min-w-0 flex-1 items-center">
-            <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 text-sidebar-muted" />
+            <Icon name="search" size={17} className="pointer-events-none absolute left-2.5 text-p-muted" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={b.searchPlaceholder}
               aria-label={b.searchPlaceholder}
-              className="h-9 w-full min-w-0 rounded-[10px] border border-white/[0.12] bg-white/[0.05] pl-8 pr-8 text-[12px] text-white placeholder:text-sidebar-muted/80 transition hover:border-white/20 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25 [&::-webkit-search-cancel-button]:hidden"
+              className="h-10 w-full min-w-0 rounded-[12px] border border-p-line bg-p-surface shadow-soft pl-[34px] pr-8 text-[13px] text-p-text placeholder:text-p-muted transition hover:border-p-ring focus:border-p-focus focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
                 aria-label={b.clearSearch}
-                className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-sidebar-muted transition hover:bg-white/10 hover:text-white"
+                className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-p-muted transition hover:bg-p-hover hover:text-p-text"
               >
                 <Icon name="x" size={12} />
               </button>
@@ -364,9 +371,7 @@ export function BernTicketBoard() {
         </form>
       </div>
 
-      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain pb-14">
-        {!query && <p className="px-3 pb-1.5 pt-3 text-[11px] font-medium text-sidebar-muted">{b.recent}</p>}
-
+      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
         {loading ? (
           <SkeletonRows />
         ) : failed ? (
@@ -375,7 +380,7 @@ export function BernTicketBoard() {
             <button
               type="button"
               onClick={() => void (query ? searchQ.refetch() : recentQ.refetch())}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] px-3 text-[12px] text-slate-100 transition hover:bg-white/[0.09]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-p-edge bg-p-surface px-3 text-[12px] text-p-text transition hover:bg-p-hover"
             >
               <Icon name="refresh" size={13} />
               {m.common.retry}
@@ -384,17 +389,15 @@ export function BernTicketBoard() {
         ) : list.length === 0 ? (
           query ? (
             <div className="flex flex-col items-center px-4 py-8 text-center">
-              <span className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-sidebar-muted">
-                <Icon name="ticket" size={18} />
-              </span>
-              <p className="text-[12px] text-slate-300">{interpolate(b.notFound, { query })}</p>
+              <IconTile name="ticket" size={42} className="mb-3" />
+              <p className="text-[12px] text-p-soft">{interpolate(b.notFound, { query })}</p>
               {canWrite && (
                 <button
                   type="button"
                   onClick={() =>
                     startCreate(/^\d+$/.test(query) ? { bookingNumber: query } : { guestName: query })
                   }
-                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-action px-3 text-[12px] font-semibold text-white transition hover:bg-[#4a82b5]"
+                  className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-p-action px-3 text-[12px] font-semibold text-white transition hover:bg-p-action-hover"
                 >
                   <Icon name="plus" size={13} />
                   {b.createTicket}
@@ -402,14 +405,21 @@ export function BernTicketBoard() {
               )}
             </div>
           ) : (
-            <p className="px-3 py-6 text-center text-[12px] text-sidebar-muted">{b.recentEmpty}</p>
+            <p className="px-3 py-6 text-center text-[12px] text-p-muted">{b.recentEmpty}</p>
           )
+        ) : !query ? (
+          days.map(([label, group]) => (
+            <section key={label}>
+              <SectionLabel>{label.charAt(0).toLocaleUpperCase(intl) + label.slice(1)}</SectionLabel>
+              <ul className="mx-2 divide-y divide-p-line">{group.map(renderTicket)}</ul>
+            </section>
+          ))
         ) : (
-          <ul className={clsx(query && 'pt-1.5')}>
+          <ul className={clsx('mx-2 divide-y divide-p-line', query && 'mt-1')}>
             {query && expandedId === results[0]?.id && results.length > 1 ? (
               <>
                 {renderTicket(results[0])}
-                <li className="px-3 pb-1.5 pt-2 text-[11px] font-medium text-sidebar-muted">{b.moreResults}</li>
+                <li className="bg-p-hover px-3 py-1.5 text-[11px] font-semibold text-p-muted">{b.moreResults}</li>
                 {results.slice(1).map(renderTicket)}
               </>
             ) : (

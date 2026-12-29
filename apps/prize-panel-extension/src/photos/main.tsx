@@ -5,6 +5,7 @@ import { openPhotoView } from '@web/components/team-chat/photo-view';
 import { Avatar } from '@/components/Avatar';
 import { takePhotos } from '@/lib/photos';
 import { PANEL_MESSAGE } from '@/lib/storage';
+import { applyTheme, loadTheme } from '@/lib/theme';
 import '../panel/index.css';
 import './photos.css';
 
@@ -12,8 +13,9 @@ import './photos.css';
 const tell = (type: string) => window.parent.postMessage({ type }, '*');
 const close = () => tell(PANEL_MESSAGE.photosClose);
 
-void takePhotos().then((set) => {
+void Promise.all([takePhotos(), loadTheme()]).then(([set, theme]) => {
   if (!set) return close();
+  applyTheme(theme);
   const { urls, videos, index, name, avatarUrl, time, alt, labels, keyboard } = set;
   const view = openPhotoView({
     items: urls.map((src, i) => ({ src, video: videos[i] })),

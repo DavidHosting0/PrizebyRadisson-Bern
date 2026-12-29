@@ -1,8 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { Avatar } from '@/components/Avatar';
-import type { ChatUiStrings } from '@/lib/chat-ui';
+import { api } from '@/lib/api';
+import { usePermission } from '@/lib/auth-context';
+import { chatUi, type ChatUiStrings } from '@/lib/chat-ui';
+import { setOpenStrip, useOpenStrip } from '@/lib/open-strip';
+import { useI18n } from '@/i18n';
 import { Icon } from '@/components/ui/Icon';
 
 /* Building blocks of the team chat feed in the side panel (≈300px wide). */
@@ -53,24 +58,6 @@ export function formatAuthor(name: string, titlePrefix?: string | null) {
   return p ? `${p} · ${name}` : name;
 }
 
-const NAME_COLORS = [
-  'text-rose-300',
-  'text-amber-300',
-  'text-emerald-300',
-  'text-teal-300',
-  'text-sky-300',
-  'text-indigo-300',
-  'text-fuchsia-300',
-  'text-lime-300',
-];
-
-/** Same name → same colour, so people are easy to tell apart. */
-export function nameColorFor(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return NAME_COLORS[h % NAME_COLORS.length];
-}
-
 export function isRequestOpen(r: ReqRow): boolean {
   return r.status === 'CREATED' || r.status === 'OPEN' || r.status === 'CLAIMED' || r.status === 'IN_PROGRESS';
 }
@@ -80,14 +67,6 @@ export function isDamageOpen(d: DmgRow): boolean {
 }
 
 type Tone = 'amber' | 'blue' | 'green' | 'red' | 'grey';
-
-const PILL_TONE: Record<Tone, string> = {
-  amber: 'bg-[#3A3222] text-[#F2D49B]',
-  blue: 'bg-[#22344A] text-[#9CC3E6]',
-  green: 'bg-[#22382F] text-[#A9DDBF]',
-  red: 'bg-[#3A2B35] text-[#F0B4B4]',
-  grey: 'bg-[#243044] text-[#B9C6D6]',
-};
 
 const DAMAGE_TONE: Record<DamageStatus, Tone> = {
   REPORTED: 'amber',
@@ -131,19 +110,10 @@ function requestClaimLine(r: ReqRow, ui: ChatUiStrings): string | null {
 }
 
 export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span
-      className={clsx(
-        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-px text-[10.5px] font-medium leading-4',
-        PILL_TONE[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
+  return <span className={clsx('ch-pill', tone !== 'grey' && `is-${tone}`)}>{children}</span>;
 }
 
-/** Avatar · name · department … time, above someone else's message or card. */
+/** First line inside a bubble or card: name and department, time at the right; the avatar stands beside it. */
 export function AuthorLine({
   name,
   titlePrefix,
@@ -153,18 +123,16 @@ export function AuthorLine({
   name: string;
   titlePrefix?: string | null;
   avatarUrl?: string | null;
-  time: string;
+  time?: string;
 }) {
   const dept = titleLabel(titlePrefix);
   return (
-    <div className="mb-[3px] flex min-w-0 items-center gap-1.5">
-      <Avatar name={name} url={avatarUrl} size={22} />
-      <span className={clsx('max-w-[60%] shrink-0 truncate text-[12px] font-medium', nameColorFor(name))}>
-        {name}
-      </span>
-      {dept && <span className="min-w-0 truncate text-[11px] text-[#7C8AA0]">{dept}</span>}
-      <span className="ml-auto shrink-0 pl-1 text-[11px] tabular-nums text-[#7C8AA0]">{time}</span>
-    </div>
+    <span className="ch-author">
+      <Avatar name={name} url={avatarUrl} size={26} className="ch-avatar" />
+      <span className="ch-name">{name}</span>
+      {dept && <span className="ch-role">{dept}</span>}
+      {time && <span className="ch-time">{time}</span>}
+    </span>
   );
 }
 
@@ -183,29 +151,22 @@ export function PhotoLightbox({ url, alt, onClose }: { url: string; alt: string;
   );
 }
 
-function CollapseButton({ onClick, label }: { onClick: () => void; label: string }) {
+function FoldButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="-mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-sidebar-muted hover:bg-white/10 hover:text-white"
-    >
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M6 15l6-6 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="ch-fold">
+      <Icon name="minus" size={13} />
     </button>
   );
 }
 
-/** Compact damage card: 56px photo on the left, status control below. */
+/** Damage report: what it is, small photo, three steps and one button for the next step. */
 export function DamageCard({
   dmg,
   ui,
   canUpdate,
   pending,
   flash,
+  author,
   onStatus,
   onCollapse,
 }: {
@@ -214,74 +175,41 @@ export function DamageCard({
   canUpdate: boolean;
   pending: boolean;
   flash?: boolean;
+  author?: ReactNode;
   onStatus: (status: DamageStatus) => void;
   onCollapse?: () => void;
 }) {
   const [photoOpen, setPhotoOpen] = useState(false);
+  const step = Math.max(0, DAMAGE_STATUSES.indexOf(dmg.status as DamageStatus));
+  const next = DAMAGE_STATUSES[step + 1];
   return (
-    <div
-      className={clsx(
-        'rounded-[12px] rounded-tl-[4px] border border-[#2F4766] bg-[#1F2C40] p-2.5 transition-shadow',
-        flash && 'ring-2 ring-action/70',
-      )}
-    >
-      <div className="flex gap-2">
+    <div className={clsx('ch-card', flash && 'is-flash')}>
+      {author}
+      <div className="flex items-start gap-2">
+        <span className="ch-tile"><Icon name="wrench" size={18} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="ch-title">{ui.damageType(dmg.damageType)}</span>
+          <span className="ch-sub">{ui.damageShort(dmg.room.roomNumber)}</span>
+        </span>
+        {onCollapse && <FoldButton onClick={onCollapse} label={ui.toggleDetails} />}
         {dmg.photoUrl && (
-          <button
-            type="button"
-            onClick={() => setPhotoOpen(true)}
-            className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-white/5"
-            aria-label={ui.photoAlt}
-          >
+          <button type="button" onClick={() => setPhotoOpen(true)} className="h-11 w-11 shrink-0 overflow-hidden rounded-[9px] bg-p-tile" aria-label={ui.photoAlt}>
             <img src={dmg.photoUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           </button>
         )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-1">
-            <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[#F0B4B4]">
-              <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-[#3A2B35]">
-                <Icon name="wrench" size={11} />
-              </span>
-              <span className="truncate">{ui.damageShort(dmg.room.roomNumber)}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-1">
-              <Pill tone={damageTone(dmg.status)}>{damageStatusLabel(dmg.status, ui)}</Pill>
-              {onCollapse && <CollapseButton onClick={onCollapse} label={ui.toggleDetails} />}
-            </span>
-          </div>
-          <p className="mt-1 text-[13px] font-medium leading-snug text-white">{ui.damageType(dmg.damageType)}</p>
-          {dmg.description.trim() && (
-            <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#CBD5E1]">{dmg.description.trim()}</p>
-          )}
-        </div>
       </div>
-      {canUpdate && (
-        <div role="radiogroup" aria-label={ui.damageReport} className="mt-2 flex overflow-hidden rounded-[9px] border border-[#2F4766]">
-          {DAMAGE_STATUSES.map((s, i) => {
-            const active = dmg.status === s;
-            return (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                disabled={pending || active}
-                onClick={() => onStatus(s)}
-                className={clsx(
-                  'min-w-0 flex-1 truncate px-1 py-1 text-center text-[12px] transition-colors disabled:cursor-default',
-                  i > 0 && 'border-l border-[#2F4766]',
-                  active ? PILL_TONE[DAMAGE_TONE[s]] : 'text-sidebar-muted hover:bg-white/5 hover:text-white',
-                )}
-              >
-                {damageStatusLabel(s, ui)}
-              </button>
-            );
-          })}
-        </div>
+      {dmg.description.trim() && <p className="mt-2 text-[12.5px] leading-[17px] text-p-text">{dmg.description.trim()}</p>}
+      <ol className="ch-steps" aria-label={ui.damageReport}>
+        {DAMAGE_STATUSES.map((st, i) => (
+          <li key={st} className={clsx(i <= step && 'is-done', i === step && 'is-now')}>{damageStatusLabel(st, ui)}</li>
+        ))}
+      </ol>
+      {canUpdate && next && (
+        <button type="button" disabled={pending} onClick={() => onStatus(next)} className="ch-next">
+          {next === 'ACKNOWLEDGED' ? ui.acknowledge : ui.markDone}
+        </button>
       )}
-      {photoOpen && dmg.photoUrl && (
-        <PhotoLightbox url={dmg.photoUrl} alt={ui.photoAlt} onClose={() => setPhotoOpen(false)} />
-      )}
+      {photoOpen && dmg.photoUrl && <PhotoLightbox url={dmg.photoUrl} alt={ui.photoAlt} onClose={() => setPhotoOpen(false)} />}
     </div>
   );
 }
@@ -290,39 +218,35 @@ export function RequestCard({
   req,
   ui,
   flash,
+  author,
   actions,
   onCollapse,
 }: {
   req: ReqRow;
   ui: ChatUiStrings;
   flash?: boolean;
+  author?: ReactNode;
   actions?: ReactNode;
   onCollapse?: () => void;
 }) {
   const claimLine = requestClaimLine(req, ui);
   return (
-    <div
-      className={clsx(
-        'rounded-[12px] rounded-tl-[4px] border border-[#2F4766] bg-[#1F2C40] p-2.5 transition-shadow',
-        flash && 'ring-2 ring-action/70',
-      )}
-    >
-      <div className="flex items-center justify-between gap-1">
-        <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[#9CC3E6]">
-          <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] bg-[#22344A]">
-            <Icon name="concierge" size={11} />
-          </span>
-          <span className="truncate">{ui.requestShort(req.room.roomNumber)}</span>
+    <div className={clsx('ch-card', flash && 'is-flash')}>
+      {author}
+      <div className="flex items-start gap-2">
+        <span className="ch-tile"><Icon name="concierge" size={18} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="ch-title">{req.type.label}</span>
+          <span className="ch-sub">{ui.requestShort(req.room.roomNumber)}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-1">
-          {req.priority === 'URGENT' && isRequestOpen(req) && <Pill tone="red">{ui.urgent}</Pill>}
-          <Pill tone={requestTone(req.status)}>{requestStatusLabel(req.status, ui)}</Pill>
-          {onCollapse && <CollapseButton onClick={onCollapse} label={ui.toggleDetails} />}
-        </span>
+        {onCollapse && <FoldButton onClick={onCollapse} label={ui.toggleDetails} />}
       </div>
-      <p className="mt-1 text-[13px] font-medium leading-snug text-white">{req.type.label}</p>
-      {claimLine && <p className="mt-0.5 text-[12px] text-sidebar-muted">{claimLine}</p>}
-      {actions && <div className="mt-1.5 flex flex-wrap gap-1.5">{actions}</div>}
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {req.priority === 'URGENT' && isRequestOpen(req) && <Pill tone="red">{ui.urgent}</Pill>}
+        <Pill tone={requestTone(req.status)}>{requestStatusLabel(req.status, ui)}</Pill>
+      </div>
+      {claimLine && <p className="mt-1.5 text-[11.5px] leading-4 text-p-muted">{claimLine}</p>}
+      {actions && <div className="mt-2 flex flex-wrap gap-1.5">{actions}</div>}
     </div>
   );
 }
@@ -344,19 +268,10 @@ export function SlimLine({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-expanded={false}
-      className={clsx(
-        'flex w-full items-center gap-2 rounded-[10px] border border-[#243044] px-2.5 py-1.5 text-left text-[12px] text-sidebar-muted transition-colors hover:bg-white/[0.04]',
-        flash && 'ring-2 ring-action/70',
-      )}
-    >
-      <span className={clsx('h-[7px] w-[7px] shrink-0 rounded-full', done ? 'bg-[#3D9A6A]' : 'bg-[#64748B]')} />
+    <button type="button" onClick={onClick} title={title} aria-expanded={false} className={clsx('ch-slim', flash && 'is-flash')}>
+      <span className={clsx('ch-tile', done && 'is-done')}><Icon name={done ? 'done' : 'ban'} size={16} /></span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      <span className={clsx('shrink-0', done ? 'text-[#7FC79E]' : 'text-sidebar-muted')}>{status}</span>
+      <Pill tone={done ? 'green' : 'grey'}>{status}</Pill>
     </button>
   );
 }
@@ -377,7 +292,8 @@ export function OpenStrip({
   ui: ChatUiStrings;
   onJump: (feedKey: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const { small, open } = useOpenStrip();
+  useEffect(() => () => setOpenStrip({ open: false }), []);
   const entries = useMemo<OpenEntry[]>(
     () =>
       [
@@ -386,44 +302,43 @@ export function OpenStrip({
       ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()),
     [requests, damages],
   );
-  if (entries.length === 0) return null;
+  if (entries.length === 0 || (small && !open)) return null;
 
-  const summary = [
+  const lines = [
     requests.length > 0 ? ui.openRequests(requests.length) : null,
     damages.length > 0 ? ui.openDamages(damages.length) : null,
   ]
-    .filter(Boolean)
-    .join(' · ');
+    .filter(Boolean);
 
   return (
-    <div className="shrink-0 border-b border-[#4A3D25] bg-[#2B2519]">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full items-center gap-2 px-2.5 py-[7px] text-left text-[12px]"
-      >
-        <span className="h-2 w-2 shrink-0 rounded-full bg-[#E0B25C]" />
-        <span className="min-w-0 flex-1 truncate text-[#F2D49B]">{summary}</span>
-        <span className="shrink-0 font-medium text-[#9CC3E6]">{open ? ui.hide : ui.show}</span>
+    <div className="ch-strip">
+      <div className="flex">
+      <button type="button" onClick={() => setOpenStrip({ open: !open, small: false })} aria-expanded={open} className="ch-strip-row">
+        <span className="ch-tile is-open"><Icon name="concierge" size={17} /></span>
+        <span className="min-w-0 flex-1 leading-[15px]">
+          <span className="block truncate">{lines[0]}</span>
+          {lines[1] && <span className="block truncate text-[11px] font-medium leading-[14px] text-p-muted">{lines[1]}</span>}
+        </span>
+        <span className="shrink-0 text-[11.5px] font-medium text-p-muted">{open ? ui.hide : ui.show}</span>
       </button>
+      <button type="button" onClick={() => setOpenStrip({ open: false, small: true })} className="ch-strip-min" title={ui.minimize} aria-label={ui.minimize}><Icon name="minus" size={13} /></button>
+      </div>
       {open && (
-        <ul className="max-h-[45vh] overflow-y-auto overscroll-contain border-t border-[#4A3D25]/70 bg-sidebar py-0.5">
+        <ul className="max-h-[45vh] divide-y divide-p-line overflow-y-auto overscroll-contain border-t border-p-line">
           {entries.map((e) => (
             <li key={e.key}>
               <button
                 type="button"
                 onClick={() => {
-                  setOpen(false);
+                  setOpenStrip({ open: false });
                   onJump(e.key);
                 }}
-                className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left text-[12px] hover:bg-white/5"
+                className="flex w-full items-center gap-2 px-2 py-1.5 text-left hover:bg-p-hover"
               >
-                <span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', e.kind === 'req' ? 'bg-[#9CC3E6]' : 'bg-[#F0B4B4]')} />
-                <span className="min-w-0 flex-1 truncate text-white">
-                  {e.kind === 'req'
-                    ? `${ui.requestShort(e.req.room.roomNumber)} · ${e.req.type.label}`
-                    : `${ui.damageShort(e.dmg.room.roomNumber)} · ${ui.damageType(e.dmg.damageType)}`}
+                <span className="ch-tile !h-7 !w-7"><Icon name={e.kind === 'req' ? 'concierge' : 'wrench'} size={16} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-medium leading-4 text-p-text">{e.kind === 'req' ? e.req.type.label : ui.damageType(e.dmg.damageType)}</span>
+                  <span className="block truncate text-[11px] leading-[14px] text-p-muted">{e.kind === 'req' ? ui.requestShort(e.req.room.roomNumber) : ui.damageShort(e.dmg.room.roomNumber)}</span>
                 </span>
                 {e.kind === 'req' ? (
                   <Pill tone={e.req.priority === 'URGENT' ? 'red' : requestTone(e.req.status)}>
@@ -438,5 +353,53 @@ export function OpenStrip({
         </ul>
       )}
     </div>
+  );
+}
+
+/** The same bar in its small size: the number of open requests and damage reports next to the switch. */
+export function OpenStripButton({ onOpen }: { onOpen?: () => void }) {
+  const { locale } = useI18n();
+  const ui = chatUi(locale);
+  const { small, open } = useOpenStrip();
+  const canReadDamage = usePermission('DAMAGE_REPORT_READ');
+  // The same lists as in the chat, so nothing is loaded twice.
+  const { data: requests = [] } = useQuery({
+    queryKey: ['service-requests'],
+    queryFn: () => api<ReqRow[]>('/service-requests'),
+    enabled: small,
+    refetchInterval: 8_000,
+  });
+  const { data: damages = [] } = useQuery({
+    queryKey: ['damage-reports'],
+    queryFn: () => api<DmgRow[]>('/damage-reports'),
+    enabled: small && canReadDamage,
+    refetchInterval: 8_000,
+  });
+  const openRequests = requests.filter(isRequestOpen);
+  const openDamages = damages.filter(isDamageOpen);
+  const count = openRequests.length + openDamages.length;
+  if (!small || open || count === 0) return null;
+
+  const summary = [
+    openRequests.length > 0 ? ui.openRequests(openRequests.length) : null,
+    openDamages.length > 0 ? ui.openDamages(openDamages.length) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <button
+      type="button"
+      className="ch-mini"
+      title={summary}
+      aria-label={summary}
+      aria-expanded={false}
+      onClick={() => {
+        setOpenStrip({ open: true });
+        onOpen?.();
+      }}
+    >
+      <span className={clsx('ch-tile is-open', openRequests.some((r) => r.priority === 'URGENT') && 'is-urgent')}><Icon name="concierge" size={16} /></span>
+      <span key={count} className="ch-mini-count">{count}</span>
+    </button>
   );
 }

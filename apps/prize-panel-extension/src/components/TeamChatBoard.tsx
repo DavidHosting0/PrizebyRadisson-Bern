@@ -52,7 +52,7 @@ import { ChatPhotos, PickedPhotos, type PickedPhoto } from '@/components/team-ch
 import { AnnouncementBanner } from '@/components/team-chat/Announcements';
 import { ConfirmDelete } from '@/components/team-chat/ConfirmDelete';
 import { MessageMenu } from '@/components/team-chat/MessageMenu';
-import { AreaHeader, SendButton } from '@/components/ui/panel-ui';
+import { AreaHeader, Icon, SendButton, composeBox } from '@/components/ui/panel-ui';
 import { useI18n } from '@/i18n';
 
 type ReactionSummary = {
@@ -158,7 +158,7 @@ function MentionText({
     const hit = byName.get(mentionText.toLowerCase());
     if (hit) {
       parts.push(
-        <span key={`${start}-${hit.id}`} className="font-semibold text-sky-300">
+        <span key={`${start}-${hit.id}`} className="ch-mention">
           @{mentionText}
         </span>,
       );
@@ -278,7 +278,7 @@ function MentionComposer({
         ref={textareaRef}
         rows={1}
         disabled={disabled}
-        className="block max-h-20 min-h-[36px] w-full resize-none rounded-[18px] border border-white/[0.1] bg-white/[0.05] px-3.5 py-[8px] text-[12px] leading-[18px] text-white placeholder:text-sidebar-muted/80 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25 disabled:opacity-50 [&::placeholder]:overflow-hidden [&::placeholder]:text-ellipsis [&::placeholder]:whitespace-nowrap"
+        className="ch-input"
         placeholder={placeholder}
         value={value}
         onChange={onInputChange}
@@ -287,7 +287,7 @@ function MentionComposer({
         autoComplete="off"
       />
       {mentionQuery !== null && suggestions.length > 0 && (
-        <ul className="absolute bottom-full left-0 z-30 mb-1 max-h-36 w-full overflow-y-auto rounded-lg border border-white/15 bg-sidebar-hover py-0.5 shadow-lift">
+        <ul className="absolute -left-10 bottom-full z-30 mb-3 max-h-40 w-[236px] overflow-y-auto rounded-[14px] border border-p-line bg-p-surface py-1 shadow-lift">
           {suggestions.map((u, i) => (
             <li key={u.id}>
               <button
@@ -295,8 +295,8 @@ function MentionComposer({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pickMention(u)}
                 className={clsx(
-                  'flex w-full items-center gap-2 px-2 py-1.5 text-left text-[11px]',
-                  i === highlightIdx ? 'bg-white/15 text-white' : 'text-slate-200 hover:bg-white/10',
+                  'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12px]',
+                  i === highlightIdx ? 'bg-p-hover text-p-text' : 'text-p-text hover:bg-p-hover',
                 )}
               >
                 <Avatar name={u.name} url={u.avatarUrl} size={22} />
@@ -317,12 +317,15 @@ function MessageBody({
   mentions,
   ui,
   locale,
+  time,
 }: {
   msg: ChatMsg;
   mentions?: ChatAuthor[];
   ui: ChatUiStrings;
   locale: string;
+  time?: string;
 }) {
+  const { m } = useI18n();
   const [showOriginal, setShowOriginal] = useState(false);
   const hasTranslation = !!msg.isTranslated && !!msg.bodyTranslated;
   const displayBody = hasTranslation && showOriginal ? msg.bodyTranslated! : msg.body;
@@ -340,33 +343,23 @@ function MessageBody({
       {hasText && (
         <MentionText body={displayBody} mentions={mentions} className="text-[13px] leading-snug" />
       )}
+      {time && <span className="ch-foot ch-time">{time}</span>}
       {hasTranslation && hasText && (
-        <div className="mt-0.5 flex items-center gap-0.5">
-          {!showOriginal ? (
-            <span className="min-w-0 flex-1 truncate text-right text-[11px] leading-none text-sidebar-muted/80">
-              {ui.aiTranslated}
-            </span>
-          ) : (
-            <span className="min-w-0 flex-1" />
-          )}
-          <button
-            type="button"
-            onClick={() => setShowOriginal((v) => !v)}
-            title={showOriginal ? ui.showTranslation : ui.showOriginal}
-            aria-label={showOriginal ? ui.showTranslation : ui.showOriginal}
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-sky-300/90 hover:bg-white/10 hover:text-sky-200"
+        <span className="ch-translated">
+          <Icon name="translate" size={15} />
+          <span className="min-w-0 truncate">{showOriginal ? m.direct.originalText : m.direct.aiTranslated}</span>
+          <span
+            role="button"
+            tabIndex={0}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowOriginal((v) => !v);
+            }}
+            className="ml-auto shrink-0 cursor-pointer font-semibold text-p-text hover:underline"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path
-                d="M7 8h11l-2.5-2.5M18 16H7l2.5 2.5"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
+            {showOriginal ? ui.showTranslation : ui.showOriginal}
+          </span>
+        </span>
       )}
     </>
   );
@@ -805,7 +798,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
   }
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="relative flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader title={tx.nav.chatTitle} />
       {top}
       <AnnouncementBanner />
@@ -816,27 +809,25 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2 pt-1"
+        className="ch-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 pt-0.5"
       >
         {!chatReady && (
-          <p className="py-4 text-center text-[11px] text-sidebar-muted">{ui.loading}</p>
+          <p className="py-4 text-center text-[11px] text-p-muted">{ui.loading}</p>
         )}
         {chatReady && !isLoading && feedCount === 0 && (
-          <p className="py-6 text-center text-[11px] text-sidebar-muted">{ui.empty}</p>
+          <p className="py-6 text-center text-[11px] text-p-muted">{ui.empty}</p>
         )}
 
         {loadingOlder && (
-          <p className="pb-1 text-center text-[10px] text-sidebar-muted">{ui.loading}</p>
+          <p className="pb-1 text-center text-[10px] text-p-muted">{ui.loading}</p>
         )}
         <ul className="flex flex-col">
           {chatReady
             ? timeline.map((item) => {
             if (item.kind === 'day') {
               return (
-                <li key={item.key} className="mb-1 mt-2.5 flex justify-center">
-                  <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-sidebar-muted">
-                    {item.label}
-                  </span>
+                <li key={item.key} className="ch-day">
+                  {item.label}
                 </li>
               );
             }
@@ -846,7 +837,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
               const active = isRequestOpen(r);
               if (!active && !expandedFeed.has(item.key)) {
                 return (
-                  <li key={item.key} data-feed-key={item.key} className="mt-1.5 pl-7">
+                  <li key={item.key} data-feed-key={item.key} className="mt-2 pl-[33px]">
                     <SlimLine
                       label={`${ui.requestShort(r.room.roomNumber)} · ${r.type.label}`}
                       status={requestStatusLabel(r.status, ui)}
@@ -888,21 +879,10 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                 ) : null;
               return (
                 <li key={item.key} data-feed-key={item.key} className="mt-2.5">
-                  {r.createdBy ? (
-                    <AuthorLine
-                      name={r.createdBy.name}
-                      titlePrefix={r.createdBy.titlePrefix}
-                      avatarUrl={r.createdBy.avatarUrl}
-                      time={formatClock(r.createdAt, locale)}
-                    />
-                  ) : (
-                    <p className="mb-[3px] pl-7 text-[11px] tabular-nums text-[#7C8AA0]">
-                      {formatClock(r.createdAt, locale)}
-                    </p>
-                  )}
-                  <div className="pl-7">
+                  <div className="pl-[33px]">
                     <RequestCard
                       req={r}
+                      author={r.createdBy && <AuthorLine name={r.createdBy.name} titlePrefix={r.createdBy.titlePrefix} avatarUrl={r.createdBy.avatarUrl} time={formatClock(r.createdAt, locale)} />}
                       ui={ui}
                       flash={flashKey === item.key}
                       actions={actions}
@@ -918,7 +898,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
               const active = isDamageOpen(d);
               if (!active && !expandedFeed.has(item.key)) {
                 return (
-                  <li key={item.key} data-feed-key={item.key} className="mt-1.5 pl-7">
+                  <li key={item.key} data-feed-key={item.key} className="mt-2 pl-[33px]">
                     <SlimLine
                       label={`${ui.damageShort(d.room.roomNumber)} · ${ui.damageType(d.damageType)}`}
                       status={damageStatusLabel(d.status, ui)}
@@ -932,15 +912,10 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
               }
               return (
                 <li key={item.key} data-feed-key={item.key} className="mt-2.5">
-                  <AuthorLine
-                    name={d.reportedBy.name}
-                    titlePrefix={d.reportedBy.titlePrefix}
-                    avatarUrl={d.reportedBy.avatarUrl}
-                    time={formatClock(d.reportedAt, locale)}
-                  />
-                  <div className="pl-7">
+                  <div className="pl-[33px]">
                     <DamageCard
                       dmg={d}
+                      author={<AuthorLine name={d.reportedBy.name} titlePrefix={d.reportedBy.titlePrefix} avatarUrl={d.reportedBy.avatarUrl} time={formatClock(d.reportedAt, locale)} />}
                       ui={ui}
                       canUpdate={canUpdateDamage}
                       pending={patchDamageStatus.isPending}
@@ -963,15 +938,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                 key={item.key}
                 className={clsx('flex flex-col', mine ? 'items-end' : 'items-stretch', isHead ? 'mt-2.5' : 'mt-[3px]')}
               >
-                {!mine && isHead && (
-                  <AuthorLine
-                    name={m.author.name}
-                    titlePrefix={m.author.titlePrefix}
-                    avatarUrl={m.author.avatarUrl}
-                    time={formatClock(m.createdAt, locale)}
-                  />
-                )}
-                <div className={clsx('flex min-w-0 flex-col', mine ? 'max-w-[82%] items-end' : 'max-w-[calc(100%-36px)] items-start pl-7')}>
+                <div className={clsx('flex min-w-0 flex-col', mine ? 'max-w-[84%] items-end' : 'max-w-[96%] items-start pl-[33px]')}>
                   <button
                     type="button"
                     title={!mine && !isHead ? formatClock(m.createdAt, locale) : undefined}
@@ -985,28 +952,13 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                       if ((e.target as HTMLElement).closest('[data-reaction]')) return;
                       setMenu({ message: m, x: e.clientX, y: e.clientY });
                     }}
-                    className={clsx(
-                      'min-w-[44px] max-w-full px-2.5 py-1.5 text-left transition',
-                      mine
-                        ? 'rounded-[14px] rounded-br-[4px] bg-[#2B4A6B] text-[#E6F0FA]'
-                        : clsx('bg-[#212C3D] text-[#E2E8F0]', isHead ? 'rounded-[14px] rounded-tl-[4px]' : 'rounded-[14px]'),
-                      menu?.message.id === m.id && 'ring-2 ring-action/40',
-                      isTemp && 'opacity-70',
-                    )}
+                    className={clsx('ch-bubble', mine ? 'is-mine' : 'is-other', isHead && 'is-head', menu?.message.id === m.id && 'is-open', isTemp && 'opacity-70')}
                   >
+                    {!mine && isHead && <AuthorLine name={m.author.name} titlePrefix={m.author.titlePrefix} avatarUrl={m.author.avatarUrl} />}
                     {m.replyTo && (
-                      <div
-                        className={clsx(
-                          'mb-1 rounded-md border-l-2 px-1.5 py-0.5 text-[12px]',
-                          mine
-                            ? 'border-white/50 bg-black/15 text-white/80'
-                            : 'border-sky-400/60 bg-black/20 text-sidebar-muted',
-                        )}
-                      >
-                        <p className="font-medium">
-                          {m.replyTo.deleted
-                            ? ui.deletedMessage
-                            : formatAuthor(m.replyTo.author.name, m.replyTo.author.titlePrefix)}
+                      <div className="ch-quote">
+                        <p className="truncate font-semibold">
+                          {m.replyTo.deleted ? ui.deletedMessage : m.replyTo.author.name}
                         </p>
                         <p className="truncate">
                           {m.replyTo.deleted
@@ -1019,41 +971,30 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                         </p>
                       </div>
                     )}
-                    <MessageBody msg={m} mentions={m.mentions} ui={ui} locale={locale} />
-                    {mine && (
-                      <span className="mt-0.5 block text-right text-[11px] leading-none tabular-nums text-[#CFE0F1]">
-                        {formatClock(m.createdAt, locale)}
+                    <MessageBody msg={m} mentions={m.mentions} ui={ui} locale={locale} time={m.reactions.length ? undefined : formatClock(m.createdAt, locale)} />
+                    {m.reactions.length > 0 && (
+                      <span className="ch-reactions">
+                        {m.reactions.map((r) => {
+                          const names = (r.users ?? []).map((u) => (u.id === user?.id ? 'You' : formatAuthor(u.name, u.titlePrefix))).join(', ');
+                          return (
+                            <span
+                              key={r.emoji}
+                              role="button"
+                              tabIndex={0}
+                              data-reaction
+                              title={names ? `${r.emoji} — ${names}` : r.emoji}
+                              onClick={() => canPost && toggleReaction.mutate({ messageId: m.id, emoji: r.emoji })}
+                              className={clsx('ch-reaction', r.me && 'is-me')}
+                            >
+                              <span>{r.emoji}</span>
+                              <span>{r.count}</span>
+                            </span>
+                          );
+                        })}
+                        <span className="ch-time ml-auto self-end pl-3">{formatClock(m.createdAt, locale)}</span>
                       </span>
                     )}
                   </button>
-                  {m.reactions.length > 0 && (
-                    <div className={clsx('mt-1 flex flex-wrap gap-0.5', mine ? 'justify-end' : 'justify-start')}>
-                      {m.reactions.map((r) => {
-                        const names = (r.users ?? [])
-                          .map((u) => (u.id === user?.id ? 'You' : formatAuthor(u.name, u.titlePrefix)))
-                          .join(', ');
-                        return (
-                          <button
-                            key={r.emoji}
-                            type="button"
-                            data-reaction
-                            title={names ? `${r.emoji} — ${names}` : r.emoji}
-                            disabled={!canPost}
-                            onClick={() => toggleReaction.mutate({ messageId: m.id, emoji: r.emoji })}
-                            className={clsx(
-                              'inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[11px] ring-1',
-                              r.me
-                                ? 'bg-action/30 text-white ring-action/50'
-                                : 'bg-white/10 text-slate-200 ring-white/15',
-                            )}
-                          >
-                            <span>{r.emoji}</span>
-                            <span>{r.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
                 </div>
               </li>
             );
@@ -1063,13 +1004,15 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
         <div ref={bottomSentinelRef} className="h-px w-full shrink-0" aria-hidden />
       </div>
 
+      {canPost ? (
+        <form onSubmit={onSubmit} className={clsx(composeBox, 'relative z-10 !-mt-0')}>
       {replyTo && (
-        <div className="flex shrink-0 items-start gap-2 border-t border-sidebar-border bg-white/[0.04] px-2 py-1.5">
-          <div className="min-w-0 flex-1 border-l-2 border-action pl-2">
-            <p className="truncate text-[11px] font-medium text-sky-300">
+        <div className="flex items-start gap-1.5 px-1 pb-1.5 pt-1">
+          <div className="ch-quote !m-0 min-w-0 flex-1">
+            <p className="truncate font-semibold">
               {ui.replyingTo(formatAuthor(replyTo.author.name, replyTo.author.titlePrefix))}
             </p>
-            <p className="truncate text-[11px] text-sidebar-muted">
+            <p className="truncate">
               {replyTo.body.trim()
                 ? truncateBody(replyTo.body)
                 : replyTo.photoUrl
@@ -1079,10 +1022,11 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
           </div>
           <button
             type="button"
-            className="text-[12px] text-sidebar-muted hover:text-white"
+            aria-label={ui.cancel}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-p-muted hover:bg-p-hover hover:text-p-text"
             onClick={() => setReplyTo(null)}
           >
-            ✕
+            <Icon name="x" size={13} />
           </button>
         </div>
       )}
@@ -1096,9 +1040,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
         }}
       />
 
-      {canPost ? (
-        <form onSubmit={onSubmit} className="shrink-0 border-t border-[#243044] px-2.5 pb-2.5 pt-2">
-          <div className="flex items-end gap-1.5">
+          <div className="flex items-end gap-1">
             <input
               ref={photoInputRef}
               type="file"
@@ -1128,10 +1070,10 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
             />
             <SendButton label={tx.panel.send} disabled={!body.trim() && photos.length === 0} />
           </div>
-          {err && <p className="mt-1 text-[12px] text-red-300">{err}</p>}
+          {err && <p className="px-2 pb-1 text-[12px] text-p-red">{err}</p>}
         </form>
       ) : (
-        <div className="flex shrink-0 items-center gap-2 border-t border-sidebar-border px-2 py-1.5">
+        <div className="mx-2.5 mb-2.5 flex shrink-0 items-center gap-2 rounded-[15px] border border-p-line bg-p-surface p-1">
           <CreateMenuButton
             ui={ui}
             canRequest={canCreateRequest}
@@ -1140,7 +1082,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
             onPick={setCreateKind}
             onPhoto={() => undefined}
           />
-          <p className="min-w-0 flex-1 text-center text-[11px] text-sidebar-muted">{ui.noPostPermission}</p>
+          <p className="min-w-0 flex-1 text-center text-[11px] text-p-muted">{ui.noPostPermission}</p>
         </div>
       )}
 

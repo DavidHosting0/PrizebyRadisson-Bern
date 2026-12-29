@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from '@/components/ui/panel-ui';
 import type { ChatUiStrings } from '@/lib/chat-ui';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
@@ -86,18 +87,18 @@ export function MessageMenu({
       <div
         ref={panelRef}
         role="menu"
-        className="pointer-events-auto absolute min-w-[200px] overflow-hidden rounded-xl border border-white/15 bg-sidebar shadow-lift"
+        className="pointer-events-auto absolute min-w-[212px] overflow-hidden rounded-[15px] border border-p-line bg-p-raised shadow-lift"
         style={{ left: pos.left, top: pos.top }}
       >
         {canReact && (
-          <div className="border-b border-white/10 px-1.5 py-1.5">
+          <div className="border-b border-p-line px-1.5 py-1.5">
             {!showMore ? (
               <div className="flex flex-wrap items-center gap-0.5">
                 {QUICK_EMOJIS.map((emoji) => (
                   <button
                     key={emoji}
                     type="button"
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-base hover:bg-white/10"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-base hover:bg-p-hover"
                     onClick={() => onReact(emoji)}
                   >
                     {emoji}
@@ -105,28 +106,21 @@ export function MessageMenu({
                 ))}
                 <button
                   type="button"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-sidebar-muted hover:bg-white/10"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-p-muted hover:bg-p-hover"
                   onClick={() => setShowMore(true)}
                   title={ui.more}
                   aria-label={ui.moreEmojis}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-                    <path
-                      d="M12 5v14M5 12h14"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <Icon name="plus" size={14} />
                 </button>
               </div>
             ) : (
               <div>
                 <div className="mb-1 flex items-center justify-between px-1">
-                  <span className="text-[11px] font-semibold text-sidebar-muted">{ui.emojis}</span>
+                  <span className="text-[11px] font-semibold text-p-muted">{ui.emojis}</span>
                   <button
                     type="button"
-                    className="text-[11px] text-sky-300"
+                    className="text-[11px] text-p-blue"
                     onClick={() => setShowMore(false)}
                   >
                     {ui.back}
@@ -137,7 +131,7 @@ export function MessageMenu({
                     <button
                       key={emoji}
                       type="button"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg text-base hover:bg-white/10"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg text-base hover:bg-p-hover"
                       onClick={() => onReact(emoji)}
                     >
                       {emoji}
@@ -152,27 +146,30 @@ export function MessageMenu({
           {onReply && (
             <button
               type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-slate-100 hover:bg-white/10"
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium text-p-text hover:bg-p-hover"
               onClick={onReply}
             >
+              <Icon name="reply" size={18} className="text-[color:var(--p-icon)]" />
               {ui.reply}
             </button>
           )}
           {copy && (
             <button
               type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-slate-100 hover:bg-white/10"
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium text-p-text hover:bg-p-hover"
               onClick={copy.onCopy}
             >
+              <Icon name="copy" size={18} className="text-[color:var(--p-icon)]" />
               {copy.label}
             </button>
           )}
           {canDelete && (
             <button
               type="button"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-red-300 hover:bg-white/10"
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[12.5px] font-medium text-p-red hover:bg-p-hover"
               onClick={onDelete}
             >
+              <Icon name="trash" size={18} />
               {ui.delete}
             </button>
           )}

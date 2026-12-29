@@ -1,5 +1,8 @@
+import { useRef, useState, type InputHTMLAttributes } from 'react';
 import clsx from 'clsx';
-import type { InputHTMLAttributes } from 'react';
+import { Icon } from '@/components/ui/Icon';
+import { useI18n } from '@/i18n';
+import { Calendar, dateOf } from './Calendar';
 
 type DateInputType = 'date' | 'datetime-local' | 'month' | 'time';
 
@@ -8,7 +11,55 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'size'> & {
   size?: 'sm' | 'md';
 };
 
-/** Dark-blue date field matching DarkSelect / sidebar theme (extension panel). */
+/** Shows the day and opens our own calendar. */
+export function DateField({
+  value,
+  min,
+  onPick,
+  size = 'sm',
+  className,
+  disabled,
+  label,
+}: {
+  value: string;
+  min?: string;
+  onPick: (iso: string) => void;
+  size?: 'sm' | 'md';
+  className?: string;
+  disabled?: boolean;
+  label?: string;
+}) {
+  const { intl } = useI18n();
+  const ref = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        disabled={disabled}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className={clsx(
+          'flex w-full min-w-0 items-center gap-2 rounded-[10px] border border-p-edge bg-p-field text-left font-medium tabular-nums text-p-text transition hover:border-p-ring disabled:opacity-60',
+          open && 'border-p-focus',
+          size === 'sm' ? 'h-[34px] px-2 text-[11.5px]' : 'h-10 px-2.5 text-[12px]',
+          className,
+        )}
+      >
+        <Icon name="calendar" size={size === 'sm' ? 15 : 17} className="text-p-muted" />
+        <span className="min-w-0 truncate">
+          {value ? dateOf(value).toLocaleDateString(intl, { weekday: 'short', day: 'numeric', month: 'short' }) : '–'}
+        </span>
+      </button>
+      {open && <Calendar anchor={ref.current!} value={value} min={min} onPick={onPick} onClose={() => { setOpen(false); ref.current?.focus(); }} />}
+    </>
+  );
+}
+
+/** A date to type, for days long ago (birthday). Dark-blue date field matching DarkSelect / sidebar theme (extension panel). */
 export function DarkDateInput({
   type = 'date',
   size = 'sm',
@@ -25,44 +76,23 @@ export function DarkDateInput({
     >
       <span
         className={clsx(
-          'pointer-events-none absolute z-[1] text-sidebar-muted',
+          'pointer-events-none absolute z-[1] text-p-muted',
           size === 'sm' ? 'left-2' : 'left-2.5',
         )}
         aria-hidden
       >
-        <svg
-          width={size === 'sm' ? 12 : 14}
-          height={size === 'sm' ? 12 : 14}
-          viewBox="0 0 24 24"
-          fill="none"
-        >
-          <rect
-            x="3.5"
-            y="5"
-            width="17"
-            height="15.5"
-            rx="2.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-          />
-          <path
-            d="M8 3.5v3M16 3.5v3M3.5 10h17"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
+        <Icon name="calendar" size={size === 'sm' ? 15 : 17} />
       </span>
       <input
         type={type}
         disabled={disabled}
         className={clsx(
-          'date-input w-full min-w-0 appearance-none rounded-xl border font-medium tabular-nums transition',
-          'border-white/15 bg-white/[0.05] text-slate-100',
-          'hover:border-white/25 hover:bg-white/[0.08]',
-          'focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25',
+          'date-input w-full min-w-0 appearance-none rounded-[10px] border font-medium tabular-nums transition',
+          'border-p-edge bg-p-field text-p-text',
+          'hover:border-p-ring hover:bg-p-hover',
+          'focus:border-p-focus focus:outline-none',
           'disabled:cursor-not-allowed',
-          size === 'sm' ? 'min-h-[34px] py-1 pl-7 pr-1.5 text-[10px]' : 'min-h-[40px] py-1.5 pl-9 pr-2.5 text-[11px]',
+          size === 'sm' ? 'min-h-[34px] py-1 pl-[29px] pr-1.5 text-[11.5px]' : 'min-h-[40px] py-1.5 pl-9 pr-2.5 text-[12px]',
           className,
         )}
         {...rest}

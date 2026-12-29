@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { DuoChat } from '@/components/nav/duotone-icons';
+import { OpenItemsButton } from '@/components/team-chat/OpenItemsButton';
 import { TeamChatView } from '@/components/team-chat/TeamChatView';
 import { type ChatSide, closeDirectChat, openDirectChat, showChatSide, useChatView } from '@/lib/chat-view';
 import { useDirectUnread } from '@/lib/direct-chats';
@@ -57,6 +58,7 @@ export function ChatPage({
             <b>{t('teamChat')}</b>
             <small>{t('teamHint')}</small>
           </div>
+          <OpenItemsButton withWord />
         </header>
       )}
       <TeamChatView className="h-0 min-h-0 flex-1" embedOperationsSocket={embedOperationsSocket} density={density} />
@@ -84,7 +86,10 @@ export function ChatPage({
         </>
       ) : (
         <>
-          <ChatSwitch side={side} />
+          <div className="dm-head ch" data-side={side}>
+            <ChatSwitch side={side} />
+            <OpenItemsButton onOpen={() => showChatSide('team')} />
+          </div>
           {team}
           {side === 'private' && (
             <div className="dm-single ch">

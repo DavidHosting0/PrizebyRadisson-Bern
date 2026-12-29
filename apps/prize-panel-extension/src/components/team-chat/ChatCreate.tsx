@@ -5,11 +5,14 @@ import imageCompression from 'browser-image-compression';
 import { rejectTeamChatImageFile } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { damageTypeOptions, type ChatUiStrings } from '@/lib/chat-ui';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { btnPrimary, btnSecondary } from '@/components/ui/panel-ui';
 import { DarkSelect } from '@/components/ui/DarkSelect';
 
 /* "+" menu in the chat composer and the two create forms (service request, damage report). */
+
+/** The same icons per kind of damage as in the form of the website. */
+const TYPE_ICONS: Record<string, IconName> = { FURNITURE: 'armchair', CURTAINS: 'curtains', FIXTURES: 'hanger', WALL_OR_CEILING: 'wall', FLOOR: 'rug', WINDOW_OR_DOOR: 'door', BATHROOM: 'bath', ELECTRICAL_OR_APPLIANCE: 'plug', OTHER: 'dots' };
 
 export type CreateKind = 'request' | 'damage';
 
@@ -58,14 +61,6 @@ export function photoRejectMessage(file: File, ui: ChatUiStrings): string | null
   return ui.photoNotSupported;
 }
 
-function PlusIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function MenuItem({
   icon,
   tint,
@@ -84,14 +79,14 @@ function MenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left hover:bg-white/[0.06]"
+      className="flex w-full items-center gap-2.5 rounded-[11px] px-1.5 py-1.5 text-left hover:bg-p-hover"
     >
-      <span className={clsx('inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg', tint)}>
+      <span className={clsx('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]', tint)}>
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[13px] text-slate-100">{label}</span>
-        <span className="block truncate text-[11px] text-sidebar-muted">{hint}</span>
+        <span className="block truncate text-[12.5px] font-medium leading-[17px] text-p-text">{label}</span>
+        <span className="block truncate text-[11px] text-p-muted">{hint}</span>
       </span>
     </button>
   );
@@ -144,53 +139,53 @@ export function CreateMenuButton({
         aria-label={ui.createMenu}
         title={ui.createMenu}
         className={clsx(
-          'inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-          open ? 'bg-[#22344A] text-white' : 'text-sidebar-muted hover:bg-white/[0.06] hover:text-white',
+          'inline-flex h-9 w-9 items-center justify-center rounded-[11px] transition-colors',
+          open ? 'bg-p-action text-white' : 'bg-p-tile text-[color:var(--p-icon)] hover:bg-p-hover',
         )}
       >
         <span className={clsx('transition-transform', open && 'rotate-45')}>
-          <PlusIcon />
+          <Icon name="plus" size={14} />
         </span>
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-40 mb-1.5 w-[232px] overflow-hidden rounded-xl border border-sidebar-border bg-[#202A39] p-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+          className="absolute -left-1 bottom-full z-40 mb-2.5 w-[244px] overflow-hidden rounded-[16px] border border-p-line bg-p-surface p-1.5 shadow-lift"
         >
           {canRequest && (
             <MenuItem
-              tint="bg-[#22344A] text-[#9CC3E6]"
+              tint="bg-p-tile text-[color:var(--p-icon)]"
               label={ui.newRequest}
               hint={ui.newRequestHint}
               onClick={() => {
                 setOpen(false);
                 onPick('request');
               }}
-              icon={<Icon name="concierge" size={15} />}
+              icon={<Icon name="concierge" size={19} />}
             />
           )}
           {canDamage && (
             <MenuItem
-              tint="bg-[#3A2B35] text-[#F0B4B4]"
+              tint="bg-p-tile text-[color:var(--p-icon)]"
               label={ui.newDamage}
               hint={ui.newDamageHint}
               onClick={() => {
                 setOpen(false);
                 onPick('damage');
               }}
-              icon={<Icon name="wrench" size={15} />}
+              icon={<Icon name="wrench" size={19} />}
             />
           )}
           {canPhoto && (
             <MenuItem
-              tint="bg-white/[0.06] text-slate-200"
+              tint="bg-p-tile text-[color:var(--p-icon)]"
               label={ui.sendPhoto}
               hint={ui.sendPhotoHint}
               onClick={() => {
                 setOpen(false);
                 onPhoto();
               }}
-              icon={<Icon name="photo" size={15} />}
+              icon={<Icon name="photo" size={19} />}
             />
           )}
         </div>
@@ -218,9 +213,9 @@ function useRoomOptions() {
   return { options, error: roomsQ.error as Error | null };
 }
 
-const fieldLabel = 'mb-1 mt-2.5 block text-[12px] text-sidebar-muted';
+const fieldLabel = 'mb-1.5 mt-3 block text-[12px] font-semibold text-p-text';
 const textareaClass =
-  'w-full resize-none rounded-[10px] border border-white/[0.12] bg-white/[0.05] px-2.5 py-2 text-[12.5px] text-white placeholder:text-sidebar-muted/80 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25';
+  'w-full resize-none rounded-[10px] border border-p-edge bg-p-field px-2.5 py-2 text-[12.5px] text-p-text placeholder:text-p-muted focus:border-p-focus focus:outline-none';
 
 function Chip({ active, tone = 'blue', onClick, children }: { active: boolean; tone?: 'blue' | 'red'; onClick: () => void; children: ReactNode }) {
   return (
@@ -229,12 +224,12 @@ function Chip({ active, tone = 'blue', onClick, children }: { active: boolean; t
       onClick={onClick}
       aria-pressed={active}
       className={clsx(
-        'rounded-full border px-2.5 py-1 text-[12px] transition-colors',
+        'rounded-[9px] border px-2.5 py-[5px] text-[12px] font-medium transition-colors',
         active
           ? tone === 'red'
-            ? 'border-[#7A4049] bg-[#3A2B35] text-[#F0B4B4]'
-            : 'border-[#3B6FA0] bg-[#22344A] text-[#CFE0F1]'
-          : 'border-white/[0.12] text-slate-300 hover:border-white/25 hover:text-white',
+            ? 'border-transparent bg-p-urgent text-white'
+            : 'border-[color:var(--p-on-line)] bg-[color:var(--p-on)] text-white'
+          : 'border-p-edge bg-p-field text-p-text hover:bg-p-hover',
       )}
     >
       {children}
@@ -253,20 +248,20 @@ function SheetFrame({
 }) {
   return (
     <div className="absolute inset-0 z-50 flex flex-col justify-end p-2">
-      <button type="button" aria-label={title} className="absolute inset-0 bg-[#0A0F18]/60" onClick={onClose} tabIndex={-1} />
+      <button type="button" aria-label={title} className="absolute inset-0 bg-p-scrim" onClick={onClose} tabIndex={-1} />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="panel-scroll-hidden relative max-h-[88%] overflow-y-auto overscroll-contain rounded-2xl border border-sidebar-border bg-[#202A39] p-4 shadow-lift"
+        className="panel-scroll-hidden relative max-h-[88%] overflow-y-auto overscroll-contain rounded-[18px] border border-p-line bg-p-surface p-4 shadow-lift"
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[14px] font-semibold text-white">{title}</h3>
+          <h3 className="text-[15px] font-semibold tracking-[-0.012em] text-p-text">{title}</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label={title}
-            className="-mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-sidebar-muted hover:bg-white/10 hover:text-white"
+            className="-mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-p-muted hover:bg-p-hover hover:text-p-text"
           >
             <Icon name="x" size={14} />
           </button>
@@ -362,7 +357,7 @@ export function CreateRequestSheet({ ui, onClose, onCreated }: { ui: ChatUiStrin
           onChange={(e) => setDescription(e.target.value)}
           className={textareaClass}
         />
-        {(err || loadErr) && <p className="mt-2 text-[12px] text-red-300">{err ?? loadErr}</p>}
+        {(err || loadErr) && <p className="mt-2 text-[12px] text-p-red">{err ?? loadErr}</p>}
         <FormButtons ui={ui} pending={create.isPending} onCancel={onClose} />
       </form>
     </SheetFrame>
@@ -441,12 +436,25 @@ export function CreateDamageSheet({
         <label className={fieldLabel}>{ui.roomLabel}</label>
         <DarkSelect value={roomId} onChange={setRoomId} options={rooms.options} placeholder={ui.roomPlaceholder} maxListHeight={140} inline />
         <span className={fieldLabel}>{ui.damageTypeLabel}</span>
-        <div className="flex flex-wrap gap-1.5">
-          {types.map((t) => (
-            <Chip key={t.value} active={damageType === t.value} onClick={() => setDamageType(t.value)}>
-              {t.label}
-            </Chip>
-          ))}
+        <div className="grid grid-cols-3 gap-1.5">
+          {types.map((t) => {
+            const active = damageType === t.value;
+            return (
+              <button
+                key={t.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setDamageType(t.value)}
+                className={clsx(
+                  'flex h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-[11px] border px-0.5 text-[10.5px] font-medium leading-[12px] transition-colors',
+                  active ? 'border-[color:var(--p-on-line)] bg-[color:var(--p-on)] text-white' : 'border-p-edge bg-p-field text-p-text hover:bg-p-hover',
+                )}
+              >
+                <Icon name={TYPE_ICONS[t.value] ?? 'dots'} size={20} className={active ? '' : 'text-[color:var(--p-icon)]'} />
+                <span className="line-clamp-2 max-w-full text-center [overflow-wrap:anywhere]">{t.label}</span>
+              </button>
+            );
+          })}
         </div>
         <label className={fieldLabel} htmlFor="chat-new-damage-desc">
           {ui.descriptionLabel}
@@ -477,7 +485,7 @@ export function CreateDamageSheet({
         />
         <div className="flex items-center gap-2">
           {preview && (
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-white/10">
+            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-p-line">
               <img src={preview} alt="" className="h-full w-full object-cover" />
               <button
                 type="button"
@@ -488,19 +496,20 @@ export function CreateDamageSheet({
                 aria-label={ui.removePhoto}
                 className="absolute right-0 top-0 inline-flex h-5 w-5 items-center justify-center rounded-bl bg-black/70 text-[11px] text-white"
               >
-                ✕
+                <Icon name="x" size={10} />
               </button>
             </div>
           )}
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="min-h-[32px] flex-1 rounded-xl border border-dashed border-sidebar-border px-2.5 text-[12px] text-slate-300 hover:bg-white/5"
+            className="flex min-h-[38px] flex-1 items-center justify-center gap-2 rounded-[11px] border border-dashed border-p-ring px-2.5 text-[12.5px] font-medium text-p-text hover:bg-p-hover"
           >
+            <Icon name="photo" size={19} className="text-[color:var(--p-icon)]" />
             {preview ? ui.changePhoto : ui.addPhoto}
           </button>
         </div>
-        {(err || rooms.error) && <p className="mt-2 text-[12px] text-red-300">{err ?? rooms.error?.message}</p>}
+        {(err || rooms.error) && <p className="mt-2 text-[12px] text-p-red">{err ?? rooms.error?.message}</p>}
         <FormButtons ui={ui} pending={create.isPending} onCancel={onClose} />
       </form>
     </SheetFrame>

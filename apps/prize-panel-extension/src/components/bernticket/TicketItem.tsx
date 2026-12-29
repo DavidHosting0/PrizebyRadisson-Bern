@@ -1,17 +1,34 @@
-import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import { interpolate, useI18n } from '@/i18n';
 import type { BtTicket } from '@/lib/bernticket-api';
-import { btDateRange, btDayMonth, btNights, btShortName, btWhen } from '@/lib/bt-format';
-import { CodeButton, CodeChip, Dot, Icon, PLATFORM_DOT, STATUS_DOT, toneOf } from './bt-ui';
+import { btShortName, btWhen } from '@/lib/bt-format';
+import { CodeButton, Icon, toneOf, type IconName } from './bt-ui';
 
-/** Collapsed ticket: one line with status dot, guest, booking and code. */
-export function TicketRow({ ticket, onOpen }: { ticket: BtTicket; onOpen: () => void }) {
+const day = (iso: string | null, intl: string, withMonth = true) => {
+  const d = iso ? new Date(`${iso.slice(0, 10)}T12:00:00`) : null;
+  return d ? d.toLocaleDateString(intl, withMonth ? { day: 'numeric', month: 'long' } : { day: 'numeric' }) : '';
+};
+
+/** "28. bis 30. Dezember", in other languages as they write it. */
+function stay(t: BtTicket, intl: string): string {
+  const same = t.validFrom?.slice(0, 10) === t.validTo?.slice(0, 10);
+  if (same) return day(t.validFrom, intl);
+  if (!intl.startsWith('de') && t.validFrom && t.validTo) {
+    const at = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`);
+    return new Intl.DateTimeFormat(intl, { day: 'numeric', month: 'long' }).formatRange(at(t.validFrom), at(t.validTo));
+  }
+  const oneMonth = t.validFrom?.slice(0, 7) === t.validTo?.slice(0, 7);
+  return `${day(t.validFrom, intl, !oneMonth)}${oneMonth && !day(t.validFrom, intl, false).endsWith('.') ? '.' : ''} bis ${day(t.validTo, intl)}`;
+}
+
+const STATE_COLOR = { open: 'text-p-muted', redeemed: 'text-p-green', expired: 'text-p-muted', closed: 'text-p-red' } as const;
+
+/** One line in the list: guest, booking and time; the code at the right, its state below only if there is something to say. */
+export function TicketRow({ ticket, onOpen, withDay }: { ticket: BtTicket; onOpen: () => void; withDay?: boolean }) {
   const { m, intl } = useI18n();
   const b = m.bernticket;
   const tone = toneOf(ticket);
   const muted = tone === 'closed' || tone === 'expired';
-  // What a person needs to know at a glance; "erstellt" is the normal case and says nothing.
   const state =
     tone === 'closed'
       ? ticket.status === 'INVALIDATED'
@@ -24,40 +41,46 @@ export function TicketRow({ ticket, onOpen }: { ticket: BtTicket; onOpen: () => 
           : ticket.status !== 'CREATED'
             ? b.status[ticket.status]
             : null;
-  const extra = state?.toLocaleLowerCase(intl);
+  const time = withDay
+    ? btWhen(ticket.createdAt, intl, { today: b.today, yesterday: b.yesterday })
+    : new Date(ticket.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
   return (
     <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex w-full items-center gap-2.5 border-t border-[#243044] px-3 py-2.5 text-left transition-colors duration-tap hover:bg-white/[0.04]"
-      >
-        <Dot className={STATUS_DOT[ticket.status]} />
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-3 py-[9px] text-left transition-colors duration-tap hover:bg-p-hover">
         <span className="min-w-0 flex-1">
-          <span className={clsx('block truncate text-[12px] font-medium', muted ? 'text-sidebar-muted' : 'text-white')}>
-            {ticket.guestName}
-          </span>
-          <span className="mt-px block truncate text-[11px] tabular-nums text-sidebar-muted">
-            {ticket.bookingNumber || ticket.otaNumber || '–'} · {btWhen(ticket.createdAt, intl, { today: b.today, yesterday: b.yesterday })}
-            {extra ? ` · ${extra}` : ''}
+          <span className={clsx('block truncate text-[12.5px] font-medium leading-[17px]', muted ? 'text-p-muted' : 'text-p-text')}>{ticket.guestName}</span>
+          <span className="block truncate text-[11px] leading-[15px] tabular-nums text-p-muted">
+            {ticket.bookingNumber || ticket.otaNumber || '–'} · {time}
           </span>
         </span>
-        {ticket.activationCode && <CodeChip code={ticket.activationCode} tone={tone} />}
+        {ticket.activationCode && (
+          <span className="shrink-0 text-right">
+            <span className={clsx('block text-[12.5px] font-semibold leading-[17px]', muted ? 'text-p-muted line-through' : 'text-p-text')}>{ticket.activationCode}</span>
+            {state && <span className={clsx('block text-[11px] leading-[15px] first-letter:uppercase', STATE_COLOR[tone])}>{state}</span>}
+          </span>
+        )}
       </button>
     </li>
   );
 }
 
-function Detail({ label, children }: { label: string; children: ReactNode }) {
+function Action({ icon, label, onClick, red }: { icon: IconName; label: string; onClick: () => void; red?: boolean }) {
   return (
-    <>
-      <dt className="text-sidebar-muted">{label}</dt>
-      <dd className="min-w-0 text-slate-200">{children}</dd>
-    </>
+    <button
+      type="button"
+      onClick={onClick}
+      className={clsx(
+        'flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[11px] text-[11.5px] font-medium transition',
+        red ? 'text-p-red hover:bg-p-red-bg' : 'text-p-text hover:bg-p-hover',
+      )}
+    >
+      <Icon name={icon} size={20} className={red ? '' : 'text-[color:var(--p-icon)]'} />
+      <span className="max-w-full truncate">{label}</span>
+    </button>
   );
 }
 
-/** Open ticket: code to copy, stay, Puma state, who created it and the actions. */
+/** Open ticket: who and when, the code to copy, what happened with it, and what can be done. */
 export function TicketCard({
   ticket,
   canWrite,
@@ -77,122 +100,64 @@ export function TicketCard({
   const b = m.bernticket;
   const tone = toneOf(ticket);
   const closed = tone === 'closed';
-  const nights = btNights(ticket.validFrom, ticket.validTo);
-  const nightsText =
-    nights == null || nights < 0
-      ? ''
-      : nights === 0
-        ? m.emmaBt.sameDay
-        : nights === 1
-          ? m.emmaBt.nightsOne
-          : interpolate(m.emmaBt.nightsMany, { count: nights });
   const when = (iso: string | null) => btWhen(iso, intl, { today: b.today, yesterday: b.yesterday });
-  // Annulled here: the Puma sync stops checking it, so an old "offen" would be stale.
-  const platform =
-    ticket.status === 'INVALIDATED' && ticket.platformState === 'CREATED' ? null : ticket.platformState;
-  const actionable = Boolean(ticket.externalId) && !closed;
-
+  const people = ticket.ticketsAmount === 1 ? b.onePerson : `${ticket.ticketsAmount} ${b.persons}`;
+  const state = closed
+    ? ticket.status === 'INVALIDATED'
+      ? b.status.INVALIDATED
+      : b.stateCancelled
+    : tone === 'redeemed'
+      ? ticket.redeemedAt
+        ? interpolate(b.stateRedeemedOn, { date: day(ticket.redeemedAt, intl) })
+        : b.stateRedeemed
+      : tone === 'expired'
+        ? b.stateExpired
+        : ticket.status === 'PRINTED'
+          ? b.statePrinted
+          : b.stateOpen;
+  const number = ticket.bookingNumber
+    ? interpolate(b.bookingLine, { number: ticket.bookingNumber })
+    : ticket.otaNumber
+      ? interpolate(b.otaLine, { number: ticket.otaNumber })
+      : null;
   return (
-    <li className="px-3 pb-2.5 pt-1">
-      <article
-        className={clsx(
-          'rounded-xl border p-3',
-          closed ? 'border-sidebar-border/70 bg-white/[0.02]' : 'border-sidebar-border bg-white/[0.045]',
-        )}
-      >
-        <header className="flex items-start justify-between gap-2">
-          <button type="button" onClick={onCollapse} className="min-w-0 text-left" disabled={!onCollapse}>
-            <span className={clsx('block truncate text-[14px] font-semibold', closed ? 'text-slate-300' : 'text-white')}>
-              {ticket.guestName}
+    <li>
+      <article className="px-3 pb-1.5 pt-3">
+        <button type="button" onClick={onCollapse} className="flex w-full items-start gap-2 text-left" disabled={!onCollapse}>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-semibold leading-5 tracking-[-0.012em] text-p-text">{ticket.guestName}</span>
+            <span className="block text-[12px] leading-[17px] text-p-muted">
+              {stay(ticket, intl)}, {people}
             </span>
-            <span className="mt-0.5 block truncate text-[11px] tabular-nums text-sidebar-muted">
-              {[
-                ticket.bookingNumber ? interpolate(b.bookingLine, { number: ticket.bookingNumber }) : null,
-                ticket.otaNumber ? interpolate(b.otaLine, { number: ticket.otaNumber }) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ') || '–'}
-            </span>
-          </button>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/[0.07] px-2 py-0.5 text-[11px] text-slate-200">
-            <Dot className={STATUS_DOT[ticket.status]} />
-            {b.status[ticket.status]}
           </span>
-        </header>
+          {onCollapse && <Icon name="x" size={12} className="mt-1 text-p-muted" />}
+        </button>
 
         <div className="mt-2.5">
           {ticket.activationCode ? (
             <CodeButton code={ticket.activationCode} tone={tone} copyLabel={b.copyCode} copiedLabel={b.copied} />
           ) : (
-            <p className="rounded-[10px] border border-dashed border-sidebar-border px-3 py-2 text-center text-[11px] text-sidebar-muted">
-              {b.noActivationCode}
-            </p>
+            <p className="rounded-[11px] bg-p-tile px-3 py-3 text-center text-[12px] text-p-muted">{b.noActivationCode}</p>
           )}
         </div>
 
-        <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
-          <Detail label={b.fieldValid}>
-            <span className="tabular-nums">{btDateRange(ticket.validFrom, ticket.validTo, intl)}</span>
-            {nightsText && <span className="text-sidebar-muted"> · {nightsText}</span>}
-          </Detail>
-          <Detail label={b.persons}>
-            <span className="tabular-nums">{ticket.ticketsAmount}</span>
-          </Detail>
-          {platform && (
-            <Detail label={b.fieldPuma}>
-              <span className="inline-flex flex-wrap items-center gap-x-1.5">
-                <Dot className={PLATFORM_DOT[platform] ?? 'bg-sidebar-muted'} />
-                <span>{(b.platform as Record<string, string>)[platform] ?? platform}</span>
-                {platform === 'REDEEMED' && ticket.redeemedAt && (
-                  <span className="tabular-nums">{btDayMonth(ticket.redeemedAt, intl)}</span>
-                )}
-                {ticket.platformStateUpdatedAt && (
-                  <span className="text-sidebar-muted">
-                    · {interpolate(b.pumaChecked, { time: when(ticket.platformStateUpdatedAt) })}
-                  </span>
-                )}
-              </span>
-            </Detail>
-          )}
-          <Detail label={b.fieldCreated}>
-            <span className="tabular-nums">
-              {btShortName(ticket.createdBy?.name)} · {when(ticket.createdAt)}
-            </span>
-            {ticket.source === 'IMPORTED' && <span className="text-sidebar-muted"> · {b.fromImport}</span>}
-          </Detail>
-        </dl>
+        <p
+          className={clsx('mt-2.5 text-[12.5px] font-medium leading-[17px]', tone === 'open' || tone === 'expired' ? 'text-p-text' : STATE_COLOR[tone])}
+          title={ticket.platformStateUpdatedAt ? `Puma ${interpolate(b.pumaChecked, { time: when(ticket.platformStateUpdatedAt) })}` : undefined}
+        >
+          {state}
+        </p>
+        <p className="text-[11.5px] leading-4 text-p-muted">
+          {number}
+          {number && <br />}
+          {interpolate(ticket.source === 'IMPORTED' ? b.importedBy : b.createdBy, { name: btShortName(ticket.createdBy?.name), time: when(ticket.createdAt) })}
+        </p>
 
-        {actionable && (
-          <div className="mt-3 flex gap-1.5">
-            <button
-              type="button"
-              onClick={onPdf}
-              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] text-[12px] text-slate-100 transition hover:bg-white/[0.09]"
-            >
-              <Icon name="file" size={13} />
-              {b.pdf}
-            </button>
-            {canWrite && (
-              <>
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[9px] border border-white/[0.12] bg-white/[0.04] text-[12px] text-slate-100 transition hover:bg-white/[0.09]"
-                >
-                  <Icon name="pencil" size={13} />
-                  {b.edit}
-                </button>
-                <button
-                  type="button"
-                  onClick={onCancel}
-                  title={b.cancelTicket}
-                  aria-label={b.cancelTicket}
-                  className="inline-flex h-8 w-9 items-center justify-center rounded-[9px] border border-white/[0.12] bg-white/[0.04] text-[#E3A0A0] transition hover:border-rose-400/30 hover:bg-rose-500/10"
-                >
-                  <Icon name="ban" size={14} />
-                </button>
-              </>
-            )}
+        {Boolean(ticket.externalId) && !closed && (
+          <div className="-mx-1 mt-2 flex gap-1 border-t border-p-line pt-1.5">
+            <Action icon="file" label={b.pdf} onClick={onPdf} />
+            {canWrite && <Action icon="pencil" label={b.edit} onClick={onEdit} />}
+            {canWrite && <Action icon="ban" label={b.cancelTicket} onClick={onCancel} red />}
           </div>
         )}
       </article>

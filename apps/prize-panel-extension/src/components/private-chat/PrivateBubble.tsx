@@ -32,16 +32,16 @@ export function useQuoteText() {
   };
 }
 
-function FileLine({ file }: { file: DirectAttachmentDto }) {
+function FileLine({ file, mine }: { file: DirectAttachmentDto; mine: boolean }) {
   const { intl } = useI18n();
   const inside = (
     <>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-white/[0.12] text-white">
-        <Icon name="file" size={15} />
+      <span className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-[11px]', mine ? 'bg-white/20 text-white' : 't-sky')}>
+        <Icon name="file" size={20} />
       </span>
       <span className="min-w-0">
-        <span className="line-clamp-2 break-words text-[12px] font-medium leading-4">{file.name}</span>
-        <span className="block text-[10.5px] leading-4 opacity-75">
+        <span className="line-clamp-2 break-words text-[12.5px] font-medium leading-[17px]">{file.name}</span>
+        <span className="block text-[11px] leading-[15px] opacity-80">
           {[directFileExtension(file.name), formatFileSize(file.size, intl)].filter(Boolean).join(' · ')}
         </span>
       </span>
@@ -96,29 +96,24 @@ export function PrivateBubble({
   const files = msg.attachments.filter((a) => !isPhoto(a));
   const text = showOriginal && msg.original ? msg.original : msg.body;
   const time = new Date(msg.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
-  const muted = msg.mine ? 'text-[#CFE0F1]' : 'text-sidebar-muted';
+  const muted = msg.mine ? 'text-white/85' : 'text-p-muted';
 
   return (
     <div
       className={clsx(
-        'min-w-[64px] max-w-[84%] rounded-[12px] px-2.5 py-[7px] text-[12.5px] leading-[17px]',
-        msg.mine
-          ? clsx('bg-action text-white', last && 'rounded-br-[4px]')
-          : clsx('border border-sidebar-border bg-sidebar-hover text-[#E2E8F0]', first && 'rounded-tl-[4px]'),
-        photos.length > 0 && 'w-[206px]',
-        active && 'ring-2 ring-white/20',
+        'ch-bubble min-w-[64px] !max-w-[84%]',
+        msg.mine ? 'is-mine' : 'is-other',
+        // The corner towards the person: at the first message of the other one, at the last of one's own.
+        (msg.mine ? last : first) && 'is-head',
+        photos.length > 0 && 'w-[212px]',
+        active && 'is-open',
         sending && 'opacity-70',
       )}
     >
       {msg.replyTo && (
-        <div
-          className={clsx(
-            'mb-1.5 rounded-[7px] border-l-2 bg-black/20 px-2 py-1 text-[11.5px] leading-4',
-            msg.mine ? 'border-white/60' : 'border-sky-400/60',
-          )}
-        >
-          <p className="truncate font-medium">{msg.replyTo.mine ? m.direct.you : personName}</p>
-          <p className={clsx('truncate', muted)}>{quoteText(msg.replyTo)}</p>
+        <div className="ch-quote">
+          <p className="truncate font-semibold">{msg.replyTo.mine ? m.direct.you : personName}</p>
+          <p className="truncate">{quoteText(msg.replyTo)}</p>
         </div>
       )}
       <ChatPhotos
@@ -132,7 +127,7 @@ export function PrivateBubble({
         onFailed={(i) => setNoPicture((prev) => [...prev, photos[i]!.id])}
       />
       {files.map((file) => (
-        <FileLine key={file.id} file={file} />
+        <FileLine key={file.id} file={file} mine={msg.mine} />
       ))}
       {msg.deleted ? (
         <span className={clsx('italic', muted)}>{ui.deletedMessage}</span>
@@ -153,28 +148,22 @@ export function PrivateBubble({
             disabled={!canReact}
             title={r.count > 1 ? `${m.direct.you}, ${personName}` : r.me ? m.direct.you : personName}
             onClick={() => onReact(r.emoji)}
-            className={clsx(
-              'inline-flex h-[19px] items-center gap-0.5 rounded-full px-1.5 text-[11px] leading-none',
-              r.me ? 'bg-white/25' : 'bg-black/20',
-            )}
+            className={clsx('ch-reaction', r.me && 'is-me')}
           >
             <span>{r.emoji}</span>
             {r.count > 1 && <span className="tabular-nums">{r.count}</span>}
           </button>
         ))}
-        <span className={clsx('ml-auto flex items-center gap-1 pl-1 text-[10.5px] leading-[14px] tabular-nums', muted)}>
+        <span className="ch-time ml-auto flex items-center gap-1 pl-1">
           {time}
           {msg.mine && !msg.deleted && !sending && <Ticks read={read} onBlue />}
         </span>
       </span>
       {msg.original && !msg.deleted && (
-        <div className="clear-both -mx-2.5 -mb-[7px] flex translate-y-0 items-center gap-1.5 border-t border-[#35445A] px-2.5 py-1 text-[10.5px] leading-4 text-sidebar-muted">
+        <div className="ch-translated">
+          <Icon name="translate" size={15} />
           <span className="min-w-0 flex-1 truncate">{showOriginal ? m.direct.originalText : m.direct.aiTranslated}</span>
-          <button
-            type="button"
-            className="shrink-0 font-medium text-[#E2E8F0] hover:text-white"
-            onClick={() => setShowOriginal((v) => !v)}
-          >
+          <button type="button" className="shrink-0 font-semibold text-p-text hover:underline" onClick={() => setShowOriginal((v) => !v)}>
             {showOriginal ? ui.showTranslation : ui.showOriginal}
           </button>
         </div>

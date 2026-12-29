@@ -7,9 +7,11 @@ type Props = {
   url?: string | null;
   size?: number;
   className?: string;
+  /** The signed-in person in the header and the menu: a tile like in the website's sidebar. */
+  square?: boolean;
 };
 
-export function Avatar({ name, url, size = 32, className }: Props) {
+export function Avatar({ name, url, size = 32, className, square }: Props) {
   const stableRef = useRef(url || '');
   if (url) {
     const base = url.split('?')[0];
@@ -25,14 +27,16 @@ export function Avatar({ name, url, size = 32, className }: Props) {
   return (
     <span
       className={clsx(
-        'inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full font-semibold',
+        'inline-flex shrink-0 select-none items-center justify-center overflow-hidden font-semibold',
+        square && 'border border-p-line bg-p-surface text-p-text',
         className,
       )}
       style={{
         width: size,
         height: size,
-        fontSize: Math.max(10, Math.round(size * 0.36)),
-        ...(!src && { background, color }),
+        borderRadius: square ? Math.round(size * 0.31) : '50%',
+        fontSize: Math.max(9.5, Math.round(size * 0.37)),
+        ...(!src && !square && { background, color }),
       }}
       aria-label={name}
     >

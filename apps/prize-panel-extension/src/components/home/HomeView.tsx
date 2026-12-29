@@ -17,7 +17,7 @@ import { useDirectChats } from '@/lib/direct-chats';
 import { interpolate, useI18n } from '@/i18n';
 import { isDamageOpen, isRequestOpen, type DmgRow, type ReqRow } from '@/components/team-chat/ChatFeed';
 import type { ChatPlace } from '@/components/private-chat/ChatArea';
-import { CountBadge, Icon, Pill, type IconName, type PillTone } from '@/components/ui/panel-ui';
+import { Count, IconTile, type IconName } from '@/components/ui/panel-ui';
 import { HomeHeader } from './HomeHeader';
 
 export type AreaView =
@@ -137,49 +137,40 @@ function ChatCard({ onOpen }: { onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       disabled={!canChat}
-      className={clsx(
-        'group block w-full rounded-[12px] border border-[#2D3A4F] bg-[#1F2938] p-3 text-left transition duration-tap',
-        canChat ? 'hover:border-[#3A4A62] hover:bg-[#222E40]' : 'cursor-not-allowed opacity-45',
-      )}
+      className={clsx('block w-full rounded-[11px] py-[7px] pl-1.5 pr-2 text-left transition duration-tap', canChat ? 'hover:bg-p-hover' : 'cursor-not-allowed opacity-45')}
     >
       <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#22344A] text-[#9CC3E6]">
-          <Icon name="chat" size={16} />
-        </span>
+        <IconTile name="chat" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-[#E8EDF4]">{m.direct.teamChat}</span>
-          <span className="block truncate text-[11px] text-sidebar-muted">{meta}</span>
+          <span className="block truncate text-[12.5px] font-medium leading-[17px] text-p-text">{m.direct.teamChat}</span>
+          <span className="block truncate text-[11px] leading-[15px] text-p-muted">{meta}</span>
         </span>
-        {canChat && (
-          <Icon name="chevronRight" size={14} className="text-[#5E6F87] transition group-hover:translate-x-0.5 group-hover:text-white" />
-        )}
       </div>
       {preview && (
-        <p className="mt-2.5 line-clamp-2 text-[12px] leading-[17px] text-[#C9D3DF]">
-          {author && <span className="font-medium text-[#E8EDF4]">{author}: </span>}
+        <p className="ml-[42px] mt-1 line-clamp-2 text-[12px] leading-[16.5px] text-p-soft">
+          {author && <span className="font-semibold text-p-text">{author}: </span>}
           {preview}
         </p>
       )}
       {(openReq > 0 || openDmg > 0) && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {openReq > 0 && (
-            <Pill tone="amber">
-              {openReq === 1 ? m.panel.requestsOpenOne : interpolate(m.panel.requestsOpen, { count: openReq })}
-            </Pill>
-          )}
-          {openDmg > 0 && (
-            <Pill tone="amber">
-              {openDmg === 1 ? m.panel.damagesOpenOne : interpolate(m.panel.damagesOpen, { count: openDmg })}
-            </Pill>
-          )}
-        </div>
+        <p className="ml-[42px] mt-1 flex items-center gap-1.5 text-[11.5px] font-medium leading-4 text-p-amber">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+          <span className="truncate">
+            {[
+              openReq > 0 && (openReq === 1 ? m.panel.requestsOpenOne : interpolate(m.panel.requestsOpen, { count: openReq })),
+              openDmg > 0 && (openDmg === 1 ? m.panel.damagesOpenOne : interpolate(m.panel.damagesOpen, { count: openDmg })),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        </p>
       )}
     </button>
   );
 }
 
 /** Private messages: who has written, never what. */
-function PrivateCard({ onOpen }: { onOpen: () => void }) {
+function PrivateRow({ onOpen }: { onOpen: () => void }) {
   const { m } = useI18n();
   const canChat = usePermission('TEAM_CHAT_READ');
   const { data: chats, isLoading } = useDirectChats('home');
@@ -194,29 +185,7 @@ function PrivateCard({ onOpen }: { onOpen: () => void }) {
   else if (isLoading) meta = m.nav.loading;
   else if (names.length > 0) meta = interpolate(m.direct.newFrom, { names: names.join(', ') });
 
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      disabled={!canChat}
-      className={clsx(
-        'group mt-2 flex w-full items-center gap-2.5 rounded-[12px] border border-[#2D3A4F] bg-[#1F2938] p-3 text-left transition duration-tap',
-        canChat ? 'hover:border-[#3A4A62] hover:bg-[#222E40]' : 'cursor-not-allowed opacity-45',
-      )}
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#22344A] text-[#9CC3E6]">
-        <Icon name="user" size={16} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-[#E8EDF4]">{m.direct.private}</span>
-        <span className="block truncate text-[11px] text-sidebar-muted">{meta}</span>
-      </span>
-      <CountBadge count={count} />
-      {canChat && (
-        <Icon name="chevronRight" size={14} className="text-[#5E6F87] transition group-hover:translate-x-0.5 group-hover:text-white" />
-      )}
-    </button>
-  );
+  return <AreaRow icon="user" title={m.direct.private} info={meta} count={count} task disabled={!canChat} onClick={onOpen} />;
 }
 
 function AreaRow({
@@ -224,7 +193,7 @@ function AreaRow({
   title,
   info,
   count,
-  tone = 'neutral',
+  task,
   disabled,
   onClick,
 }: {
@@ -232,7 +201,8 @@ function AreaRow({
   title: string;
   info: ReactNode;
   count?: number;
-  tone?: PillTone;
+  /** Work to do (counts black), not only information. */
+  task?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -243,21 +213,16 @@ function AreaRow({
         disabled={disabled}
         onClick={onClick}
         className={clsx(
-          'group flex w-full items-center gap-3 rounded-[10px] px-2 py-2.5 text-left transition duration-tap',
-          disabled ? 'cursor-not-allowed opacity-45' : 'hover:bg-white/[0.04]',
+          'group flex w-full items-center gap-2.5 rounded-[11px] py-[7px] pl-1.5 pr-2 text-left transition duration-tap',
+          disabled ? 'cursor-not-allowed opacity-45' : 'hover:bg-p-hover',
         )}
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#212C3D] text-[#9FB0C4]">
-          <Icon name={icon} size={16} />
-        </span>
+        <IconTile name={icon} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12.5px] font-medium text-[#E8EDF4]">{title}</span>
-          <span className="block truncate text-[11px] text-sidebar-muted">{info}</span>
+          <span className="block truncate text-[12.5px] font-medium leading-[17px] text-p-text">{title}</span>
+          <span className="block truncate text-[11px] leading-[15px] text-p-muted">{info}</span>
         </span>
-        {count ? <Pill tone={tone}>{count}</Pill> : null}
-        {!disabled && (
-          <Icon name="chevronRight" size={13} className="text-[#5E6F87] transition group-hover:translate-x-0.5 group-hover:text-white" />
-        )}
+        {count ? <Count info={!task}>{count}</Count> : null}
       </button>
     </li>
   );
@@ -361,12 +326,14 @@ export function HomeView({
   }, [canLoans, loansQ.data, loansQ.isLoading, calendarToday, m]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <HomeHeader onEmmaDisplay={() => onOpen('emmaDisplay')} />
-      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
-        <ChatCard onOpen={() => onChat({ side: 'team', personId: null })} />
-        <PrivateCard onOpen={() => onChat({ side: 'private', personId: null })} />
-        <ul className="mt-2 flex flex-col">
+      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+        <ul className="home-list flex flex-col">
+          <li>
+            <ChatCard onOpen={() => onChat({ side: 'team', personId: null })} />
+          </li>
+          <PrivateRow onOpen={() => onChat({ side: 'private', personId: null })} />
           <AreaRow
             icon="ticket"
             title={m.nav.bernticketTitle}
@@ -378,7 +345,7 @@ export function HomeView({
             title={m.nav.todoTitle}
             info={todo.info}
             count={todo.count}
-            tone="amber"
+            task
             disabled={!canTodo}
             onClick={() => onOpen('todo')}
           />
@@ -387,7 +354,7 @@ export function HomeView({
             title={m.nav.notesTitle}
             info={notes.info}
             count={notes.count}
-            tone="amber"
+            task
             disabled={!canNotes}
             onClick={() => onOpen('notes')}
           />

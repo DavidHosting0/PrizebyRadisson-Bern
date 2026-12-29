@@ -54,20 +54,20 @@ export function HandoverSheetLine({
         <span
           className={clsx(
             'flex min-w-0 flex-1 items-start gap-1.5 text-[11.5px] leading-snug',
-            status.tone === 'good' ? 'text-[#A9DDBF]' : status.tone === 'warn' ? 'text-[#F2D49B]' : 'text-sidebar-muted',
+            status.tone === 'good' ? 'text-p-green' : status.tone === 'warn' ? 'text-p-amber' : 'text-p-muted',
           )}
         >
-          <Icon name={status.tone === 'good' ? 'check' : status.tone === 'warn' ? 'alert' : 'printer'} size={13} className="mt-px shrink-0" />
+          <Icon name={status.tone === 'good' ? 'check' : status.tone === 'warn' ? 'alert' : 'printer'} size={16} className="shrink-0" />
           <span className="min-w-0 break-words">{status.text}</span>
         </span>
       )}
       {canPrint && !busy && (
         <button
           type="button"
-          className={clsx(btnOutlineSmall, !status && 'w-full justify-center border-transparent text-sidebar-muted')}
+          className={clsx(btnOutlineSmall, !status && 'w-full justify-center !border-transparent !bg-transparent !text-p-muted')}
           onClick={() => again.mutate()}
         >
-          {!status && <Icon name="printer" size={13} />}
+          {!status && <Icon name="printer" size={17} />}
           {status ? t.sheetAgain : t.sheetLast}
         </button>
       )}
