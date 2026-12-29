@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { isShiftName, SHIFT_HANDOVER_LABELS, SHIFT_HANDOVER_NOTE_MAX_LENGTH, SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { SHIFT_TASKS } from '../../prisma/seed-shift-handover';
 import { PrinterUnavailableException } from '../print/print-jobs.service';
-import { type HandoverSheet, handoverConfirmation, renderHandoverSheetPdf } from './handover-sheet-pdf';
+import { type HandoverSheet, handoverConfirmation, renderHandoverSheetPdf, signatureRows } from './handover-sheet-pdf';
 import { HandoverNotesService } from './handover-notes.service';
 import { HandoverSheetService } from './handover-sheet.service';
 import { ShiftHandoverService } from './shift-handover.service';
@@ -105,6 +105,7 @@ describe('handover sheet', () => {
     toShift: 'MORNING',
     handedOverBy: 'Юлія Шевченко',
     handedOverAt: new Date('2026-12-28T06:02:00Z'),
+    signedBy: ['Юлія Шевченко'],
     tasks: Array.from({ length: count }, (_, i) => ({
       label: i === 1 ? 'A very long task that needs more than one line. '.repeat(6) : `Task ${i + 1}`,
       completed: i % 4 !== 0,
@@ -121,7 +122,7 @@ describe('handover sheet', () => {
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(45))), 2);
   });
 
-  it("fits every shift's own checklist and two notes on one page", async () => {
+  it("fits every shift's own checklist, two notes and up to three signatures on one page", async () => {
     for (const [shift, tasks] of Object.entries(SHIFT_TASKS)) {
       for (const completed of [true, false]) {
         const list = tasks.map(({ label }) => ({
@@ -131,7 +132,10 @@ describe('handover sheet', () => {
           completedAt: completed ? new Date('2026-12-28T05:00:00Z') : null,
         }));
         const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.'), note('Lift 2 is out of order.')];
-        assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes })), 1, `${shift}, done: ${completed}`);
+        for (const signedBy of [1, 2, 3].map((people) => Array<string>(people).fill('Nina Graf'))) {
+          const pdf = await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes, signedBy });
+          assert.equal(pagesOf(pdf), 1, `${shift}, done: ${completed}, people: ${signedBy.length}`);
+        }
       }
     }
   });
@@ -151,7 +155,15 @@ describe('handover sheet', () => {
     const signed = (count: number) => handoverConfirmation(sheet(count)).join(' ');
     assert.match(signed(0), /^I confirm .* during the night shift of 27–28\sDecember\s2026, .* No task is left open\.$/);
     assert.match(signed(4), /The task marked as not done is still open and passes to the morning shift\.$/);
+    assert.match(handoverConfirmation({ ...sheet(0), signedBy: ['Nina Graf', 'Tim Vorlage'] })[0], /^We confirm /);
     assert.match(signed(11), /The 3 tasks marked as not done are still open and pass to the morning shift\.$/);
+  });
+});
+
+describe('signatures', () => {
+  it('stand side by side, as evenly as possible', () => {
+    const rows = (people: number) => signatureRows(Array<string>(people).fill('Nina Graf')).map((row) => row.length);
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(rows), [[1], [2], [3], [2, 2], [3, 2], [3, 3], [3, 3, 1]]);
   });
 });
 

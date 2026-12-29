@@ -70,12 +70,14 @@ export class HandoverSheetService {
     const names = new Map(users.map((user) => [user.id, user.name]));
     // Older entries have no operating day; a night shift started the day before.
     const started = new Date(handover.createdAt.getTime() - (handoverAdvancesCalendarDay(handover.fromShift) ? 86_400_000 : 0));
+    const handedOverBy = names.get(handover.handedOverByUserId) ?? 'Unknown';
     return {
       forDate: handover.forDate?.toISOString().slice(0, 10) ?? formatHotelDateOnly(started),
       fromShift: handover.fromShift,
       toShift: handover.toShift,
-      handedOverBy: names.get(handover.handedOverByUserId) ?? 'Unknown',
+      handedOverBy,
       handedOverAt: handover.createdAt,
+      signedBy: [handedOverBy],
       tasks: tasks.map((task) => ({
         label: english.get(task.label) ?? task.label,
         completed: task.completed,
