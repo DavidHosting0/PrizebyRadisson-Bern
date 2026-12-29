@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, forwardRef } from '@nestjs/common';
 import { ChecklistTaskStatus, type RoomSuggestionLock } from '@prisma/client';
 import {
   DerivedRoomStatus,
@@ -51,6 +51,12 @@ const PLAN_MAX_AGE_MS = 45_000;
 /** From check-in time on a finished room is worth going one floor down. */
 const CHECK_IN_HOUR = 15;
 const READINESS_WEIGHT_FROM_CHECK_IN = 4;
+/** EMMA refused a room: plan without it for a while. The reason may be gone later. */
+const REFUSED_MS = 30 * 60_000;
+/** Refused for this many guests, the room itself is the problem and nobody is offered it. */
+const REFUSED_FOR_ALL = 2;
+/** Refused in this many rooms, the guest's reservation is the problem and says nothing about rooms. */
+const REFUSED_EVERYWHERE = 5;
 /** detailEnc can be large, so never all arrivals at once. */
 const DETAIL_CHUNK = 20;
 
@@ -122,13 +128,19 @@ type OccupyingRow = Pick<
 
 type LockKind = 'accepted' | 'now' | 'shift';
 
+export type RoomRefusal = { reservationId: string; roomNumber: string; message?: string };
+
 @Injectable()
 export class RoomSuggestionService {
+  private readonly log = new Logger(RoomSuggestionService.name);
   private nameCache: NameCache | null = null;
   private nameInflight: { key: string; promise: Promise<Map<string, number>> } | null = null;
   private planCache: PlanCache | null = null;
   private planInflight: { key: string; promise: Promise<RoomSuggestionPlan> } | null = null;
   private previousPlan: { hotelId: string; day: string; rooms: Record<string, string> } | null = null;
+  /** Rooms EMMA did not give to a guest. In memory: after a restart EMMA is simply asked again. */
+  private refusals: Array<{ hotelId: string; reservationId: string; room: string; at: number }> = [];
+  private refusalCount = 0;
   /** Guest country per reservation; the detail bundle it comes from is only opened when it is new. */
   private readonly countries = new Map<string, { fetchedAt: number; country: string | null }>();
 
@@ -267,10 +279,49 @@ export class RoomSuggestionService {
   async applyEmmaRooms(
     rooms: Array<{ reservationId: string; roomNumber: string | null }>,
     hotelId?: string,
+    refused: ReadonlyArray<RoomRefusal> = [],
   ): Promise<{ items: RoomSuggestionListItem[] }> {
     const hid = hotelIdOrDefault(hotelId);
-    await this.storeEmmaRooms(hid, rooms);
+    this.noteRefusals(hid, refused);
+    if (rooms.length) await this.storeEmmaRooms(hid, rooms);
     return this.list(hid);
+  }
+
+  /** EMMA did not give these guests these rooms. The next plan looks for others. */
+  noteRefusals(hotelId: string, refused: ReadonlyArray<RoomRefusal>): void {
+    if (!refused.length) return;
+    const now = Date.now();
+    const known = this.refusals.filter((row) => now - row.at < REFUSED_MS);
+    for (const row of refused) {
+      const reservationId = row.reservationId.trim();
+      const room = canonicalRoom(row.roomNumber);
+      known.push({ hotelId, reservationId, room, at: now });
+      this.log.warn(
+        `[Room assign] EMMA refused room ${room} for reservation=${reservationId}: ` +
+          (row.message ?? '').replace(/\s+/g, ' ').slice(0, 200),
+      );
+    }
+    this.refusals = known;
+    this.refusalCount += 1;
+  }
+
+  /** Rooms this guest must not be offered at the moment because EMMA refused them. */
+  private refusedRooms(hotelId: string): (reservationId: string) => string[] {
+    const now = Date.now();
+    const rows = this.refusals.filter((row) => row.hotelId === hotelId && now - row.at < REFUSED_MS);
+    const roomsOf = new Map<string, Set<string>>();
+    const key = (id: string) => id.replace(/^0+/, '') || id;
+    for (const row of rows) {
+      const id = key(row.reservationId);
+      roomsOf.set(id, (roomsOf.get(id) ?? new Set()).add(row.room));
+    }
+    const guestsOf = new Map<string, number>();
+    for (const rooms of roomsOf.values()) {
+      if (rooms.size >= REFUSED_EVERYWHERE) continue;
+      for (const room of rooms) guestsOf.set(room, (guestsOf.get(room) ?? 0) + 1);
+    }
+    const forAll = [...guestsOf].flatMap(([room, guests]) => (guests >= REFUSED_FOR_ALL ? [room] : []));
+    return (reservationId) => [...forAll, ...(roomsOf.get(key(reservationId)) ?? [])];
   }
 
   private async storeEmmaRooms(
@@ -486,6 +537,7 @@ export class RoomSuggestionService {
         auto._count,
         auto._max.updatedAt?.toISOString() ?? '',
         readinessWeight(),
+        this.refusalCount,
       ].join('|'),
     );
   }
@@ -621,6 +673,7 @@ export class RoomSuggestionService {
       };
     });
 
+    const refusedFor = this.refusedRooms(hid);
     const blockedRoomsByGuest: Record<string, string[]> = {};
     for (const [reservationId, stay] of stays) {
       blockedRoomsByGuest[reservationId] = [
@@ -635,6 +688,7 @@ export class RoomSuggestionService {
         ...roomsHeldForStay(stay, holds),
         ...pendingRooms.flatMap((row) => (row.reservationId === reservationId ? [] : [row.room])),
         ...onlyInEmma,
+        ...refusedFor(reservationId),
       ];
     }
 

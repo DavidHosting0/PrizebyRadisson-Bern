@@ -172,7 +172,7 @@ export class ReservationsController {
     @Body() dto: EmmaRoomsDto,
     @Query('hotelId') hotelId?: string,
   ) {
-    return this.roomPlan(headers, this.roomSuggestions.applyEmmaRooms(dto.rooms, hotelId), hotelId);
+    return this.roomPlan(headers, this.roomSuggestions.applyEmmaRooms(dto.rooms, hotelId, dto.refused), hotelId);
   }
 
   @Post('room-suggestions/accept')

@@ -243,7 +243,8 @@ const desk = createRoomDesk({
   },
   server: {
     plan: () => plan(''),
-    reportRooms: (rooms) => plan('/emma-rooms', post({ rooms })),
+    reportRooms: (rooms, refused) =>
+      plan('/emma-rooms', post(refused ? { rooms, refused: refused.map((row) => ({ ...row, message: row.message.slice(0, 200) })) } : { rooms })),
     accept: (items) => plan('/accept', post({ items })),
     keep: (id, roomNumber) =>
       planFrom(`${encodeURIComponent(id)}/room-suggestion/keep`, post({ roomNumber, keep: true })),

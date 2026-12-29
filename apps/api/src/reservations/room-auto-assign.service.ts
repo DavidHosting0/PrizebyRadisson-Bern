@@ -24,8 +24,6 @@ const SETTINGS_KEY = 'roomAutoAssign';
 const SYNC_MAX_AGE_MS = 12 * 60_000;
 /** A run ends after this many rooms EMMA did not take over. */
 const MAX_FAILURES = 3;
-/** EMMA refused this guest and room: do not ask again for a while. */
-const REFUSED_MS = 2 * 60 * 60_000;
 const KEEP_ROWS_DAYS = 14;
 
 /** `live: false` = only show what would happen. */
@@ -45,8 +43,6 @@ export class RoomAutoAssignService {
   private readonly log = new Logger(RoomAutoAssignService.name);
   private running: Promise<void> | null = null;
   private problem: RoomAutoProblem | null = null;
-  /** `reservation|room` → when EMMA refused it. */
-  private readonly refused = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -182,16 +178,9 @@ export class RoomAutoAssignService {
       const live = now.arrivals.get(guest.reservationId);
       if (!live || live.closed || live.waiting || live.checkedIn) leaveAlone.add(guest.reservationId);
     }
-    const blockedRoomsByGuest = { ...board.input.blockedRoomsByGuest };
-    for (const [key, at] of this.refused) {
-      const [id, room] = key.split('|') as [string, string];
-      if (Date.now() - at > REFUSED_MS) this.refused.delete(key);
-      else blockedRoomsByGuest[id] = [...(blockedRoomsByGuest[id] ?? []), room];
-    }
 
     const steps = roomAutoSteps({
       ...board.input,
-      blockedRoomsByGuest,
       movable: work.movable,
       settled: work.settled,
       leaveAlone,
@@ -296,7 +285,9 @@ export class RoomAutoAssignService {
         });
     if (!noted.count) return null;
     const result = await this.emma.assignGuestRoom({ hotelId, reservationId, dayIso, from, to });
-    if (result.outcome === 'refused') this.refused.set(`${reservationId}|${to}`, Date.now());
+    if (result.outcome === 'refused') {
+      this.suggestions.noteRefusals(hotelId, [{ reservationId, roomNumber: to, message: result.message }]);
+    }
     await this.settle(hotelId, step, result);
     return result;
   }
