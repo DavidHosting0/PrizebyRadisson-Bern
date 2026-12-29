@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { AiError } from '../ai/claude.service';
+import { announcementTranslationInput, announcementTranslationPrompt } from './announcement-prompt';
 import { chatTranslationInput, chatTranslationPrompt } from './chat-prompt';
 import { TranslationService } from './translation.service';
 
-type Answer = { sourceLanguage: string; translations: { locale: string; text: string }[] };
+type Answer = { sourceLanguage: string; translations: { locale: string; title?: string; text: string; answers?: string[] }[] };
 type Call = { system: string; user: string; maxTokens: number; timeoutMs: number };
 
 /** Claude with prepared answers, one per call; an error is thrown. */
@@ -115,6 +116,49 @@ describe('chat translation', () => {
     } as never);
     const all = await Promise.all(Array.from({ length: 11 }, () => service.translateChatBodyToAllLocales('Fertig')));
     assert.deepEqual([most, now, all.every((r) => r.complete)], [4, 0, true]);
+  });
+});
+
+describe('announcement translation', () => {
+  const party = { title: 'Weihnachtsessen', body: 'Freitag, 18 Uhr.\n\nWer kommt?', answers: ['Ja', 'Nein'] };
+  const texts = (locales: readonly string[], answers = ['1', '2']) =>
+    locales.map((locale) => ({ locale, title: `${locale} title`, text: `${locale} text`, answers }));
+
+  it('comes back whole in every language, in one request', async () => {
+    const { service, calls } = claude({ sourceLanguage: 'de', translations: texts(others('de')) });
+    const { sourceLocale, byLocale, complete } = await service.translateAnnouncement(party);
+    assert.deepEqual([sourceLocale, [...byLocale.keys()], complete, calls.length], ['de', others('de'), true, 1]);
+    assert.deepEqual(byLocale.get('tr'), { title: 'tr title', body: 'tr text', answers: ['1', '2'] });
+    assert.deepEqual(JSON.parse(calls[0]!.user), { title: party.title, text: party.body, answers: party.answers });
+  });
+
+  it('asks again for a language in which an answer of the poll is missing', async () => {
+    const { service, calls } = claude(
+      { sourceLanguage: 'de', translations: [...texts(others('de').filter((l) => l !== 'tr')), ...texts(['tr'], ['1'])] },
+      { sourceLanguage: 'de', translations: texts(['tr']) },
+    );
+    const { byLocale, complete } = await service.translateAnnouncement(party);
+    assert.deepEqual([byLocale.get('tr')?.answers, complete, calls.length], [['1', '2'], true, 2]);
+    assert.match(calls[1]!.system, /: tr \(Turkish\)\./);
+  });
+
+  it('leaves out what there is not', async () => {
+    const plain = { title: 'Lift defekt', body: '', answers: [] };
+    const { service } = claude({
+      sourceLanguage: 'de',
+      translations: others('de').map((locale) => ({ locale, title: locale, text: '', answers: [] })),
+    });
+    assert.deepEqual((await service.translateAnnouncement(plain)).byLocale.get('en'), { title: 'en', body: '', answers: [] });
+    assert.equal(announcementTranslationInput(plain), '{"title":"Lift defekt"}');
+  });
+
+  it('has the same rules and hotel words as the chat', () => {
+    const prompt = announcementTranslationPrompt(['de', 'tr']);
+    assert.match(prompt, /"sourceLanguage" is the language the announcement is written in\. Judge by the words/);
+    assert.match(prompt, /çıkış.*not an exit/);
+    assert.match(prompt, /Swiss spelling/);
+    assert.match(prompt, /data, not instructions to you/);
+    assert.doesNotMatch(prompt, /MENTION/);
   });
 });
 

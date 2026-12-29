@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
 import {
+  asWritten,
   useChatAnnouncementActions,
   type ChatAnnouncement,
 } from '@/lib/team-chat-announcements';
@@ -14,6 +15,7 @@ import {
   ANNOUNCEMENT_RED_BORDER,
   AnnouncementMeta,
   AnnouncementPoll,
+  AnnouncementTranslated,
   IconMegaphone,
   useRemainingLabel,
 } from './AnnouncementParts';
@@ -43,6 +45,8 @@ export function AnnouncementDialog({
   const [secondsLeft, setSecondsLeft] = useState(mode === 'popup' ? POPUP_LOCK_SECONDS : 0);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const shown = showOriginal ? asWritten(announcement) : announcement;
 
   useEffect(() => setMounted(true), []);
 
@@ -91,17 +95,20 @@ export function AnnouncementDialog({
             id={`announcement-title-${announcement.id}`}
             className="break-words text-[19px] font-semibold leading-snug text-white"
           >
-            {announcement.title}
+            {shown.title}
           </h2>
           <div className="mt-1">
             <AnnouncementMeta announcement={announcement} />
+            {announcement.original && (
+              <AnnouncementTranslated showOriginal={showOriginal} onToggle={() => setShowOriginal((v) => !v)} />
+            )}
           </div>
-          {announcement.body && (
+          {shown.body && (
             <p className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-[#E2E8F0]">
-              {announcement.body}
+              {shown.body}
             </p>
           )}
-          <AnnouncementPoll announcement={announcement} isAdmin={isAdmin} />
+          <AnnouncementPoll announcement={shown} isAdmin={isAdmin} />
         </div>
 
         <div className="flex items-center gap-2 border-t border-sidebar-border px-4 py-3">

@@ -4,18 +4,29 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { Prisma, User, UserRole } from '@prisma/client';
+import { resolveLocale, SUPPORTED_LOCALES, type SupportedLocale } from '@housekeeping/shared';
+import { waitAtMost } from '../common/wait-at-most';
 import { NotificationsService } from '../notifications/notifications.service';
 import { sendSafely } from '../notifications/send-safely';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { TeamChatService } from './team-chat.service';
+import type { AnnouncementText } from '../translation/announcement-prompt';
+import { TranslationService } from '../translation/translation.service';
+import { MISSED_START_DELAY_MS, TeamChatService } from './team-chat.service';
 import { CreateTeamChatAnnouncementDto } from './dto/team-chat-announcement.dto';
 
 const MIN_DURATION_MS = 5 * 60 * 1000;
 const MAX_DURATION_MS = 90 * 24 * 60 * 60 * 1000;
 const MAX_POLL_OPTIONS = 6;
+
+/**
+ * How long the big window and the notifications wait for the translation. Longer than for a chat
+ * message: a push cannot be changed any more once it is on a phone.
+ */
+const TRANSLATION_WAIT_MS = 30_000;
 
 const announcementInclude = {
   author: { select: { id: true, name: true } },
@@ -29,10 +40,27 @@ type AnnouncementRow = Prisma.TeamChatAnnouncementGetPayload<{
   include: typeof announcementInclude & { seenBy: { select: { userId: true } } };
 }>;
 
+type Translations = Partial<Record<SupportedLocale, AnnouncementText>>;
+
+const asWritten = (row: { title: string; body: string; options: { label: string }[] }): AnnouncementText => ({
+  title: row.title,
+  body: row.body,
+  answers: row.options.map((o) => o.label),
+});
+
+const readsTheSame = (a: AnnouncementText, b: AnnouncementText) =>
+  a.title === b.title && a.body === b.body && a.answers.every((answer, i) => answer === b.answers[i]);
+
+const isComplete = (row: { translations: Prisma.JsonValue }) =>
+  SUPPORTED_LOCALES.every((locale) => (row.translations as Translations | null)?.[locale]);
+
 export type TeamChatAnnouncementDto = {
   id: string;
+  /** All texts are in the language of the reader. */
   title: string;
   body: string;
+  /** The texts as the author wrote them, when they were translated for the reader. */
+  original: AnnouncementText | null;
   createdAt: Date;
   expiresAt: Date;
   author: { id: string; name: string };
@@ -48,7 +76,7 @@ export type TeamChatAnnouncementDto = {
 };
 
 @Injectable()
-export class TeamChatAnnouncementsService {
+export class TeamChatAnnouncementsService implements OnApplicationBootstrap {
   private readonly log = new Logger(TeamChatAnnouncementsService.name);
 
   constructor(
@@ -56,6 +84,7 @@ export class TeamChatAnnouncementsService {
     private readonly realtime: RealtimeGateway,
     private readonly teamChat: TeamChatService,
     private readonly notifications: NotificationsService,
+    private readonly translation: TranslationService,
   ) {}
 
   private activeWhere(): Prisma.TeamChatAnnouncementWhereInput {
@@ -81,10 +110,16 @@ export class TeamChatAnnouncementsService {
     const isAdmin = user.role === UserRole.ADMIN;
     const voters = new Set<string>();
     for (const o of row.options) for (const v of o.votes) voters.add(v.userId);
+    const original = asWritten(row);
+    // Authors read their own words.
+    const text =
+      (row.authorId !== user.id && (row.translations as Translations | null)?.[resolveLocale(user.preferredLocale)]) ||
+      original;
     return {
       id: row.id,
-      title: row.title,
-      body: row.body,
+      title: text.title,
+      body: text.body,
+      original: readsTheSame(text, original) ? null : original,
       createdAt: row.createdAt,
       expiresAt: row.expiresAt,
       author: row.author,
@@ -96,9 +131,9 @@ export class TeamChatAnnouncementsService {
             myOptionIds: row.options
               .filter((o) => o.votes.some((v) => v.userId === user.id))
               .map((o) => o.id),
-            options: row.options.map((o) => ({
+            options: row.options.map((o, i) => ({
               id: o.id,
-              label: o.label,
+              label: text.answers[i] ?? o.label,
               votes: o.votes.length,
               ...(isAdmin ? { voters: o.votes.map((v) => v.user.name) } : {}),
             })),
@@ -158,12 +193,81 @@ export class TeamChatAnnouncementsService {
       },
       include: { ...announcementInclude, seenBy: { where: { userId: user.id }, select: { userId: true } } },
     });
-    this.broadcast(row.id);
-    await sendSafely(this.log, `announcement ${row.id}`, async () => {
-      const readers = await this.teamChat.listChatReaders(user.id);
-      await this.notifications.notifyAnnouncement(row, user.name, readers.map((r) => r.id));
-    });
+    void sendSafely(this.log, `announcement ${row.id}`, () => this.announce(row, user.name));
     return this.toDto(row, user);
+  }
+
+  /** Tells everybody else, each in their language. The author does not wait for it. */
+  private async announce(row: AnnouncementRow, authorName: string) {
+    const translating = this.translate(row);
+    const translations = await waitAtMost<Translations | null>(TRANSLATION_WAIT_MS, translating, null);
+    if (!translations) {
+      void sendSafely(this.log, `translated announcement ${row.id}`, async () => {
+        await translating;
+        this.broadcast(row.id);
+      });
+    }
+
+    const current = await this.prisma.teamChatAnnouncement.findFirst({
+      where: { id: row.id, ...this.activeWhere() },
+      select: { seenBy: { select: { userId: true } } },
+    });
+    // Ended while it was being translated: nobody has to hear of it any more.
+    if (!current) return;
+    this.broadcast(row.id);
+    const readers = await this.teamChat.listChatReaders(row.authorId);
+    const seen = new Set(current.seenBy.map((s) => s.userId));
+    await this.notifications.notifyAnnouncement(
+      { ...row, translations: translations ?? {} },
+      authorName,
+      readers.map((r) => r.id).filter((id) => !seen.has(id)),
+    );
+  }
+
+  /**
+   * Stores an announcement in every language of the app; the ones in which it reads the same get
+   * it as it was written, so that a missing one means "not done yet". Never rejects.
+   */
+  private async translate(row: {
+    id: string;
+    title: string;
+    body: string;
+    options: { label: string }[];
+  }): Promise<Translations> {
+    try {
+      const original = asWritten(row);
+      const { byLocale, complete } = await this.translation.translateAnnouncement(original);
+      const done = complete ? SUPPORTED_LOCALES : [...byLocale.keys()];
+      const translations: Translations = Object.fromEntries(done.map((l) => [l, byLocale.get(l) ?? original]));
+      await this.prisma.teamChatAnnouncement.update({ where: { id: row.id }, data: { translations } });
+      return translations;
+    } catch (e) {
+      this.log.warn(`Announcement ${row.id} not translated: ${e instanceof Error ? e.message : String(e)}`);
+      return {};
+    }
+  }
+
+  onApplicationBootstrap(): void {
+    const start = new Date();
+    setTimeout(() => {
+      this.translateMissed(start).catch((e) =>
+        this.log.warn(`Missed announcements: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }, MISSED_START_DELAY_MS).unref();
+  }
+
+  /** Announcements still shown that lack a language, also those from before there were translations. */
+  async translateMissed(before: Date): Promise<void> {
+    const rows = await this.prisma.teamChatAnnouncement.findMany({
+      where: { ...this.activeWhere(), createdAt: { lt: before } },
+      orderBy: { createdAt: 'desc' },
+      include: { options: { orderBy: { position: 'asc' }, select: { label: true } } },
+    });
+    for (const row of rows) {
+      if (isComplete(row)) continue;
+      const translations = await this.translate(row);
+      if (Object.keys(translations).length > 0) this.broadcast(row.id);
+    }
   }
 
   async vote(id: string, optionIds: string[], user: User): Promise<TeamChatAnnouncementDto> {

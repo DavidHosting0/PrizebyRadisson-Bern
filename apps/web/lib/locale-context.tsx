@@ -27,6 +27,7 @@ import ukMessages from '@/messages/uk.json';
 import plMessages from '@/messages/pl.json';
 import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/api';
+import { CHAT_ANNOUNCEMENTS_QUERY_KEY } from '@/lib/team-chat-announcements';
 
 const COOKIE_KEY = 'hk_locale';
 const MESSAGES: Record<SupportedLocale, typeof deMessages> = {
@@ -85,8 +86,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify({ locale: next }),
         });
         await refreshMe();
-        // The server translates the to-do list into the language of the profile.
+        // The server sends the to-do list and the announcements in the language of the profile.
         void queryClient.invalidateQueries({ queryKey: ['shift-handover'] });
+        void queryClient.invalidateQueries({ queryKey: CHAT_ANNOUNCEMENTS_QUERY_KEY });
       } catch {
         // keep local preference
       }

@@ -30,7 +30,7 @@ import { TranslationService } from '../translation/translation.service';
 const TRANSLATION_WAIT_MS = 6_000;
 
 /** After a start, messages of the last days that lack a language are translated. */
-const MISSED_START_DELAY_MS = 30_000;
+export const MISSED_START_DELAY_MS = 30_000;
 const MISSED_MAX_AGE_MS = 3 * 24 * 60 * 60_000;
 
 /** Narrow reaction fields so Prisma never nests `message` (avoids circular JSON on serialize). */

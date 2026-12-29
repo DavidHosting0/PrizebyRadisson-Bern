@@ -767,7 +767,7 @@
       "pollMultiple": "Allow more than one answer",
       "pollMultipleHint": "more than one answer allowed",
       "pollBadge": "Poll",
-      "hint": "Everyone sees the announcement as a popup the next time they open PrizeBern, then in red at the top of the chat.",
+      "hint": "Everyone sees the announcement in their own language: as a popup the next time they open PrizeBern, then in red at the top of the chat.",
       "publish": "Publish",
       "publishing": "Publishing…",
       "errorTitle": "Enter a heading.",

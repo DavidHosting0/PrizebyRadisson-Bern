@@ -7,6 +7,12 @@ import {
 } from '@housekeeping/shared';
 import { AiError, ClaudeService } from '../ai/claude.service';
 import {
+  ANNOUNCEMENT_TRANSLATION_SCHEMA,
+  type AnnouncementText,
+  announcementTranslationInput,
+  announcementTranslationPrompt,
+} from './announcement-prompt';
+import {
   CHAT_TRANSLATION_SCHEMA,
   type ChatContext,
   chatTranslationInput,
@@ -23,14 +29,17 @@ export type TranslateOptions = {
   once?: boolean;
 };
 
-export type ChatTranslation = {
+export type Translation<T> = {
   /** The language it is written in. Null when it is none of the app's or not known. */
   sourceLocale: SupportedLocale | null;
-  /** Only languages in which the text reads differently. */
-  byLocale: Map<SupportedLocale, string>;
+  /** Not the source language; others may be missing too when the text reads the same in them. */
+  byLocale: Map<SupportedLocale, T>;
   /** False when a language is still missing because Claude could not be reached. */
   complete: boolean;
 };
+
+/** One answer of Claude. */
+type Answer<T> = { sourceLocale: SupportedLocale | null; texts: Map<SupportedLocale, T> };
 
 /** Pauses before the next attempts. A chat message is still worth translating after some minutes. */
 export const RETRY_PAUSES_MS = [2_000, 15_000, 60_000, 180_000];
@@ -45,6 +54,9 @@ const DEFAULT_LIMIT_PAUSE_MS = 20_000;
 const HOPELESS: AiError['kind'][] = ['not_configured', 'auth', 'refused'];
 
 const MENTION = /\{\{MENTION:[^}]+\}\}/g;
+
+/** There is nothing to translate in a room number, a time or an emoji. */
+const hasWords = (text: string) => /\p{L}{2}/u.test(text);
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -68,13 +80,31 @@ export class TranslationService {
   async translateChatBodyToAllLocales(
     body: string,
     { mentions = [], only = SUPPORTED_LOCALES, context, once = false }: TranslateOptions = {},
-  ): Promise<ChatTranslation> {
+  ): Promise<Translation<string>> {
     const text = body.trim();
-    const result: ChatTranslation = { sourceLocale: null, byLocale: new Map(), complete: false };
     const shielded = shieldMentions(text, mentions);
-    // Nothing to translate in a room number, a time or an emoji.
-    if (!/\p{L}{2}/u.test(shielded.replace(MENTION, ''))) return { ...result, complete: true };
+    if (!hasWords(shielded.replace(MENTION, ''))) return { sourceLocale: null, byLocale: new Map(), complete: true };
+    const { byLocale, ...rest } = await this.untilComplete(only, once, (missing) => this.ask(shielded, missing, context));
+    const readable = [...byLocale].map(([locale, translated]) => [locale, unshieldMentions(translated, mentions)] as const);
+    return { ...rest, byLocale: new Map(readable.filter(([, translated]) => translated !== text)) };
+  }
 
+  /** An announcement with its poll in all languages of the app. Never rejects, as above. */
+  async translateAnnouncement(announcement: AnnouncementText): Promise<Translation<AnnouncementText>> {
+    const { title, body, answers } = announcement;
+    if (!hasWords([title, body, ...answers].join('\n'))) {
+      return { sourceLocale: null, byLocale: new Map(), complete: true };
+    }
+    return this.untilComplete(SUPPORTED_LOCALES, false, (missing) => this.askAnnouncement(announcement, missing));
+  }
+
+  /** Asks until every language is there, each time only for the missing ones. */
+  private async untilComplete<T>(
+    only: readonly SupportedLocale[],
+    once: boolean,
+    ask: (missing: SupportedLocale[]) => Promise<Answer<T>>,
+  ): Promise<Translation<T>> {
+    const result: Translation<T> = { sourceLocale: null, byLocale: new Map(), complete: false };
     const pauses = once ? [] : this.retryPausesMs;
     let missing = [...only];
     for (let attempt = 0; ; attempt += 1) {
@@ -85,12 +115,9 @@ export class TranslationService {
       }
       try {
         if (!(await this.claude.isConfigured('chatTranslation'))) return result;
-        const answer = await this.oneOfFew(() => this.ask(shielded, missing, context));
+        const answer = await this.oneOfFew(() => ask(missing));
         result.sourceLocale ??= answer.sourceLocale;
-        for (const [locale, translated] of answer.texts) {
-          const readable = unshieldMentions(translated, mentions);
-          if (readable !== text) result.byLocale.set(locale, readable);
-        }
+        for (const [locale, translated] of answer.texts) result.byLocale.set(locale, translated);
         missing = missing.filter((locale) => locale !== result.sourceLocale && !answer.texts.has(locale));
         if (missing.length === 0) return { ...result, complete: true };
         this.log.warn(`Translation without ${missing.join(', ')} (attempt ${attempt + 1})`);
@@ -120,15 +147,68 @@ export class TranslationService {
     return { text: translated, sourceLocale, translated: true, model };
   }
 
-  private async ask(text: string, targets: readonly SupportedLocale[], context?: ChatContext) {
-    const size = text.length * targets.length;
-    const { data, model } = await this.claude.json<{
-      sourceLanguage?: string;
-      translations?: { locale?: string; text?: string }[];
-    }>('chatTranslation', {
+  private async ask(
+    text: string,
+    targets: readonly SupportedLocale[],
+    context?: ChatContext,
+  ): Promise<Answer<string> & { model: string }> {
+    const { entries, ...rest } = await this.askClaude<{ text?: string }>(targets, text.length, {
       system: chatTranslationPrompt(targets),
       user: chatTranslationInput(text, context),
       schema: CHAT_TRANSLATION_SCHEMA,
+    });
+    const texts = new Map<SupportedLocale, string>();
+    for (const [locale, { text: translated }] of entries) {
+      if (translated?.trim()) texts.set(locale, translated.trim());
+    }
+    return { ...rest, texts };
+  }
+
+  private async askAnnouncement(
+    announcement: AnnouncementText,
+    targets: readonly SupportedLocale[],
+  ): Promise<Answer<AnnouncementText>> {
+    const { title, body, answers } = announcement;
+    const length = [title, body, ...answers].join('').length;
+    const { sourceLocale, entries } = await this.askClaude<{ title?: string; text?: string; answers?: string[] }>(
+      targets,
+      length,
+      {
+        system: announcementTranslationPrompt(targets),
+        user: announcementTranslationInput(announcement),
+        schema: ANNOUNCEMENT_TRANSLATION_SCHEMA,
+      },
+    );
+    const texts = new Map<SupportedLocale, AnnouncementText>();
+    for (const [locale, entry] of entries) {
+      const translated = {
+        title: entry.title?.trim() ?? '',
+        body: entry.text?.trim() ?? '',
+        answers: (entry.answers ?? []).map((a) => a.trim()),
+      };
+      // Half an announcement counts as missing: people vote by the answers they read.
+      const whole =
+        !!translated.title &&
+        !!translated.body === !!body &&
+        translated.answers.length === answers.length &&
+        translated.answers.every(Boolean);
+      if (whole) texts.set(locale, translated);
+    }
+    return { sourceLocale, texts };
+  }
+
+  /** One request. `length` is that of the text, in letters. */
+  private async askClaude<E>(
+    targets: readonly SupportedLocale[],
+    length: number,
+    request: { system: string; user: string; schema: Record<string, unknown> },
+  ): Promise<{ sourceLocale: SupportedLocale | null; entries: [SupportedLocale, E][]; model: string }> {
+    const size = length * targets.length;
+    const { data, model } = await this.claude.json<{
+      sourceLanguage?: string;
+      translations?: (E & { locale?: string })[];
+    }>('chatTranslation', {
+      ...request,
       // Only written tokens are billed. Turkish and Ukrainian need up to one for every two letters.
       maxTokens: 1000 + size,
       effort: 'low',
@@ -138,12 +218,11 @@ export class TranslationService {
       maxRetries: 0,
     });
     const sourceLocale = isSupportedLocale(data.sourceLanguage) ? data.sourceLanguage : null;
-    const texts = new Map<SupportedLocale, string>();
-    for (const { locale, text: translated } of data.translations ?? []) {
-      if (!isSupportedLocale(locale) || locale === sourceLocale || !targets.includes(locale)) continue;
-      if (translated?.trim()) texts.set(locale, translated.trim());
-    }
-    return { sourceLocale, texts, model };
+    const entries = (data.translations ?? []).flatMap((entry): [SupportedLocale, E][] => {
+      const { locale } = entry;
+      return isSupportedLocale(locale) && locale !== sourceLocale && targets.includes(locale) ? [[locale, entry]] : [];
+    });
+    return { sourceLocale, entries, model };
   }
 
   private async oneOfFew<T>(work: () => Promise<T>): Promise<T> {
