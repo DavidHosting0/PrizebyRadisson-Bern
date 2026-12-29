@@ -716,6 +716,10 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
       else next.add(key);
       return next;
     });
+    // An opened card is taller than its line and would end behind the message field.
+    requestAnimationFrame(() =>
+      scrollerRef.current?.querySelector(`[data-feed-key="${key}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    );
   }, []);
 
   const jumpToFeedItem = useCallback((key: string) => {
@@ -920,6 +924,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                       canUpdate={canUpdateDamage}
                       pending={patchDamageStatus.isPending}
                       flash={flashKey === item.key}
+                      time={formatClock(d.reportedAt, locale)}
                       onStatus={(status: DamageStatus) => patchDamageStatus.mutate({ id: d.id, status })}
                       onCollapse={!active ? () => toggleFeed(item.key) : undefined}
                     />

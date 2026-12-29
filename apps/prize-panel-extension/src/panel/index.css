@@ -314,8 +314,10 @@ body {
 .ch-slim { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px 4px 4px; border: 1px solid var(--p-edge); border-radius: 12px; background: var(--ch-bubble); box-shadow: var(--p-shadow); color: var(--p-text); font-size: 12px; font-weight: 500; text-align: left; }
 .ch-slim .ch-tile { width: 26px; height: 26px; border-radius: 8px; }
 .ch-slim:hover { background: var(--p-hover); }
-.ch-fold { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--p-muted); }
-.ch-fold:hover { background: var(--p-hover); color: var(--p-text); }
+.ch-card.is-foldable { cursor: pointer; }
+.ch-fold { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--p-tile); color: var(--p-text); }
+.ch-card.is-foldable:hover .ch-fold { background: var(--p-edge); }
+[data-feed-key] { scroll-margin-block: 14px 10px; }
 .is-flash { box-shadow: 0 0 0 2px var(--p-focus); }
 .ch-input { display: block; width: 100%; min-height: 36px; max-height: 82px; padding: 9px 5px; border: 0; background: none; color: var(--p-text); font-size: 13px; line-height: 18px; resize: none; field-sizing: content; scrollbar-width: none; }
 .ch-input:focus { outline: none; }
