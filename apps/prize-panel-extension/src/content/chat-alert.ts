@@ -2,13 +2,8 @@ import { type DirectChatUnreadDto, isSameTeamChatAlbum } from '@housekeeping/sha
 import type { LatestChatResult } from '../background';
 import { type DirectShown, onDirectShown } from '../lib/direct-messages';
 import { personMark } from '../lib/person-mark';
-import {
-  PANEL_MESSAGE,
-  SIDEBAR_BORDER,
-  SIDEBAR_COLOR,
-  STORAGE_KEYS,
-  storageGetBoolean,
-} from '../lib/storage';
+import { PANEL_MESSAGE, STORAGE_KEYS, storageGetBoolean } from '../lib/storage';
+import { CHROME, type Theme } from '../lib/theme';
 import {
   getMessages,
   interpolate,
@@ -61,14 +56,14 @@ function ensureToastStyles() {
     #${TOAST_HOST_ID}{
       box-sizing:border-box;
       position:fixed;left:16px;bottom:16px;z-index:2147483647;
-      width:min(320px,calc(100vw - 32px));
-      display:flex;align-items:flex-start;gap:10px;
-      padding:12px;
-      border-radius:14px;
-      background:${SIDEBAR_COLOR};
-      color:#E8EDF4;
-      border:1px solid ${SIDEBAR_BORDER};
-      box-shadow:0 10px 28px rgba(15,23,42,.22), 0 2px 6px rgba(15,23,42,.14);
+      width:min(330px,calc(100vw - 32px));
+      display:flex;align-items:flex-start;gap:11px;
+      padding:12px 8px 13px 12px;
+      border-radius:18px;
+      background:var(--pb-surface);
+      color:var(--pb-text);
+      border:1px solid var(--pb-line);
+      box-shadow:0 2px 6px rgba(10,16,26,.08), 0 18px 40px -12px rgba(10,16,26,.4);
       font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
       font-size:13px;line-height:1.4;
       cursor:pointer;
@@ -83,42 +78,46 @@ function ensureToastStyles() {
       #${TOAST_HOST_ID},#${TOAST_HOST_ID}.prize-chat-toast-leave{animation-name:none;}
     }
     #${TOAST_HOST_ID} .pb-ct-logo{
-      width:28px;height:28px;flex-shrink:0;object-fit:contain;
-      filter:brightness(0) invert(1);opacity:.9;margin-top:1px;
+      width:34px;height:28px;flex-shrink:0;object-fit:contain;
+      filter:var(--pb-logo);margin-top:3px;
     }
     #${TOAST_HOST_ID} .pb-ct-avatar{
-      width:28px;height:28px;flex-shrink:0;margin-top:1px;
+      width:34px;height:34px;flex-shrink:0;
       display:flex;align-items:center;justify-content:center;
       border-radius:999px;
-      font-size:11px;font-weight:600;letter-spacing:.02em;line-height:1;
+      font-size:12px;font-weight:600;line-height:1;
       user-select:none;
     }
     #${TOAST_HOST_ID} .pb-ct-body{min-width:0;flex:1;padding-top:1px;}
     #${TOAST_HOST_ID} .pb-ct-eyebrow{
-      font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
-      color:#7C8BA1;margin-bottom:2px;
+      font-size:11px;font-weight:500;
+      color:var(--pb-muted);margin-bottom:1px;
     }
     #${TOAST_HOST_ID} .pb-ct-title{
-      font-weight:600;color:#E8EDF4;margin-bottom:2px;
-      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      display:flex;align-items:center;gap:6px;
+      font-weight:600;color:var(--pb-text);margin-bottom:1px;white-space:nowrap;
     }
-    #${TOAST_HOST_ID} .pb-ct-title-sub{font-weight:400;color:#94A3B8;}
+    #${TOAST_HOST_ID} .pb-ct-title span:first-child{overflow:hidden;text-overflow:ellipsis;}
+    #${TOAST_HOST_ID} .pb-ct-title-sub{
+      flex:none;padding:0 6px;border-radius:5px;
+      background:var(--pb-chip);color:var(--pb-muted);
+      font-size:11px;font-weight:500;line-height:17px;
+    }
     #${TOAST_HOST_ID} .pb-ct-preview{
-      color:#94A3B8;word-break:break-word;font-size:12px;line-height:1.45;
+      color:var(--pb-text);word-break:break-word;font-size:13px;line-height:18px;
     }
     #${TOAST_HOST_ID} .pb-ct-close{
-      appearance:none;border:none;background:transparent;color:#7C8BA1;
-      cursor:pointer;flex-shrink:0;margin:-2px -2px 0 0;padding:0;
-      width:24px;height:24px;border-radius:7px;
+      appearance:none;border:none;background:transparent;color:var(--pb-muted);
+      cursor:pointer;flex-shrink:0;margin:-5px 0 0;padding:0;
+      width:30px;height:30px;border-radius:10px;
       display:flex;align-items:center;justify-content:center;
       transition:background-color .15s,color .15s;
     }
     #${TOAST_HOST_ID} .pb-ct-close svg{
-      width:12px;height:12px;display:block;
-      fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;
+      width:13px;height:13px;display:block;fill:currentColor;
     }
-    #${TOAST_HOST_ID} .pb-ct-close:hover{color:#E8EDF4;background:rgba(255,255,255,.06);}
-    #${TOAST_HOST_ID} .pb-ct-close:focus-visible{outline:2px solid #3B6FA0;outline-offset:1px;}
+    #${TOAST_HOST_ID} .pb-ct-close:hover{color:var(--pb-text);background:var(--pb-hover);}
+    #${TOAST_HOST_ID} .pb-ct-close:focus-visible{outline:2px solid var(--pb-focus);outline-offset:1px;}
   `;
   document.documentElement.appendChild(style);
 }
@@ -186,12 +185,13 @@ type Toast = {
   onClick?: () => void;
 };
 
-function showChatToast({ authorName, place, text: line, onClick }: Toast) {
+function showChatToast({ authorName, place, text: line, onClick }: Toast, theme: Theme) {
   ensureToastStyles();
   dismissToast(false);
 
   const el = document.createElement('div');
   el.id = TOAST_HOST_ID;
+  for (const [name, colour] of Object.entries(CHROME[theme])) el.style.setProperty(`--pb-${name}`, colour);
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
 
@@ -228,7 +228,7 @@ function showChatToast({ authorName, place, text: line, onClick }: Toast) {
     if (place) {
       const subEl = document.createElement('span');
       subEl.className = 'pb-ct-title-sub';
-      subEl.textContent = ` · ${place}`;
+      subEl.textContent = place;
       titleEl.append(subEl);
     }
     titleEl.title = authorName;
@@ -243,7 +243,7 @@ function showChatToast({ authorName, place, text: line, onClick }: Toast) {
   close.setAttribute('aria-label', msgs.toast.close);
   close.title = msgs.toast.close;
   close.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    '<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg>';
   close.addEventListener('click', (e) => {
     e.stopPropagation();
     dismissToast(true);
@@ -288,10 +288,12 @@ type Watcher = {
   onTeamToast: () => void;
   /** Whether private messages wait that are not muted; asked again with every look at the server. */
   onDirectWaiting: (waiting: boolean) => void;
-  openDirect: (personId: string) => void;
+  /** The private chat with a person, or the team chat. */
+  openChat: (personId: string | null) => void;
+  getTheme: () => Theme;
 };
 
-export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectWaiting, openDirect }: Watcher) {
+export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectWaiting, openChat, getTheme }: Watcher) {
   let stopped = false;
   /** Time of the newest private message known here; null until the first look. */
   let lastDirectAt: string | null = null;
@@ -344,8 +346,8 @@ export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectW
       authorName: latest.person.name,
       // Never the text: at the desk others look at the same screen.
       text: msgs.direct.newMessage,
-      onClick: () => openDirect(latest.person.id),
-    });
+      onClick: () => openChat(latest.person.id),
+    }, getTheme());
   };
 
   const lookAtTeam = ({ msg, meId }: LatestChatResult) => {
@@ -366,7 +368,8 @@ export function startChatAlertWatcher({ getPanelChatOpen, onTeamToast, onDirectW
       authorName: msg.author?.name?.trim() || null,
       place: msgs.nav.chatTitle,
       text: msg.body ?? '',
-    });
+      onClick: () => openChat(null),
+    }, getTheme());
     onTeamToast();
   };
 

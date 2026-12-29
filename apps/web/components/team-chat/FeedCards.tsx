@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { DamageDescription, type DescribedDamage } from '@/components/DamageDescription';
@@ -8,8 +8,9 @@ import { Avatar } from '@/components/ui/Avatar';
 import { userTitlePrefixLabel } from '@/lib/userTitlePrefix';
 import { useDamageTypeLabel } from '@/lib/damageReportTypes';
 import { useLocale } from '@/lib/locale-context';
+import { setOpenStrip, useOpenStrip } from '@/lib/open-strip';
 import { requestNote, useRequestTypeLabel, type ServiceRequestRow } from '@/lib/service-requests';
-import { CaretRight, DuoCheck, DuoService, DuoWrench } from '@/components/nav/duotone-icons';
+import { CaretRight, DuoCheck, DuoService, DuoWrench, IconMinus } from '@/components/nav/duotone-icons';
 
 /* Service requests and damage reports shown inside the team chat feed. */
 
@@ -326,7 +327,20 @@ type OpenEntry =
   | { key: string; at: string; kind: 'req'; req: ReqRow }
   | { key: string; at: string; kind: 'dmg'; dmg: DmgRow };
 
-/** "3 offene Anfragen · 1 Schaden" above the chat; opens a short list that jumps to each card. */
+export function useOpenSummary(requests: number, damages: number): string {
+  const t = useTranslations('chat');
+  return [
+    requests > 0 ? t('openStripRequests', { count: requests }) : null,
+    damages > 0 ? t('openStripDamages', { count: damages }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * "3 offene Anfragen · 1 Schaden" above the chat; opens a short list that jumps to each card.
+ * Can be made small (OpenItemsButton), but not closed while something is open.
+ */
 export function OpenItemsStrip({
   requests,
   damages,
@@ -342,7 +356,9 @@ export function OpenItemsStrip({
   const damageLabel = useDamageTypeLabel();
   const { locale } = useLocale();
   const typeLabel = useRequestTypeLabel();
-  const [open, setOpen] = useState(false);
+  const { small, open } = useOpenStrip();
+  const summary = useOpenSummary(requests.length, damages.length);
+  useEffect(() => () => setOpenStrip({ open: false }), []);
 
   const entries = useMemo<OpenEntry[]>(
     () =>
@@ -353,14 +369,7 @@ export function OpenItemsStrip({
     [requests, damages],
   );
 
-  if (entries.length === 0) return null;
-
-  const summary = [
-    requests.length > 0 ? t('openStripRequests', { count: requests.length }) : null,
-    damages.length > 0 ? t('openStripDamages', { count: damages.length }) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  if (entries.length === 0 || (small && !open)) return null;
 
   return (
     // Same horizontal padding + max width as the message list, so the strip lines up with the avatars.
@@ -371,18 +380,27 @@ export function OpenItemsStrip({
       )}
     >
       <div className={clsx('ch-strip mx-auto w-full', tablet ? 'max-w-4xl' : 'max-w-3xl')}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className={clsx(
-          'ch-strip-row',
-        )}
-      >
-        <span className="ch-tile is-open"><DuoService className="fo-icon" /></span>
-        <span className="ch-strip-sum">{summary}</span>
-        <span className="ch-strip-more">{open ? t('openStripHide') : t('openStripShow')}<CaretRight className="fo-caret" /></span>
-      </button>
+        <div className="ch-strip-head">
+          <button
+            type="button"
+            onClick={() => setOpenStrip({ open: !open, small: false })}
+            aria-expanded={open}
+            className="ch-strip-row"
+          >
+            <span className="ch-tile is-open"><DuoService className="fo-icon" /></span>
+            <span className="ch-strip-sum">{summary}</span>
+            <span className="ch-strip-more">{open ? t('openStripHide') : t('openStripShow')}<CaretRight className="fo-caret" /></span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpenStrip({ open: false, small: true })}
+            className="ch-strip-min"
+            title={t('openStripMinimize')}
+            aria-label={t('openStripMinimize')}
+          >
+            <IconMinus />
+          </button>
+        </div>
       {open && (
         <ul className="ch-strip-list max-h-[40vh] overflow-y-auto overscroll-contain">
           {entries.map((e) => (
@@ -390,7 +408,7 @@ export function OpenItemsStrip({
               <button
                 type="button"
                 onClick={() => {
-                  setOpen(false);
+                  setOpenStrip({ open: false });
                   onJump(e.key);
                 }}
                 className="ch-strip-item"

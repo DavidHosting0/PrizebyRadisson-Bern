@@ -22,7 +22,7 @@ export function BrandLogo({ className = '', compact, onDark }: Props) {
         className={clsx(
           'w-auto object-contain object-left',
           compact ? 'h-7 max-w-[150px]' : 'h-8 max-w-[170px]',
-          onDark && 'brightness-0 invert',
+          'brightness-0 [:root:not([data-theme=light])_&]:invert',
         )}
       />
     </div>

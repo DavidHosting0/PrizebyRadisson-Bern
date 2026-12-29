@@ -35,8 +35,8 @@ export function PrivateChatList({ onOpen }: { onOpen: (personId: string) => void
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <label className="mx-2.5 mb-1 flex h-8 shrink-0 items-center gap-2 rounded-[10px] border border-sidebar-border bg-white/[0.04] px-2.5 text-sidebar-muted focus-within:border-sky-400/45">
-        <Icon name="search" size={14} />
+      <label className="mx-2.5 mb-1 flex h-9 shrink-0 items-center gap-2 rounded-[11px] border border-p-edge bg-p-field px-2.5 text-p-muted transition focus-within:border-p-focus">
+        <Icon name="search" size={17} />
         <input
           type="search"
           value={query}
@@ -44,18 +44,18 @@ export function PrivateChatList({ onOpen }: { onOpen: (personId: string) => void
           placeholder={m.direct.search}
           aria-label={m.direct.search}
           autoComplete="off"
-          className="min-w-0 flex-1 bg-transparent text-[12px] text-white placeholder:text-sidebar-muted/80 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-p-text placeholder:text-p-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
-          <button type="button" onClick={() => setQuery('')} aria-label={m.panel.close} className="hover:text-white">
+          <button type="button" onClick={() => setQuery('')} aria-label={m.panel.close} className="hover:text-p-text">
             <Icon name="x" size={13} />
           </button>
         )}
       </label>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-2">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
         {!chats && !isError && <LoadingRows rows={6} />}
         {!chats && isError && (
-          <div className="px-5 py-8 text-center text-[12px] text-sidebar-muted">
+          <div className="px-5 py-8 text-center text-[12px] text-p-muted">
             <p className="mb-2.5">{m.direct.loadFailed}</p>
             <button type="button" className={btnOutlineSmall} onClick={() => void refetch()}>
               {m.direct.tryAgain}
@@ -66,7 +66,7 @@ export function PrivateChatList({ onOpen }: { onOpen: (personId: string) => void
           (group) =>
             groups[group].length > 0 && (
               <section key={group}>
-                <h3 className="px-1.5 pb-1 pt-2.5 text-[11px] font-medium text-sidebar-muted">{m.direct[group]}</h3>
+                <h3 className="px-1.5 pb-1 pt-3 text-[11.5px] font-semibold text-p-text">{m.direct[group]}</h3>
                 {groups[group].map((chat) => (
                   <ChatRow
                     key={chat.person.id}
@@ -84,7 +84,7 @@ export function PrivateChatList({ onOpen }: { onOpen: (personId: string) => void
               </section>
             ),
         )}
-        {chats && found === 0 && <p className="px-5 py-8 text-center text-[12px] text-sidebar-muted">{m.direct.nobody}</p>}
+        {chats && found === 0 && <p className="px-5 py-8 text-center text-[12px] text-p-muted">{m.direct.nobody}</p>}
       </div>
       {menu && <DirectChatMenu at={menu} onClose={() => setMenu(null)} />}
     </div>
@@ -130,34 +130,34 @@ function ChatRow({
       onClick={onClick}
       onContextMenu={onContextMenu}
       className={clsx(
-        'flex w-full items-center gap-2.5 rounded-[10px] px-1.5 py-[7px] text-left transition duration-tap hover:bg-white/[0.04]',
-        active && 'bg-white/[0.06]',
+        'flex w-full items-center gap-2.5 rounded-[12px] px-1.5 py-[7px] text-left transition duration-tap hover:bg-p-hover',
+        active && 'bg-p-hover',
       )}
     >
       <Avatar name={person.name} url={person.avatarUrl} size={36} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 leading-[17px]">
-          <span className="min-w-0 truncate text-[12.5px] font-semibold text-[#E8EDF4]">{person.name}</span>
+          <span className="min-w-0 truncate text-[12.5px] font-semibold text-p-text">{person.name}</span>
           {role && (
-            <span className="min-w-[24px] shrink-[999] truncate rounded-[5px] bg-[#243044] px-[5px] text-[10px] leading-[15px] text-[#B9C6D6]">
+            <span className="min-w-[24px] shrink-[999] truncate rounded-[5px] bg-p-tile px-[5px] text-[10.5px] font-medium leading-[16px] text-p-muted">
               {role}
             </span>
           )}
           {last && (
             <time
               dateTime={last.createdAt}
-              className={clsx('ml-auto shrink-0 pl-1 text-[10.5px] tabular-nums', isNew ? 'text-[#E8EDF4]' : 'text-sidebar-muted')}
+              className={clsx('ml-auto shrink-0 pl-1 text-[10.5px] tabular-nums', isNew ? 'text-p-text' : 'text-p-muted')}
             >
               {time(last.createdAt)}
             </time>
           )}
         </span>
-        <span className="mt-px flex h-[17px] items-center gap-1.5 text-[11.5px] text-sidebar-muted">
+        <span className="mt-px flex h-[17px] items-center gap-1.5 text-[12px] text-p-muted">
           {last?.mine && !last.deleted && <Ticks read={last.read} />}
-          {icon && <Icon name={icon} size={12} />}
-          <span className={clsx('min-w-0 flex-1 truncate', isNew && 'text-[#E8EDF4]')}>{text}</span>
-          {chat.muted && <Icon name="bellOff" size={12} />}
-          {chat.pinned && <Icon name="pin" size={12} />}
+          {icon && <Icon name={icon} size={14} />}
+          <span className={clsx('min-w-0 flex-1 truncate', isNew && 'font-medium text-p-text')}>{text}</span>
+          {chat.muted && <Icon name="bellOff" size={14} />}
+          {chat.pinned && <Icon name="pin" size={14} />}
           <CountBadge count={count} />
         </span>
       </span>

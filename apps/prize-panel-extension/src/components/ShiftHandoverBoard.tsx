@@ -11,7 +11,7 @@ import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
 import { HandoverNotes } from './HandoverNotes';
 import { HandoverSheetLine } from './HandoverSheetLine';
-import { AreaHeader, Icon, Notice, SectionLabel, Sheet, SheetTitle, btnPrimary, btnSecondary, fieldInput } from './ui/panel-ui';
+import { card, AreaHeader, Icon, Notice, SectionLabel, Sheet, SheetTitle, btnPrimary, btnSecondary, fieldInput } from './ui/panel-ui';
 
 function parseApiError(raw: string, fallback: string): string {
   try {
@@ -115,13 +115,13 @@ export function ShiftHandoverBoard() {
 
   if (isLoading || isError || !data) {
     return (
-      <div className="flex h-full min-h-0 flex-col bg-sidebar">
+      <div className="flex h-full min-h-0 flex-col bg-p-canvas">
         <AreaHeader title={m.nav.todoTitle} />
         {isLoading ? (
-          <p className="p-3 text-xs text-sidebar-muted">{m.handover.loading}</p>
+          <p className="p-3 text-xs text-p-muted">{m.handover.loading}</p>
         ) : (
           <div className="space-y-2 p-3">
-            <p className="text-xs text-[#F0B4B4]">{m.handover.loadError}</p>
+            <p className="text-xs text-p-red">{m.handover.loadError}</p>
             <button type="button" className={btnSecondary} onClick={() => refetch()}>
               {m.handover.retry}
             </button>
@@ -145,22 +145,22 @@ export function ShiftHandoverBoard() {
           aria-checked={task.completed}
           disabled={busy}
           onClick={() => toggleTask.mutate({ taskId: task.id, completed: !task.completed })}
-          className="flex w-full items-start gap-2.5 rounded-[10px] px-2 py-2 text-left transition hover:bg-white/[0.04] disabled:opacity-60"
+          className="flex w-full items-start gap-2.5 px-3 py-[9px] text-left transition hover:bg-p-hover disabled:opacity-60"
         >
           <span
             className={clsx(
-              'mt-px inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px]',
-              task.completed ? 'border-[#3F5A4C] bg-[#2C4A3B] text-[#A9DDBF]' : 'border-[#4A5A70]',
+              '-mt-px inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px]',
+              task.completed ? 'border-transparent bg-p-green-bg text-p-green' : 'border-p-ring',
             )}
           >
             {task.completed && <Icon name="check" size={11} />}
           </span>
           <span className="min-w-0 flex-1">
-            <span className={clsx('block text-[12.5px] leading-snug', task.completed ? 'text-sidebar-muted' : 'text-[#E8EDF4]')}>
+            <span className={clsx('block text-[12.5px] leading-snug', task.completed ? 'text-p-muted' : 'text-p-text')}>
               {task.label}
             </span>
             {task.completed && (task.completedBy || task.completedAt) && (
-              <span className="mt-0.5 block text-[10.5px] text-[#6B7C93]">
+              <span className="mt-0.5 block text-[10.5px] text-p-muted">
                 {[task.completedBy?.name.split(' ')[0], task.completedAt && new Date(task.completedAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })]
                   .filter(Boolean)
                   .join(' · ')}
@@ -173,19 +173,19 @@ export function ShiftHandoverBoard() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader title={m.nav.todoTitle} sub={`${data.activeShiftLabel} · ${dayLabel}`} />
 
-      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
-        <div className="mx-1.5 mt-3 rounded-[12px] border border-[#2D3A4F] bg-[#1F2938] px-3 py-2.5">
-          <p className="text-[12px] font-medium text-[#E8EDF4]">
+      <div className="panel-scroll-hidden fade-ends min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3">
+        <div className={clsx(card, 'px-3 py-2.5')}>
+          <p className="text-[12.5px] font-semibold text-p-text">
             {interpolate(m.panel.todoProgress, { done: data.completedCount, total: data.totalCount })}
           </p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-p-tile">
             <div className="h-full rounded-full bg-success transition-[width] duration-300" style={{ width: `${pct}%` }} />
           </div>
           {data.nextHandoverAdvancesDay && (
-            <p className="mt-1.5 text-[10.5px] text-sidebar-muted">
+            <p className="mt-1.5 text-[10.5px] text-p-muted">
               {interpolate(m.handover.nextDayHint, { nextShift: data.nextShiftLabel })}
             </p>
           )}
@@ -194,25 +194,25 @@ export function ShiftHandoverBoard() {
         <HandoverNotes notes={data.notes} draft={noteDraft} onDraft={setNoteDraft} onError={warn} />
 
         {data.tasks.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-sidebar-muted">{m.handover.noTasks}</p>
+          <p className="px-3 py-6 text-center text-xs text-p-muted">{m.handover.noTasks}</p>
         ) : (
           <>
-            <ul className="mt-2">{open.map(row)}</ul>
+            {open.length > 0 && <ul className="rows rows-check -mx-1">{open.map(row)}</ul>}
             {done.length > 0 && (
               <>
-                <SectionLabel className="px-2">{m.panel.done}</SectionLabel>
-                <ul>{done.map(row)}</ul>
+                <SectionLabel className="!px-1">{m.panel.done}</SectionLabel>
+                <ul className="rows rows-check -mx-1">{done.map(row)}</ul>
               </>
             )}
           </>
         )}
       </div>
 
-      <div className="shrink-0 border-t border-[#243044] p-2.5">
+      <div className="shrink-0 px-2.5 pb-2.5 pt-1.5">
         <HandoverSheetLine sheet={sheet} canPrint={data.canPrintSheet} onSheet={setSheet} />
         <button
           type="button"
-          className={clsx(btnPrimary, 'w-full')}
+          className={clsx(btnPrimary, '!h-10 w-full !rounded-[12px]')}
           onClick={() => {
             setConfirmName('');
             setHandoverOpen(true);
@@ -238,12 +238,12 @@ export function ShiftHandoverBoard() {
           ].map(
             (warning) =>
               warning && (
-                <p key={warning} className="mb-2 rounded-[10px] border border-[#5A4A2C] bg-[#33291B] px-2.5 py-2 text-[11.5px] text-[#F2D49B]">
+                <p key={warning} className="mb-2 rounded-[10px] bg-p-amber-bg px-2.5 py-2 text-[11.5px] font-medium text-p-amber">
                   {warning}
                 </p>
               ),
           )}
-          <label htmlFor="pb-handover-confirm" className="mb-1 block text-[11px] font-medium text-sidebar-muted">
+          <label htmlFor="pb-handover-confirm" className="mb-1.5 block text-[12px] font-semibold text-p-text">
             {interpolate(m.handover.confirmLabel, { shift: data.nextShiftLabel })}
           </label>
           <input

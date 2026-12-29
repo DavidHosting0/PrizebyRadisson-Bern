@@ -137,7 +137,7 @@ export function PickedPhotos({
 }) {
   if (photos.length === 0) return null;
   return (
-    <div className="shrink-0 border-t border-[#243044] px-2.5 pb-1 pt-2">
+    <div className="px-0.5 pb-1.5 pt-0.5">
       <div className="panel-scroll-hidden flex gap-1.5 overflow-x-auto">
         {photos.map((photo) => (
           <div key={photo.url} className="relative h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[10px]">
@@ -155,7 +155,7 @@ export function PickedPhotos({
           </div>
         ))}
       </div>
-      <p className="mt-1.5 text-[11px] text-sidebar-muted">{ui.photosReady(photos.length)}</p>
+      <p className="mt-1.5 text-[11px] text-p-muted">{ui.photosReady(photos.length)}</p>
     </div>
   );
 }

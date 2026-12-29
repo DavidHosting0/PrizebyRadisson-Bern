@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useAuth } from '@/lib/auth-context';
+import { useTheme } from '@/lib/use-theme';
 import { getApiBase, setApiBase } from '@/lib/api';
 import { DEFAULT_API_BASE, STORAGE_KEYS, storageGetBoolean, storageSet } from '@/lib/storage';
 import { useI18n } from '@/i18n';
@@ -36,14 +37,40 @@ function MenuRow({
       role="menuitem"
       onClick={onClick}
       className={clsx(
-        'flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[12.5px] transition hover:bg-white/[0.06]',
-        danger ? 'text-[#F0A3A3]' : 'text-[#E8EDF4]',
+        'flex w-full items-center gap-2.5 rounded-[10px] px-2 py-[7px] text-left text-[12.5px] font-medium transition hover:bg-p-hover',
+        danger ? 'text-p-red' : 'text-p-text',
       )}
     >
-      <Icon name={icon} size={15} className={danger ? 'text-[#E08A8A]' : 'text-sidebar-muted'} />
+      <Icon name={icon} size={19} className={danger ? 'text-p-red' : 'text-[color:var(--p-icon)]'} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {right}
     </button>
+  );
+}
+
+/** Hell / Dunkel, same words and signs as on the website. */
+function ThemeSwitch() {
+  const { m } = useI18n();
+  const [theme, setTheme] = useTheme();
+  return (
+    <div className="mx-1.5 mb-2 flex gap-[3px] rounded-[12px] bg-[color:var(--p-seg-bg)] p-[3px]" role="radiogroup" aria-label={m.panel.look}>
+      {([['light', 'sun', m.panel.lookLight], ['dark', 'moon', m.panel.lookDark]] as const).map(([id, icon, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={theme === id}
+          onClick={() => setTheme(id)}
+          className={clsx(
+            'flex flex-1 items-center justify-center gap-1.5 rounded-[9px] py-1.5 text-[12.5px] transition',
+            theme === id ? 'bg-[color:var(--p-seg)] font-semibold text-p-text shadow-[0_1px_3px_rgb(10_16_26/0.14)]' : 'font-medium text-p-muted hover:text-p-text',
+          )}
+        >
+          <Icon name={icon} size={16} />
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -83,25 +110,26 @@ export function UserMenu({ onClose, onEmmaDisplay }: { onClose: () => void; onEm
       <button type="button" tabIndex={-1} aria-hidden className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
       <div
         role="menu"
-        className="absolute right-2 top-[48px] z-50 w-[256px] rounded-xl border border-sidebar-border bg-[#202A39] p-1 shadow-lift"
+        className="absolute right-2.5 top-[50px] z-50 w-[264px] rounded-[16px] border border-p-line bg-p-surface p-1.5 shadow-lift"
       >
         <div className="flex items-center gap-2.5 px-2.5 pb-2.5 pt-2">
-          <Avatar name={user.name} url={user.avatarUrl} size={32} />
+          <Avatar name={user.name} url={user.avatarUrl} size={36} square />
           <div className="min-w-0">
-            <p className="truncate text-[12.5px] font-semibold text-white">{user.name}</p>
-            <p className="truncate text-[10.5px] text-sidebar-muted">{user.email}</p>
+            <p className="truncate text-[13px] font-semibold text-p-text">{user.name}</p>
+            <p className="truncate text-[11px] text-p-muted">{user.email}</p>
           </div>
         </div>
-        <div className="mx-1 border-t border-[#2D3A4F]" />
+        <ThemeSwitch />
+        <div className="mx-2 border-t border-p-line" />
         <div className="py-1">
           <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={notify ?? true}
             onClick={toggleNotify}
-            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[12.5px] text-[#E8EDF4] transition hover:bg-white/[0.06]"
+            className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-[7px] text-left text-[12.5px] font-medium text-p-text transition hover:bg-p-hover"
           >
-            <Icon name="bell" size={15} className="text-sidebar-muted" />
+            <Icon name="bell" size={19} className="text-[color:var(--p-icon)]" />
             <span className="min-w-0 flex-1">
               <span className="block leading-tight">{m.settings.chatNotifications}</span>
             </span>
@@ -111,16 +139,14 @@ export function UserMenu({ onClose, onEmmaDisplay }: { onClose: () => void; onEm
             icon="eye"
             label={m.emmaDisplay.title}
             onClick={onEmmaDisplay}
-            right={<Icon name="chevronRight" size={13} className="text-sidebar-muted" />}
           />
           <MenuRow
             icon="sliders"
             label={m.panel.advanced}
             onClick={() => setAdvancedOpen(true)}
-            right={<Icon name="chevronRight" size={13} className="text-sidebar-muted" />}
           />
         </div>
-        <div className="mx-1 border-t border-[#2D3A4F]" />
+        <div className="mx-2 border-t border-p-line" />
         <div className="pt-1">
           <MenuRow
             icon="logout"
@@ -163,7 +189,7 @@ function AdvancedSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={onClose} label={m.panel.advanced}>
       <SheetTitle title={m.panel.advanced} sub={m.panel.advancedHint} onClose={onClose} closeLabel={m.panel.close} />
-      <label htmlFor="pb-api-url" className="mb-1 block text-[11px] font-medium text-sidebar-muted">
+      <label htmlFor="pb-api-url" className="mb-1 block text-[11px] font-medium text-p-muted">
         {m.settings.apiUrl}
       </label>
       <input
@@ -178,9 +204,9 @@ function AdvancedSheet({ onClose }: { onClose: () => void }) {
         }}
         placeholder={DEFAULT_API_BASE}
       />
-      <p className="mt-1.5 text-[11px] leading-snug text-sidebar-muted">{m.settings.apiUrlHint}</p>
+      <p className="mt-1.5 text-[11px] leading-snug text-p-muted">{m.settings.apiUrlHint}</p>
       <FieldError>{error}</FieldError>
-      {saved && <p className="mt-1.5 text-[11px] text-emerald-300">{m.settings.saved}</p>}
+      {saved && <p className="mt-1.5 text-[11px] text-p-green">{m.settings.saved}</p>}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" className={btnSecondary} onClick={onClose}>
           {m.settings.cancel}

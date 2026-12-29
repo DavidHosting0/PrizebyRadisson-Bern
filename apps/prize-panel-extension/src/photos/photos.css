@@ -1,17 +1,19 @@
-/* Transparent, so the web page stays visible around the photo. Same colours as the website at night. */
+/* Transparent, so the web page stays visible around the photo. */
 html,
 body {
   background: transparent;
-  color-scheme: light;
 }
 
-:root {
-  --fo-surface: #1a2332;
-  --fo-text: #f1f5f9;
-  --fo-muted: #94a3b8;
-  --fo-line: #2a374b;
-  --fo-hover: #212d40;
-  --fo-action: #3b6fa0;
+/* The bar and the buttons in the same colours as the panel. */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --fo-surface: var(--p-surface);
+  --fo-text: var(--p-text);
+  --fo-muted: var(--p-muted);
+  --fo-line: var(--p-line);
+  --fo-hover: var(--p-hover);
+  --fo-action: var(--p-action);
 }
 
 /* The web page behind is blurred from the outside (content/photo-frame). */

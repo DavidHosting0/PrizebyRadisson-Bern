@@ -5,21 +5,22 @@ import { PANEL_MESSAGE } from './storage';
  * `postMessage`: the page around the panel could read that, and could open a chat itself.
  */
 
-type OpenMessage = { type: typeof PANEL_MESSAGE.openDirect; personId: string };
+/** Without a person it is the team chat. */
+type OpenMessage = { type: typeof PANEL_MESSAGE.openChat; personId: string | null };
 /** What the panel shows: the chat with one person, the list of all chats, or neither. */
 export type DirectShown = { personId: string | null } | null;
 type ShownMessage = { type: typeof PANEL_MESSAGE.directShown; shown: DirectShown };
 
 /** Content script → panel of the same tab. */
-export function openDirectInPanel(personId: string) {
-  const message: OpenMessage = { type: PANEL_MESSAGE.openDirect, personId };
+export function openChatInPanel(personId: string | null) {
+  const message: OpenMessage = { type: PANEL_MESSAGE.openChat, personId };
   void chrome.runtime.sendMessage(message).catch(() => undefined);
 }
 
 /** In the panel; every open tab has its own one and all of them get the message. */
-export function onOpenDirect(open: (personId: string) => void): () => void {
+export function onOpenChat(open: (personId: string | null) => void): () => void {
   const listener = (message: OpenMessage, sender: chrome.runtime.MessageSender) => {
-    if (message?.type !== PANEL_MESSAGE.openDirect || !message.personId) return;
+    if (message?.type !== PANEL_MESSAGE.openChat) return;
     void chrome.tabs.getCurrent().then((tab) => {
       if (tab && tab.id === sender.tab?.id) open(message.personId);
     });

@@ -10,13 +10,14 @@ body:has(.dm-page) :is(.fo-bar, .fo-top)::after { display: none; }
 .dm-page :focus-visible { outline: 2px solid var(--fo-icon); outline-offset: 2px; }
 
 /* Team | Private: same size as the tabs under the bell */
-.dm-switch { position: relative; z-index: 1; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: calc(100% - 28px); max-width: 480px; margin: 6px auto 8px; padding: 3px; border-radius: 14px; background: var(--fo-tile); }
+.dm-head { position: relative; z-index: 1; flex: none; display: flex; gap: 8px; width: calc(100% - 28px); max-width: 480px; margin: 6px auto 8px; }
+.dm-switch { position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 14px; background: var(--fo-tile); }
 html[data-theme='light'] .dm-switch { background: #e6eaf0; }
 .dm-switch::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 4.5px); border-radius: 11px; background: #3a4b66; box-shadow: 0 1px 3px rgb(10 16 26 / 0.16); transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.25, 1); }
 html[data-theme='light'] .dm-switch::before { background: var(--fo-surface); }
 .dm-switch[data-side='private']::before { translate: calc(100% + 3px) 0; }
 /* What scrolls under the switch fades out */
-.dm-switch[data-side='team']::after, .dm-find::after { content: ''; position: absolute; inset: calc(100% + 8px) -14px auto; z-index: 1; height: 12px; background: linear-gradient(var(--fo-canvas), transparent); pointer-events: none; }
+.dm-head[data-side='team']::after, .dm-find::after { content: ''; position: absolute; inset: calc(100% + 8px) -14px auto; z-index: 1; height: 12px; background: linear-gradient(var(--fo-canvas), transparent); pointer-events: none; }
 .dm-switch button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 42px; border-radius: 11px; color: var(--fo-muted); font-size: 14.5px; font-weight: 500; }
 .dm-switch [aria-pressed='true'] { color: var(--fo-text); font-weight: 600; }
 

@@ -2,8 +2,9 @@ import { FormEvent, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LoanCatalogItemDto, RoomLoanDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
-import { interpolate, useI18n } from '@/i18n';
+import { interpolate, useI18n, type ExtensionMessages } from '@/i18n';
 import { usePermission } from '@/lib/auth-context';
+import { loanLook } from '@/lib/topics';
 import { DarkSelect } from './ui/DarkSelect';
 import {
   AddButton,
@@ -12,30 +13,31 @@ import {
   FieldError,
   Icon,
   LoadingRows,
+  RoomBadge,
   Sheet,
   SheetTitle,
+  TintTile,
   btnOutlineSmall,
   btnPrimary,
   btnSecondary,
-  type IconName,
 } from './ui/panel-ui';
 
 type RoomOpt = { id: string; roomNumber: string };
 
 function formatChf(cents: number, intl: string) {
-  return new Intl.NumberFormat(intl, { style: 'currency', currency: 'CHF' }).format(cents / 100);
+  return new Intl.NumberFormat(intl, { style: 'currency', currency: 'CHF', maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 }
 
 function sameLocalDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
-/** A fitting picture for the item name, a box otherwise. */
-function itemIcon(name: string): IconName {
-  const n = name.toLowerCase();
-  if (/kabel|lade|adapter|charger|cable|stecker|plug/.test(n)) return 'plug';
-  if (/schirm|umbrella/.test(n)) return 'umbrella';
-  return 'box';
+/** "Seit heute, 14:05", "Seit gestern", "Seit 3 Tagen": how long it is out, not a date to work out. */
+function since(at: Date, now: Date, intl: string, m: ExtensionMessages) {
+  if (sameLocalDay(at, now)) return interpolate(m.loans.sinceToday, { time: at.toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' }) });
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(at)) / 86_400_000);
+  return days === 1 ? m.loans.sinceYesterday : interpolate(m.loans.sinceDays, { count: days });
 }
 
 export function LoansBoard() {
@@ -123,7 +125,7 @@ export function LoansBoard() {
   const now = new Date();
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader
         title={m.nav.loansTitle}
         actions={canWrite ? <AddButton label={m.loans.lend} onClick={() => setShowForm(true)} /> : undefined}
@@ -135,33 +137,29 @@ export function LoansBoard() {
         ) : loans.length === 0 ? (
           <EmptyState icon="box" text={m.loans.empty} />
         ) : (
-          <ul className="px-3 py-1">
+          <ul className="rows mx-2 mb-2.5">
             {loans.map((loan) => {
               const at = new Date(loan.loanedAt);
-              const when = sameLocalDay(at, now)
-                ? `${m.panel.today.toLocaleLowerCase(intl)} ${at.toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}`
-                : at.toLocaleDateString(intl, { day: 'numeric', month: 'short' });
               const returning = returnMut.isPending && returnMut.variables === loan.id;
               return (
-                <li key={loan.id} className="flex items-center gap-2.5 border-b border-[#243044] py-2.5 last:border-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#212C3D] text-[#9FB0C4]">
-                    <Icon name={itemIcon(loan.catalogItem.name)} size={16} />
-                  </span>
+                <li key={loan.id} className="flex items-center gap-2.5 px-1.5 py-2.5">
+                  <TintTile look={loanLook(loan.catalogItem.name)} size={40} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] font-medium text-[#E8EDF4]">{loan.catalogItem.name}</span>
-                    <span className="block text-[11px] leading-[15px] text-sidebar-muted">
-                      {interpolate(m.complaints.roomLabel, { room: loan.room.roomNumber })} ·{' '}
-                      {interpolate(m.panel.depositShort, { amount: formatChf(loan.depositCents, intl) })} · {when}
+                    <span className="block truncate text-[13.5px] font-semibold leading-[18px] tracking-[-0.01em] text-p-text">{loan.catalogItem.name}</span>
+                    <span className="mt-1 flex items-center gap-1.5">
+                      <RoomBadge number={loan.room.roomNumber} className="!h-[22px] !min-w-[38px] !rounded-[7px] !text-[12px]" />
+                      <span className="t-green inline-flex h-[22px] items-center gap-1 rounded-[7px] px-1.5 text-[11.5px] font-semibold" title={interpolate(m.loans.deposit, { amount: formatChf(loan.depositCents, intl) })}>
+                        <Icon name="coins" size={14} />
+                        {formatChf(loan.depositCents, intl)}
+                      </span>
+                    </span>
+                    <span className="mt-1 block truncate text-[11px] leading-[14px] text-p-muted" title={at.toLocaleString(intl)}>
+                      {since(at, now, intl, m)}
                     </span>
                   </span>
                   {canWrite && (
-                    <button
-                      type="button"
-                      className={btnOutlineSmall}
-                      disabled={returning}
-                      onClick={() => returnMut.mutate(loan.id)}
-                    >
-                      <Icon name="undo" size={12} />
+                    <button type="button" className={btnOutlineSmall} disabled={returning} onClick={() => returnMut.mutate(loan.id)}>
+                      <Icon name="undo" size={15} />
                       {m.loans.returnItem}
                     </button>
                   )}
@@ -185,7 +183,7 @@ export function LoansBoard() {
               maxListHeight={140} inline
             />
             {selected && (
-              <p className="text-[11px] text-sidebar-muted">
+              <p className="text-[11px] text-p-muted">
                 {interpolate(m.loans.deposit, { amount: formatChf(selected.depositCents, intl) })}
               </p>
             )}

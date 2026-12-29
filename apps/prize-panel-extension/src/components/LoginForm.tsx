@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { BrandLogo } from './BrandLogo';
 import { Alert, btnPrimary, fieldInput } from './ui/panel-ui';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n } from '@/i18n';
@@ -104,10 +105,11 @@ export function LoginForm() {
   const field = `${fieldInput} mt-1`;
 
   return (
-    <div className="flex flex-1 flex-col bg-sidebar px-3 pb-4 pt-1">
-      <div className="rounded-[14px] border border-[#2D3A4F] bg-[#1F2938] p-4">
-      <h1 className="text-[15px] font-semibold text-white">{m.auth.signIn}</h1>
-      <p className="mt-0.5 text-[11.5px] text-sidebar-muted">{m.panel.loginHint}</p>
+    <div className="flex flex-1 flex-col bg-p-canvas px-3 pb-4 pt-1">
+      <div className="rounded-[16px] border border-p-line bg-p-surface p-4 shadow-soft">
+      <BrandLogo className="mb-4 justify-center pt-1 [&>img]:!h-[54px] [&>img]:!max-w-none" />
+      <h1 className="text-[16px] font-semibold tracking-[-0.012em] text-p-text">{m.auth.signIn}</h1>
+      <p className="mt-0.5 text-[11.5px] text-p-muted">{m.panel.loginHint}</p>
 
       {/*
         Uncontrolled inputs + name/autocomplete help Chrome Password Manager.
@@ -121,7 +123,7 @@ export function LoginForm() {
         onSubmit={(e) => void onSubmit(e)}
       >
         <div>
-          <label htmlFor="username" className="block text-[11px] font-medium text-sidebar-muted">
+          <label htmlFor="username" className="block text-[12px] font-semibold text-p-text">
             {m.auth.email}
           </label>
           <input
@@ -139,7 +141,7 @@ export function LoginForm() {
           />
         </div>
         <div>
-          <label htmlFor="password" className="block text-[11px] font-medium text-sidebar-muted">
+          <label htmlFor="password" className="block text-[12px] font-semibold text-p-text">
             {m.auth.password}
           </label>
           <input
@@ -153,11 +155,11 @@ export function LoginForm() {
           />
         </div>
 
-        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-sidebar-muted">
+        <label className="flex cursor-pointer items-center gap-2 text-[12px] text-p-text">
           <input
             type="checkbox"
             name="remember"
-            className="h-3.5 w-3.5 rounded accent-[#3B6FA0]"
+            className="pb-check"
             checked={remember}
             onChange={(e) => setRemember(e.target.checked)}
           />

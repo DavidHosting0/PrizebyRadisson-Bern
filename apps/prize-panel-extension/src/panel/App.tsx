@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
-import { onOpenDirect, tellDirectShown } from '@/lib/direct-messages';
+import { onOpenChat, tellDirectShown } from '@/lib/direct-messages';
 import { usePanelSeen } from '@/lib/panel-seen';
+import { loadThemeOf } from '@/lib/theme';
 import { PANEL_MESSAGE } from '@/lib/storage';
 import { useI18n } from '@/i18n';
-import { BrandLogo } from '@/components/BrandLogo';
 import { LoginForm } from '@/components/LoginForm';
 import { ShiftHandoverBoard } from '@/components/ShiftHandoverBoard';
 import { ShiftNotesBoard } from '@/components/ShiftNotesBoard';
@@ -18,7 +18,7 @@ import { AnnouncementGate } from '@/components/team-chat/Announcements';
 import { BernTicketBoard } from '@/components/BernTicketBoard';
 import { EmmaDisplayView } from '@/components/home/EmmaDisplayView';
 import { HomeView, type AreaView } from '@/components/home/HomeView';
-import { HeaderButton, Icon, PanelNavProvider, usePanelNav } from '@/components/ui/panel-ui';
+import { CollapseButton, PanelNavProvider } from '@/components/ui/panel-ui';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,14 +30,9 @@ type PanelView = 'home' | AreaView;
 
 /** Signed-out and loading screens: logo + collapse. */
 function BrandBar() {
-  const { m } = useI18n();
-  const nav = usePanelNav();
   return (
-    <header className="flex h-[52px] shrink-0 items-center justify-between gap-2 pl-3.5 pr-1">
-      <BrandLogo compact onDark className="opacity-90" />
-      <HeaderButton label={m.nav.collapse} onClick={nav.collapse}>
-        <Icon name="chevronRight" size={16} />
-      </HeaderButton>
+    <header className="flex h-[54px] shrink-0 items-center justify-end gap-2 pl-3.5 pr-2">
+      <CollapseButton />
     </header>
   );
 }
@@ -60,7 +55,7 @@ function PanelBody({
     return (
       <div className="flex h-full flex-col">
         <BrandBar />
-        <p className="px-3.5 py-3 text-xs text-sidebar-muted">{m.nav.loadingApp}</p>
+        <p className="px-3.5 py-3 text-xs text-p-muted">{m.nav.loadingApp}</p>
       </div>
     );
   }
@@ -105,7 +100,12 @@ function AppInner() {
   const { personId } = chat;
   useEffect(() => tellDirectShown(inPrivate ? { personId } : null), [inPrivate, personId]);
   // A click on the message in the corner of the page.
-  useEffect(() => onOpenDirect((id) => openChat({ side: 'private', personId: id })), [openChat]);
+  useEffect(() => onOpenChat((personId) => openChat({ side: personId ? 'private' : 'team', personId })), [openChat]);
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void loadThemeOf(userId);
+  }, [userId]);
 
   const nav = useMemo(
     () => ({
@@ -117,8 +117,8 @@ function AppInner() {
 
   return (
     <PanelNavProvider value={nav}>
-      <div className="flex h-full flex-col overflow-hidden bg-sidebar text-[13px] text-slate-100">
-        <main className={clsx('min-h-0 flex-1 bg-sidebar', isLogin ? 'overflow-y-auto' : 'overflow-hidden')}>
+      <div className="flex h-full flex-col overflow-hidden bg-p-canvas text-[13px] text-p-text">
+        <main className={clsx('min-h-0 flex-1 bg-p-canvas', isLogin ? 'overflow-y-auto' : 'overflow-hidden')}>
           <PanelBody view={user ? view : 'home'} chat={chat} onOpen={setView} onChat={openChat} />
         </main>
         {user && <AnnouncementGate />}

@@ -748,6 +748,8 @@
     "openStripDamages": "{count, plural, one {# пошкодження} few {# пошкодження} many {# пошкоджень} other {# пошкоджень}}",
     "openStripShow": "показати",
     "openStripHide": "сховати",
+    "openStripMinimize": "Показати меншим",
+    "openStripSmall": "Відкрито: {count}",
     "urgent": "Терміново",
     "toggleDetails": "Показати або сховати деталі",
     "requestShort": "Запит {roomNumber}",

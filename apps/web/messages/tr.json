@@ -748,6 +748,8 @@
     "openStripDamages": "{count, plural, other {# hasar}}",
     "openStripShow": "göster",
     "openStripHide": "gizle",
+    "openStripMinimize": "Küçült",
+    "openStripSmall": "{count} açık",
     "urgent": "Acil",
     "toggleDetails": "Ayrıntıları göster veya gizle",
     "requestShort": "Talep {roomNumber}",

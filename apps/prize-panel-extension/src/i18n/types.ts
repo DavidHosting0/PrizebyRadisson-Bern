@@ -23,6 +23,10 @@ export type ExtensionMessages = {
     delete: string;
     edit: string;
     confirm: string;
+    choose: string;
+    search: string;
+    noResults: string;
+    next: string;
   };
   nav: {
     categories: string;
@@ -111,6 +115,16 @@ export type ExtensionMessages = {
     createError: string;
     saveError: string;
     copyCode: string;
+    copy: string;
+    onePerson: string;
+    stateOpen: string;
+    statePrinted: string;
+    stateRedeemed: string;
+    stateRedeemedOn: string;
+    stateExpired: string;
+    stateCancelled: string;
+    createdBy: string;
+    importedBy: string;
     copied: string;
     noActivationCode: string;
     searchPlaceholder: string;
@@ -125,11 +139,7 @@ export type ExtensionMessages = {
     createTicket: string;
     bookingLine: string;
     otaLine: string;
-    fieldValid: string;
-    fieldPuma: string;
-    fieldCreated: string;
     pumaChecked: string;
-    fromImport: string;
     today: string;
     yesterday: string;
     status: { CREATED: string; PRINTED: string; IMPORTED: string; INVALIDATED: string };
@@ -202,6 +212,7 @@ export type ExtensionMessages = {
     statusDone: string;
     statusInfo: string;
     editedSuffix: string;
+    doneBy: string;
     automaticAuthor: string;
     ariaMarkOpen: string;
     ariaMarkDone: string;
@@ -225,6 +236,7 @@ export type ExtensionMessages = {
     roomLabel: string;
     resolve: string;
     empty: string;
+    times: string;
   };
   breakfastWishes: {
     newWish: string;
@@ -254,6 +266,9 @@ export type ExtensionMessages = {
     loading: string;
     itemLine: string;
     returnItem: string;
+    sinceToday: string;
+    sinceYesterday: string;
+    sinceDays: string;
     empty: string;
   };
   toast: {
@@ -505,6 +520,10 @@ export type ExtensionMessages = {
     greetingEvening: string;
     greetingNight: string;
     menu: string;
+    dayCard: string;
+    look: string;
+    lookLight: string;
+    lookDark: string;
     advanced: string;
     advancedHint: string;
     justNow: string;
@@ -528,7 +547,6 @@ export type ExtensionMessages = {
     todoProgress: string;
     done: string;
     notesDone: string;
-    depositShort: string;
     prevDay: string;
     nextDay: string;
     close: string;

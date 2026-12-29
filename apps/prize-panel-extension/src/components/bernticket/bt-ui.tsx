@@ -1,29 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
-import type { BernTicketStatus } from '@housekeeping/shared';
+import { useI18n } from '@/i18n';
 import { isTicketClosed, type BtTicket } from '@/lib/bernticket-api';
 import { Icon, type IconName } from '@/components/ui/Icon';
 
 export { Icon, type IconName } from '@/components/ui/Icon';
-
-/** Same colours as the website's BernTicket list. */
-export const STATUS_DOT: Record<BernTicketStatus, string> = {
-  CREATED: 'bg-action',
-  PRINTED: 'bg-success',
-  IMPORTED: 'bg-[#8B7CF6]',
-  INVALIDATED: 'bg-slate-500',
-};
-
-export const PLATFORM_DOT: Record<string, string> = {
-  CREATED: 'bg-action',
-  REDEEMED: 'bg-success',
-  CANCELLED: 'bg-danger',
-  EXPIRED: 'bg-sidebar-muted',
-};
-
-export function Dot({ className }: { className: string }) {
-  return <span className={clsx('inline-block h-[7px] w-[7px] shrink-0 rounded-full', className)} aria-hidden />;
-}
 
 /** open = usable code, redeemed = guest activated it, expired / closed = no longer valid. */
 export type Tone = 'open' | 'redeemed' | 'expired' | 'closed';
@@ -36,11 +17,11 @@ export function toneOf(t: BtTicket): Tone {
 }
 
 const TONE_CODE: Record<Tone | 'copied', string> = {
-  open: 'border-[#553844] bg-[#3A2B35] text-[#F3CFCF] hover:bg-[#43303C]',
-  redeemed: 'border-[#2F5443] bg-[#22382F] text-[#A9DDBF] hover:bg-[#274134]',
-  copied: 'border-[#2F5443] bg-[#22382F] text-[#A9DDBF]',
-  expired: 'border-sidebar-border bg-white/[0.03] text-[#8291A5]',
-  closed: 'border-sidebar-border bg-white/[0.03] text-[#7D8A9C]',
+  open: 'border-transparent bg-p-tile text-p-text hover:bg-p-hover',
+  redeemed: 'border-transparent bg-p-green-bg text-p-green',
+  copied: 'border-transparent bg-p-green-bg text-p-green',
+  expired: 'border-transparent bg-p-tile text-p-muted',
+  closed: 'border-transparent bg-p-tile text-p-muted',
 };
 
 function useCopied(): [boolean, (text: string) => void] {
@@ -76,6 +57,7 @@ export function CodeButton({
   copyLabel: string;
   copiedLabel: string;
 }) {
+  const { m } = useI18n();
   const [copied, copy] = useCopied();
   return (
     <button
@@ -84,44 +66,26 @@ export function CodeButton({
       title={copyLabel}
       aria-label={`${copyLabel}: ${code}`}
       className={clsx(
-        'flex w-full items-center justify-between gap-2 rounded-[10px] border px-3 py-2 transition-colors duration-tap',
+        'flex w-full items-center justify-between gap-2 rounded-[11px] border px-3 py-2 transition-colors duration-tap',
         TONE_CODE[copied ? 'copied' : tone],
       )}
     >
-      {copied ? (
-        <span className="text-[13px] font-semibold">{copiedLabel}</span>
-      ) : (
-        <span className={clsx('font-mono text-[19px] font-semibold tracking-[0.14em]', tone === 'closed' && 'line-through')}>
-          {code}
-        </span>
-      )}
-      <Icon name={copied || tone === 'redeemed' ? 'check' : 'copy'} size={15} className={copied ? '' : 'opacity-60'} />
+      <span className={clsx('text-[22px] font-semibold leading-7 tracking-[0.02em]', tone === 'closed' && 'line-through')}>{code}</span>
+      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold">
+        <Icon name={copied ? 'done' : 'copy'} size={17} />
+        {copied ? copiedLabel : m.bernticket.copy}
+      </span>
     </button>
   );
 }
 
-/** Small code in a list row. */
-export function CodeChip({ code, tone }: { code: string; tone: Tone }) {
-  return (
-    <span
-      className={clsx(
-        'inline-flex shrink-0 items-center rounded-[7px] border px-1.5 py-[2px] font-mono text-[11px] font-semibold tracking-[0.06em]',
-        TONE_CODE[tone],
-        tone === 'closed' && 'line-through',
-      )}
-    >
-      {code}
-    </span>
-  );
-}
-
 export const btInput =
-  'h-9 w-full min-w-0 rounded-[10px] border border-white/[0.12] bg-white/[0.05] px-2.5 text-[12px] text-white placeholder:text-sidebar-muted/70 transition hover:border-white/20 focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25 disabled:opacity-60';
+  'h-9 w-full min-w-0 rounded-[10px] border border-p-edge bg-p-field px-2.5 text-[12.5px] text-p-text placeholder:text-p-muted transition hover:border-p-ring focus:border-p-focus focus:outline-none focus:ring-[3px] focus:ring-p-hover disabled:opacity-60';
 
 export function FieldLabel({ children, htmlFor, extra }: { children: ReactNode; htmlFor?: string; extra?: ReactNode }) {
   return (
     <div className="mb-1 flex items-baseline justify-between gap-2">
-      <label htmlFor={htmlFor} className="text-[11px] font-medium text-sidebar-muted">
+      <label htmlFor={htmlFor} className="text-[12px] font-semibold text-p-text">
         {children}
       </label>
       {extra}
@@ -131,13 +95,13 @@ export function FieldLabel({ children, htmlFor, extra }: { children: ReactNode; 
 
 export function FieldError({ children }: { children?: ReactNode }) {
   if (!children) return null;
-  return <p className="mt-1 text-[11px] text-rose-300">{children}</p>;
+  return <p className="mt-1 text-[11px] text-p-red">{children}</p>;
 }
 
 export function Alert({ children }: { children: ReactNode }) {
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-[10px] border border-rose-400/20 bg-rose-500/10 px-2.5 py-2 text-[11px] text-rose-100">
-      <Icon name="alert" size={14} className="mt-px text-rose-300" />
+    <div role="alert" className="flex items-start gap-2 rounded-[10px] bg-p-red-bg px-2.5 py-2 text-[11.5px] text-p-red">
+      <Icon name="alert" size={14} className="mt-px text-p-red" />
       <span className="min-w-0">{children}</span>
     </div>
   );
@@ -174,33 +138,20 @@ export function Sheet({
         type="button"
         tabIndex={-1}
         aria-hidden
-        className="absolute inset-0 cursor-default bg-[#0A0F18]/60"
+        className="absolute inset-0 cursor-default bg-p-scrim"
         onClick={() => !busy && onClose()}
       />
-      <div className="panel-scroll-hidden relative max-h-[88%] w-full overflow-y-auto overscroll-contain rounded-2xl border border-sidebar-border bg-[#202A39] p-4 shadow-lift">
+      <div className="panel-scroll-hidden relative max-h-[88%] w-full overflow-y-auto overscroll-contain rounded-[18px] border border-p-line bg-p-surface p-4 shadow-lift">
         {children}
       </div>
     </div>
   );
 }
 
-export function Medal({ icon, tone }: { icon: IconName; tone: 'danger' | 'info' }) {
-  return (
-    <span
-      className={clsx(
-        'mb-2.5 flex h-10 w-10 items-center justify-center rounded-full',
-        tone === 'danger' ? 'bg-[#3A2B35] text-[#E3A0A0]' : 'bg-[#25374D] text-sky-200',
-      )}
-    >
-      <Icon name={icon} size={19} />
-    </span>
-  );
-}
-
 export function Spinner({ className }: { className?: string }) {
   return (
     <span
-      className={clsx('inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white', className)}
+      className={clsx('inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-80', className)}
       aria-hidden
     />
   );

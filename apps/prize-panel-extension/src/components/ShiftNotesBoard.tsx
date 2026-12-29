@@ -9,17 +9,22 @@ import type {
 import { api } from '@/lib/api';
 import { interpolate, useI18n } from '@/i18n';
 import { useAuth, usePermission } from '@/lib/auth-context';
-import { DarkDateInput } from './ui/DarkDateInput';
+import { Avatar } from './Avatar';
+import { dateOf } from './ui/Calendar';
+import { DateField } from './ui/DarkDateInput';
+import { NoteText } from './ui/NoteText';
 import {
   AreaHeader,
+  Count,
   EmptyState,
   FieldError,
   Icon,
-  Pill,
-  RoundCheck,
   Segmented,
   SendButton,
+  TickButton,
+  TintTile,
   btnPrimary,
+  composeBox,
   composeInput,
   fieldInput,
 } from './ui/panel-ui';
@@ -31,15 +36,6 @@ function todayIso() {
 
 function formatTime(iso: string, intl: string) {
   return new Date(iso).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' });
-}
-
-function formatDayLabel(dateIso: string, intl: string) {
-  const [y, m, d] = dateIso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(intl, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
 }
 
 function formatDayShort(dateIso: string, intl: string) {
@@ -64,7 +60,8 @@ export function ShiftNotesBoard() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const [showDone, setShowDone] = useState(false);
+  /** Folded today, open on a day one looks up. */
+  const [doneChoice, setShowDone] = useState<boolean | null>(null);
   const calendarToday = todayIso();
 
   const handoverQ = useQuery({
@@ -210,8 +207,16 @@ export function ShiftNotesBoard() {
   const showComposer = canWrite && mode === 'today';
   const showDayList = mode === 'browse' && !browseDate;
   const loading = showDayList ? daysQ.isLoading : notesQ.isLoading;
-  const openNotes = notes.filter((n) => !n.completed);
-  const doneNotes = notes.filter((n) => n.completed);
+  /** Just ticked off: stays where it is for a moment, so that one sees it turn green. */
+  const [staying, setStaying] = useState<string[]>([]);
+  const keepInPlace = (id: string) => {
+    setStaying((old) => [...old, id]);
+    window.setTimeout(() => setStaying((old) => old.filter((x) => x !== id)), 900);
+  };
+  const newestFirst = (a: ShiftNoteDto, b: ShiftNoteDto) => b.createdAt.localeCompare(a.createdAt);
+  const showDone = doneChoice ?? (mode === 'browse');
+  const openNotes = notes.filter((n) => !n.completed || staying.includes(n.id)).sort(newestFirst);
+  const doneNotes = notes.filter((n) => n.completed && !staying.includes(n.id));
 
   const sub =
     mode === 'today'
@@ -220,121 +225,115 @@ export function ShiftNotesBoard() {
         ? formatDayShort(browseDate, intl)
         : m.notes.daysWithNotes;
 
+  const small = 'grid h-6 w-6 place-items-center rounded-[7px] text-p-muted transition hover:bg-p-tile';
+
   const noteCard = (n: ShiftNoteDto) => {
     const editable = n.automatic || user?.id === n.createdBy.id;
     const editing = editingId === n.id;
-    const toggling = toggleCompleteMut.isPending && toggleCompleteMut.variables?.id === n.id;
+    const toggle = () => {
+      const completed = !n.completed;
+      if (completed) keepInPlace(n.id);
+      toggleCompleteMut.mutate({ id: n.id, completed });
+    };
     return (
       <li
         key={n.id}
         className={clsx(
-          'rounded-[12px] border px-2.5 py-2',
-          n.completed ? 'border-[#243044] bg-transparent' : 'border-[#2D3A4F] bg-[#1F2938]',
+          'flex gap-2.5 rounded-[15px] border p-2.5 transition-colors duration-300',
+          n.completed ? 'border-[color:var(--p-done-line)] bg-[color:var(--p-done-card)]' : 'border-p-line bg-p-surface shadow-soft',
         )}
       >
-        <div className="flex gap-2.5">
-          {canWrite && (
-            <span className="pt-px">
-              <RoundCheck
-                checked={n.completed}
-                disabled={toggling}
-                label={n.completed ? m.notes.ariaMarkOpen : m.notes.ariaMarkDone}
-                onChange={(completed) => toggleCompleteMut.mutate({ id: n.id, completed })}
+        {n.automatic ? (
+          <TintTile look={{ icon: 'robot', tint: 'violet' }} size={30} className="!rounded-full" />
+        ) : (
+          <Avatar name={n.createdBy.name} size={30} />
+        )}
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <div className="space-y-1.5">
+              <textarea
+                rows={4}
+                value={editBody}
+                onChange={(e) => setEditBody(e.target.value)}
+                className={`${fieldInput} !h-auto resize-none py-2 !text-[13.5px] !leading-[20px]`}
+                autoFocus
               />
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="flex items-baseline gap-1.5 text-[11px]">
-              <span className={clsx('min-w-0 truncate font-medium', n.completed ? 'text-sidebar-muted' : 'text-[#E8EDF4]')}>
-                {n.automatic ? m.notes.automaticAuthor : n.createdBy.name}
-              </span>
-              <span className="shrink-0 text-[#6B7C93]">
-                {formatTime(n.createdAt, intl)}
-                {n.completed && n.completedBy
-                  ? ` · ${n.completedBy.name.split(' ')[0]}`
-                  : n.updatedAt !== n.createdAt && !n.automatic
-                    ? ` ${m.notes.editedSuffix}`
-                    : ''}
-              </span>
-            </p>
-            {editing ? (
-              <div className="mt-1.5 space-y-1.5">
-                <textarea
-                  rows={3}
-                  value={editBody}
-                  onChange={(e) => setEditBody(e.target.value)}
-                  className={`${fieldInput} !h-auto resize-y py-2`}
-                  autoFocus
-                />
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    className={clsx(btnPrimary, '!h-7 px-2.5 text-[11.5px]')}
-                    disabled={updateMut.isPending || !editBody.trim()}
-                    onClick={() => updateMut.mutate({ id: n.id, body: editBody.trim() })}
-                  >
-                    {m.notes.save}
-                  </button>
-                  <button
-                    type="button"
-                    className="h-7 rounded-[8px] px-2 text-[11.5px] text-sidebar-muted transition hover:bg-white/[0.06] hover:text-white"
-                    onClick={() => {
-                      setEditingId(null);
-                      setEditBody('');
-                    }}
-                  >
-                    {m.common.cancel}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <p
-                className={clsx(
-                  'mt-0.5 whitespace-pre-wrap text-[12.5px] leading-[18px]',
-                  n.completed ? 'text-sidebar-muted line-through decoration-[#4A5A70]' : 'text-[#DCE4EE]',
-                )}
-              >
-                {n.body}
-              </p>
-            )}
-            {canWrite && editable && !editing && (
-              <div className="mt-1 flex gap-0.5">
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  className="inline-flex h-6 items-center gap-1 rounded-[7px] px-1.5 text-[10.5px] text-[#6B7C93] transition hover:bg-white/[0.05] hover:text-[#CFE0F1]"
+                  className={clsx(btnPrimary, '!h-8')}
+                  disabled={updateMut.isPending || !editBody.trim()}
+                  onClick={() => updateMut.mutate({ id: n.id, body: editBody.trim() })}
+                >
+                  {m.notes.save}
+                </button>
+                <button
+                  type="button"
+                  className="h-8 rounded-[10px] px-2.5 text-[12px] font-medium text-p-muted transition hover:bg-p-hover hover:text-p-text"
                   onClick={() => {
-                    setEditingId(n.id);
-                    setEditBody(n.body);
+                    setEditingId(null);
+                    setEditBody('');
                   }}
                 >
-                  <Icon name="pencil" size={11} />
-                  {m.notes.edit}
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex h-6 items-center gap-1 rounded-[7px] px-1.5 text-[10.5px] text-[#6B7C93] transition hover:bg-white/[0.05] hover:text-[#F0B4B4]"
-                  onClick={() => deleteMut.mutate(n.id)}
-                >
-                  <Icon name="trash" size={11} />
-                  {m.notes.delete}
+                  {m.common.cancel}
                 </button>
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <>
+              <NoteText className={clsx('text-[13.5px] leading-[20px]', n.completed ? 'text-p-soft' : 'font-medium text-p-text')} quiet={n.completed}>
+                {n.body}
+              </NoteText>
+              <div className="mt-1 flex min-h-6 items-center text-[11px] leading-[15px] text-p-muted">
+                <span className="min-w-0 truncate">
+                  {n.completed && n.completedBy && n.completedAt ? (
+                    <span className="font-medium text-p-green">
+                      {interpolate(m.notes.doneBy, { name: n.completedBy.name.split(' ')[0], time: formatTime(n.completedAt, intl) })}
+                    </span>
+                  ) : (
+                    <>
+                      {n.automatic ? m.notes.automaticAuthor.split(' · ')[0] : n.createdBy.name}, {formatTime(n.createdAt, intl)}
+                      {n.updatedAt !== n.createdAt && !n.automatic ? ` ${m.notes.editedSuffix}` : ''}
+                    </>
+                  )}
+                </span>
+                {canWrite && editable && !n.completed && (
+                  <span className="ml-1.5 flex shrink-0">
+                    <button
+                      type="button"
+                      aria-label={m.notes.edit}
+                      title={m.notes.edit}
+                      className={clsx(small, 'hover:text-p-text')}
+                      onClick={() => {
+                        setEditingId(n.id);
+                        setEditBody(n.body);
+                      }}
+                    >
+                      <Icon name="pencil" size={15} />
+                    </button>
+                    <button type="button" aria-label={m.notes.delete} title={m.notes.delete} className={clsx(small, 'hover:text-p-red')} onClick={() => deleteMut.mutate(n.id)}>
+                      <Icon name="trash" size={15} />
+                    </button>
+                  </span>
+                )}
+              </div>
+            </>
+          )}
         </div>
+        {canWrite && !editing && <TickButton done={n.completed} label={n.completed ? m.notes.ariaMarkOpen : m.notes.ariaMarkDone} onClick={toggle} />}
       </li>
     );
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar">
+    <div className="flex h-full min-h-0 flex-col bg-p-canvas">
       <AreaHeader
         title={m.notes.title}
         sub={sub}
         onBack={mode === 'browse' && browseDate ? () => setBrowseDate(null) : undefined}
       />
 
-      <div className="shrink-0 px-3 pb-1 pt-2.5">
+      <div className="shrink-0 px-2.5 pb-1.5">
         <Segmented
           value={mode}
           options={[
@@ -348,31 +347,36 @@ export function ShiftNotesBoard() {
         />
       </div>
 
-      <div className="panel-scroll-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-1.5">
+      <div className="panel-scroll-hidden fade-ends min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-3 pt-1">
         {showDayList ? (
           loading ? (
-            <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.notes.loading}</p>
+            <p className="py-4 text-center text-[11px] text-p-muted">{m.notes.loading}</p>
           ) : (daysQ.data?.length ?? 0) === 0 ? (
             <EmptyState icon="notes" text={m.notes.emptyDays} />
           ) : (
-            <ul>
+            <ul className="rows">
               {(daysQ.data ?? []).map((day) => (
                 <li key={day.date}>
-                  <button
-                    type="button"
-                    onClick={() => setBrowseDate(day.date)}
-                    className="flex w-full items-center gap-2 border-b border-[#243044] px-1 py-2.5 text-left transition hover:bg-white/[0.03]"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-[12.5px] text-[#E8EDF4]">{formatDayLabel(day.date, intl)}</span>
-                    <Pill>{day.count}</Pill>
-                    <Icon name="chevronRight" size={13} className="text-[#5E6F87]" />
+                  <button type="button" onClick={() => setBrowseDate(day.date)} className="flex w-full items-center gap-2.5 rounded-[12px] px-1.5 py-2 text-left transition hover:bg-p-hover">
+                    <span className={clsx('grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-[14px] font-semibold tabular-nums', day.date === operatingDay ? 't-rose' : 't-plain')}>
+                      {Number(day.date.slice(8))}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12.5px] font-medium leading-[17px] text-p-text">
+                        {day.date === operatingDay ? m.notes.today : dateOf(day.date).toLocaleDateString(intl, { weekday: 'long' })}
+                      </span>
+                      <span className="block truncate text-[11px] leading-[15px] text-p-muted">
+                        {dateOf(day.date).toLocaleDateString(intl, { day: 'numeric', month: 'long' })}
+                      </span>
+                    </span>
+                    <Count info>{day.count}</Count>
                   </button>
                 </li>
               ))}
             </ul>
           )
         ) : loading ? (
-          <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.notes.loading}</p>
+          <p className="py-4 text-center text-[11px] text-p-muted">{m.notes.loading}</p>
         ) : notes.length === 0 ? (
           <EmptyState icon="notes" text={m.notes.emptyDay} />
         ) : (
@@ -382,17 +386,15 @@ export function ShiftNotesBoard() {
               <>
                 <button
                   type="button"
-                  onClick={() => setShowDone((v) => !v)}
+                  onClick={() => setShowDone(!showDone)}
                   aria-expanded={showDone}
-                  className={clsx(
-                    'flex w-full items-center gap-1.5 px-0.5 pb-1.5 text-[11px] font-medium text-sidebar-muted transition hover:text-white',
-                    openNotes.length > 0 ? 'pt-3' : 'pt-0.5',
-                  )}
+                  className={clsx('flex w-full items-center gap-2 rounded-[12px] px-1 py-1.5 text-left text-[12.5px] transition hover:bg-p-hover', openNotes.length > 0 && 'mt-2')}
                 >
-                  <Icon name={showDone ? 'chevronDown' : 'chevronRight'} size={12} />
-                  {interpolate(m.panel.notesDone, { count: doneNotes.length })}
+                  <TintTile look={{ icon: 'done', tint: 'green' }} size={26} />
+                  <span className="flex-1 font-semibold text-p-text">{interpolate(m.panel.notesDone, { count: doneNotes.length })}</span>
+                  <span className="pr-1 text-[11.5px] font-medium text-p-muted">{showDone ? 'ausblenden' : 'anzeigen'}</span>
                 </button>
-                {showDone && <ul className="flex flex-col gap-1.5">{doneNotes.map(noteCard)}</ul>}
+                {showDone && <ul className="mt-1.5 flex flex-col gap-2">{doneNotes.map(noteCard)}</ul>}
               </>
             )}
           </>
@@ -400,20 +402,15 @@ export function ShiftNotesBoard() {
       </div>
 
       {showComposer && (
-        <form onSubmit={onSubmit} className="shrink-0 border-t border-[#243044] px-2.5 pb-2.5 pt-2">
+        <form onSubmit={onSubmit} className={composeBox}>
           {(showSchedule || isFuture) && (
-            <div className="mb-2 flex items-center gap-2 rounded-[10px] border border-[#5A4A2C] bg-[#2B2519] px-2 py-1.5">
-              <span className="shrink-0 text-[11px] font-medium text-[#F2D49B]">{m.notes.targetDay}</span>
-              <DarkDateInput
-                min={operatingDay}
-                value={forDate}
-                onChange={(e) => setForDate(e.target.value || operatingDay)}
-                className="min-w-0 flex-1"
-              />
+            <div className="mb-1 flex items-center gap-2 rounded-[11px] bg-p-amber-bg px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] font-medium text-p-amber">{m.notes.targetDay}</span>
+              <DateField min={operatingDay} value={forDate} onPick={setForDate} className="flex-1" label={m.notes.targetDay} />
               {isFuture && (
                 <button
                   type="button"
-                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] text-sidebar-muted ring-1 ring-white/15 transition hover:text-white"
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium text-p-amber transition hover:text-p-text"
                   onClick={() => {
                     setForDate(operatingDay);
                     setShowSchedule(false);
@@ -424,7 +421,7 @@ export function ShiftNotesBoard() {
               )}
             </div>
           )}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setShowSchedule((v) => !v)}
@@ -432,13 +429,13 @@ export function ShiftNotesBoard() {
               aria-pressed={showSchedule || isFuture}
               title={m.notes.schedule}
               className={clsx(
-                'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition duration-tap',
+                'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] transition duration-tap',
                 showSchedule || isFuture
-                  ? 'bg-[#3A3222] text-[#F2D49B]'
-                  : 'text-sidebar-muted hover:bg-white/[0.06] hover:text-white',
+                  ? 'bg-p-amber-bg text-p-amber'
+                  : 'bg-p-tile text-[color:var(--p-icon)] hover:bg-p-hover',
               )}
             >
-              <Icon name="calendar" size={16} />
+              <Icon name="calendar" size={18} />
             </button>
             <input
               type="text"

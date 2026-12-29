@@ -748,6 +748,8 @@
     "openStripDamages": "{count, plural, one {# dano} other {# danos}}",
     "openStripShow": "mostrar",
     "openStripHide": "ocultar",
+    "openStripMinimize": "Mostrar mais pequeno",
+    "openStripSmall": "{count} em aberto",
     "urgent": "Urgente",
     "toggleDetails": "Mostrar ou ocultar detalhes",
     "requestShort": "Pedido {roomNumber}",

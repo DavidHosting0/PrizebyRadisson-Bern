@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { useI18n } from '@/i18n';
+import type { Look } from '@/lib/topics';
 import { Icon, type IconName } from './Icon';
 
 /* Shared building blocks for every area of the side panel (300px wide, dark). */
@@ -28,7 +29,7 @@ export function HeaderButton({
   label: string;
   onClick: () => void;
   children: ReactNode;
-  tone?: 'ghost' | 'action';
+  tone?: 'ghost' | 'line' | 'action';
   disabled?: boolean;
 }) {
   return (
@@ -39,10 +40,10 @@ export function HeaderButton({
       aria-label={label}
       disabled={disabled}
       className={clsx(
-        'inline-flex shrink-0 items-center justify-center transition duration-tap disabled:opacity-40',
-        tone === 'action'
-          ? 'h-7 w-7 rounded-[9px] bg-action text-white shadow-sm hover:bg-[#4a82b5]'
-          : 'h-8 w-8 rounded-[9px] text-sidebar-muted hover:bg-white/[0.06] hover:text-white',
+        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition duration-tap disabled:opacity-40',
+        tone === 'action' && 'bg-p-action text-white hover:bg-p-action-hover',
+        tone === 'line' && 'border border-p-line bg-p-surface text-p-text hover:bg-p-hover',
+        tone === 'ghost' && 'text-p-muted hover:bg-p-tile hover:text-p-text',
       )}
     >
       {children}
@@ -50,16 +51,27 @@ export function HeaderButton({
   );
 }
 
-/** "+" in the area header. */
-export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+/** Folds the panel away: the same sign as the fold button of the website's sidebar, mirrored to the right edge. */
+export function CollapseButton() {
+  const { m } = useI18n();
+  const nav = usePanelNav();
   return (
-    <HeaderButton label={label} onClick={onClick} tone="action">
-      <Icon name="plus" size={15} />
+    <HeaderButton label={m.nav.collapse} onClick={nav.collapse}>
+      <Icon name="panel" size={19} />
     </HeaderButton>
   );
 }
 
-/** 46px header of an area: back · picture · title + subline · actions · collapse. */
+/** "+" in the area header. */
+export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <HeaderButton label={label} onClick={onClick} tone="action">
+      <Icon name="plus" size={14} />
+    </HeaderButton>
+  );
+}
+
+/** Header of an area, on the page background without a line: back · picture · title + subline · actions · collapse. */
 export function AreaHeader({
   title,
   sub,
@@ -75,39 +87,107 @@ export function AreaHeader({
 }) {
   const nav = usePanelNav();
   const { m } = useI18n();
+  const back = onBack ?? nav.back;
   return (
-    <header className="flex h-[46px] shrink-0 items-center gap-0.5 border-b border-[#243044] pl-1 pr-1">
-      <HeaderButton label={m.nav.back} onClick={onBack ?? nav.back}>
-        <Icon name="back" size={16} />
-      </HeaderButton>
+    <header className="flex h-[54px] shrink-0 items-center gap-1.5 pl-2.5 pr-2">
+      {back && (
+        <HeaderButton label={m.nav.back} onClick={back} tone="line">
+          <Icon name="back" size={14} />
+        </HeaderButton>
+      )}
       {lead}
-      <div className={clsx('min-w-0 flex-1', lead ? 'pl-2' : 'pl-0.5')}>
-        <h2 className="truncate text-[13px] font-semibold leading-4 text-[#E8EDF4]">{title}</h2>
-        {sub ? <p className="truncate text-[10.5px] leading-[14px] text-sidebar-muted">{sub}</p> : null}
+      <div className="min-w-0 flex-1 pl-1">
+        <h2 className={clsx('text-[14px] font-semibold tracking-[-0.012em] text-p-text', sub ? 'truncate leading-[18px]' : 'line-clamp-2 leading-[16.5px]')}>{title}</h2>
+        {sub ? <p className="truncate text-[11px] leading-[14px] text-p-muted">{sub}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 items-center gap-1 pl-1">{actions}</div> : null}
-      <HeaderButton label={m.nav.collapse} onClick={nav.collapse}>
-        <Icon name="chevronRight" size={16} />
-      </HeaderButton>
+      {actions ? <div className="flex shrink-0 items-center gap-1.5 pl-1">{actions}</div> : null}
+      <CollapseButton />
     </header>
+  );
+}
+
+/** White (or navy) card on the page background. */
+export const card = 'rounded-[14px] border border-p-line bg-p-surface shadow-soft';
+
+/** Icon on its small tile, like in the sidebars of the website. */
+export function IconTile({ name, size = 32, tone = 'plain', className }: { name: IconName; size?: number; tone?: 'plain' | 'strong' | PillTone; className?: string }) {
+  return (
+    <span
+      className={clsx(
+        'grid shrink-0 place-items-center',
+        tone === 'strong' ? 'bg-p-strong text-p-on-strong [&_.pb-duo]:opacity-40' : tone === 'plain' || tone === 'neutral' ? 'bg-p-tile text-[color:var(--p-icon)]' : PILL_TONES[tone],
+        className,
+      )}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.31) }}
+    >
+      <Icon name={name} size={Math.round(size * 0.6)} />
+    </span>
+  );
+}
+
+/** Picture on a coloured tile. */
+export function TintTile({ look, size = 36, className }: { look: Look; size?: number; className?: string }) {
+  return (
+    <span
+      className={clsx('grid shrink-0 place-items-center', `t-${look.tint}`, className)}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.31) }}
+    >
+      <Icon name={look.icon} size={Math.round(size * 0.6)} />
+    </span>
+  );
+}
+
+/** Square button that ticks something off; green once it is done. */
+export function TickButton({ done, label, disabled, onClick }: { done?: boolean; label: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={done}
+      disabled={disabled}
+      onClick={onClick}
+      className={clsx(
+        'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border transition duration-tap',
+        done
+          ? 'note-done border-transparent bg-[color:var(--p-done)] text-white'
+          : 'border-p-ring bg-transparent text-[color:var(--p-icon)] hover:border-transparent hover:bg-[color:var(--p-done)] hover:text-white',
+      )}
+    >
+      <Icon name="check" size={14} />
+    </button>
+  );
+}
+
+/** Number at the end of a row: black (blue in the dark look) for work to do, quiet for plain information. */
+export function Count({ children, info }: { children: ReactNode; info?: boolean }) {
+  return (
+    <span
+      className={clsx(
+        'grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-semibold leading-none tabular-nums',
+        info ? 'bg-p-tile text-p-muted' : 'bg-p-action text-white',
+      )}
+    >
+      {children}
+    </span>
   );
 }
 
 export type PillTone = 'neutral' | 'amber' | 'blue' | 'green' | 'red';
 
 export const PILL_TONES: Record<PillTone, string> = {
-  neutral: 'bg-[#243044] text-[#B9C6D6]',
-  amber: 'bg-[#3A3222] text-[#F2D49B]',
-  blue: 'bg-[#22344A] text-[#9CC3E6]',
-  green: 'bg-[#22382F] text-[#A9DDBF]',
-  red: 'bg-[#3A2B35] text-[#F0B4B4]',
+ neutral: 'bg-p-tile text-p-muted',
+  amber: 'bg-p-amber-bg text-p-amber',
+  blue: 'bg-p-blue-bg text-p-blue',
+  green: 'bg-p-green-bg text-p-green',
+  red: 'bg-p-red-bg text-p-red',
 };
 
 export function Pill({ tone = 'neutral', children, className }: { tone?: PillTone; children: ReactNode; className?: string }) {
   return (
     <span
       className={clsx(
-        'inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-[2px] text-[10.5px] font-medium leading-4',
+        'inline-flex shrink-0 items-center whitespace-nowrap rounded-[7px] px-[7px] py-[2px] text-[11px] font-semibold leading-4',
         PILL_TONES[tone],
         className,
       )}
@@ -121,10 +201,7 @@ export function Pill({ tone = 'neutral', children, className }: { tone?: PillTon
 export function CountBadge({ count, label }: { count: number; label?: string }) {
   if (count <= 0) return null;
   return (
-    <span
-      title={label}
-      className="inline-flex h-[17px] min-w-[17px] shrink-0 items-center justify-center rounded-full bg-action px-[5px] text-[10.5px] font-semibold tabular-nums text-white"
-    >
+    <span aria-label={label} className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-p-action px-1.5 text-[10.5px] font-semibold leading-none tabular-nums text-white">
       {count > 99 ? '99+' : count}
     </span>
   );
@@ -132,8 +209,8 @@ export function CountBadge({ count, label }: { count: number; label?: string }) 
 
 export function SectionLabel({ children, right, className }: { children: ReactNode; right?: ReactNode; className?: string }) {
   return (
-    <div className={clsx('flex items-center justify-between gap-2 px-3 pb-1.5 pt-3', className)}>
-      <span className="text-[11px] font-medium text-sidebar-muted">{children}</span>
+    <div className={clsx('flex items-center justify-between gap-2 px-3.5 pb-1.5 pt-3.5', className)}>
+      <span className="text-[11.5px] font-semibold text-p-text">{children}</span>
       {right}
     </div>
   );
@@ -142,10 +219,8 @@ export function SectionLabel({ children, right, className }: { children: ReactNo
 export function EmptyState({ icon, text, children }: { icon: IconName; text: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-5 py-8 text-center">
-      <span className="mb-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.05] text-sidebar-muted">
-        <Icon name={icon} size={18} />
-      </span>
-      <p className="text-[12px] text-sidebar-muted">{text}</p>
+      <IconTile name={icon} size={42} className="mb-3" />
+      <p className="text-[12px] text-p-muted">{text}</p>
       {children}
     </div>
   );
@@ -153,13 +228,13 @@ export function EmptyState({ icon, text, children }: { icon: IconName; text: str
 
 export function LoadingRows({ rows = 4 }: { rows?: number }) {
   return (
-    <ul className="px-3 py-2" aria-hidden>
+    <ul className="mx-2.5 px-1" aria-hidden>
       {Array.from({ length: rows }, (_, i) => (
-        <li key={i} className="flex items-center gap-2.5 border-b border-[#243044] py-2.5 last:border-0">
-          <span className="h-7 w-7 shrink-0 animate-pulse rounded-[8px] bg-white/[0.06]" />
+        <li key={i} className="flex items-center gap-2.5 border-b border-p-line py-2.5 last:border-0">
+          <span className="h-7 w-7 shrink-0 animate-pulse rounded-[8px] bg-p-tile" />
           <span className="flex-1 space-y-1.5">
-            <span className="block h-2.5 w-2/3 animate-pulse rounded bg-white/[0.07]" />
-            <span className="block h-2 w-1/3 animate-pulse rounded bg-white/[0.05]" />
+            <span className="block h-2.5 w-2/3 animate-pulse rounded bg-p-tile" />
+            <span className="block h-2 w-1/3 animate-pulse rounded bg-p-tile" />
           </span>
         </li>
       ))}
@@ -181,15 +256,9 @@ export function Notice({
   return (
     <div
       role="status"
-      className={clsx(
-        'pointer-events-none inset-x-3 z-40 flex items-center gap-2 rounded-xl border px-3 py-2 text-[12px] shadow-lift',
-        raised ? 'absolute bottom-full mb-2' : 'fixed bottom-3',
-        kind === 'success'
-          ? 'border-[#2F5443] bg-[#1F332B] text-[#CDEBDA]'
-          : 'border-[#5A4A2C] bg-[#33291B] text-[#F2D49B]',
-      )}
+      className={clsx(raised ? 'absolute bottom-full mb-2' : 'fixed bottom-2.5', 'pointer-events-none inset-x-2.5 z-40 flex items-center gap-2.5 rounded-[14px] border border-p-line bg-p-surface py-2 pl-2 pr-3 text-[12px] font-medium text-p-text shadow-lift')}
     >
-      <Icon name={kind === 'success' ? 'check' : 'alert'} size={14} className={kind === 'success' ? 'text-[#7FCFA0]' : 'text-[#E0B25C]'} />
+      <IconTile name={kind === 'success' ? 'done' : 'alert'} size={30} tone={kind === 'success' ? 'green' : 'amber'} />
       <span className="min-w-0">{children}</span>
     </div>
   );
@@ -207,7 +276,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={clsx('flex rounded-[10px] bg-white/[0.05] p-[3px]', className)} role="tablist">
+    <div className={clsx('flex gap-[3px] rounded-[11px] bg-[color:var(--p-seg-bg)] p-[3px] [:root:not([data-theme=light])_&]:shadow-[inset_0_0_0_1px_var(--p-line)]', className)} role="tablist">
       {options.map(([id, label]) => (
         <button
           key={id}
@@ -216,8 +285,8 @@ export function Segmented<T extends string>({
           aria-selected={value === id}
           onClick={() => onChange(id)}
           className={clsx(
-            'min-w-0 flex-1 truncate rounded-[8px] px-2 py-[5px] text-[11.5px] font-medium transition duration-tap',
-            value === id ? 'bg-[#2A3850] text-white shadow-sm' : 'text-sidebar-muted hover:text-white',
+            'min-w-0 flex-1 truncate rounded-[8px] px-2 py-[6px] text-[12px] font-medium leading-4 transition duration-tap',
+            value === id ? 'bg-[color:var(--p-seg)] font-semibold text-p-text shadow-[0_1px_3px_rgb(10_16_26/0.14)]' : 'text-p-muted hover:text-p-text',
           )}
         >
           {label}
@@ -232,7 +301,7 @@ export function RoomBadge({ number, className }: { number: string; className?: s
   return (
     <span
       className={clsx(
-        'inline-flex h-[26px] min-w-[44px] shrink-0 items-center justify-center rounded-[8px] border border-[#2F4766] bg-[#1F2C40] px-1.5 text-[12px] font-semibold tabular-nums text-[#CFE0F1]',
+        'inline-flex h-[26px] min-w-[44px] shrink-0 items-center justify-center rounded-[8px] bg-p-tile px-1.5 text-[12.5px] font-semibold tabular-nums text-p-text',
         className,
       )}
     >
@@ -248,7 +317,7 @@ export function Switch({ on }: { on: boolean }) {
       aria-hidden
       className={clsx(
         'relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-tap',
-        on ? 'bg-action' : 'bg-[#3A4A62]',
+        on ? 'bg-p-action' : 'bg-p-track',
       )}
     >
       <span
@@ -261,51 +330,19 @@ export function Switch({ on }: { on: boolean }) {
   );
 }
 
-/** Round check for tasks and notes. */
-export function RoundCheck({
-  checked,
-  onChange,
-  disabled,
-  label,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  disabled?: boolean;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={clsx(
-        'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition duration-tap disabled:opacity-60',
-        checked
-          ? 'border-success bg-success text-white'
-          : 'border-[#4A5A70] text-transparent hover:border-[#7F93AD]',
-      )}
-    >
-      <Icon name="check" size={11} className={checked ? '' : 'opacity-0'} />
-    </button>
-  );
-}
-
 /** Title row inside a bottom sheet. */
 export function SheetTitle({ title, sub, onClose, closeLabel }: { title: string; sub?: string; onClose: () => void; closeLabel: string }) {
   return (
     <div className="mb-3 flex items-start gap-2">
       <div className="min-w-0 flex-1">
-        <h3 className="text-[14px] font-semibold text-white">{title}</h3>
-        {sub && <p className="mt-0.5 text-[11.5px] text-sidebar-muted">{sub}</p>}
+        <h3 className="text-[15px] font-semibold leading-5 tracking-[-0.012em] text-p-text">{title}</h3>
+        {sub && <p className="mt-0.5 text-[11.5px] text-p-muted">{sub}</p>}
       </div>
       <button
         type="button"
         onClick={onClose}
         aria-label={closeLabel}
-        className="-mr-1 -mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-muted transition hover:bg-white/10 hover:text-white"
+        className="-mr-1 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-p-muted transition hover:bg-p-hover hover:text-p-text"
       >
         <Icon name="x" size={14} />
       </button>
@@ -314,16 +351,20 @@ export function SheetTitle({ title, sub, onClose, closeLabel }: { title: string;
 }
 
 export const btnPrimary =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-action px-3 text-[12px] font-semibold text-white transition duration-tap hover:bg-[#4a82b5] disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] bg-p-action px-3 text-[12.5px] font-semibold text-white transition duration-tap hover:bg-p-action-hover disabled:cursor-not-allowed disabled:opacity-50';
 
 export const btnSecondary =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-white/[0.12] bg-white/[0.04] px-3 text-[12px] text-slate-100 transition duration-tap hover:bg-white/[0.09] disabled:opacity-50';
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-p-edge bg-p-surface px-3 text-[12.5px] font-semibold text-p-text transition duration-tap hover:bg-p-hover disabled:opacity-50';
 
 export const btnOutlineSmall =
-  'inline-flex h-7 shrink-0 items-center gap-1 rounded-[8px] border border-[#3A4A62] px-2.5 text-[11.5px] font-medium text-[#CFE0F1] transition duration-tap hover:border-[#5A7290] hover:bg-white/[0.04] disabled:opacity-50';
+  'inline-flex h-7 shrink-0 items-center gap-1 rounded-[9px] border border-p-edge bg-p-surface px-2.5 text-[11.5px] font-semibold text-p-text transition duration-tap hover:border-p-ring hover:bg-p-hover disabled:opacity-50';
 
 export const composeInput =
-  'h-9 min-w-0 flex-1 rounded-full border border-white/[0.1] bg-white/[0.05] px-3.5 text-[12px] text-white placeholder:text-sidebar-muted/80 transition focus:border-sky-400/45 focus:outline-none focus:ring-1 focus:ring-sky-400/25';
+  'h-9 min-w-0 flex-1 border-0 bg-transparent px-1.5 text-[13px] text-p-text placeholder:text-p-muted focus:outline-none';
+
+/** The message field as one floating card at the bottom. */
+export const composeBox =
+  'mx-2.5 mb-2.5 shrink-0 rounded-[15px] border border-p-line bg-p-surface p-1 shadow-[0_1px_2px_rgb(27_37_51/0.05),0_10px_28px_-14px_rgb(27_37_51/0.22)] transition focus-within:border-p-focus';
 
 export function SendButton({ label, disabled, icon = 'send' }: { label: string; disabled?: boolean; icon?: IconName }) {
   return (
@@ -332,9 +373,9 @@ export function SendButton({ label, disabled, icon = 'send' }: { label: string; 
       aria-label={label}
       title={label}
       disabled={disabled}
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-action text-white shadow-sm transition duration-tap hover:bg-[#4a82b5] disabled:bg-[#2A3850] disabled:text-sidebar-muted"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-p-action text-white transition duration-tap hover:bg-p-action-hover disabled:bg-p-tile disabled:text-p-muted"
     >
-      <Icon name={icon} size={16} />
+      <Icon name={icon} size={18} />
     </button>
   );
 }
@@ -347,10 +388,10 @@ export function ChoiceChip({ active, onClick, children }: { active: boolean; onC
       aria-pressed={active}
       onClick={onClick}
       className={clsx(
-        'rounded-full border px-2.5 py-1 text-[11.5px] transition duration-tap',
+        'rounded-[9px] border px-2.5 py-[5px] text-[12px] font-medium transition duration-tap',
         active
-          ? 'border-[#3B6FA0] bg-[#22344A] font-medium text-[#CFE0F1]'
-          : 'border-white/[0.12] text-slate-300 hover:border-white/25 hover:text-white',
+          ? 'border-[color:var(--p-on-line)] bg-[color:var(--p-on)] text-white'
+          : 'border-p-edge bg-p-field text-p-text hover:bg-p-hover',
       )}
     >
       {children}

@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SHIFT_HANDOVER_NOTE_MAX_LENGTH, type ShiftHandoverNoteDto, type ShiftHandoverStateDto } from '@housekeeping/shared';
 import { api } from '@/lib/api';
 import { useI18n } from '@/i18n';
+import { Avatar } from './Avatar';
+import { NoteText } from './ui/NoteText';
 import { Icon, SectionLabel, btnOutlineSmall, btnPrimary, btnSecondary, fieldInput } from './ui/panel-ui';
 
 /** Special events of the running shift. They go onto the printed handover sheet. */
@@ -44,9 +46,9 @@ export function HandoverNotes({
   });
 
   return (
-    <section className="mx-1.5 mb-2.5">
+    <section className="mb-2.5">
       <SectionLabel
-        className="!px-0.5"
+        className="!px-1"
         right={
           draft === null && (
             <button type="button" className={btnOutlineSmall} onClick={() => onDraft('')}>
@@ -62,26 +64,26 @@ export function HandoverNotes({
       {notes.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {notes.map((note) => (
-            <li key={note.id} className="rounded-[12px] border border-[#2D3A4F] bg-[#1F2938] px-2.5 py-2">
-              <div className="flex items-baseline gap-1.5 text-[11px]">
-                <span className="min-w-0 truncate font-medium text-[#E8EDF4]">{note.createdBy?.name}</span>
-                <span className="shrink-0 text-[#6B7C93]">
-                  {new Date(note.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}
-                </span>
-                {note.canDelete && (
-                  <button
-                    type="button"
-                    className="-my-1 -mr-1 ml-auto inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-[#6B7C93] transition hover:bg-white/[0.05] hover:text-[#F0B4B4] disabled:opacity-50"
-                    aria-label={m.notes.delete}
-                    title={m.notes.delete}
-                    disabled={removing === note.id}
-                    onClick={() => remove.mutate(note.id)}
-                  >
-                    <Icon name="trash" size={12} />
-                  </button>
-                )}
+            <li key={note.id} className="flex gap-2.5 rounded-[15px] border border-p-line bg-p-surface p-2.5 shadow-soft">
+              <Avatar name={note.createdBy?.name ?? '?'} size={30} />
+              <div className="min-w-0 flex-1">
+                <NoteText className="text-[13.5px] font-medium leading-[20px] text-p-text">{note.text}</NoteText>
+                <p className="mt-1 truncate text-[11px] leading-[15px] text-p-muted">
+                  {note.createdBy?.name}, {new Date(note.createdAt).toLocaleTimeString(intl, { hour: '2-digit', minute: '2-digit' })}
+                </p>
               </div>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-[12.5px] leading-[18px] text-[#DCE4EE]">{note.text}</p>
+              {note.canDelete && (
+                <button
+                  type="button"
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-p-muted transition hover:bg-p-hover hover:text-p-red disabled:opacity-50"
+                  aria-label={m.notes.delete}
+                  title={m.notes.delete}
+                  disabled={removing === note.id}
+                  onClick={() => remove.mutate(note.id)}
+                >
+                  <Icon name="trash" size={16} />
+                </button>
+              )}
             </li>
           ))}
         </ul>

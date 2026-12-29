@@ -11,7 +11,7 @@ export function Ticks({ read, onBlue }: { read: boolean; onBlue?: boolean }) {
       role="img"
       aria-label={label}
       title={label}
-      className={clsx('inline-flex shrink-0', read ? (onBlue ? 'text-[#A9D8FF]' : 'text-[#6FB2EA]') : 'text-current')}
+      className={clsx('inline-flex shrink-0', read ? (onBlue ? 'text-[#8fd0ff]' : 'text-[color:var(--t-sky)]') : 'text-current')}
     >
       <Icon name={read ? 'checks' : 'check'} size={13} />
     </span>

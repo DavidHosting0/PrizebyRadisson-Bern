@@ -33,6 +33,7 @@ import { ArrivalCheckModule } from './arrival-check/arrival-check.module';
 import { BernTicketModule } from './bernticket/bernticket.module';
 import { DeparturesModule } from './departures/departures.module';
 import { NavCountsModule } from './nav-counts/nav-counts.module';
+import { DayInfoModule } from './day-info/day-info.module';
 import { MonitorMapModule } from './monitor-map/monitor-map.module';
 import { EventRadarModule } from './event-radar/event-radar.module';
 import { DataKeysModule } from './data-keys/data-keys.module';
@@ -92,6 +93,7 @@ import configuration from './config/configuration';
     BernTicketModule,
     DeparturesModule,
     NavCountsModule,
+    DayInfoModule,
     MonitorMapModule,
     EventRadarModule,
     DataKeysModule,

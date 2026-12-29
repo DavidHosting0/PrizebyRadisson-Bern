@@ -218,7 +218,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
   return (
     <section
       aria-label={name}
-      className="absolute inset-0 z-10 flex flex-col bg-sidebar"
+      className="absolute inset-0 z-10 flex flex-col bg-p-canvas"
       onDragOver={onDrag}
       onDragLeave={onDrag}
       onDrop={onDrag}
@@ -226,15 +226,15 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
       <AreaHeader
         title={name}
         sub={chat && titleLabel(chat.person.titlePrefix)}
-        lead={chat && <Avatar name={name} url={chat.person.avatarUrl} size={28} />}
+        lead={chat && <Avatar name={name} url={chat.person.avatarUrl} size={30} />}
         onBack={onBack}
         actions={
           chat && (
             <HeaderButton
               label={m.direct.options}
-              onClick={() => setChatMenu({ chat, x: window.innerWidth, y: 42 })}
+              onClick={() => setChatMenu({ chat, x: window.innerWidth, y: 48 })}
             >
-              <Icon name="more" size={16} />
+              <Icon name="more" size={18} />
             </HeaderButton>
           )
         }
@@ -243,18 +243,18 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
       <div
         ref={scroller}
         onScroll={onScroll}
-        className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-2.5 py-2"
+        className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-2.5 pb-3 pt-1 ch-scroll"
       >
         <div>
-          {isPending && <p className="py-4 text-center text-[11px] text-sidebar-muted">{ui.loading}</p>}
-          {isError && !data && <p className="py-4 text-center text-[11px] text-sidebar-muted">{m.direct.loadError}</p>}
+          {isPending && <p className="py-4 text-center text-[11px] text-p-muted">{ui.loading}</p>}
+          {isError && !data && <p className="py-4 text-center text-[11px] text-p-muted">{m.direct.loadError}</p>}
           {data && all.length === 0 && (
-            <div className="space-y-1 px-4 py-8 text-center text-[12px] text-sidebar-muted">
+            <div className="space-y-1 px-4 py-8 text-center text-[12px] text-p-muted">
               <p>{m.direct.noMessages}</p>
               {name && <p>{interpolate(m.direct.onlyYouTwo, { name })}</p>}
             </div>
           )}
-          {loadingOlder && <p className="pb-1 text-center text-[10.5px] text-sidebar-muted">{ui.loading}</p>}
+          {loadingOlder && <p className="pb-1 text-center text-[10.5px] text-p-muted">{ui.loading}</p>}
           <ul>
             {all.map((msg, i) => {
               const newDay = i === 0 || !sameDay(all[i - 1]!.createdAt, msg.createdAt);
@@ -263,7 +263,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
               return (
                 <li key={msg.id} data-message={msg.id}>
                   {newDay && (
-                    <div className="flex items-center gap-2.5 py-2 text-[10.5px] text-sidebar-muted before:h-px before:flex-1 before:bg-sidebar-border after:h-px after:flex-1 after:bg-sidebar-border">
+                    <div className="ch-day">
                       {dayLabel(msg.createdAt, locale)}
                     </div>
                   )}
@@ -306,7 +306,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
           <button
             type="button"
             onClick={() => toLatest('smooth')}
-            className="absolute bottom-full left-1/2 mb-2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#3A4A62] bg-[#28364B] px-3 py-1 text-[11px] font-medium text-white shadow-lift hover:bg-[#304058]"
+            className="absolute bottom-full left-1/2 mb-2 inline-flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-[11px] border border-p-line bg-p-raised px-3 text-[12px] font-semibold text-p-text shadow-lift hover:bg-p-hover"
           >
             <Icon name="chevronDown" size={12} />
             {unseen ? m.direct.newMessages : m.direct.jumpToLatest}
@@ -324,7 +324,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
         ) : (
           chat &&
           canPost && (
-            <p className="border-t border-[#243044] px-4 py-3 text-center text-[11.5px] text-sidebar-muted">
+            <p className="px-4 pb-4 pt-2 text-center text-[11.5px] text-p-muted">
               {interpolate(m.direct.noAccount, { name })}
             </p>
           )
@@ -332,7 +332,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
       </div>
 
       {dropping && (
-        <div className="pointer-events-none absolute inset-x-2 bottom-2 top-[54px] z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-[#4A7FB2] bg-[#1A2332]/90 text-[12px] font-medium text-[#CFE0F1]">
+        <div className="pointer-events-none absolute inset-x-2 bottom-2 top-[54px] z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-p-focus bg-p-canvas text-[13px] font-semibold text-p-text">
           {m.direct.dropHere}
         </div>
       )}
