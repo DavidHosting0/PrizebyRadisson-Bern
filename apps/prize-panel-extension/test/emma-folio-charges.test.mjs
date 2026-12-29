@@ -161,6 +161,25 @@ test('reads stay, guests and charges that are already booked', async () => {
   });
 });
 
+test('one night stays one night when EMMA has set a date to midnight in Switzerland', async () => {
+  const stay = async (ArrivalDate, DepartureDate) => {
+    const { arrival, departure } = await (await folioApp({ entity: { ArrivalDate, DepartureDate } })).read();
+    return { arrival, departure };
+  };
+  const winter = { arrival: '2026-12-29', departure: '2026-12-30' };
+  const swiss = [new Date('2026-12-28T23:00:00Z'), new Date('2026-12-29T23:00:00Z')];
+  assert.deepEqual(await stay(utc('2026-12-29'), utc('2026-12-30')), winter);
+  assert.deepEqual(await stay(swiss[0], utc('2026-12-30')), winter);
+  assert.deepEqual(await stay(utc('2026-12-29'), swiss[1]), winter);
+  assert.deepEqual(await stay(...swiss), winter);
+  assert.deepEqual(await stay('/Date(1798502400000)/', '/Date(1798588800000)/'), winter);
+  assert.deepEqual(lib.breakfastDays(winter.arrival, winter.departure), ['2026-12-30']);
+  assert.deepEqual(await stay(new Date('2026-06-30T22:00:00Z'), utc('2026-07-02')), {
+    arrival: '2026-07-01',
+    departure: '2026-07-02',
+  });
+});
+
 test('nothing to book on a list, on a hidden page or before EMMA has loaded', async () => {
   assert.equal(await (await folioApp({ bound: '' })).read(), null);
   assert.equal(await (await folioApp({ visible: false })).read(), null);
