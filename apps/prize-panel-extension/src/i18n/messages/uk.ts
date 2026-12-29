@@ -421,7 +421,6 @@ const uk: ExtensionMessages = {
     adults: 'Дорослі',
     children: 'Діти до 12',
     alreadyOnFolio: 'Уже у фоліо: {{list}}',
-    notAllowed: 'EMMA не дозволяє нові нарахування для цього бронювання.',
     rejected: 'Нічого не додано. Повідомлення EMMA: {{message}}',
     unknown: 'EMMA не дала чіткої відповіді. Спершу перевірте у фоліо, чи нарахування вже є.',
     otherReservation: 'Це бронювання більше не відкрите в EMMA. Нічого не додано.',

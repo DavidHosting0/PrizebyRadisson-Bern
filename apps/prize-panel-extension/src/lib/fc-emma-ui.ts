@@ -43,8 +43,7 @@ export const FC_CSS = `
   font-weight:600;color:#335F8A;background:#fff;border:1px solid #C9D8E7;border-radius:9px;
   box-shadow:0 1px 2px rgba(15,23,42,.06);transition:background-color .15s;
 }
-.pb-fc .pb-fc-open:hover:not(:disabled){background:#EDF3F8}
-.pb-fc .pb-fc-open:disabled{color:#8A94A3;background:#F4F6F8;border-color:#E2E6EB}
+.pb-fc .pb-fc-open:hover:not([data-done]){background:#EDF3F8}
 .pb-fc .pb-fc-open[data-done]{color:#2F7A53;background:#EAF5EE;border-color:#CBE6D5}
 .pb-fc[data-card] .pb-fc-open{visibility:hidden}
 
