@@ -48,6 +48,9 @@ html[data-theme='light'] :is(.ch, .ch-pop, .pv) { --ch-key-mine: rgb(255 255 255
 .is-tablet .ch-name { font-size: 15px; } .is-tablet .ch-role { font-size: 13px; line-height: 22px; }
 
 .ch-bubble { display: flow-root; min-width: 48px; padding: 9px 13px; border: 1px solid transparent; border-radius: 16px; line-height: 1.4; }
+/* A finger holds a message for its menu. With a mouse its text can be marked, without time and buttons. */
+.ch-bubble, .ch-foot, .ch-translated { user-select: none; -webkit-user-select: none; }
+@media (hover: hover) and (pointer: fine) { .ch-bubble { user-select: text; -webkit-user-select: text; } }
 .ch-bubble.is-other { background: var(--ch-bubble); border-color: var(--ch-line); color: var(--fo-text); box-shadow: var(--fo-shadow); }
 .ch-bubble.is-mine { background: var(--ch-mine); color: #fff; }
 .ch-bubble.is-head { border-top-left-radius: 5px; }

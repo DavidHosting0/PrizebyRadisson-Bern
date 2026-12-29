@@ -28,6 +28,12 @@ export function truncateBody(s: string, max = 100) {
   return `${t.slice(0, max)}…`;
 }
 
+/** The mouse is on marked text: there the menu of the browser is wanted, it can copy the text. */
+export function isOnMarkedText(e: { target: EventTarget }): boolean {
+  const marked = window.getSelection();
+  return !!marked && !marked.isCollapsed && marked.containsNode(e.target as Node, true);
+}
+
 const NEAR_BOTTOM_THRESHOLD_PX = 80;
 
 /**

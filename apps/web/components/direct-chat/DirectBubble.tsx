@@ -95,7 +95,7 @@ export function DirectBubble({
   return (
     <div
       className={clsx(
-        'relative select-none ch-bubble',
+        'relative ch-bubble',
         m.mine ? 'is-mine' : 'is-other',
         m.mine ? last && 'is-tail' : first && 'is-head',
         active && 'ring-2 ring-action/35',

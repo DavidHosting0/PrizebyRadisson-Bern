@@ -378,10 +378,10 @@ function TranslateTest() {
           <p className="whitespace-pre-wrap text-sm text-white">{result.text}</p>
           <p className="mt-2 text-xs text-sidebar-muted">
             {result.translated
-              ? `Erkannt: ${result.sourceLocale ? LANGUAGE_NAME[result.sourceLocale] : 'unsicher'} · übersetzt mit ${
-                  AI_MODELS_BY_ID[result.model ?? ''] ?? result.model
+              ? `Erkannt: ${result.sourceLocale ? LANGUAGE_NAME[result.sourceLocale] : 'andere Sprache'} · übersetzt mit ${
+                  AI_MODELS_BY_ID[result.model] ?? result.model
                 }`
-              : `Der Text ist schon auf ${LANGUAGE_NAME[target]}: Der Chat zeigt ihn unverändert, ohne Anfrage an Claude.`}
+              : `Der Text ist schon auf ${LANGUAGE_NAME[target]}: Der Chat zeigt ihn unverändert.`}
           </p>
         </div>
       )}

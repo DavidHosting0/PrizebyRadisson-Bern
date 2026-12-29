@@ -16,7 +16,7 @@ import { api } from '@/lib/api';
 import { useAuth, usePermission } from '@/lib/auth-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/Button';
-import { chatUi, dayLabel, type ChatUiStrings } from '@/lib/chat-ui';
+import { chatUi, dayLabel, isOnMarkedText, type ChatUiStrings } from '@/lib/chat-ui';
 import {
   TEAM_CHAT_MAX_PHOTOS_PER_MESSAGE,
   keepOlderTeamChatPages,
@@ -944,16 +944,23 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                 className={clsx('flex flex-col', mine ? 'items-end' : 'items-stretch', isHead ? 'mt-2.5' : 'mt-[3px]')}
               >
                 <div className={clsx('flex min-w-0 flex-col', mine ? 'max-w-[84%] items-end' : 'max-w-[96%] items-start pl-[33px]')}>
-                  <button
-                    type="button"
+                  {/* Not a button: the text in a button cannot be marked. */}
+                  <div
+                    tabIndex={0}
                     title={!mine && !isHead ? formatClock(m.createdAt, locale) : undefined}
+                    onKeyDown={(e) => {
+                      if (isTemp || e.key !== 'Enter' || e.target !== e.currentTarget) return;
+                      const at = e.currentTarget.getBoundingClientRect();
+                      setMenu({ message: m, x: at.left, y: at.bottom });
+                    }}
                     onContextMenu={(e) => {
-                      if (isTemp) return;
+                      if (isTemp || isOnMarkedText(e)) return;
                       e.preventDefault();
                       setMenu({ message: m, x: e.clientX, y: e.clientY });
                     }}
                     onClick={(e) => {
-                      if (isTemp) return;
+                      // A click opens the menu, but not at the end of marking text.
+                      if (isTemp || window.getSelection()?.toString()) return;
                       if ((e.target as HTMLElement).closest('[data-reaction]')) return;
                       setMenu({ message: m, x: e.clientX, y: e.clientY });
                     }}
@@ -999,7 +1006,7 @@ export function TeamChatBoard({ top }: { top?: ReactNode }) {
                         <span className="ch-time ml-auto self-end pl-3">{formatClock(m.createdAt, locale)}</span>
                       </span>
                     )}
-                  </button>
+                  </div>
                 </div>
               </li>
             );

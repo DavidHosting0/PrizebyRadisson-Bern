@@ -600,17 +600,24 @@ export class NotificationsService {
 
   /** Goes to everyone in `userIds`, whatever they chose for the chat. */
   async notifyAnnouncement(
-    announcement: { id: string; title: string; body: string },
+    announcement: {
+      id: string;
+      title: string;
+      body: string;
+      translations: Partial<Record<string, { title: string; body: string }>>;
+    },
     authorName: string,
     userIds: string[],
   ) {
-    const text = this.snippet(announcement.body);
+    const inLanguage = (locale: string) => announcement.translations[locale] ?? announcement;
     return this.createForUsers({
       userIds,
       type: NotificationType.TEAM_CHAT_ANNOUNCEMENT,
       titleKey: 'announcement',
-      titleParams: { title: announcement.title },
-      ...(text ? { bodyText: text } : { bodyKey: 'announcementFrom' as const, bodyParams: { authorName } }),
+      titleParams: (locale) => ({ title: inLanguage(locale).title }),
+      ...(announcement.body
+        ? { bodyText: (locale: string) => this.snippet(inLanguage(locale).body) }
+        : { bodyKey: 'announcementFrom' as const, bodyParams: { authorName } }),
       metadata: { announcementId: announcement.id },
       pushTag: `hk-announcement-${announcement.id}`,
     });

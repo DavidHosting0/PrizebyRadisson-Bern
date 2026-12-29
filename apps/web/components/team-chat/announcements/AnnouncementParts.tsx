@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { DuoTranslate } from '@/components/nav/duotone-icons';
 import {
   useChatAnnouncementActions,
   type ChatAnnouncement,
@@ -52,6 +53,20 @@ export function AnnouncementMeta({ announcement }: { announcement: ChatAnnouncem
     <p className="text-[12px] text-sidebar-muted">
       {t('byAuthor', { name: announcement.author.name })} · {when}
     </p>
+  );
+}
+
+/** Says that the announcement is translated; the words of the author are one tap away. */
+export function AnnouncementTranslated({ showOriginal, onToggle }: { showOriginal: boolean; onToggle: () => void }) {
+  const t = useTranslations('chat');
+  return (
+    <div className="mt-1 flex items-center gap-1.5 text-[12px] text-sidebar-muted">
+      <DuoTranslate className="h-4 w-4 shrink-0" />
+      <span className="min-w-0 truncate">{showOriginal ? t('originalText') : t('aiTranslated')}</span>
+      <button type="button" className="-my-2 shrink-0 py-2 pl-2 font-semibold text-white hover:underline" onClick={onToggle}>
+        {showOriginal ? t('showTranslation') : t('showOriginal')}
+      </button>
+    </div>
   );
 }
 
