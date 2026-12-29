@@ -1,5 +1,6 @@
 /**
- * EMMA's check-in list: a room chip in the empty Room cells and the "assign all" button.
+ * EMMA's check-in list: a room chip in the empty Room cells, a mark on rooms our server
+ * gave by itself, and the "assign all" button.
  * EMMA reuses its table rows while scrolling, so nothing is remembered in the DOM: every pass
  * reads which reservation a row shows and draws what the desk knows about it.
  */
@@ -74,11 +75,12 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
   }
 
   /** Only pure room numbers (0028, 410), never digits out of codes like BSTD----1K. */
-  function hasRoom(cell: HTMLElement): boolean {
-    for (const { text } of cellTexts(cell)) {
-      if (/^\d{1,4}$/.test(text) && floorFromRoomNumber(String(parseInt(text, 10))) != null) return true;
+  function roomIn(cell: HTMLElement): { el: HTMLElement; room: string } | null {
+    for (const { el, text } of cellTexts(cell)) {
+      const room = /^\d{1,4}$/.test(text) ? String(parseInt(text, 10)) : null;
+      if (room && floorFromRoomNumber(room) != null) return { el, room };
     }
-    return false;
+    return null;
   }
 
   function arrivesToday(row: HTMLElement, column: number): boolean {
@@ -110,8 +112,14 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
     return { key: `${title}|${html}`, html, title };
   }
 
-  function place(cell: HTMLElement, host: HTMLElement) {
-    const text = [...cellTexts(cell)][0]?.el;
+  function autoDrawing(room: string, busy: boolean): Drawing {
+    const m = texts();
+    const html = roomChipHtml({ room, status: null, state: { kind: 'auto', busy } }, m);
+    return { key: html, html, title: m.autoHint };
+  }
+
+  function place(cell: HTMLElement, host: HTMLElement, after?: HTMLElement) {
+    const text = after ?? [...cellTexts(cell)][0]?.el;
     if (text) {
       if (text.nextElementSibling !== host) text.insertAdjacentElement('afterend', host);
       return;
@@ -134,14 +142,15 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
       const cell = cellAt(row, cols.room);
       const booking = bookingOf(row);
       if (!cell || !booking) continue;
-      if (hasRoom(cell)) {
+      const shown = roomIn(cell);
+      const auto = shown && desk.autoRoom(booking, shown.room);
+      if (shown) {
         desk.shownInEmma(booking);
-        continue;
-      }
-      if (desk.loaded() && arrivesToday(row, cols.arrival)) {
+        if (!auto) continue;
+      } else if (desk.loaded() && arrivesToday(row, cols.arrival)) {
         if (!desk.row(booking) ? !desk.item(booking) : desk.doubtful(booking)) unknown.push(booking);
       }
-      const drawing = drawingFor(booking);
+      const drawing = shown && auto ? autoDrawing(shown.room, auto.busy) : drawingFor(booking);
       if (!drawing) continue;
       narrow ??= cell.clientWidth > 0 && cell.clientWidth < NARROW_PX * emmaScale('roomList');
 
@@ -150,8 +159,9 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
         host = document.createElement('div');
         host.setAttribute(RA_ATTR, 'row');
       }
-      place(cell, host);
+      place(cell, host, shown?.el);
       host.dataset.booking = booking;
+      host.dataset.auto = String(Boolean(auto));
       host.classList.toggle('is-narrow', narrow);
       if (host.dataset.key !== drawing.key) {
         host.dataset.key = drawing.key;
@@ -284,10 +294,12 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
     const button = el.closest<HTMLElement>('.pb-ra-go');
     const booking = host.dataset.booking;
     if (!button || !booking) return 'ours';
+    const auto = host.dataset.auto === 'true';
     return {
-      action: `row:${reservationKey(booking)}`,
+      action: `${auto ? 'keep' : 'row'}:${reservationKey(booking)}`,
       run: () => {
-        if (desk.row(booking)?.kind === 'error') void desk.retry(booking);
+        if (auto) void desk.keep(booking);
+        else if (desk.row(booking)?.kind === 'error') void desk.retry(booking);
         else if (!desk.row(booking)) void desk.assign(booking);
       },
     };

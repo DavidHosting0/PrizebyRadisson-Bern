@@ -1,29 +1,30 @@
 ---
 code: ZIM-09
 title: Zimmerverwaltung und Zimmer-Vorschläge
-subtitle: Schlag nach, wer in einem Zimmer gewohnt hat und was dort passiert ist. Nimm Zimmer-Vorschläge für die Anreisen von heute an und halte Zimmer oder ganze Etagen frei.
+subtitle: Schlag nach, was in einem Zimmer passiert ist. Lass die Anreisen von heute automatisch zuteilen, oder teile sie selbst zu. Und halte Zimmer oder ganze Etagen frei.
 topic: zimmer
 audience: Rezeption
 where: Linke Leiste › «Zimmer» und «Gäste» › «Zimmer-Vorschläge»
 device: Computer
-version: 1.1
-updated: 2026-12-28
-keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
+version: 1.2
+updated: 2026-12-29
+keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, Automatisch zuteilen, automatische Zuteilung, Behalten, Wechsel erlauben, Queue, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
 related: ZIM-01, GST-01, GST-03, SRV-02, SRV-03
 ---
 
-Jedes Zimmer hat in PrizeBern seine eigene Akte: wer dort gewohnt hat, wann es gereinigt und kontrolliert wurde, Fotos, Schäden und Fundsachen. Das ist die «Zimmerverwaltung». Für Gäste, die heute anreisen und noch kein Zimmer haben, sucht PrizeBern ausserdem ein passendes Zimmer aus. Diesen Vorschlag nimmst du in EMMA mit einem Klick an. Sollen Zimmer eine Zeit lang leer bleiben, trägst du das unter «Zimmer freihalten» ein.
+Jedes Zimmer hat in PrizeBern seine eigene Akte: wer dort gewohnt hat, wann es gereinigt und kontrolliert wurde, Fotos, Schäden und Fundsachen. Das ist die «Zimmerverwaltung». Für Gäste, die heute anreisen und noch kein Zimmer haben, sucht PrizeBern ausserdem ein passendes Zimmer aus. Diesen Vorschlag nimmst du in EMMA mit einem Klick an, oder du lässt PrizeBern die Zimmer automatisch zuteilen. Sollen Zimmer eine Zeit lang leer bleiben, trägst du das unter «Zimmer freihalten» ein.
 
 ## In Kürze
 
 - In der «Zimmerverwaltung» schlägst du nach, was in einem Zimmer passiert ist. Ändern kannst du dort nichts.
 - Für heutige Anreisen ohne Zimmer zeigt PrizeBern einen Zimmer-Vorschlag.
-- In EMMA steht das Zimmer erst, wenn du den Vorschlag dort zuteilst.
+- Ist «Automatisch zuteilen» eingeschaltet, bekommen die Gäste im Lauf des Tages von selbst ein Zimmer.
+- Ein Zimmer, das du selbst zuteilst, wird nie verändert. Das gilt auch für Gäste in der Queue und im Haus.
 - Mit «Zimmer freihalten» bleiben Zimmer oder ganze Etagen für einige Tage leer.
 
 ## Bevor du startest
 
-Zuteilen kannst du nur in EMMA, und nur mit dem PrizeBern Panel in Google Chrome. Installiere es und melde dich dort an (siehe GST-03). Für die Zimmerverwaltung und zum Freihalten brauchst du nur die Website.
+Selbst zuteilen kannst du nur in EMMA, und nur mit dem neusten PrizeBern Panel in Google Chrome. Installiere es und melde dich dort an (siehe GST-03). Für alles andere brauchst du nur die Website.
 
 ## Ein Zimmer nachschlagen
 
@@ -49,31 +50,35 @@ Im Reiter «Gäste» siehst du, wer wann im Zimmer gewohnt hat. Das hilft zum Be
 ```screen
 title: Wer hat in Zimmer 214 gewohnt?
 url: /r/room-management/…
-width: 1240
-height: 560
+width: 1400
+height: 740
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra"><i data-i="AreaIconChat"></i>Chat</div>
-    <div class="ra"><i data-i="AreaIconGuests"></i>Gäste</div>
-    <div class="ra"><i data-i="AreaIconArrivalCheck"></i><span style="text-align:center;line-height:1.15">Arrival<br>Check</span></div>
-    <div class="ra"><i data-i="AreaIconTicket"></i>BernTicket</div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-    <div class="ra on"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
-  </nav>
-  <aside class="panel">
-    <div class="desk"><div class="desk-d">So., 13. Dez. · Frühschicht</div><div class="desk-c"><div><b>8</b><span>Anreisen</span></div><div><b>11</b><span>Abreisen</span></div><div><b>64</b><span>Im Haus</span></div></div></div>
-    <div class="pa-t">Zimmer</div><div class="pa-s">Zustand, Grundriss und Schäden</div>
-    <div class="pl"><div class="pi">Zimmerboard</div><div class="pi">Grundriss</div><div class="pi">Zimmer freihalten</div><div class="pi on">Zimmerverwaltung</div><div class="pi">Schadensmeldungen</div></div>
+<div class="fo-shell">
+  <aside class="fo-side">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="DuoSidebar"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Start</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Gäste</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area is-here is-open"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Zimmer</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-pages"><div class="fo-page"><span class="fo-label">Zimmerboard</span></div><div class="fo-page"><span class="fo-label">Grundriss</span></div><div class="fo-page"><span class="fo-label">Zimmer freihalten</span></div><div class="fo-page on"><span class="fo-label">Zimmerverwaltung</span></div><div class="fo-page"><span class="fo-label">Schadensmeldungen</span></div></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Schicht</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-desk"><p>So., 13. Dez. · Frühschicht</p><div><span><b>8</b>Anreisen</span><span><b>11</b>Abreisen</span><span><b>64</b>Im Haus</span></div></div>
+      <div class="fo-user"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
   </aside>
   <main class="mn">
-    <header class="hd">
-      <div><div class="hd-t">Zimmer 214</div><div class="hd-s">Standard</div></div>
-      <div class="row g8"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">DE</span><span class="btn out mut sm">Mobile view</span><span class="bdg s-insp">Inspeziert</span></div>
-    </header>
+    <div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoRooms"></i></span><div><b>Zimmer 214</b><small>Standard</small></div></div><span class="bdg s-insp">Inspiziert</span><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
     <div class="bd col" style="gap:20px">
       <span style="font-size:14px;font-weight:500;color:#7db3e8">← Zurück zur Zimmerliste</span>
       <div class="tabs" data-pin="A" data-at="r" style="gap:8px;align-self:flex-start;padding-right:8px"><span style="padding:8px 12px">Übersicht</span><span class="on" style="padding:8px 12px">Gäste</span><span style="padding:8px 12px">Reinigung &amp; Inspektion</span><span style="padding:8px 12px">Fotos</span><span style="padding:8px 12px">Schäden</span><span style="padding:8px 12px">Fundsachen</span></div>
@@ -108,53 +113,65 @@ D: Öffnet die Reservierung des Gastes.
 
 > **Beispiel:** Eine Reinigungskraft findet am 12.12. in Zimmer 214 eine Uhr. Mit «Von» 09.12. siehst du, dass Paul Huber bis zum 11.12. im Zimmer war.
 
-## Die Zimmer-Vorschläge ansehen
+## Zimmer automatisch zuteilen lassen
 
-Die Seite «Zimmer-Vorschläge» zeigt alle heutigen Anreisen, die in EMMA noch kein Zimmer haben, und welches Zimmer PrizeBern dafür vorschlägt. Du öffnest sie in der linken Leiste unter «Gäste» › «Zimmer-Vorschläge». Sie aktualisiert sich jede Minute von selbst.
+Die Seite «Zimmer-Vorschläge» zeigt alle heutigen Anreisen: oben die Gäste, die schon automatisch ein Zimmer bekommen haben, unten alle, die noch warten. Du öffnest sie in der linken Leiste unter «Gäste» › «Zimmer-Vorschläge».
 
 ```screen
-title: Vier Anreisen von heute haben noch kein Zimmer
+title: Zwei Gäste haben ihr Zimmer schon automatisch bekommen
 url: /r/room-suggestions
 width: 1400
-height: 620
+height: 800
 cover: ja
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra"><i data-i="AreaIconChat"></i>Chat</div>
-    <div class="ra on"><i data-i="AreaIconGuests"></i>Gäste</div>
-    <div class="ra"><i data-i="AreaIconArrivalCheck"></i><span style="text-align:center;line-height:1.15">Arrival<br>Check</span></div>
-    <div class="ra"><i data-i="AreaIconTicket"></i>BernTicket</div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-    <div class="ra"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
-  </nav>
-  <aside class="panel">
-    <div class="desk"><div class="desk-d">Mo., 28. Dez. · Frühschicht</div><div class="desk-c"><div><b>8</b><span>Anreisen</span></div><div><b>11</b><span>Abreisen</span></div><div><b>64</b><span>Im Haus</span></div></div></div>
-    <div class="pa-t">Gäste</div><div class="pa-s">Anreise, Aufenthalt und Buchungen</div>
-    <div class="pl"><div class="pi">Anreisen <span class="cnt">8</span></div><div class="pi on">Zimmer-Vorschläge</div><div class="pi">Im Haus <span class="cnt">64</span></div><div class="pi">Reservierungen</div></div>
+<div class="fo-shell">
+  <aside class="fo-side">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="DuoSidebar"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Start</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area is-here is-open"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Gäste</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-pages"><div class="fo-page"><span class="fo-label">Anreisen</span><span class="fo-count is-info">8</span></div><div class="fo-page on"><span class="fo-label">Zimmer-Vorschläge</span></div><div class="fo-page"><span class="fo-label">Im Haus</span><span class="fo-count is-info">64</span></div><div class="fo-page"><span class="fo-label">Reservierungen</span></div></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Zimmer</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Schicht</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-desk"><p>Di., 29. Dez. · Frühschicht</p><div><span><b>8</b>Anreisen</span><span><b>11</b>Abreisen</span><span><b>64</b>Im Haus</span></div></div>
+      <div class="fo-user"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
   </aside>
   <main class="mn">
-    <header class="hd">
-      <div><div class="hd-t">Zimmer-Vorschläge</div><div class="hd-s">Heutige Anreisen ohne Zimmer. In EMMA steht ein Zimmer erst, wenn der Vorschlag dort zugeteilt wird.</div></div>
-      <div class="row g8 none"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">DE</span><span class="btn out mut sm">Mobile view</span></div>
-    </header>
+    <div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Zimmer-Vorschläge</b><small>Welches Zimmer für welchen Gast</small></div></div><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
     <div class="bd col" style="gap:16px">
-      <div class="row between" style="align-items:flex-end">
-        <div class="row" style="gap:32px" data-pin="A" data-at="r"><div><div class="t24 b white">4</div><div class="t12 mut">Ohne Zimmer</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Zimmer bereit</div></div><div style="padding-right:12px"><div class="t24 b white">2</div><div class="t12 mut">Noch nicht bereit</div></div></div>
-        <span class="btn out">Zimmer freihalten</span>
+      <div class="card" style="padding:16px">
+        <div class="row between" style="align-items:center"><div><div class="b white" style="font-size:14px">Automatisch zuteilen</div><div class="t12 mut mt4">Von 10 bis 23 Uhr sind immer 20 % der inspizierten Zimmer schon vergeben.</div></div><span data-pin="A" data-at="l" style="padding-left:20px"><span class="switch on" style="display:block"></span></span></div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--bd6);margin-top:14px;padding-top:12px"><div><div class="t24 b white">10</div><div class="t12 mut">Inspiziert und frei</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Automatisch zugeteilt</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Noch ohne Zimmer</div></div><div data-pin="B" data-at="r" style="justify-self:start;padding-right:20px"><div class="t24 b white">14</div><div class="t12 mut">Noch nicht fertig</div></div></div>
       </div>
       <div class="card flush">
-        <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><div class="inp ph" style="min-height:40px;background:#141c29">Gast oder Reservierung suchen</div></div>
-        <table class="tbl">
-          <thead><tr><th style="font-size:11px">Gast</th><th style="font-size:11px">Gebucht</th><th style="font-size:11px"><span data-pin="B" data-at="r">Vorschlag</span></th><th style="font-size:11px"><span data-pin="C" data-at="r">Status</span></th><th style="font-size:11px;width:270px"><span data-pin="D" data-at="r">&nbsp;</span></th></tr></thead>
+        <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><span class="b white" style="font-size:14px">Automatisch zugeteilt</span><div class="t12 mut mt4">Wird ein besseres Zimmer fertig, kann es noch wechseln. «Behalten» hält das Zimmer fest.</div></div>
+        <table class="tbl" style="table-layout:fixed;width:100%">
+          <thead><tr><th style="font-size:11px;width:22%">Gast</th><th style="font-size:11px;width:19%">Gebucht</th><th style="font-size:11px;width:12%">Zimmer</th><th style="font-size:11px;width:18%">Zimmerstatus</th><th style="font-size:11px;width:17%">Zuteilung</th><th style="font-size:11px;width:12%"></th></tr></thead>
           <tbody>
-            <tr><td><div style="font-weight:500">Sara Lehmann</div><div class="t12 mut" style="font-weight:400">0178123411</div></td><td>BCRN<div class="t12 mut">3 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">610</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-insp">Inspeziert</span></td><td class="t12 mut">VIP · Weit oben</td></tr>
-            <tr><td><div style="font-weight:500">Ben Kaufmann</div><div class="t12 mut" style="font-weight:400">0178123412</div></td><td>BSTD<div class="t12 mut">1 Nacht · 1 Person</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">504</div><div class="t12 mut" style="font-weight:400">Etage 5</div></td><td><span class="bdg s-dirty">Schmutzig</span></td><td class="t12 mut">Eine Nacht · Weit oben</td></tr>
-            <tr><td><div style="font-weight:500">Julia Brand</div><div class="t12 mut" style="font-weight:400">0178123413</div></td><td>BSTD<div class="t12 mut">6 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">606</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-clean">Sauber</span></td><td class="t12 mut">Längerer Aufenthalt · Weit oben</td></tr>
-            <tr><td><div style="font-weight:500">Leon Frei</div><div class="t12 mut" style="font-weight:400">0178123414</div></td><td>BSTD<div class="t12 mut">2 Nächte · 3 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">508</div><div class="t12 mut" style="font-weight:400">Etage 5</div></td><td><span class="bdg" style="background:rgba(14,165,233,.2);color:#bae6fd;border-color:rgba(56,189,248,.3)">Gast noch im Zimmer</span></td><td class="t12 mut">3 Personen · Weit oben</td></tr>
+            <tr><td><div style="font-weight:500">Sara Lehmann</div><div class="t12 mut" style="font-weight:400">0178123411</div></td><td>BCRN<div class="t12 mut">3 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">610</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-insp">Inspiziert</span></td><td class="t12 mut">Seit 10:05</td><td class="r"><span class="btn out sm" data-pin="C" data-at="l">Behalten</span></td></tr>
+            <tr><td><div style="font-weight:500">Julia Brand</div><div class="t12 mut" style="font-weight:400">0178123413</div></td><td>BSTD<div class="t12 mut">6 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">606</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-insp">Inspiziert</span></td><td class="t12 mut">Seit 11:20, vorher 512</td><td class="r"><span class="btn out sm">Behalten</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card flush">
+        <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><div data-pin="D" data-at="r" style="display:inline-block;padding-right:20px"><span class="b white" style="font-size:14px">Noch ohne Zimmer</span><div class="t12 mut mt4">Diese Zimmer sind vorgesehen, aber in EMMA noch nicht eingetragen.</div></div></div>
+        <table class="tbl" style="table-layout:fixed;width:100%">
+          <thead><tr><th style="font-size:11px;width:22%">Gast</th><th style="font-size:11px;width:19%">Gebucht</th><th style="font-size:11px;width:12%">Zimmer</th><th style="font-size:11px;width:18%">Zimmerstatus</th><th style="font-size:11px;width:17%">Grund</th><th style="font-size:11px;width:12%"></th></tr></thead>
+          <tbody>
+            <tr><td><div style="font-weight:500">Ben Kaufmann</div><div class="t12 mut" style="font-weight:400">0178123412</div></td><td>BSTD<div class="t12 mut">1 Nacht · 1 Person</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">504</div><div class="t12 mut" style="font-weight:400">Etage 5</div></td><td><span class="bdg s-dirty">Schmutzig</span></td><td class="t12 mut" colspan="2">Eine Nacht · Weit oben</td></tr>
+            <tr><td><div style="font-weight:500">Leon Frei</div><div class="t12 mut" style="font-weight:400">0178123414</div></td><td>BSTD<div class="t12 mut">2 Nächte · 3 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">508</div><div class="t12 mut" style="font-weight:400">Etage 5</div></td><td><span class="bdg" style="background:rgba(14,165,233,.2);color:#bae6fd;border-color:rgba(56,189,248,.3)">Gast noch im Zimmer</span></td><td class="t12 mut" colspan="2">3 Personen · Weit oben</td></tr>
           </tbody>
         </table>
       </div>
@@ -162,22 +179,38 @@ cover: ja
   </main>
 </div>
 ---
-A: Wie viele Gäste noch kein Zimmer haben und wie viele Zimmer schon bereit sind.
-B: Das vorgeschlagene Zimmer und seine Etage.
-C: Der Zimmerstatus, wie auf dem Zimmerboard.
-D: Warum es dieses Zimmer ist.
+A: Schaltet das automatische Zuteilen ein und aus.
+B: Wie weit der Tag ist.
+C: Hält dieses Zimmer für den Gast fest.
+D: Diese Gäste bekommen ihr Zimmer später.
 ```
 
-- **Status.** Ist das Zimmer «Sauber» oder «Inspeziert», kann der Gast einziehen (C). «Gast noch im Zimmer» heisst: Der letzte Gast ist noch nicht abgereist.
-- **Zeile anklicken.** Das öffnet die Reservierung des Gastes. Ein Zimmer wird dabei nicht zugeteilt.
+Zwischen 10 und 23 Uhr teilt PrizeBern einen Teil der fertigen Zimmer schon zu. Sind alle Zimmer von heute gereinigt und inspiziert, spätestens ab 18 Uhr, bekommen alle Anreisen eines. Wird vorher ein besseres Zimmer fertig, wechselt PrizeBern das Zimmer auch in EMMA.
 
-PrizeBern schlägt möglichst hohe Zimmer vor und füllt eine Etage zuerst, bevor die nächste drankommt. Gruppen liegen wenn möglich auf derselben Etage. Drei Personen bekommen ein grosses Zimmer, solange eines frei ist.
+Diese Zimmer werden nie verändert:
 
-> **Hinweis:** Diese Seite ist nur zum Ansehen. Zuteilen kannst du das Zimmer nur in EMMA, wie im nächsten Kapitel beschrieben.
+- Zimmer, die jemand selbst zugeteilt hat
+- Zimmer von Gästen in der Queue oder im Haus
+- Zimmer, bei denen du auf «Behalten» geklickt hast (C)
+
+> **Hinweis:** Hast du einem Gast ein Zimmer schon versprochen, klicke auf «Behalten». Mit «Wechsel erlauben» gibst du es wieder frei.
+
+PrizeBern gibt möglichst hohe Zimmer und füllt eine Etage zuerst, bevor die nächste drankommt. Gruppen liegen wenn möglich auf derselben Etage. Drei Personen bekommen ein grosses Zimmer, solange eines frei ist.
+
+## Das automatische Zuteilen zum ersten Mal starten
+
+Beim ersten Einschalten zeigt die Seite nur, was zugeteilt würde. In EMMA passiert noch nichts.
+
+1. **Einschalten.** Schalte «Automatisch zuteilen» ein. Die Seite zeigt jetzt «Würden jetzt zugeteilt».
+2. **Liste prüfen.** Schau, ob die Zimmer zu den Gästen passen.
+3. **Mit einem Gast testen.** Klicke bei einem Gast auf «Testen» und dann auf «In EMMA testen». Das Zimmer wird in EMMA eingetragen, einmal geändert und zurückgeändert. Schau in EMMA nach, ob es stimmt.
+4. **Starten.** Klicke auf «In EMMA starten» und bestätige mit «Starten».
+
+> **Ergebnis:** Ab jetzt stehen die Zimmer von selbst in EMMA. Ausschalten kannst du es jederzeit. Zugeteilte Zimmer bleiben dann, wie sie sind.
 
 ## Zimmer in der Check-in-Liste zuteilen
 
-In der Check-in-Liste von EMMA steht der Vorschlag direkt in der Spalte für das Zimmer. Daneben siehst du den Status des Zimmers.
+In der Check-in-Liste von EMMA steht der Vorschlag direkt in der Spalte für das Zimmer, daneben der Status. Hat der Gast sein Zimmer schon von selbst bekommen, steht dort «Automatisch».
 
 ```screen
 title: Vorschläge in der Check-in-Liste von EMMA
@@ -197,8 +230,8 @@ height: 312
     <tbody>
       <tr><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;color:#0064d9">0178123411</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;width:236px;padding-right:46px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span data-pin="A" data-at="r" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><b style="font-size:14px;color:#1F2A37">0610</b><span style="width:7px;height:7px;border-radius:99px;background:#3E9B6E"></span><span style="font-size:12px;color:#25694A">Inspiziert</span></span><span data-pin="B" data-at="r" style="width:26px;height:26px;border-radius:8px;border:1px solid #CFDFEE;background:#EAF1F8;color:#2F6191;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M3.5 8.5l3 3 6-6.5"/></svg></span></div></td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">Sara Lehmann</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">3</td></tr>
       <tr><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;color:#0064d9">0178123412</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;width:236px;padding-right:46px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><b style="font-size:14px;color:#1F2A37">0504</b><span style="width:7px;height:7px;border-radius:99px;background:#D45656"></span><span style="font-size:12px;color:#9C3030">Schmutzig</span></span><span style="width:26px;height:26px;border-radius:8px;border:1px solid #CFDFEE;background:#EAF1F8;color:#2F6191;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M3.5 8.5l3 3 6-6.5"/></svg></span></div></td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">Ben Kaufmann</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">1</td></tr>
-      <tr><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;color:#0064d9">0178123413</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;width:236px;padding-right:46px">0606</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">Julia Brand</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">6</td></tr>
-      <tr><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle;color:#0064d9">0178123414</td><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle;width:236px;padding-right:46px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><b style="font-size:14px;color:#1F2A37">0508</b><span style="width:7px;height:7px;border-radius:99px;background:#D45656"></span><span style="font-size:12px;color:#9C3030">Nicht zugeteilt</span></span><span data-pin="D" data-at="r" style="width:26px;height:26px;border-radius:8px;border:1px solid #CFDFEE;background:#EAF1F8;color:#2F6191;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5.5H10"/></svg></span></div></td><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle">Leon Frei</td><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle">2</td></tr>
+      <tr><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;color:#0064d9">0178123413</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle;width:236px;padding-right:46px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span data-pin="D" data-at="r" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><b style="font-size:14px;color:#1F2A37">0606</b><span style="font-size:12px;color:#2F6191">Automatisch</span></span><span style="width:26px;height:26px;border-radius:8px;border:1px solid #CFDFEE;background:#EAF1F8;color:#2F6191;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M3.5 8.5l3 3 6-6.5"/></svg></span></div></td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">Julia Brand</td><td style="padding:9px 12px;border-bottom:1px solid #e5e5e5;font-size:13.5px;color:#1d2d3e;vertical-align:middle">6</td></tr>
+      <tr><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle;color:#0064d9">0178123414</td><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle;width:236px;padding-right:46px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><b style="font-size:14px;color:#1F2A37">0508</b><span style="width:7px;height:7px;border-radius:99px;background:#D45656"></span><span style="font-size:12px;color:#9C3030">Nicht zugeteilt</span></span><span data-pin="E" data-at="r" style="width:26px;height:26px;border-radius:8px;border:1px solid #CFDFEE;background:#EAF1F8;color:#2F6191;display:inline-flex;align-items:center;justify-content:center"><svg viewBox="0 0 16 16" width="14" height="14" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5.5H10"/></svg></span></div></td><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle">Leon Frei</td><td style="padding:9px 12px;font-size:13.5px;color:#1d2d3e;vertical-align:middle">2</td></tr>
     </tbody>
   </table>
 </div>
@@ -206,14 +239,16 @@ height: 312
 A: Das vorgeschlagene Zimmer und sein Status.
 B: Teilt dieses Zimmer zu.
 C: Teilt allen Gästen ohne Zimmer ihren Vorschlag zu.
-D: EMMA hat das Zimmer abgelehnt. Ein Klick holt ein anderes.
+D: Dieses Zimmer wurde automatisch zugeteilt.
+E: EMMA hat das Zimmer abgelehnt. Ein Klick holt ein anderes.
 ```
 
 1. **Vorschlag lesen.** Prüfe Zimmer und Status (A). Fährst du mit der Maus darüber, siehst du auch den Grund.
 2. **Zuteilen.** Klicke auf den Haken (B). Kurz darauf steht das Zimmer fest in der Liste.
 3. **Oder alle auf einmal.** Klicke auf «Alle zuteilen» (C). Daneben siehst du, wie viele Zimmer schon zugeteilt sind.
+4. **Automatisches Zimmer behalten.** Bei «Automatisch» (D) heisst der Haken: Dieser Gast behält das Zimmer.
 
-> **Hinweis:** «Alle zuteilen» fragt zuerst EMMA. Wer schon ein Zimmer hat, behält es.
+> **Hinweis:** «Alle zuteilen» schaut vor jedem Gast in EMMA nach. Wer schon ein Zimmer hat, behält es. Gäste in der Queue oder im Haus werden ausgelassen.
 
 > **Wichtig:** «Alle zuteilen» nimmt auch Zimmer, die noch nicht bereit sind. Schau die Vorschläge vorher durch.
 
@@ -268,31 +303,35 @@ Wird auf einer Etage gearbeitet, sollen die Zimmer dort leer sein. Trag das frü
 ```screen
 title: Etage 4 und Zimmer 502 bleiben drei Tage leer
 url: /r/room-holds
-width: 1400
-height: 610
+width: 1600
+height: 740
 ---
-<div class="shell">
-  <nav class="rail">
-    <div class="logo"></div>
-    <div class="ra"><i data-i="AreaIconStart"></i>Start</div>
-    <div class="ra"><i data-i="AreaIconChat"></i>Chat</div>
-    <div class="ra"><i data-i="AreaIconGuests"></i>Gäste</div>
-    <div class="ra"><i data-i="AreaIconArrivalCheck"></i><span style="text-align:center;line-height:1.15">Arrival<br>Check</span></div>
-    <div class="ra"><i data-i="AreaIconTicket"></i>BernTicket</div>
-    <div class="ra"><i data-i="AreaIconService"></i>Service</div>
-    <div class="ra on"><i data-i="AreaIconRooms"></i>Zimmer</div>
-    <div class="ra"><i data-i="AreaIconShift"></i>Schicht</div>
-  </nav>
-  <aside class="panel">
-    <div class="desk"><div class="desk-d">Mo., 28. Dez. · Frühschicht</div><div class="desk-c"><div><b>8</b><span>Anreisen</span></div><div><b>11</b><span>Abreisen</span></div><div><b>64</b><span>Im Haus</span></div></div></div>
-    <div class="pa-t">Zimmer</div><div class="pa-s">Zustand, Grundriss und Schäden</div>
-    <div class="pl"><div class="pi">Zimmerboard</div><div class="pi">Grundriss</div><div class="pi on">Zimmer freihalten</div><div class="pi">Zimmerverwaltung</div><div class="pi">Schadensmeldungen</div></div>
+<div class="fo-shell">
+  <aside class="fo-side">
+    <div class="fo-brand"><span class="fo-logo"></span><span class="fo-ghost"><i data-i="DuoSidebar"></i></span></div>
+    <div class="fo-list">
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoStart"></i></span><span class="fo-label">Start</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoChat"></i></span><span class="fo-label">Chat</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="AreaIconForecast"></i></span><span class="fo-label">Forecast</span></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuests"></i></span><span class="fo-label">Gäste</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoArrivalCheck"></i></span><span class="fo-label">Arrival Check</span></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoTicket"></i></span><span class="fo-label">BernTicket</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoService"></i></span><span class="fo-label">Service</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-area is-here is-open"><span class="fo-tile"><i data-i="DuoRooms"></i></span><span class="fo-label">Zimmer</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-pages"><div class="fo-page"><span class="fo-label">Zimmerboard</span></div><div class="fo-page"><span class="fo-label">Grundriss</span></div><div class="fo-page on"><span class="fo-label">Zimmer freihalten</span></div><div class="fo-page"><span class="fo-label">Zimmerverwaltung</span></div><div class="fo-page"><span class="fo-label">Schadensmeldungen</span></div></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoShift"></i></span><span class="fo-label">Schicht</span><i data-i="CaretRight" class="fo-caret"></i></div>
+      <div class="fo-gap"></div>
+      <div class="fo-area"><span class="fo-tile"><i data-i="DuoGuides"></i></span><span class="fo-label">Guides</span></div>
+    </div>
+    <div class="fo-foot">
+      <div class="fo-desk"><p>Di., 29. Dez. · Frühschicht</p><div><span><b>8</b>Anreisen</span><span><b>11</b>Abreisen</span><span><b>64</b>Im Haus</span></div></div>
+      <div class="fo-user"><span class="fo-photo">LB</span><span class="fo-label">Lea Beispiel<small>Reception</small></span><span class="fo-ghost"><i data-i="DuoSettings"></i></span><span class="fo-ghost"><i data-i="DuoSignOut"></i></span></div>
+    </div>
   </aside>
   <main class="mn">
-    <header class="hd">
-      <div><div class="hd-t">Zimmer freihalten</div><div class="hd-s">Zimmer oder ganze Etagen eine Zeit lang leer halten.</div></div>
-      <div class="row g8 none"><span class="btn out mut sm"><i data-i="IconSearch"></i></span><span class="lang">DE</span><span class="btn out mut sm">Mobile view</span></div>
-    </header>
+    <div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoRooms"></i></span><div><b>Zimmer freihalten</b><small>Zimmer oder ganze Etagen eine Zeit lang leer halten.</small></div></div><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
     <div class="bd" style="display:grid;grid-template-columns:1.85fr 1fr;gap:20px;align-items:start">
       <div class="card col" style="gap:16px">
         <div class="b white">Neue Sperre</div>
@@ -324,13 +363,15 @@ E: Ändert eine Sperre oder hebt sie auf.
 4. **Gäste prüfen.** Unten steht, ob schon jemand in dieser Zeit eines der Zimmer hat. Diese Gäste brauchen ein anderes Zimmer.
 5. **Speichern.** Klicke auf «Sperre speichern» (D).
 
-> **Wichtig:** Die Sperre gilt für die Vorschläge und für «Alle zuteilen». Trägt jemand in EMMA selbst ein gesperrtes Zimmer ein, wird das nicht verhindert.
+> **Wichtig:** Die Sperre gilt für die Vorschläge, für das automatische Zuteilen und für «Alle zuteilen». Trägt jemand in EMMA selbst ein gesperrtes Zimmer ein, wird das nicht verhindert.
 
 ## Wenn etwas nicht klappt
 
 | Problem | Was du tust |
 | --- | --- |
 | In EMMA steht nur „In der PrizeBern-Extension anmelden“. | Öffne das PrizeBern Panel und melde dich an. |
+| In der Liste steht nirgends ein Vorschlag, obwohl du angemeldet bist. | Dein PrizeBern Panel ist zu alt. Installiere das neuste (siehe GST-03). |
+| Auf der Seite «Zimmer-Vorschläge» steht „EMMA hat Zimmer nicht übernommen“. | Warte ein paar Minuten, PrizeBern versucht es wieder. Teile dringende Zimmer so lange selbst in EMMA zu. |
 | In der Liste steht „Nicht zugeteilt“. | Fahr mit der Maus darüber, dann siehst du den Grund. Klicke auf den runden Pfeil für einen neuen Versuch. |
 | Statt eines Zimmers steht „Kein passendes Zimmer“. | Es ist kein passendes Zimmer frei. Such das Zimmer in EMMA selbst aus und prüfe, ob eine Sperre nötig bleibt. |
 | Nach «Höher» oder «Tiefer» bleibt das Zimmer gleich. | In dieser Richtung ist kein passendes Zimmer frei. Der alte Vorschlag bleibt stehen. |
@@ -340,7 +381,7 @@ E: Ändert eine Sperre oder hebt sie auf.
 
 ### Wird ein Zimmer schon zugeteilt, wenn ich nur die Seite «Zimmer-Vorschläge» öffne?
 
-Nein. Die Seite zeigt nur, was PrizeBern vorschlagen würde. Erst der Klick in EMMA trägt das Zimmer ein.
+Nein, Ansehen allein ändert nichts. Zimmer werden nur zugeteilt, wenn «Automatisch zuteilen» eingeschaltet und in EMMA gestartet ist, oder wenn du in EMMA selbst klickst.
 
 ### Bekommen zwei Gäste dasselbe Zimmer?
 
@@ -348,7 +389,11 @@ Nein. PrizeBern schlägt jedes Zimmer nur einmal vor und fragt vor dem Zuteilen 
 
 ### Warum ändert sich ein Vorschlag?
 
-PrizeBern rechnet neu, wenn Gäste anreisen, abreisen oder Zimmer fertig werden. Zugeteilte Zimmer ändern sich dabei nie.
+PrizeBern rechnet neu, wenn Gäste anreisen, abreisen oder Zimmer fertig werden. Ein automatisch zugeteiltes Zimmer kann dabei noch wechseln. Zimmer, die du selbst zugeteilt hast, ändern sich nie.
+
+### Was passiert, wenn ich ein automatisches Zimmer in EMMA selbst ändere?
+
+Dann gilt dein Zimmer. PrizeBern verändert es danach nicht mehr.
 
 ### Muss ich eine Sperre wieder aufheben?
 

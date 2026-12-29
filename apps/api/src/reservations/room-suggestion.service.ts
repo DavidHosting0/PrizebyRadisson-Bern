@@ -11,10 +11,12 @@ import {
   isPlaceholderGuestName,
   physicalRoomCategory,
   repeatGuestNameKey,
+  roomAutoFigures,
   roomsHeldForStay,
   suggestAdjacentRoom,
   suggestAllRooms,
   suggestRoomForReservation,
+  type RoomAutoFigures,
   type RoomSuggestGuest,
   type RoomSuggestReason,
   type RoomSuggestRoom,
@@ -22,6 +24,7 @@ import {
 } from '@housekeeping/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { SecretCipherService } from '../common/crypto/secret-cipher.service';
+import type { EmmaRoomsNow } from '../emma/emma-room-assignment';
 import { readEmmaMetadata } from '../emma/emma-room-status-sync';
 import { RoomStatusService } from '../rooms/room-status.service';
 import { decryptDetailBundle } from './reservation-detail-bundle';
@@ -53,12 +56,20 @@ const DETAIL_CHUNK = 20;
 
 type NameCache = { day: string; hotelId: string; counts: Map<string, number> };
 
+/** Everything the pages show about today's arrivals. */
+export type RoomSuggestionPlan = {
+  items: RoomSuggestionListItem[];
+  /** Arrivals that have a room. */
+  assigned: AssignedArrival[];
+  figures: RoomAutoFigures;
+};
+
 type PlanCache = {
   hotelId: string;
   day: string;
   fingerprint: string;
   computedAt: number;
-  items: RoomSuggestionListItem[];
+  plan: RoomSuggestionPlan;
 };
 
 export type RoomSuggestionResponse = {
@@ -82,6 +93,11 @@ export type RoomSuggestionListItem = {
   chosen: boolean;
   suggestion: RoomSuggestion | null;
 };
+
+export type AssignedArrival = Pick<
+  RoomSuggestionListItem,
+  'reservationId' | 'guestName' | 'roomType' | 'nights' | 'numPax' | 'children' | 'waiting'
+> & { roomNumber: string; roomStatus: string | null; stillOccupied: boolean };
 
 type ArrivalRow = {
   reservationId: string;
@@ -111,7 +127,7 @@ export class RoomSuggestionService {
   private nameCache: NameCache | null = null;
   private nameInflight: { key: string; promise: Promise<Map<string, number>> } | null = null;
   private planCache: PlanCache | null = null;
-  private planInflight: { key: string; promise: Promise<RoomSuggestionListItem[]> } | null = null;
+  private planInflight: { key: string; promise: Promise<RoomSuggestionPlan> } | null = null;
   private previousPlan: { hotelId: string; day: string; rooms: Record<string, string> } | null = null;
   /** Guest country per reservation; the detail bundle it comes from is only opened when it is new. */
   private readonly countries = new Map<string, { fetchedAt: number; country: string | null }>();
@@ -253,6 +269,14 @@ export class RoomSuggestionService {
     hotelId?: string,
   ): Promise<{ items: RoomSuggestionListItem[] }> {
     const hid = hotelIdOrDefault(hotelId);
+    await this.storeEmmaRooms(hid, rooms);
+    return this.list(hid);
+  }
+
+  private async storeEmmaRooms(
+    hid: string,
+    rooms: Array<{ reservationId: string; roomNumber: string | null }>,
+  ): Promise<void> {
     const snapshots = await this.findSnapshots(
       hid,
       rooms.map((item) => item.reservationId),
@@ -293,7 +317,6 @@ export class RoomSuggestionService {
       ]);
       this.planCache = null;
     }
-    return this.list(hid);
   }
 
   /**
@@ -306,6 +329,10 @@ export class RoomSuggestionService {
   }
 
   async list(hotelId?: string): Promise<{ items: RoomSuggestionListItem[] }> {
+    return { items: (await this.plan(hotelId)).items };
+  }
+
+  async plan(hotelId?: string): Promise<RoomSuggestionPlan> {
     const hid = hotelIdOrDefault(hotelId);
     const day = todayIsoDate();
     const fingerprint = await this.planFingerprint(hid);
@@ -316,58 +343,91 @@ export class RoomSuggestionService {
       this.planCache.fingerprint === fingerprint &&
       Date.now() - this.planCache.computedAt < PLAN_MAX_AGE_MS
     ) {
-      return { items: this.planCache.items };
+      return this.planCache.plan;
     }
     const key = `${hid}|${day}|${fingerprint}`;
-    if (this.planInflight?.key === key) return { items: await this.planInflight.promise };
-    const promise = this.computeList(hid)
-      .then((items) => {
-        this.planCache = { hotelId: hid, day, fingerprint, computedAt: Date.now(), items };
+    if (this.planInflight?.key === key) return this.planInflight.promise;
+    const promise = this.computePlan(hid)
+      .then((plan) => {
+        this.planCache = { hotelId: hid, day, fingerprint, computedAt: Date.now(), plan };
         this.previousPlan = {
           hotelId: hid,
           day,
           rooms: Object.fromEntries(
-            items.flatMap((item) => (item.suggestion ? [[item.reservationId, item.suggestion.roomNumber]] : [])),
+            plan.items.flatMap((item) =>
+              item.suggestion ? [[item.reservationId, item.suggestion.roomNumber]] : [],
+            ),
           ),
         };
-        return items;
+        return plan;
       })
       .finally(() => {
         if (this.planInflight?.key === key) this.planInflight = null;
       });
     this.planInflight = { key, promise };
-    return { items: await promise };
+    return promise;
   }
 
-  private async computeList(hid: string): Promise<RoomSuggestionListItem[]> {
+  private async computePlan(hid: string): Promise<RoomSuggestionPlan> {
     const board = await this.loadBoard(hid);
     const planned = new Map(
       suggestAllRooms({ ...board.input, mode: 'plan' }).map((row) => [row.reservationId, row]),
     );
-    return board.input.guests.flatMap((guest) => {
-      if (guest.assignedRoom) return [];
+    const rooms = new Map(board.input.rooms.map((room) => [room.roomNumber, room]));
+    const items: RoomSuggestionListItem[] = [];
+    const assigned: AssignedArrival[] = [];
+    for (const guest of board.input.guests) {
       const stay = board.stays.get(guest.reservationId)!;
+      const row = {
+        reservationId: guest.reservationId,
+        guestName: guest.guestName,
+        roomType: guest.roomType,
+        nights: guest.nights,
+        numPax: guest.numPax,
+        children: (guest.children ?? 0) + (guest.babies ?? 0),
+        waiting: guest.waiting === true,
+      };
+      if (guest.assignedRoom) {
+        const room = rooms.get(guest.assignedRoom);
+        assigned.push({
+          ...row,
+          roomNumber: guest.assignedRoom,
+          roomStatus: room?.status ?? null,
+          stillOccupied: room?.occupiedNow === true,
+        });
+        continue;
+      }
       const chosen = board.chosen.get(guest.reservationId);
       // Web bookings that were never confirmed get no room, so they are not open either.
-      if (!chosen && isPlaceholderGuestName(guest.guestName)) return [];
-      return [
-        {
-          reservationId: guest.reservationId,
-          guestName: guest.guestName,
-          roomType: guest.roomType,
-          arrivalDate: stay.arrivalDate,
-          departureDate: stay.departureDate,
-          nights: guest.nights,
-          numPax: guest.numPax,
-          children: (guest.children ?? 0) + (guest.babies ?? 0),
-          vipDesc: guest.vipDesc,
-          tier: guest.tier,
-          waiting: guest.waiting === true,
-          chosen: chosen != null,
-          suggestion: chosen ?? planned.get(guest.reservationId) ?? null,
-        },
-      ];
-    });
+      if (!chosen && isPlaceholderGuestName(guest.guestName)) continue;
+      items.push({
+        ...row,
+        arrivalDate: stay.arrivalDate,
+        departureDate: stay.departureDate,
+        vipDesc: guest.vipDesc,
+        tier: guest.tier,
+        chosen: chosen != null,
+        suggestion: chosen ?? planned.get(guest.reservationId) ?? null,
+      });
+    }
+    return { items, assigned, figures: board.figures };
+  }
+
+  /**
+   * The board for the automatic assignment, with the rooms EMMA shows this moment. The guests in
+   * `movable` count as open: their rooms are part of the plan again.
+   */
+  async boardForAuto(hotelId: string, now: EmmaRoomsNow, movable: ReadonlySet<string>) {
+    await this.storeEmmaRooms(
+      hotelId,
+      [...now.arrivals.values()].map((row) => ({ reservationId: row.reservationId, roomNumber: row.room })),
+    );
+    return this.loadBoard(hotelId, { now, movable });
+  }
+
+  /** The server wrote this room to EMMA. */
+  async noteServerRoom(hotelId: string, reservationId: string, roomNumber: string): Promise<void> {
+    await this.storeAccepted(hotelId, [{ reservationId, roomNumber: canonicalRoom(roomNumber) }]);
   }
 
   /** EMMA check-in list: arrivals still due, plus the queue. Checked-in and cancelled stays are out. */
@@ -405,7 +465,12 @@ export class RoomSuggestionService {
         _count: true,
         _max: { updatedAt: true },
       }),
-    ]).then(([arrivals, inHouse, rooms, locks, holds]) =>
+      this.prisma.roomAutoAssignment.aggregate({
+        where: { hotelId, preview: false },
+        _count: true,
+        _max: { updatedAt: true },
+      }),
+    ]).then(([arrivals, inHouse, rooms, locks, holds, auto]) =>
       [
         arrivals._count,
         arrivals._max.updatedAt?.toISOString() ?? '',
@@ -418,12 +483,14 @@ export class RoomSuggestionService {
         locks._max.updatedAt?.toISOString() ?? '',
         holds._count,
         holds._max.updatedAt?.toISOString() ?? '',
+        auto._count,
+        auto._max.updatedAt?.toISOString() ?? '',
         readinessWeight(),
       ].join('|'),
     );
   }
 
-  private async loadBoard(hid: string) {
+  private async loadBoard(hid: string, auto?: { now: EmmaRoomsNow; movable: ReadonlySet<string> }) {
     const today = todayIsoDate();
     const todayDate = dateOnlyFromIso(today);
     const arrivals: ArrivalRow[] = await this.prisma.reservationSnapshot.findMany({
@@ -456,6 +523,22 @@ export class RoomSuggestionService {
       orderBy: { updatedAt: 'asc' },
     });
     const { assigned, picks, dropped } = sortLocks(arrivals, lockRows, Date.now());
+
+    // Rooms the server is writing to EMMA right now, or wrote after the last sync had read EMMA.
+    const pendingRooms: Array<{ reservationId: string; room: string }> = [];
+    const ledger = await this.prisma.roomAutoAssignment.findMany({
+      where: { hotelId: hid, preview: false, updatedAt: { gte: new Date(Date.now() - ACCEPTED_MS) } },
+      select: { reservationId: true, roomNumber: true, previousRoom: true, pendingRoom: true, assignedAt: true, state: true },
+    });
+    for (const row of ledger) {
+      if (row.pendingRoom) pendingRooms.push({ reservationId: row.reservationId, room: row.pendingRoom });
+      const shown = assigned.get(row.reservationId) ?? null;
+      const fresh = Date.now() - row.assignedAt.getTime() < ACCEPTED_MS;
+      if (!auto && row.roomNumber && row.state !== 'person' && fresh && shown === row.previousRoom) {
+        if (stays.has(row.reservationId)) assigned.set(row.reservationId, row.roomNumber);
+      }
+    }
+    for (const id of auto?.movable ?? []) assigned.delete(id);
 
     const lastDeparture = [...stays.values()].reduce(
       (max, stay) => (stay.departureDate > max ? stay.departureDate : max),
@@ -494,11 +577,22 @@ export class RoomSuggestionService {
       }),
     ];
 
-    const [counts, countries, inventory, holdRows] = await Promise.all([
+    // Rooms only EMMA knows about yet: bookings and check-ins since the last sync.
+    const onlyInEmma = new Set(auto?.now.otherRooms ?? []);
+    for (const row of auto?.now.arrivals.values() ?? []) {
+      if (row.room && !stays.has(row.reservationId)) onlyInEmma.add(row.room);
+    }
+    for (const row of occupying) onlyInEmma.delete(canonicalRoom(row.roomId!));
+
+    const [counts, countries, inventory, holdRows, postponed] = await Promise.all([
       this.previousStayCounts(hid, todayDate),
       this.guestCountries(hid, arrivals),
       this.inventory(occupying, today),
       this.holds.current(hid),
+      this.prisma.roomCleaningDeferral.findMany({
+        where: { clearedAt: null, deferredUntil: { gt: todayDate } },
+        select: { room: { select: { roomNumber: true } } },
+      }),
     ]);
     const holds = holdRows.map(holdRules);
     const sensitive = new Map(
@@ -539,6 +633,8 @@ export class RoomSuggestionService {
           )
           .map((row) => canonicalRoom(row.roomId!)),
         ...roomsHeldForStay(stay, holds),
+        ...pendingRooms.flatMap((row) => (row.reservationId === reservationId ? [] : [row.room])),
+        ...onlyInEmma,
       ];
     }
 
@@ -572,9 +668,17 @@ export class RoomSuggestionService {
 
     const previous =
       this.previousPlan?.hotelId === hid && this.previousPlan.day === today ? this.previousPlan.rooms : undefined;
+    const tomorrow = new Date(todayDate);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    const tonight = { arrivalDate: today, departureDate: formatHotelDateOnly(tomorrow) };
     return {
       stays,
       chosen,
+      figures: roomAutoFigures(
+        inventory,
+        new Set(roomsHeldForStay(tonight, holds)),
+        new Set(postponed.map((row) => canonicalRoom(row.room.roomNumber))),
+      ),
       input: {
         guests,
         rooms: inventory,

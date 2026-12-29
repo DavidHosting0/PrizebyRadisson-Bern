@@ -4,7 +4,12 @@
  * - chips in the Room column of the check-in list and "assign all" (emma-room-list.ts)
  * What is suggested, being assigned or done is kept in emma-room-desk.ts.
  */
-import { floorFromRoomNumber, type RoomSuggestion } from '@housekeeping/shared';
+import {
+  floorFromRoomNumber,
+  roomWriteBlock,
+  type RoomAutoRoomDto,
+  type RoomSuggestion,
+} from '@housekeeping/shared';
 import { api } from '../lib/api';
 import { signInChanged } from '../lib/bt-code-cache';
 import { addDaysIso, isDateToday, localTodayIso, parseEmmaDate } from '../lib/emma-dates';
@@ -19,7 +24,7 @@ import {
   roomSuggestCss,
 } from '../lib/ra-emma-ui';
 import { EmmaRefusedError, assignEmmaRoom, emmaToken, readEmmaArrivals, readEmmaRoom } from './emma-room-assign';
-import { createRoomDesk, type RoomPlanItem } from './emma-room-desk';
+import { createRoomDesk, type RoomPlan, type RoomPlanItem } from './emma-room-desk';
 import { startRoomList } from './emma-room-list';
 import {
   getMessages,
@@ -210,8 +215,11 @@ function formatRoomForEmma(roomNumber: string, sample?: string | null): string {
 /* ---------- Desk ---------- */
 
 const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
-const plan = async (path: string, init?: RequestInit) =>
-  (await api<{ items?: RoomPlanItem[] }>(`/reservations/room-suggestions${path}`, init)).items ?? [];
+const planFrom = async (path: string, init?: RequestInit): Promise<RoomPlan> => {
+  const answer = await api<{ items?: RoomPlanItem[]; auto?: { rooms: RoomAutoRoomDto[] } }>(`/reservations/${path}`, init);
+  return { items: answer.items ?? [], auto: answer.auto?.rooms ?? [] };
+};
+const plan = (path: string, init?: RequestInit) => planFrom(`room-suggestions${path}`, init);
 const suggestionFor = async (reservationId: string, path: string, init: RequestInit) =>
   (
     await api<{ suggestion: RoomSuggestion | null }>(
@@ -237,20 +245,20 @@ const desk = createRoomDesk({
     plan: () => plan(''),
     reportRooms: (rooms) => plan('/emma-rooms', post({ rooms })),
     accept: (items) => plan('/accept', post({ items })),
+    keep: (id, roomNumber) =>
+      planFrom(`${encodeURIComponent(id)}/room-suggestion/keep`, post({ roomNumber, keep: true })),
     shift: (id, direction) => suggestionFor(id, 'shift', post({ direction })),
     readyNow: (id) => suggestionFor(id, 'arriving-now', { method: 'POST' }),
   },
   onChange: () => schedulePaint(),
-  onAssigned: (ids) => {
-    const rows = ids.flatMap((id) => {
-      const row = desk.row(id);
-      return row?.kind === 'done' ? [{ id, room: emmaRoomText(row.room) }] : [];
-    });
-    if (rows.length) document.dispatchEvent(new CustomEvent('prize-ra-refresh-rows', { detail: { rows } }));
+  onAssigned: (assigned) => {
+    const rows = assigned.map(({ id, room }) => ({ id, room: emmaRoomText(room) }));
+    document.dispatchEvent(new CustomEvent('prize-ra-refresh-rows', { detail: { rows } }));
   },
   texts: {
     notTaken: () => msgs.emmaRoom.notTaken,
     closed: () => msgs.emmaRoom.closed,
+    checkedIn: () => msgs.emmaRoom.checkedIn,
     emmaFailed: (err) => (err instanceof EmmaRefusedError ? err.message : msgs.emmaRoom.assignFailed),
     serverFailed: serverErrorText,
   },
@@ -324,6 +332,16 @@ function applyRoomToEmma(value: string): boolean {
   return true;
 }
 
+/** Why the open reservation must not get a room now; asked in EMMA, because this screen may be old. */
+async function openReservationBlock(booking: string): Promise<string | null> {
+  const m = msgs.emmaRoom;
+  const state = await readEmmaRoom(booking);
+  const room = state.room ?? scrapeAssignedRoom();
+  if (room) return interpolate(m.applied, { room: emmaRoomText(room) });
+  const why = roomWriteBlock(state, 'person');
+  return why ? (why === 'checked_in' ? m.checkedIn : m.closed) : null;
+}
+
 /** An open reservation holds EMMA's lock, so the room goes into that screen instead of the service. */
 async function fillOpenReservation(roomNumber: string): Promise<void> {
   const room = formatRoomForEmma(roomNumber, findRoomInput()?.value);
@@ -353,6 +371,12 @@ async function onCardButton(action: CardAction) {
     if (action === 'assign') {
       const room = desk.item(current.booking)?.suggestion?.roomNumber;
       if (!room) return;
+      const block = await openReservationBlock(current.booking);
+      if (block) {
+        current.message = { text: block, warn: true };
+        void desk.load(true);
+        return;
+      }
       await fillOpenReservation(room);
       current.message = { text: interpolate(m.applied, { room: emmaRoomText(room) }), warn: false };
       void desk.noteAssigned(current.booking, room);

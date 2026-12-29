@@ -121,6 +121,8 @@ export type ODataChangesetBatchOpts = {
   requestObjectKey?: string;
   requestObjectType?: string;
   tmsFioriApp?: string;
+  /** Extra headers inside every part. */
+  partHeaders?: Record<string, string>;
 };
 
 /** Build OData $batch body with a single changeset POST (EMMA move charge HAR). */
@@ -150,6 +152,7 @@ export function buildODataChangesetBatchBody(
       body += `Request-Object-Key: ${requestObjectKey}\r\n`;
       body += `Request-Object-Type: ${requestObjectType}\r\n`;
     }
+    for (const [name, value] of Object.entries(opts?.partHeaders ?? {})) body += `${name}: ${value}\r\n`;
     body += 'X-Requested-With: XMLHttpRequest\r\n';
     body += 'sap-contextid-accept: header\r\n';
     body += 'Accept: application/json\r\n';
@@ -965,6 +968,58 @@ export function reservationListBatchPath(
   const filter = encodeODataFilter(tabFilter);
   const select = encodeURIComponent(RESERVATION_LIST_SELECT);
   return `Reservations?sap-client=${sapClient}&$skip=${skip}&$top=${top}&$orderby=${encodeURIComponent('MainGuestName asc')}&$filter=${filter}&$select=${select}`;
+}
+
+/** Everything needed to decide whether a reservation may get a room or be moved. */
+export const RESERVATION_ROOM_SELECT = [
+  'HotelId',
+  'ReservationId',
+  'RoomId',
+  'Status',
+  'CheckIn',
+  'CheckOut',
+  'CheckInQueue',
+  'NoMove',
+].join(',');
+
+/** The rooms of everybody on EMMA's Arrivals tab, or of everybody in the house. */
+export function reservationRoomsBatchPath(
+  hotelId: string,
+  sapClient: string,
+  tab: 'arrivals' | 'queue' | 'inhouse',
+  dayIso: string,
+  allFields = false,
+): string {
+  return (
+    reservationListBatchPath(hotelId, sapClient, tab, dayIso, 0, 999).replace(/&\$select=.*$/, '') +
+    (allFields ? '' : `&$select=${encodeURIComponent(RESERVATION_ROOM_SELECT)}`)
+  );
+}
+
+export function reservationRoomBatchPath(
+  hotelId: string,
+  reservationId: string,
+  sapClient: string,
+  allFields = false,
+): string {
+  return (
+    `${reservationEntityKey(hotelId, reservationId)}?sap-client=${sapClient}` +
+    (allFields ? '' : `&$select=${encodeURIComponent(RESERVATION_ROOM_SELECT)}`)
+  );
+}
+
+/** What EMMA's own check-in screen sends when a room is picked. Replaces the room the guest has. */
+export function roomAssignmentPath(
+  hotelId: string,
+  reservationId: string,
+  emmaRoomId: string,
+  sapClient: string,
+): string {
+  const q = emmaODataStringLiteral;
+  return (
+    `RoomAssignment?sap-client=${sapClient}` +
+    `&HotelId=${q(hotelId)}&ReservationId=${q(reservationId)}&RoomId=${q(emmaRoomId)}`
+  );
 }
 
 /** Search Reservations Fiori app id (openinhouse.com.har). */

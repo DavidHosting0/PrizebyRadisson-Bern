@@ -2,12 +2,15 @@
  * One place that knows which rooms are open, being assigned or done. The check-in list and the open
  * reservation only draw what is in here, so EMMA may redraw its table whenever it likes.
  *
- * Rule for every assignment: EMMA is asked first. A reservation that has a room keeps it.
+ * Rule for every assignment: EMMA is asked right before it. A reservation that has a room keeps it,
+ * and nothing changes for a guest who is checked in. What exactly is allowed says roomWriteBlock().
  */
-import type { RoomSuggestion } from '@housekeeping/shared';
+import { roomWriteBlock, type RoomAutoRoomDto, type RoomSuggestion } from '@housekeeping/shared';
 import type { EmmaRoom } from './emma-room-assign';
 
-export type RoomPlanItem = { reservationId: string; suggestion: RoomSuggestion | null };
+export type RoomPlanItem = { reservationId: string; suggestion: RoomSuggestion | null; waiting?: boolean };
+/** `auto` = rooms our server gave by itself. */
+export type RoomPlan = { items: RoomPlanItem[]; auto: RoomAutoRoomDto[] };
 
 export type RoomRow =
   | { kind: 'busy'; room: string }
@@ -26,19 +29,21 @@ export type RoomDeskDeps = {
     isRefusal: (err: unknown) => boolean;
   };
   server: {
-    plan: () => Promise<RoomPlanItem[]>;
-    reportRooms: (rooms: Array<{ reservationId: string; roomNumber: string | null }>) => Promise<RoomPlanItem[]>;
-    accept: (items: Array<{ reservationId: string; roomNumber: string }>) => Promise<RoomPlanItem[]>;
+    plan: () => Promise<RoomPlan>;
+    reportRooms: (rooms: Array<{ reservationId: string; roomNumber: string | null }>) => Promise<RoomPlan>;
+    accept: (items: Array<{ reservationId: string; roomNumber: string }>) => Promise<RoomPlan>;
+    keep: (reservationId: string, roomNumber: string) => Promise<RoomPlan>;
     shift: (reservationId: string, direction: 'up' | 'down') => Promise<RoomSuggestion | null>;
     readyNow: (reservationId: string) => Promise<RoomSuggestion | null>;
   };
   /** Something to redraw. */
   onChange: () => void;
   /** These reservations have a room now that EMMA's own table does not show yet. */
-  onAssigned: (reservationIds: string[]) => void;
+  onAssigned: (rows: Array<{ id: string; room: string }>) => void;
   texts: {
     notTaken: () => string;
     closed: () => string;
+    checkedIn: () => string;
     emmaFailed: (err: unknown) => string;
     serverFailed: (err: unknown) => string;
   };
@@ -48,13 +53,15 @@ export type RoomDeskDeps = {
 
 const PLAN_MS = 20_000;
 const PLAN_ERROR_MS = 5_000;
-/** How long a room read from EMMA counts before it is read again. */
-const LIVE_MS = 8_000;
 /** Rows without a room and without a suggestion: ask EMMA again this often. */
 const RECHECK_MS = 30_000;
 const RECHECK_CLOSED_MS = 10 * 60_000;
 /** An assigned room that EMMA's table still does not show is looked up again after this time. */
 const DONE_MS = 60_000;
+/** A room can become free again when its guest gets a better one. */
+const TAKEN_MS = 60_000;
+/** A room the server has changed: ask EMMA's table to read the row again, at most this often. */
+const MOVED_MS = 60_000;
 /** Four at a time: fast, and EMMA stays usable for everybody. */
 const PARALLEL = 4;
 /** EMMA sometimes shows a new room only a moment later. */
@@ -72,6 +79,8 @@ export function createRoomDesk(deps: RoomDeskDeps) {
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
   let items: Map<string, RoomPlanItem> | null = null;
+  /** Rooms from our server that can still change: reservation → room. */
+  let auto = new Map<string, string>();
   let error: string | null = null;
   let loadedAt = 0;
   let loading: Promise<void> | null = null;
@@ -83,13 +92,20 @@ export function createRoomDesk(deps: RoomDeskDeps) {
   const rows = new Map<string, RoomRow & { at: number }>();
   const live = new Map<string, EmmaRoom & { at: number }>();
   const checkedAt = new Map<string, number>();
+  const keeping = new Set<string>();
+  const movedAt = new Map<string, number>();
 
-  async function takePlan(request: () => Promise<RoomPlanItem[]>): Promise<void> {
+  async function takePlan(request: () => Promise<RoomPlan>): Promise<void> {
     const turn = ++asked;
     const next = await request();
     if (turn < applied) return;
     applied = turn;
-    items = new Map(next.map((item) => [reservationKey(item.reservationId), item]));
+    items = new Map(next.items.map((item) => [reservationKey(item.reservationId), item]));
+    auto = new Map(
+      next.auto.flatMap((row) =>
+        row.preview || row.kept || row.waiting ? [] : [[reservationKey(row.reservationId), row.roomNumber]],
+      ),
+    );
     error = null;
     loadedAt = now();
   }
@@ -122,9 +138,13 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     return room;
   }
 
-  function fresh(key: string): EmmaRoom | null {
-    const room = live.get(key);
-    return room && now() - room.at < LIVE_MS ? room : null;
+  /** EMMA's own table still has to show these rooms. */
+  function announce(ids: string[]) {
+    const done = ids.flatMap((id) => {
+      const row = rows.get(reservationKey(id));
+      return row?.kind === 'done' ? [{ id, room: row.room }] : [];
+    });
+    if (done.length) deps.onAssigned(done);
   }
 
   async function readRooms(ids: string[]): Promise<Map<string, EmmaRoom>> {
@@ -143,17 +163,27 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     return found;
   }
 
-  /** Somebody else got this room since the plan was made. */
+  /** Somebody else got this room since the plan was made. Older news are in the plan already. */
   function taken(roomNumber: string, key: string): boolean {
+    const recent = (at: number) => now() - at < TAKEN_MS;
     for (const [other, row] of rows) {
-      if (other !== key && row.kind !== 'error' && row.room === roomNumber) return true;
+      if (other !== key && row.kind !== 'error' && row.room === roomNumber && recent(row.at)) return true;
     }
-    for (const [other, room] of live) if (other !== key && room.room === roomNumber) return true;
+    for (const [other, room] of live) {
+      if (other !== key && room.room === roomNumber && recent(room.at)) return true;
+    }
     return false;
   }
 
-  /** Writes one room. The caller still has to confirm() it. */
-  async function put(id: string, roomNumber: string): Promise<'assigned' | 'has-room' | 'failed'> {
+  /**
+   * Writes one room. The caller still has to confirm() it. `by` is one click for one guest, or
+   * "assign all", which leaves everybody alone who already waits at the desk.
+   */
+  async function put(
+    id: string,
+    roomNumber: string,
+    by: 'person' | 'list',
+  ): Promise<'assigned' | 'has-room' | 'skipped' | 'failed'> {
     const key = reservationKey(id);
     if (rows.get(key)?.kind === 'busy') return 'failed';
     setRow(key, { kind: 'busy', room: roomNumber });
@@ -162,19 +192,25 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       return 'failed' as const;
     };
     try {
-      const before = fresh(key) ?? remember(await deps.emma.readRoom(id));
-      if (before.room) {
+      // Never from memory: the guest may have come to the desk a second ago.
+      const before = remember(await deps.emma.readRoom(id));
+      const why = roomWriteBlock(before, by);
+      if (why && before.room) {
         setRow(key, { kind: 'done', room: before.room });
         return 'has-room';
       }
-      if (before.closed) return fail(deps.texts.closed(), true);
+      if (why === 'waiting') {
+        setRow(key, null);
+        return 'skipped';
+      }
+      if (why) return fail(why === 'checked_in' ? deps.texts.checkedIn() : deps.texts.closed(), true);
       if (taken(roomNumber, key)) return fail(deps.texts.notTaken(), true);
       await deps.emma.assign(id, roomNumber);
     } catch (err) {
       live.delete(key);
       return fail(deps.texts.emmaFailed(err), deps.emma.isRefusal(err));
     }
-    remember({ reservationId: id, room: roomNumber, closed: false });
+    remember({ ...live.get(key)!, room: roomNumber });
     setRow(key, { kind: 'done', room: roomNumber });
     return 'assigned';
   }
@@ -182,7 +218,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
   /** Looks up what EMMA really has, then tells our server. Returns the ids EMMA did not take over. */
   async function confirm(ids: string[]): Promise<string[]> {
     if (!ids.length) return [];
-    deps.onAssigned(ids);
+    announce(ids);
     let open = ids;
     for (const pause of [0, SETTLE_MS]) {
       if (pause) await wait(pause);
@@ -216,7 +252,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
   }
 
   /** The room is in EMMA either way; our server also learns it with its next sync. */
-  async function tellServer(request: () => Promise<RoomPlanItem[]>): Promise<void> {
+  async function tellServer(request: () => Promise<RoomPlan>): Promise<void> {
     for (const pause of [0, 2_000]) {
       if (pause) await wait(pause);
       try {
@@ -246,10 +282,10 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       suggestion = items?.get(key)?.suggestion;
     }
     if (!suggestion) return;
-    const outcome = await put(id, suggestion.roomNumber);
+    const outcome = await put(id, suggestion.roomNumber, 'person');
     if (outcome === 'assigned') await confirm([id]);
     if (outcome === 'has-room') {
-      deps.onAssigned([id]);
+      announce([id]);
       await tellServer(() => deps.server.reportRooms(reportable([live.get(key)!])));
     }
   }
@@ -305,7 +341,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
         late.push(room.reservationId);
       } else if (rows.get(key)?.kind === 'done') setRow(key, null);
     }
-    if (late.length) deps.onAssigned(late);
+    announce(late);
     const report = reportable(answers.filter((room) => !room.closed));
     if (report.length) await takePlan(() => deps.server.reportRooms(report)).catch(() => undefined);
     deps.onChange();
@@ -323,7 +359,8 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       const todo = [...items!.values()].flatMap((item) => {
         const key = reservationKey(item.reservationId);
         const known = live.get(key);
-        if (!item.suggestion || known?.room || known?.closed || rows.get(key)?.kind === 'busy') return [];
+        if (!item.suggestion || item.waiting || rows.get(key)?.kind === 'busy') return [];
+        if (known && roomWriteBlock(known, 'list')) return [];
         return [{ id: item.reservationId, room: item.suggestion.roomNumber }];
       });
       const total = todo.length;
@@ -331,10 +368,12 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       onProgress({ phase: 'assigning', done: 0, total });
       const assigned: string[] = [];
       let settled = 0;
+      let skipped = 0;
       await pool(todo, async ({ id, room }) => {
-        const outcome = await put(id, room);
+        const outcome = await put(id, room, 'list');
         if (outcome === 'assigned') assigned.push(id);
         if (outcome === 'has-room') settled += 1;
+        if (outcome === 'skipped') skipped += 1;
         finished += 1;
         onProgress({ phase: 'assigning', done: finished, total });
       });
@@ -346,14 +385,36 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       for (const { id } of todo) {
         const key = reservationKey(id);
         const row = rows.get(key);
-        if (row?.kind !== 'error' || live.get(key)?.closed) continue;
+        const known = live.get(key);
+        if (row?.kind !== 'error' || known?.closed || known?.checkedIn) continue;
         const room = row.refused ? await otherRoom(id, row.room).catch(() => null) : row.room;
-        if (room && (await put(id, room)) !== 'failed') again.push(id);
+        const outcome = room ? await put(id, room, 'list') : 'failed';
+        if (outcome === 'skipped') skipped += 1;
+        else if (outcome !== 'failed') again.push(id);
       }
       if (again.length) settled += again.length - (await confirm(again)).length;
-      return { done: settled, failed: total - settled, total };
+      const tried = total - skipped;
+      return { done: settled, failed: tried - settled, total: tried };
     } finally {
       allRunning = false;
+      deps.onChange();
+    }
+  }
+
+  /** The check mark next to "automatic": this room stays with the guest. */
+  async function keep(id: string): Promise<void> {
+    const key = reservationKey(id);
+    const room = auto.get(key);
+    if (!room || keeping.has(key)) return;
+    keeping.add(key);
+    deps.onChange();
+    try {
+      await takePlan(() => deps.server.keep(id, room));
+    } catch {
+      // The server may have moved the guest this second: show what is true now.
+      await load(true);
+    } finally {
+      keeping.delete(key);
       deps.onChange();
     }
   }
@@ -379,6 +440,21 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     check,
     assignAll,
     change,
+    keep,
+    /** The room EMMA shows, when our server gave it and may still change it. */
+    autoRoom(id: string, shown: string): { busy: boolean } | null {
+      const key = reservationKey(id);
+      const room = auto.get(key);
+      if (!room) return null;
+      if (room === shown) return { busy: keeping.has(key) };
+      // Changed since EMMA has drawn its table.
+      const mark = `${key}|${shown}|${room}`;
+      if (now() - (movedAt.get(mark) ?? -Infinity) >= MOVED_MS) {
+        movedAt.set(mark, now());
+        deps.onAssigned([{ id, room }]);
+      }
+      return null;
+    },
     error: () => error,
     loaded: () => items !== null,
     busy: () => allRunning,

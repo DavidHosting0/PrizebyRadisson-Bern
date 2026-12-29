@@ -43,6 +43,12 @@ import { clearStaleEmmaFolioPostBlock } from './emma-folio-edit-session';
 import { settleEmmaFolioDepositWithVcc } from './emma-folio-deposit';
 import type { EmmaVccPaymentOutcome } from './emma-folio-payment';
 import { EmmaMutationLock } from './emma-mutation-lock';
+import {
+  assignEmmaGuestRoom,
+  readEmmaRoomsNow,
+  type EmmaRoomAssignmentResult,
+  type EmmaRoomsNow,
+} from './emma-room-assignment';
 import { clearEmmaGuestMailFromJar } from './emma-guest-mail-clear';
 import {
   emmaCodeToDerivedStatus,
@@ -781,6 +787,34 @@ export class EmmaService {
   async fetchOpenBalancesFromEmma(reservationIds: string[], hotelId: string): Promise<Map<string, OpenBalance>> {
     const { jar, baseUrl, sapClient } = await this.readSession('Open balances');
     return fetchEmmaOpenBalancesFromJar(jar, baseUrl, { hotelId, sapClient, reservationIds });
+  }
+
+  /** Read-only: which of today's guests has which room, straight from EMMA. */
+  async fetchRoomsNow(hotelId: string, dayIso: string): Promise<EmmaRoomsNow> {
+    return readEmmaRoomsNow({ ...(await this.readSession('Guest rooms')), hotelId }, dayIso);
+  }
+
+  /**
+   * Gives an arriving guest a room, or moves them out of the one this server gave them (`from`).
+   * Asks EMMA first; a guest in the queue or in the house and any other room are left alone.
+   */
+  async assignGuestRoom(params: {
+    hotelId: string;
+    reservationId: string;
+    dayIso: string;
+    from: string | null;
+    to: string;
+  }): Promise<EmmaRoomAssignmentResult> {
+    return this.mutationLock.run(async () => {
+      const session = { ...(await this.readSession('Guest rooms')), hotelId: params.hotelId };
+      const result = await assignEmmaGuestRoom(session, params);
+      this.log.log(
+        `[Guest rooms] reservation=${params.reservationId} ${params.from ?? '-'}→${params.to}: ${result.outcome}` +
+          (result.outcome === 'blocked' ? ` (${result.why})` : '') +
+          (result.outcome === 'refused' ? ` (${result.message})` : ''),
+      );
+      return result;
+    });
   }
 
   /** Read-only: the invoices of a reservation, as Folio Management lists them. */
