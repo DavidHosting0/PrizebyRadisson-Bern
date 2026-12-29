@@ -73,6 +73,7 @@ import {
   formatDayLabel,
   hasTouchKeyboard,
   isNearLatest,
+  isOnMarkedText,
   sameDay,
   truncateBody,
 } from '@/components/team-chat/chat-helpers';
@@ -927,7 +928,7 @@ export function TeamChatView({
 
   const onMsgContextMenu = useCallback(
     (e: React.MouseEvent, m: ChatMsg) => {
-      if (m.id.startsWith('temp-')) return;
+      if (m.id.startsWith('temp-') || isOnMarkedText(e)) return;
       e.preventDefault();
       const anchor = menuAnchorFromEvent(e);
       openMenu(m, anchor.x, anchor.y);
@@ -1267,8 +1268,7 @@ export function TeamChatView({
                   >
                     <div
                       className={clsx(
-                        'relative select-none',
-                        'ch-bubble',
+                        'relative ch-bubble',
                         mine ? 'is-mine' : 'is-other',
                         mine ? isTail && 'is-tail' : isHead && 'is-head',
                         menu?.message.id === m.id && 'ring-2 ring-action/35',

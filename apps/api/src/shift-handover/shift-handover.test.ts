@@ -200,7 +200,7 @@ function reception(printAutomatically: (kind: string, userId: string, render: ()
   const { labels } = labelsWithAi(translated);
   const stations = { automaticTarget: async () => ({ state: 'ON' }) };
   const translation = {
-    translateChatBodyToAllLocales: async (body: string, _mentions: unknown, _source: unknown, only: string[] = ['en', 'pl']) => ({
+    translateChatBodyToAllLocales: async (body: string, { only = ['en', 'pl'] }: { only?: string[] } = {}) => ({
       sourceLocale: 'de',
       byLocale: new Map(ai.busy ? [] : only.map((locale) => [locale, `${locale}: ${body}`])),
     }),

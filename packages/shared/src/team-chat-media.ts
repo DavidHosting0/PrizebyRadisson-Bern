@@ -176,28 +176,33 @@ export type TeamChatMergeMsg = {
   /** Presigned URLs for album attachments (preferred over single photoUrl). */
   photoUrls?: string[] | null;
   author: { id: string };
+  /** The message it answers. */
+  replyTo?: {
+    body: string;
+    bodyTranslated?: string | null;
+    translationsByLocale?: Record<string, string> | null;
+  } | null;
 };
+
+/** The text for a reader of `locale`; `original` only when it is a translation. */
+function readIn(locale: string, body: string, byLocale: Record<string, string> | null | undefined) {
+  const translated = byLocale?.[locale]?.trim();
+  return translated && translated !== body ? { body: translated, original: body } : { body, original: null };
+}
 
 /** Pick display body for the viewer's UI language from a live/socket payload. */
 export function localizeTeamChatMessage<T extends TeamChatMergeMsg>(
   msg: T,
   locale: string,
 ): T {
-  const translated = msg.translationsByLocale?.[locale]?.trim();
-  const original = msg.body;
-  if (!translated || translated === original) {
-    return {
-      ...msg,
-      body: original,
-      bodyTranslated: null,
-      isTranslated: false,
-    };
-  }
+  const { body, original } = readIn(locale, msg.body, msg.translationsByLocale);
+  const quote = msg.replyTo && readIn(locale, msg.replyTo.body, msg.replyTo.translationsByLocale);
   return {
     ...msg,
-    body: translated,
+    body,
     bodyTranslated: original,
-    isTranslated: true,
+    isTranslated: original !== null,
+    ...(quote && { replyTo: { ...msg.replyTo, body: quote.body, bodyTranslated: quote.original } }),
   };
 }
 
@@ -210,7 +215,15 @@ export function mergeTeamChatMessage<T extends TeamChatMergeMsg>(
   const byId = old.findIndex((m) => m.id === incoming.id);
   if (byId >= 0) {
     const next = old.slice();
-    next[byId] = incoming;
+    // Translations can come minutes after the message: they must not take reactions away again.
+    next[byId] = Object.keys(incoming.translationsByLocale ?? {}).length
+      ? {
+          ...old[byId]!,
+          body: incoming.body,
+          bodyTranslated: incoming.bodyTranslated,
+          isTranslated: incoming.isTranslated,
+        }
+      : incoming;
     return next;
   }
   if (!incoming.id.startsWith('temp-')) {

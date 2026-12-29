@@ -14,7 +14,7 @@ import { MessageMenu } from '@/components/team-chat/MessageMenu';
 import { AreaHeader, HeaderButton, Icon, Notice } from '@/components/ui/panel-ui';
 import { usePermission } from '@/lib/auth-context';
 import { copyText } from '@/lib/bt-code-cache';
-import { chatUi, dayLabel } from '@/lib/chat-ui';
+import { chatUi, dayLabel, isOnMarkedText } from '@/lib/chat-ui';
 import {
   deleteDirectMessage,
   isDirectPhoto,
@@ -270,7 +270,7 @@ export function PrivateTalk({ personId, onBack }: { personId: string; onBack: ()
                   <div
                     className={clsx('flex', msg.mine && 'justify-end', !newDay && (first ? 'mt-2.5' : 'mt-[3px]'))}
                     onContextMenu={(e) => {
-                      if (msg.deleted || sending || (e.target as Element).closest('a')) return;
+                      if (msg.deleted || sending || (e.target as Element).closest('a') || isOnMarkedText(e)) return;
                       e.preventDefault();
                       setMenu({ message: msg, x: e.clientX, y: e.clientY });
                     }}

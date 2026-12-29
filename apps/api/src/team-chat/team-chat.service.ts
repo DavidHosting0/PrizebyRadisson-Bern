@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
 import { PermissionCode, User } from '@prisma/client';
 import {
   isAllowedTeamChatUploadMime,
@@ -23,10 +23,15 @@ import { S3Service } from '../storage/s3.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { type ChatReader, splitChatRecipients } from '../notifications/chat-recipients';
 import { type ChatMessageInfo, NotificationsService } from '../notifications/notifications.service';
+import { CONTEXT_MAX_AGE_MS, CONTEXT_MESSAGES } from '../translation/chat-prompt';
 import { TranslationService } from '../translation/translation.service';
 
-/** How long the live update and the notifications wait for the translations of a new message. */
+/** How long the notifications wait for the translations of a new message. */
 const TRANSLATION_WAIT_MS = 6_000;
+
+/** After a start, messages of the last days that lack a language are translated. */
+const MISSED_START_DELAY_MS = 30_000;
+const MISSED_MAX_AGE_MS = 3 * 24 * 60 * 60_000;
 
 /** Narrow reaction fields so Prisma never nests `message` (avoids circular JSON on serialize). */
 const messageInclude = {
@@ -114,7 +119,7 @@ const albumPart = (row: {
 type TranslateMode = 'none' | 'cache';
 
 @Injectable()
-export class TeamChatService {
+export class TeamChatService implements OnApplicationBootstrap {
   private readonly log = new Logger(TeamChatService.name);
   private readonly photoSkipCache = new Map<string, { at: number; skip: boolean }>();
   private static readonly PHOTO_SKIP_TTL_MS = 10 * 60_000;
@@ -275,67 +280,27 @@ export class TeamChatService {
     }));
   }
 
+  /** The stored translation of a message, or the message as it was written. Never asks Claude. */
   private async resolveTranslatedBody(
     messageId: string,
     body: string,
-    sourceLocale: string | null,
-    mentions: MentionRow[],
     targetLocale: SupportedLocale,
     mode: TranslateMode = 'cache',
     transCache?: Map<string, string>,
   ): Promise<{ displayBody: string; bodyTranslated: string | null; isTranslated: boolean }> {
-    if (!body.trim()) {
-      return { displayBody: '', bodyTranslated: null, isTranslated: false };
-    }
-
-    if (mode === 'none') {
-      return { displayBody: body, bodyTranslated: null, isTranslated: false };
-    }
-
-    const detected = this.translation.detectLocale(body);
-    if (detected === targetLocale) {
-      return { displayBody: body, bodyTranslated: null, isTranslated: false };
-    }
-
-    let cachedBody: string | undefined;
-    if (transCache) {
-      cachedBody = transCache.get(messageId);
-    } else {
-      const cached = await this.prisma.teamChatMessageTranslation.findUnique({
-        where: { messageId_locale: { messageId, locale: targetLocale } },
-      });
-      cachedBody = cached?.body;
-    }
-
-    // DB is the only source of truth on read — never call Claude from list/polls.
-    if (cachedBody != null) {
-      if (cachedBody === body) {
-        return { displayBody: body, bodyTranslated: null, isTranslated: false };
+    if (mode === 'cache' && body) {
+      const translated = transCache
+        ? transCache.get(messageId)
+        : (
+            await this.prisma.teamChatMessageTranslation.findUnique({
+              where: { messageId_locale: { messageId, locale: targetLocale } },
+            })
+          )?.body;
+      if (translated && translated !== body) {
+        return { displayBody: translated, bodyTranslated: body, isTranslated: true };
       }
-      if (!this.translation.translationLooksPlausible(cachedBody, targetLocale)) {
-        return { displayBody: body, bodyTranslated: null, isTranslated: false };
-      }
-      return { displayBody: cachedBody, bodyTranslated: body, isTranslated: true };
     }
-
-    void sourceLocale;
-    void mentions;
     return { displayBody: body, bodyTranslated: null, isTranslated: false };
-  }
-
-  /** One row per (message, locale) — real translation or identity skip marker. */
-  private async persistTranslation(
-    messageId: string,
-    locale: SupportedLocale,
-    body: string,
-    transCache?: Map<string, string>,
-  ) {
-    await this.prisma.teamChatMessageTranslation.upsert({
-      where: { messageId_locale: { messageId, locale } },
-      create: { messageId, locale, body },
-      update: { body },
-    });
-    transCache?.set(messageId, body);
   }
 
   private async mapMessage(
@@ -349,8 +314,6 @@ export class TeamChatService {
     const { displayBody, bodyTranslated, isTranslated } = await this.resolveTranslatedBody(
       row.id,
       row.body,
-      row.sourceLocale,
-      row.mentions,
       targetLocale,
       mode,
       transCache,
@@ -370,14 +333,12 @@ export class TeamChatService {
           deleted: true,
         };
       } else {
-        const replyMentions: MentionRow[] = [];
+        // Also under a message just sent: the one it answers was translated long ago.
         const replyTranslation = await this.resolveTranslatedBody(
           row.replyTo.id,
           row.replyTo.body,
-          null,
-          replyMentions,
           targetLocale,
-          mode,
+          'cache',
           transCache,
         );
         const replyPhotoUrls = messagePhotoKeys(row.replyTo)
@@ -396,11 +357,6 @@ export class TeamChatService {
       }
     }
 
-    const sourceLocale = row.body.trim()
-      ? this.translation.detectLocale(row.body) ??
-        (isSupportedLocale(row.sourceLocale) ? row.sourceLocale : null)
-      : null;
-
     const photoUrls = messagePhotoKeys(row)
       .map((key) => urls.photos.get(key) ?? '')
       .filter(Boolean);
@@ -409,7 +365,7 @@ export class TeamChatService {
       id: row.id,
       body: displayBody,
       bodyTranslated,
-      sourceLocale,
+      sourceLocale: isSupportedLocale(row.sourceLocale) ? row.sourceLocale : null,
       isTranslated,
       photoUrl: photoUrls[0] ?? null,
       photoUrls,
@@ -457,7 +413,6 @@ export class TeamChatService {
     ]);
     const transCache = new Map(translationRows.map((t) => [t.messageId, t.body]));
 
-    // Read-only: translations are written once on create. Never Claude here.
     const mapped = await Promise.all(
       rows.map((r) => this.mapMessage(r, viewer.id, urls, targetLocale, 'cache', transCache)),
     );
@@ -465,67 +420,87 @@ export class TeamChatService {
   }
 
   /**
-   * Translate a message into every UI locale exactly once and persist.
-   * No-op when all locales already exist in DB — never re-calls Claude for that message.
-   * @returns true if a Claude call was made
+   * Translates a message into every language of the app and stores it. A language in which it
+   * reads the same gets the text as it was written, so that a missing row means "not done yet".
    */
-  async ensureMessageFullyTranslated(messageId: string): Promise<boolean> {
+  async translateMessage(messageId: string): Promise<{ complete: boolean; texts: Record<string, string> }> {
     const row = await this.prisma.teamChatMessage.findUnique({
       where: { id: messageId },
       include: {
         mentions: { include: { user: { select: userPublicSelect } } },
-        translations: { select: { locale: true } },
+        replyTo: { select: { id: true, body: true, deletedAt: true } },
       },
     });
-    if (!row || row.deletedAt || !row.body.trim()) return false;
+    if (!row || row.deletedAt || !row.body.trim()) return { complete: true, texts: {} };
 
-    const have = new Set(row.translations.map((t) => t.locale));
-    if (SUPPORTED_LOCALES.every((locale) => have.has(locale))) {
-      return false;
-    }
+    const before = await this.prisma.teamChatMessage.findMany({
+      where: {
+        deletedAt: null,
+        body: { not: '' },
+        createdAt: { lt: row.createdAt, gte: new Date(row.createdAt.getTime() - CONTEXT_MAX_AGE_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: CONTEXT_MESSAGES,
+      select: { id: true, body: true, authorId: true },
+    });
+    const { sourceLocale, byLocale, complete } = await this.translation.translateChatBodyToAllLocales(row.body, {
+      mentions: this.mentionDtos(row.mentions),
+      context: {
+        replyTo: row.replyTo && !row.replyTo.deletedAt ? row.replyTo.body : undefined,
+        before: before
+          .filter((m) => m.id !== row.replyTo?.id)
+          .reverse()
+          .map((m) => ({ sameAuthor: m.authorId === row.authorId, text: m.body })),
+      },
+    });
 
-    const detected =
-      (isSupportedLocale(row.sourceLocale) ? row.sourceLocale : null) ??
-      this.translation.detectLocale(row.body);
+    const done = complete ? [...SUPPORTED_LOCALES] : [...byLocale.keys()];
+    await this.prisma.$transaction([
+      ...(sourceLocale
+        ? [this.prisma.teamChatMessage.update({ where: { id: row.id }, data: { sourceLocale } })]
+        : []),
+      ...done.map((locale) => {
+        const body = byLocale.get(locale) ?? row.body;
+        return this.prisma.teamChatMessageTranslation.upsert({
+          where: { messageId_locale: { messageId: row.id, locale } },
+          create: { messageId: row.id, locale, body },
+          update: { body },
+        });
+      }),
+    ]);
+    return { complete, texts: Object.fromEntries(byLocale) };
+  }
 
-    // Persist source-language identity without Claude.
-    if (detected && !have.has(detected)) {
-      await this.persistTranslation(row.id, detected, row.body);
-      have.add(detected);
-    }
-    // Uncertain source: still mark nothing as identity until model returns.
-
-    let missing = SUPPORTED_LOCALES.filter((locale) => !have.has(locale));
-    if (missing.length === 0) return false;
-
-    if (this.translation.isRateLimited()) return false;
-
-    try {
-      const { sourceLocale, byLocale } = await this.translation.translateChatBodyToAllLocales(
-        row.body,
-        this.mentionDtos(row.mentions),
-        detected,
-        missing,
+  onApplicationBootstrap(): void {
+    const start = new Date();
+    setTimeout(() => {
+      this.translateMissed(start).catch((e) =>
+        this.log.warn(`team_chat missed translations: ${e instanceof Error ? e.message : String(e)}`),
       );
-      if (sourceLocale && sourceLocale !== row.sourceLocale) {
-        void this.prisma.teamChatMessage
-          .update({ where: { id: row.id }, data: { sourceLocale } })
-          .catch(() => undefined);
-        if (!have.has(sourceLocale)) {
-          await this.persistTranslation(row.id, sourceLocale, row.body);
-          have.add(sourceLocale);
-        }
-      }
-      for (const [locale, body] of byLocale) {
-        await this.persistTranslation(row.id, locale, body);
-        have.add(locale);
-      }
-      return true;
-    } catch (e) {
-      this.log.warn(
-        `ensureMessageFullyTranslated failed: ${e instanceof Error ? e.message : String(e)}`,
-      );
-      return false;
+    }, MISSED_START_DELAY_MS).unref();
+  }
+
+  /**
+   * Messages of the days before that lack a language: the server was restarted before their
+   * translation was there, or Claude could not be reached for long.
+   */
+  async translateMissed(before: Date): Promise<void> {
+    const rows = await this.prisma.teamChatMessage.findMany({
+      where: {
+        deletedAt: null,
+        body: { not: '' },
+        createdAt: { gte: new Date(before.getTime() - MISSED_MAX_AGE_MS), lt: before },
+        OR: SUPPORTED_LOCALES.map((locale) => ({ translations: { none: { locale } } })),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 500,
+      select: { id: true },
+    });
+    let failed = 0;
+    for (const { id } of rows) {
+      const { complete } = await this.translateMessage(id);
+      if (!complete) failed += 1;
+      if (failed >= 3) return;
     }
   }
 
@@ -660,7 +635,6 @@ export class TeamChatService {
     }
     const validMentionIds = await mentionPromise;
 
-    const detected = text ? this.translation.detectLocale(text) : null;
     const primaryKey = photoKeys[0] ?? null;
     const msg = await this.prisma.teamChatMessage.create({
       data: {
@@ -669,7 +643,6 @@ export class TeamChatService {
         photoS3Keys: photoKeys,
         authorId: user.id,
         replyToId: replyToId ?? null,
-        sourceLocale: detected,
         ...(validMentionIds.length > 0
           ? {
               mentions: {
@@ -683,15 +656,10 @@ export class TeamChatService {
 
     const row = msg as unknown as MessageRow;
 
-    // Kick off Claude immediately (parallel with media URLs) for near-live translation.
-    const translatePromise = text
-      ? this.ensureMessageFullyTranslated(row.id).catch((e) => {
-          this.log.warn(
-            `translate-on-create failed: ${e instanceof Error ? e.message : String(e)}`,
-          );
-          return false;
-        })
-      : Promise.resolve(false);
+    // Ask Claude immediately, at the same time as the media URLs.
+    const translating = text ? this.translateMessage(row.id) : Promise.resolve({ complete: true, texts: {} });
+    // Waited for below; until then a failure must not count as unhandled.
+    translating.catch(() => undefined);
 
     const urls = await this.buildMediaUrlMap([row], { verifyPhotos: false });
     const targetLocale = resolveLocale(lang, user.preferredLocale);
@@ -721,24 +689,34 @@ export class TeamChatService {
     }
 
     // 1) Broadcast original immediately so everyone sees the message live.
-    try {
-      this.realtime.emitTeamChatMessage({
-        ...mapped,
-        body: text || row.body,
+    const live = {
+      ...mapped,
+      // The message it answers goes out in all languages, everybody reads it in their own.
+      replyTo: mapped.replyTo && {
+        ...mapped.replyTo,
+        body: mapped.replyTo.bodyTranslated ?? mapped.replyTo.body,
         bodyTranslated: null,
-        isTranslated: false,
-        translationsByLocale: {},
-      });
+        translationsByLocale: mapped.replyTo.deleted ? {} : await this.storedTranslations(mapped.replyTo.id),
+      },
+    };
+    try {
+      this.realtime.emitTeamChatMessage({ ...live, translationsByLocale: {} });
     } catch (e) {
       this.log.warn(`team_chat broadcast failed: ${e instanceof Error ? e.message : String(e)}`);
     }
 
     // 2) When translations land, re-emit — clients swap to their UI language in place.
-    // The notifications wait for them too, so everybody gets the preview in their language.
-    const translationsReady = this.finishTranslateAndRebroadcast(row, urls, text, translatePromise).catch((e) => {
-      this.log.warn(`team_chat translations failed: ${e instanceof Error ? e.message : String(e)}`);
-      return {};
-    });
+    // The notifications wait a moment for them too, so everybody gets the preview in their language.
+    const translated = translating
+      .then(async ({ texts }) => {
+        if (Object.keys(texts).length > 0) await this.rebroadcastTranslated(live, texts);
+        return texts;
+      })
+      .catch((e): Record<string, string> => {
+        this.log.warn(`team_chat translations failed: ${e instanceof Error ? e.message : String(e)}`);
+        return {};
+      });
+    const translationsReady = waitAtMost(TRANSLATION_WAIT_MS, translated, {});
 
     void Promise.all([this.listChatReaders(user.id), translationsReady])
       .then(async ([readers, translations]) => {
@@ -827,43 +805,22 @@ export class TeamChatService {
     return id ? { id, mediaKeys } : null;
   }
 
-  /**
-   * Await in-flight translation, then push translationsByLocale for in-place UI update.
-   * Returns the translations, or none when they take too long or fail.
-   */
-  private async finishTranslateAndRebroadcast(
-    row: MessageRow,
-    urls: { avatars: Map<string, string>; photos: Map<string, string> },
-    text: string,
-    translatePromise: Promise<boolean>,
-  ): Promise<Record<string, string>> {
-    if (!text) return {};
-    await waitAtMost(TRANSLATION_WAIT_MS, translatePromise, false);
+  /** Sends a message again with its translations. They can come minutes after the message itself. */
+  private async rebroadcastTranslated(live: { id: string }, translationsByLocale: Record<string, string>) {
+    const current = await this.prisma.teamChatMessage.findUnique({
+      where: { id: live.id },
+      select: { deletedAt: true },
+    });
+    if (!current || current.deletedAt) return;
+    this.realtime.emitTeamChatMessage({ ...live, translationsByLocale });
+  }
 
-    const translationRows = await this.prisma.teamChatMessageTranslation.findMany({
-      where: { messageId: row.id },
+  private async storedTranslations(messageId: string): Promise<Record<string, string>> {
+    const rows = await this.prisma.teamChatMessageTranslation.findMany({
+      where: { messageId },
       select: { locale: true, body: true },
     });
-    const translationsByLocale = Object.fromEntries(
-      translationRows
-        .filter((t) => t.body.trim() && t.body !== text)
-        .map((t) => [t.locale, t.body]),
-    );
-    if (Object.keys(translationsByLocale).length === 0) return {};
-
-    const base = await this.mapMessage(row, row.author.id, urls, 'en', 'none');
-    try {
-      this.realtime.emitTeamChatMessage({
-        ...base,
-        body: text,
-        bodyTranslated: null,
-        isTranslated: false,
-        translationsByLocale,
-      });
-    } catch (e) {
-      this.log.warn(`team_chat rebroadcast failed: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    return translationsByLocale;
+    return Object.fromEntries(rows.map((t) => [t.locale, t.body]));
   }
 
   async toggleReaction(messageId: string, emojiRaw: string, user: User, keep = false) {

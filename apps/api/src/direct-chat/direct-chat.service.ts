@@ -33,6 +33,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { S3Service } from '../storage/s3.service';
 import { chatPermissionInclude, hasChatPermission } from '../team-chat/chat-permission';
 import { normalizeEmoji } from '../team-chat/normalize-emoji';
+import { type ChatContext, CONTEXT_MAX_AGE_MS, CONTEXT_MESSAGES } from '../translation/chat-prompt';
 import { TranslationService } from '../translation/translation.service';
 
 /** How long the notification waits for the translation of a new message. */
@@ -478,13 +479,13 @@ export class DirectChatService {
   }
 
   /** The saved translation, or null when the text is already in that language or nothing came back. */
-  private async translate(row: { id: string; body: string }, locale: SupportedLocale): Promise<string | null> {
-    // Nothing to translate in a room number, a time or an emoji.
-    if (!/\p{L}{2}/u.test(row.body)) return null;
-    const detected = this.translation.detectLocale(row.body);
-    if (detected === locale) return null;
+  private async translate(row: MessageRow, locale: SupportedLocale): Promise<string | null> {
+    if (!row.body) return null;
     try {
-      const { byLocale } = await this.translation.translateChatBodyToAllLocales(row.body, [], detected, [locale]);
+      const { byLocale } = await this.translation.translateChatBodyToAllLocales(row.body, {
+        only: [locale],
+        context: await this.contextOf(row),
+      });
       const body = byLocale.get(locale)?.trim();
       if (!body || body === row.body) return null;
       await this.prisma.directMessageTranslation.create({ data: { messageId: row.id, locale, body } });
@@ -495,6 +496,26 @@ export class DirectChatService {
       this.log.warn(`Private message not translated: ${e instanceof Error ? e.message : String(e)}`);
     }
     return null;
+  }
+
+  /** The messages just before a new one: they help to understand it. */
+  private async contextOf(row: MessageRow): Promise<ChatContext> {
+    const before = await this.prisma.directMessage.findMany({
+      where: {
+        conversationId: row.conversationId,
+        deletedAt: null,
+        body: { not: '' },
+        id: { notIn: row.replyToId ? [row.id, row.replyToId] : [row.id] },
+        createdAt: { lte: row.createdAt, gte: new Date(row.createdAt.getTime() - CONTEXT_MAX_AGE_MS) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: CONTEXT_MESSAGES,
+      select: { body: true, authorId: true },
+    });
+    return {
+      replyTo: row.replyTo?.body,
+      before: before.reverse().map((m) => ({ sameAuthor: m.authorId === row.authorId, text: m.body })),
+    };
   }
 
   private async lastMessages(chatIds: string[], locale: SupportedLocale) {

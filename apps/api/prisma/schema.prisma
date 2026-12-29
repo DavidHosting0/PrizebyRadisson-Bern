@@ -1614,7 +1614,7 @@ model TeamChatMessageTranslation {
   messageId String
   message   TeamChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   locale    String
-  body      String          @db.VarChar(2000)
+  body      String
   createdAt DateTime        @default(now())
 
   @@unique([messageId, locale])

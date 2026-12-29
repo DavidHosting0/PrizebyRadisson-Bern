@@ -144,7 +144,7 @@ export class DamageReportsService {
   /** Stores the description in the other languages. Never rejects: without a translation people read it as written. */
   private async translateDescription({ id, description }: NewReport): Promise<Record<string, string>> {
     try {
-      const { byLocale } = await this.translation.translateChatBodyToAllLocales(description, []);
+      const { byLocale } = await this.translation.translateChatBodyToAllLocales(description);
       const descriptionTranslations = Object.fromEntries(byLocale);
       if (byLocale.size > 0) {
         await this.prisma.roomDamageReport.update({ where: { id }, data: { descriptionTranslations } });

@@ -106,12 +106,12 @@ export const AI_MODULES: Record<AiModuleId, AiModuleInfo> = {
 export type AiTranslateTestResult = {
   /** The translation, or the text itself when it already is in the target language. */
   text: string;
-  /** Language the app detected in the text (null = not sure). */
+  /** Language Claude recognised in the text (null = none of the app's languages). */
   sourceLocale: SupportedLocale | null;
-  /** false when the text already was in the target language, so no call went to Claude. */
+  /** false when the text already was in the target language. */
   translated: boolean;
-  /** Model that wrote the translation; null when no call was needed. */
-  model: string | null;
+  /** Model that wrote the translation. */
+  model: string;
 };
 
 export type AiKeyTestResult = {
