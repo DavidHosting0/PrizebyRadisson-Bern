@@ -159,7 +159,6 @@ function readReservation(concepts: string[]): FolioReservation | null {
     departure,
     adults: count(row.NumPax1),
     children: count(row.NumPax2) + count(row.NumPax3) + count(row.NumPax4),
-    canAdd: row.EnableAddCharge !== false,
     booked: bookedCharges(folio, concepts),
   };
 }

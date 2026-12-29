@@ -421,7 +421,6 @@ const tr: ExtensionMessages = {
     adults: 'Yetişkinler',
     children: '12 yaşa kadar çocuklar',
     alreadyOnFolio: 'Folioda zaten var: {{list}}',
-    notAllowed: 'EMMA bu rezervasyona yeni ücret eklenmesine izin vermiyor.',
     rejected: 'Hiçbir şey eklenmedi. EMMA’nın mesajı: {{message}}',
     unknown: 'EMMA’dan net bir yanıt gelmedi. Lütfen önce folioda ücretlerin olup olmadığına bakın.',
     otherReservation: 'Bu rezervasyon artık EMMA’da açık değil. Hiçbir şey eklenmedi.',

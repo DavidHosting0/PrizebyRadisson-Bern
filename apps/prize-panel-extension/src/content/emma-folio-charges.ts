@@ -247,7 +247,7 @@ function closeCard(returnFocus = false) {
 async function openCard(kind: FcKind) {
   // Read again: guests, dates or charges may have changed since the buttons were drawn.
   const reservation = await readReservation();
-  if (!reservation?.canAdd) return;
+  if (!reservation) return;
   shown = reservation;
   card = {
     kind,
@@ -377,19 +377,19 @@ function onPointerDownOutside(event: Event) {
 
 /* ---------- Buttons ---------- */
 
+/**
+ * The buttons are never locked. They used to follow EMMA's EnableAddCharge, which is false once the guest
+ * is checked in, and the reception needs them then too. If EMMA refuses a booking, the card shows its reason.
+ */
 function paintButtons() {
   if (!ui) return;
   window.clearTimeout(doneTimer);
   doneTimer = 0;
-  const canAdd = shown?.canAdd !== false;
   for (const kind of FC_KINDS) {
     const slot = ui.querySelector(`[data-slot="${kind}"]`);
     if (!slot) continue;
     slot.querySelector('.pb-fc-open')?.remove();
     slot.insertAdjacentHTML('afterbegin', folioButtonHtml(kind, msgs));
-    const button = slot.querySelector<HTMLButtonElement>('.pb-fc-open')!;
-    button.disabled = !canAdd;
-    if (!canAdd) button.title = msgs.emmaCharges.notAllowed;
   }
 }
 
@@ -489,11 +489,10 @@ async function tick() {
     }
     if (!mount()) return;
     const other = shown?.reservationId !== reservation.reservationId;
-    const changed = other || shown?.canAdd !== reservation.canAdd;
     shown = reservation;
-    if (changed) {
+    if (other) {
       closeCard();
-      if (other || !doneTimer) paintButtons();
+      paintButtons();
     }
     host!.style.visibility = !card && emmaDialogOpen() ? 'hidden' : '';
     place();

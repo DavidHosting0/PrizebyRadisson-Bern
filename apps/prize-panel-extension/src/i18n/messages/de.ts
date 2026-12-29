@@ -421,7 +421,6 @@ const de: ExtensionMessages = {
     adults: 'Erwachsene',
     children: 'Kinder bis 12',
     alreadyOnFolio: 'Schon auf dem Folio: {{list}}',
-    notAllowed: 'EMMA lässt bei dieser Reservierung keine neuen Charges zu.',
     rejected: 'Nichts gebucht. EMMA meldet: {{message}}',
     unknown: 'Keine klare Antwort von EMMA. Bitte zuerst im Folio nachsehen, ob die Charges schon da sind.',
     otherReservation: 'Diese Reservierung ist in EMMA nicht mehr offen. Es wurde nichts gebucht.',
