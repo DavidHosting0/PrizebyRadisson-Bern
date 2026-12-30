@@ -967,3 +967,9 @@ export function dayLabel(iso: string, preferredLocale?: string | null): string {
                 : 'de-CH';
   return d.toLocaleDateString(tag, { weekday: 'short', day: 'numeric', month: 'short' });
 }
+
+/** The mouse is on marked text: there the menu of the browser is wanted, it can copy the text. */
+export function isOnMarkedText(e: { target: EventTarget }): boolean {
+  const marked = window.getSelection();
+  return !!marked && !marked.isCollapsed && marked.containsNode(e.target as Node, true);
+}

@@ -150,9 +150,9 @@ describe('photos sent one after the other', () => {
         notifyTeamChatMessage: async (m: { id: string; mediaKeys: string[] }) => told.push(`${m.id}: ${m.mediaKeys.length}`),
         updateAlbum: async (id: string, keys: string[]) => told.push(`${id} now ${keys.map((k) => k.slice(10)).join('')}`),
       } as never,
-      { detectLocale: () => 'de', translateToAllLocales: async () => ({}) } as never,
+      {} as never,
     );
-    Object.assign(service, { ensureMessageFullyTranslated: async () => true });
+    Object.assign(service, { translateMessage: async () => ({ complete: true, texts: {} }) });
     const post = async (author: string, body: string, photos: string, seconds: number, replyTo?: string) => {
       now += seconds * 1000;
       const user = { id: author, name: author, preferredLocale: 'de' };

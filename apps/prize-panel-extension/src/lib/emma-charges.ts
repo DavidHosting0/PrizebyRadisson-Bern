@@ -23,8 +23,6 @@ export type FolioReservation = {
   adults: number;
   /** Children and babies: everyone who pays the child price. */
   children: number;
-  /** False when EMMA itself does not allow new charges here. */
-  canAdd: boolean;
   /** Charges with one of our codes that are already on a folio. */
   booked: Array<{ concept: string; date: string | null; quantity: number }>;
 };

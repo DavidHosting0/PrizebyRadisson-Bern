@@ -443,15 +443,16 @@ test('damage goes to the technicians, with the kind of damage and the descriptio
   assert.equal((rows[0]!.metadata.bodyParams as Record<string, string>).damageTypeKey, 'BATHROOM');
 });
 
-test('an announcement keeps its own words; without text it names the author', async () => {
+test('an announcement reaches everybody in their language; without text it names the author', async () => {
   const { service, rows } = notifications();
-  await service.notifyAnnouncement({ id: 'a1', title: 'Teamfest', body: 'Freitag 18 Uhr' }, 'Ada', ['bea', 'tom']);
-  await service.notifyAnnouncement({ id: 'a2', title: 'Umfrage', body: '' }, 'Ada', ['bea']);
+  const translations = { pl: { title: 'Impreza', body: 'Piątek 18:00' } };
+  await service.notifyAnnouncement({ id: 'a1', title: 'Teamfest', body: 'Freitag 18 Uhr', translations }, 'Ada', ['bea', 'tom']);
+  await service.notifyAnnouncement({ id: 'a2', title: 'Umfrage', body: '', translations: {} }, 'Ada', ['bea']);
   assert.deepEqual(
     rows.map((r) => [r.title, r.body, r.linkPath]),
     [
       ['Ankündigung · Teamfest', 'Freitag 18 Uhr', '/s/chat'],
-      ['Ogłoszenie · Teamfest', 'Freitag 18 Uhr', '/t/chat'],
+      ['Ogłoszenie · Impreza', 'Piątek 18:00', '/t/chat'],
       ['Ankündigung · Umfrage', 'Von Ada', '/s/chat'],
     ],
   );

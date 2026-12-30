@@ -3,7 +3,7 @@ import type { SupportedLocale } from '@housekeeping/shared';
 import { type ShiftHandoverNote, UserRole } from '@prisma/client';
 import type { AuthenticatedUser } from '../common/types/authenticated-user';
 import { PrismaService } from '../prisma/prisma.service';
-import { TranslationService } from '../translation/translation.service';
+import { type TranslateOptions, TranslationService } from '../translation/translation.service';
 
 type Texts = Partial<Record<SupportedLocale, string>>;
 
@@ -48,7 +48,7 @@ export class HandoverNotesService {
     const notes = await this.prisma.shiftHandoverNote.findMany({ where: { handoverId }, orderBy: { createdAt: 'asc' } });
     return Promise.all(
       notes.map(async (note) => ({
-        text: (note.texts as Texts).en ?? (await this.translate(note, ['en'])).en ?? note.body,
+        text: (note.texts as Texts).en ?? (await this.translate(note, { only: ['en'], once: true })).en ?? note.body,
         userId: note.createdByUserId,
         at: note.createdAt,
       })),
@@ -56,9 +56,9 @@ export class HandoverNotesService {
   }
 
   /** Never rejects: without a translation people see the note as typed. */
-  private async translate(note: ShiftHandoverNote, only?: SupportedLocale[]): Promise<Texts> {
+  private async translate(note: ShiftHandoverNote, options?: TranslateOptions): Promise<Texts> {
     try {
-      const { sourceLocale, byLocale } = await this.translation.translateChatBodyToAllLocales(note.body, [], null, only);
+      const { sourceLocale, byLocale } = await this.translation.translateChatBodyToAllLocales(note.body, options);
       const texts: Texts = { ...(sourceLocale && { [sourceLocale]: note.body }), ...Object.fromEntries(byLocale) };
       // Gone when the note was deleted in the meantime.
       await this.prisma.shiftHandoverNote.updateMany({ where: { id: note.id }, data: { texts: { ...(note.texts as Texts), ...texts } } });

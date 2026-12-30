@@ -18,6 +18,7 @@ import {
   formatDayLabel,
   hasTouchKeyboard,
   isNearLatest,
+  isOnMarkedText,
   sameDay,
 } from '@/components/team-chat/chat-helpers';
 import { MessageContextMenu, MessageMenuScrim } from '@/components/team-chat/MessageContextMenu';
@@ -345,7 +346,7 @@ export function DirectChatView({
                   <div
                     className={clsx('dm-line', m.mine && 'is-right', first && 'is-first')}
                     onContextMenu={(e) => {
-                      if ((e.target as Element).closest('a')) return;
+                      if ((e.target as Element).closest('a') || isOnMarkedText(e)) return;
                       e.preventDefault();
                       openMenu(m, e.clientX, e.clientY);
                     }}

@@ -15,8 +15,11 @@ export type ChatAnnouncementPollOption = {
 
 export type ChatAnnouncement = {
   id: string;
+  /** All texts are in the reader's language. */
   title: string;
   body: string;
+  /** The texts as the author wrote them, when they were translated for the reader. */
+  original: { title: string; body: string; answers: string[] } | null;
   createdAt: string;
   expiresAt: string;
   author: { id: string; name: string };
@@ -29,6 +32,14 @@ export type ChatAnnouncement = {
     options: ChatAnnouncementPollOption[];
   } | null;
 };
+
+/** The announcement in the words of its author. */
+export function asWritten(a: ChatAnnouncement): ChatAnnouncement {
+  if (!a.original) return a;
+  const { title, body, answers } = a.original;
+  const options = a.poll?.options.map((o, i) => ({ ...o, label: answers[i] ?? o.label })) ?? [];
+  return { ...a, title, body, poll: a.poll && { ...a.poll, options } };
+}
 
 export type CreateChatAnnouncementInput = {
   title: string;

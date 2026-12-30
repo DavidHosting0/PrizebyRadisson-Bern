@@ -829,7 +829,7 @@
       "pollMultiple": "Permitir varias respuestas",
       "pollMultipleHint": "se permiten varias respuestas",
       "pollBadge": "Votación",
-      "hint": "Todos verán el anuncio en una ventana la próxima vez que abran PrizeBern y después en rojo arriba en el chat.",
+      "hint": "Todos verán el anuncio en su idioma: en una ventana la próxima vez que abran PrizeBern y después en rojo arriba en el chat.",
       "publish": "Publicar",
       "publishing": "Publicando…",
       "errorTitle": "Escribe un título.",

@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { Icon } from '@/components/ui/Icon';
+import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth-context';
 import { announcementUi, type AnnouncementUiStrings } from '@/lib/announcement-ui';
+import { chatUi } from '@/lib/chat-ui';
 import {
+  asWritten,
   isOnPrizeBernSite,
   useChatAnnouncementActions,
   useChatAnnouncements,
@@ -174,6 +177,10 @@ function AnnouncementDialog({
   const remaining = useRemainingLabel(ui, announcement.expiresAt);
   const [secondsLeft, setSecondsLeft] = useState(mode === 'popup' ? POPUP_LOCK_SECONDS : 0);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const { m } = useI18n();
+  const chat = chatUi(ui.locale);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const shown = showOriginal ? asWritten(announcement) : announcement;
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -227,17 +234,30 @@ function AnnouncementDialog({
             id={`pb-announcement-${announcement.id}`}
             className="break-words text-[15px] font-semibold leading-snug text-p-text"
           >
-            {announcement.title}
+            {shown.title}
           </h2>
           <p className="mt-0.5 text-[11px] text-p-muted">
             {ui.byAuthor(announcement.author.name)} · {date}
           </p>
-          {announcement.body && (
-            <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-p-text">
-              {announcement.body}
+          {announcement.original && (
+            <p className="mt-0.5 flex items-center gap-1 text-[11px] text-p-muted">
+              <Icon name="translate" size={15} />
+              <span className="min-w-0 truncate">{showOriginal ? m.direct.originalText : m.direct.aiTranslated}</span>
+              <button
+                type="button"
+                onClick={() => setShowOriginal((v) => !v)}
+                className="shrink-0 pl-1.5 font-semibold text-p-text hover:underline"
+              >
+                {showOriginal ? chat.showTranslation : chat.showOriginal}
+              </button>
             </p>
           )}
-          <AnnouncementPoll announcement={announcement} isAdmin={isAdmin} ui={ui} />
+          {shown.body && (
+            <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-p-text">
+              {shown.body}
+            </p>
+          )}
+          <AnnouncementPoll announcement={shown} isAdmin={isAdmin} ui={ui} />
         </div>
 
         <div className="flex items-center gap-2 border-t border-p-line px-3 py-2">

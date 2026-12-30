@@ -46,7 +46,7 @@ export class EmmaRoomsDto {
   @Type(() => EmmaRoomDto)
   rooms!: EmmaRoomDto[];
 
-  /** From extension 1.1.62 on. */
+  /** From extension 1.1.65 on. */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(400)

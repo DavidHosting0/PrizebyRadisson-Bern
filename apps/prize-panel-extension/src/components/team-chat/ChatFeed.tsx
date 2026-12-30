@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useMemo, type MouseEvent, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Avatar } from '@/components/Avatar';
 import { api } from '@/lib/api';
 import { usePermission } from '@/lib/auth-context';
 import { chatUi, type ChatUiStrings } from '@/lib/chat-ui';
 import { setOpenStrip, useOpenStrip } from '@/lib/open-strip';
+import { openPhotos } from '@/lib/photos';
 import { useI18n } from '@/i18n';
 import { Icon } from '@/components/ui/Icon';
 
@@ -136,19 +136,13 @@ export function AuthorLine({
   );
 }
 
-export function PhotoLightbox({ url, alt, onClose }: { url: string; alt: string; onClose: () => void }) {
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4"
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-    >
-      <img src={url} alt={alt} className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
-    </div>,
-    document.body,
-  );
+/** A finished card closes with a click anywhere on it, just as its line opened with one. Marked text stays marked. */
+function foldOnClick(onCollapse?: () => void) {
+  if (!onCollapse) return undefined;
+  return (e: MouseEvent<HTMLElement>) => {
+    if ((e.target as Element).closest('button') || window.getSelection()?.toString()) return;
+    onCollapse();
+  };
 }
 
 function FoldButton({ onClick, label }: { onClick: () => void; label: string }) {
@@ -167,6 +161,7 @@ export function DamageCard({
   pending,
   flash,
   author,
+  time,
   onStatus,
   onCollapse,
 }: {
@@ -176,14 +171,26 @@ export function DamageCard({
   pending: boolean;
   flash?: boolean;
   author?: ReactNode;
+  time: string;
   onStatus: (status: DamageStatus) => void;
   onCollapse?: () => void;
 }) {
-  const [photoOpen, setPhotoOpen] = useState(false);
   const step = Math.max(0, DAMAGE_STATUSES.indexOf(dmg.status as DamageStatus));
   const next = DAMAGE_STATUSES[step + 1];
+  const openPhoto = (url: string, keyboard: boolean) =>
+    void openPhotos({
+      urls: [url],
+      videos: [false],
+      index: 0,
+      name: dmg.reportedBy.name,
+      avatarUrl: dmg.reportedBy.avatarUrl,
+      time,
+      alt: ui.photoAlt,
+      labels: { close: ui.close, prev: ui.prevPhoto, next: ui.nextPhoto },
+      keyboard,
+    });
   return (
-    <div className={clsx('ch-card', flash && 'is-flash')}>
+    <div className={clsx('ch-card', onCollapse && 'is-foldable', flash && 'is-flash')} onClick={foldOnClick(onCollapse)}>
       {author}
       <div className="flex items-start gap-2">
         <span className="ch-tile"><Icon name="wrench" size={18} /></span>
@@ -191,12 +198,12 @@ export function DamageCard({
           <span className="ch-title">{ui.damageType(dmg.damageType)}</span>
           <span className="ch-sub">{ui.damageShort(dmg.room.roomNumber)}</span>
         </span>
-        {onCollapse && <FoldButton onClick={onCollapse} label={ui.toggleDetails} />}
         {dmg.photoUrl && (
-          <button type="button" onClick={() => setPhotoOpen(true)} className="h-11 w-11 shrink-0 overflow-hidden rounded-[9px] bg-p-tile" aria-label={ui.photoAlt}>
+          <button type="button" onClick={(e) => openPhoto(dmg.photoUrl!, e.detail === 0)} className="h-11 w-11 shrink-0 overflow-hidden rounded-[9px] bg-p-tile" aria-label={ui.photoAlt}>
             <img src={dmg.photoUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
           </button>
         )}
+        {onCollapse && <FoldButton onClick={onCollapse} label={ui.toggleDetails} />}
       </div>
       {dmg.description.trim() && <p className="mt-2 text-[12.5px] leading-[17px] text-p-text">{dmg.description.trim()}</p>}
       <ol className="ch-steps" aria-label={ui.damageReport}>
@@ -209,7 +216,6 @@ export function DamageCard({
           {next === 'ACKNOWLEDGED' ? ui.acknowledge : ui.markDone}
         </button>
       )}
-      {photoOpen && dmg.photoUrl && <PhotoLightbox url={dmg.photoUrl} alt={ui.photoAlt} onClose={() => setPhotoOpen(false)} />}
     </div>
   );
 }
@@ -231,7 +237,7 @@ export function RequestCard({
 }) {
   const claimLine = requestClaimLine(req, ui);
   return (
-    <div className={clsx('ch-card', flash && 'is-flash')}>
+    <div className={clsx('ch-card', onCollapse && 'is-foldable', flash && 'is-flash')} onClick={foldOnClick(onCollapse)}>
       {author}
       <div className="flex items-start gap-2">
         <span className="ch-tile"><Icon name="concierge" size={18} /></span>
