@@ -7,7 +7,7 @@ audience: Rezeption
 where: Linke Leiste › «Schicht» › «To-Do-Liste»
 device: Computer
 version: 1.1
-updated: 2026-12-28
+updated: 2026-12-29
 keywords: To-Do-Liste, Checkliste, Aufgaben, abhaken, besondere Ereignisse, Notiz, Übergabeblatt, drucken, Unterschrift, Schicht übergeben, Übergabe bestätigen, Frühschicht, Spätschicht, Nachtschicht, aktive Schicht, Folgetag, Letzte Übergabe
 related: SCH-01, SCH-03
 ---
@@ -120,7 +120,7 @@ Vertippt? Klicke neben deiner Notiz auf «Löschen» und schreib sie neu. Nach d
 2. **Hinweis lesen.** Sind noch Aufgaben offen, steht das im gelben Kasten (A). Du kannst trotzdem übergeben.
 3. **Namen eintippen.** Tipp den Namen der nächsten Schicht ins Feld, zum Beispiel „Spätschicht“ (B). Gross- und Kleinschreibung spielen keine Rolle.
 4. **Bestätigen.** Klicke auf «Übergabe bestätigen» (C). Es erscheint „Schicht erfolgreich übergeben.“
-5. **Blatt unterschreiben.** Das Übergabeblatt kommt von selbst aus dem Drucker. Unterschreib es unten und leg es ab.
+5. **Blatt unterschreiben.** Das Übergabeblatt kommt von selbst aus dem Drucker. Unten hat jede Person aus deiner Schicht eine Linie. Unterschreibt alle und legt das Blatt ab.
 
 ```screen
 title: Die Frühschicht übergibt an die Spätschicht
@@ -151,6 +151,7 @@ C: Übergibt die Schicht.
 | Problem | Was du tust |
 | --- | --- |
 | Es kommt kein Übergabeblatt aus dem Drucker. | Papier und Drucker prüfen. Danach unten in der Liste auf «Letztes Übergabeblatt drucken» klicken. |
+| Auf dem Übergabeblatt fehlt jemand aus deiner Schicht. | Die Person steht nicht im Schichtplan und hat nichts abgehakt. Sie unterschreibt neben den anderen. |
 | «Übergabe bestätigen» bleibt grau. | Der Name im Feld stimmt nicht. Genau den Namen eintippen, der über dem Feld steht. |
 | Die Meldung „Bestätigung fehlgeschlagen. Erwartet: …“ erscheint. | Jemand hat inzwischen schon übergeben. Seite neu laden und prüfen, welche Schicht jetzt läuft. |
 | Oben steht eine andere Schicht als deine. | Die Schicht vor dir hat noch nicht übergeben. Sie zuerst fragen, bevor du für sie übergibst. |

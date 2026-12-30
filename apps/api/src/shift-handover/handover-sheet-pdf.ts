@@ -10,6 +10,8 @@ export type HandoverSheet = {
   toShift: ReceptionHandoverShift;
   handedOverBy: string;
   handedOverAt: Date;
+  /** Everyone who worked in the shift. Each of them gets a line to sign. */
+  signedBy: string[];
   tasks: { label: string; completed: boolean; completedBy: string | null; completedAt: Date | null }[];
   /** What was special about the shift. */
   notes: { text: string; writtenBy: string; writtenAt: Date }[];
@@ -54,6 +56,9 @@ const ROW_MAX = 35;
 const ROOMY = { gap: 18, signature: 62 };
 /** Also only to save a second sheet. */
 const TIGHT = { gap: 11, signature: 36 };
+/** From one row of signatures to the next: the name below the line, then room to sign. */
+const NEXT_SIGNATURES = LINE_HEIGHT + 5;
+const SIGNATURE_GAP = 24;
 /** Rows that come along when the signature needs a new page. It never stands there alone. */
 const WITH_SIGNATURE = 3;
 /** Where the pages after the first begin. */
@@ -76,12 +81,12 @@ function daysOf(sheet: HandoverSheet): string {
   return date.formatRange(from, to).replace(/^(\d+)\s–\s/, '$1–').replace(/\s/g, ' ');
 }
 
-/** What the person signs, sentence by sentence. */
+/** What the people sign, sentence by sentence. */
 export function handoverConfirmation(sheet: HandoverSheet): string[] {
   const from = SHIFTS[sheet.fromShift].toLowerCase();
   const to = SHIFTS[sheet.toShift].toLowerCase();
   const open = sheet.tasks.filter((task) => !task.completed).length;
-  const confirmed = `I confirm that this sheet shows correctly which tasks were completed during the ${from} of ${daysOf(sheet).replace(/ /g, '\u00a0')}, by whom and at what time.`;
+  const confirmed = `${sheet.signedBy.length > 1 ? 'We' : 'I'} confirm that this sheet shows correctly which tasks were completed during the ${from} of ${daysOf(sheet).replace(/ /g, '\u00a0')}, by whom and at what time.`;
   if (!open) return [confirmed, 'No task is left open.'];
   return [
     confirmed,
@@ -95,6 +100,12 @@ export function handoverConfirmation(sheet: HandoverSheet): string[] {
 function inOrder(tasks: HandoverSheet['tasks']): HandoverSheet['tasks'] {
   const position = ({ completed, completedAt }: HandoverSheet['tasks'][number]) => (completed ? (completedAt?.getTime() ?? 0) : Infinity);
   return tasks.map((task) => ({ task, at: position(task) })).sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)).map(({ task }) => task);
+}
+
+/** Side by side, as evenly as possible: three in a row, but four as two and two. */
+export function signatureRows(names: string[]): string[][] {
+  const columns = names.length === 4 ? 2 : Math.min(3, names.length);
+  return Array.from({ length: Math.ceil(names.length / columns) }, (_, i) => names.slice(i * columns, (i + 1) * columns));
 }
 
 function rule(doc: PDFKit.PDFDocument, y: number, from = LEFT, to = RIGHT, color = RULE): void {
@@ -186,13 +197,18 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
   };
   const tables = notes.rows.length ? [tasks, notes] : [tasks];
   const confirmation = handoverConfirmation(sheet).flatMap((sentence) => wrapText(doc, sentence, { ...TEXT, maxWidth: RIGHT - LEFT - 2 * PADDING - 6 }));
-  const boxHeight = 14 + confirmation.length * LINE_HEIGHT + 28;
+  const signatures = signatureRows(sheet.signedBy);
+  const several = sheet.signedBy.length > 1;
+  /** Above the lines of several people stands one date for all of them. */
+  const dateHeight = several ? LINE_HEIGHT + 4 : 0;
+  const boxHeight = (room: number) =>
+    14 + confirmation.length * LINE_HEIGHT + dateHeight + signatures.length * room + (signatures.length - 1) * NEXT_SIGNATURES + 28;
 
   const rows = tables.flatMap((table) => table.rows);
   const wrapped = rows.reduce((sum, { text }) => sum + text - LINE_HEIGHT, 0);
   const top = y;
   const fitting = ({ gap, signature }: typeof ROOMY) =>
-    (SINGLE_BOTTOM - boxHeight - signature - top - tables.length * (HEAD_HEIGHT + gap) - wrapped) / Math.max(1, rows.length);
+    (SINGLE_BOTTOM - boxHeight(signature) - top - tables.length * (HEAD_HEIGHT + gap) - wrapped) / Math.max(1, rows.length);
   const single = [ROOMY, TIGHT].find((spacing) => fitting(spacing) >= ROW_TIGHT);
   const { gap, signature } = single ?? ROOMY;
   const padding = (single ? Math.min(ROW_MAX, fitting(single)) : ROW_MIN) - LINE_HEIGHT;
@@ -239,17 +255,32 @@ export function renderHandoverSheetPdf(sheet: HandoverSheet): Promise<Buffer> {
     frame(doc, from, y);
     y += gap;
   };
-  tables.forEach((table, i) => drawTable(table, i === tables.length - 1 ? gap + boxHeight + signature : 0));
+  tables.forEach((table, i) => drawTable(table, i === tables.length - 1 ? gap + boxHeight(signature) : 0));
 
-  if (y + boxHeight + signature > bottom) nextPage();
-  frame(doc, y, y + boxHeight + signature);
+  if (y + boxHeight(signature) > bottom) nextPage();
+  frame(doc, y, y + boxHeight(signature));
   confirmation.forEach((value, i) => drawLine(doc, value, LEFT + PADDING, y + 12 + i * LINE_HEIGHT, TEXT));
-  y += 14 + confirmation.length * LINE_HEIGHT + signature;
-  const signatureX = LEFT + 190;
-  rule(doc, y, LEFT + PADDING, signatureX - 28, INK);
-  rule(doc, y, signatureX, RIGHT - PADDING, INK);
-  drawLine(doc, `Bern, ${date.format(sheet.handedOverAt)}`, LEFT + PADDING, y + 5, TEXT);
-  drawLine(doc, sheet.handedOverBy, signatureX, y + 5, { ...TEXT, maxWidth: RIGHT - PADDING - signatureX, minSize: 7 });
+  y += 14 + confirmation.length * LINE_HEIGHT;
+  const place = `Bern, ${date.format(sheet.handedOverAt)}`;
+  const sign = (name: string, from: number, to: number) => {
+    rule(doc, y, from, to, INK);
+    drawLine(doc, name, from, y + 5, { ...TEXT, maxWidth: to - from, minSize: 7 });
+  };
+  if (several) {
+    drawLine(doc, place, LEFT + PADDING, y + 3, TEXT);
+    y += dateHeight;
+    const columns = signatures[0].length;
+    const width = (RIGHT - LEFT - 2 * PADDING - (columns - 1) * SIGNATURE_GAP) / columns;
+    signatures.forEach((names, i) => {
+      y += signature + (i ? NEXT_SIGNATURES : 0);
+      names.forEach((name, n) => sign(name, LEFT + PADDING + n * (width + SIGNATURE_GAP), LEFT + PADDING + n * (width + SIGNATURE_GAP) + width));
+    });
+  } else {
+    const signatureX = LEFT + 190;
+    y += signature;
+    sign(place, LEFT + PADDING, signatureX - 28);
+    sign(sheet.signedBy[0], signatureX, RIGHT - PADDING);
+  }
 
   const pages = doc.bufferedPageRange().count;
   for (let page = 0; pages > 1 && page < pages; page++) {
