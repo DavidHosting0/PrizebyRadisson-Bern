@@ -17,7 +17,7 @@ export type MorningBriefFigures = {
 };
 
 export type MorningBriefShiftRow = {
-  /** "Früh", "Spät", "Nacht", "Küche", "Housekeeping", … */
+  /** "Früh", "Mittel", "Spät", "Nacht", "Küche", "Housekeeping", … */
   label: string;
   /** Hotel local time "HH:MM". */
   start: string;
@@ -53,6 +53,9 @@ export type MorningBriefHighlights = {
   remark: string | null;
 };
 
+/** Note of a shift in Mirus that has more in it than a time or a known task. */
+export type MorningBriefOpenNote = { name: string; note: string };
+
 export type MorningBrief = {
   /** Hotel calendar day the brief is for (YYYY-MM-DD). */
   dateIso: string;
@@ -64,6 +67,8 @@ export type MorningBrief = {
   /** Why figures are missing (EMMA off, session expired, …). */
   figuresError: string | null;
   sections: MorningBriefSection[];
+  /** For whoever posts it; never part of the card. */
+  openNotes: MorningBriefOpenNote[];
 };
 
 /** Figures where single values can be missing (shown as "–"). */
@@ -208,6 +213,17 @@ export function morningBriefRowTime(row: MorningBriefShiftRow): string {
   if (row.start && row.end) return `${row.start}–${row.end}`;
   if (row.start) return `ab ${row.start}`;
   return row.end ? `bis ${row.end}` : '';
+}
+
+/** Rows every normal day has. One that is missing points to a gap in the shift plan or the roles. */
+export function morningBriefMissingRows(card: MorningBriefCard): ('NIGHT' | 'HOUSEKEEPING')[] {
+  const rows = card.sections.flatMap((s) => s.rows);
+  if (rows.length === 0) return [];
+  const has = (label: RegExp) => rows.some((r) => label.test(r.label) && r.names.length > 0);
+  const missing: ('NIGHT' | 'HOUSEKEEPING')[] = [];
+  if (!has(/nacht/i)) missing.push('NIGHT');
+  if (!has(/housekeeping|hsk/i)) missing.push('HOUSEKEEPING');
+  return missing;
 }
 
 /** A roster row while it is edited; `names` is the text as typed, separated by commas. */

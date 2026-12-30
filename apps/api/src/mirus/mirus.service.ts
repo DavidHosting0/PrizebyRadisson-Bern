@@ -429,6 +429,7 @@ export class MirusService {
           source: SHIFT_SOURCE,
           sourceId: s.sourceId,
           label: s.label ?? null,
+          note: s.note ?? null,
         };
       })
       .filter((r): r is NonNullable<typeof r> => r != null);

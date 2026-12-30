@@ -8,6 +8,7 @@ import {
   applyMorningBriefEdits,
   hasMorningBriefEdits,
   morningBriefHtml,
+  morningBriefMissingRows,
   morningBriefPlainText,
   type MorningBrief,
   type MorningBriefEdits,
@@ -172,6 +173,12 @@ export function MorningBriefDialog({
       }).format(new Date(brief.figuresAt))
     : null;
   const hasShifts = card?.sections.some((s) => s.rows.length > 0) ?? false;
+  const missingRows = card ? morningBriefMissingRows(card) : [];
+  const toCheck = [
+    ...(missingRows.includes('NIGHT') ? [t('morningBriefNoNight')] : []),
+    ...(missingRows.includes('HOUSEKEEPING') ? [t('morningBriefNoHousekeeping')] : []),
+    ...(brief?.openNotes ?? []).map((n) => t('morningBriefOpenNote', { name: n.name, note: n.note })),
+  ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -236,6 +243,16 @@ export function MorningBriefDialog({
             <p className="rounded-lg border border-sidebar-border/60 px-3 py-2 text-sm text-sidebar-muted">
               {t('morningBriefNoShifts')}
             </p>
+          )}
+
+          {toCheck.length > 0 && (
+            <ul className="space-y-1 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+              {toCheck.map((line) => (
+                <li key={line} className="break-words">
+                  {line}
+                </li>
+              ))}
+            </ul>
           )}
 
           {edited && (

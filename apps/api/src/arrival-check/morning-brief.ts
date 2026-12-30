@@ -1,6 +1,12 @@
-import type { MorningBriefSection, MorningBriefShiftRow, ReceptionHandoverShift } from '@housekeeping/shared';
+import type {
+  MorningBriefOpenNote,
+  MorningBriefSection,
+  MorningBriefShiftRow,
+  ReceptionHandoverShift,
+} from '@housekeeping/shared';
+import { readShiftNote } from './shift-note';
 
-/** Pure rules for the morning brief roster: which team a person is in and how rows are grouped. */
+/** Pure rules for the morning brief roster: which team a shift belongs to and how rows are grouped. */
 
 export type MorningBriefTeam = 'DUTY' | 'RECEPTION' | 'KITCHEN' | 'HOUSEKEEPING' | 'TECHNIK' | 'BAR' | 'OTHER';
 
@@ -13,7 +19,44 @@ const TEAM_LABELS: Record<Exclude<MorningBriefTeam, 'RECEPTION'>, string> = {
   OTHER: 'Weitere',
 };
 
-const TEAM_ORDER: MorningBriefTeam[] = ['DUTY', 'RECEPTION', 'KITCHEN', 'HOUSEKEEPING', 'TECHNIK', 'BAR', 'OTHER'];
+const TEAM_ORDER: MorningBriefTeam[] = ['DUTY', 'RECEPTION', 'KITCHEN', 'BAR', 'HOUSEKEEPING', 'TECHNIK', 'OTHER'];
+
+type ReceptionShift = 'Früh' | 'Mittel' | 'Spät' | 'Nacht';
+
+/** The to-do lists know three shifts; the middle one hands over with the late one. */
+const HANDOVER_SHIFTS: Record<ReceptionShift, ReceptionHandoverShift> = {
+  Früh: 'MORNING',
+  Mittel: 'LATE',
+  Spät: 'LATE',
+  Nacht: 'NIGHT',
+};
+
+type ShiftCode = {
+  team: MorningBriefTeam;
+  reception?: ReceptionShift;
+  /** Late housekeeping shift; it is not on the post. */
+  late?: boolean;
+};
+
+/**
+ * Shift codes in Mirus (seen in the plan of 30 December 2026). They say what a person does on that
+ * day, also when someone helps out in another team. Unknown codes fall back to the website role.
+ */
+const SHIFT_CODES: { pattern: RegExp; code: ShiftCode }[] = [
+  { pattern: /^F\d+$/, code: { team: 'RECEPTION', reception: 'Früh' } },
+  { pattern: /^T\d+$/, code: { team: 'RECEPTION', reception: 'Mittel' } },
+  { pattern: /^S\d+$/, code: { team: 'RECEPTION', reception: 'Spät' } },
+  { pattern: /^N\d+$/, code: { team: 'RECEPTION', reception: 'Nacht' } },
+  { pattern: /^K\d+$/, code: { team: 'KITCHEN' } },
+  { pattern: /^B\/K$/, code: { team: 'BAR' } },
+  { pattern: /^H$/, code: { team: 'HOUSEKEEPING' } },
+  { pattern: /^HSP$/, code: { team: 'HOUSEKEEPING', late: true } },
+  { pattern: /^T$/, code: { team: 'TECHNIK' } },
+];
+
+/** Housekeeping shifts from this time on are the late shift. */
+const HOUSEKEEPING_LATE_FROM = 10 * 60 + 30;
+const NIGHT_FROM = 20 * 60;
 
 /**
  * People whose website role does not match where they work (normalized full name → team).
@@ -38,12 +81,17 @@ export type MorningBriefPerson = {
   role: string;
   /** Role badges from the website's role management. */
   roleNames: string[];
+  /** Has the supervisor role, but works as a cleaner (switch on the admin page, also used by the room plan). */
+  plannedAsCleaner?: boolean;
 };
 
 export type MorningBriefShiftInput = {
   startsAt: Date;
   endsAt: Date;
+  /** Shift code from Mirus ("F1", "HSP", …) or the kind of absence. */
   label: string | null;
+  /** Note of the shift in Mirus. */
+  note?: string | null;
   person: MorningBriefPerson;
 };
 
@@ -65,12 +113,17 @@ function teamFromRoleName(name: string): MorningBriefTeam | null {
   return null;
 }
 
-/** Team from the website role: fixed exceptions, then app area, then role badges, then account type. */
-export function teamForPerson(person: MorningBriefPerson): MorningBriefTeam {
+/** Fixed exceptions by name; they win over everything else. */
+function teamByName(person: MorningBriefPerson): MorningBriefTeam | null {
   const name = normalizePersonName(person.name);
   if (MORNING_BRIEF_DUTY_FIRST_NAMES.has(name.split(' ')[0])) return 'DUTY';
-  const override = MORNING_BRIEF_TEAM_OVERRIDES[name];
-  if (override) return override;
+  return MORNING_BRIEF_TEAM_OVERRIDES[name] ?? null;
+}
+
+/** Team from the website role: fixed exceptions, then app area, then role badges, then account type. */
+export function teamForPerson(person: MorningBriefPerson): MorningBriefTeam {
+  const byName = teamByName(person);
+  if (byName) return byName;
   if (person.roleNames.some((n) => teamFromRoleName(n) === 'BAR')) return 'BAR';
 
   switch (person.titlePrefix) {
@@ -107,29 +160,84 @@ export function teamForPerson(person: MorningBriefPerson): MorningBriefTeam {
   }
 }
 
-const RECEPTION_SHIFT_LABELS: Record<ReceptionHandoverShift, string> = { MORNING: 'Früh', LATE: 'Spät', NIGHT: 'Nacht' };
-
-/** Reception shift by local start hour: before 11 early, before 20 late, else night. */
-function receptionShift(startHour: number): ReceptionHandoverShift {
-  if (startHour < 11) return 'MORNING';
-  if (startHour < 20) return 'LATE';
-  return 'NIGHT';
+/** Reception shift by local start hour, for shifts without a known code. */
+export function receptionShiftLabel(startHour: number): ReceptionShift {
+  if (startHour < 10) return 'Früh';
+  if (startHour < 13) return 'Mittel';
+  if (startHour < 20) return 'Spät';
+  return 'Nacht';
 }
 
-export function receptionShiftLabel(startHour: number): string {
-  return RECEPTION_SHIFT_LABELS[receptionShift(startHour)];
+function readShiftCode(label: string | null): ShiftCode | null {
+  const code = (label ?? '').replace(/\s+/g, '').toUpperCase();
+  return SHIFT_CODES.find((c) => c.pattern.test(code))?.code ?? null;
 }
 
-function localTime(at: Date, timeZone: string): { hhmm: string; hour: number } {
+/** The people responsible for housekeeping: the supervisors who also work as one. */
+export function isHousekeepingLead(person: MorningBriefPerson): boolean {
+  if (person.plannedAsCleaner) return false;
+  return (
+    person.titlePrefix === 'HOUSEKEEPING_SUPERVISOR' ||
+    person.role === 'SUPERVISOR' ||
+    person.roleNames.some((n) => /supervisor/i.test(n))
+  );
+}
+
+type PlacedShift = {
+  shift: MorningBriefShiftInput;
+  team: MorningBriefTeam;
+  /** Only for shifts at the reception. */
+  reception: ReceptionShift | null;
+  label: string;
+  /** Local minutes, already corrected by the note. */
+  start: number;
+  end: number;
+  tasks: string[];
+  noteOpen: boolean;
+};
+
+/** Where a shift stands on the post, or null when it is not shown. */
+function placeShift(shift: MorningBriefShiftInput, timeZone: string): PlacedShift | null {
+  const { person } = shift;
+  const plannedStart = localMinutes(shift.startsAt, timeZone);
+  const { start, end, tasks, open } = readShiftNote(shift.note, {
+    start: plannedStart,
+    end: plannedStart + Math.round((shift.endsAt.getTime() - shift.startsAt.getTime()) / 60_000),
+  });
+
+  let code = readShiftCode(shift.label);
+  // T1 is a reception shift, T the technician's; keep a technician there whatever the number.
+  if (code?.reception === 'Mittel' && teamForPerson(person) === 'TECHNIK') code = { team: 'TECHNIK' };
+
+  let team = teamByName(person) ?? code?.team ?? teamForPerson(person);
+  // Housekeeping has no night shift: whoever works at night is at the reception.
+  if (team === 'HOUSEKEEPING' && start >= NIGHT_FROM) team = 'RECEPTION';
+
+  if (team === 'HOUSEKEEPING') {
+    // Only who is responsible during the day, so the post does not show how many people work there.
+    if (code?.late || start >= HOUSEKEEPING_LATE_FROM || !isHousekeepingLead(person)) return null;
+  }
+  const reception =
+    team === 'RECEPTION' ? (code?.reception ?? receptionShiftLabel(Math.floor(start / 60))) : null;
+  const label = team === 'RECEPTION' ? reception! : TEAM_LABELS[team];
+  return { shift, team, reception, label, start, end, tasks, noteOpen: open };
+}
+
+function localMinutes(at: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('de-CH', {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
     timeZone,
   }).formatToParts(at);
-  const hour = parts.find((p) => p.type === 'hour')?.value ?? '00';
-  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
-  return { hhmm: `${hour}:${minute}`, hour: Number(hour) };
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return get('hour') * 60 + get('minute');
+}
+
+/** 1860 → "07:00" */
+function clock(minutes: number): string {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
 function tzOffsetMs(at: Date, timeZone: string): number {
@@ -184,25 +292,26 @@ export function displayNames(people: { id: string; name: string }[]): Map<string
 
 const isWork = ({ label }: MorningBriefShiftInput) => !(label && ABSENCE_LABEL.test(label));
 
-/** Everyone planned at the reception in one shift. Duty is a team of its own. */
+/** Everyone planned at the reception in one shift, by the same rules as the post. Duty is a team of its own. */
 export function plannedAtReception(
   shifts: MorningBriefShiftInput[],
   shift: ReceptionHandoverShift,
   timeZone = 'Europe/Zurich',
 ): MorningBriefShiftInput[] {
-  return shifts.filter(
-    (planned) =>
-      isWork(planned) &&
-      teamForPerson(planned.person) === 'RECEPTION' &&
-      receptionShift(localTime(planned.startsAt, timeZone).hour) === shift,
-  );
+  return shifts.filter((planned) => {
+    const reception = isWork(planned) ? placeShift(planned, timeZone)?.reception : null;
+    return reception != null && HANDOVER_SHIFTS[reception] === shift;
+  });
 }
 
-/** Group today's shifts into the Rezeption (Duty first) and Weitere Teams sections. */
-export function buildMorningBriefSections(
+/**
+ * Today's shifts as the Rezeption (Duty first) and Weitere Teams sections, plus the notes that
+ * could not be read completely.
+ */
+export function buildMorningBriefRoster(
   shifts: MorningBriefShiftInput[],
   timeZone = 'Europe/Zurich',
-): MorningBriefSection[] {
+): { sections: MorningBriefSection[]; openNotes: MorningBriefOpenNote[] } {
   const seen = new Set<string>();
   const work = shifts
     .filter(isWork)
@@ -212,52 +321,47 @@ export function buildMorningBriefSections(
       seen.add(key);
       return true;
     })
+    .map((s) => placeShift(s, timeZone))
+    .filter((s): s is PlacedShift => s != null)
     .sort(
       (a, b) =>
-        a.startsAt.getTime() - b.startsAt.getTime() ||
-        a.endsAt.getTime() - b.endsAt.getTime() ||
-        a.person.name.localeCompare(b.person.name, 'de'),
+        TEAM_ORDER.indexOf(a.team) - TEAM_ORDER.indexOf(b.team) ||
+        a.start - b.start ||
+        a.end - b.end ||
+        a.shift.person.name.localeCompare(b.shift.person.name, 'de'),
     );
 
-  const names = displayNames(
-    [...new Map(work.map((s) => [s.person.id, s.person])).values()],
-  );
+  const names = displayNames([...new Map(work.map((s) => [s.shift.person.id, s.shift.person])).values()]);
+  const nameOf = (s: PlacedShift) => names.get(s.shift.person.id) ?? s.shift.person.name;
 
-  type Group = { team: MorningBriefTeam; startMs: number; row: MorningBriefShiftRow };
+  type Group = { team: MorningBriefTeam; tasks: string[]; row: MorningBriefShiftRow };
   const groups = new Map<string, Group>();
   for (const s of work) {
-    const team = teamForPerson(s.person);
-    const start = localTime(s.startsAt, timeZone);
-    const end = localTime(s.endsAt, timeZone);
-    const label = team === 'RECEPTION' ? receptionShiftLabel(start.hour) : TEAM_LABELS[team];
-    const key = `${team}|${label}|${start.hhmm}|${end.hhmm}`;
+    const start = clock(s.start);
+    const end = clock(s.end);
+    // People with a task get their own row, so it is clear whose task it is.
+    const key = [s.team, s.label, start, end, ...s.tasks].join('|');
     let group = groups.get(key);
     if (!group) {
-      group = {
-        team,
-        startMs: s.startsAt.getTime(),
-        row: { label, start: start.hhmm, end: end.hhmm, names: [] },
-      };
+      group = { team: s.team, tasks: s.tasks, row: { label: s.label, start, end, names: [] } };
       groups.set(key, group);
     }
-    const display = names.get(s.person.id) ?? s.person.name;
-    if (!group.row.names.includes(display)) group.row.names.push(display);
+    if (!group.row.names.includes(nameOf(s))) group.row.names.push(nameOf(s));
   }
 
-  const ordered = [...groups.values()].sort(
-    (a, b) => TEAM_ORDER.indexOf(a.team) - TEAM_ORDER.indexOf(b.team) || a.startMs - b.startMs,
-  );
-  const atReception = (g: Group) => g.team === 'DUTY' || g.team === 'RECEPTION';
-  return [
-    {
-      key: 'RECEPTION',
-      title: 'Rezeption',
-      rows: ordered.filter(atReception).map((g) => g.row),
-    },
-    {
-      key: 'TEAMS',
-      title: 'Weitere Teams',
-      rows: ordered.filter((g) => !atReception(g)).map((g) => g.row),
-    },
-  ];
+  const rows = [...groups.values()].map(({ team, tasks, row }) => ({
+    atReception: team === 'DUTY' || team === 'RECEPTION',
+    row: tasks.length
+      ? { ...row, names: [...row.names.slice(0, -1), `${row.names.at(-1)} · ${tasks.join(', ')}`] }
+      : row,
+  }));
+  return {
+    sections: [
+      { key: 'RECEPTION', title: 'Rezeption', rows: rows.filter((r) => r.atReception).map((r) => r.row) },
+      { key: 'TEAMS', title: 'Weitere Teams', rows: rows.filter((r) => !r.atReception).map((r) => r.row) },
+    ],
+    openNotes: work
+      .filter((s) => s.noteOpen)
+      .map((s) => ({ name: nameOf(s), note: (s.shift.note ?? '').replace(/\s+/g, ' ').trim() })),
+  };
 }

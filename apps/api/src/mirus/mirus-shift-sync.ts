@@ -43,7 +43,8 @@ export function mirusLoginAccountId(username: string): string {
  * and the nested team card `.card.p-4` below it.
  *
  * `scope: 'team'` reads the opened team list.
- * Structure: `.card.card-default .row.mb-3` with name + "Arbeitszeit" + "HH:MM - HH:MM".
+ * Structure: `.card.card-default .row.mb-3` with name + "Arbeitszeit" + "HH:MM - HH:MM",
+ * and above it the note of the shift, if there is one.
  *
  * `scope: 'all'` is for days where 'own' found nothing: team list, own day card if it is
  * still shown, and the page text as a last resort.
@@ -76,6 +77,7 @@ export function scrapeShiftsInBrowser(args: {
     startsAt: string;
     endsAt: string;
     label: string | null;
+    note: string | null;
     sourceId: string;
   }> = [];
   const seen = new Set<string>();
@@ -101,6 +103,7 @@ export function scrapeShiftsInBrowser(args: {
     workStart: string,
     workEnd: string,
     label: string | null,
+    note: string | null,
   ) {
     const startsAt = combine(dateStr, workStart);
     let endsAt = combine(dateStr, workEnd);
@@ -119,6 +122,7 @@ export function scrapeShiftsInBrowser(args: {
       startsAt,
       endsAt,
       label,
+      note,
       sourceId: `${externalUserId}-${startsAt}`,
     });
   }
@@ -138,6 +142,19 @@ export function scrapeShiftsInBrowser(args: {
     if (idx < 0) return null;
     const m = TIME.exec(text.slice(idx));
     return m ? { start: m[1], end: m[2] } : null;
+  }
+
+  /** The note is a line of its own with a single column, above `Arbeitszeit`. */
+  function extractNote(root: Element | null | undefined): string | null {
+    const lines: string[] = [];
+    for (const lineRow of root?.querySelectorAll('.row.mb-1') ?? []) {
+      if (lineRow.closest('.card.p-4') !== root?.closest('.card.p-4')) continue;
+      const cols = lineRow.querySelectorAll('[class*="col-"]');
+      if (cols.length !== 1) continue;
+      const line = cols[0].textContent?.replace(/\s+/g, ' ').trim();
+      if (line) lines.push(line);
+    }
+    return lines.length > 0 ? lines.join(' · ').slice(0, 500) : null;
   }
 
   if (scope === 'own') {
@@ -168,6 +185,7 @@ export function scrapeShiftsInBrowser(args: {
         times[1],
         times[2],
         badge && !/^Absenz/i.test(badge) ? badge : null,
+        extractNote(labelEl.closest('.row.mb-1')?.parentElement),
       );
     }
     return out;
@@ -197,6 +215,7 @@ export function scrapeShiftsInBrowser(args: {
           times.start,
           times.end,
           badge ? badge.replace(/\s+/g, ' ') : null,
+          extractNote(block),
         );
       }
     }
@@ -238,6 +257,7 @@ export function scrapeShiftsInBrowser(args: {
       times.start,
       times.end,
       badge ? badge.replace(/\s+/g, ' ') : null,
+      extractNote(row),
     );
   }
 
@@ -268,10 +288,11 @@ export function scrapeShiftsInBrowser(args: {
             m[1],
             m[2],
             null,
+            null,
           );
         } else if (selfPerson) {
           // Own Arbeitszeit line without a name above it (self day card)
-          pushShift(selfPerson.displayName, selfPerson.externalUserId, m[1], m[2], null);
+          pushShift(selfPerson.displayName, selfPerson.externalUserId, m[1], m[2], null, null);
         }
       }
       i += 1;
@@ -611,6 +632,7 @@ async function scrapeDay(
     endsAt: new Date(r.endsAt),
     sourceId: r.sourceId,
     label: r.label,
+    note: r.note,
   }));
 }
 

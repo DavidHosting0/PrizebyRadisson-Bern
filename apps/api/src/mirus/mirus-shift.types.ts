@@ -4,6 +4,9 @@ export type MirusShift = {
   displayName: string;
   startsAt: Date;
   endsAt: Date;
+  /** Shift code ("F1", "HSP", …). */
   label?: string | null;
+  /** Note of the shift: a changed time, a task, … */
+  note?: string | null;
   sourceId: string;
 };

@@ -30,8 +30,8 @@ const FIGURES: { key: keyof MorningBriefFigures; label: string }[] = [
 ];
 
 const ROW_LABELS: Record<MorningBriefSection['key'], string[]> = {
-  RECEPTION: ['Duty', 'Früh', 'Spät', 'Nacht'],
-  TEAMS: ['Küche', 'Housekeeping', 'Technik', 'Rooftopbar'],
+  RECEPTION: ['Duty', 'Früh', 'Mittel', 'Spät', 'Nacht'],
+  TEAMS: ['Küche', 'Rooftopbar', 'Housekeeping', 'Technik'],
 };
 
 function newId(): string {

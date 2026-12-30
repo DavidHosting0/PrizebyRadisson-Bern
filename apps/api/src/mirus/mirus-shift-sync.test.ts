@@ -36,10 +36,21 @@ const compactPage = (own: string, badge: string) => `
       <div class="team-color-container"><div class="mud-avatar">EM</div></div>
     </div>
   </div>`;
-const teamRow = (name: string, time: string, badge: string) => `
-  <div class="row mb-3">
-    <div class="small fw-bold">${name}</div><span class="badge">${badge}</span>
-    <div class="row"><div class="col-6">Arbeitszeit</div><div class="col-6">${time}</div></div>
+const NOTE_LINE = (note: string) => `<div class="row mb-1"><div class="col-12 small fg-grey">${note}</div></div>`;
+/** As recorded on 30 December 2026; the note line is only there when the shift has a note. */
+const teamRow = (name: string, time: string, badge: string, note = '') => `
+  <div class="row mb-3 ">
+    <div class="col-auto"><div class="mud-avatar">XX</div></div>
+    <div class="col">
+      <div class="row mb-2 align-items-center">
+        <div class="col-6 text-start small fw-bold">${name}</div>
+        <div class="col-6 text-end"><span class="badge rounded-pill pointer">${badge} <i class="fa-solid fa-message"></i></span></div>
+      </div>
+      <div class="small">${note && NOTE_LINE(note)}
+        <div class="row mb-1"><div class="col-6 ellipsis">Arbeitszeit</div> <div class="col-6 text-end">${time}</div></div>
+        <div class="row mb-1"><div class="col-6 ellipsis">Pause</div> <div class="col-6 text-end">12:00 - 12:36</div></div>
+      </div>
+    </div>
   </div>`;
 const TEAM_PAGE = `
   <div class="card card-default shadow p-2"><h6>Anwesend</h6>
@@ -99,6 +110,28 @@ describe('reading the Mirus day page', () => {
     assert.deepEqual(await read(TEAM_PAGE, 'all'), TEAM_SHIFTS);
   });
 
+  it('reads the note of a shift, in the team list and on the own card', async (t) => {
+    if (!browser) return t.skip('no browser installed');
+    const notes = async (html: string, scope: 'own' | 'team') => {
+      await page.setContent(html);
+      const rows = await page.evaluate(scrapeShiftsInBrowser, { dateStr: DAY, selfPerson: SELF, scope });
+      return rows.map((r) => [r.displayName, r.label, r.note]);
+    };
+    const team = `<div class="card card-default shadow p-2"><h6>Anwesend</h6>
+      ${teamRow('Elias Muster', '08:00 - 17:00', 'B', '12-21 Uhr')}
+      ${teamRow('Sina Muster', '11:00 - 20:00', 'T1', 'lost&amp;found/Puzzle \n bis 18 Uhr')}
+      ${teamRow('Nora Muster', '22:00 - 07:00', 'N2')}
+    </div>`;
+    assert.deepEqual(await notes(team, 'team'), [
+      ['Elias Muster', 'B', '12-21 Uhr'],
+      ['Sina Muster', 'T1', 'lost&found/Puzzle bis 18 Uhr'],
+      ['Nora Muster', 'N2', null],
+    ]);
+    const own = OWN_WORK.replace('<div class="card-text small">', `<div class="card-text small">${NOTE_LINE('13-22 Uhr')}`);
+    assert.deepEqual(await notes(compactPage(own, 'S3'), 'own'), [[SELF.displayName, 'S3', '13-22 Uhr']]);
+    assert.deepEqual(await notes(compactPage(OWN_WORK, 'S3'), 'own'), [[SELF.displayName, 'S3', null]]);
+  });
+
   it('does not turn the hotel name into a person when only the own card is shown', async (t) => {
     if (!browser) return t.skip('no browser installed');
     assert.deepEqual(await read(compactPage(OWN_WORK, 'F1'), 'team'), []);
@@ -116,7 +149,7 @@ type MapRow = {
 /** Just enough of Prisma for the employee map and the shift rows. */
 function fakeService(rows: MapRow[]) {
   const map = [...rows];
-  const shifts: { userId: string; startsAt: Date }[] = [];
+  const shifts: { userId: string; startsAt: Date; note?: string | null }[] = [];
   const favurUserMap = {
     findMany: async ({ where }: { where?: { userId?: { not: null }; favurUserId?: { in: string[] } } } = {}) =>
       map
@@ -179,6 +212,12 @@ describe('saving the login account’s shifts', () => {
     assert.deepEqual(result.own, { linked: true, shifts: 1 });
     assert.deepEqual(s.shifts.map((x) => x.userId), ['user-lea']);
     assert.deepEqual(s.map.map((r) => [r.favurUserId, r.userId]), [[SELF.externalUserId, 'user-lea']]);
+  });
+
+  it('stores the note with the shift', async () => {
+    const s = fakeService([mapRow('elias muster', 'Elias Muster', 'user-elias')]);
+    await s.persist([{ ...shiftOf('elias muster', 'Elias Muster'), note: '12-21 Uhr' }], null);
+    assert.deepEqual(s.shifts.map((x) => [x.userId, x.note]), [['user-elias', '12-21 Uhr']]);
   });
 
   it('says so when the account is not linked yet', async () => {

@@ -8,6 +8,7 @@ import {
   morningBriefHtml,
   morningBriefHighlightRows,
   morningBriefLineDrafts,
+  morningBriefMissingRows,
   morningBriefPlainText,
   morningBriefSectionDrafts,
   normalizeMorningBriefTime,
@@ -19,13 +20,15 @@ import {
   parseHouseStatusStatistics,
 } from '../emma/emma-house-status-fetch';
 import {
-  buildMorningBriefSections,
+  buildMorningBriefRoster,
   hotelMidnightUtc,
+  plannedAtReception,
   receptionShiftLabel,
   teamForPerson,
   type MorningBriefPerson,
   type MorningBriefShiftInput,
 } from './morning-brief';
+import { readShiftNote } from './shift-note';
 
 const TODAY = '2026-12-12';
 const odataDate = (iso: string) => `/Date(${Date.parse(`${iso}T00:00:00.000Z`)})/`;
@@ -143,6 +146,8 @@ describe('morning brief teams', () => {
 
   it('splits reception shifts by start hour', () => {
     assert.equal(receptionShiftLabel(7), 'Früh');
+    assert.equal(receptionShiftLabel(11), 'Mittel');
+    assert.equal(receptionShiftLabel(13), 'Spät');
     assert.equal(receptionShiftLabel(14), 'Spät');
     assert.equal(receptionShiftLabel(19), 'Spät');
     assert.equal(receptionShiftLabel(22), 'Nacht');
@@ -159,14 +164,19 @@ const shift = (
   start: string,
   end: string,
   label: string | null = null,
+  note: string | null = null,
 ): MorningBriefShiftInput => {
   const endsNextDay = end <= start;
-  return { person: p, startsAt: at(start), endsAt: at(end, endsNextDay ? 1 : 0), label };
+  return { person: p, startsAt: at(start), endsAt: at(end, endsNextDay ? 1 : 0), label, note };
 };
+const cardRows = (shifts: MorningBriefShiftInput[]) =>
+  buildMorningBriefRoster(shifts).sections.flatMap((s) =>
+    s.rows.map((r) => `${r.label} ${r.start}–${r.end} ${r.names.join(', ')}`),
+  );
 
 describe('morning brief roster', () => {
   it('groups the day like the hand-written post', () => {
-    const sections = buildMorningBriefSections([
+    const { sections } = buildMorningBriefRoster([
       shift(person('Martin Muster', 'RECEPTION'), '14:00', '23:00'),
       shift(person('Maria Muster', 'RECEPTION'), '07:00', '16:00'),
       shift(person('Elias Muster', 'RECEPTION'), '07:00', '16:00'),
@@ -176,7 +186,7 @@ describe('morning brief roster', () => {
       shift(person('Laura Muster', 'KITCHEN'), '05:00', '14:00'),
       shift(person('Ricardo Muster', 'KITCHEN'), '05:00', '14:00'),
       shift(person('Everton Muster', 'CLEANER'), '08:00', '17:00'),
-      shift(person('Marcelo Muster', 'HOUSEKEEPING_SUPERVISOR'), '08:00', '17:00'),
+      shift(person('Hugo Muster', 'HOUSEKEEPING_SUPERVISOR'), '08:00', '17:00'),
       shift(person('Andrea Pala', 'KITCHEN'), '14:15', '23:15'),
     ]);
     assert.deepEqual(sections, [
@@ -196,15 +206,17 @@ describe('morning brief roster', () => {
         title: 'Weitere Teams',
         rows: [
           { label: 'Küche', start: '05:00', end: '14:00', names: ['Laura', 'Ricardo'] },
-          { label: 'Housekeeping', start: '08:00', end: '17:00', names: ['Everton', 'Marcelo'] },
           { label: 'Rooftopbar', start: '14:15', end: '23:15', names: ['Andrea'] },
+          { label: 'Housekeeping', start: '08:00', end: '17:00', names: ['Hugo'] },
         ],
       },
     ]);
   });
 
   it('adds the last initial when a first name appears twice', () => {
-    const [reception] = buildMorningBriefSections([
+    const {
+      sections: [reception],
+    } = buildMorningBriefRoster([
       shift(person('Maria Keller', 'RECEPTION'), '07:00', '16:00'),
       shift(person('Maria Steiner', 'RECEPTION'), '07:00', '16:00'),
     ]);
@@ -213,7 +225,9 @@ describe('morning brief roster', () => {
 
   it('skips absences and duplicate entries', () => {
     const elias = person('Elias Muster', 'RECEPTION');
-    const [reception] = buildMorningBriefSections([
+    const {
+      sections: [reception],
+    } = buildMorningBriefRoster([
       shift(elias, '07:00', '16:00'),
       shift(elias, '07:00', '16:00'),
       shift(person('Maria Muster', 'RECEPTION'), '07:00', '16:00', 'Ferien'),
@@ -223,9 +237,174 @@ describe('morning brief roster', () => {
     ]);
   });
 
+  /** Every code and kind of note seen in Mirus so far; the people are invented, except for the fixed Duty name. */
+  const plan = [
+    shift(person('Tim Muster', 'KITCHEN'), '05:00', '14:00', 'K1'),
+    shift(person('Nora Muster', 'KITCHEN'), '05:00', '14:00', 'K1'),
+    shift(person('Vera Muster', 'CLEANER'), '05:00', '14:00', 'K1'),
+    shift(person('Elias Muster', 'RECEPTION'), '06:30', '15:30', 'F1'),
+    shift(person('Luca Muster', 'TECHNICIAN'), '07:00', '16:00', 'T'),
+    shift(person('Paula Muster', 'HOUSEKEEPING_SUPERVISOR'), '08:00', '17:00', 'H'),
+    shift(person('Hugo Muster', 'HOUSEKEEPING_SUPERVISOR'), '08:00', '17:00', 'H'),
+    shift(person('Martin Muster', 'RECEPTION'), '08:00', '17:00', 'B', '12-21 Uhr'),
+    shift(person('Lia Muster', 'CLEANER'), '08:00', '17:00', 'H'),
+    shift(
+      person('Ina Muster', 'HOUSEKEEPING_SUPERVISOR', { role: 'SUPERVISOR', plannedAsCleaner: true }),
+      '08:00',
+      '17:00',
+      'H',
+    ),
+    shift(person('Fee Muster', 'CLEANER'), '08:00', '17:00', 'H', 'Arzttermin um 10'),
+    shift(person('Sina Muster', 'RECEPTION'), '11:00', '20:00', 'T1', 'lost&found/Puzzle bis 18 Uhr'),
+    shift(person('Timo Muster', 'HOUSEKEEPING_SUPERVISOR'), '11:00', '20:00', 'HSP'),
+    shift(person('Mona Muster', 'RECEPTION'), '13:00', '22:00', 'S1', '12-21 Uhr'),
+    shift(person('Bo Muster', 'KITCHEN'), '14:15', '23:15', 'B/K'),
+    shift(person('Dario Muster', 'RECEPTION'), '14:30', '23:30', 'S3'),
+    shift(person('Emil Muster', 'CLEANER'), '23:00', '08:00', 'N2', '23-7 Uhr'),
+  ];
+
+  it('follows the Mirus codes and notes', () => {
+    assert.deepEqual(cardRows(plan), [
+      'Duty 12:00–21:00 Martin',
+      'Früh 06:30–15:30 Elias',
+      'Mittel 11:00–20:00 Sina · Puzzel, Lost & Found',
+      'Spät 12:00–21:00 Mona',
+      'Spät 14:30–23:30 Dario',
+      'Nacht 23:00–07:00 Emil',
+      'Küche 05:00–14:00 Nora, Tim, Vera',
+      'Rooftopbar 14:15–23:15 Bo',
+      'Housekeeping 08:00–17:00 Hugo, Paula',
+      'Technik 07:00–16:00 Luca',
+    ]);
+  });
+
+  it('never passes on names or notes of housekeeping staff who are not on the card', () => {
+    const json = JSON.stringify(buildMorningBriefRoster(plan));
+    for (const hidden of ['Lia', 'Ina', 'Fee', 'Timo', 'Arzttermin']) assert.ok(!json.includes(hidden), hidden);
+  });
+
+  it('tells the handover sheet who is at the reception in which shift', () => {
+    const who = (s: 'MORNING' | 'LATE' | 'NIGHT') => plannedAtReception(plan, s).map((p) => p.person.name.split(' ')[0]);
+    assert.deepEqual(who('MORNING'), ['Elias']);
+    assert.deepEqual(who('LATE'), ['Sina', 'Mona', 'Dario']);
+    assert.deepEqual(who('NIGHT'), ['Emil']);
+  });
+
+  it('leaves out who has the supervisor role but is planned as a cleaner', () => {
+    const ina = (plannedAsCleaner: boolean) =>
+      cardRows([shift(person('Ina Muster', 'CLEANER', { role: 'SUPERVISOR', plannedAsCleaner }), '08:00', '17:00', 'H')]);
+    assert.deepEqual(ina(true), []);
+    assert.deepEqual(ina(false), ['Housekeeping 08:00–17:00 Ina']);
+  });
+
+  it('works without codes: night belongs to the reception, housekeeping shows the day lead only', () => {
+    assert.deepEqual(
+      cardRows([
+        shift(person('Emil Muster', 'CLEANER'), '23:00', '07:00'),
+        shift(person('Hugo Muster', 'HOUSEKEEPING_SUPERVISOR'), '08:00', '17:00'),
+        shift(person('Timo Muster', 'HOUSEKEEPING_SUPERVISOR'), '11:00', '20:00'),
+        shift(person('Lia Muster', 'CLEANER'), '08:00', '17:00'),
+        shift(person('Sina Muster', 'RECEPTION'), '11:00', '20:00'),
+      ]),
+      ['Mittel 11:00–20:00 Sina', 'Nacht 23:00–07:00 Emil', 'Housekeeping 08:00–17:00 Hugo'],
+    );
+  });
+
+  it('keeps Duty, the Rooftopbar and technicians whatever the code says', () => {
+    assert.deepEqual(
+      cardRows([
+        shift(person('Martin Muster', 'RECEPTION'), '07:00', '16:00', 'F1'),
+        shift(person('Andrea Pala', 'KITCHEN'), '14:15', '23:15', 'K1'),
+        shift(person('Luca Muster', 'TECHNICIAN'), '07:00', '16:00', 'T2'),
+      ]),
+      ['Duty 07:00–16:00 Martin', 'Rooftopbar 14:15–23:15 Andrea', 'Technik 07:00–16:00 Luca'],
+    );
+  });
+
+  it('gives a person with a task their own row and reports notes it cannot read', () => {
+    const roster = buildMorningBriefRoster([
+      shift(person('Elias Muster', 'RECEPTION'), '11:00', '20:00', 'T1', 'Puzzle'),
+      shift(person('Sina Muster', 'RECEPTION'), '11:00', '20:00', 'T1', ' Schulung\nim 2. Stock '),
+    ]);
+    assert.deepEqual(roster.sections[0].rows.map((r) => r.names), [['Elias · Puzzel'], ['Sina']]);
+    assert.deepEqual(roster.openNotes, [{ name: 'Sina', note: 'Schulung im 2. Stock' }]);
+  });
+
   it('finds local midnight in winter and summer', () => {
     assert.equal(hotelMidnightUtc('2026-12-12', 'Europe/Zurich').toISOString(), '2026-12-11T23:00:00.000Z');
     assert.equal(hotelMidnightUtc('2026-07-01', 'Europe/Zurich').toISOString(), '2026-06-30T22:00:00.000Z');
+  });
+});
+
+describe('notes of a shift in Mirus', () => {
+  const DAY_SHIFT = { start: 8 * 60, end: 17 * 60 };
+  const read = (note: string, plan = DAY_SHIFT) => {
+    const r = readShiftNote(note, plan);
+    const hhmm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    return [`${hhmm(r.start)}-${hhmm(r.end)}`, ...r.tasks, ...(r.open ? ['?'] : [])].join(' ');
+  };
+
+  it('takes over a changed working time', () => {
+    for (const note of ['12-21 Uhr', '12 - 21', '12:00–21:00', '12.00 bis 21.00 Uhr', 'von 12 Uhr bis 21 Uhr', 'Dienst 12h-21h'])
+      assert.equal(read(note), '12:00-21:00', note);
+    assert.equal(read('6:45-15:45'), '6:45-15:45');
+    assert.equal(read('12-16 Uhr'), '12:00-16:00');
+    assert.equal(read('ab 10 Uhr'), '10:00-17:00');
+    assert.equal(read('bis 14:30'), '8:00-14:30');
+  });
+
+  it('handles nights', () => {
+    const night = { start: 23 * 60, end: 32 * 60 };
+    assert.equal(read('23-7 Uhr', night), '23:00-31:00');
+    assert.equal(read('22-24 Uhr', { start: 15 * 60, end: 24 * 60 }), '22:00-24:00');
+    assert.equal(read('0-8 Uhr', night), '24:00-32:00');
+    assert.equal(read('bis 6 Uhr', night), '23:00-30:00');
+  });
+
+  it('reads the task and keeps the shift when only the task ends earlier', () => {
+    const plan = { start: 11 * 60, end: 20 * 60 };
+    assert.equal(read('lost&found/Puzzle bis 18 Uhr', plan), '11:00-20:00 Puzzel Lost & Found');
+    assert.equal(read('Puzzel + Lost and Found', plan), '11:00-20:00 Puzzel Lost & Found');
+    assert.equal(read('12-21 Uhr, Puzzle', plan), '12:00-21:00 Puzzel');
+    assert.equal(read('Puzzle 14-16 Uhr', plan), '11:00-20:00 Puzzel ?');
+  });
+
+  it('leaves everything else to a person', () => {
+    for (const note of [
+      'Sitzung 10-11 Uhr',
+      'Zimmer 405-410',
+      'Ferien 24.12-26.12',
+      '12.12-14.12',
+      '8-12 / 14-18 Uhr',
+      '031 555 12 34',
+      'Arzttermin bis 10 Uhr',
+      '18-23 Uhr',
+      '25-31',
+    ])
+      assert.equal(read(note), '8:00-17:00 ?', note);
+    assert.equal(read(''), '8:00-17:00');
+    assert.equal(read(' - '), '8:00-17:00');
+  });
+});
+
+describe('gaps on the card', () => {
+  const card = (labels: string[]) => ({
+    dateIso: TODAY,
+    figures: null,
+    highlights: null,
+    sections: [
+      {
+        key: 'RECEPTION' as const,
+        title: 'Rezeption',
+        rows: labels.map((label) => ({ label, start: '', end: '', names: ['Elias'] })),
+      },
+    ],
+  });
+
+  it('names a missing night shift and a missing housekeeping lead', () => {
+    assert.deepEqual(morningBriefMissingRows(card(['Früh'])), ['NIGHT', 'HOUSEKEEPING']);
+    assert.deepEqual(morningBriefMissingRows(card(['Nacht', 'Housekeeping'])), []);
+    assert.deepEqual(morningBriefMissingRows(card([])), []);
   });
 });
 
@@ -252,6 +431,7 @@ describe('morning brief text', () => {
       },
       { key: 'TEAMS', title: 'Weitere Teams', rows: [] },
     ],
+    openNotes: [],
   };
 
   it('formats date and occupancy in Swiss German', () => {
@@ -334,6 +514,7 @@ describe('morning brief changed by hand', () => {
       },
       { key: 'TEAMS', title: 'Weitere Teams', rows: [] },
     ],
+    openNotes: [],
   };
 
   it('shows the same card without changes', () => {
