@@ -829,7 +829,7 @@
       "pollMultiple": "Birden fazla cevaba izin ver",
       "pollMultipleHint": "birden fazla cevap seçilebilir",
       "pollBadge": "Oylama",
-      "hint": "Herkes duyuruyu PrizeBern'i bir sonraki açışında pencere olarak, sonra sohbetin üstünde kırmızı olarak görür.",
+      "hint": "Herkes duyuruyu kendi dilinde görür: PrizeBern'i bir sonraki açışında pencere olarak, sonra sohbetin üstünde kırmızı olarak.",
       "publish": "Yayınla",
       "publishing": "Yayınlanıyor…",
       "errorTitle": "Bir başlık gir.",

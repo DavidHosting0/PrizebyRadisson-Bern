@@ -143,7 +143,7 @@ export class ServiceRequestsService {
   /** Stores the note in the other languages. Never rejects: without a translation people read it as written. */
   private async translateNote(id: string, note: string): Promise<Record<string, string>> {
     try {
-      const { byLocale } = await this.translation.translateChatBodyToAllLocales(note, []);
+      const { byLocale } = await this.translation.translateChatBodyToAllLocales(note);
       const descriptionTranslations = Object.fromEntries(byLocale);
       if (byLocale.size > 0) {
         await this.prisma.serviceRequest.update({ where: { id }, data: { descriptionTranslations } });

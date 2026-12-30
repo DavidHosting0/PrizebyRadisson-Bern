@@ -33,7 +33,6 @@ export type AreaView =
 type ChatPreviewMsg = Album & {
   id: string;
   body: string;
-  bodyTranslated?: string | null;
   photoUrl?: string | null;
   photoUrls?: string[] | null;
   createdAt: string;
@@ -128,7 +127,7 @@ function ChatCard({ onOpen }: { onOpen: () => void }) {
 
   const photos = last ? messagePhotoUrls(last) : [];
   const preview = last
-    ? (last.bodyTranslated?.trim() || last.body.trim() || (photos.length > 0 ? ui.photoCount(photos) : '')).replace(/\s+/g, ' ')
+    ? (last.body.trim() || (photos.length > 0 ? ui.photoCount(photos) : '')).replace(/\s+/g, ' ')
     : '';
   const author = last ? (last.author.id === user?.id ? null : last.author.name.trim().split(/\s+/)[0]) : null;
 

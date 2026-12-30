@@ -421,7 +421,6 @@ const pt: ExtensionMessages = {
     adults: 'Adultos',
     children: 'Crianças até 12',
     alreadyOnFolio: 'Já no folio: {{list}}',
-    notAllowed: 'O EMMA não permite novos encargos nesta reserva.',
     rejected: 'Nada foi lançado. O EMMA indica: {{message}}',
     unknown: 'O EMMA não deu uma resposta clara. Verifica primeiro no folio se os encargos já lá estão.',
     otherReservation: 'Esta reserva já não está aberta no EMMA. Nada foi lançado.',

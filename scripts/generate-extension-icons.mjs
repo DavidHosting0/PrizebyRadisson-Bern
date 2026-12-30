@@ -1,66 +1,23 @@
 /**
- * Generates Chrome Web Store icons for PrizeBern Panel.
+ * Icons of PrizeBern Panel in the browser's toolbar and in the Chrome Web Store: the "P" of the
+ * logo as on the phone app. The lettering cannot be read at 16 pixels.
  * Run: node scripts/generate-extension-icons.mjs
  */
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { logoMark } from './logo-mark.mjs';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, '..');
-const logoPath = path.join(root, 'apps', 'prize-panel-extension', 'public', 'PrizeByRadisson.png');
-const outDir = path.join(root, 'apps', 'prize-panel-extension', 'public');
-const BG = '#1A2332';
+const outDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'apps', 'prize-panel-extension', 'public');
+const mark = await logoMark([17, 17, 17]);
 
-async function buildIcon(size) {
-  const padding = Math.round(size * 0.14);
-  const maxW = size - padding * 2;
-  const maxH = size - padding * 2;
-
-  // Flatten logo onto dark navy, then invert so logo reads white on dark (like sidebar).
-  const resized = await sharp(logoPath)
-    .resize(maxW, maxH, { fit: 'inside', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .ensureAlpha()
-    .png()
-    .toBuffer();
-
-  const meta = await sharp(resized).metadata();
-  const w = meta.width ?? maxW;
-  const h = meta.height ?? maxH;
-  const left = Math.round((size - w) / 2);
-  const top = Math.round((size - h) / 2);
-
-  const onDark = await sharp(resized).negate({ alpha: false }).png().toBuffer();
-
-  return sharp({
-    create: {
-      width: size,
-      height: size,
-      channels: 4,
-      background: BG,
-    },
-  })
-    .composite([{ input: onDark, left, top }])
-    .png()
-    .toBuffer();
+/** `share` of the tile is as high as the mark; more in the small ones, so that it stays clear. */
+for (const [size, share] of [[16, 0.82], [32, 0.78], [48, 0.74], [128, 0.68]]) {
+  const inner = Math.round(size * share);
+  const input = await sharp(mark).resize(inner, inner, { fit: 'contain', background: '#0000' }).png().toBuffer();
+  const tile = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * 0.22}" fill="#fff"/></svg>`,
+  );
+  await sharp(tile).composite([{ input }]).png().toFile(path.join(outDir, `icon-${size}.png`));
+  console.log(`Wrote icon-${size}.png`);
 }
-
-async function main() {
-  if (!fs.existsSync(logoPath)) {
-    console.error('Missing logo:', logoPath);
-    process.exit(1);
-  }
-  fs.mkdirSync(outDir, { recursive: true });
-  for (const size of [16, 48, 128]) {
-    const buf = await buildIcon(size);
-    const out = path.join(outDir, `icon-${size}.png`);
-    fs.writeFileSync(out, buf);
-    console.log('Wrote', out, `(${buf.length} bytes)`);
-  }
-}
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});

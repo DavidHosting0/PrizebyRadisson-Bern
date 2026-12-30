@@ -1614,7 +1614,7 @@ model TeamChatMessageTranslation {
   messageId String
   message   TeamChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
   locale    String
-  body      String          @db.VarChar(2000)
+  body      String
   createdAt DateTime        @default(now())
 
   @@unique([messageId, locale])
@@ -1686,6 +1686,8 @@ model TeamChatAnnouncement {
   title        String   @db.VarChar(120)
   /// Optional longer text (may be empty).
   body         String   @default("") @db.VarChar(2000)
+  /// Title, text and answers of the poll by language code. A missing language is not translated yet.
+  translations Json?
   authorId     String
   author       User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
   /// Popup and chat bar are shown until this time.

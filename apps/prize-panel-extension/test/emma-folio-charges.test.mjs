@@ -154,7 +154,6 @@ test('reads stay, guests and charges that are already booked', async () => {
     departure: '2026-12-25',
     adults: 2,
     children: 2, // child and baby
-    canAdd: true,
     booked: [
       { concept: 'UPBKFS', date: '2026-12-23', quantity: 2 },
       { concept: 'UPBKFS', date: '2026-12-23', quantity: -1 }, // reversed; the cancelled parking is left out
@@ -162,11 +161,29 @@ test('reads stay, guests and charges that are already booked', async () => {
   });
 });
 
+test('one night stays one night when EMMA has set a date to midnight in Switzerland', async () => {
+  const stay = async (ArrivalDate, DepartureDate) => {
+    const { arrival, departure } = await (await folioApp({ entity: { ArrivalDate, DepartureDate } })).read();
+    return { arrival, departure };
+  };
+  const winter = { arrival: '2026-12-29', departure: '2026-12-30' };
+  const swiss = [new Date('2026-12-28T23:00:00Z'), new Date('2026-12-29T23:00:00Z')];
+  assert.deepEqual(await stay(utc('2026-12-29'), utc('2026-12-30')), winter);
+  assert.deepEqual(await stay(swiss[0], utc('2026-12-30')), winter);
+  assert.deepEqual(await stay(utc('2026-12-29'), swiss[1]), winter);
+  assert.deepEqual(await stay(...swiss), winter);
+  assert.deepEqual(await stay('/Date(1798502400000)/', '/Date(1798588800000)/'), winter);
+  assert.deepEqual(lib.breakfastDays(winter.arrival, winter.departure), ['2026-12-30']);
+  assert.deepEqual(await stay(new Date('2026-06-30T22:00:00Z'), utc('2026-07-02')), {
+    arrival: '2026-07-01',
+    departure: '2026-07-02',
+  });
+});
+
 test('nothing to book on a list, on a hidden page or before EMMA has loaded', async () => {
   assert.equal(await (await folioApp({ bound: '' })).read(), null);
   assert.equal(await (await folioApp({ visible: false })).read(), null);
   assert.equal(await (await folioApp({ entity: { ArrivalDate: undefined } })).read(), null);
-  assert.equal((await (await folioApp({ entity: { EnableAddCharge: false } })).read()).canAdd, false);
 });
 
 test('books on folio 1 with the same values as EMMA’s own dialog, all lines in one change set', async () => {
@@ -189,6 +206,13 @@ test('books on folio 1 with the same values as EMMA’s own dialog, all lines in
   });
   assert.equal(new Set(app.calls.map((c) => `${c.path} ${c.method} ${c.groupId} ${c.changeSetId}`)).size, 1);
   assert.deepEqual(app.refreshes, [true]);
+});
+
+test('a checked-in guest can be charged too, whatever EMMA’s own EnableAddCharge says', async () => {
+  const app = await folioApp({ answer: books, entity: { EnableAddCharge: false } });
+  assert.equal((await app.read()).reservationId, '0190000001');
+  assert.deepEqual(await app.add(LINES), { error: null, message: null, amount: 88 });
+  assert.equal(app.calls.length, 2);
 });
 
 test('never books on another reservation than the one that was confirmed', async () => {

@@ -14,8 +14,11 @@ export type ChatAnnouncementPollOption = {
 /** Same shape as the website (`GET /team-chat/announcements`). */
 export type ChatAnnouncement = {
   id: string;
+  /** All texts are in the reader's language. */
   title: string;
   body: string;
+  /** The texts as the author wrote them, when they were translated for the reader. An older server leaves it out. */
+  original?: { title: string; body: string; answers: string[] } | null;
   createdAt: string;
   expiresAt: string;
   author: { id: string; name: string };
@@ -28,6 +31,14 @@ export type ChatAnnouncement = {
     options: ChatAnnouncementPollOption[];
   } | null;
 };
+
+/** The announcement in the words of its author. */
+export function asWritten(a: ChatAnnouncement): ChatAnnouncement {
+  if (!a.original) return a;
+  const { title, body, answers } = a.original;
+  const options = a.poll?.options.map((o, i) => ({ ...o, label: answers[i] ?? o.label })) ?? [];
+  return { ...a, title, body, poll: a.poll && { ...a.poll, options } };
+}
 
 export const CHAT_ANNOUNCEMENTS_QUERY_KEY = ['team-chat-announcements'] as const;
 

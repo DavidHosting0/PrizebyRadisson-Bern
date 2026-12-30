@@ -398,7 +398,6 @@ export type ExtensionMessages = {
     adults: string;
     children: string;
     alreadyOnFolio: string;
-    notAllowed: string;
     rejected: string;
     unknown: string;
     otherReservation: string;

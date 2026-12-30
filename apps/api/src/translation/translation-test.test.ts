@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { AiError } from '../ai/claude.service';
-import { TranslationService, chatMultiSystemPrompt } from './translation.service';
+import { chatTranslationPrompt } from './chat-prompt';
+import { TranslationService } from './translation.service';
 
 type Call = { module: string; opts: { system: string; user: string; timeoutMs?: number; maxRetries?: number } };
 
@@ -19,7 +20,7 @@ function serviceWith(answer: () => unknown) {
 
 describe('chat translation test on /a/ai', () => {
   it('uses the chat prompt and settings and returns the translation with the model', async () => {
-    const { service, calls } = serviceWith(() => ({ translations: [{ locale: 'de', text: 'Zimmer 214 braucht Tücher.' }] }));
+    const { service, calls } = serviceWith(() => ({ sourceLanguage: 'en', translations: [{ locale: 'de', text: 'Zimmer 214 braucht Tücher.' }] }));
     const result = await service.testChatTranslation('  Room 214 needs extra towels, thanks!  ', 'de');
     assert.deepEqual(result, {
       text: 'Zimmer 214 braucht Tücher.',
@@ -29,22 +30,20 @@ describe('chat translation test on /a/ai', () => {
     });
     assert.equal(calls.length, 1);
     assert.equal(calls[0]!.module, 'chatTranslation');
-    assert.equal(calls[0]!.opts.system, chatMultiSystemPrompt(['de']));
-    assert.equal(calls[0]!.opts.user, 'Room 214 needs extra towels, thanks!');
+    assert.equal(calls[0]!.opts.system, chatTranslationPrompt(['de']));
+    assert.equal(calls[0]!.opts.user, '{"message":"Room 214 needs extra towels, thanks!"}');
     assert.equal(calls[0]!.opts.maxRetries, 0);
   });
 
-  it('skips Claude when the text already is in the target language', async () => {
-    const { service, calls } = serviceWith(() => ({ translations: [] }));
+  it('shows a text that already is in the target language as it is', async () => {
+    const { service } = serviceWith(() => ({ sourceLanguage: 'de', translations: [] }));
     const result = await service.testChatTranslation('Hallo zusammen, das Zimmer ist noch nicht sauber.', 'de');
     assert.equal(result.translated, false);
-    assert.equal(result.model, null);
     assert.equal(result.text, 'Hallo zusammen, das Zimmer ist noch nicht sauber.');
-    assert.equal(calls.length, 0);
   });
 
   it('reports an empty answer instead of showing nothing', async () => {
-    const { service } = serviceWith(() => ({ translations: [{ locale: 'pt', text: '   ' }] }));
+    const { service } = serviceWith(() => ({ sourceLanguage: 'en', translations: [{ locale: 'pt', text: '   ' }] }));
     await assert.rejects(
       service.testChatTranslation('Room 214 needs extra towels, thanks!', 'pt'),
       (e: unknown) => e instanceof AiError && e.kind === 'invalid_output',
