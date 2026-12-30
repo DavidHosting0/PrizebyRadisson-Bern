@@ -172,7 +172,7 @@ export class ReservationsController {
     @Body() dto: EmmaRoomsDto,
     @Query('hotelId') hotelId?: string,
   ) {
-    return this.roomPlan(headers, this.roomSuggestions.applyEmmaRooms(dto.rooms, hotelId), hotelId);
+    return this.roomPlan(headers, this.roomSuggestions.applyEmmaRooms(dto.rooms, hotelId, dto.refused), hotelId);
   }
 
   @Post('room-suggestions/accept')
@@ -189,14 +189,15 @@ export class ReservationsController {
   /** Switches the automatic assignment on or off. */
   @Post('room-suggestions/auto')
   @HttpCode(HttpStatus.OK)
-  @RequirePermissions(PermissionCode.RESERVATIONS_READ)
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
   async changeRoomAutoAssign(
     @Headers() headers: PanelHeaders,
     @Body() dto: ChangeRoomAutoAssignDto,
     @CurrentUser() user: AuthenticatedUser,
     @Query('hotelId') hotelId?: string,
   ) {
-    await this.roomAutoAssign.change(dto, user.id);
+    await this.roomAutoAssign.change(dto.enabled, user.id);
     return this.roomPlan(headers, this.roomSuggestions.list(hotelId), hotelId);
   }
 
@@ -213,14 +214,6 @@ export class ReservationsController {
   ) {
     await this.roomAutoAssign.keep(reservationId, dto.roomNumber, dto.keep, user.id, hotelId);
     return this.roomPlan(headers, this.roomSuggestions.list(hotelId), hotelId);
-  }
-
-  /** Gives, changes and changes back the room of one guest in EMMA, before the automatic start. */
-  @Post(':reservationId/room-suggestion/auto-test')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermissions(PermissionCode.RESERVATIONS_READ)
-  testRoomAutoAssign(@Param('reservationId') reservationId: string, @Query('hotelId') hotelId?: string) {
-    return this.roomAutoAssign.test(reservationId, hotelId);
   }
 
   @Post(':reservationId/room-suggestion/accept')

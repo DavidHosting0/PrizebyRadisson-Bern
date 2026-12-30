@@ -1,15 +1,13 @@
-import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, forwardRef } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import { PrintJobKind, PrintJobStatus, type RoomAutoAssignment } from '@prisma/client';
 import {
   canonicalRoom,
   roomAutoHours,
   roomAutoSteps,
-  suggestRoomForReservation,
   type EmmaRoomState,
   type RoomAutoDto,
   type RoomAutoProblem,
   type RoomAutoStep,
-  type RoomAutoTestStep,
 } from '@housekeeping/shared';
 import { EmmaBackupModeService } from '../emma/emma-backup-mode.service';
 import type { EmmaRoomAssignmentResult, EmmaRoomsNow } from '../emma/emma-room-assignment';
@@ -19,17 +17,16 @@ import { dateOnlyFromIso, todayIsoDate } from './reservation-sensitive';
 import { hotelIdOrDefault } from './room-holds.service';
 import { RoomSuggestionService } from './room-suggestion.service';
 
-const SETTINGS_KEY = 'roomAutoAssign';
+/**
+ * What an admin has set. The first version had its own switch for the front office under
+ * `roomAutoAssign`; it no longer counts, so the assignment starts with the update.
+ */
+const SETTINGS_KEY = 'guestRoomAutoAssign';
 /** The reservations are synced every 3 minutes. Older than this, the plan would be guesswork. */
 const SYNC_MAX_AGE_MS = 12 * 60_000;
 /** A run ends after this many rooms EMMA did not take over. */
 const MAX_FAILURES = 3;
-/** EMMA refused this guest and room: do not ask again for a while. */
-const REFUSED_MS = 2 * 60 * 60_000;
 const KEEP_ROWS_DAYS = 14;
-
-/** `live: false` = only show what would happen. */
-type StoredSettings = { enabled: boolean; live: boolean; setAt?: string; setBy?: string };
 
 type LedgerRow = RoomAutoAssignment;
 
@@ -45,8 +42,6 @@ export class RoomAutoAssignService {
   private readonly log = new Logger(RoomAutoAssignService.name);
   private running: Promise<void> | null = null;
   private problem: RoomAutoProblem | null = null;
-  /** `reservation|room` → when EMMA refused it. */
-  private readonly refused = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -61,21 +56,17 @@ export class RoomAutoAssignService {
 
   async overview(hotelId?: string): Promise<RoomAutoDto> {
     const hid = hotelIdOrDefault(hotelId);
-    const [settings, plan, rows] = await Promise.all([
-      this.settings(),
+    const [enabled, plan, rows] = await Promise.all([
+      this.enabled(),
       this.suggestions.plan(hid),
       this.prisma.roomAutoAssignment.findMany({
-        where: { hotelId: hid, roomNumber: { not: null }, state: { in: ['auto', 'kept'] } },
+        where: { hotelId: hid, roomNumber: { not: null }, state: { in: ['auto', 'kept'] }, preview: false },
       }),
     ]);
-    const preview = settings.enabled && !settings.live;
     const assigned = new Map(plan.assigned.map((row) => [row.reservationId, row]));
-    const open = new Map(plan.items.map((row) => [row.reservationId, row]));
     const rooms = rows.flatMap((row): RoomAutoDto['rooms'] => {
-      // A room only shown on this page belongs to a guest who has none in EMMA, all others to one who has it.
-      const guest = row.preview ? open.get(row.reservationId) : assigned.get(row.reservationId);
-      if (!guest || (row.preview && !preview)) return [];
-      if ('roomNumber' in guest && guest.roomNumber !== row.roomNumber) return [];
+      const guest = assigned.get(row.reservationId);
+      if (!guest || guest.roomNumber !== row.roomNumber) return [];
       return [
         {
           reservationId: row.reservationId,
@@ -87,43 +78,32 @@ export class RoomAutoAssignService {
           roomNumber: row.roomNumber!,
           previousRoom: row.previousRoom,
           assignedAt: row.assignedAt.toISOString(),
-          roomStatus: 'roomStatus' in guest ? guest.roomStatus : 'INSPECTED',
-          stillOccupied: 'stillOccupied' in guest && guest.stillOccupied,
+          roomStatus: guest.roomStatus,
+          stillOccupied: guest.stillOccupied,
           kept: row.state === 'kept',
           waiting: guest.waiting,
-          preview: row.preview,
         },
       ];
     });
     return {
-      enabled: settings.enabled,
-      preview,
-      figures: {
-        ...plan.figures,
-        withoutRoom: plan.items.length - rooms.filter((row) => row.preview).length,
-      },
+      enabled,
+      figures: { ...plan.figures, withoutRoom: plan.items.length },
       rooms,
-      problem: settings.enabled && this.hours().open ? this.problem : null,
+      problem: enabled && this.hours().open ? this.problem : null,
     };
   }
 
-  /** The first time it is switched on, it only shows what it would do. `live` starts it for real. */
-  async change(input: { enabled?: boolean; live?: boolean }, userId: string): Promise<void> {
-    const before = await this.settings();
-    const next: StoredSettings = {
-      enabled: input.live === true || (input.enabled ?? before.enabled),
-      live: before.live || input.live === true,
-      setAt: new Date().toISOString(),
-      setBy: userId,
-    };
+  /** An admin switches it on or off. Off: rooms already given stay as they are. */
+  async change(enabled: boolean, userId: string): Promise<void> {
+    const next = { enabled, setAt: new Date().toISOString(), setBy: userId };
     const row = (await this.prisma.hotelSettings.findFirst()) ?? (await this.prisma.hotelSettings.create({ data: {} }));
     await this.prisma.hotelSettings.update({
       where: { id: row.id },
       data: { settings: { ...asRecord(row.settings), [SETTINGS_KEY]: next } as object },
     });
-    this.log.log(`[Room auto assign] ${next.enabled ? (next.live ? 'on' : 'on, only showing') : 'off'}`);
+    this.log.log(`[Room auto assign] ${enabled ? 'on' : 'off'}`);
     // A run that is still going has read the old setting.
-    if (next.enabled) void Promise.resolve(this.running).then(() => this.run());
+    if (enabled) void Promise.resolve(this.running).then(() => this.run());
   }
 
   /** A person wants to keep the room, or lets the server decide again. */
@@ -137,7 +117,6 @@ export class RoomAutoAssignService {
         pendingRoom: null,
         // A colleague may have been faster; the result is the same.
         state: { in: ['auto', 'kept'] },
-        preview: false,
       },
       data: { state: keep ? 'kept' : 'auto', keptByUserId: keep ? userId : null },
     });
@@ -160,8 +139,7 @@ export class RoomAutoAssignService {
   }
 
   private async runOnce(): Promise<void> {
-    const settings = await this.settings();
-    if (!settings.enabled || !this.hours().open) return;
+    if (!(await this.mayWrite())) return;
     if ((await this.backupMode.getState()).active) return this.report('backup');
     if (!(await this.syncIsFresh())) return this.report('sync');
 
@@ -171,9 +149,7 @@ export class RoomAutoAssignService {
     // Without the queue and the house nobody can say which rooms are empty.
     if (!now.otherRooms) return this.report('emma');
 
-    const work = settings.live
-      ? await this.liveWork(hotelId, today, now)
-      : await this.previewWork(hotelId, now);
+    const work = await this.compareWithEmma(hotelId, today, now);
     const board = await this.suggestions.boardForAuto(hotelId, now, new Set(Object.keys(work.movable)));
 
     // Whoever is not on EMMA's Arrivals tab waits at the desk, is checked in or has cancelled.
@@ -182,16 +158,9 @@ export class RoomAutoAssignService {
       const live = now.arrivals.get(guest.reservationId);
       if (!live || live.closed || live.waiting || live.checkedIn) leaveAlone.add(guest.reservationId);
     }
-    const blockedRoomsByGuest = { ...board.input.blockedRoomsByGuest };
-    for (const [key, at] of this.refused) {
-      const [id, room] = key.split('|') as [string, string];
-      if (Date.now() - at > REFUSED_MS) this.refused.delete(key);
-      else blockedRoomsByGuest[id] = [...(blockedRoomsByGuest[id] ?? []), room];
-    }
 
     const steps = roomAutoSteps({
       ...board.input,
-      blockedRoomsByGuest,
       movable: work.movable,
       settled: work.settled,
       leaveAlone,
@@ -199,12 +168,6 @@ export class RoomAutoAssignService {
       hour: this.hours().hour,
     });
     const picked = board.input.heldRooms;
-    if (!settings.live) {
-      for (const step of steps) await this.showOnly(hotelId, step);
-      this.problem = null;
-      return;
-    }
-
     let failures = 0;
     for (const step of steps) {
       if (!(await this.mayWrite())) return;
@@ -219,7 +182,8 @@ export class RoomAutoAssignService {
   }
 
   /** Compares the list with EMMA and says which guests may still be moved. */
-  private async liveWork(hotelId: string, today: string, now: EmmaRoomsNow) {
+  private async compareWithEmma(hotelId: string, today: string, now: EmmaRoomsNow) {
+    // Left over from the first version, which could also only show what it would do.
     await this.prisma.roomAutoAssignment.deleteMany({ where: { hotelId, preview: true } });
     const rows = await this.prisma.roomAutoAssignment.findMany({ where: { hotelId } });
     const printed = await this.printedCards(today);
@@ -287,7 +251,7 @@ export class RoomAutoAssignService {
     // Noted first: if the server stops in the middle, the next run finds out in EMMA what happened.
     const noted = from
       ? await this.prisma.roomAutoAssignment.updateMany({
-          where: { hotelId, reservationId, state: 'auto', roomNumber: from, pendingRoom: null, preview: false },
+          where: { hotelId, reservationId, state: 'auto', roomNumber: from, pendingRoom: null },
           data: { pendingRoom: to },
         })
       : await this.prisma.roomAutoAssignment.createMany({
@@ -296,7 +260,9 @@ export class RoomAutoAssignService {
         });
     if (!noted.count) return null;
     const result = await this.emma.assignGuestRoom({ hotelId, reservationId, dayIso, from, to });
-    if (result.outcome === 'refused') this.refused.set(`${reservationId}|${to}`, Date.now());
+    if (result.outcome === 'refused') {
+      this.suggestions.noteRefusals(hotelId, [{ reservationId, roomNumber: to, message: result.message }]);
+    }
     await this.settle(hotelId, step, result);
     return result;
   }
@@ -330,94 +296,6 @@ export class RoomAutoAssignService {
     }
   }
 
-  /* ---------- Only showing ---------- */
-
-  private async previewWork(hotelId: string, now: EmmaRoomsNow) {
-    const rows = await this.prisma.roomAutoAssignment.findMany({ where: { hotelId } });
-    const movable: Record<string, { room: string; moves: number }> = {};
-    let settled = 0;
-    const gone: string[] = [];
-    for (const row of rows) {
-      const live = now.arrivals.get(row.reservationId);
-      if (!row.preview) {
-        // Really given in the live test.
-        if (live?.room && live.room === row.roomNumber) settled += 1;
-      } else if (live && !live.room && !live.closed && row.roomNumber) {
-        movable[row.reservationId] = { room: row.roomNumber, moves: row.moves };
-      } else {
-        gone.push(row.id);
-      }
-    }
-    if (gone.length) await this.prisma.roomAutoAssignment.deleteMany({ where: { id: { in: gone } } });
-    return { movable, leaveAlone: new Set<string>(), settled };
-  }
-
-  private async showOnly(hotelId: string, step: RoomAutoStep): Promise<void> {
-    const data = { roomNumber: step.to, previousRoom: step.from, preview: true, assignedAt: new Date() };
-    await this.prisma.roomAutoAssignment.upsert({
-      where: { hotelId_reservationId: { hotelId, reservationId: step.reservationId } },
-      create: { hotelId, reservationId: step.reservationId, ...data },
-      update: { ...data, ...(step.why === 'better' ? { moves: { increment: 1 } } : {}) },
-    });
-  }
-
-  /**
-   * The live test with one guest: give the planned room, change it to another free one and back.
-   * Works only while nothing is written to EMMA otherwise, and with the same checks as always.
-   */
-  async test(reservationId: string, hotelId?: string): Promise<{ steps: RoomAutoTestStep[] }> {
-    const hid = hotelIdOrDefault(hotelId);
-    const settings = await this.settings();
-    if (!settings.enabled || settings.live) throw new BadRequestException('Only while nothing is written to EMMA');
-    if (this.running) await this.running;
-    const id = reservationId.trim();
-    const row = await this.prisma.roomAutoAssignment.findUnique({
-      where: { hotelId_reservationId: { hotelId: hid, reservationId: id } },
-    });
-    if (!row?.preview || !row.roomNumber) throw new NotFoundException('No room planned for this guest');
-
-    const work = this.liveTest(hid, id, row.roomNumber);
-    // No run in between; it would compare the list with a half-finished test.
-    this.running = work.then(
-      () => undefined,
-      () => undefined,
-    );
-    try {
-      return { steps: await work };
-    } finally {
-      this.running = null;
-    }
-  }
-
-  private async liveTest(hotelId: string, reservationId: string, first: string): Promise<RoomAutoTestStep[]> {
-    const today = todayIsoDate();
-    const now = await this.emma.fetchRoomsNow(hotelId, today);
-    const { input } = await this.suggestions.boardForAuto(hotelId, now, new Set());
-    const second = suggestRoomForReservation({
-      ...input,
-      mode: 'now',
-      reservationId,
-      heldRooms: {},
-      blockedRoomsByGuest: {
-        ...input.blockedRoomsByGuest,
-        [reservationId]: [...(input.blockedRoomsByGuest[reservationId] ?? []), first],
-      },
-    });
-    await this.prisma.roomAutoAssignment.deleteMany({ where: { hotelId, reservationId, preview: true } });
-
-    const steps: RoomAutoTestStep[] = [];
-    const go = async (from: string | null, to: string) => {
-      const result = await this.write(hotelId, today, { reservationId, from, to, why: 'first' }, false);
-      const ok = result?.outcome === 'assigned';
-      steps.push({ room: to, ok, message: result?.outcome === 'refused' ? result.message : null });
-      return ok;
-    };
-    if (!(await go(null, first))) return steps;
-    if (!second) return steps;
-    if (await go(first, second.roomNumber)) await go(second.roomNumber, first);
-    return steps;
-  }
-
   /* ---------- Small things ---------- */
 
   async purge(): Promise<void> {
@@ -431,8 +309,7 @@ export class RoomAutoAssignService {
   }
 
   private async mayWrite(): Promise<boolean> {
-    const settings = await this.settings();
-    return settings.enabled && settings.live && this.hours().open;
+    return this.hours().open && (await this.enabled());
   }
 
   private report(code: RoomAutoProblem['code']): void {
@@ -449,10 +326,14 @@ export class RoomAutoAssignService {
     return last != null && Date.now() - last.startedAt.getTime() < SYNC_MAX_AGE_MS;
   }
 
-  private async settings(): Promise<StoredSettings> {
+  /**
+   * On until an admin switches it off. Only on the hotel's server: a developer's computer that is
+   * signed in to EMMA must not give out rooms by itself.
+   */
+  private async enabled(): Promise<boolean> {
     const row = await this.prisma.hotelSettings.findFirst({ select: { settings: true } });
-    const stored = asRecord(asRecord(row?.settings)[SETTINGS_KEY]);
-    return { enabled: stored.enabled === true, live: stored.live === true };
+    const { enabled } = asRecord(asRecord(row?.settings)[SETTINGS_KEY]);
+    return typeof enabled === 'boolean' ? enabled : process.env.NODE_ENV === 'production';
   }
 }
 

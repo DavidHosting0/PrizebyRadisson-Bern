@@ -20,6 +20,8 @@ export type RoomRow =
 
 export type AssignAllProgress = { phase: 'checking' | 'assigning'; done: number; total: number };
 export type AssignAllResult = { done: number; failed: number; total: number };
+/** EMMA said no twice: our server plans without this room for a while. */
+export type RoomRefusal = { reservationId: string; roomNumber: string; message: string };
 
 export type RoomDeskDeps = {
   emma: {
@@ -30,7 +32,10 @@ export type RoomDeskDeps = {
   };
   server: {
     plan: () => Promise<RoomPlan>;
-    reportRooms: (rooms: Array<{ reservationId: string; roomNumber: string | null }>) => Promise<RoomPlan>;
+    reportRooms: (
+      rooms: Array<{ reservationId: string; roomNumber: string | null }>,
+      refused?: RoomRefusal[],
+    ) => Promise<RoomPlan>;
     accept: (items: Array<{ reservationId: string; roomNumber: string }>) => Promise<RoomPlan>;
     keep: (reservationId: string, roomNumber: string) => Promise<RoomPlan>;
     shift: (reservationId: string, direction: 'up' | 'down') => Promise<RoomSuggestion | null>;
@@ -65,7 +70,16 @@ const MOVED_MS = 60_000;
 /** Four at a time: fast, and EMMA stays usable for everybody. */
 const PARALLEL = 4;
 /** EMMA sometimes shows a new room only a moment later. */
-const SETTLE_MS = 1_500;
+const SETTLE_MS = [1_500, 3_000, 5_000];
+/** EMMA was busy with the reservation or the room: a moment later the same room often works. */
+const BUSY_MS = 1_500;
+/** "Assign all": every round has a fresh plan without the rooms EMMA refused. */
+const MAX_ROUNDS = 10;
+/** Booked a moment ago: our server fetches the booking within seconds. */
+const NEW_BOOKING_MS = 5_000;
+const NEW_BOOKING_TRIES = 3;
+/** After this many different rooms it is the reservation EMMA does not want to change. */
+const MAX_ROOMS_PER_GUEST = 5;
 
 export function reservationKey(id: string): string {
   const raw = id.trim();
@@ -94,6 +108,8 @@ export function createRoomDesk(deps: RoomDeskDeps) {
   const checkedAt = new Map<string, number>();
   const keeping = new Set<string>();
   const movedAt = new Map<string, number>();
+  /** EMMA said yes but does not show the room yet. It may still come, so nobody else gets it. */
+  const unseen = new Map<string, { room: string; at: number }>();
 
   async function takePlan(request: () => Promise<RoomPlan>): Promise<void> {
     const turn = ++asked;
@@ -103,7 +119,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     items = new Map(next.items.map((item) => [reservationKey(item.reservationId), item]));
     auto = new Map(
       next.auto.flatMap((row) =>
-        row.preview || row.kept || row.waiting ? [] : [[reservationKey(row.reservationId), row.roomNumber]],
+        row.kept || row.waiting ? [] : [[reservationKey(row.reservationId), row.roomNumber]],
       ),
     );
     error = null;
@@ -111,6 +127,8 @@ export function createRoomDesk(deps: RoomDeskDeps) {
   }
 
   function load(force = false): Promise<void> {
+    // "Assign all" gets its own plans; an older one must not come in between.
+    if (allRunning && !force) return Promise.resolve();
     if (!force && loadedAt && now() - loadedAt < (error ? PLAN_ERROR_MS : PLAN_MS)) return Promise.resolve();
     if (loading && !force) return loading;
     const run = takePlan(deps.server.plan)
@@ -172,6 +190,9 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     for (const [other, room] of live) {
       if (other !== key && room.room === roomNumber && recent(room.at)) return true;
     }
+    for (const [other, room] of unseen) {
+      if (other !== key && room.room === roomNumber && recent(room.at)) return true;
+    }
     return false;
   }
 
@@ -220,7 +241,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     if (!ids.length) return [];
     announce(ids);
     let open = ids;
-    for (const pause of [0, SETTLE_MS]) {
+    for (const pause of [0, ...SETTLE_MS]) {
       if (pause) await wait(pause);
       const rooms = await readRooms(open).catch(() => null);
       // EMMA said yes and cannot be asked now: believe it.
@@ -240,6 +261,7 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     for (const id of open) {
       const key = reservationKey(id);
       const row = rows.get(key);
+      if (row?.room) unseen.set(key, { room: row.room, at: now() });
       setRow(key, { kind: 'error', room: row?.room ?? '', message: deps.texts.notTaken(), refused: true });
     }
     const lost = new Set(open);
@@ -302,19 +324,22 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     }
     setRow(key, { kind: 'busy', room: row.room });
     try {
-      await otherRoom(id, row.room);
+      await otherRoom(id, row);
       setRow(key, null);
     } catch (err) {
       setRow(key, { ...row, message: deps.texts.serverFailed(err) });
     }
   }
 
-  async function otherRoom(id: string, refused: string): Promise<string | null> {
-    const planned = items?.get(reservationKey(id))?.suggestion;
-    if (planned && planned.roomNumber !== refused) return planned.roomNumber;
-    const next = (await deps.server.shift(id, 'down')) ?? (await deps.server.shift(id, 'up'));
-    await load(true);
-    return next && next.roomNumber !== refused ? next.roomNumber : null;
+  /** A room for this guest from a plan without the one EMMA has just refused. */
+  async function otherRoom(id: string, row: { room: string; message: string }): Promise<string | null> {
+    const planned = () => items?.get(reservationKey(id))?.suggestion?.roomNumber ?? null;
+    if (planned() && planned() !== row.room) return planned();
+    await takePlan(() =>
+      deps.server.reportRooms([], [{ reservationId: id, roomNumber: row.room, message: row.message }]),
+    );
+    const next = planned();
+    return next !== row.room ? next : null;
   }
 
   /** Rows of today that EMMA shows without a room and that are not in the plan. */
@@ -347,55 +372,118 @@ export function createRoomDesk(deps: RoomDeskDeps) {
     deps.onChange();
   }
 
+  /**
+   * Goes round until every guest has a room or nothing more can be done, so one click is enough.
+   * What EMMA refuses is tried once more on its own, because EMMA may only have been busy. After a
+   * second no the next round has a plan without that room.
+   */
   async function assignAll(onProgress: (progress: AssignAllProgress) => void): Promise<AssignAllResult> {
     if (allRunning) return { done: 0, failed: 0, total: 0 };
     allRunning = true;
-    try {
-      onProgress({ phase: 'checking', done: 0, total: 0 });
+    const tried = new Set<string>();
+    const settled = new Set<string>();
+    const givenUp = new Set<string>();
+    const refusals = new Map<string, number>();
+    let refused: RoomRefusal[] = [];
+    /** Guests without a room in EMMA, also those nobody has a suggestion for. */
+    let open: string[] = [];
+
+    const report = (phase: AssignAllProgress['phase'] = 'assigning') =>
+      onProgress({ phase, done: settled.size, total: tried.size });
+
+    /** True when it is worth trying again. */
+    async function give(id: string, room: string, assigned: string[]): Promise<boolean> {
+      const key = reservationKey(id);
+      const outcome = await put(id, room, 'list');
+      if (outcome === 'assigned') assigned.push(id);
+      if (outcome === 'has-room') settled.add(key);
+      if (outcome === 'skipped') tried.delete(key);
+      report();
+      const known = live.get(key);
+      if (outcome !== 'failed') return false;
+      if (known?.closed || known?.checkedIn) givenUp.add(key);
+      return !givenUp.has(key);
+    }
+
+    async function settle(assigned: string[]): Promise<string[]> {
+      const lost = await confirm(assigned);
+      for (const id of assigned) if (!lost.includes(id)) settled.add(reservationKey(id));
+      report();
+      return lost;
+    }
+
+    async function round(first: boolean): Promise<'again' | 'new-booking' | 'over'> {
       // EMMA first, then a plan made from exactly these rooms.
       const arrivals = (await deps.emma.readArrivals()).map(remember);
-      await takePlan(() => deps.server.reportRooms(reportable(arrivals)));
+      const news = refused;
+      await takePlan(() => deps.server.reportRooms(reportable(arrivals), ...(news.length ? [news] : [])));
+      refused = [];
+      open = arrivals.filter((row) => !roomWriteBlock(row, 'list')).map((row) => reservationKey(row.reservationId));
 
       const todo = [...items!.values()].flatMap((item) => {
         const key = reservationKey(item.reservationId);
         const known = live.get(key);
         if (!item.suggestion || item.waiting || rows.get(key)?.kind === 'busy') return [];
+        if (settled.has(key) || givenUp.has(key)) return [];
         if (known && roomWriteBlock(known, 'list')) return [];
         return [{ id: item.reservationId, room: item.suggestion.roomNumber }];
       });
-      const total = todo.length;
-      let finished = 0;
-      onProgress({ phase: 'assigning', done: 0, total });
-      const assigned: string[] = [];
-      let settled = 0;
-      let skipped = 0;
-      await pool(todo, async ({ id, room }) => {
-        const outcome = await put(id, room, 'list');
-        if (outcome === 'assigned') assigned.push(id);
-        if (outcome === 'has-room') settled += 1;
-        if (outcome === 'skipped') skipped += 1;
-        finished += 1;
-        onProgress({ phase: 'assigning', done: finished, total });
-      });
-      const lost = await confirm(assigned);
-      settled += assigned.length - lost.length;
-
-      // Second try, one after the other: another room where EMMA refused, the same one otherwise.
-      const again: string[] = [];
-      for (const { id } of todo) {
-        const key = reservationKey(id);
-        const row = rows.get(key);
-        const known = live.get(key);
-        if (row?.kind !== 'error' || known?.closed || known?.checkedIn) continue;
-        const room = row.refused ? await otherRoom(id, row.room).catch(() => null) : row.room;
-        const outcome = room ? await put(id, room, 'list') : 'failed';
-        if (outcome === 'skipped') skipped += 1;
-        else if (outcome !== 'failed') again.push(id);
+      for (const { id } of todo) tried.add(reservationKey(id));
+      if (first || todo.length) report();
+      if (!todo.length) {
+        return open.some((key) => !settled.has(key) && !givenUp.has(key) && !items!.has(key)) ? 'new-booking' : 'over';
       }
-      if (again.length) settled += again.length - (await confirm(again)).length;
-      const tried = total - skipped;
-      return { done: settled, failed: tried - settled, total: tried };
+
+      const assigned: string[] = [];
+      const again: typeof todo = [];
+      await pool(todo, async (item) => {
+        if (await give(item.id, item.room, assigned)) again.push(item);
+      });
+      if (again.length) await wait(BUSY_MS);
+      for (const { id, room } of again) {
+        const key = reservationKey(id);
+        if (!(await give(id, room, assigned))) continue;
+        const row = rows.get(key);
+        const count = (refusals.get(key) ?? 0) + 1;
+        refusals.set(key, count);
+        if (count >= MAX_ROOMS_PER_GUEST) givenUp.add(key);
+        if (row?.kind === 'error' && row.refused && !taken(room, key)) {
+          refused.push({ reservationId: id, roomNumber: room, message: row.message });
+        }
+      }
+
+      // EMMA said yes but shows no room. Never another one then: the first may still turn up.
+      const lost = await settle(assigned);
+      const repeated: string[] = [];
+      for (const id of lost) {
+        const room = rows.get(reservationKey(id))?.room;
+        if (room) await give(id, room, repeated);
+        givenUp.add(reservationKey(id));
+      }
+      await settle(repeated);
+      return 'again';
+    }
+
+    try {
+      report('checking');
+      let waits = 0;
+      for (let i = 0; i < MAX_ROUNDS; i++) {
+        try {
+          const next = await round(i === 0);
+          if (next === 'over' || (next === 'new-booking' && ++waits > NEW_BOOKING_TRIES)) break;
+          if (next === 'new-booking') await wait(NEW_BOOKING_MS);
+        } catch (err) {
+          // What has been done so far still counts.
+          if (!tried.size) throw err;
+          await wait(BUSY_MS);
+        }
+      }
+      const left = [...new Set([...tried, ...open])].filter((key) => !settled.has(key));
+      return { done: settled.size, failed: left.length, total: settled.size + left.length };
     } finally {
+      // Not reported yet when the last round was the last one allowed.
+      const news = refused;
+      if (news.length) await takePlan(() => deps.server.reportRooms([], news)).catch(() => undefined);
       allRunning = false;
       deps.onChange();
     }

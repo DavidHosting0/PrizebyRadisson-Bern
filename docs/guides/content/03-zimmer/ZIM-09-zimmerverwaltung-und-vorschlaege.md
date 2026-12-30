@@ -6,8 +6,8 @@ topic: zimmer
 audience: Rezeption
 where: Linke Leiste › «Zimmer» und «Gäste» › «Zimmer-Vorschläge»
 device: Computer
-version: 1.2
-updated: 2026-12-29
+version: 1.3
+updated: 2026-12-30
 keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, Automatisch zuteilen, automatische Zuteilung, Behalten, Wechsel erlauben, Queue, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
 related: ZIM-01, GST-01, GST-03, SRV-02, SRV-03
 ---
@@ -18,7 +18,7 @@ Jedes Zimmer hat in PrizeBern seine eigene Akte: wer dort gewohnt hat, wann es g
 
 - In der «Zimmerverwaltung» schlägst du nach, was in einem Zimmer passiert ist. Ändern kannst du dort nichts.
 - Für heutige Anreisen ohne Zimmer zeigt PrizeBern einen Zimmer-Vorschlag.
-- Ist «Automatisch zuteilen» eingeschaltet, bekommen die Gäste im Lauf des Tages von selbst ein Zimmer.
+- Im Lauf des Tages bekommen die Gäste von selbst ein Zimmer. Einschalten musst du dafür nichts.
 - Ein Zimmer, das du selbst zuteilst, wird nie verändert. Das gilt auch für Gäste in der Queue und im Haus.
 - Mit «Zimmer freihalten» bleiben Zimmer oder ganze Etagen für einige Tage leer.
 
@@ -152,7 +152,7 @@ cover: ja
     <div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Zimmer-Vorschläge</b><small>Welches Zimmer für welchen Gast</small></div></div><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
     <div class="bd col" style="gap:16px">
       <div class="card" style="padding:16px">
-        <div class="row between" style="align-items:center"><div><div class="b white" style="font-size:14px">Automatisch zuteilen</div><div class="t12 mut mt4">Von 10 bis 23 Uhr sind immer 20 % der inspizierten Zimmer schon vergeben.</div></div><span data-pin="A" data-at="l" style="padding-left:20px"><span class="switch on" style="display:block"></span></span></div>
+        <div class="row between" style="align-items:center"><div><div class="b white" style="font-size:14px">Automatisch zuteilen</div><div class="t12 mut mt4">Von 10 bis 23 Uhr sind immer 20 % der inspizierten Zimmer schon vergeben.</div></div><span class="bdg s-insp" data-pin="A" data-at="l">Eingeschaltet</span></div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--bd6);margin-top:14px;padding-top:12px"><div><div class="t24 b white">10</div><div class="t12 mut">Inspiziert und frei</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Automatisch zugeteilt</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Noch ohne Zimmer</div></div><div data-pin="B" data-at="r" style="justify-self:start;padding-right:20px"><div class="t24 b white">14</div><div class="t12 mut">Noch nicht fertig</div></div></div>
       </div>
       <div class="card flush">
@@ -179,7 +179,7 @@ cover: ja
   </main>
 </div>
 ---
-A: Schaltet das automatische Zuteilen ein und aus.
+A: Zeigt, ob PrizeBern gerade automatisch zuteilt.
 B: Wie weit der Tag ist.
 C: Hält dieses Zimmer für den Gast fest.
 D: Diese Gäste bekommen ihr Zimmer später.
@@ -196,17 +196,6 @@ Diese Zimmer werden nie verändert:
 > **Hinweis:** Hast du einem Gast ein Zimmer schon versprochen, klicke auf «Behalten». Mit «Wechsel erlauben» gibst du es wieder frei.
 
 PrizeBern gibt möglichst hohe Zimmer und füllt eine Etage zuerst, bevor die nächste drankommt. Gruppen liegen wenn möglich auf derselben Etage. Drei Personen bekommen ein grosses Zimmer, solange eines frei ist.
-
-## Das automatische Zuteilen zum ersten Mal starten
-
-Beim ersten Einschalten zeigt die Seite nur, was zugeteilt würde. In EMMA passiert noch nichts.
-
-1. **Einschalten.** Schalte «Automatisch zuteilen» ein. Die Seite zeigt jetzt «Würden jetzt zugeteilt».
-2. **Liste prüfen.** Schau, ob die Zimmer zu den Gästen passen.
-3. **Mit einem Gast testen.** Klicke bei einem Gast auf «Testen» und dann auf «In EMMA testen». Das Zimmer wird in EMMA eingetragen, einmal geändert und zurückgeändert. Schau in EMMA nach, ob es stimmt.
-4. **Starten.** Klicke auf «In EMMA starten» und bestätige mit «Starten».
-
-> **Ergebnis:** Ab jetzt stehen die Zimmer von selbst in EMMA. Ausschalten kannst du es jederzeit. Zugeteilte Zimmer bleiben dann, wie sie sind.
 
 ## Zimmer in der Check-in-Liste zuteilen
 
@@ -245,7 +234,7 @@ E: EMMA hat das Zimmer abgelehnt. Ein Klick holt ein anderes.
 
 1. **Vorschlag lesen.** Prüfe Zimmer und Status (A). Fährst du mit der Maus darüber, siehst du auch den Grund.
 2. **Zuteilen.** Klicke auf den Haken (B). Kurz darauf steht das Zimmer fest in der Liste.
-3. **Oder alle auf einmal.** Klicke auf «Alle zuteilen» (C). Daneben siehst du, wie viele Zimmer schon zugeteilt sind.
+3. **Oder alle auf einmal.** Klicke einmal auf «Alle zuteilen» (C) und warte, bis der Knopf fertig meldet. Das kann eine halbe Minute dauern.
 4. **Automatisches Zimmer behalten.** Bei «Automatisch» (D) heisst der Haken: Dieser Gast behält das Zimmer.
 
 > **Hinweis:** «Alle zuteilen» schaut vor jedem Gast in EMMA nach. Wer schon ein Zimmer hat, behält es. Gäste in der Queue oder im Haus werden ausgelassen.
@@ -372,6 +361,7 @@ E: Ändert eine Sperre oder hebt sie auf.
 | In EMMA steht nur „In der PrizeBern-Extension anmelden“. | Öffne das PrizeBern Panel und melde dich an. |
 | In der Liste steht nirgends ein Vorschlag, obwohl du angemeldet bist. | Dein PrizeBern Panel ist zu alt. Installiere das neuste (siehe GST-03). |
 | Auf der Seite «Zimmer-Vorschläge» steht „EMMA hat Zimmer nicht übernommen“. | Warte ein paar Minuten, PrizeBern versucht es wieder. Teile dringende Zimmer so lange selbst in EMMA zu. |
+| Bei «Alle zuteilen» steht „nicht möglich“. | Für so viele Gäste gab es kein Zimmer. Such für sie das Zimmer in EMMA selbst aus. |
 | In der Liste steht „Nicht zugeteilt“. | Fahr mit der Maus darüber, dann siehst du den Grund. Klicke auf den runden Pfeil für einen neuen Versuch. |
 | Statt eines Zimmers steht „Kein passendes Zimmer“. | Es ist kein passendes Zimmer frei. Such das Zimmer in EMMA selbst aus und prüfe, ob eine Sperre nötig bleibt. |
 | Nach «Höher» oder «Tiefer» bleibt das Zimmer gleich. | In dieser Richtung ist kein passendes Zimmer frei. Der alte Vorschlag bleibt stehen. |
@@ -381,7 +371,11 @@ E: Ändert eine Sperre oder hebt sie auf.
 
 ### Wird ein Zimmer schon zugeteilt, wenn ich nur die Seite «Zimmer-Vorschläge» öffne?
 
-Nein, Ansehen allein ändert nichts. Zimmer werden nur zugeteilt, wenn «Automatisch zuteilen» eingeschaltet und in EMMA gestartet ist, oder wenn du in EMMA selbst klickst.
+Nein, Ansehen allein ändert nichts. Die Zimmer teilt PrizeBern im Lauf des Tages zu, oder du klickst selbst in EMMA.
+
+### Kann man das automatische Zuteilen ausschalten?
+
+Ja, das macht ein Admin im Admin-Bereich unter «Hotel» › «Zimmer-Zuteilung». Zimmer, die schon zugeteilt sind, bleiben dann, wie sie sind.
 
 ### Bekommen zwei Gäste dasselbe Zimmer?
 

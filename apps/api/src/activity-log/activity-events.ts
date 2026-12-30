@@ -410,13 +410,6 @@ export const ACTIVITY_EVENTS: Readonly<Record<string, ActivityEvent>> = {
     'hat festgelegt, ob {res} {room} behält',
     { targets: { res: reservation, room: body('roomNumber', 'roomNumber') }, keep: ['keep'] },
   ),
-  'POST /reservations/:reservationId/room-suggestion/auto-test': ev(
-    'reservations.room_suggestion.auto_test',
-    GUESTS,
-    IMPORTANT,
-    'hat das automatische Zuteilen mit {res} in EMMA ausprobiert',
-    { targets: { res: reservation } },
-  ),
   'POST /room-holds': ev('room_holds.create', ROOMS, NORMAL, 'hat Zimmer für einen Zeitraum gesperrt', { keep: 'all' }),
   'POST /room-holds/conflicts': skip('room_holds.conflicts', ROOMS),
   'PATCH /room-holds/:id': ev('room_holds.update', ROOMS, NORMAL, 'hat eine Zimmersperre geändert', { keep: 'all' }),

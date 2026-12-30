@@ -87,6 +87,38 @@ describe('room suggestions: rooms read from EMMA this moment', () => {
 });
 
 describe('room suggestions: who blocks a room', () => {
+  it('plans without a room EMMA refused, first for this guest, then for everybody', async () => {
+    const ids = ['0990000001', '0990000002', '0990000003'];
+    const { service } = setup(ids.map((id) => snapshot(id)), ['624', '623', '622']);
+    const plan = async () => (await service.list()).items.map((row) => row.suggestion?.roomNumber ?? null);
+    const room = (await plan())[0]!;
+    // The extension leaves out the leading zeros.
+    await service.applyEmmaRooms([], undefined, [{ reservationId: '990000001', roomNumber: `0${room}`, message: 'busy' }]);
+    const after = await plan();
+    assert.notEqual(after[0], room);
+    assert.deepEqual([...after].sort(), ['622', '623', '624'], 'somebody else has it now');
+
+    await service.applyEmmaRooms([], undefined, [{ reservationId: ids[after.indexOf(room)]!, roomNumber: room }]);
+    const last = await plan();
+    assert.ok(!last.includes(room));
+    assert.equal(last.filter(Boolean).length, 2);
+  });
+
+  it('a guest whom EMMA refuses every room says nothing about the rooms', async () => {
+    const rooms = ['624', '623', '622', '621', '620', '619'];
+    const { service } = setup([snapshot('0990000001'), snapshot('0990000002')], rooms);
+    const refuse = (id: string, list: string[]) =>
+      service.applyEmmaRooms([], undefined, list.map((roomNumber) => ({ reservationId: id, roomNumber })));
+    await refuse('0990000001', rooms);
+    const { items } = await refuse('0990000002', ['624']);
+    const of = (id: string) => items.find((row) => row.reservationId === id)!.suggestion;
+    assert.equal(of('0990000001'), null);
+    assert.ok(of('0990000002') && of('0990000002')!.roomNumber !== '624');
+    const third = setup([snapshot('0990000001'), snapshot('0990000002'), snapshot('0990000003')], ['624']);
+    await third.service.applyEmmaRooms([], undefined, [{ reservationId: '0990000001', roomNumber: '624' }]);
+    assert.equal((await third.service.list()).items.filter((row) => row.suggestion?.roomNumber === '624').length, 1);
+  });
+
   it('ignores a cancelled arrival that is on no list any more', async () => {
     const hotel = setup([snapshot('A'), snapshot('gone', { roomId: '624', inTodayArrivals: false })], ['624']);
     assert.equal(roomOf((await hotel.service.list()).items, 'A'), '624');

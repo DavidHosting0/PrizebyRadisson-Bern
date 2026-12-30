@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -17,13 +17,7 @@ import { api } from '@/lib/api';
 import { formatHoldDay, holdRoomsLabel, todayInBern } from '@/lib/room-holds';
 import { AppPageBody, AppPageChrome, APP_DARK_CARD, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
-import {
-  QUIET_BUTTON,
-  RoomAutoCard,
-  RoomAutoStartDialog,
-  RoomAutoTestDialog,
-  hotelTime,
-} from '@/components/reception/RoomAutoAssign';
+import { QUIET_BUTTON, RoomAutoCard, hotelTime } from '@/components/reception/RoomAutoAssign';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useReceptionMobileMode } from '@/lib/reception-mobile-context';
 
@@ -88,15 +82,11 @@ export default function RoomSuggestionsPage() {
   const qc = useQueryClient();
   const { enterMobile } = useReceptionMobileMode();
   const [search, setSearch] = useState('');
-  const [starting, setStarting] = useState(false);
-  const [testing, setTesting] = useState<RoomAutoRoomDto | null>(null);
-  /** Right after switching on, the first rooms come within seconds. */
-  const busyUntil = useRef(0);
 
   const listQuery = useQuery({
     queryKey: PLAN_KEY,
     queryFn: () => api<RoomPlan>('/reservations/room-suggestions'),
-    refetchInterval: () => (Date.now() < busyUntil.current ? 4_000 : 60_000),
+    refetchInterval: 60_000,
   });
   const holdsQuery = useQuery({
     queryKey: ['room-holds'],
@@ -110,15 +100,6 @@ export default function RoomSuggestionsPage() {
     qc.setQueryData(PLAN_KEY, plan);
   };
   const reload = () => void qc.invalidateQueries({ queryKey: PLAN_KEY });
-  const changeMut = useMutation({
-    mutationFn: (input: { enabled?: boolean; live?: boolean }) => post('room-suggestions/auto', input),
-    onSuccess: (plan) => {
-      if (plan.auto?.enabled) busyUntil.current = Date.now() + 45_000;
-      setStarting(false);
-      return takePlan(plan);
-    },
-    onError: reload,
-  });
   const keepMut = useMutation({
     mutationFn: (row: RoomAutoRoomDto) =>
       post(`${encodeURIComponent(row.reservationId)}/room-suggestion/keep`, {
@@ -140,18 +121,13 @@ export default function RoomSuggestionsPage() {
     const saving = keepMut.isPending && keepMut.variables.reservationId === row.reservationId;
     return {
       ...row,
-      note: row.preview
-        ? ''
-        : [since, ...(row.waiting ? [t('reasons.waiting')] : row.kept ? [t('auto.kept')] : [])].join(' · '),
-      action: row.preview ? (
-        <button type="button" className={QUIET_BUTTON} onClick={() => setTesting(row)}>
-          {t('auto.test')}
-        </button>
-      ) : auto?.enabled && !row.waiting ? (
-        <button type="button" className={QUIET_BUTTON} disabled={saving} onClick={() => keepMut.mutate(row)}>
-          {t(row.kept ? 'auto.release' : 'auto.keep')}
-        </button>
-      ) : null,
+      note: [since, ...(row.waiting ? [t('reasons.waiting')] : row.kept ? [t('auto.kept')] : [])].join(' · '),
+      action:
+        auto?.enabled && !row.waiting ? (
+          <button type="button" className={QUIET_BUTTON} disabled={saving} onClick={() => keepMut.mutate(row)}>
+            {t(row.kept ? 'auto.release' : 'auto.keep')}
+          </button>
+        ) : null,
     };
   }
 
@@ -176,16 +152,9 @@ export default function RoomSuggestionsPage() {
       [...rows].sort((a, b) => (a.guestName ?? '').localeCompare(b.guestName ?? '', locale, { sensitivity: 'base' }));
     const found = (row: Pick<Row, 'guestName' | 'reservationId' | 'roomType'>, room: string | undefined) =>
       [row.guestName, row.reservationId, row.roomType, room].filter(Boolean).join(' ').toLowerCase().includes(q);
-    const given = listQuery.data?.auto?.rooms ?? [];
-    // Only shown, not in EMMA yet: such a guest is in the upper table already.
-    const shown = new Set(given.filter((row) => row.preview).map((row) => row.reservationId));
     return {
-      given: byName(given.filter((row) => found(row, row.roomNumber))),
-      open: byName(
-        (listQuery.data?.items ?? []).filter(
-          (row) => !shown.has(row.reservationId) && found(row, row.suggestion?.roomNumber),
-        ),
-      ),
+      given: byName((listQuery.data?.auto?.rooms ?? []).filter((row) => found(row, row.roomNumber))),
+      open: byName((listQuery.data?.items ?? []).filter((row) => found(row, row.suggestion?.roomNumber))),
     };
   }, [listQuery.data, locale, q]);
 
@@ -201,17 +170,7 @@ export default function RoomSuggestionsPage() {
       />
       <AppPageBody>
         <div className="mx-auto max-w-[1400px] space-y-4 p-4 md:p-6">
-          <RoomAutoCard
-            auto={auto}
-            saving={changeMut.isPending}
-            onSwitch={(enabled) => changeMut.mutate({ enabled })}
-            onStart={() => setStarting(true)}
-          />
-          {changeMut.isError ? (
-            <p role="alert" className="text-sm text-red-300">
-              {tCommon('error')}
-            </p>
-          ) : null}
+          <RoomAutoCard auto={auto} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <input
               type="search"
@@ -242,12 +201,12 @@ export default function RoomSuggestionsPage() {
 
           {auto?.enabled || auto?.rooms.length ? (
             <GuestSection
-              title={t(auto.preview ? 'auto.planned' : 'auto.given')}
-              hint={t(auto.preview ? 'auto.previewHint' : auto.enabled ? 'auto.givenHint' : 'auto.offHint')}
-              last={auto.preview ? '' : t('auto.assigned')}
+              title={t('auto.given')}
+              hint={t(auto.enabled ? 'auto.givenHint' : 'auto.offHint')}
+              last={t('auto.assigned')}
               alert={keepMut.isError ? t('auto.changed') : null}
               rows={sorted.given.map(autoRow)}
-              empty={t(q ? 'noMatch' : auto.preview ? 'auto.plannedEmpty' : 'auto.givenEmpty')}
+              empty={t(q ? 'noMatch' : 'auto.givenEmpty')}
             />
           ) : null}
           <GuestSection
@@ -259,21 +218,6 @@ export default function RoomSuggestionsPage() {
           />
         </div>
       </AppPageBody>
-      <RoomAutoStartDialog
-        open={starting}
-        busy={changeMut.isPending}
-        onStart={() => changeMut.mutate({ live: true })}
-        onClose={() => setStarting(false)}
-      />
-      {testing ? (
-        <RoomAutoTestDialog
-          row={testing}
-          onClose={() => {
-            setTesting(null);
-            reload();
-          }}
-        />
-      ) : null}
     </div>
   );
 }

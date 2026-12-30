@@ -20,7 +20,7 @@ class TestedService extends RoomAutoAssignService {
 type Guest = FakeReservation & { snap?: Row };
 
 /** The real services on arrays, and an EMMA that answers through a fake `fetch`. */
-async function hotel(guests: Guest[], openRooms: string[], on: 'off' | 'preview' | 'live' = 'live') {
+async function hotel(guests: Guest[], openRooms: string[], on = true) {
   const plan = setup(
     guests.map((row) =>
       snapshot(row.id, { checkInQueue: row.queue === true, checkIn: row.checkIn === true, ...row.snap }),
@@ -43,7 +43,7 @@ async function hotel(guests: Guest[], openRooms: string[], on: 'off' | 'preview'
     } as unknown as EmmaService,
     { getState: async () => ({ active: backup }) } as unknown as EmmaBackupModeService,
   );
-  if (on !== 'off') plan.settings.settings = { other: 1, roomAutoAssign: { enabled: true, live: on === 'live' } };
+  plan.settings.settings = { other: 1, guestRoomAutoAssign: { enabled: on } };
   const setStatus = (number: string, code: 'IN' | 'DI') => {
     const inspected = code === 'IN';
     Object.assign(plan.room(number), {
@@ -71,7 +71,7 @@ const people = (count: number): Guest[] => Array.from({ length: count }, (_, n) 
 
 describe('automatic rooms: how many', () => {
   it('does nothing while it is switched off', async () => {
-    const h = await hotel(people(3), TEN, 'off');
+    const h = await hotel(people(3), TEN, false);
     await h.auto.run();
     assert.equal(h.reads(), 0);
     assert.equal(h.given(), 0);
@@ -88,7 +88,7 @@ describe('automatic rooms: how many', () => {
     const { figures, rooms } = await h.auto.overview();
     assert.deepEqual(figures, { inspected: 10, unfinished: 1, withoutRoom: 6 });
     assert.equal(rooms.length, 2);
-    assert.ok(rooms.every((row) => row.roomStatus === 'INSPECTED' && !row.kept && !row.preview));
+    assert.ok(rooms.every((row) => row.roomStatus === 'INSPECTED' && !row.kept));
   });
 
   it('gives everybody a room once all rooms are inspected, or in the evening', async () => {
@@ -133,59 +133,68 @@ describe('automatic rooms: how many', () => {
   });
 });
 
-describe('automatic rooms: only showing', () => {
-  it('starts without writing to EMMA and says what it would do', async () => {
-    const h = await hotel(people(3), TEN, 'off');
-    await h.auto.change({ enabled: true }, 'user');
-    await h.auto.run();
-    assert.equal(h.emma.writes.length, 0);
-    assert.equal((h.settings.settings as Row).other, 1);
-    const shown = await h.auto.overview();
-    assert.equal(shown.preview, true);
-    assert.equal(shown.rooms.length, 3);
-    assert.ok(shown.rooms.every((row) => row.preview));
-    assert.equal(shown.figures.withoutRoom, 0);
+describe('automatic rooms: the switch', () => {
+  const at = async (server: string | undefined, work: () => Promise<void>) => {
+    const before = process.env.NODE_ENV;
+    if (server) process.env.NODE_ENV = server;
+    else delete process.env.NODE_ENV;
+    try {
+      await work();
+    } finally {
+      if (before === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = before;
+    }
+  };
 
-    await h.auto.change({ live: true }, 'user');
-    await h.auto.run();
+  it('is on in the hotel without anybody switching it on', () =>
+    at('production', async () => {
+      const h = await hotel(people(3), TEN);
+      // Whatever the front office had set in the first version.
+      h.settings.settings = { roomAutoAssign: { enabled: false, live: false } };
+      assert.equal((await h.auto.overview()).enabled, true);
+      await h.auto.run();
+      assert.equal(h.given(), 3);
+    }));
+
+  it('stays off when an admin has switched it off, and keeps the rooms already given', () =>
+    at('production', async () => {
+      const h = await hotel(people(3), TEN);
+      await h.auto.run();
+      const rooms = h.rooms();
+      await h.auto.change(false, 'admin');
+      assert.equal((h.settings.settings as Row).other, 1);
+      const writes = h.emma.writes.length;
+      await h.auto.run();
+      assert.equal(h.emma.writes.length, writes);
+      assert.deepEqual(h.rooms(), rooms);
+      const shown = await h.auto.overview();
+      assert.equal(shown.enabled, false);
+      assert.equal(shown.rooms.length, 3);
+    }));
+
+  it('starts at once when an admin switches it on', async () => {
+    const h = await hotel(people(3), TEN, false);
+    await h.auto.change(true, 'admin');
     await h.auto.run();
     assert.equal(h.given(), 3);
-    const real = await h.auto.overview();
-    assert.equal(real.preview, false);
-    assert.ok(real.rooms.length === 3 && real.rooms.every((row) => !row.preview));
-
-    // Switched off and on again, it goes on for real.
-    await h.auto.change({ enabled: false }, 'user');
-    assert.equal((await h.auto.overview()).enabled, false);
-    await h.auto.change({ enabled: true }, 'user');
-    assert.equal((await h.auto.overview()).preview, false);
   });
 
-  it('tries it with one guest: a room, another one and back', async () => {
-    const h = await hotel(people(3), TEN, 'preview');
-    await h.auto.run();
-    const planned = (await h.auto.overview()).rooms.find((row) => row.reservationId === id(2))!.roomNumber;
-    const { steps } = await h.auto.test(id(2));
-    assert.deepEqual(steps.map((step) => step.ok), [true, true, true]);
-    assert.deepEqual([steps[0]!.room, steps[2]!.room], [planned, planned]);
-    assert.notEqual(steps[1]!.room, planned);
-    assert.deepEqual(h.rooms(), { [id(1)]: null, [id(2)]: planned, [id(3)]: null });
-    // The other guests are still only shown.
-    await h.auto.run();
-    const shown = await h.auto.overview();
-    assert.deepEqual(shown.rooms.map((row) => row.preview).sort(), [false, true, true]);
-    assert.equal(new Set(shown.rooms.map((row) => row.roomNumber)).size, 3);
-    assert.equal(h.emma.writes.length, 3);
-  });
+  it('never starts by itself on a computer that is not the hotel server', () =>
+    at(undefined, async () => {
+      const h = await hotel(people(3), TEN);
+      h.settings.settings = {};
+      await h.auto.run();
+      assert.equal(h.emma.writes.length, 0);
+      assert.equal((await h.auto.overview()).enabled, false);
+    }));
 
-  it('tells what EMMA said when the test does not work', async () => {
-    const h = await hotel(people(1), TEN, 'preview');
+  it('cleans up what the first version only showed', async () => {
+    const h = await hotel(people(1), TEN);
+    h.ledger.push({ id: 'old', hotelId: 'CHBRNPR', reservationId: id(1), roomNumber: '601', state: 'auto', preview: true, moves: 0, assignedAt: new Date(), updatedAt: new Date() });
+    assert.equal((await h.auto.overview()).rooms.length, 0);
     await h.auto.run();
-    h.emma.onWrite = () => ({ error: 'Not possible' });
-    const { steps } = await h.auto.test(id(1));
-    assert.deepEqual(steps.map((step) => [step.ok, step.message]), [[false, 'Not possible']]);
-    assert.equal(h.given(), 0);
-    await assert.rejects(h.auto.test(id(9)));
+    assert.deepEqual(h.ledger.map((row) => row.preview), [false]);
+    assert.equal(h.given(), 1);
   });
 });
 
@@ -339,7 +348,7 @@ describe('automatic rooms: when EMMA does not play along', () => {
   it('stops at once when it is switched off in the middle', async () => {
     const h = await hotel(people(5), TEN);
     h.emma.onWrite = () => {
-      h.settings.settings = { roomAutoAssign: { enabled: false, live: true } };
+      h.settings.settings = { guestRoomAutoAssign: { enabled: false } };
       return 'ok';
     };
     await h.auto.run();
