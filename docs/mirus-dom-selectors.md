@@ -28,6 +28,7 @@ Failing step 3 when the sync account already shows own `Arbeitszeit` scrapes **o
 | Work time label | text `Arbeitszeit` |
 | Work time value | sibling `.col-6` → `HH:MM - HH:MM` |
 | Break | text `Pause` (ignored for roster) |
+| Note of the shift | `.row.mb-1` with a single `.col-12.small.fg-grey`, above `Arbeitszeit`; only there when filled |
 | Person photo / id | `img[src*="/Persons/{uuid}/"]` `alt` = full name |
 | Section present | heading `Anwesend` |
 | Section absent | heading `Abwesend` (no `Arbeitszeit` → skip) |
@@ -37,6 +38,18 @@ Failing step 3 when the sync account already shows own `Arbeitszeit` scrapes **o
 - Pattern: `\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}`
 - Overnight shifts (`22:00 - 07:00`): end date = start date + 1 day
 - Absences (`Absenz`, `Ferien`) without `Arbeitszeit` are skipped
+
+## Shift codes and notes
+
+Codes seen on 30 December 2026: `F1` early, `T1` middle, `S1`/`S3` late and `N2` night at the
+reception, `K1` kitchen, `B/K` rooftop bar, `H` housekeeping, `HSP` late housekeeping, `T`
+technician, `B` office. The code says what a person does on that day, also when they help out in
+another team.
+
+`Arbeitszeit` is the planned time. In exceptions the real time stands only in the note
+(`12-21 Uhr`), and so does a task (`lost&found/Puzzle bis 18 Uhr`). The sync stores the note with
+the shift; the morning brief reads it (`apps/api/src/arrival-check/shift-note.ts`). The roster does
+not show it, because a note can be personal.
 
 ## User ID
 
@@ -54,6 +67,8 @@ The sync login user is **not** in the team avatar strip. Their day sits in the o
 | Status badge | `.row.mb-2 .badge` (`Absenz`, cost center, …) |
 | Own details | `.card-text.small` **outside** nested `.card.p-4` |
 | Work time | label `Arbeitszeit` in `col-4` / value in `col-8` |
+| Note | as in the team list, inside `.card-text.small` (not seen yet for this account) |
+| Cost center | label `Kostenstelle`, e.g. `Front Office`; only on the own card |
 | Absence | `Absenztyp` (no shift persisted) |
 
 Identity for mapping: always `login:<configured user name>` (`mirusLoginAccountId`), so the

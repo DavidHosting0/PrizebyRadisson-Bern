@@ -13,26 +13,30 @@ export async function plannedShifts(prisma: PrismaService, dateIso: string): Pro
       startsAt: true,
       endsAt: true,
       label: true,
+      note: true,
       user: {
         select: {
           id: true,
           name: true,
           role: true,
           titlePrefix: true,
+          plannedAsCleaner: true,
           roleAssignments: { select: { role: { select: { name: true } } } },
         },
       },
     },
   });
-  return rows.map(({ startsAt, endsAt, label, user }) => ({
+  return rows.map(({ startsAt, endsAt, label, note, user }) => ({
     startsAt,
     endsAt,
     label,
+    note,
     person: {
       id: user.id,
       name: user.name,
       role: user.role,
       titlePrefix: user.titlePrefix ?? null,
+      plannedAsCleaner: user.plannedAsCleaner,
       roleNames: user.roleAssignments.map((a) => a.role.name),
     },
   }));

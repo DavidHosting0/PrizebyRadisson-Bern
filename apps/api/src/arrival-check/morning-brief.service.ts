@@ -5,7 +5,7 @@ import { EmmaService } from '../emma/emma.service';
 import type { EmmaHouseStatus } from '../emma/emma-house-status-fetch';
 import { EMMA_HOTEL_TIMEZONE } from '../emma/emma-odata-client';
 import { todayIsoDate } from '../reservations/reservation-sensitive';
-import { buildMorningBriefSections } from './morning-brief';
+import { buildMorningBriefRoster } from './morning-brief';
 import { plannedShifts } from './planned-shifts';
 
 /** Reopening the dialog within this time reuses the last EMMA read. */
@@ -24,11 +24,11 @@ export class MorningBriefService {
   /** Today's figures (EMMA House Status Dashboard, read-only) and roster (shift plan). */
   async getBrief(): Promise<MorningBrief> {
     const dateIso = todayIsoDate(EMMA_HOTEL_TIMEZONE);
-    const [figures, sections] = await Promise.all([
+    const [figures, roster] = await Promise.all([
       this.loadFigures(dateIso),
-      this.loadSections(dateIso),
+      this.loadRoster(dateIso),
     ]);
-    return { dateIso, generatedAt: new Date().toISOString(), ...figures, sections };
+    return { dateIso, generatedAt: new Date().toISOString(), ...figures, ...roster };
   }
 
   private async loadFigures(
@@ -60,7 +60,7 @@ export class MorningBriefService {
     }
   }
 
-  private async loadSections(dateIso: string): Promise<MorningBrief['sections']> {
-    return buildMorningBriefSections(await plannedShifts(this.prisma, dateIso), EMMA_HOTEL_TIMEZONE);
+  private async loadRoster(dateIso: string): Promise<Pick<MorningBrief, 'sections' | 'openNotes'>> {
+    return buildMorningBriefRoster(await plannedShifts(this.prisma, dateIso), EMMA_HOTEL_TIMEZONE);
   }
 }

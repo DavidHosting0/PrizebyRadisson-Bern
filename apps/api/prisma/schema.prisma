@@ -1304,6 +1304,8 @@ model Shift {
   sourceId  String?
   /// Free-form label (shift code, location, role, etc.).
   label     String?
+  /// Note of the shift in Mirus, e.g. a changed time or a task. Can be personal: only the morning brief reads it.
+  note      String?
   /// Hex color for the chip on the roster (defaults to user's role color).
   color     String?
   createdAt DateTime @default(now())
