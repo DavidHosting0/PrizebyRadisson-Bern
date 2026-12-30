@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { isShiftName, SHIFT_HANDOVER_LABELS, SHIFT_HANDOVER_NOTE_MAX_LENGTH, SUPPORTED_LOCALES } from '@housekeeping/shared';
 import { SHIFT_TASKS } from '../../prisma/seed-shift-handover';
 import { PrinterUnavailableException } from '../print/print-jobs.service';
-import { type HandoverSheet, handoverConfirmation, renderHandoverSheetPdf } from './handover-sheet-pdf';
+import { type HandoverSheet, handoverConfirmation, renderHandoverSheetPdf, signatureRows } from './handover-sheet-pdf';
 import { HandoverNotesService } from './handover-notes.service';
 import { HandoverSheetService } from './handover-sheet.service';
 import { ShiftHandoverService } from './shift-handover.service';
@@ -105,6 +105,7 @@ describe('handover sheet', () => {
     toShift: 'MORNING',
     handedOverBy: 'Юлія Шевченко',
     handedOverAt: new Date('2026-12-28T06:02:00Z'),
+    signedBy: ['Юлія Шевченко'],
     tasks: Array.from({ length: count }, (_, i) => ({
       label: i === 1 ? 'A very long task that needs more than one line. '.repeat(6) : `Task ${i + 1}`,
       completed: i % 4 !== 0,
@@ -121,7 +122,7 @@ describe('handover sheet', () => {
     assert.equal(pagesOf(await renderHandoverSheetPdf(sheet(45))), 2);
   });
 
-  it("fits every shift's own checklist and two notes on one page", async () => {
+  it("fits every shift's own checklist, two notes and up to three signatures on one page", async () => {
     for (const [shift, tasks] of Object.entries(SHIFT_TASKS)) {
       for (const completed of [true, false]) {
         const list = tasks.map(({ label }) => ({
@@ -131,7 +132,10 @@ describe('handover sheet', () => {
           completedAt: completed ? new Date('2026-12-28T05:00:00Z') : null,
         }));
         const notes = [note('Fire alarm in room 214 at 03:20, false alarm. The fire brigade was here.'), note('Lift 2 is out of order.')];
-        assert.equal(pagesOf(await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes })), 1, `${shift}, done: ${completed}`);
+        for (const signedBy of [1, 2, 3].map((people) => Array<string>(people).fill('Nina Graf'))) {
+          const pdf = await renderHandoverSheetPdf({ ...sheet(0), tasks: list, notes, signedBy });
+          assert.equal(pagesOf(pdf), 1, `${shift}, done: ${completed}, people: ${signedBy.length}`);
+        }
       }
     }
   });
@@ -151,11 +155,29 @@ describe('handover sheet', () => {
     const signed = (count: number) => handoverConfirmation(sheet(count)).join(' ');
     assert.match(signed(0), /^I confirm .* during the night shift of 27–28\sDecember\s2026, .* No task is left open\.$/);
     assert.match(signed(4), /The task marked as not done is still open and passes to the morning shift\.$/);
+    assert.match(handoverConfirmation({ ...sheet(0), signedBy: ['Nina Graf', 'Tim Vorlage'] })[0], /^We confirm /);
     assert.match(signed(11), /The 3 tasks marked as not done are still open and pass to the morning shift\.$/);
   });
 });
 
-function reception(printAutomatically: (kind: string, userId: string, render: () => Promise<Buffer>) => Promise<unknown>) {
+describe('signatures', () => {
+  it('stand side by side, as evenly as possible', () => {
+    const rows = (people: number) => signatureRows(Array<string>(people).fill('Nina Graf')).map((row) => row.length);
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(rows), [[1], [2], [3], [2, 2], [3, 2], [3, 3], [3, 3, 1]]);
+  });
+});
+
+const team = [
+  { id: 'u1', name: 'Nina Graf' },
+  { id: 'u2', name: 'Tim Vorlage' },
+  { id: 'u3', name: 'Änne Muster' },
+  { id: 'u4', name: 'Martin Beispiel' },
+];
+
+function reception(
+  printAutomatically: (kind: string, userId: string, render: () => Promise<Buffer>) => Promise<unknown>,
+  planned: () => Row[] = () => [],
+) {
   const state: Row = { id: 'singleton', activeShift: 'LATE', activeDate: new Date('2026-12-27'), completions: {}, lastHandoverAt: null };
   const logs: Row[] = [];
   const notes: Row[] = [];
@@ -193,7 +215,8 @@ function reception(printAutomatically: (kind: string, userId: string, render: ()
         return { count: found.length };
       },
     },
-    user: { findMany: async () => [{ id: 'u1', name: 'Nina Graf' }] },
+    user: { findMany: async ({ where }: { where: { id: { in: string[] } } }) => team.filter(({ id }) => where.id.in.includes(id)) },
+    shift: { findMany: async () => planned() },
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(prisma),
   };
   const ai = { busy: false };
@@ -295,5 +318,52 @@ describe('handing over', () => {
     const { service, logs } = reception(async () => assert.fail('must not print'));
     await assert.rejects(service.handover({ confirmShiftName: SHIFT_HANDOVER_LABELS.en.MORNING }, nina), /Expected: “Night shift”/);
     assert.equal(logs.length, 0);
+  });
+});
+
+describe('who signs the sheet', () => {
+  const nina = { id: 'u1', preferredLocale: 'en' } as never;
+  const shift = (id: string, from: string, to: string, more: { label?: string; titlePrefix?: string } = {}) => ({
+    startsAt: new Date(from),
+    endsAt: new Date(to),
+    label: more.label ?? null,
+    user: { ...team.find((user) => user.id === id), role: 'RECEPTION', titlePrefix: more.titlePrefix ?? 'RECEPTION', roleAssignments: [] },
+  });
+  const late = (id: string, more?: { label?: string; titlePrefix?: string }) => shift(id, '2026-12-27T13:30:00Z', '2026-12-27T22:00:00Z', more);
+  /** Nina hands over the late shift of 27 December. */
+  const signedBy = async (planned: () => Row[], { ticked = 'u1', noted = 'u1', at = '2026-12-27T22:05:00Z' } = {}) => {
+    const { service, sheets, logs } = reception(async () => ({ id: 'j1' }), planned);
+    await service.updateTask('t1', true, { id: ticked, preferredLocale: 'en' } as never);
+    await service.addNote('Feueralarm', { id: noted, preferredLocale: 'en' } as never);
+    await service.handover({ confirmShiftName: 'Night shift' }, nina);
+    return (await sheets['sheet']({ ...logs[0], createdAt: new Date(at) } as never)).signedBy;
+  };
+
+  it('is everyone planned at the reception in that shift, first the person who hands over', async () => {
+    assert.deepEqual(await signedBy(() => [late('u2'), late('u3'), late('u1')]), ['Nina Graf', 'Änne Muster', 'Tim Vorlage']);
+    assert.deepEqual(await signedBy(() => [late('u1')]), ['Nina Graf']);
+    assert.deepEqual(await signedBy(() => []), ['Nina Graf']);
+  });
+
+  it('leaves out other shifts, other teams, Duty and people who are away', async () => {
+    const others = [
+      shift('u2', '2026-12-27T05:45:00Z', '2026-12-27T14:00:00Z'),
+      shift('u3', '2026-12-27T21:45:00Z', '2026-12-28T06:00:00Z'),
+      late('u2', { titlePrefix: 'KITCHEN' }),
+      late('u3', { label: 'Krank' }),
+      late('u4'),
+    ];
+    assert.deepEqual(await signedBy(() => others), ['Nina Graf']);
+  });
+
+  it('is also whoever ticked a task or wrote a note, whatever the plan says', async () => {
+    assert.deepEqual(await signedBy(() => [late('u1')], { ticked: 'u4', noted: 'u2' }), ['Nina Graf', 'Martin Beispiel', 'Tim Vorlage']);
+    assert.deepEqual(await signedBy(() => [late('u2')], { ticked: 'u2', noted: 'u2' }), ['Nina Graf', 'Tim Vorlage']);
+  });
+
+  it('does not take the plan for a list that was left open for days, and prints without a plan', async () => {
+    assert.deepEqual(await signedBy(() => [late('u2')], { at: '2026-12-28T06:00:00Z' }), ['Nina Graf', 'Tim Vorlage']);
+    assert.deepEqual(await signedBy(() => [late('u2')], { at: '2026-12-30T22:05:00Z' }), ['Nina Graf']);
+    assert.deepEqual(await signedBy(() => assert.fail('database gone')), ['Nina Graf']);
   });
 });

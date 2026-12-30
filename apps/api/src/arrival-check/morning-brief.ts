@@ -1,4 +1,4 @@
-import type { MorningBriefSection, MorningBriefShiftRow } from '@housekeeping/shared';
+import type { MorningBriefSection, MorningBriefShiftRow, ReceptionHandoverShift } from '@housekeeping/shared';
 
 /** Pure rules for the morning brief roster: which team a person is in and how rows are grouped. */
 
@@ -107,11 +107,17 @@ export function teamForPerson(person: MorningBriefPerson): MorningBriefTeam {
   }
 }
 
+const RECEPTION_SHIFT_LABELS: Record<ReceptionHandoverShift, string> = { MORNING: 'Früh', LATE: 'Spät', NIGHT: 'Nacht' };
+
 /** Reception shift by local start hour: before 11 early, before 20 late, else night. */
+function receptionShift(startHour: number): ReceptionHandoverShift {
+  if (startHour < 11) return 'MORNING';
+  if (startHour < 20) return 'LATE';
+  return 'NIGHT';
+}
+
 export function receptionShiftLabel(startHour: number): string {
-  if (startHour < 11) return 'Früh';
-  if (startHour < 20) return 'Spät';
-  return 'Nacht';
+  return RECEPTION_SHIFT_LABELS[receptionShift(startHour)];
 }
 
 function localTime(at: Date, timeZone: string): { hhmm: string; hour: number } {
@@ -176,6 +182,22 @@ export function displayNames(people: { id: string; name: string }[]): Map<string
   return out;
 }
 
+const isWork = ({ label }: MorningBriefShiftInput) => !(label && ABSENCE_LABEL.test(label));
+
+/** Everyone planned at the reception in one shift. Duty is a team of its own. */
+export function plannedAtReception(
+  shifts: MorningBriefShiftInput[],
+  shift: ReceptionHandoverShift,
+  timeZone = 'Europe/Zurich',
+): MorningBriefShiftInput[] {
+  return shifts.filter(
+    (planned) =>
+      isWork(planned) &&
+      teamForPerson(planned.person) === 'RECEPTION' &&
+      receptionShift(localTime(planned.startsAt, timeZone).hour) === shift,
+  );
+}
+
 /** Group today's shifts into the Rezeption (Duty first) and Weitere Teams sections. */
 export function buildMorningBriefSections(
   shifts: MorningBriefShiftInput[],
@@ -183,7 +205,7 @@ export function buildMorningBriefSections(
 ): MorningBriefSection[] {
   const seen = new Set<string>();
   const work = shifts
-    .filter((s) => !(s.label && ABSENCE_LABEL.test(s.label)))
+    .filter(isWork)
     .filter((s) => {
       const key = `${s.person.id}|${s.startsAt.getTime()}|${s.endsAt.getTime()}`;
       if (seen.has(key)) return false;
