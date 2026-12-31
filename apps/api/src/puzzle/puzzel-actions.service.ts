@@ -32,7 +32,7 @@ import {
 } from './puzzel-attachments';
 import { FORWARD_STATUS, FORWARD_TO, buildForwardSend, isForwardPayload, wasForwarded, type ForwardPayload } from './puzzel-forward';
 import type { PuzzelTimelineEmail } from './puzzel-http-parse';
-import type { PuzzelHttpWriter } from './puzzel-http-writer';
+import type { PuzzelHttpWriter, PuzzelTicketPage } from './puzzel-http-writer';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
@@ -68,6 +68,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * - Nothing reaches Puzzel unless an admin switched actions on.
  * - Before a status change or reply, the ticket must still look the way the
  *   user saw it (status, no newer emails); otherwise the action stops.
+ * - A mail is sent only from a ticket that is ours: one nobody has is assigned
+ *   to the team's account first, one that somebody else has is left alone.
  * - A reply whose outcome is unclear becomes UNKNOWN and is never sent again
  *   automatically. The same goes for a forward (stored as a REPLY too).
  *   Unclear is also a mail that Puzzel accepted but does not show in the ticket.
@@ -82,8 +84,8 @@ export class PuzzelActionsService implements OnModuleInit {
   private retry?: NodeJS.Timeout;
   /** Start of the API: what was queued before it is not carried out. */
   private readonly startedAt = new Date();
-  /** Pauses in ms. save: between tries to store an outcome; sentMail: between looks for the sent mail; queue: after a database error. */
-  private readonly waits = { save: [1_000, 3_000, 10_000, 30_000], sentMail: [1_500, 2_500], queue: 5_000 };
+  /** Pauses in ms. save: between tries to store an outcome; sentMail: between looks for the sent mail; shown: until Puzzel shows a taken ticket as ours; queue: after a database error. */
+  private readonly waits = { save: [1_000, 3_000, 10_000, 30_000], sentMail: [1_500, 2_500], shown: [1_500, 2_500], queue: 5_000 };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -464,10 +466,10 @@ export class PuzzelActionsService implements OnModuleInit {
     this.log.log(`[Puzzel] Aktion ${id}: ${status}`);
   }
 
-  private carryOut(client: PuzzelHttpWriter, action: PuzzelAction, ticket: TicketRef): Promise<ActionResult> {
+  private async carryOut(client: PuzzelHttpWriter, action: PuzzelAction, ticket: TicketRef): Promise<ActionResult> {
     switch (action.type) {
       case PuzzelActionType.ASSIGN:
-        return this.assign(client, ticket.reference);
+        return (await this.assign(client, ticket.reference, await client.loadTicketPage(ticket.reference))).result;
       case PuzzelActionType.STATUS:
         return this.changeStatus(client, ticket, action.payload as unknown as StatusPayload);
       case PuzzelActionType.REPLY:
@@ -481,28 +483,38 @@ export class PuzzelActionsService implements OnModuleInit {
 
   /**
    * Send one key-form change, then read the ticket page again to see whether
-   * it took effect. The read decides, also after an error on the write.
+   * it took effect. The read decides, also after an error on the write. `later`:
+   * pauses in ms before looking again, when the change does not show yet.
    */
   private async writeAndConfirm(
     client: PuzzelHttpWriter,
     ref: string,
     body: string,
-    applied: (page: Awaited<ReturnType<PuzzelHttpWriter['loadTicketPage']>>) => boolean,
+    applied: (page: PuzzelTicketPage) => boolean,
+    later: number[] = [],
   ) {
     let writeError: unknown = null;
+    let answer: unknown;
     try {
-      await client.updateTicket(ref, body);
+      answer = await client.updateTicket(ref, body);
     } catch (e) {
       if (writeSurelyNotDone(e)) throw new ActionFailedError(`Puzzel hat die Änderung abgelehnt (${safeErrorText(e)})`);
       writeError = e;
     }
-    let after: Awaited<ReturnType<PuzzelHttpWriter['loadTicketPage']>>;
+    let after: PuzzelTicketPage;
     try {
       after = await client.loadTicketPage(ref);
+      for (const wait of later) {
+        if (applied(after)) break;
+        await sleep(wait);
+        after = await client.loadTicketPage(ref);
+      }
     } catch (e) {
       throw new ActionUnknownError(`Änderung gesendet, aber nicht bestätigt (${safeErrorText(writeError ?? e)})`);
     }
     if (!applied(after)) {
+      // Field names only: the answer itself is about a guest.
+      if (!writeError) this.log.warn(`[Puzzel] Ticket ${ref}: Änderung ohne Wirkung; Antwort mit ${Object.keys(Object(answer)).slice(0, 12).join(', ') || typeof answer}`);
       throw writeError
         ? new ActionFailedError(`Puzzel hat die Änderung nicht übernommen (${safeErrorText(writeError)})`)
         : new ActionFailedError('Puzzel hat die Änderung nicht übernommen');
@@ -511,17 +523,24 @@ export class PuzzelActionsService implements OnModuleInit {
       // Done, but the answer looked wrong: keep it visible so the client can be fixed.
       this.log.warn(`[Puzzel] Ticket ${ref}: Antwort auf die Änderung unklar (${safeErrorText(writeError)}), Nachlesen bestätigt sie`);
     }
-    return { confirmedAfterError: Boolean(writeError) };
+    return { page: after, confirmedAfterError: Boolean(writeError) };
   }
 
-  private async assign(client: PuzzelHttpWriter, ref: string): Promise<ActionResult> {
-    const { form } = await client.loadTicketPage(ref);
-    const own = form.ownUserId;
+  /**
+   * Assign the ticket to the team's account, like Puzzel's own button "Assign To
+   * Me". Done when the page names the account, or when it now offers a reply or
+   * a forward and did not before.
+   */
+  private async assign(client: PuzzelHttpWriter, ref: string, page: PuzzelTicketPage) {
+    const own = page.form.ownUserId;
     if (!own) throw new ActionFailedError('Die Puzzel-Benutzer-ID des Kontos wurde nicht gefunden');
-    const assignedName = form.userLabels[own] ?? null;
-    if (form.userId === own) return { puzzelUserId: own, assignedName, already: true };
-    const w = await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { userId: own }), (p) => p.form.userId === own);
-    return { puzzelUserId: own, assignedName, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) };
+    const nameOn = ({ form }: PuzzelTicketPage) => form.userLabels[own] ?? null;
+    if (page.form.userId === own) return { page, result: { puzzelUserId: own, assignedName: nameOn(page), already: true } satisfies ActionResult };
+    const answerable = (p: PuzzelTicketPage) => p.channelIds.length + p.forwardUrls.length > 0;
+    const isOurs = (p: PuzzelTicketPage) => p.form.userId === own || (answerable(p) && !answerable(page));
+    const w = await this.writeAndConfirm(client, ref, buildKeyFormUpdate(page.form, { userId: own }), isOurs, this.waits.shown);
+    const assignedName = nameOn(w.page) ?? nameOn(page);
+    return { page: w.page, result: { puzzelUserId: own, assignedName, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) } satisfies ActionResult };
   }
 
   private async changeStatus(client: PuzzelHttpWriter, ticket: TicketRef, payload: StatusPayload): Promise<ActionResult> {
@@ -546,31 +565,121 @@ export class PuzzelActionsService implements OnModuleInit {
       .catch((e) => this.log.warn(`[Puzzel] Ticket ${ticket.reference}: Status nicht gespeichert: ${safeErrorText(e)}`));
   }
 
-  /** Before a mail is opened: who signs it, and the ticket must still look the way that person saw it. */
-  private async readyToSend(client: PuzzelHttpWriter, ticket: TicketRef, payload: Pick<ReplyPayload, 'seenStatus' | 'seenEmailId'>, action: PuzzelAction) {
+  /**
+   * Before a mail is opened: who signs it, the ticket must still look the way
+   * that person saw it, and Puzzel must offer the reply or forward. `since`: the
+   * newest mail before ours, to find ours afterwards.
+   */
+  private async readyToSend(client: PuzzelHttpWriter, ticket: TicketRef, action: PuzzelAction, offered: (page: PuzzelTicketPage) => boolean) {
+    const { seenStatus, seenEmailId } = action.payload as unknown as Pick<ReplyPayload, 'seenStatus' | 'seenEmailId'>;
     // One Puzzel account for everyone: the signature names the PrizeBern user who sends.
     const signer = await this.prisma.user.findUnique({ where: { id: action.requestedByUserId }, select: { name: true } });
     const signedAs = signer?.name.trim() ?? '';
     if (!signedAs) throw new ActionFailedError('Kein Name für die Signatur gefunden. Nicht gesendet.');
+    const newer = async () => emailsNewerThan(await client.readTimelineEmails(ticket.reference), seenEmailId);
+    const newMails = () => new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und noch einmal prüfen.', { newMails: true });
+    const unseen = await newer();
+    // The page last: taking the ticket writes back what it shows.
     const page = await client.loadTicketPage(ticket.reference);
-    if (statusChangedMeanwhile(page.form.status, payload.seenStatus)) {
+    if (statusChangedMeanwhile(page.form.status, seenStatus)) {
       await this.keepStatus(ticket, page.form.status);
       throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${page.form.status}“). Nicht gesendet.`);
     }
-    const newer = emailsNewerThan(await client.readTimelineEmails(ticket.reference), payload.seenEmailId);
-    if (newer.length) {
-      throw new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und noch einmal prüfen.', { newMails: true });
+    if (unseen.length) throw newMails();
+    if (offered(page) || page.form.userId === page.form.ownUserId) return { signedAs, page, since: seenEmailId };
+
+    const taken = await this.takeFirst(client, ticket, page, action, offered);
+    // Taking it was a step of its own: the guest may have written meanwhile, or Puzzel may have sent an automatic mail.
+    const meanwhile = await newer();
+    if (meanwhile.some((m) => m.direction === 'inbound')) throw newMails();
+    return { signedAs, page: taken, since: Math.max(seenEmailId ?? 0, ...meanwhile.map((m) => Number(m.emailId))) };
+  }
+
+  /**
+   * Puzzel offers no reply and no forward until a ticket is assigned to the
+   * account that answers. A ticket nobody has is taken here, as a person does by
+   * hand in Puzzel. One that somebody else has is left with them: taking that
+   * over is a click of its own ("Übernehmen"). The page may not name that person
+   * (a user it does not list reads like nobody), so the ticket list counts too.
+   */
+  private async takeFirst(client: PuzzelHttpWriter, ticket: TicketRef, before: PuzzelTicketPage, action: PuzzelAction, offered: (page: PuzzelTicketPage) => boolean) {
+    const { userId, ownUserId, userLabels, status } = before.form;
+    const listed = await this.prisma.puzzelTicket.findUnique({ where: { id: ticket.id }, select: { assignedPuzzelUserId: true, assignedName: true } });
+    const holder = userId || String(listed?.assignedPuzzelUserId ?? listed?.assignedName ?? '');
+    if (holder && holder !== ownUserId) {
+      const name = userLabels[holder] || listed?.assignedName || 'jemand anderem';
+      throw new ActionFailedError(
+        `Das Ticket ist in Puzzel ${name} zugewiesen. Nicht gesendet. Bitte auf der Ticketseite zuerst auf «Übernehmen» klicken und es dann noch einmal versuchen.`,
+      );
     }
-    return { signedAs, page };
+    let taken: Awaited<ReturnType<PuzzelActionsService['assign']>>;
+    try {
+      taken = await this.assign(client, ticket.reference, before);
+    } catch (e) {
+      // Also when it is not clear whether Puzzel did it: no mail was opened yet, so nothing is unclear about the mail.
+      const reason = safeErrorText(e);
+      this.log.warn(`[Puzzel] Ticket ${ticket.reference}: nicht übernommen: ${reason}`);
+      throw new ActionFailedError(
+        'Das Ticket konnte in Puzzel nicht übernommen werden. Die E-Mail ist nicht raus. Bitte noch einmal versuchen. Klappt es wieder nicht: in Puzzel auf «Assign To Me» klicken und es hier noch einmal versuchen.',
+        { reason },
+      );
+    }
+    await this.keepTaken(ticket, taken.result, action);
+    let { page } = taken;
+    for (const wait of this.waits.shown) {
+      if (offered(page)) break;
+      await sleep(wait);
+      page = await client.loadTicketPage(ticket.reference);
+    }
+    if (page.form.status !== status) await this.keepStatus(ticket, page.form.status);
+    return page;
+  }
+
+  /** Puzzel does not offer what we need: keep what it shows instead, without personal data, so that the reason can be found. */
+  private notOffered(ref: string, { form, draftLinks }: PuzzelTicketPage, message: string) {
+    const holder = !form.userId ? 'nobody' : form.userId === form.ownUserId ? 'own account' : 'somebody else';
+    this.log.warn(`[Puzzel] Ticket ${ref}: nicht angeboten; ${form.status}, ${holder}; Seite: ${draftLinks.join(' | ') || 'nichts zum Antworten'}`);
+    return new ActionFailedError(message, { holder, offered: draftLinks });
+  }
+
+  /** Taken on the way to a send: shown on the ticket like a click on "Übernehmen", right before the send. */
+  private async keepTaken(ticket: TicketRef, result: ActionResult, { requestedByUserId, createdAt }: PuzzelAction) {
+    try {
+      await this.keepAssignee(ticket.id, result);
+      const now = new Date();
+      await this.prisma.puzzelAction.create({
+        data: {
+          ticketId: ticket.id,
+          type: PuzzelActionType.ASSIGN,
+          status: PuzzelActionStatus.SUCCEEDED,
+          requestedByUserId,
+          payload: {},
+          result,
+          createdAt: new Date(createdAt.getTime() - 1),
+          startedAt: now,
+          finishedAt: now,
+        },
+      });
+    } catch (e) {
+      this.log.warn(`[Puzzel] Ticket ${ticket.reference}: Übernahme nicht gespeichert: ${safeErrorText(e)}`);
+    }
+  }
+
+  private async keepAssignee(ticketId: string, { puzzelUserId, assignedName }: ActionResult) {
+    await this.prisma.puzzelTicket.update({
+      where: { id: ticketId },
+      data: { assignedPuzzelUserId: Number(puzzelUserId) || null, ...(typeof assignedName === 'string' ? { assignedName } : {}) },
+    });
   }
 
   private async reply(client: PuzzelHttpWriter, ticket: TicketRef, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
     const ref = ticket.reference;
     const attachments = await this.attachmentsFor(action.id, payload.attachmentIds ?? []);
-    const { signedAs, page } = await this.readyToSend(client, ticket, payload, action);
+    const { signedAs, page, since } = await this.readyToSend(client, ticket, action, (p) => p.channelIds.length > 0);
     const { channelIds } = page;
     if (channelIds.length !== 1) {
-      throw new ActionFailedError(channelIds.length ? 'Puzzel bietet mehrere Antwort-Kanäle an. Nicht gesendet.' : 'Kein Antwort-Kanal gefunden. Nicht gesendet.');
+      const why = channelIds.length ? 'Puzzel bietet mehrere Antwort-Kanäle an.' : 'Kein Antwort-Kanal gefunden.';
+      throw this.notOffered(ref, page, `${why} Nicht gesendet. Bitte das Ticket in Puzzel öffnen und dort antworten.`);
     }
 
     // From here on a draft exists in Puzzel.
@@ -597,7 +706,7 @@ export class PuzzelActionsService implements OnModuleInit {
     const leftover = attachments.length ? LEFTOVER_DRAFT_FILES : LEFTOVER_DRAFT;
     const emailId = draft.sendUrl.split('/').pop() ?? '';
     const body = buildReplySend(draft, replyTextToHtml(payload.text), statusName(payload.newStatus), signedAs);
-    return this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length }, leftover);
+    return this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length }, leftover, since);
   }
 
   /**
@@ -619,9 +728,9 @@ export class PuzzelActionsService implements OnModuleInit {
     });
     const mail = messages.find((m) => m.puzzelEmailId === payload.emailId);
     if (!mail) throw new ActionFailedError('Die E-Mail fehlt hier. Bitte die E-Mails neu laden. Nicht weitergeleitet.');
-    const { signedAs, page } = await this.readyToSend(client, ticket, payload, action);
+    const { signedAs, page, since } = await this.readyToSend(client, ticket, action, (p) => p.forwardUrls.length > 0);
     const url = pickForwardUrl(page.forwardUrls, payload.emailId);
-    if (!url) throw new ActionFailedError('Puzzel bietet das Weiterleiten hier nicht eindeutig an. Nicht weitergeleitet.');
+    if (!url) throw this.notOffered(ref, page, 'Puzzel bietet das Weiterleiten hier nicht eindeutig an. Nicht weitergeleitet. Bitte das Ticket in Puzzel öffnen und dort weiterleiten.');
 
     // From here on a draft exists in Puzzel.
     const draft = await client.openForwardDraft(ref, url);
@@ -632,7 +741,7 @@ export class PuzzelActionsService implements OnModuleInit {
     const emailId = draft.sendUrl.split('/').pop() ?? '';
     const conversation = { mail, others: messages.filter((m) => m !== mail), complete: messagesComplete };
     const body = buildForwardSend(draft, conversation, payload, statusName(payload.newStatus), signedAs);
-    const done = await this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, forwardedTo: payload.to.join(', ') }, LEFTOVER_DRAFT);
+    const done = await this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, forwardedTo: payload.to.join(', ') }, LEFTOVER_DRAFT, since);
     await this.makeSureOfStatus(client, ref, payload.newStatus);
     return done;
   }
@@ -640,7 +749,7 @@ export class PuzzelActionsService implements OnModuleInit {
   /** The mail is out. Did Puzzel set the status with it? If not, set it now. */
   private async makeSureOfStatus(client: PuzzelHttpWriter, ref: string, status: ForwardPayload['newStatus']) {
     const target = statusName(status);
-    let form: Awaited<ReturnType<PuzzelHttpWriter['loadTicketPage']>>['form'];
+    let form: PuzzelTicketPage['form'];
     try {
       form = (await client.loadTicketPage(ref)).form;
     } catch (e) {
@@ -665,6 +774,7 @@ export class PuzzelActionsService implements OnModuleInit {
     body: string,
     done: ActionResult & { emailId: string },
     leftover: string,
+    since: number | null,
   ): Promise<ActionResult> {
     // For closeCutOff: from here on the mail may be out. It says nothing once the action is finished.
     try {
@@ -688,8 +798,7 @@ export class PuzzelActionsService implements OnModuleInit {
       );
     }
     // Puzzel may answer 2xx with a script that only shows an error.
-    const { seenEmailId } = action.payload as unknown as Pick<ReplyPayload, 'seenEmailId'>;
-    if ((await this.findSent(client, ref, (x) => x.emailId === done.emailId || emailsNewerThan([x], seenEmailId).length > 0)) === false) {
+    if ((await this.findSent(client, ref, (x) => x.emailId === done.emailId || emailsNewerThan([x], since).length > 0)) === false) {
       throw new ActionUnknownError(
         'Puzzel hat die E-Mail angenommen, zeigt sie im Ticket aber nicht an. Bitte in Puzzel prüfen, ob sie raus ist; sie wird nicht automatisch erneut gesendet.',
       );
@@ -732,13 +841,7 @@ export class PuzzelActionsService implements OnModuleInit {
   private async applyLocally(action: PuzzelAction, ticket: TicketRef, result: ActionResult) {
     try {
       if (action.type === PuzzelActionType.ASSIGN) {
-        await this.prisma.puzzelTicket.update({
-          where: { id: ticket.id },
-          data: {
-            assignedPuzzelUserId: Number(result.puzzelUserId) || null,
-            ...(typeof result.assignedName === 'string' ? { assignedName: result.assignedName } : {}),
-          },
-        });
+        await this.keepAssignee(ticket.id, result);
       } else {
         const status = appStatusFromName(String(result.status ?? result.newStatus ?? '').toLowerCase());
         if (status) await this.prisma.puzzelTicket.update({ where: { id: ticket.id }, data: { status } });

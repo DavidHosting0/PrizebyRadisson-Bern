@@ -111,6 +111,9 @@ export function parseTicketKeyForm(html: string, ref: string): PuzzelKeyForm {
   const ownUserId = (attr(avatar, 'value') ?? '').trim();
   const meta = findFirst(root, (e) => e.tag === 'meta' && attr(e, 'name') === 'csrf-token');
   const userSelect = findFirst(form, (e) => e.tag === 'select' && attr(e, 'name') === 'ticket[user_id]');
+  // Only a user the page marks as selected: a browser would take the first one of the list for a ticket nobody has.
+  const selected = userSelect ? findAll(userSelect, (e) => e.tag === 'option' && attr(e, 'selected') !== null) : [];
+  const userId = /^[1-9]\d*$/.exec(attr(selected.at(-1), 'value') ?? '')?.[0] ?? '';
   const userLabels: Record<string, string> = {};
   for (const o of userSelect ? findAll(userSelect, byTag('option')) : []) {
     const id = attr(o, 'value') ?? '';
@@ -120,7 +123,7 @@ export function parseTicketKeyForm(html: string, ref: string): PuzzelKeyForm {
     action,
     authenticityToken: token,
     teamId: first(pairs, 'ticket[team_id]') ?? '',
-    userId: first(pairs, 'ticket[user_id]') ?? '',
+    userId,
     priority: first(pairs, 'ticket[priority]') ?? '',
     status: first(pairs, 'ticket[status]') ?? '',
     statusOptions: selectOptions(form, 'ticket[status]'),
@@ -139,7 +142,8 @@ export function buildKeyFormUpdate(form: PuzzelKeyForm, change: { userId?: strin
   if (change.status !== undefined && !form.statusOptions.includes(change.status)) {
     throw new PuzzelFormError(`Status "${change.status}" wird von Puzzel hier nicht angeboten`);
   }
-  if (change.userId !== undefined && !form.userOptions.includes(change.userId)) {
+  // Puzzel's own button "Assign To Me" takes the account's id as it is; the page may load the list of users later.
+  if (change.userId !== undefined && change.userId !== form.ownUserId && !form.userOptions.includes(change.userId)) {
     throw new PuzzelFormError('Dieser Puzzel-Benutzer kann dem Ticket nicht zugewiesen werden');
   }
   return encodeForm({
@@ -156,17 +160,36 @@ export function buildKeyFormUpdate(form: PuzzelKeyForm, change: { userId?: strin
 
 /** Reply buttons on the ticket page: `/tickets/{ref}/draft_emails/new?channel_id=…`. */
 export function replyChannelIds(html: string, ref: string): string[] {
-  const root = parseHtml(html);
   const ids = new Set<string>();
-  for (const el of findAll(root, (e) => (attr(e, 'data-url') ?? '').includes('/draft_emails/new'))) {
-    const url = attr(el, 'data-url') ?? '';
-    if (!url.startsWith(`/tickets/${ref}/draft_emails/new`)) continue;
-    const q = new URLSearchParams(url.split('?')[1] ?? '');
-    if (q.get('forward') === 'true') continue;
-    const id = q.get('channel_id');
-    if (id && /^\d+$/.test(id)) ids.add(id);
+  for (const el of findAll(parseHtml(html), () => true)) {
+    for (const url of [attr(el, 'data-url') ?? '', attr(el, 'href') ?? '']) {
+      if (!url.startsWith(`/tickets/${ref}/draft_emails/new`)) continue;
+      const q = new URLSearchParams(url.split('?')[1] ?? '');
+      if (q.get('forward') === 'true') continue;
+      const id = q.get('channel_id');
+      if (id && /^\d+$/.test(id)) ids.add(id);
+    }
   }
   return [...ids];
+}
+
+/**
+ * What on the ticket page has to do with drafts and channels, for the log when
+ * no reply is offered: tag, attribute and address. Values only of the channel
+ * and of `forward`; anything else may be about a guest.
+ */
+export function draftLinks(html: string): string[] {
+  const found = new Set<string>();
+  for (const el of findAll(parseHtml(html), () => true)) {
+    for (const [name, value] of Object.entries(el.attrs)) {
+      const address = /[\w/.-]*(?:draft_emails|channel_id)[^\s"'#]*/.exec(value)?.[0];
+      if (!address) continue;
+      const [path, query] = address.split('?');
+      const params = (query ?? '').split('&').filter(Boolean).map((p) => (/^(channel_id=\d{1,8}|forward=(true|false))$/.test(p) ? p : `${/^\w*/.exec(p)![0]}=…`));
+      found.add(`${el.tag} ${name}=${path.replace(/\d+/g, 'N')}${params.length ? `?${params.join('&')}` : ''}`.slice(0, 120));
+    }
+  }
+  return [...found].slice(0, 8);
 }
 
 /**

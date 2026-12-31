@@ -136,6 +136,8 @@ This is form `#ticket-key-attributes-form` on the ticket page with these fields:
 
 The "Assign To Me" button sets `ticket[user_id]` to `#avatar_user_id` and submits the form as `POST` with `_method=patch`. The response is JSON `{ ticket_description, timeline, … }` (HTML fragments), and the timeline shows "User changed from n/a to … by …". PrizeBern does the same, then reads the ticket page again to confirm the change.
 
+**A ticket must be assigned to the account before it can answer it.** Until then the ticket page offers no reply and no forward (known from the hotel, not yet looked at on a live page). The first real reply after the test of 2026-12-11 failed on this on 2026-12-31 ("Kein Antwort-Kanal gefunden"); the ticket of that test already was on the account.
+
 ### Status change: `PATCH /tickets/{ref}`
 
 This is the same form with `ticket[status]` set to `open`, `pending`, `on_hold` or `resolved`. **Resolving needs no reason**: the team does not give one, and PrizeBern sends the new status alone. The "Resolve Ticket" button in the web app (`#resolve-ticket-btn`) carries a `data-reasons` attribute; PrizeBern does not use that button but sends the form.
@@ -210,7 +212,7 @@ Staff can assign a ticket, change its status, send a reply and forward a ticket 
 
 **Sending one after the other.** "Antworten senden" above the list opens the check page of the first ticket whose reply is ready, with `?reihe=1`. Every reply is still sent by a person, with one click or Enter; the page then goes on to the next ticket while the mail goes out. A ticket somebody has dealt with meanwhile is passed over. What failed or is unclear stands above the list and in the row (`GET /puzzle/outbox`, `puzzel-outbox.ts`, the last 7 days).
 
-**Account.** PrizeBern uses the one Puzzel account that the whole billing team shares. "Übernehmen" assigns the ticket to that account. PrizeBern records which of its users asked for each action (`PuzzelAction.requestedByUserId`, also in the activity log), and the ticket view shows who took the ticket.
+**Account.** PrizeBern uses the one Puzzel account that the whole billing team shares. "Übernehmen" assigns the ticket to that account. A reply or a forward does the same first when nobody has the ticket; it shows as an "Übernehmen" of the person who sends. A ticket that somebody else has is not taken over by itself: unless Puzzel offers a reply anyway, the action stops and says who has it. After taking a ticket, PrizeBern reads its page again (at once, after 1.5 s and after 4 s) until the reply is offered, and looks for new emails once more. PrizeBern records which of its users asked for each action (`PuzzelAction.requestedByUserId`, also in the activity log), and the ticket view shows who took the ticket.
 
 **Who may act.** Admin → Puzzel has a switch "Aktionen in Puzzel erlauben" (off by default) and a list of users who may act. Admins always may. Without the switch every action is refused.
 
@@ -223,7 +225,8 @@ While it runs, `result.sending` says whether the send request has gone out: `fal
 - All actions: the ticket page is read again, and the action stops if the status changed since the person looked at it.
 - Replies also stop when:
   - the timeline has emails newer than the ones the person saw;
-  - the ticket does not offer exactly one reply channel;
+  - the ticket cannot be assigned to the account, or somebody else has it (see Account);
+  - the ticket does not offer exactly one reply channel (what its page offers instead stands in the log and in `result.offered`, without personal data);
   - Puzzel's recipients in the new draft differ from the ones the person confirmed, or there is a BCC;
   - an attached file is no longer available.
 
@@ -273,7 +276,7 @@ Not used yet: `.eml` downloads and attachments of incoming emails, older `/activ
 
 ## Open questions
 
-- A live assign on a ticket that belongs to someone else (the key-form POST itself is proven by the status change).
+- A live assign on a ticket that belongs to someone else or to nobody (the key-form POST itself is proven by the status change). Every first reply to an unassigned ticket now depends on it.
 - Whether opening a ticket marks it as read for the account.
 - A real reply from Hamburg-City or Wroclaw, to confirm `channel_id` 6393 and 7332.
 - How to request older pages from `/activity`.

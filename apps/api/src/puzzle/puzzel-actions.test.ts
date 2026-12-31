@@ -19,6 +19,16 @@ const DB_AWAY = new Error("Can't reach database server");
 type Setup = {
   /** The status Puzzel shows. */
   status?: string;
+  /** Who has the ticket in Puzzel: '5' is our account, '' is nobody. */
+  user?: string;
+  /** The page does not name who has it. */
+  unlisted?: boolean;
+  /** Instead of Puzzel assigning the ticket; with an answer of true it does that too. */
+  take?: (puzzel: { status: string }) => boolean | void;
+  /** How many reads of the page still show the ticket as before it was taken. */
+  shownLate?: number;
+  /** Puzzel offers no reply although the ticket is ours. */
+  noReply?: boolean;
   /** The mails Puzzel shows, by how often the timeline was read after the send (0: before it). */
   timeline?: (readsAfterSend: number) => Mail[];
   send?: () => void;
@@ -45,14 +55,18 @@ function setup(o: Setup = {}) {
   const ticket: Row = { id: 't1', reference: '41', status: 'OPEN', team: { syncEnabled: true } };
   const actions: Row[] = [];
   const files: Row[] = [];
-  const puzzel = { status: o.status ?? 'open' };
+  const puzzel = { status: o.status ?? 'open', user: o.user ?? '5' };
   let readsAfterSend = 0;
+  let late = 0;
+  const shown = () => (late > 0 ? '' : puzzel.user);
 
   const client = {
-    loadTicketPage: async () => ({
-      form: { action: '/tickets/41', authenticityToken: 'x', teamId: '1', userId: '', priority: 'normal', status: puzzel.status, statusOptions: ['open', 'pending', 'on_hold', 'resolved'], userOptions: [''], userLabels: {}, ownUserId: '5', csrfToken: null },
-      channelIds: ['6387'],
+    loadTicketPage: async () => (late--, {
+      form: { action: '/tickets/41', authenticityToken: 'x', teamId: '1', userId: o.unlisted ? '' : shown(), priority: 'normal', status: puzzel.status, statusOptions: ['open', 'pending', 'on_hold', 'resolved'], userOptions: ['', '7'], userLabels: { '5': 'Billing Bern', '7': 'Bruno Vorlage' }, ownUserId: '5', csrfToken: null },
+      // As in Puzzel: only who has the ticket may answer it.
+      channelIds: shown() === '5' && !o.noReply ? ['6387'] : [],
       forwardUrls: [],
+      draftLinks: ['a data-url=/draft_emails/N/edit'],
     }),
     readTimelineEmails: async () => {
       const n = sent.length ? ++readsAfterSend : 0;
@@ -65,7 +79,16 @@ function setup(o: Setup = {}) {
       sent.push(body);
       o.send?.();
     },
-    updateTicket: async (_ref: string, body: string) => void (puzzel.status = new URLSearchParams(body).get('ticket[status]')!),
+    updateTicket: async (_ref: string, body: string) => {
+      const form = new URLSearchParams(body);
+      if (form.get('ticket[user_id]') !== puzzel.user) {
+        events.push(`take ${form.get('ticket[user_id]')}`);
+        late = (o.shownLate ?? 0) + 1;
+        if (o.take && !o.take(puzzel)) return;
+      }
+      if (!o.take) puzzel.status = form.get('ticket[status]')!;
+      puzzel.user = form.get('ticket[user_id]')!;
+    },
   };
 
   const call = (name: string, run: (args: any) => unknown) => async (args: any) => {
@@ -126,20 +149,20 @@ function setup(o: Setup = {}) {
   };
   const service = new PuzzelActionsService(prisma, session as any, sync as any, {} as any);
   (service as any).log = { log() {}, warn() {}, error() {} };
-  (service as any).waits = { save: [1, 1, 1], sentMail: [1, 1], queue: 5 };
+  (service as any).waits = { save: [1, 1, 1], sentMail: [1, 1], shown: [1, 1], queue: 5 };
 
   /** Until every action has its outcome and the queue stands still. */
   const settled = async () => {
     for (let i = 0; i < 500 && (actions.some((r) => ['QUEUED', 'RUNNING'].includes(r.status)) || (service as any).draining); i++) await new Promise((r) => setTimeout(r, 2));
   };
-  const click = async (type: 'REPLY' | 'STATUS', payload: Row, by = 'u1', key = `click-000${actions.length}`) => {
+  const click = async (type: 'REPLY' | 'STATUS' | 'ASSIGN', payload: Row, by = 'u1', key = `click-000${actions.length}`) => {
     const { id } = await service.request('t1', { id: by, role: 'ADMIN' } as any, type, payload, key);
     await settled();
     return actions.find((r) => r.id === id)!;
   };
   const reply = (over: Row = {}, by?: string, key?: string) =>
     click('REPLY', { text: 'Guten Tag', to: ['guest@example.com'], cc: [], newStatus: 'PENDING', seenStatus: 'OPEN', seenEmailId: 700, attachmentIds: [], ...over }, by, key);
-  return { service, reply, click, settled, events, sent, ticket, actions, files };
+  return { service, reply, click, settled, events, sent, ticket, actions, files, puzzel };
 }
 
 /** Fails the first `times` calls that fit. */
@@ -313,3 +336,126 @@ test('newer mails in Puzzel stop the reply; they are loaded once that is stored'
   const broken = await setup({ ...newer, loadMails: () => { throw new Error('Puzzel is slow'); } }).reply();
   assert.deepEqual([broken.status, broken.error], [action.status, action.error]);
 });
+
+// Puzzel lets only the one a ticket is assigned to answer it.
+
+test('a ticket nobody has is taken before the reply, in the name of the person who sends', async () => {
+  const s = setup({ user: '' });
+  const action = await s.reply({}, 'u2');
+  assert.deepEqual([action.status, action.error], ['SUCCEEDED', null]);
+  assert.deepEqual(s.events.slice(0, 4), ['check', 'take 5', 'check', 'send, marked: true'], 'only once it is clear that the reply may go out');
+  assert.equal(s.sent.length, 1);
+  assert.deepEqual([s.ticket.assignedPuzzelUserId, s.ticket.assignedName], [5, 'Billing Bern']);
+  const taken = s.actions.find((a) => a.type === 'ASSIGN')!;
+  assert.deepEqual([taken.status, taken.requestedByUserId, taken.result.puzzelUserId], ['SUCCEEDED', 'u2', '5']);
+  assert.ok(taken.createdAt < action.createdAt, 'the reply stays the newest action of the ticket');
+});
+
+test('a ticket we have is not taken again', async () => {
+  const s = setup();
+  assert.equal((await s.reply()).status, 'SUCCEEDED');
+  assert.deepEqual(s.events.filter((e) => e.startsWith('take')), []);
+  assert.equal(s.actions.length, 1);
+});
+
+test('a ticket somebody else has stays with them, and the person is told what to do', async () => {
+  for (const o of [{ user: '7' }, { user: '7', unlisted: true }]) {
+    const s = setup(o);
+    Object.assign(s.ticket, { assignedPuzzelUserId: 7, assignedName: 'Bruno Vorlage' });
+    const action = await s.reply();
+    assert.equal(action.status, 'FAILED');
+    assert.match(action.error, /in Puzzel Bruno Vorlage zugewiesen\. Nicht gesendet\..*«Übernehmen»/);
+    assert.deepEqual([s.sent, s.events], [[], ['check']]);
+  }
+  // The ticket list may know only the name.
+  const named = setup({ user: '7', unlisted: true });
+  Object.assign(named.ticket, { assignedPuzzelUserId: null, assignedName: 'Bruno Vorlage' });
+  assert.match((await named.reply()).error, /in Puzzel Bruno Vorlage zugewiesen/);
+  assert.deepEqual(named.sent, []);
+
+  const s = setup({ user: '7' });
+  assert.equal((await s.click('ASSIGN', {})).status, 'SUCCEEDED');
+  assert.equal((await s.reply()).status, 'SUCCEEDED', 'after the click it goes out');
+});
+
+test('what changes in Puzzel while the mails are looked at is not overwritten', async () => {
+  const s: ReturnType<typeof setup> = setup({ user: '', timeline: () => ((s.puzzel.status = 'resolved'), [ASKED]) });
+  assert.match((await s.reply()).error, /inzwischen geändert \(jetzt „resolved“\)/);
+  assert.deepEqual([s.puzzel, s.sent], [{ user: '', status: 'resolved' }, []]);
+});
+
+test('nothing is taken when the reply cannot go out anyway', async () => {
+  assert.deepEqual((await setupReply({ user: '', status: 'resolved' })).events, ['check']);
+  assert.deepEqual((await setupReply({ user: '', timeline: () => [ASKED, { emailId: '702', direction: 'inbound' }] })).events.filter((e) => e.startsWith('take')), []);
+});
+
+test('the ticket cannot be taken: a clear failure, also without an answer from Puzzel', async () => {
+  for (const take of [() => undefined, () => { throw new Error('Zeitüberschreitung'); }]) {
+    const s = setup({ user: '', take });
+    const action = await s.reply();
+    assert.equal(action.status, 'FAILED', 'no mail was opened, so nothing is unclear about it');
+    assert.match(action.error, /^Das Ticket konnte in Puzzel nicht übernommen werden\. Die E-Mail ist nicht raus\. Bitte noch einmal versuchen\./);
+    assert.doesNotMatch(action.error, /HTTP|Zeit/, 'the technical reason is kept apart');
+    assert.ok(action.result.reason);
+    assert.deepEqual([s.sent, s.actions.length, s.ticket.assignedPuzzelUserId], [[], 1, undefined]);
+  }
+});
+
+test('Puzzel shows the ticket as ours a little later, or offers the reply without naming us: it still goes out at the first click', async () => {
+  for (const o of [{ shownLate: 1 }, { shownLate: 2 }, { unlisted: true }]) {
+    const s = setup({ user: '', ...o });
+    assert.equal((await s.reply()).status, 'SUCCEEDED', JSON.stringify(o));
+    assert.deepEqual([s.sent.length, s.ticket.assignedPuzzelUserId, s.events.filter((e) => e.startsWith('take')).length], [1, 5, 1]);
+  }
+});
+
+test('Puzzel offers the reply: it goes out, also when the page does not name who has the ticket', async () => {
+  const s = setup({ unlisted: true });
+  assert.equal((await s.reply()).status, 'SUCCEEDED');
+  assert.ok(!s.events.some((e) => e.startsWith('take')));
+  const taken = setup({ user: '', unlisted: true });
+  assert.equal((await taken.click('ASSIGN', {})).status, 'SUCCEEDED', '«Übernehmen» sees it the same way');
+});
+
+test('a guest who writes while the ticket is being taken stops the reply', async () => {
+  let reads = 0;
+  const s = setup({ user: '', timeline: () => (reads++ ? [ASKED, { emailId: '702', direction: 'inbound' }] : [ASKED]) });
+  const action = await s.reply();
+  assert.match(action.error, /neue E-Mails/);
+  assert.deepEqual(s.sent, []);
+});
+
+test('an automatic mail that goes out when the ticket is taken is not mistaken for the reply', async () => {
+  let reads = 0;
+  const auto: Mail = { emailId: '701', direction: 'outbound' };
+  const s = setup({ user: '', timeline: () => (reads++ ? [ASKED, auto] : [ASKED]) });
+  const action = await s.reply();
+  assert.equal(action.status, 'UNKNOWN');
+  assert.match(action.error, /zeigt sie im Ticket aber nicht an/);
+});
+
+test('a status that Puzzel changes when the ticket is taken does not stop the next try', async () => {
+  const s = setup({ user: '', noReply: true, take: (puzzel) => ((puzzel.status = 'pending'), true) });
+  assert.equal((await s.reply()).status, 'FAILED');
+  assert.equal(s.ticket.status, 'PENDING');
+});
+
+test('the reply goes out also when the note about taking the ticket cannot be stored', async () => {
+  const s = setup({ user: '', db: failing(1, (call, data) => call === 'ticket.update' && 'assignedPuzzelUserId' in data) });
+  assert.equal((await s.reply()).status, 'SUCCEEDED');
+  assert.equal(s.sent.length, 1);
+});
+
+test('no reply offered for a ticket we have: what the page shows instead is kept', async () => {
+  const s = setup({ noReply: true });
+  const action = await s.reply();
+  assert.equal(action.status, 'FAILED');
+  assert.match(action.error, /^Kein Antwort-Kanal gefunden\. Nicht gesendet\. Bitte das Ticket in Puzzel öffnen/);
+  assert.deepEqual(action.result, { holder: 'own account', offered: ['a data-url=/draft_emails/N/edit'] });
+});
+
+const setupReply = async (o: Setup) => {
+  const s = setup(o);
+  assert.equal((await s.reply()).status, 'FAILED');
+  return s;
+};

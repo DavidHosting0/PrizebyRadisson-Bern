@@ -9,6 +9,7 @@
 import { PuzzelHttpReader } from './puzzel-http-client';
 import {
   ATTACH_FILE_FIELD,
+  draftLinks,
   forwardDraftUrls,
   parseAttachForm,
   parseAttachResponse,
@@ -19,7 +20,7 @@ import {
   type PuzzelKeyForm,
 } from './puzzel-write-parse';
 
-export type PuzzelTicketPage = { form: PuzzelKeyForm; channelIds: string[]; forwardUrls: string[] };
+export type PuzzelTicketPage = { form: PuzzelKeyForm; channelIds: string[]; forwardUrls: string[]; draftLinks: string[] };
 
 const checkRef = (ref: string) => {
   if (!/^\d+$/.test(ref)) throw new Error(`Ungültige Puzzel-Ticketnummer: ${ref}`);
@@ -33,7 +34,7 @@ export class PuzzelHttpWriter extends PuzzelHttpReader {
       const html = (await this.send('GET', `/tickets/${ref}`, 'html')) as string;
       const form = parseTicketKeyForm(html, ref);
       if (form.csrfToken) this.csrfToken = form.csrfToken;
-      return { form, channelIds: replyChannelIds(html, ref), forwardUrls: forwardDraftUrls(html, ref) };
+      return { form, channelIds: replyChannelIds(html, ref), forwardUrls: forwardDraftUrls(html, ref), draftLinks: draftLinks(html) };
     });
   }
 

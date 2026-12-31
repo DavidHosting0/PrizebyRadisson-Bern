@@ -8,6 +8,7 @@ import {
   BODY_FIELD,
   buildKeyFormUpdate,
   buildReplySend,
+  draftLinks,
   parseAttachForm,
   parseAttachResponse,
   parseDraftResponse,
@@ -66,6 +67,14 @@ test('parseTicketKeyForm reads the current values and options', () => {
   assert.deepEqual(form.userLabels, { '501': 'Shared Account', '777': 'Someone Else' });
 });
 
+test('nobody has a ticket unless the page marks a user as selected', () => {
+  const user = (options: string) => parseTicketKeyForm(TICKET_PAGE.replace(/(<select name="ticket\[user_id\]"[^>]*>)[\s\S]*?<\/select>/, `$1${options}</select>`), '4100228').userId;
+  assert.equal(user('<option value="501">Shared Account</option><option value="777">Someone Else</option>'), '', 'not the first one of the list');
+  assert.equal(user('<option value="" selected disabled>n/a</option><option value="777">Someone Else</option>'), '');
+  assert.equal(user('<option value="0" selected>n/a</option><option value="777">Someone Else</option>'), '');
+  assert.equal(user('<option value="">n/a</option><option value="777" selected="selected">Someone Else</option>'), '777');
+});
+
 test('parseTicketKeyForm refuses a form of another ticket', () => {
   assert.throws(() => parseTicketKeyForm(TICKET_PAGE, '4100229'), PuzzelFormError);
   assert.throws(() => parseTicketKeyForm('<html><body>login</body></html>', '4100228'), PuzzelFormError);
@@ -92,8 +101,26 @@ test('buildKeyFormUpdate refuses values Puzzel does not offer', () => {
   assert.throws(() => buildKeyFormUpdate({ ...form, statusOptions: ['open'] }, { status: 'resolved' }), PuzzelFormError);
 });
 
+test('the own account can be taken also when the page does not list it, as Puzzel\'s own button does', () => {
+  const form = { ...parseTicketKeyForm(TICKET_PAGE, '4100228'), userOptions: [''] };
+  assert.equal(new URLSearchParams(buildKeyFormUpdate(form, { userId: '501' })).get('ticket[user_id]'), '501');
+  assert.throws(() => buildKeyFormUpdate(form, { userId: '777' }), PuzzelFormError);
+});
+
 test('replyChannelIds reads the reply buttons of this ticket only, without forward', () => {
   assert.deepEqual(replyChannelIds(TICKET_PAGE, '4100228'), ['6387']);
+  assert.deepEqual(replyChannelIds('<a href="/tickets/7/draft_emails/new?channel_id=6387&amp;forward=false">Reply</a>', '7'), ['6387'], 'a plain link counts too');
+  assert.deepEqual(replyChannelIds('<a href="/tickets/7/draft_emails/new?forward=true&amp;channel_id=6387">Forward</a>', '7'), []);
+});
+
+test('draftLinks says what the page offers, without numbers or addresses of people', () => {
+  const page = `<a data-url="/draft_emails/9001/edit" title="guest@example.org">Anna</a>
+<a data-url="/tickets/41/draft_emails/new?channel_id=6387&amp;forward=true&amp;email_id=700">x</a><a href="mailto:guest@example.org">x</a>
+<select data-x="channel_id"></select>`;
+  assert.deepEqual(draftLinks(page), ['a data-url=/draft_emails/N/edit', 'a data-url=/tickets/N/draft_emails/new?channel_id=6387&forward=true&email_id=…', 'select data-x=channel_id']);
+  assert.deepEqual(draftLinks('<p>nothing</p>'), []);
+  const guest = `<a href="/tickets/41/draft_emails/new?channel_id=41791234567&amp;to=anna.muster@example.org&amp;subject=Rechnung-Muster_Anna%20B">x</a>`;
+  assert.deepEqual(draftLinks(guest), ['a href=/tickets/N/draft_emails/new?channel_id=…&to=…&subject=…']);
 });
 
 const DRAFT = {

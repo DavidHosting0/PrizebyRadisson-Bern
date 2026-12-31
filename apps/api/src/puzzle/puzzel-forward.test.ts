@@ -173,6 +173,8 @@ type Setup = {
   mail?: typeof MAIL | null;
   others?: (typeof MAIL & { puzzelEmailId: number })[];
   updateTicket?: () => void;
+  /** Who has the ticket in Puzzel; '' is nobody. */
+  user?: string;
 };
 
 function setup(o: Setup = {}) {
@@ -181,14 +183,15 @@ function setup(o: Setup = {}) {
   const rows: Record<string, any>[] = (o.earlier ?? []).map((a, i) => ({ id: `old${i}`, ticketId: 't1', type: 'REPLY', dedupeKey: `old-${i}`, requestedByUserId: 'u1', ...a }));
   const ticket = { id: 't1', reference: '41', status: 'OPEN', team: { syncEnabled: true } };
   const statuses = [...(o.statuses ?? ['open', 'resolved'])];
+  let holder = o.user ?? '5';
   const form = (status: string) => ({
-    action: '/tickets/41', authenticityToken: 'x', teamId: '1', userId: '', priority: 'normal', status,
+    action: '/tickets/41', authenticityToken: 'x', teamId: '1', userId: holder, priority: 'normal', status,
     statusOptions: ['open', 'pending', 'on_hold', 'resolved'], userOptions: [''], userLabels: {}, ownUserId: '5', csrfToken: null,
   });
   const client = {
     loadTicketPage: async () => {
       calls.push('page');
-      return { form: form(statuses.length > 1 ? statuses.shift()! : statuses[0]), channelIds: ['6387'], forwardUrls: o.forwardUrls ?? ['/tickets/41/draft_emails/new?channel_id=6387&forward=true'] };
+      return { form: form(statuses.length > 1 ? statuses.shift()! : statuses[0]), channelIds: holder === '5' ? ['6387'] : [], forwardUrls: holder === '5' ? (o.forwardUrls ?? ['/tickets/41/draft_emails/new?channel_id=6387&forward=true']) : [], draftLinks: [] };
     },
     readTimelineEmails: async () => [
       { emailId: '700', direction: 'inbound' },
@@ -202,7 +205,12 @@ function setup(o: Setup = {}) {
       sent.push(body);
       o.send?.();
     },
-    updateTicket: async () => (calls.push('status'), o.updateTicket?.()),
+    updateTicket: async (_ref: string, body: string) => {
+      const [taker] = values(body, 'ticket[user_id]');
+      calls.push(taker === holder ? 'status' : `take ${taker}`);
+      holder = taker;
+      o.updateTicket?.();
+    },
   };
   const match = (row: Record<string, any>, where: Record<string, any>): boolean =>
     Object.entries(where).every(([k, v]) => {
@@ -239,7 +247,7 @@ function setup(o: Setup = {}) {
   const session = { run: async (fn: any) => fn(client) };
   const service = new PuzzelActionsService(prisma as any, session as any, { loadTicketMessages: async () => undefined } as any, {} as any);
   (service as any).log = { log() {}, warn() {}, error() {} };
-  (service as any).waits = { save: [1], sentMail: [1, 1], queue: 1 };
+  (service as any).waits = { save: [1], sentMail: [1, 1], shown: [1, 1], queue: 1 };
   const user = { id: 'u1', role: 'RECEPTION', effectivePermissions: ['PUZZEL_TICKETS_WRITE'] } as any;
   const forward = async (key = 'click-0001') => {
     const action = await service.requestForward('t1', user, { seenStatus: 'OPEN', seenEmailId: 700 }, key);
@@ -258,6 +266,12 @@ test('one click: forwarded to hello@, ticket resolved in Puzzel and here', async
   assert.deepEqual(s.calls, ['page', 'draft /tickets/41/draft_emails/new?channel_id=6387&forward=true', 'send', 'page'], 'status came with the mail: no second write');
   assert.deepEqual([values(s.sent[0], 'to[]'), values(s.sent[0], 'new_status')], [[FORWARD_TO], ['resolved']]);
   assert.equal(s.ticket.status, 'RESOLVED');
+});
+
+test('a ticket nobody has is taken before it is forwarded', async () => {
+  const s = setup({ user: '', statuses: ['open', 'open', 'resolved'] });
+  assert.equal((await s.forward()).status, 'SUCCEEDED');
+  assert.deepEqual(s.calls, ['page', 'take 5', 'page', 'draft /tickets/41/draft_emails/new?channel_id=6387&forward=true', 'send', 'page']);
 });
 
 test('the earlier mails of the ticket go along', async () => {
