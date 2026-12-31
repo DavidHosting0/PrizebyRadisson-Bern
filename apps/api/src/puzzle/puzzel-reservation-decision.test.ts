@@ -970,3 +970,20 @@ test('without EMMA the click only says that the PDF is attached by hand', async 
   assert.deepEqual([draft.invoiceStep, files.length, asked.length], ['TODO', 0, 0]);
   assert.match(draft.invoiceNote ?? '', /nicht verbunden/);
 });
+
+test('the page learns who an attached invoice is made out to, also without the right to see reservations', async () => {
+  const on = { fileName: 'Rechnung 1.pdf', recipient: ['CHE-000.000.000', 'Beispiel AG', 'Weg 1'], before: ['ERIKA MUSTER'], hint: null };
+  const file = (fileName: string, source: string) => ({ id: fileName, fileName, source, mimeType: 'application/pdf', size: 1 });
+  const row = {
+    id: 'd1', ticketId: 't1', status: 'OPEN', kind: 'invoice_attached', text: 'x', aiText: 'x', messagesHash: 'h', invoiceStep: 'DONE', invoiceNote: null,
+    attachments: [file('Rechnung 1.pdf', 'INVOICE'), file('Rechnung 2.pdf', 'INVOICE'), file('Rechnung 1.pdf', 'UPLOAD')],
+    reservations: [{ requestIndex: 0, reservationId: 'R1', label: 'x', invoices: [on] }],
+    sentAction: null,
+    ticket: { messages: [], analysis: { messagesHash: 'h', details: {} } },
+  };
+  const service = new PuzzelDraftService({ puzzelReplyDraft: { findUnique: async () => row }, user: { findMany: async () => [] } } as never, {} as never);
+  const of = async () => (await service.view('t1', 'h'))?.attachments.map((a) => ('invoice' in a ? a.invoice : null));
+  assert.deepEqual(await of(), [{ name: 'Beispiel AG', recipient: on.recipient, before: on.before, hint: null }, null, null], 'an upload of the same name is something else');
+  row.reservations = null as never;
+  assert.deepEqual(await of(), [null, null, null], 'a reply from before');
+});

@@ -3064,7 +3064,7 @@
       "preview": "Önizleme",
       "prevFile": "Önceki dosya",
       "nextFile": "Sonraki dosya",
-      "guestEmail": "Misafirin e-postası",
+      "emails": "E-posta geçmişi",
       "openTab": "Yeni sekmede aç",
       "previewWaiting": "Fatura hazır olunca burada görünür.",
       "writeAnother": "Bir yanıt daha yaz",
@@ -3098,7 +3098,16 @@
       },
       "waitsForAdmin": "Bu otelin EMMA girişi durduruldu. Bir yönetici Admin → Puzzel altında test etmeli; sonra kendiliğinden devam eder.",
       "notSent": "Ulaşmadı: yeniden hazırla",
-      "alsoTo": "{email} adresine de istendi. Oraya otomatik olarak hiçbir şey gönderilmez."
+      "alsoTo": "{email} adresine de istendi. Oraya otomatik olarak hiçbir şey gönderilmez.",
+      "unchanged": "EMMA’daki gibi, değiştirilmedi",
+      "recipientChanged": "Alıcı değiştirildi",
+      "madeOutTo": "Alıcı:",
+      "status": "Durum",
+      "onlyInPdf": "yalnızca PDF’de, EMMA’da değil",
+      "adjusted": "değiştirildi",
+      "asInEmma": "EMMA’daki gibi, değiştirilmedi",
+      "settled": "Misafire yanıt verilmeden çözüldü. Yanıtlamak için yukarıdaki durumu tekrar “Açık” yapın.",
+      "statusFailed": "Durum değiştirilmedi."
     },
     "editor": {
       "title": "Faturayı düzenle",

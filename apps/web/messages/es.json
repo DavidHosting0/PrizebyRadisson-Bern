@@ -3064,7 +3064,7 @@
       "preview": "Vista previa",
       "prevFile": "Archivo anterior",
       "nextFile": "Archivo siguiente",
-      "guestEmail": "Correo del huésped",
+      "emails": "Historial de correos",
       "openTab": "Abrir en una pestaña nueva",
       "previewWaiting": "La factura aparece aquí en cuanto esté lista.",
       "writeAnother": "Escribir otra respuesta",
@@ -3098,7 +3098,16 @@
       },
       "waitsForAdmin": "El acceso a EMMA de este hotel está detenido. Un administrador debe probarlo en Admin → Puzzel; después sigue solo.",
       "notSent": "No llegó: preparar de nuevo",
-      "alsoTo": "También se pide a {email}. Allí no se envía nada automáticamente."
+      "alsoTo": "También se pide a {email}. Allí no se envía nada automáticamente.",
+      "unchanged": "Sin cambios, como en EMMA",
+      "recipientChanged": "Destinatario modificado",
+      "madeOutTo": "A nombre de",
+      "status": "Estado",
+      "onlyInPdf": "solo en el PDF, no en EMMA",
+      "adjusted": "modificada",
+      "asInEmma": "sin cambios, como en EMMA",
+      "settled": "Resuelto sin responder al huésped. Para responder, vuelve a poner el estado de arriba en «Abierto».",
+      "statusFailed": "El estado no se ha cambiado."
     },
     "editor": {
       "title": "Editar factura",

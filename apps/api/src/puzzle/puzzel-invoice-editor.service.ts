@@ -8,8 +8,8 @@ import { PuzzelActionsService } from './puzzel-actions.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { invoiceFileName } from './puzzel-emma-invoices';
 import { normalizeAnalysisDetails } from './puzzel-guest-request';
-import { inEmma, inPdf, proposeRecipient } from './puzzel-invoice-changes';
-import type { FoundReservation } from './puzzel-invoice-bridge';
+import { inEmma, inPdf, onInvoice, proposeRecipient } from './puzzel-invoice-changes';
+import { withEdited, type FoundReservation } from './puzzel-invoice-bridge';
 import { platformInList, platformOnInvoice } from './puzzel-platform-invoices';
 import { confirmedStays } from './puzzel-reservation-decision';
 import { readEach, safeErrorText } from './puzzel-sync-logic';
@@ -154,23 +154,23 @@ export class PuzzelInvoiceEditorService {
    * its reservation turns out to be the wrong one.
    */
   async attach(ticketId: string, user: Actor, file: Upload, reservationId: string | null) {
-    pdfOf(file);
+    const pdf = pdfOf(file);
     const stay = reservationId ? (await this.confirmed(ticketId)).find((r) => r.reservationId === reservationId) : undefined;
     if (reservationId && !stay) throw new BadRequestException('Die Reservierung dieser Rechnung ist nicht mehr bestätigt. Bitte die Seite neu laden.');
     const saved = await this.actions.uploadAttachment(ticketId, user, file, true);
     const draftId = await this.drafts.openDraftId(ticketId);
     if (draftId) {
       const replaced = { draftId, fileName: saved.fileName, id: { not: saved.id } };
+      const { recipient } = await onInvoice(pdf, {});
       await this.prisma.$transaction(async (tx) => {
         const fetched = !!stay || (await tx.puzzelAttachment.count({ where: { ...replaced, source: PuzzelAttachmentSource.INVOICE } })) > 0;
         if (fetched) await tx.puzzelAttachment.update({ where: { id: saved.id }, data: { source: PuzzelAttachmentSource.INVOICE } });
         await tx.puzzelAttachment.deleteMany({ where: replaced });
-        if (stay) {
+        if (fetched) {
           const draft = await tx.puzzelReplyDraft.findUniqueOrThrow({ where: { id: draftId }, select: { reservations: true } });
-          const known = Array.isArray(draft.reservations) ? (draft.reservations as FoundReservation[]) : [];
-          if (!known.some((r) => r.reservationId === stay.reservationId)) {
-            await tx.puzzelReplyDraft.update({ where: { id: draftId }, data: { reservations: [...known, stay] } });
-          }
+          const known = withEdited(Array.isArray(draft.reservations) ? (draft.reservations as FoundReservation[]) : [], saved.fileName, recipient);
+          const added = stay && !known.some((r) => r.reservationId === stay.reservationId) ? [stay] : [];
+          if (known.length || added.length) await tx.puzzelReplyDraft.update({ where: { id: draftId }, data: { reservations: [...known, ...added] } });
         }
         await tx.puzzelReplyDraft.updateMany({
           where: { id: draftId, status: PuzzelDraftStatus.OPEN, invoiceStep: { in: [PuzzelInvoiceStep.TODO, PuzzelInvoiceStep.FAILED, PuzzelInvoiceStep.DONE] } },

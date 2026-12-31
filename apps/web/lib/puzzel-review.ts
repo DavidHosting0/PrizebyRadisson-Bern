@@ -1,4 +1,4 @@
-import { readyToConfirm, senderInDoubt, staysOf, type PuzzelAction, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelMessage, type PuzzelTicketDetail } from './puzzel';
+import { isActionBusy, readyToConfirm, senderInDoubt, staysOf, type PuzzelAction, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelMessage, type PuzzelTicketDetail } from './puzzel';
 
 /**
  * The rules of the three steps list → read → check and send: what is prepared
@@ -55,6 +55,20 @@ export function nextAutoStep(ticket: StepTicket): AutoStep | null {
     return { kind: 'invoice', key: `invoice:${draft.id}:${stays.join()}` };
   }
   return null;
+}
+
+/**
+ * What became of a status somebody changed by hand, as long as nothing else
+ * came after it. running: Puzzel has it. settled: resolved without a reply,
+ * so the next step is the next ticket and not "send". failed: not changed.
+ */
+export function statusByHand(ticket: Pick<PuzzelTicketDetail, 'actions' | 'status'>): 'running' | 'settled' | 'failed' | null {
+  const last = ticket.actions[0];
+  if (last?.type !== 'STATUS') return null;
+  if (isActionBusy(last)) return 'running';
+  const reached = ticket.status === last.payload?.status;
+  if (last.status === 'SUCCEEDED') return reached && ticket.status === 'RESOLVED' ? 'settled' : null;
+  return reached ? null : 'failed';
 }
 
 /** Requests that are answered with an invoice. */

@@ -26,17 +26,17 @@ const CARD = {
 } as const;
 
 /**
- * The conversation, oldest first. The newest email and the newest guest email
- * are open; older ones are folded to one line.
+ * The conversation, oldest first unless newestFirst. The newest email and the
+ * newest guest email are open; older ones are folded to one line.
  */
-export function TicketThread({ messages, ticketSubject, loc }: { messages: PuzzelMessage[]; ticketSubject: string; loc: string }) {
+export function TicketThread({ messages, ticketSubject, loc, newestFirst = false }: { messages: PuzzelMessage[]; ticketSubject: string; loc: string; newestFirst?: boolean }) {
   const sorted = [...messages].sort((a, b) => a.puzzelEmailId - b.puzzelEmailId);
   const lastId = sorted.at(-1)?.id;
   const lastGuestId = [...sorted].reverse().find((m) => m.direction === 'INBOUND')?.id;
   const openByDefault = (m: PuzzelMessage) => sorted.length <= 2 || m.id === lastId || m.id === lastGuestId;
   return (
     <div className="space-y-2.5">
-      {sorted.map((m) => (
+      {(newestFirst ? sorted.reverse() : sorted).map((m) => (
         <MessageCard key={m.id} message={m} ticketSubject={ticketSubject} loc={loc} defaultOpen={openByDefault(m)} />
       ))}
     </div>
@@ -87,9 +87,12 @@ function MessageCard({
           style.card,
         )}
       >
-        <SenderTag guest={guest} />
-        <span className="w-40 shrink-0 truncate font-medium text-slate-200">{name}</span>
-        <span className="min-w-0 flex-1 truncate text-sidebar-muted">{blocksSnippet(body.blocks)}</span>
+        {/* A width of its own, so that names and texts stand below each other. */}
+        <span className="flex w-14 shrink-0">
+          <SenderTag guest={guest} />
+        </span>
+        <span className="min-w-0 truncate font-medium text-slate-200 max-sm:flex-1 sm:w-36 sm:shrink-0">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-sidebar-muted max-sm:hidden">{blocksSnippet(body.blocks)}</span>
         {m.attachmentCount > 0 && <PaperclipIcon className="h-3.5 w-3.5 shrink-0 text-sidebar-muted" />}
         <span className="shrink-0 text-xs tabular-nums text-sidebar-muted">{date}</span>
       </button>

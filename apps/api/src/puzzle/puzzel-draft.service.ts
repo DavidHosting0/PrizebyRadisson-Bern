@@ -7,6 +7,7 @@ import {
   PuzzelDraftStatus,
   PuzzelInvoiceStep,
 } from '@prisma/client';
+import { splitAddress } from '../invoice-pdf/emma-form';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   EDITABLE_STATES,
@@ -33,6 +34,7 @@ import {
   waitedForWishes,
   wishesFor,
   type PuzzelInvoiceBridge,
+  invoicesOn,
 } from './puzzel-invoice-bridge';
 import { missingForWishes } from './puzzel-invoice-changes';
 import { ACTIVE_TICKET_STATUSES, latestMail, safeErrorText } from './puzzel-sync-logic';
@@ -488,6 +490,7 @@ export class PuzzelDraftService implements OnModuleInit {
     });
     const editable = EDITABLE_STATES.includes(state);
     const details = analysis?.messagesHash === draft.messagesHash ? normalizeAnalysisDetails(analysis.details) : null;
+    const invoices = invoicesOn(draft.reservations);
     // Without the note the page fetches the invoice by itself: a draft from when it waited because of a wish, or EMMA is back.
     const noteIsOver = waitedForWishes(draft.invoiceNote) || (editable && draft.invoiceNote === NOT_CONNECTED_NOTE && (await this.invoicesComeAlone(draft.ticketId)));
     return {
@@ -510,7 +513,11 @@ export class PuzzelDraftService implements OnModuleInit {
         details,
       }),
       reservations: draft.reservations,
-      attachments: draft.attachments,
+      // Who each invoice is made out to now, and what was changed on it.
+      attachments: draft.attachments.map((a) => {
+        const on = a.source === PuzzelAttachmentSource.INVOICE ? invoices.find((i) => i.fileName === a.fileName) : undefined;
+        return on ? { ...a, invoice: { name: splitAddress(on.recipient).rest[0] ?? on.recipient[0] ?? null, recipient: on.recipient, before: on.before, hint: on.hint } } : a;
+      }),
       closedByName: nameOf(draft.closedByUserId),
       closedAt: draft.closedAt,
       sent: draft.sentAction

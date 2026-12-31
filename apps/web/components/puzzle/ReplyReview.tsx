@@ -19,7 +19,7 @@ import { APP_DARK_INPUT, AppPageBody, AppPageChrome } from '@/components/nav/App
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { ReservationCheck } from '@/components/puzzle/ReservationCheck';
 import { ReviewPreview } from '@/components/puzzle/ReviewPreview';
-import { AttachmentPicker, replyRecipients } from '@/components/puzzle/TicketActions';
+import { AttachmentPicker, StatusControl, replyRecipients } from '@/components/puzzle/TicketActions';
 import { SideCard } from '@/components/puzzle/TicketSidebar';
 import { PrepareAhead, SendRowBar } from '@/components/puzzle/SendRow';
 import { ForwardButton, ForwardProblem, useForwarding } from '@/components/puzzle/Forwarding';
@@ -41,7 +41,7 @@ import {
   type PuzzelSettableStatus,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
-import { INVOICE_ACTIONS, LOOK_FIRST_MS, REPLY_STATUSES, invoiceRunning, noDraftReason, pdfsOf, rowHref, sendCheck, tickKey, type Stop, type Tick } from '@/lib/puzzel-review';
+import { INVOICE_ACTIONS, LOOK_FIRST_MS, REPLY_STATUSES, invoiceRunning, noDraftReason, pdfsOf, rowHref, sendCheck, statusByHand, tickKey, type Stop, type Tick } from '@/lib/puzzel-review';
 
 const pathOf = (ticketId: string) => `/r/puzzle/${encodeURIComponent(ticketId)}`;
 /** sessionStorage key: what a person typed for a ticket that has no prepared reply; the server keeps the others. */
@@ -192,6 +192,9 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
     void setDraft(null);
   };
 
+  // What the right half shows: null until a person picks something.
+  const [shown, setShown] = useState<string | null>(null);
+
   // --- Sending -------------------------------------------------------------------
   // One key per reply: sent again after a lost connection, Puzzel still gets it only once.
   const dedupeKey = useRef<string | null>(null);
@@ -252,15 +255,16 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
     return () => clearTimeout(id);
   }, [composing, preparing, version]);
 
-  const ready = composing && looked && !check.stops.length && !openTicks.length && !sendMut.isPending && forwarding.state !== 'sending';
+  const ready = composing && statusByHand(ticket) !== 'settled' && looked && !check.stops.length && !openTicks.length && !sendMut.isPending && forwarding.state !== 'sending';
   const ticksRef = useRef<HTMLDivElement>(null);
   const send = () => {
     if (ready) sendMut.mutate({ text, files, draftId: draft?.id ?? null, to: recipients.to, cc: recipients.cc, newStatus });
     else if (openTicks.length) ticksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+  const byHandStatus = statusByHand(ticket);
   // Also while it is being sent: a reply that fails is listed above the ticket list and in the row.
-  const done = outcome !== null;
+  const done = outcome !== null || byHandStatus === 'settled';
   useNextStepKey(() => (done ? router.push(nextHref) : send()), done || composing);
 
   // In the row, a ticket somebody has dealt with meanwhile is passed over.
@@ -285,7 +289,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
   };
   const why = check.stops.length ? stopText[check.stops[0]] : openTicks.length ? t('review.stop.ticks') : undefined;
   // The rest is visible anyway: the steps, the empty text field.
-  const shownStops = check.stops.filter((s) => s !== 'preparing' && s !== 'no_text');
+  const shownStops = check.stops.filter((s) => s !== 'preparing' && s !== 'no_text' && !(s === 'busy' && byHandStatus === 'running'));
   const failure = sentAction?.status === 'FAILED' ? sentAction.error || t('actionFailed') : draft?.sent?.status === 'FAILED' ? draft.sent.error || t('actionFailed') : null;
   const canEdit = ticket.permissions.enabled && ticket.permissions.canAct;
   const editorHref = (file?: PuzzelAttachmentMeta) => `${pathOf(ticket.id)}/rechnung${file ? `?datei=${encodeURIComponent(file.fileName)}` : ''}`;
@@ -332,7 +336,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
         <div className="lg:flex lg:h-full lg:flex-col">
           {inRow && <SendRowBar row={row} ticketHref={pathOf(ticket.id)} />}
           {following && ahead && <PrepareAhead key={following} ticketId={following} reply={inRow} />}
-          {composing && <Steps steps={steps} />}
+          <Steps steps={composing ? steps : []} aside={<StatusControl ticket={ticket} />} />
           <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2">
             <div className="sidebar-scroll relative min-w-0 space-y-3 p-4 lg:overflow-y-auto lg:p-5">
               {outcome ? (
@@ -365,6 +369,12 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                       </button>
                     </Banner>
                   )}
+                  {byHandStatus === 'settled' && <Banner>{t('review.settled')}</Banner>}
+                  {byHandStatus === 'failed' && (
+                    <Banner tone="fail">
+                      <span className="font-medium">{t('review.statusFailed')}</span> {ticket.actions[0].error}
+                    </Banner>
+                  )}
                   {sendMut.isError && <Banner tone="fail">{apiErrorText(sendMut.error, t('actionFailed'))}</Banner>}
                   {shownStops.map((stop) => (
                     <Banner key={stop} tone="warn">
@@ -391,7 +401,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
 
                   {ticket.waitsForEmma && !preparing && !draft && <Banner tone="warn">{t(ticket.reservationSearch?.waitsForAdmin ? 'review.waitsForAdmin' : 'review.waitsForEmma')}</Banner>}
 
-                  <WishCard ticket={ticket} />
+                  {!(ticket.analysis?.details?.requests?.length && ticket.reservationSearch?.available) && <WishCard ticket={ticket} />}
                   <ReservationCheck
                     ticket={ticket}
                     decideMut={auto.decideMut}
@@ -399,6 +409,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                     searching={auto.searching}
                     onSearch={auto.search}
                     searchError={auto.errors.search}
+                    notes={<WishNotes ticket={ticket} />}
                     loc={loc}
                   />
 
@@ -452,7 +463,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                         <InvoiceNote draft={draft} hasPdf={pdfsOf(files).length > 0} fetching={fetching} disabled={linkBusy || !canEdit} canFetch={canFetch(ticket, draft)} onFetch={auto.fetchInvoice} editorHref={editorHref()} />
                         {auto.errors.invoice != null && <p className="text-xs text-[#E08A8A]">{apiErrorText(auto.errors.invoice, t('actionFailed'))}</p>}
                         {!files.length && !preparing && mentionsAttachment(text) && <p className="text-xs text-[#F3D19B]">{t('actions.attachments.mentionedButMissing')}</p>}
-                        <AttachmentPicker ticketId={ticket.id} items={files} onChange={setFiles} loc={loc} disabled={!canEdit || preparing || data.actionBusy || sendMut.isPending} toDraft={Boolean(draft)} />
+                        <AttachmentPicker ticketId={ticket.id} items={files} onChange={setFiles} loc={loc} disabled={!canEdit || preparing || data.actionBusy || sendMut.isPending} toDraft={Boolean(draft)} onShow={setShown} />
                       </dd>
                     </dl>
                     {draft?.state === 'outdated' && <p className="border-t border-sidebar-border px-4 py-2 text-xs text-[#F3D19B]">{t('draft.outdatedHint')}</p>}
@@ -548,7 +559,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
               )}
             </div>
             <div className="flex min-h-0 min-w-0 flex-col border-t border-sidebar-border bg-[#141C28] lg:border-l lg:border-t-0">
-              <ReviewPreview files={!outcome ? files : sent ? outcome.files : []} mail={lastMail} fetching={fetching} editorHref={draft && canEdit ? editorHref : null} loc={loc} />
+              <ReviewPreview files={!outcome ? files : sent ? outcome.files : []} chosen={shown} onChoose={setShown} ticket={ticket} fetching={fetching} editorHref={draft && canEdit ? editorHref : null} loc={loc} />
             </div>
           </div>
         </div>
@@ -663,19 +674,22 @@ function stepsOf({
   ];
 }
 
-function Steps({ steps }: { steps: StepInfo[] }) {
+function Steps({ steps, aside }: { steps: StepInfo[]; aside?: React.ReactNode }) {
   return (
-    <ol aria-live="polite" className="grid shrink-0 border-b border-sidebar-border bg-[#161f2c] max-sm:divide-y sm:grid-cols-3 sm:divide-x sm:divide-sidebar-border/60 max-sm:divide-sidebar-border/60">
-      {steps.map((s) => (
-        <li key={s.key} className="flex min-w-0 items-center gap-2.5 px-4 py-2.5 text-sm md:px-5">
-          <StepIcon tone={s.tone} />
-          <span className="shrink-0 text-sidebar-muted">{s.title}</span>
-          <span className={clsx('min-w-0 truncate', s.tone === 'warn' ? 'text-[#F3D19B]' : s.tone === 'fail' ? 'text-[#F0A3A3]' : s.tone === 'ok' ? 'text-slate-100' : 'text-slate-400')} title={s.text}>
-            {s.text}
-          </span>
-        </li>
-      ))}
-    </ol>
+    <div className="shrink-0 border-b border-sidebar-border bg-[#161f2c] max-sm:divide-y max-sm:divide-sidebar-border/60 sm:flex sm:divide-x sm:divide-sidebar-border/60">
+      <ol aria-live="polite" className="grid min-w-0 flex-1 max-sm:divide-y sm:grid-cols-3 sm:divide-x sm:divide-sidebar-border/60 max-sm:divide-sidebar-border/60">
+        {steps.map((s) => (
+          <li key={s.key} className="flex min-w-0 items-center gap-2.5 px-4 py-2.5 text-sm md:px-5">
+            <StepIcon tone={s.tone} />
+            <span className="shrink-0 text-sidebar-muted">{s.title}</span>
+            <span className={clsx('min-w-0 truncate', s.tone === 'warn' ? 'text-[#F3D19B]' : s.tone === 'fail' ? 'text-[#F0A3A3]' : s.tone === 'ok' ? 'text-slate-100' : 'text-slate-400')} title={s.text}>
+              {s.text}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {aside}
+    </div>
   );
 }
 
@@ -685,10 +699,6 @@ function WishCard({ ticket }: { ticket: PuzzelTicketDetail }) {
   const a = ticket.analysis;
   if (!a) return null;
   const requests = a.details?.requests ?? [];
-  const missing = a.details?.missingInfo ?? [];
-  // Only the address the mail came from gets the reply.
-  const to = replyRecipients(ticket).to;
-  const alsoTo = [...new Set(requests.flatMap((r) => [r.sendTo, ...r.changes.map((c) => (c.field === 'billing_email' ? c.value : null))]).flatMap((x) => (x?.includes('@') ? [x.trim().toLowerCase()] : [])))].filter((address) => !to.includes(address));
   // The same wish for several reservations is listed once.
   const changes = [...new Map(requests.flatMap((r) => r.changes).map((c) => [`${c.field}|${c.value ?? ''}`, c] as const).reverse()).values()].reverse();
   return (
@@ -703,7 +713,6 @@ function WishCard({ ticket }: { ticket: PuzzelTicketDetail }) {
         ) : (
           <p className="text-slate-100">{requests[0]?.label || a.details?.issueLabel || a.summary || t(`category.${a.category}`)}</p>
         )}
-        {alsoTo.length > 0 && <p className="mt-2 text-[#F3D19B]">{t('review.alsoTo', { email: alsoTo.join(', ') })}</p>}
         {changes.length > 0 && (
           <dl className="mt-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
             {changes.map((c, i) => (
@@ -717,13 +726,29 @@ function WishCard({ ticket }: { ticket: PuzzelTicketDetail }) {
             ))}
           </dl>
         )}
-        {missing.length > 0 && (
-          <p className="mt-2 text-[#F3D19B]">
-            {t('detail.missingInfo')}: {missing.join(', ')}
-          </p>
-        )}
+        <WishNotes ticket={ticket} />
       </div>
     </SideCard>
+  );
+}
+
+/** What the reply does not do by itself: another address that wants the invoice too, details the mail lacks. */
+function WishNotes({ ticket }: { ticket: PuzzelTicketDetail }) {
+  const t = useTranslations('puzzle');
+  const requests = ticket.analysis?.details?.requests ?? [];
+  const missing = ticket.analysis?.details?.missingInfo ?? [];
+  // Only the address the mail came from gets the reply.
+  const to = replyRecipients(ticket).to;
+  const alsoTo = [...new Set(requests.flatMap((r) => [r.sendTo, ...r.changes.map((c) => (c.field === 'billing_email' ? c.value : null))]).flatMap((x) => (x?.includes('@') ? [x.trim().toLowerCase()] : [])))].filter((address) => !to.includes(address));
+  return (
+    <>
+      {alsoTo.length > 0 && <p className="mt-2 text-[#F3D19B]">{t('review.alsoTo', { email: alsoTo.join(', ') })}</p>}
+      {missing.length > 0 && (
+        <p className="mt-2 text-[#F3D19B]">
+          {t('detail.missingInfo')}: {missing.join(', ')}
+        </p>
+      )}
+    </>
   );
 }
 

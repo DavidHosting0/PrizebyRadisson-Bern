@@ -3064,7 +3064,7 @@
       "preview": "Vorschau",
       "prevFile": "Vorherige Datei",
       "nextFile": "Nächste Datei",
-      "guestEmail": "E-Mail des Gastes",
+      "emails": "E-Mail-Verlauf",
       "openTab": "In neuem Tab öffnen",
       "previewWaiting": "Die Rechnung erscheint hier, sobald sie fertig ist.",
       "writeAnother": "Weitere Antwort schreiben",
@@ -3098,7 +3098,16 @@
       },
       "waitsForAdmin": "Die EMMA-Anmeldung dieses Hotels ist angehalten. Ein Admin muss sie unter Admin → Puzzel testen, dann geht es von selbst weiter.",
       "notSent": "Nicht angekommen: neu vorbereiten",
-      "alsoTo": "Gewünscht auch an {email}. Dorthin geht nichts automatisch."
+      "alsoTo": "Gewünscht auch an {email}. Dorthin geht nichts automatisch.",
+      "unchanged": "Unverändert aus EMMA",
+      "recipientChanged": "Empfänger angepasst",
+      "madeOutTo": "Lautet auf",
+      "status": "Status",
+      "onlyInPdf": "nur im PDF, nicht in EMMA",
+      "adjusted": "angepasst",
+      "asInEmma": "unverändert aus EMMA",
+      "settled": "Erledigt, ohne Antwort an den Gast. Zum Antworten den Status oben wieder auf «Offen» stellen.",
+      "statusFailed": "Der Status wurde nicht geändert."
     },
     "editor": {
       "title": "Rechnung bearbeiten",

@@ -12,7 +12,26 @@ import { useTranslations } from 'next-intl';
 import { DECIDE_BTN, DECIDE_LINK, DecisionError, NumberEntry, type useReservationDecision } from '@/components/puzzle/ReservationDecision';
 import { ConfirmedStays, StayChoice, StayLine } from '@/components/puzzle/ReservationStays';
 import { LeftOutHint, SearchResultView, SideCard, lookupVerdict, searchVerdict, similarNameOnly } from '@/components/puzzle/TicketSidebar';
-import { MAX_STAYS, apiErrorText, severalCanFit, staysOf, type PuzzelTicketDetail } from '@/lib/puzzel';
+import { MAX_STAYS, apiErrorText, severalCanFit, staysOf, type GuestRequest, type PuzzelTicketDetail } from '@/lib/puzzel';
+
+/** What the guest wants with one request, above its reservation. */
+function Wish({ request: r, n, aside }: { request: GuestRequest; n: number | null; aside?: React.ReactNode }) {
+  const t = useTranslations('puzzle');
+  return (
+    <div className="mb-1.5">
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="min-w-0 text-slate-100">
+          {n && <span className="mr-2 tabular-nums text-sidebar-muted">{n}</span>}
+          {r.label || t(`invoiceAction.${r.action}`)}
+        </p>
+        {aside && <span className="shrink-0">{aside}</span>}
+      </div>
+      {r.changes.length > 0 && (
+        <p className="mt-0.5 break-words text-slate-300">{r.changes.map((c) => (c.value && c.note ? `${c.value} (${c.note})` : (c.value ?? c.note ?? t(`change.${c.field}`)))).join(' · ')}</p>
+      )}
+    </div>
+  );
+}
 
 export function ReservationCheck({
   ticket,
@@ -21,6 +40,7 @@ export function ReservationCheck({
   searching,
   onSearch,
   searchError,
+  notes,
   loc,
 }: {
   ticket: PuzzelTicketDetail;
@@ -30,6 +50,8 @@ export function ReservationCheck({
   searching: boolean;
   onSearch: () => void;
   searchError: unknown;
+  /** What else the mail asks for, below the requests. */
+  notes?: React.ReactNode;
   loc: string;
 }) {
   const t = useTranslations('puzzle');
@@ -39,10 +61,12 @@ export function ReservationCheck({
   if (!requests.length || !rights?.available) return null;
   const canDecide = rights.canDecide ?? false;
   const rejected = rights.rejected ?? [];
+  // The sender fits none of them: the page says that once, above and before sending.
+  const allDoubted = !!search && search.results.every((x) => x.status !== 'found' || x.sender?.fits === false);
 
   return (
     <SideCard
-      title={t('detail.reservation')}
+      title={t('editor.wishes')}
       aside={
         <button type="button" className={DECIDE_LINK} disabled={busy} onClick={onSearch}>
           {searching ? t('search.searching') : search ? t('search.again') : t('search.searchNow')}
@@ -68,30 +92,24 @@ export function ReservationCheck({
               {t('decide.wrong')}
             </button>
           );
+          // Clear: one line is enough, the invoice next to it says the rest.
+          const short = match && seen?.confirmed && stays.length < 2;
           return (
             <div key={i} className={clsx(i > 0 && 'border-t border-sidebar-border pt-3')}>
               {result?.status === 'skipped' && result.note && <p className="mb-1.5 text-xs text-[#F3D19B]">{result.note}</p>}
-              {requests.length > 1 && (
-                <p className="mb-1.5 text-xs text-sidebar-muted">
-                  {t('detail.request', { n: i + 1 })}
-                  {r.label && ` · ${r.label}`}
-                </p>
-              )}
+              <Wish request={r} n={requests.length > 1 ? i + 1 : null} aside={short && canDecide && reject} />
               {seen?.confirmed && stays.length > 1 ? (
                 <>
                   <ConfirmedStays stays={stays} busy={busy} onTakeBack={canDecide ? (reservationId) => decideMut.mutate({ undo: reservationId }) : undefined} loc={loc} />
                   {addMore && <div className="mt-2">{addMore}</div>}
                 </>
-              ) : match && seen?.confirmed && !doubt ? (
-                // Clear: one line is enough, the invoice next to it says the rest.
+              ) : short ? (
                 <>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <span className="min-w-0 text-slate-100">
-                      <StayLine hit={match} loc={loc} />
-                      {!match.stay && <span className="mt-0.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
-                    </span>
-                    {canDecide && reject}
-                  </div>
+                  <p className="text-slate-100">
+                    <StayLine hit={match} loc={loc} />
+                  </p>
+                  {doubt && !allDoubted && <p className="mt-0.5 text-xs text-[#F3D19B]">{t('draft.checkSender')}</p>}
+                  {!match.stay && <p className="mt-0.5 text-xs text-[#F3D19B]">{t('decide.noData')}</p>}
                   {addMore && <div className="mt-2">{addMore}</div>}
                 </>
               ) : canDecide && seen?.status === 'choose' && severalCanFit(r, seen.candidates) ? (
@@ -137,6 +155,7 @@ export function ReservationCheck({
             </div>
           );
         })}
+        {notes}
       </div>
       {!canDecide && !rights.detailsHidden && <p className="mt-2 text-xs text-sidebar-muted">{t('actions.notAllowed')}</p>}
       {rights.detailsHidden && <p className="mt-2 text-xs text-sidebar-muted">{t('decide.needsRight')}</p>}

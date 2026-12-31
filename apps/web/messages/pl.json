@@ -3064,7 +3064,7 @@
       "preview": "Podgląd",
       "prevFile": "Poprzedni plik",
       "nextFile": "Następny plik",
-      "guestEmail": "E-mail gościa",
+      "emails": "Historia e-maili",
       "openTab": "Otwórz w nowej karcie",
       "previewWaiting": "Faktura pojawi się tutaj, gdy będzie gotowa.",
       "writeAnother": "Napisz kolejną odpowiedź",
@@ -3098,7 +3098,16 @@
       },
       "waitsForAdmin": "Logowanie do EMMA tego hotelu jest wstrzymane. Administrator musi je przetestować w Admin → Puzzel, potem wszystko ruszy samo.",
       "notSent": "Nie dotarło: przygotuj ponownie",
-      "alsoTo": "Prośba także o wysłanie na {email}. Tam nic nie jest wysyłane automatycznie."
+      "alsoTo": "Prośba także o wysłanie na {email}. Tam nic nie jest wysyłane automatycznie.",
+      "unchanged": "Bez zmian z EMMA",
+      "recipientChanged": "Zmieniono odbiorcę",
+      "madeOutTo": "Wystawiona na",
+      "status": "Status",
+      "onlyInPdf": "tylko w PDF, nie w EMMA",
+      "adjusted": "zmieniona",
+      "asInEmma": "bez zmian z EMMA",
+      "settled": "Rozwiązane bez odpowiedzi do gościa. Aby odpowiedzieć, ustaw status u góry z powrotem na „Otwarte”.",
+      "statusFailed": "Status nie został zmieniony."
     },
     "editor": {
       "title": "Edycja faktury",

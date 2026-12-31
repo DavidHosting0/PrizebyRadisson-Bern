@@ -451,6 +451,7 @@ The analysis writes no reply any more. For each request, `reservationState` says
 - If the reply fails, the analysis and the search stay. The sync writes missing replies later: at most 25 per run, one alone and then 4 at a time, until 3 in a row fail. A failed ticket waits one hour, but only 5 minutes when the AI was not reached or too slow (each call has 2 minutes). An empty text counts as a failure, unless the mail expects no answer.
 - **A person who asks for a reply («Neu erstellen») gets one**, also when the hotel wrote last, the ticket is closed, or the mail is advertising. When the AI writes none all the same, the page shows that as an error. A mail that wants invoices is told to the AI as one to be answered (`Antwort nötig: ja`): a service that collects invoices for several companies writes what looks like a serial mail.
 - A ticket without a prepared reply says why on the check page (`noDraftReason`).
+- **The status can be changed on the check page** without sending (`StatusControl`). A ticket set to resolved there is done: Enter then leads to the next one and does not send (`statusByHand`).
 - When the guest writes again after our reply was sent, the draft shows as `superseded` and no longer as `sent`, until the new reply is there.
 - `suggestedStatus` of the draft is what the page proposes as the status after sending: `RESOLVED` when the reply finishes the matter (the invoice is attached, or a platform sends it, and nothing is left for the hotel to do), otherwise `PENDING`, also when the invoice of a stay added later is still missing.
 
@@ -589,6 +590,14 @@ helps). Two cases stay open:
 - The PDF cannot be changed safely (its recipient is not found, a scan, no room): the note says so and points to the invoice editor.
 
 If any one invoice is unclear, none is attached.
+
+**What was done is kept per invoice** (`AttachedInvoice` in `reservations` of the
+draft, no column of its own): who it is made out to now, and the lines EMMA wrote
+when they were changed. The page gets it with each attachment (`invoice`) and
+shows "Vorher / Nachher" above the PDF, or "Unverändert aus EMMA". The note above
+the files only says what could **not** be done. An invoice edited by hand is
+read again when it is attached (`withEdited`). Replies from before 2026-12-31 do
+not have it; for them the page shows the file as it did.
 
 **Two invoices of one stay** (section 11): what the guest wants goes onto every
 invoice the hotel sends, so not onto the one from Expedia. When the mail names both and becomes two requests, their wishes are put

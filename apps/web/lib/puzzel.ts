@@ -511,6 +511,13 @@ export type PuzzelAttachmentMeta = {
   size: number;
   /** INVOICE: made by PrizeBern (later from EMMA). */
   source?: 'UPLOAD' | 'INVOICE';
+  /**
+   * Who a fetched invoice is made out to; missing when that is not known.
+   * name and recipient: null and empty when that cannot be read for sure.
+   * before: as EMMA wrote it, null when nothing was changed. hint: what to
+   * look at.
+   */
+  invoice?: { name: string | null; recipient: string[]; before: string[] | null; hint: string | null };
 };
 
 export const ATTACHMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';

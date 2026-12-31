@@ -1,6 +1,6 @@
 import { MAX_REQUESTS, requestsNeedingInvoice, type GuestRequest, type SearchHit, type StoredSearchResult } from './puzzel-guest-request';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_REPLY, detectAttachmentType, safeFileName, type checkUpload } from './puzzel-attachments';
-import { applyWishes, leftWishes } from './puzzel-invoice-changes';
+import { applyWishes, leftWishes, onInvoice, type OnInvoice } from './puzzel-invoice-changes';
 import { leftOutNote } from './puzzel-platform-invoices';
 import { confirmedStays, isConfirmed } from './puzzel-reservation-decision';
 import { readEach, safeErrorText } from './puzzel-sync-logic';
@@ -94,7 +94,6 @@ export const EDITOR_NOTE = 'Der Empfänger konnte nicht von selbst geändert wer
 export const asksAboutWishes = (note: string | null | undefined): boolean => !!note && note.includes(EDITOR_NOTE);
 /** Until 2026-12-26 the invoice waited for a person because of such a wish. Drafts from then are treated like new ones. */
 export const waitedForWishes = (note: string | null | undefined): boolean => !!note && /^Bitte zuerst in EMMA ändern|Bitte im Rechnungs-Editor prüfen: /.test(note);
-export const NOT_IN_EMMA_NOTE = 'In EMMA bleibt der bisherige Empfänger stehen.';
 
 /** The mail names more reservations than the system takes: the invoices of the others are missing. */
 export const leftOutRequestsNote = (more: number): string | null =>
@@ -103,7 +102,30 @@ export const leftOutRequestsNote = (more: number): string | null =>
 /** Same shape as a checked upload, so it is stored the same way. */
 export type InvoiceFile = ReturnType<typeof checkUpload>;
 
-export type FoundReservation = { requestIndex: number; reservationId: string; label: string; note?: string };
+export type AttachedInvoice = { fileName: string } & OnInvoice;
+
+/** What stands on the attached invoices, by file name (draft.reservations). */
+export function invoicesOn(reservations: unknown): AttachedInvoice[] {
+  return Array.isArray(reservations) ? (reservations as Partial<FoundReservation>[]).flatMap((r) => r?.invoices ?? []) : [];
+}
+
+/** The same reservations after a person put an edited invoice in place of a file. Forgets what it cannot tell. */
+export function withEdited(reservations: FoundReservation[], fileName: string, recipient: string[]): FoundReservation[] {
+  return reservations.map((r) => {
+    if (!r.invoices?.some((i) => i.fileName === fileName)) return r;
+    return {
+      ...r,
+      invoices: r.invoices.flatMap((i) => {
+        if (i.fileName !== fileName) return [i];
+        const original = i.before ?? i.recipient;
+        if (!original.length || !recipient.length) return [];
+        return [{ fileName, recipient, before: original.join('\n') === recipient.join('\n') ? null : original, hint: null }];
+      }),
+    };
+  });
+}
+
+export type FoundReservation = { requestIndex: number; reservationId: string; label: string; note?: string; invoices?: AttachedInvoice[] };
 
 export type InvoiceStepOutcome =
   | { step: 'NOT_NEEDED' }
@@ -170,7 +192,7 @@ export async function runInvoiceStep(
 
   const files: InvoiceFile[] = [];
   const found: FoundReservation[] = [];
-  /** What was done, and to which invoices. */
+  /** What could not be done, and on which invoices. */
   const notes = new Map<string, string[]>();
   /** What is left out, and of which stays. */
   const leftOut = new Map<string, string[]>();
@@ -178,11 +200,11 @@ export async function runInvoiceStep(
   const without = new Map<string, string[]>();
   const remember = (to: Map<string, string[]>, note: string, which: string) => to.set(note, [...(to.get(note) ?? []), ...(which ? [which] : [])]);
   const texts = (of: Map<string, string[]>) => [...of].map(([note, which]) => (which.length ? `${which.join(', ')}: ${note}` : note));
-  let edited = false;
   const stays = staysToInvoice(results, targets);
   const read = await readInvoicesOf(bridge, stays);
   for (const [n, { requestIndex: index, reservationId, label }] of stays.entries()) {
-    found.push({ requestIndex: index, reservationId, label });
+    const attached: AttachedInvoice[] = [];
+    found.push({ requestIndex: index, reservationId, label, invoices: attached });
     const several = confirmedStays(resultOf(index)).length > 1;
     const nr = several ? `Reservierung ${reservationId}` : targets.length > 1 ? `Anfrage ${index + 1}` : '';
     try {
@@ -194,16 +216,16 @@ export async function runInvoiceStep(
       const wanted = wishesFor(reservationId, requests, results, targets);
       for (const invoice of pdfs) {
         invoiceFileFrom(invoice);
-        const done = await applyWishes(invoice.pdf, wanted, { holder: invoice.holder, invoiceNumber: invoice.invoiceNumber });
+        const known = { holder: invoice.holder, invoiceNumber: invoice.invoiceNumber };
+        const done = await applyWishes(invoice.pdf, wanted, known);
         const which = targets.length > 1 || stays.length > 1 || pdfs.length > 1 ? (invoice.invoiceNumber ?? '') : '';
         if (!done.ok) {
           if (!opts.asItIs) return { step: 'TODO', note: `${which && `${which}: `}${EDITOR_NOTE}: ${done.why}. Bitte im Rechnungs-Editor eintragen.` };
           remember(notes, `Der Empfänger wurde nicht geändert (${done.why}).`, which);
-        } else if (done.note) {
-          edited = true;
-          remember(notes, done.note, which);
         }
-        files.push(invoiceFileFrom(done.ok ? { ...invoice, pdf: done.pdf } : invoice));
+        const file = invoiceFileFrom(done.ok ? { ...invoice, pdf: done.pdf } : invoice);
+        files.push(file);
+        attached.push({ fileName: file.fileName, ...(done.ok ? done.on : await onInvoice(invoice.pdf, known)) });
       }
     } catch (e) {
       return { step: 'FAILED', note: `${nr && `${nr}: `}Rechnung konnte nicht geholt werden: ${safeErrorText(e, 200)}`, reservations: found };
@@ -215,6 +237,6 @@ export async function runInvoiceStep(
   // Nothing to attach, and the text still says so: the person has to change it (or have it written again).
   if (!files.length) return { step: 'TODO', note: `${[...texts(without), ...texts(leftOut)].join(' ')} Bitte prüfen, ob der Text dazu passt.` };
   const wishes = [...new Set(targets.flatMap((i) => leftWishes(requests[i])))];
-  const all = [...texts(notes), ...(edited ? [NOT_IN_EMMA_NOTE] : []), ...(wishes.length ? [leftWishesNote(wishes)] : []), ...texts(without), ...texts(leftOut)];
+  const all = [...texts(notes), ...(wishes.length ? [leftWishesNote(wishes)] : []), ...texts(without), ...texts(leftOut)];
   return { step: 'DONE', files, reservations: found, note: all.length ? all.join(' ') : null };
 }

@@ -18,7 +18,7 @@ const bundle = await build({
   format: 'esm',
   write: false,
 });
-const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, noDraftReason, rowHref, rowPosition, sendCheck, severalCanFit, tickKey } = await import(
+const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, noDraftReason, rowHref, rowPosition, sendCheck, severalCanFit, statusByHand, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -216,4 +216,17 @@ test('why there is no prepared reply: the hotel wrote last, or the mail got none
   assert.equal(noDraftReason([mail(2, 'OUTBOUND'), mail(1, 'INBOUND')]), 'answered');
   assert.equal(noDraftReason([mail(1, 'OUTBOUND'), mail(2, 'INBOUND')]), 'none');
   assert.equal(noDraftReason([]), 'none');
+});
+
+test('a status changed by hand: resolved without a reply leads to the next ticket', () => {
+  const change = (status, to = 'RESOLVED') => ({ id: 'a1', type: 'STATUS', status, payload: { status: to } });
+  const of = (status, ...actions) => statusByHand({ status, actions });
+  assert.equal(of('RESOLVED', change('SUCCEEDED')), 'settled');
+  assert.equal(of('PENDING', change('SUCCEEDED', 'PENDING')), null, 'still to be answered');
+  assert.equal(of('OPEN', change('SUCCEEDED')), null, 'opened again since');
+  assert.deepEqual([of('OPEN', change('QUEUED')), of('OPEN', change('RUNNING'))], ['running', 'running']);
+  assert.deepEqual([of('OPEN', change('FAILED')), of('OPEN', change('UNKNOWN'))], ['failed', 'failed']);
+  assert.equal(of('RESOLVED', change('UNKNOWN')), null, 'it arrived after all');
+  assert.equal(of('RESOLVED', { id: 'a2', type: 'REPLY', status: 'SUCCEEDED', payload: {} }, change('SUCCEEDED')), null, 'a reply came after it');
+  assert.equal(of('RESOLVED'), null);
 });

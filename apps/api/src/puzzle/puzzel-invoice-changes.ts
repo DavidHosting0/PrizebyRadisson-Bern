@@ -207,9 +207,15 @@ export function proposeRecipient(current: string[], request: Pick<GuestRequest, 
   }
 }
 
+/**
+ * Who an invoice is made out to, for the person who checks. recipient: the
+ * lines on it, empty when they cannot be read for sure. before: the lines as
+ * EMMA wrote them, null when nothing was changed. hint: what to look at (German).
+ */
+export type OnInvoice = { recipient: string[]; before: string[] | null; hint: string | null };
+
 export type EditOutcome =
-  /** note: what was changed, for the person who checks; null when the invoice already was as wanted. */
-  | { ok: true; pdf: Buffer; note: string | null }
+  | { ok: true; pdf: Buffer; on: OnInvoice }
   | { ok: false; why: string };
 
 /**
@@ -227,25 +233,29 @@ export async function missingForWishes(pdf: Buffer, request: Pick<GuestRequest, 
   }
 }
 
+/** An invoice as it is. One that cannot be read is no reason not to send it. */
+export async function onInvoice(pdf: Buffer, known: Known): Promise<OnInvoice> {
+  const recipient = await readInvoice(pdf, known).then((v) => v.recipient, () => null);
+  return { recipient: recipient?.sure ? recipient.lines : [], before: null, hint: null };
+}
+
 const show = (s: string) => `«${s.length > 40 ? `${s.slice(0, 39)}…` : s}»`;
 
 /** Write the guest's wishes into one invoice, if that is clear; otherwise say why a person has to. */
 export async function applyWishes(pdf: Buffer, request: Pick<GuestRequest, 'changes'>, known: Known): Promise<EditOutcome> {
-  if (!inPdf(request).length) return { ok: true, pdf, note: null };
+  if (!inPdf(request).length) return { ok: true, pdf, on: await onInvoice(pdf, known) };
   try {
     const view: InvoiceView = await readInvoice(pdf, known);
     const current = view.recipient;
     const proposal = proposeRecipient(current?.lines ?? [], request, current?.emma);
     if (proposal.doubts.length) return { ok: false, why: proposal.doubts.join('; ') };
-    if (!proposal.changed) return { ok: true, pdf, note: null };
+    if (!proposal.changed) return { ok: true, pdf, on: await onInvoice(pdf, known) };
     if (!current?.sure) return { ok: false, why: 'Der Empfänger ist auf der Rechnung nicht eindeutig zu erkennen' };
     const lines = cleanRecipient(proposal.lines);
     const changed = await changeRecipient(pdf, { lineIds: current.lineIds, lines }, known);
-    const name = (current.emma && splitAddress(lines).rest[0]) || lines[0];
-    const detail = squeeze(name) === squeeze(current.name) ? `Angaben zu ${show(name)} geändert` : `Empfänger ${show(name)} statt ${show(current.name)}`;
-    const hints = proposal.hints.map((h) => ` ${h}.`).join('');
-    const also = view.alsoNamed.length ? ` Der alte Name steht noch an anderer Stelle: ${show(view.alsoNamed[0])}.` : '';
-    return { ok: true, pdf: changed, note: `${detail}.${hints}${also}` };
+    const hints = proposal.hints.map((h) => `${h}.`);
+    if (view.alsoNamed.length) hints.push(`Der alte Name steht noch an anderer Stelle: ${show(view.alsoNamed[0])}.`);
+    return { ok: true, pdf: changed, on: { recipient: lines, before: current.lines, hint: hints.join(' ') || null } };
   } catch (e) {
     if (e instanceof InvoicePdfError) return { ok: false, why: e.message.replace(/\.$/, '') };
     throw e;

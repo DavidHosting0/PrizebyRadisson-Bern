@@ -3064,7 +3064,7 @@
       "preview": "Preview",
       "prevFile": "Previous file",
       "nextFile": "Next file",
-      "guestEmail": "Guest's email",
+      "emails": "Email history",
       "openTab": "Open in a new tab",
       "previewWaiting": "The invoice appears here as soon as it is ready.",
       "writeAnother": "Write another reply",
@@ -3098,7 +3098,16 @@
       },
       "waitsForAdmin": "The EMMA sign-in of this hotel has been stopped. An admin has to test it under Admin → Puzzel; after that it goes on by itself.",
       "notSent": "Did not arrive: prepare again",
-      "alsoTo": "Also wanted at {email}. Nothing is sent there automatically."
+      "alsoTo": "Also wanted at {email}. Nothing is sent there automatically.",
+      "unchanged": "Unchanged from EMMA",
+      "recipientChanged": "Recipient changed",
+      "madeOutTo": "Made out to",
+      "status": "Status",
+      "onlyInPdf": "only in the PDF, not in EMMA",
+      "adjusted": "changed",
+      "asInEmma": "unchanged from EMMA",
+      "settled": "Resolved without a reply to the guest. To reply, set the status above back to “Open”.",
+      "statusFailed": "The status was not changed."
     },
     "editor": {
       "title": "Edit invoice",

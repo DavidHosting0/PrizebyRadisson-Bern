@@ -27,10 +27,68 @@ import {
   type PuzzelSettableStatus,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
+import { statusByHand } from '@/lib/puzzel-review';
 import { SideCard } from '@/components/puzzle/TicketSidebar';
-import { BTN, leaveAfterClick } from '@/components/puzzle/ui';
+import { BTN, Spinner, leaveAfterClick } from '@/components/puzzle/ui';
 
 const isSettable = (s: string): s is PuzzelSettableStatus => (SETTABLE_STATUSES as readonly string[]).includes(s);
+
+/** Check page: the ticket's status in Puzzel, to change without sending anything. */
+export function StatusControl({ ticket }: { ticket: PuzzelTicketDetail }) {
+  const t = useTranslations('puzzle.actions');
+  const tp = useTranslations('puzzle');
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<string>(ticket.status);
+  useEffect(() => setStatus(ticket.status), [ticket.status]);
+  const change = useMutation({
+    mutationFn: () =>
+      api<PuzzelAction>(`/puzzle/tickets/${encodeURIComponent(ticket.id)}/status`, {
+        method: 'POST',
+        body: JSON.stringify({ status, seenStatus: ticket.status, dedupeKey: newDedupeKey() }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['puzzle', 'ticket', ticket.id] }),
+  });
+  const changing = change.isPending || statusByHand(ticket) === 'running';
+  const busy = changing || ticket.actions.some(isActionBusy);
+  const canChange = ticket.permissions.enabled && ticket.permissions.canAct && isSettable(ticket.status);
+  return (
+    <div className="flex shrink-0 items-center gap-2.5 px-4 text-sm max-sm:py-2 md:px-5">
+      <span className="text-sidebar-muted">{tp('review.status')}</span>
+      {canChange ? (
+        <select
+          value={status}
+          disabled={busy}
+          aria-label={t('statusLabel')}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            // Enter means "send" again.
+            e.target.blur();
+          }}
+          className={`${APP_DARK_INPUT} cursor-pointer px-2 py-1 text-sm`}
+        >
+          {SETTABLE_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {tp(`status.${s}`)}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="text-slate-100">{tp(`status.${ticket.status}`)}</span>
+      )}
+      {changing ? (
+        <Spinner className="h-4 w-4 text-slate-300" />
+      ) : (
+        canChange &&
+        status !== ticket.status && (
+          <button type="button" className={clsx(BTN, '!px-2.5 !py-1')} disabled={busy} onClick={(e) => (leaveAfterClick(e), change.mutate())}>
+            {t('statusApply')}
+          </button>
+        )
+      )}
+      {change.isError && <span className="text-xs text-[#E08A8A]">{apiErrorText(change.error, tp('actionFailed'))}</span>}
+    </div>
+  );
+}
 
 /** Ticket view: the "In Puzzel" section of the sidebar. */
 export function TicketActionPanel({ ticket, loc }: { ticket: PuzzelTicketDetail; loc: string }) {
@@ -177,6 +235,31 @@ export function replyRecipients(ticket: PuzzelTicketDetail): { to: string[]; cc:
   return { to: lastInbound?.fromAddress ? [lastInbound.fromAddress.toLowerCase()] : [], cc: [], fromPuzzel: false };
 }
 
+/** The one line under a file: who the invoice is made out to now. */
+function FileDetail({ file, loc }: { file: PuzzelAttachmentMeta; loc: string }) {
+  const t = useTranslations('puzzle');
+  const on = file.invoice;
+  if (!on) {
+    return (
+      <span className="block text-xs text-sidebar-muted">
+        {formatBytes(file.size, loc)}
+        {file.source === 'INVOICE' && ` · ${t('actions.attachments.fromInvoiceStep')}`}
+      </span>
+    );
+  }
+  return (
+    <span className="block truncate text-xs text-sidebar-muted">
+      {on.name && (
+        <>
+          {t('review.madeOutTo')} <span className={on.before ? 'text-[#8FD9BE]' : 'text-slate-300'}>{on.name}</span>
+          {' · '}
+        </>
+      )}
+      {t(on.before ? 'review.adjusted' : on.name ? 'review.asInEmma' : 'review.unchanged')}
+    </span>
+  );
+}
+
 /** The files of a reply: uploads right away, shows the list, removes again. What is in them, the preview shows. */
 export function AttachmentPicker({
   ticketId,
@@ -185,6 +268,7 @@ export function AttachmentPicker({
   loc,
   disabled,
   toDraft,
+  onShow,
 }: {
   ticketId: string;
   items: PuzzelAttachmentMeta[];
@@ -193,6 +277,8 @@ export function AttachmentPicker({
   disabled?: boolean;
   /** Files belong to the ticket's prepared reply (kept until it is sent). */
   toDraft?: boolean;
+  /** Show a file in the preview. */
+  onShow: (id: string) => void;
 }) {
   const t = useTranslations('puzzle.actions.attachments');
   const tp = useTranslations('puzzle');
@@ -260,22 +346,12 @@ export function AttachmentPicker({
               {/* On a narrow screen the links go below the name. */}
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
                 <span className="min-w-[10rem] flex-1">
-                  <span className="block truncate text-slate-100" title={a.fileName}>
+                  <button type="button" className="block max-w-full truncate text-left text-slate-100 hover:underline" title={a.fileName} onClick={(e) => (leaveAfterClick(e), onShow(a.id))}>
                     {a.fileName}
-                  </span>
+                  </button>
                   {/* A long list keeps to one line each, so the text below stays near. */}
-                  {items.length < 5 && (
-                    <span className="block text-xs text-sidebar-muted">
-                      {formatBytes(a.size, loc)}
-                      {a.source === 'INVOICE' && ` · ${t('fromInvoiceStep')}`}
-                    </span>
-                  )}
+                  {items.length < 5 && <FileDetail file={a} loc={loc} />}
                 </span>
-                {toDraft && !disabled && a.mimeType === 'application/pdf' && (
-                  <Link href={`/r/puzzle/${encodeURIComponent(ticketId)}/rechnung?datei=${encodeURIComponent(a.fileName)}`} className="shrink-0 text-xs text-[#85B7EB] hover:underline">
-                    {t('adjust')}
-                  </Link>
-                )}
                 <button
                   type="button"
                   className="shrink-0 text-xs text-[#85B7EB] hover:underline disabled:opacity-50"

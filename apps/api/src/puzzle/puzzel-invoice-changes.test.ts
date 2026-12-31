@@ -7,7 +7,7 @@ import { SAMPLE_HOLDER, SAMPLE_NUMBER, SAMPLE_RECIPIENT, sampleInvoice } from '.
 import { EMMA_ADDRESS, EMMA_NUMBER, GUEST_ADDRESS, sampleEmmaInvoice } from '../../test/invoice-pdf/sample-emma-invoice';
 import { EmmaInvoiceBridge, chooseInvoices } from './puzzel-emma-invoices';
 import { emptyReservation, type ChangeField, type GuestRequest, type StoredSearchResult } from './puzzel-guest-request';
-import { NOT_IN_EMMA_NOTE, runInvoiceStep, type InvoicePdf, type InvoiceStepOutcome, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { invoicesOn, runInvoiceStep, withEdited, type InvoicePdf, type InvoiceStepOutcome, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { addressLines, inEmma, leftWishes, missingForWishes, proposeRecipient } from './puzzel-invoice-changes';
 import { platformInList, platformNamed, platformOnInvoice } from './puzzel-platform-invoices';
 
@@ -115,12 +115,13 @@ test('what the PDF cannot show does not hold the invoice back: attached, and the
   assert.equal(out.step, 'DONE');
   if (out.step !== 'DONE') return;
   assert.deepEqual(await recipientOf(out.files[0].data, 'Beispiel AG'), COMPANY_LINES);
-  assert.equal(out.note, `Empfänger «Beispiel AG» statt «SAMPLE TRAVEL BV». ${NOT_IN_EMMA_NOTE} Nicht geändert, das geht nur in EMMA: Betrag (CHF 100), Sonstiges (als PDF).`);
+  assert.equal(out.note, 'Nicht geändert, das geht nur in EMMA: Betrag (CHF 100), Sonstiges (als PDF).');
   // Only such wishes, or none that is clear: the invoice as it is.
   for (const r of [wishes(['amount', '100']), wishes()]) {
     const plain = await runInvoiceStep(bridge([one]), [r], [confirmed(0)]);
     assert.ok(plain.step === 'DONE' && Buffer.from(plain.files[0].data).equals(one.pdf));
     assert.match(plain.step === 'DONE' ? (plain.note ?? '') : '', /^Nicht geändert, das geht nur in EMMA: /);
+    assert.deepEqual(invoicesOn(plain.step === 'DONE' && plain.reservations).map((i) => [i.recipient[0], i.before]), [['SAMPLE TRAVEL BV', null]]);
   }
   // Several reservations, one invoice wanted: each has its own.
   const combined = await runInvoiceStep(bridge([one]), [{ ...wishes(['combined', null]), action: 'resend_only' }], [confirmed(0)]);
@@ -155,7 +156,20 @@ test('both invoices of a stay come with the new recipient', async () => {
   if (out.step !== 'DONE') return;
   assert.equal(out.files.length, 2);
   for (const f of out.files) assert.deepEqual(await recipientOf(f.data, 'Beispiel AG'), COMPANY_LINES);
-  assert.equal(out.note, `AIS0TEST01, AIS0TEST02: Empfänger «Beispiel AG» statt «SAMPLE TRAVEL BV». ${NOT_IN_EMMA_NOTE}`);
+  assert.equal(out.note, null);
+  // For the person who checks: before and after, per file.
+  const on = invoicesOn(out.reservations);
+  assert.deepEqual(on.map((i) => i.fileName), out.files.map((f) => f.fileName));
+  for (const i of on) assert.deepEqual([i.recipient, i.before?.[0], i.hint], [COMPANY_LINES, 'SAMPLE TRAVEL BV', null]);
+
+  // A person edits one of them in the invoice editor.
+  const { fileName, before } = on[0];
+  const after = (recipient: string[]) => invoicesOn(withEdited(out.reservations, fileName, recipient));
+  assert.deepEqual(after(['Andere AG']), [{ fileName, recipient: ['Andere AG'], before, hint: null }, on[1]]);
+  assert.deepEqual(after(before!)[0], { fileName, recipient: before, before: null, hint: null }, 'as EMMA wrote it');
+  assert.deepEqual(after([]), [on[1]], 'cannot be read: nothing is said about it');
+  assert.deepEqual(withEdited(out.reservations, 'andere.pdf', ['X AG']), out.reservations);
+  assert.deepEqual([invoicesOn(null), invoicesOn([{ reservationId: '1' }])], [[], []], 'replies from before');
 });
 
 const BOOKING = ['BOOKING.COM BV', 'SAMPLE STREET 2', '1011 AB', 'AMSTERDAM - Netherlands'];
@@ -189,7 +203,8 @@ test('paid in advance through Expedia: only the invoice for what was paid on arr
     const out = await runInvoiceStep(emma, [COMPANY], [confirmed(0)]);
     assert.deepEqual(await linesOf(out), [wanted]);
     assert.deepEqual(pdfs, status === 'Billed' ? ['AIS0TEST02', EMMA_NUMBER] : [EMMA_NUMBER]);
-    assert.equal(out.step === 'DONE' && out.note, `Empfänger «Beispiel AG» statt «ERIKA MUSTER». ${NOT_IN_EMMA_NOTE} ${LEFT_OUT}`);
+    assert.equal(out.step === 'DONE' && out.note, LEFT_OUT);
+    assert.deepEqual(invoicesOn(out.step === 'DONE' && out.reservations).map((i) => [i.recipient, i.before, i.hint]), [[wanted, GUEST, null]]);
   }
 
   const only = emmaBridge([PREPAID]);
@@ -233,7 +248,8 @@ test('as in the real EMMA: its list names Expedia for both, the one paid at the 
   const out = await runInvoiceStep(emmaBridge([paid, PREPAID]).bridge, [COMPANY], [confirmed(0)]);
   assert.deepEqual(await linesOf(out), [wanted]);
   // The guest is still in the second address, on the right: staff are told.
-  assert.equal(out.step === 'DONE' && out.note, `Empfänger «Beispiel AG» statt «ERIKA MUSTER». Der alte Name steht noch an anderer Stelle: «ERIKA MUSTER». ${NOT_IN_EMMA_NOTE} ${LEFT_OUT}`);
+  assert.equal(out.step === 'DONE' && out.note, LEFT_OUT);
+  assert.equal(invoicesOn(out.step === 'DONE' && out.reservations)[0].hint, 'Der alte Name steht noch an anderer Stelle: «ERIKA MUSTER».');
 
   // Only another address for the same guest: the name stays, and so does the number above it.
   const moved = await runInvoiceStep(emmaBridge([paid]).bridge, [wishes(['address', 'Beispielweg 7, 3011 Bern, Schweiz'])], [confirmed(0)]);
@@ -369,6 +385,6 @@ test("the wishes go into EMMA's own invoice by themselves", async () => {
   const out = await runInvoiceStep(bridge([one]), [wishes(['company_name', 'Beispiel AG'], ['address', 'Beispielweg 7, 3011 Bern'])], [confirmed(0)]);
   assert.equal(out.step, 'DONE');
   if (out.step !== 'DONE') return;
-  assert.equal(out.note, `Empfänger «Beispiel AG» statt «SAMPLE TRAVEL BV». Das Land ist nicht genannt. ${NOT_IN_EMMA_NOTE}`);
+  assert.deepEqual([out.note, invoicesOn(out.reservations)[0].hint], [null, 'Das Land ist nicht genannt.']);
   assert.deepEqual((await readInvoice(out.files[0].data)).recipient?.lines, ['Beispiel AG', 'Beispielweg 7', '3011', 'Bern']);
 });
