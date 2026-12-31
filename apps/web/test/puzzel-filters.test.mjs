@@ -76,6 +76,9 @@ test('whose turn it is', () => {
   assert.equal(work('sent', 'found'), 'sent');
   assert.equal(work('discarded', 'found'), 'open');
   assert.equal(workStateOf({ analysis: null }), 'open');
+  // Not about an invoice: to be forwarded, also when a reply was prepared before.
+  const forward = (draftState) => workStateOf({ draftState, analysis: { reservationStatus: null, forward: true } });
+  assert.deepEqual([null, 'ready', 'needs_invoice', 'superseded', 'sent', 'send_unclear'].map(forward), ['forward', 'forward', 'forward', 'forward', 'sent', 'decide']);
 });
 
 test('order: oldest first, or by the time the reply is due', () => {

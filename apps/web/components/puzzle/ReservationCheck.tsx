@@ -70,6 +70,7 @@ export function ReservationCheck({
           );
           return (
             <div key={i} className={clsx(i > 0 && 'border-t border-sidebar-border pt-3')}>
+              {result?.status === 'skipped' && result.note && <p className="mb-1.5 text-xs text-[#F3D19B]">{result.note}</p>}
               {requests.length > 1 && (
                 <p className="mb-1.5 text-xs text-sidebar-muted">
                   {t('detail.request', { n: i + 1 })}
@@ -137,6 +138,8 @@ export function ReservationCheck({
           );
         })}
       </div>
+      {!canDecide && !rights.detailsHidden && <p className="mt-2 text-xs text-sidebar-muted">{t('actions.notAllowed')}</p>}
+      {rights.detailsHidden && <p className="mt-2 text-xs text-sidebar-muted">{t('decide.needsRight')}</p>}
       <LeftOutHint count={ticket.draft?.invoiceNote ? 0 : ticket.analysis?.details?.requestsLeftOut} />
       <DecisionError error={decideMut.error} />
       {searchError != null && <p className="mt-1.5 text-xs text-[#E08A8A]">{apiErrorText(searchError, t('actionFailed'))}</p>}

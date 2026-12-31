@@ -2827,6 +2827,7 @@
       "title": "Durum",
       "answer": "Hazır",
       "decide": "Netleştirilecek",
+      "forward": "İletilecek",
       "sent": "Yanıtlandı",
       "open": "Taslak yok"
     },
@@ -2899,9 +2900,10 @@
       "other": "Diğer"
     },
     "forward": {
-      "chip": "İlet",
-      "title": "Muhasebe için değil: bir seyahat acentesi bir rezervasyonun onaylanmasını istiyor.",
-      "text": "Puzzel e-postayı {to} adresine iletir ve talebi “{status}” yapar.",
+      "chip": "Fatura talebi değil",
+      "title": "Dikkat, bu bir fatura talebi değil.",
+      "topics": "Konu: {topics}.",
+      "text": "Yanıt yerine Puzzel e-postayı {to} adresine iletir ve talebi “{status}” yapar.",
       "send": "İlet ve çöz",
       "sending": "İletiliyor …",
       "sent": "İletildi. Talep çözüldü.",
@@ -3040,7 +3042,8 @@
       "tickAll": "Hepsini işaretle",
       "tickNone": "İşaretleri kaldır",
       "addMore": "Başka ekle",
-      "stays": "{count, plural, one {# rezervasyon} other {# rezervasyon}}"
+      "stays": "{count, plural, one {# rezervasyon} other {# rezervasyon}}",
+      "needsRight": "Burada yalnızca rezervasyonları görebilen kişiler onaylayabilir."
     },
     "review": {
       "title": "Yanıtı kontrol et",
@@ -3085,7 +3088,10 @@
         "sending": "Yanıt gönderiliyor",
         "sent": "Yanıt gönderildi",
         "unclear": "Gönderim belirsiz"
-      }
+      },
+      "waitsForAdmin": "Bu otelin EMMA girişi durduruldu. Bir yönetici Admin → Puzzel altında test etmeli; sonra kendiliğinden devam eder.",
+      "notSent": "Ulaşmadı: yeniden hazırla",
+      "alsoTo": "{email} adresine de istendi. Oraya otomatik olarak hiçbir şey gönderilmez."
     },
     "editor": {
       "title": "Faturayı düzenle",
@@ -3184,7 +3190,6 @@
       },
       "checkSender": "göndereni kontrol edin",
       "retryInvoice": "Tekrar dene",
-      "cannotSend": "Gönderim kapalı ya da bilet işleme yetkin yok.",
       "outdatedHint": "Bu taslaktan sonra yeni bir e-posta geldi. Artık uymayabilir.",
       "regenerate": "Yeniden yaz",
       "regenerating": "Yazılıyor …",
@@ -3198,7 +3203,8 @@
       "sendingInfo": "Puzzel'de gönderiliyor …",
       "unclearInfo": "Yanıtın gönderilip gönderilmediği belirsiz. Lütfen Puzzel'de kontrol et.",
       "discardedBy": "Atan: {name}, {time}",
-      "supersededInfo": "Artık gerekmiyor: Puzzel'de yanıtlandı veya bilet kapandı."
+      "supersededInfo": "Artık gerekmiyor: Puzzel'de yanıtlandı veya bilet kapandı.",
+      "wroteAgainInfo": "Misafir bu yanıttan sonra yeniden yazdı."
     },
     "detail": {
       "answer": "Yanıtla",
@@ -3319,7 +3325,24 @@
         "mentionedButMissing": "Metin bir ekten bahsediyor ama ek yok."
       },
       "signedAs": "Puzzel ekip imzasını “{name}” adıyla ekler."
-    }
+    },
+    "sendingOff": "Gönderme kapalı. Bir yönetici Admin → Puzzel altında açabilir.",
+    "stale": {
+      "off": "Biletler otomatik güncellenmiyor. Gördüğün durum eski olabilir.",
+      "late": "Uzun süredir hiçbir güncelleme başarılı olmadı. Gördüğün durum eski olabilir."
+    },
+    "row": {
+      "start": "Yanıtları gönder",
+      "hint": "Hazır yanıtlara sırayla bak ve gönder",
+      "position": "{at} / {total}",
+      "skip": "Atla",
+      "readTicket": "Biletin tamamını oku",
+      "sending": "{count, plural, one {# gönderiliyor} other {# gönderiliyor}}",
+      "sentToday": "bugün {count} gönderildi",
+      "notSent": "{count, plural, one {Gönderilmedi:} other {# gönderilmedi:}}",
+      "unclear": "Belirsiz, lütfen Puzzel’de kontrol et:"
+    },
+    "aiStopped": "Yapay zekâ şu anda istek kabul etmiyor. Bir yönetici Admin → Yapay zekâ altında anahtarı ve bakiyeyi kontrol edince yeni yanıtlar yeniden hazırlanır."
   },
   "occupancyForecast": {
     "title": "Doluluk tahmini",

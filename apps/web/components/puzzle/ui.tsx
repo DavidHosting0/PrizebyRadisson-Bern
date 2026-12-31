@@ -7,6 +7,7 @@ import Link from 'next/link';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import type { DraftState, PuzzelTicketRow } from '@/lib/puzzel';
+import { workStateOf } from '@/lib/puzzel-filters';
 import { meansNextStep } from '@/lib/puzzel-review';
 
 export const LINK_BTN = 'text-sm text-[#85B7EB] hover:underline disabled:opacity-50 disabled:no-underline';
@@ -18,6 +19,8 @@ export const CHROME_BTN =
 const NEXT_BTN =
   'inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-btn bg-[#3F7DB8] px-4 text-sm font-medium text-white transition-colors hover:bg-[#4A8AC6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#85B7EB] disabled:cursor-not-allowed disabled:bg-white/[0.08] disabled:text-sidebar-muted';
 
+export const SEND_ROW_BTN = NEXT_BTN;
+
 /** Enter anywhere on the page does what the button top right does (see meansNextStep). */
 export function useNextStepKey(onNext: () => void, enabled: boolean) {
   const latest = useRef(onNext);
@@ -26,7 +29,8 @@ export function useNextStepKey(onNext: () => void, enabled: boolean) {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
       // A dialog of the app (search, notifications) has the keys to itself.
-      if (!meansNextStep(e) || document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      // The phone menu is a dialog too, and stays in the page while it is closed.
+      if (!meansNextStep(e) || document.querySelector(':is([role="dialog"], [aria-modal="true"]):not(.fo-menu:not(.is-open))')) return;
       e.preventDefault();
       latest.current();
     };
@@ -87,6 +91,20 @@ export function BackLink({ href, label }: { href: string; label: string }) {
     </Link>
   );
 }
+
+/** On to the next ticket without doing anything about this one. */
+export function SkipLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className={CHROME_BTN}>
+      {label}
+    </Link>
+  );
+}
+
+/** A clicked button keeps the focus, and Enter would press it again instead of going on. */
+export const leaveAfterClick = (e: React.MouseEvent<HTMLElement>) => {
+  if (e.detail > 0) e.currentTarget.blur();
+};
 
 /** The ticket in Puzzel itself. On a phone the header has no room for it. */
 export function OpenInPuzzel({ href }: { href: string }) {
@@ -202,10 +220,10 @@ export function WorkChip({ row }: { row: Pick<PuzzelTicketRow, 'draftState' | 'a
   const t = useTranslations('puzzle');
   const state = row.draftState;
   const reservation = row.analysis?.reservationStatus;
+  if (workStateOf(row) === 'forward') return <Chip tone="warn">{t('forward.chip')}</Chip>;
   if (state === 'needs_invoice' && reservation) {
     return <Chip tone={reservation === 'found' ? 'ok' : 'warn'}>{t(`filter.reservationLong.${reservation}`)}</Chip>;
   }
-  if (row.analysis?.forward && (!state || state === 'superseded' || state === 'discarded')) return <Chip tone="ok">{t('forward.chip')}</Chip>;
   if (state && state !== 'superseded') return <DraftStateChip state={state} />;
   if (!row.analysis) return <Chip tone="muted">{t('categoryNone')}</Chip>;
   return null;

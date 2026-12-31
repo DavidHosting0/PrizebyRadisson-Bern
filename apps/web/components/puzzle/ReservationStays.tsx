@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { DECIDE_BTN, DECIDE_LINK, NumberEntry } from '@/components/puzzle/ReservationDecision';
 import { MAX_STAYS, parseLooseDate, type ReservationHit } from '@/lib/puzzel';
+import { OWN_ENTER } from '@/lib/puzzel-review';
 
 /** "Berger, Lukas · 12.11. – 14.11.2026 · Zimmer 412 · 70412233" */
 export function StayLine({ hit, loc }: { hit: ReservationHit; loc: string }) {
@@ -53,6 +54,7 @@ export function StayChoice({ candidates, busy, onConfirm, loc }: { candidates: R
   const all = [...candidates, ...typed];
   const full = ticked.length >= MAX_STAYS;
   const set = (id: string, on: boolean) => setTicked((ids) => (on ? [...ids.filter((x) => x !== id), id] : ids.filter((x) => x !== id)));
+  const confirmTicked = () => onConfirm(all.map((c) => c.reservationId).filter((id) => ticked.includes(id)));
   const addNumber = (value: string) => {
     const id = value.replace(/\D/g, '');
     const known = all.find((c) => sameNumber(c.reservationId, id));
@@ -66,7 +68,16 @@ export function StayChoice({ candidates, busy, onConfirm, loc }: { candidates: R
         {t(fitting.length ? 'decide.pickFitting' : 'decide.pick')}
         {candidates.length >= MAX_STAYS && ` ${t('decide.pickLimit', { max: MAX_STAYS })}`}
       </p>
-      <ul className="mt-2 divide-y divide-sidebar-border/60 rounded-md border border-sidebar-border bg-[#141C28]">
+      <ul
+        className="mt-2 divide-y divide-sidebar-border/60 rounded-md border border-sidebar-border bg-[#141C28]"
+        // Enter after ticking means "confirm these", never "send the reply".
+        {...{ [OWN_ENTER]: '' }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.repeat || busy || !ticked.length) return;
+          e.preventDefault();
+          confirmTicked();
+        }}
+      >
         {all.map((c) => {
           const on = ticked.includes(c.reservationId);
           return (
@@ -83,7 +94,7 @@ export function StayChoice({ candidates, busy, onConfirm, loc }: { candidates: R
         })}
       </ul>
       <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <button type="button" className={DECIDE_BTN} disabled={busy || !ticked.length} onClick={() => onConfirm(all.map((c) => c.reservationId).filter((id) => ticked.includes(id)))}>
+        <button type="button" className={DECIDE_BTN} disabled={busy || !ticked.length} onClick={confirmTicked}>
           {ticked.length ? t('decide.confirmCount', { count: ticked.length }) : t('decide.confirmNone')}
         </button>
         {ticked.length > 0 ? (

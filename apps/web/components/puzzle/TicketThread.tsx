@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
+import { LINK_BTN, leaveAfterClick } from '@/components/puzzle/ui';
 import {
   blocksLength,
   blocksSnippet,
@@ -15,7 +16,6 @@ import {
   type PuzzelMessage,
 } from '@/lib/puzzel';
 
-const LINK_BTN = 'text-sm text-[#85B7EB] hover:underline disabled:opacity-50 disabled:no-underline';
 /** Longer emails are folded to this height until opened. */
 const FOLD_CHARS = 1600;
 
@@ -177,7 +177,10 @@ function MessageCard({
               <div className="mt-4">
                 <button
                   type="button"
-                  onClick={() => setShowQuoted((v) => !v)}
+                  onClick={(e) => {
+                    leaveAfterClick(e);
+                    setShowQuoted((v) => !v);
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-md border border-sidebar-border px-2 py-0.5 text-xs text-sidebar-muted hover:bg-white/5 hover:text-slate-200"
                 >
                   <span aria-hidden>•••</span>
@@ -194,11 +197,25 @@ function MessageCard({
         )}
         <div className="mt-3 flex gap-4">
           {!showOriginal && foldable && (
-            <button type="button" className={LINK_BTN} onClick={() => setUnfolded((v) => !v)}>
+            <button
+              type="button"
+              className={LINK_BTN}
+              onClick={(e) => {
+                leaveAfterClick(e);
+                setUnfolded((v) => !v);
+              }}
+            >
               {unfolded ? t('detail.showLess') : t('detail.showMore')}
             </button>
           )}
-          <button type="button" className={LINK_BTN} onClick={() => setShowOriginal((v) => !v)}>
+          <button
+            type="button"
+            className={LINK_BTN}
+            onClick={(e) => {
+              leaveAfterClick(e);
+              setShowOriginal((v) => !v);
+            }}
+          >
             {showOriginal ? t('detail.showText') : t('detail.showOriginal')}
           </button>
         </div>

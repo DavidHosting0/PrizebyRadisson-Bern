@@ -12,16 +12,19 @@ export type FilterKey = (typeof FILTER_KEYS)[number];
 /**
  * Whose turn it is. answer: a reply is prepared, or gets its invoice by itself
  * once someone answers. decide: something is missing or went wrong, a person
- * has to look. sent: answered. open: no reply is prepared.
+ * has to look. forward: not about an invoice, it goes to the hotel's general
+ * mailbox. sent: answered. open: no reply is prepared.
  */
-export const WORK_STATES = ['answer', 'decide', 'sent', 'open'] as const;
+export const WORK_STATES = ['answer', 'decide', 'forward', 'sent', 'open'] as const;
 export type WorkState = (typeof WORK_STATES)[number];
 
 const NEEDS_DECISION: DraftState[] = ['needs_invoice', 'invoice_running', 'invoice_failed', 'outdated', 'send_failed', 'send_unclear'];
 
-export function workStateOf(row: { draftState?: DraftState | null; analysis: Pick<NonNullable<PuzzelTicketRow['analysis']>, 'reservationStatus'> | null }): WorkState {
+export function workStateOf(row: { draftState?: DraftState | null; analysis: Pick<NonNullable<PuzzelTicketRow['analysis']>, 'reservationStatus' | 'forward'> | null }): WorkState {
   const state = row.draftState;
   if (state === 'sent' || state === 'sending') return 'sent';
+  // Before a prepared reply: it may be from when such tickets were still answered.
+  if (row.analysis?.forward && state !== 'send_failed' && state !== 'send_unclear') return 'forward';
   if (state === 'ready') return 'answer';
   if ((state === 'needs_invoice' || state === 'invoice_running') && row.analysis?.reservationStatus === 'found') return 'answer';
   return state && NEEDS_DECISION.includes(state) ? 'decide' : 'open';
@@ -51,7 +54,7 @@ export function filtersFrom(params: { get(name: string): string | null }): ListF
 
 type FilterRow = {
   draftState?: DraftState | null;
-  analysis: Pick<NonNullable<PuzzelTicketRow['analysis']>, 'category' | 'details' | 'reservationStatus'> | null;
+  analysis: Pick<NonNullable<PuzzelTicketRow['analysis']>, 'category' | 'details' | 'reservationStatus' | 'forward'> | null;
 };
 
 /** What a ticket counts as in one filter; a ticket can have several topics. */

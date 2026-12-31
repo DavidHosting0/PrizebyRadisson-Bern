@@ -2827,6 +2827,7 @@
       "title": "Stan",
       "answer": "Gotowe",
       "decide": "Do wyjaśnienia",
+      "forward": "Do przekazania",
       "sent": "Odpowiedziano",
       "open": "Bez szkicu"
     },
@@ -2899,9 +2900,10 @@
       "other": "Inne"
     },
     "forward": {
-      "chip": "Przekaż",
-      "title": "To nie dla księgowości: biuro podróży prosi o potwierdzenie rezerwacji.",
-      "text": "Puzzel przekaże e-mail na adres {to} i ustawi zgłoszenie na „{status}”.",
+      "chip": "To nie prośba o fakturę",
+      "title": "Uwaga, to nie jest prośba o fakturę.",
+      "topics": "Temat: {topics}.",
+      "text": "Zamiast odpowiedzi Puzzel przekaże e-mail na adres {to} i ustawi zgłoszenie na „{status}”.",
       "send": "Przekaż i zakończ",
       "sending": "Przekazywanie …",
       "sent": "Przekazano. Zgłoszenie jest rozwiązane.",
@@ -3040,7 +3042,8 @@
       "tickAll": "Zaznacz wszystkie",
       "tickNone": "Odznacz wszystkie",
       "addMore": "Dodaj kolejną",
-      "stays": "{count, plural, one {# rezerwacja} few {# rezerwacje} many {# rezerwacji} other {# rezerwacji}}"
+      "stays": "{count, plural, one {# rezerwacja} few {# rezerwacje} many {# rezerwacji} other {# rezerwacji}}",
+      "needsRight": "Potwierdzić może tu tylko osoba, która widzi rezerwacje."
     },
     "review": {
       "title": "Sprawdź odpowiedź",
@@ -3085,7 +3088,10 @@
         "sending": "Wysyłanie odpowiedzi",
         "sent": "Odpowiedź wysłana",
         "unclear": "Wysłanie niepewne"
-      }
+      },
+      "waitsForAdmin": "Logowanie do EMMA tego hotelu jest wstrzymane. Administrator musi je przetestować w Admin → Puzzel, potem wszystko ruszy samo.",
+      "notSent": "Nie dotarło: przygotuj ponownie",
+      "alsoTo": "Prośba także o wysłanie na {email}. Tam nic nie jest wysyłane automatycznie."
     },
     "editor": {
       "title": "Edycja faktury",
@@ -3184,7 +3190,6 @@
       },
       "checkSender": "sprawdź nadawcę",
       "retryInvoice": "Spróbuj ponownie",
-      "cannotSend": "Wysyłanie jest wyłączone albo nie możesz obsługiwać zgłoszeń.",
       "outdatedHint": "Po tym szkicu przyszedł nowy e-mail. Szkic może już nie pasować.",
       "regenerate": "Napisz ponownie",
       "regenerating": "Pisanie …",
@@ -3198,7 +3203,8 @@
       "sendingInfo": "Wysyłanie w Puzzel …",
       "unclearInfo": "Nie wiadomo, czy odpowiedź została wysłana. Sprawdź w Puzzel.",
       "discardedBy": "Odrzucono: {name}, {time}",
-      "supersededInfo": "Już niepotrzebna: odpowiedziano w Puzzel lub zgłoszenie zamknięte."
+      "supersededInfo": "Już niepotrzebna: odpowiedziano w Puzzel lub zgłoszenie zamknięte.",
+      "wroteAgainInfo": "Gość napisał ponownie po tej odpowiedzi."
     },
     "detail": {
       "answer": "Odpowiedz",
@@ -3319,7 +3325,24 @@
         "mentionedButMissing": "Tekst wspomina o załączniku, ale żaden nie jest dołączony."
       },
       "signedAs": "Puzzel doda podpis zespołu z nadawcą „{name}”."
-    }
+    },
+    "sendingOff": "Wysyłanie jest wyłączone. Administrator może je włączyć w Admin → Puzzel.",
+    "stale": {
+      "off": "Zgłoszenia nie są aktualizowane automatycznie. Stan może być nieaktualny.",
+      "late": "Od dłuższego czasu żadna aktualizacja się nie udała. Stan może być nieaktualny."
+    },
+    "row": {
+      "start": "Wyślij odpowiedzi",
+      "hint": "Przejrzyj przygotowane odpowiedzi po kolei i wyślij je",
+      "position": "{at} z {total}",
+      "skip": "Pomiń",
+      "readTicket": "Przeczytaj całe zgłoszenie",
+      "sending": "{count, plural, one {# w trakcie wysyłania} few {# w trakcie wysyłania} many {# w trakcie wysyłania} other {# w trakcie wysyłania}}",
+      "sentToday": "dziś wysłano: {count}",
+      "notSent": "Nie wysłano ({count}):",
+      "unclear": "Niejasne, sprawdź w Puzzel:"
+    },
+    "aiStopped": "AI nie przyjmuje teraz zapytań. Nowe odpowiedzi będą przygotowywane, gdy administrator sprawdzi klucz i środki w Admin → AI."
   },
   "occupancyForecast": {
     "title": "Prognoza obłożenia",

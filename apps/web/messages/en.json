@@ -2827,6 +2827,7 @@
       "title": "Progress",
       "answer": "Ready",
       "decide": "To clarify",
+      "forward": "Forward",
       "sent": "Answered",
       "open": "No draft"
     },
@@ -2899,9 +2900,10 @@
       "other": "Other"
     },
     "forward": {
-      "chip": "Forward",
-      "title": "Not for billing: a travel agency wants a reservation confirmed.",
-      "text": "Puzzel forwards the email to {to} and sets the ticket to “{status}”.",
+      "chip": "Not an invoice request",
+      "title": "Careful, this is not an invoice request.",
+      "topics": "Topic: {topics}.",
+      "text": "Instead of a reply, Puzzel forwards the email to {to} and sets the ticket to “{status}”.",
       "send": "Forward & resolve",
       "sending": "Forwarding …",
       "sent": "Forwarded. The ticket is resolved.",
@@ -3040,7 +3042,8 @@
       "tickAll": "Tick all",
       "tickNone": "Untick all",
       "addMore": "Add another one",
-      "stays": "{count, plural, one {# reservation} other {# reservations}}"
+      "stays": "{count, plural, one {# reservation} other {# reservations}}",
+      "needsRight": "Only people who may see reservations can confirm one here."
     },
     "review": {
       "title": "Check the reply",
@@ -3085,7 +3088,10 @@
         "sending": "Sending the reply",
         "sent": "Reply sent",
         "unclear": "Sending unclear"
-      }
+      },
+      "waitsForAdmin": "The EMMA sign-in of this hotel has been stopped. An admin has to test it under Admin → Puzzel; after that it goes on by itself.",
+      "notSent": "Did not arrive: prepare again",
+      "alsoTo": "Also wanted at {email}. Nothing is sent there automatically."
     },
     "editor": {
       "title": "Edit invoice",
@@ -3184,7 +3190,6 @@
       },
       "checkSender": "check the sender",
       "retryInvoice": "Try again",
-      "cannotSend": "Sending is switched off, or you may not handle tickets.",
       "outdatedHint": "A new email arrived after this draft. It may no longer fit.",
       "regenerate": "Write again",
       "regenerating": "Writing …",
@@ -3198,7 +3203,8 @@
       "sendingInfo": "Sending in Puzzel …",
       "unclearInfo": "Unclear whether the reply was sent. Please check in Puzzel.",
       "discardedBy": "Discarded by {name}, {time}",
-      "supersededInfo": "No longer needed: answered in Puzzel or ticket closed."
+      "supersededInfo": "No longer needed: answered in Puzzel or ticket closed.",
+      "wroteAgainInfo": "The guest has written again since this reply."
     },
     "detail": {
       "answer": "Answer",
@@ -3319,7 +3325,24 @@
         "mentionedButMissing": "The text mentions an attachment, but none is attached."
       },
       "signedAs": "Puzzel adds the team signature, signed by “{name}”."
-    }
+    },
+    "sendingOff": "Sending is switched off. An admin can switch it on under Admin → Puzzel.",
+    "stale": {
+      "off": "Tickets are not updated automatically. What you see may be out of date.",
+      "late": "No update has worked for quite a while. What you see may be out of date."
+    },
+    "row": {
+      "start": "Send replies",
+      "hint": "Look at the prepared replies one after the other and send them",
+      "position": "{at} of {total}",
+      "skip": "Skip",
+      "readTicket": "Read the whole ticket",
+      "sending": "{count, plural, one {# being sent} other {# being sent}}",
+      "sentToday": "{count} sent today",
+      "notSent": "{count, plural, one {Not sent:} other {# not sent:}}",
+      "unclear": "Unclear, please check in Puzzel:"
+    },
+    "aiStopped": "The AI is not taking requests right now. New replies are prepared again once an admin has checked the key and credit under Admin → AI."
   },
   "occupancyForecast": {
     "title": "Occupancy Forecast",

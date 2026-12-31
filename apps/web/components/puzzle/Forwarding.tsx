@@ -2,7 +2,7 @@
 
 /**
  * Forwarding a ticket's mail to the hotel's general mailbox, for mails that
- * are not for billing (an agency wants a reservation confirmed). One click
+ * are not about an invoice (a cancellation, a complaint, a question). One click
  * forwards it in Puzzel and resolves the ticket. Where it goes, the API says.
  */
 
@@ -78,10 +78,11 @@ export function useForwarding(ticket: PuzzelTicketDetail | undefined, { waiting,
 }
 
 /** Above the emails: what the button top right does with this ticket, and how it went. */
-export function ForwardBanner({ ticket, forwarding, answerHref }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; answerHref: string }) {
+export function ForwardBanner({ ticket, forwarding, answerHref }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; answerHref: string | null }) {
   const t = useTranslations('puzzle.forward');
   const tp = useTranslations('puzzle');
   const { state, problem } = forwarding;
+  const topics = (ticket.analysis?.details?.topics ?? []).map((topic) => tp(`topic.${topic}`)).join(', ');
   const to = ticket.forward?.to ?? '';
   return (
     <>
@@ -93,10 +94,16 @@ export function ForwardBanner({ ticket, forwarding, answerHref }: { ticket: Puzz
       {state === 'sent' ? (
         <Banner>{t('sent')}</Banner>
       ) : state !== 'none' && state !== 'unclear' && ticket.forward?.suggested ? (
-        <Banner>
-          <p className="font-medium text-slate-100">{t('title')}</p>
-          <p className="mt-0.5">{t('text', { to, status: tp('status.RESOLVED') })}</p>
-          {state !== 'sending' && (
+        <Banner tone="warn">
+          <p className="font-medium">
+            {t('title')}
+            {topics && ` ${t('topics', { topics })}`}
+          </p>
+          <p className="mt-0.5 text-slate-300">
+            {t('text', { to, status: tp('status.RESOLVED') })}
+            {state === 'off' && ` ${tp(ticket.permissions.enabled ? 'actions.notAllowed' : 'sendingOff')}`}
+          </p>
+          {answerHref && state !== 'sending' && (
             <Link href={answerHref} className={`${LINK_BTN} mt-1.5 inline-block`}>
               {t('answerInstead')}
             </Link>

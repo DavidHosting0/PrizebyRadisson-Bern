@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useReservationDecision } from '@/components/puzzle/ReservationDecision';
-import { PUZZEL_LIST_URL_KEY, isActionBusy, type PuzzelDraft, type PuzzelOverview, type PuzzelTicketDetail } from '@/lib/puzzel';
-import { PUZZEL_LIST_IDS_KEY, nextAutoStep, nextTicketId } from '@/lib/puzzel-review';
+import { PUZZEL_LIST_URL_KEY, isActionBusy, type PuzzelDraft, type PuzzelOutbox, type PuzzelOverview, type PuzzelTicketDetail } from '@/lib/puzzel';
+import { ACTIVE_STATUSES, PUZZEL_LIST_IDS_KEY, PUZZEL_SEND_ROW_KEY, invoiceRunning, nextAutoStep, nextTicketId, rowPosition, type RowPosition } from '@/lib/puzzel-review';
 
 export const ticketKey = (ticketId: string) => ['puzzle', 'ticket', ticketId];
 const path = (ticketId: string, rest = '') => `/puzzle/tickets/${encodeURIComponent(ticketId)}${rest}`;
@@ -16,15 +16,16 @@ export const isForbidden = (e: unknown) => /"statusCode":\s*403/.test(String(e))
 /**
  * One ticket for the reading page and the check page: loads it, loads its
  * emails and has it assessed when that is due, and follows actions in Puzzel.
+ * ahead: nobody looks at it yet, so nothing is started for a ticket that is done.
  */
-export function usePuzzelTicket(ticketId: string) {
+export function usePuzzelTicket(ticketId: string, { ahead = false }: { ahead?: boolean } = {}) {
   const queryClient = useQueryClient();
   const ticketQuery = useQuery({
     queryKey: ticketKey(ticketId),
     queryFn: () => api<PuzzelTicketDetail>(path(ticketId)),
     enabled: Boolean(ticketId),
     // Often while an action runs in Puzzel or an invoice is being made.
-    refetchInterval: ({ state: { data } }) => (data?.actions?.some(isActionBusy) || data?.draft?.invoiceStep === 'RUNNING' ? 2_000 : 60_000),
+    refetchInterval: ({ state: { data } }) => (data?.actions?.some(isActionBusy) || invoiceRunning(data?.draft) || data?.analysisRunning ? 2_000 : 60_000),
   });
   const overviewQuery = useQuery({
     queryKey: ['puzzle', 'overview'],
@@ -32,6 +33,7 @@ export function usePuzzelTicket(ticketId: string) {
   });
   const ticket = ticketQuery.data;
   const aiConfigured = overviewQuery.data?.aiConfigured ?? false;
+  const mayStart = !ahead || (!!ticket && ACTIVE_STATUSES.includes(ticket.status));
 
   const refreshMut = useMutation({
     mutationFn: () => api<PuzzelTicketDetail>(path(ticketId, '/refresh'), { method: 'POST' }),
@@ -46,13 +48,23 @@ export function usePuzzelTicket(ticketId: string) {
   const actionBusy = ticket?.actions.some(isActionBusy) ?? false;
   const wasBusy = useRef(false);
   useEffect(() => {
-    if (wasBusy.current && !actionBusy) void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
+    const ended = wasBusy.current && !actionBusy;
     wasBusy.current = actionBusy;
+    if (ended) void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
   }, [actionBusy, queryClient]);
+
+  // A reply stopped by a new mail of the guest: the server loads that mail right after.
+  const failed = ticket?.actions[0]?.status === 'FAILED' ? ticket.actions[0] : null;
+  const failedId = failed && Date.now() - Date.parse(failed.finishedAt ?? '') < 60_000 ? failed.id : null;
+  useEffect(() => {
+    if (!failedId) return;
+    const ids = [3_000, 8_000].map((ms) => setTimeout(() => void queryClient.invalidateQueries({ queryKey: ticketKey(ticketId) }), ms));
+    return () => ids.forEach(clearTimeout);
+  }, [failedId, ticketId, queryClient]);
 
   // Emails of closed tickets are not synced; load them once when the ticket is opened.
   const autoLoaded = useRef(false);
-  const loadDue = Boolean(ticket && !ticket.messagesLoadedAt && !autoLoaded.current);
+  const loadDue = Boolean(mayStart && ticket && !ticket.messagesLoadedAt && !autoLoaded.current);
   useEffect(() => {
     if (!loadDue) return;
     autoLoaded.current = true;
@@ -71,7 +83,8 @@ export function usePuzzelTicket(ticketId: string) {
   });
   const analyzedFor = useRef<string | null>(null);
   const mails = ticket?.messagesLoadedAt ?? '';
-  const analyzeDue = Boolean(ticket?.analysisDue && aiConfigured && !refreshMut.isPending && !analyzeMut.isPending && analyzedFor.current !== mails);
+  const running = ticket?.analysisRunning ?? false;
+  const analyzeDue = Boolean(mayStart && ticket?.analysisDue && !running && aiConfigured && !refreshMut.isPending && !analyzeMut.isPending && analyzedFor.current !== mails);
   useEffect(() => {
     if (!analyzeDue || analyzedFor.current === mails) return;
     analyzedFor.current = mails;
@@ -86,7 +99,7 @@ export function usePuzzelTicket(ticketId: string) {
     reloadEmails: () => refreshMut.mutate(),
     loadError: refreshMut.error,
     // Until the overview says whether the AI is set up, the ticket counts as not read yet.
-    analyzing: analyzeMut.isPending || analyzeDue || Boolean(ticket?.analysisDue && overviewQuery.isPending),
+    analyzing: analyzeMut.isPending || analyzeDue || running || Boolean(ticket?.analysisDue && overviewQuery.isPending),
     analyzeError: analyzeMut.error,
     actionBusy,
   };
@@ -110,6 +123,7 @@ export function useAutoPrepare(ticket: PuzzelTicketDetail, { off, waiting, keepF
   });
   const decideMut = useReservationDecision(ticketId);
   const invoiceMut = useMutation({
+    mutationKey: ['puzzle', 'invoice', ticketId],
     mutationFn: () => api<PuzzelDraft | null>(path(ticketId, '/draft/invoice'), { method: 'POST' }),
     onSuccess: async (draft) => {
       if (draft) queryClient.setQueryData<PuzzelTicketDetail>(ticketKey(ticketId), (prev) => (prev ? { ...prev, draft } : prev));
@@ -121,7 +135,8 @@ export function useAutoPrepare(ticket: PuzzelTicketDetail, { off, waiting, keepF
   // Also those another page or card of this ticket started and that still run.
   const searching = useIsMutating({ mutationKey: ['puzzle', 'search', ticketId] }) > 0;
   const deciding = useIsMutating({ mutationKey: ['puzzle', 'decide', ticketId] }) > 0;
-  const working = searching || deciding || invoiceMut.isPending;
+  const invoicing = useIsMutating({ mutationKey: ['puzzle', 'invoice', ticketId] }) > 0;
+  const working = searching || deciding || invoicing;
 
   const step = useMemo(() => (off ? null : nextAutoStep(ticket)), [off, ticket]);
   // A person who took a file away does not want it fetched again.
@@ -141,7 +156,7 @@ export function useAutoPrepare(ticket: PuzzelTicketDetail, { off, waiting, keepF
     /** Something runs or is about to: the reply on screen is not the finished one yet. */
     preparing: Boolean(due) || working,
     searching: searching || due?.kind === 'search',
-    fetching: invoiceMut.isPending || due?.kind === 'invoice',
+    fetching: invoicing || due?.kind === 'invoice',
     deciding: deciding || due?.kind === 'confirm',
     /** A reservation is being taken; the invoices follow in the same step. */
     confirming: due?.kind === 'confirm' || (deciding && !!decideMut.variables && 'confirm' in decideMut.variables),
@@ -150,6 +165,31 @@ export function useAutoPrepare(ticket: PuzzelTicketDetail, { off, waiting, keepF
     fetchInvoice: () => invoiceMut.mutate(),
     errors: { search: searchMut.error, decide: decideMut.error, invoice: invoiceMut.error },
   };
+}
+
+/** The replies on their way and those that did not go out; asked for often while one is being sent. */
+export function useOutbox(enabled = true) {
+  const queryClient = useQueryClient();
+  const outbox = useQuery({
+    queryKey: ['puzzle', 'outbox'],
+    queryFn: () => api<PuzzelOutbox>('/puzzle/outbox'),
+    enabled,
+    refetchInterval: ({ state: { data } }) => (data?.sending ? 3_000 : 60_000),
+  }).data;
+  // One has gone out or failed: the list must not go on saying that it is being sent.
+  const state = outbox && `${outbox.sending} ${outbox.sentToday} ${outbox.problems.length}`;
+  const seen = useRef(state);
+  useEffect(() => {
+    if (seen.current && state !== seen.current) void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
+    seen.current = state;
+  }, [state, queryClient]);
+  return outbox;
+}
+
+/** The replies that are sent one after the other; null on the check page of a single ticket. */
+export function useSendRow(ticketId: string, active: boolean): RowPosition | null {
+  // Read at once, not after the first render: the page may lead on from there. It shows only once the ticket is loaded.
+  return useMemo(() => (active ? rowPosition(sessionStorage.getItem(PUZZEL_SEND_ROW_KEY), ticketId) : null), [ticketId, active]);
 }
 
 /** Where "back" and "next ticket" lead: the list as it was left. */

@@ -13,7 +13,9 @@ import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody, APP_DARK_INPUT } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { FilterMenu } from '@/components/puzzle/FilterMenu';
-import { CHROME_BTN, WorkChip } from '@/components/puzzle/ui';
+import { NotSent } from '@/components/puzzle/SendRow';
+import { CHROME_BTN, LINK_BTN, SEND_ROW_BTN, WorkChip } from '@/components/puzzle/ui';
+import { useOutbox } from '@/components/puzzle/usePuzzelTicket';
 import {
   PUZZEL_HOTEL_KEY,
   PUZZEL_LIST_URL_KEY,
@@ -27,8 +29,8 @@ import {
   type PuzzelTicketRow,
   extraTopics,
 } from '@/lib/puzzel';
-import { FILTER_KEYS, SORTS, filterOptions, filterRows, filterTotal, filtersFrom, sortFrom, sortRows, type FilterKey } from '@/lib/puzzel-filters';
-import { ACTIVE_STATUSES, PUZZEL_LIST_IDS_KEY } from '@/lib/puzzel-review';
+import { FILTER_KEYS, SORTS, filterOptions, filterRows, filterTotal, filtersFrom, sortFrom, sortRows, workStateOf, type FilterKey } from '@/lib/puzzel-filters';
+import { ACTIVE_STATUSES, PUZZEL_LIST_IDS_KEY, PUZZEL_SEND_ROW_KEY, rowHref } from '@/lib/puzzel-review';
 
 const BUCKETS: PuzzelBucket[] = ['active', 'closed', 'other'];
 const LIST_LIMIT = 500;
@@ -56,6 +58,7 @@ function PuzzelTicketsView() {
   const canSync = usePermission('SETTINGS_WRITE');
   // Without it the list stays visible, but tickets do not open.
   const canOpen = usePermission('PUZZEL_TICKETS_READ');
+  const canWrite = usePermission('PUZZEL_TICKETS_WRITE') && canOpen;
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -158,6 +161,15 @@ function PuzzelTicketsView() {
     if (listLoaded) sessionStorage.setItem(PUZZEL_LIST_IDS_KEY, JSON.stringify(visible.map((r) => r.id)));
   }, [visible, listLoaded]);
 
+  // The prepared replies of this list, in its order and with its filters, to send one after the other.
+  const sendRow = useMemo(() => visible.filter((r) => ACTIVE_STATUSES.includes(r.status) && workStateOf(r) === 'answer').map((r) => r.id), [visible]);
+  const sendingOff = canWrite && overview?.permissions?.enabled === false;
+  const startRow = () => {
+    sessionStorage.setItem(PUZZEL_SEND_ROW_KEY, JSON.stringify(sendRow));
+    router.push(rowHref(sendRow[0]));
+  };
+  const outbox = useOutbox(canOpen);
+
   const enabledTeams = overview?.teams.filter((tm) => tm.syncEnabled) ?? [];
   const teamLabel = hotel?.label ?? (teamId ? (overview?.teams.find((tm) => tm.id === teamId)?.name ?? '') : '');
   // The counts on the tabs are the chosen hotel's.
@@ -217,7 +229,7 @@ function PuzzelTicketsView() {
     <div className="flex min-h-0 flex-1 flex-col">
       <AppPageChrome
         title={tNav('puzzleTickets')}
-        description={[teamLabel, syncing ? t('syncing') : stand].filter(Boolean).join(' · ') || undefined}
+        description={[teamLabel, syncing ? t('syncing') : stand, outbox?.sentToday ? t('row.sentToday', { count: outbox.sentToday }) : null].filter(Boolean).join(' · ') || undefined}
         actions={
           <>
             {canSync && (
@@ -229,6 +241,12 @@ function PuzzelTicketsView() {
               </button>
             )}
             <AppChromeTools />
+            {canWrite && sendRow.length > 0 && (
+              <button type="button" className={SEND_ROW_BTN} disabled={sendingOff} title={sendingOff ? t('sendingOff') : t('row.hint')} onClick={startRow}>
+                {t('row.start')}
+                <span className="rounded bg-white/20 px-1.5 text-[13px] tabular-nums leading-5">{sendRow.length}</span>
+              </button>
+            )}
           </>
         }
       />
@@ -319,6 +337,15 @@ function PuzzelTicketsView() {
           </div>
         </div>
 
+        {!!outbox?.problems.length && (
+          <Notice tone="warn">
+            <NotSent problems={outbox.problems} className="mr-4" />
+          </Notice>
+        )}
+        {sendingOff && <Notice tone="info">{t('sendingOff')}</Notice>}
+        {overview && !canOpen && <Notice tone="info">{t('detail.noAccess')}</Notice>}
+        {overview?.stale && !notConnected && !syncing && lastRun?.status !== 'FAILED' && <Notice tone="warn">{t(`stale.${overview.stale}`)}</Notice>}
+        {overview?.aiStopped && <Notice tone="warn">{t('aiStopped')}</Notice>}
         {notConnected && <Notice tone="info">{t('notConnected')}</Notice>}
         {noTeam && <Notice tone="info">{t('noTeam')}</Notice>}
         {lastRun?.status === 'FAILED' && !syncing && (
@@ -326,8 +353,22 @@ function PuzzelTicketsView() {
         )}
         {syncMut.isError && <Notice tone="warn">{apiErrorText(syncMut.error, t('actionFailed'))}</Notice>}
 
-        {ticketsQuery.isError ? (
-          <p className="px-5 py-8 text-sm text-[#E08A8A]">{t('loadError')}</p>
+        {/* A list that was there stays while the server is away for a moment. */}
+        {ticketsQuery.isError && ticketsQuery.data && (
+          <Notice tone="warn">
+            {t('loadError')}{' '}
+            <button type="button" className={LINK_BTN} onClick={() => void ticketsQuery.refetch()}>
+              {t('draft.retryInvoice')}
+            </button>
+          </Notice>
+        )}
+        {ticketsQuery.isError && !ticketsQuery.data ? (
+          <p className="px-5 py-8 text-sm text-[#E08A8A]">
+            {apiErrorText(ticketsQuery.error, t('loadError'))}{' '}
+            <button type="button" className={LINK_BTN} onClick={() => void ticketsQuery.refetch()}>
+              {t('draft.retryInvoice')}
+            </button>
+          </p>
         ) : ticketsQuery.isPending ? (
           <p className="px-5 py-8 text-sm text-sidebar-muted">{t('loading')}</p>
         ) : visible.length === 0 ? (

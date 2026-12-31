@@ -62,7 +62,7 @@ export function nextAutoStep(ticket: StepTicket): AutoStep | null {
 // ---------------------------------------------------------------------------
 
 /** The reply cannot go out like this. */
-export type Stop = 'not_allowed' | 'closed' | 'preparing' | 'busy' | 'no_recipient' | 'newer_emails' | 'no_text';
+export type Stop = 'switched_off' | 'not_allowed' | 'closed' | 'preparing' | 'busy' | 'no_recipient' | 'newer_emails' | 'no_text';
 /** The reply can go out once a person has ticked that it is right. */
 export type Tick = 'sender' | 'no_invoice' | 'outdated';
 
@@ -77,10 +77,13 @@ export function sendCheck(input: {
   preparing: boolean;
   /** An action for this ticket is already on its way to Puzzel. */
   busy: boolean;
+  /** The guest has written again since the person began to type. */
+  newerMail?: boolean;
 }): SendCheck {
   const { ticket, draft, attachments } = input;
   const stops: Stop[] = [];
-  if (!ticket.permissions.enabled || !ticket.permissions.canAct) stops.push('not_allowed');
+  if (!ticket.permissions.enabled) stops.push('switched_off');
+  else if (!ticket.permissions.canAct) stops.push('not_allowed');
   if (!REPLY_STATUSES.includes(ticket.status)) stops.push('closed');
   if (input.preparing) stops.push('preparing');
   if (input.busy) stops.push('busy');
@@ -92,7 +95,7 @@ export function sendCheck(input: {
   // Files (above all invoices) must not go to someone who only knows a guest's name.
   if (attachments.length && input.recipients.length && senderInDoubt(ticket.analysis?.details)) ticks.push('sender');
   if (draft && !input.preparing && draft.invoiceStep !== 'NOT_NEEDED' && !pdfsOf(attachments).length) ticks.push('no_invoice');
-  if (draft?.state === 'outdated') ticks.push('outdated');
+  if (draft?.state === 'outdated' || input.newerMail) ticks.push('outdated');
   return { stops, ticks };
 }
 
@@ -114,10 +117,11 @@ export function tickKey(tick: Tick, input: { attachments: PuzzelAttachmentMeta[]
 // ---------------------------------------------------------------------------
 
 /**
- * offer: the button forwards the mail; wait: it will, but not yet; sending,
- * sent, unclear: how the forward of this visit stands; none: a ticket to answer.
+ * offer: the button forwards the mail; wait: it will, but not yet; off: it
+ * would, but not for this person or not at all; sending, sent, unclear: how the
+ * forward of this visit stands; none: a ticket to answer.
  */
-export type ForwardState = 'none' | 'offer' | 'wait' | 'sending' | 'sent' | 'unclear';
+export type ForwardState = 'none' | 'offer' | 'wait' | 'off' | 'sending' | 'sent' | 'unclear';
 
 /** action: the forward started on this page, if any. waiting: emails or analysis still load. busy: something runs in Puzzel. */
 export function forwardState(
@@ -128,8 +132,8 @@ export function forwardState(
   if (action?.status === 'QUEUED' || action?.status === 'RUNNING') return 'sending';
   if (action?.status === 'SUCCEEDED') return 'sent';
   if (action?.status === 'UNKNOWN') return 'unclear';
-  const { enabled, canAct } = ticket.permissions;
-  if (!ticket.forward?.suggested || !enabled || !canAct || !ACTIVE_STATUSES.includes(ticket.status)) return 'none';
+  if (!ticket.forward?.suggested || !ACTIVE_STATUSES.includes(ticket.status)) return 'none';
+  if (!ticket.permissions.enabled || !ticket.permissions.canAct) return 'off';
   return waiting || busy || ticket.messagesStale ? 'wait' : 'offer';
 }
 
@@ -139,6 +143,14 @@ export function forwardState(
  * must not send a reply nobody has looked at.
  */
 export const LOOK_FIRST_MS = 1500;
+
+/** An invoice that takes longer than this has got stuck; the server lets it be fetched again then. */
+const INVOICE_STUCK_MS = 5 * 60_000;
+export const invoiceRunning = (draft: Pick<PuzzelDraft, 'invoiceStep' | 'updatedAt'> | null | undefined, now = Date.now()): boolean =>
+  draft?.invoiceStep === 'RUNNING' && now - Date.parse(draft.updatedAt) < INVOICE_STUCK_MS;
+
+/** Boxes with this attribute choose something on the page (which reservation); Enter there must not send the reply. */
+export const OWN_ENTER = 'data-own-enter';
 
 /** Text fields keep Enter for themselves; so does everything Enter already operates. */
 const KEEPS_ENTER = ['TEXTAREA', 'SELECT', 'BUTTON', 'A', 'SUMMARY', 'IFRAME', 'OPTION'];
@@ -163,8 +175,9 @@ type KeyLike = {
 export function meansNextStep(e: KeyLike): boolean {
   if (e.key !== 'Enter' || e.repeat || e.isComposing || e.defaultPrevented || e.shiftKey || e.altKey) return false;
   if (e.ctrlKey || e.metaKey) return true;
-  const el = e.target as { tagName?: string; type?: string; isContentEditable?: boolean } | null | undefined;
+  const el = e.target as { tagName?: string; type?: string; isContentEditable?: boolean; closest?: (selector: string) => unknown } | null | undefined;
   if (!el?.tagName) return true;
+  if (el.closest?.(`[${OWN_ENTER}]`)) return false;
   if (el.isContentEditable) return false;
   // A tick box does nothing on Enter, so Enter right after ticking goes on.
   if (el.tagName === 'INPUT') return el.type === 'checkbox' || el.type === 'radio';
@@ -178,16 +191,36 @@ export function meansNextStep(e: KeyLike): boolean {
 /** sessionStorage key: the tickets of the list as last seen, in its order. */
 export const PUZZEL_LIST_IDS_KEY = 'puzzel:listIds';
 
-/** The ticket below this one in the list; null at the end, or when the ticket was not in the list. */
-export function nextTicketId(raw: string | null, current: string): string | null {
-  if (!raw) return null;
+function idsIn(raw: string | null): string[] {
   try {
-    const ids: unknown = JSON.parse(raw);
-    if (!Array.isArray(ids)) return null;
-    const at = ids.indexOf(current);
-    const next = at < 0 ? undefined : ids[at + 1];
-    return typeof next === 'string' ? next : null;
+    const ids: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
   } catch {
-    return null;
+    return [];
   }
+}
+
+/**
+ * The ticket below this one in the list; null at the end, or when the ticket
+ * was not in the list.
+ */
+export function nextTicketId(raw: string | null, current: string): string | null {
+  const ids = idsIn(raw);
+  const at = ids.indexOf(current);
+  return at < 0 ? null : (ids[at + 1] ?? null);
+}
+
+/** sessionStorage key: the tickets whose prepared replies are sent one after the other. */
+export const PUZZEL_SEND_ROW_KEY = 'puzzel:sendRow';
+
+/** The check page of a ticket as part of that row. */
+export const rowHref = (ticketId: string): string => `/r/puzzle/${encodeURIComponent(ticketId)}/antwort?reihe=1`;
+
+export type RowPosition = { at: number; total: number; nextId: string | null };
+
+/** Where a ticket stands in that row; null when it is not part of one. */
+export function rowPosition(raw: string | null, current: string): RowPosition | null {
+  const ids = idsIn(raw);
+  const at = ids.indexOf(current);
+  return at < 0 ? null : { at: at + 1, total: ids.length, nextId: ids[at + 1] ?? null };
 }

@@ -16,7 +16,7 @@ const MAIL = 'mail';
 /** More files than this do not fit as tabs: one name with back and forward instead. */
 const MAX_TABS = 2;
 
-const fileQuery = (id: string) => ({
+export const fileQuery = (id: string) => ({
   queryKey: ['puzzle', 'attachment', id],
   queryFn: () => attachmentBlob(id),
   staleTime: Infinity,

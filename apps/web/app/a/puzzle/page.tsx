@@ -556,7 +556,7 @@ function ActionsSection() {
               <span className="text-slate-100">Puzzel-Tickets öffnen</span> – E-Mails, Auswertung und Antwortvorschlag lesen
             </li>
             <li>
-              <span className="text-slate-100">Puzzel-Tickets bearbeiten</span> – übernehmen, Status ändern, antworten (nur wenn oben eingeschaltet)
+              <span className="text-slate-100">Puzzel-Tickets bearbeiten</span> – übernehmen, Status ändern, antworten, weiterleiten (nur wenn oben eingeschaltet)
             </li>
           </ul>
           <p className="mt-2 text-xs text-sidebar-muted">Admins dürfen immer alles. Alle anderen sehen Puzzel erst, wenn du ihnen die Rechte gibst – auch „Reception — Full“ hat sie standardmässig nicht.</p>

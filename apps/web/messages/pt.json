@@ -2827,6 +2827,7 @@
       "title": "Situação",
       "answer": "Pronto",
       "decide": "Por esclarecer",
+      "forward": "Reencaminhar",
       "sent": "Respondido",
       "open": "Sem rascunho"
     },
@@ -2899,9 +2900,10 @@
       "other": "Outro"
     },
     "forward": {
-      "chip": "Reencaminhar",
-      "title": "Não é para a faturação: uma agência de viagens quer que uma reserva seja confirmada.",
-      "text": "O Puzzel reencaminha o e-mail para {to} e põe o ticket em «{status}».",
+      "chip": "Não pede fatura",
+      "title": "Atenção, isto não é um pedido de fatura.",
+      "topics": "Tema: {topics}.",
+      "text": "Em vez de uma resposta, o Puzzel reencaminha o e-mail para {to} e põe o ticket em «{status}».",
       "send": "Reencaminhar e resolver",
       "sending": "A reencaminhar …",
       "sent": "Reencaminhado. O ticket está resolvido.",
@@ -3040,7 +3042,8 @@
       "tickAll": "Assinalar todas",
       "tickNone": "Desmarcar todas",
       "addMore": "Adicionar outra",
-      "stays": "{count, plural, one {# reserva} other {# reservas}}"
+      "stays": "{count, plural, one {# reserva} other {# reservas}}",
+      "needsRight": "Aqui só pode confirmar quem pode ver reservas."
     },
     "review": {
       "title": "Verificar a resposta",
@@ -3085,7 +3088,10 @@
         "sending": "A enviar a resposta",
         "sent": "Resposta enviada",
         "unclear": "Envio incerto"
-      }
+      },
+      "waitsForAdmin": "O acesso ao EMMA deste hotel está parado. Um administrador tem de o testar em Admin → Puzzel; depois continua sozinho.",
+      "notSent": "Não chegou: preparar de novo",
+      "alsoTo": "Pedido também para {email}. Nada é enviado para lá automaticamente."
     },
     "editor": {
       "title": "Editar fatura",
@@ -3184,7 +3190,6 @@
       },
       "checkSender": "verificar o remetente",
       "retryInvoice": "Tentar novamente",
-      "cannotSend": "O envio está desligado ou não pode tratar tickets.",
       "outdatedHint": "Chegou um novo e-mail depois deste rascunho. Pode já não servir.",
       "regenerate": "Escrever de novo",
       "regenerating": "A escrever …",
@@ -3198,7 +3203,8 @@
       "sendingInfo": "A enviar no Puzzel …",
       "unclearInfo": "Não se sabe se a resposta foi enviada. Verifique no Puzzel.",
       "discardedBy": "Descartada por {name}, {time}",
-      "supersededInfo": "Já não é necessária: respondida no Puzzel ou ticket fechado."
+      "supersededInfo": "Já não é necessária: respondida no Puzzel ou ticket fechado.",
+      "wroteAgainInfo": "O hóspede voltou a escrever depois desta resposta."
     },
     "detail": {
       "answer": "Responder",
@@ -3319,7 +3325,24 @@
         "mentionedButMissing": "O texto menciona um anexo, mas nenhum está anexado."
       },
       "signedAs": "O Puzzel acrescenta a assinatura da equipa, assinada por «{name}»."
-    }
+    },
+    "sendingOff": "O envio está desativado. Um administrador pode ativá-lo em Admin → Puzzel.",
+    "stale": {
+      "off": "Os tickets não são atualizados automaticamente. O que vês pode estar desatualizado.",
+      "late": "Há muito tempo que nenhuma atualização funciona. O que vês pode estar desatualizado."
+    },
+    "row": {
+      "start": "Enviar respostas",
+      "hint": "Ver e enviar as respostas preparadas uma após a outra",
+      "position": "{at} de {total}",
+      "skip": "Saltar",
+      "readTicket": "Ler o ticket completo",
+      "sending": "{count, plural, one {# a ser enviada} other {# a ser enviadas}}",
+      "sentToday": "{count, plural, one {# enviada hoje} other {# enviadas hoje}}",
+      "notSent": "{count, plural, one {Não enviada:} other {# não enviadas:}}",
+      "unclear": "Não é claro, verifica no Puzzel:"
+    },
+    "aiStopped": "A IA não está a aceitar pedidos neste momento. As respostas voltam a ser preparadas quando um administrador verificar a chave e o saldo em Admin → IA."
   },
   "occupancyForecast": {
     "title": "Previsão de ocupação",

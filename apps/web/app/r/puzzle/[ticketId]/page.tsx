@@ -10,14 +10,15 @@ import { TicketActionPanel, assignedByName } from '@/components/puzzle/TicketAct
 import { ForwardBanner, useForwarding } from '@/components/puzzle/Forwarding';
 import { TicketThread } from '@/components/puzzle/TicketThread';
 import { RelatedCard, ReservationCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
-import { BackLink, Banner, DraftStateChip, LINK_BTN, NextStepButton, OpenInPuzzel, useNextStepKey } from '@/components/puzzle/ui';
+import { PrepareAhead } from '@/components/puzzle/SendRow';
+import { BackLink, Banner, DraftStateChip, LINK_BTN, NextStepButton, OpenInPuzzel, SkipLink, useNextStepKey } from '@/components/puzzle/ui';
 import { isForbidden, useListPosition, usePuzzelTicket } from '@/components/puzzle/usePuzzelTicket';
 import { apiErrorText } from '@/lib/puzzel';
-import { REPLY_STATUSES } from '@/lib/puzzel-review';
+import { ACTIVE_STATUSES, REPLY_STATUSES } from '@/lib/puzzel-review';
 
 /**
  * Step 2: read the emails and what the AI made of them. Top right, or Enter,
- * leads to the prepared reply; a mail that is not for billing is forwarded instead.
+ * leads to the prepared reply; a mail that is not about an invoice is forwarded instead.
  */
 export default function PuzzelTicketPage() {
   const ticketId = String(useParams().ticketId ?? '');
@@ -37,12 +38,15 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
   const canAnswer = Boolean(ticket && REPLY_STATUSES.includes(ticket.status));
 
   const forwarding = useForwarding(ticket, { waiting: loadingEmails || analyzing, busy: actionBusy });
-  const forwards = forwarding.state === 'offer' || forwarding.state === 'wait' || forwarding.state === 'sending';
+  const forwards = forwarding.state === 'offer' || forwarding.state === 'wait' || forwarding.state === 'off' || forwarding.state === 'sending';
   const forwarded = forwarding.state === 'sent';
+  // Nothing left to do here: the button and Enter lead on, and an answer can still be written with the link below.
+  const answered = ticket?.draft?.state === 'sent' || ticket?.draft?.state === 'sending' || Boolean(ticket && !forwards && !ACTIVE_STATUSES.includes(ticket.status));
+  const leadsOn = forwarded || (answered && nextId !== null);
   const nextHref = nextId ? `/r/puzzle/${encodeURIComponent(nextId)}` : listHref;
   useNextStepKey(
-    () => (forwarded ? router.push(nextHref) : forwards ? forwarding.send() : router.push(answerHref)),
-    forwarded || (forwards ? forwarding.ready : canAnswer),
+    () => (leadsOn ? router.push(nextHref) : forwards ? forwarding.send() : router.push(answerHref)),
+    leadsOn || (forwards ? forwarding.ready : canAnswer),
   );
 
   const draftState = ticket?.draft?.state;
@@ -57,7 +61,9 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
             <BackLink href={listHref} label={t('detail.back')} />
             {ticket && <OpenInPuzzel href={ticket.ticketUrl} />}
             <AppChromeTools />
-            {!ticket ? null : forwarded ? (
+            {ticket && nextId && !leadsOn && <SkipLink href={nextHref} label={t('review.next')} />}
+            {ticket && leadsOn && !forwarded && canAnswer && <SkipLink href={answerHref} label={t('detail.answer')} />}
+            {!ticket ? null : leadsOn ? (
               <NextStepButton label={t(nextId ? 'review.next' : 'review.toList')} href={nextHref} />
             ) : forwards ? (
               <NextStepButton
@@ -81,7 +87,8 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
         ) : (
           <div className="lg:grid lg:h-full lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
             <div className="sidebar-scroll relative min-w-0 space-y-3 p-4 md:p-6 lg:overflow-y-auto">
-              <ForwardBanner ticket={ticket} forwarding={forwarding} answerHref={answerHref} />
+              {nextId && !loadingEmails && !analyzing && <PrepareAhead key={nextId} ticketId={nextId} reply={false} />}
+              <ForwardBanner ticket={ticket} forwarding={forwarding} answerHref={canAnswer ? `${answerHref}?selbst=1` : null} />
               {ticket.messagesStale && !loadingEmails && (
                 <Banner>
                   {t('detail.staleHint')}{' '}

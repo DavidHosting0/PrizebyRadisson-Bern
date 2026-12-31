@@ -29,7 +29,7 @@ import {
 } from '@/lib/puzzel';
 import { ForwardLink, type Forwarding } from '@/components/puzzle/Forwarding';
 import { SideCard } from '@/components/puzzle/TicketSidebar';
-import { BTN } from '@/components/puzzle/ui';
+import { BTN, leaveAfterClick } from '@/components/puzzle/ui';
 
 const isSettable = (s: string): s is PuzzelSettableStatus => (SETTABLE_STATUSES as readonly string[]).includes(s);
 
@@ -55,11 +55,12 @@ export function TicketActionPanel({ ticket, forwarding, loc }: { ticket: PuzzelT
   });
 
   const { enabled, canAct } = ticket.permissions;
-  if (!enabled) return null;
 
   return (
     <SideCard title={t('section')}>
-      {!canAct ? (
+      {!enabled ? (
+        <p className="text-sidebar-muted">{tp('sendingOff')}</p>
+      ) : !canAct ? (
         <p className="text-sidebar-muted">{t('notAllowed')}</p>
       ) : !changeable ? (
         <p className="text-sidebar-muted">{t('notChangeable')}</p>
@@ -235,8 +236,18 @@ export function AttachmentPicker({
 
   const remove = async (item: PuzzelAttachmentMeta) => {
     setError(null);
-    onChange(current.current.filter((a) => a.id !== item.id));
-    await api(`/puzzle/attachments/${encodeURIComponent(item.id)}`, { method: 'DELETE' }).catch(() => undefined);
+    setBusy(true);
+    try {
+      // First on the server: the list is read again right after, and would bring the file back.
+      await api(`/puzzle/attachments/${encodeURIComponent(item.id)}`, { method: 'DELETE' }).catch((e) => {
+        if (!/"statusCode":\s*404/.test(String(e))) throw e;
+      });
+      onChange(current.current.filter((a) => a.id !== item.id));
+    } catch (e) {
+      setError(`${item.fileName}: ${apiErrorText(e, tp('actionFailed'))}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -292,7 +303,10 @@ export function AttachmentPicker({
         type="button"
         className="text-sm text-[#85B7EB] hover:underline disabled:opacity-50 disabled:no-underline"
         disabled={disabled || busy || items.length >= MAX_ATTACHMENTS}
-        onClick={() => inputRef.current?.click()}
+        onClick={(e) => {
+          leaveAfterClick(e);
+          inputRef.current?.click();
+        }}
       >
         {busy ? t('uploading') : t('add')}
       </button>

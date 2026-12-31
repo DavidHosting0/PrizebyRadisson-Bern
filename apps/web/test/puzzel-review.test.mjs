@@ -18,7 +18,7 @@ const bundle = await build({
   format: 'esm',
   write: false,
 });
-const { forwardState, meansNextStep, nextAutoStep, nextTicketId, sendCheck, severalCanFit, tickKey } = await import(
+const { forwardState, invoiceRunning, meansNextStep, nextAutoStep, nextTicketId, rowHref, rowPosition, sendCheck, severalCanFit, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -83,7 +83,8 @@ test('what stops a reply', () => {
   assert.deepEqual(check({ busy: true }).stops, ['busy']);
   assert.deepEqual(check({}, { ...ticket(), messagesStale: true }).stops, ['newer_emails']);
   assert.deepEqual(check({}, { ...ticket(), status: 'CLOSED' }).stops, ['closed']);
-  assert.deepEqual(check({}, { ...ticket(), permissions: { enabled: false, canAct: false } }).stops, ['not_allowed']);
+  assert.deepEqual(check({}, { ...ticket(), permissions: { enabled: false, canAct: false } }).stops, ['switched_off']);
+  assert.deepEqual(check({}, { ...ticket(), permissions: { enabled: true, canAct: false } }).stops, ['not_allowed']);
   assert.deepEqual(check({}, { ...ticket(), status: 'RESOLVED' }).stops, []);
 });
 
@@ -96,6 +97,8 @@ test('what a person has to tick first', () => {
   assert.deepEqual(check({ attachments: [{ ...PDF, mimeType: 'image/png' }], draft: { state: 'needs_invoice', invoiceStep: 'TODO' } }).ticks, ['no_invoice']);
   assert.deepEqual(check({ draft: { state: 'outdated', invoiceStep: 'DONE' } }).ticks, ['outdated']);
   assert.deepEqual(check({ draft: null, attachments: [] }).ticks, []);
+  // The guest wrote again while somebody was typing.
+  assert.deepEqual(check({ draft: null, attachments: [], newerMail: true }).ticks, ['outdated']);
 });
 
 test('a tick for the recipient counts only for these files and this address', () => {
@@ -130,6 +133,11 @@ test('the next ticket is the one below in the list', () => {
   assert.equal(nextTicketId(raw, 'c'), null);
   assert.equal(nextTicketId(raw, 'x'), null);
   assert.equal(nextTicketId(null, 'a'), null);
+  assert.equal(nextTicketId('not json', 'a'), null);
+  assert.deepEqual(rowPosition(raw, 'a'), { at: 1, total: 3, nextId: 'b' });
+  assert.deepEqual(rowPosition(raw, 'c'), { at: 3, total: 3, nextId: null });
+  assert.equal(rowPosition(raw, 'x'), null);
+  assert.equal(rowHref('a b'), '/r/puzzle/a%20b/antwort?reihe=1');
   assert.equal(nextTicketId('{broken', 'a'), null);
 });
 
@@ -161,8 +169,8 @@ test('forwardState: offered only when suggested, allowed and up to date', () => 
   assert.equal(forwardState(ticket({ forward: null }), null, calm), 'none');
   assert.equal(forwardState(ticket({ forward: { ...forward, suggested: false } }), null, calm), 'none');
   assert.equal(forwardState(ticket({ forward, status: 'RESOLVED' }), null, calm), 'none');
-  assert.equal(forwardState(ticket({ forward, permissions: { enabled: false, canAct: true } }), null, calm), 'none');
-  assert.equal(forwardState(ticket({ forward, permissions: { enabled: true, canAct: false } }), null, calm), 'none');
+  assert.equal(forwardState(ticket({ forward, permissions: { enabled: false, canAct: true } }), null, calm), 'off');
+  assert.equal(forwardState(ticket({ forward, permissions: { enabled: true, canAct: false } }), null, calm), 'off');
   assert.equal(forwardState(ticket({ forward }), null, { waiting: true, busy: false }), 'wait');
   assert.equal(forwardState(ticket({ forward }), null, { waiting: false, busy: true }), 'wait');
   assert.equal(forwardState(ticket({ forward, messagesStale: true }), null, calm), 'wait');
@@ -175,4 +183,13 @@ test('forwardState: follows the forward that was started here', () => {
   assert.equal(after('SUCCEEDED', { status: 'RESOLVED', forward: null }), 'sent');
   assert.equal(after('UNKNOWN'), 'unclear');
   assert.equal(after('FAILED'), 'offer', 'a clear failure can be tried again');
+});
+
+test('an invoice step that got stuck no longer counts as running', () => {
+  const at = '2026-12-31T10:00:00.000Z';
+  const now = Date.parse(at);
+  assert.equal(invoiceRunning({ invoiceStep: 'RUNNING', updatedAt: at }, now + 60_000), true);
+  assert.equal(invoiceRunning({ invoiceStep: 'RUNNING', updatedAt: at }, now + 6 * 60_000), false);
+  assert.equal(invoiceRunning({ invoiceStep: 'DONE', updatedAt: at }, now), false);
+  assert.equal(invoiceRunning(null, now), false);
 });

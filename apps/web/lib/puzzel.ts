@@ -84,7 +84,23 @@ export type PuzzelOverview = {
   login: PuzzelLoginMeta;
   session: PuzzelSessionState;
   aiConfigured: boolean;
+  /** The list is not kept current: the automatic sync is off, or none has worked for a while. */
+  stale?: 'off' | 'late' | null;
+  /** The AI refuses every request (key, credit, limit). */
+  aiStopped?: boolean;
+  /** May this person send, and is sending switched on (missing from an older API)? */
+  permissions?: PuzzelPermissions;
   settings: { autoSync: boolean; syncMinutes: number; timeZone: string; closedDays: number };
+};
+
+/** signatureName: the name Puzzel replies from this user are signed with. */
+export type PuzzelPermissions = { enabled: boolean; canAct: boolean; signatureName: string };
+
+/** Replies on their way, sent today, and not sent (API: puzzel-outbox.ts). */
+export type PuzzelOutbox = {
+  sending: number;
+  sentToday: number;
+  problems: { ticketId: string; reference: string; subject: string; unclear: boolean; forward: boolean; error: string | null }[];
 };
 
 export type ReservationField =
@@ -340,6 +356,8 @@ export type PuzzelDraft = {
   closedByName: string | null;
   closedAt: string | null;
   sent: { actionId: string; status: PuzzelActionStatus; byName: string | null; finishedAt: string | null; error: string | null } | null;
+  /** The status that fits after sending; a person can choose another one. */
+  suggestedStatus?: PuzzelSettableStatus;
   createdAt: string;
   updatedAt: string;
 };
@@ -546,13 +564,14 @@ export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | '
   actions: PuzzelAction[];
   /** Missing only from an API older than the page. */
   draft?: PuzzelDraft | null;
-  /** signatureName: the name Puzzel replies from this user are signed with. */
-  permissions: { enabled: boolean; canAct: boolean; signatureName: string };
+  permissions: PuzzelPermissions;
   assignedPuzzelUserId: number | null;
   messagesComplete: boolean;
   messagesStale: boolean;
   /** No analysis yet, or not for these emails: opening the ticket asks for one. */
   analysisDue?: boolean;
+  /** The AI is reading the ticket right now, maybe for somebody else. */
+  analysisRunning?: boolean;
   /** EMMA has not answered yet, so "not found" does not count and there is no prepared reply. */
   waitsForEmma?: boolean;
   /** available: the reservation search runs for this ticket's hotel; detailsHidden: no right to see reservations. */
@@ -563,6 +582,8 @@ export type PuzzelTicketDetail = Omit<PuzzelTicketRow, 'analysis' | '_count' | '
     canDecide?: boolean;
     /** Confirming also fetches the invoices from the hotel system. */
     fetchesInvoices?: boolean;
+    /** The hotel's EMMA sign-in was stopped; an admin has to test it. */
+    waitsForAdmin?: boolean;
     confirmed?: ReservationDecisionInfo[];
     rejected?: ReservationDecisionInfo[];
   };
