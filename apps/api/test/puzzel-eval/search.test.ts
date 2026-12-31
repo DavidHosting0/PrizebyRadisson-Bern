@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
 import { isForForwarding } from '../../src/puzzle/puzzel-forward';
+import { suggestedStatus } from '../../src/puzzle/puzzel-draft-logic';
 import { emptyReservation, normalizeAnalysisDetails } from '../../src/puzzle/puzzel-guest-request';
 import { replyInstructions } from '../../src/puzzle/puzzel-reply';
 import { searchRequests } from '../../src/puzzle/puzzel-reservation-search.service';
@@ -155,6 +156,15 @@ test('the reply follows the search: it asks for details only where the reservati
     }
   }
   assert.match(aiSummary(replies), /Antwort answer_only statt invoice_attached/);
+});
+
+test('which card was charged: the invoice answers it, and sending it finishes the ticket', async () => {
+  const [r] = await evaluateWithAi(TEST_MAILS.filter((m) => m.id === 'which-card-was-charged'), async (_input, m) => perfectAnswer(m), async (_input, details) => ({
+    kind: 'invoice_attached',
+    text: `${replyInstructions(details)}\n${suggestedStatus({ kind: 'invoice_attached', invoiceStep: 'DONE', hasInvoiceFile: true, details })}`,
+  }), () => liveSource());
+  assert.deepEqual([r.search[0].verdict, r.reply?.expected], ['reached', 'invoice_attached']);
+  assert.match(r.reply?.text ?? '', /Reservierung: bekannt[^]*Art der Antwort: invoice_attached[^]*RESOLVED$/);
 });
 
 test('forwarded are the mails that are not about an invoice or a payment, and no others', () => {

@@ -385,7 +385,7 @@ The ticket page shows this list per reservation, with what each step found ("Suc
 
 ## 7. Test mails
 
-`apps/api/test/puzzel-eval/` holds 66 **made-up** mails with 70 requests (`mails.ts`) and a made-up hotel with about 1,570 stays (`hotel.ts`). Each mail says what a careful person would read in it, which reservation it means, and whether its sender belongs to that reservation. Use them to see whether a change helps or hurts.
+`apps/api/test/puzzel-eval/` holds 67 **made-up** mails with 71 requests (`mails.ts`) and a made-up hotel with about 1,570 stays (`hotel.ts`). Each mail says what a careful person would read in it, which reservation it means, and whether its sender belongs to that reservation. Use them to see whether a change helps or hurts.
 
 Every result is one of: `reached` (exactly the goal), `by_hand` (a person still has to pick), `missed`, or `wrong` (another reservation was taken). **`wrong` must never happen.**
 
@@ -396,10 +396,10 @@ Every result is one of: `reached` (exactly the goal), `by_hand` (a person still 
   ```
 
   It runs three times (`emma.ts`):
-  - With the real `EmmaReservationSource` and a made-up EMMA that answers as section 6 describes, limits included: 69 of 70 reach their goal. This is what runs in the app. The last one has the address of a reservation but names another guest.
-  - With the stored reservations alone, as when EMMA does not answer: 61. The other 9 are marked `later: 'EMMA'`.
-  - With a hotel system that can be asked for everything: all 70. This checks the plan.
-- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it, and how many tokens it used. With `--replies` it also writes and prints the replies, which doubles the number of calls. Without mail names it takes all 66.
+  - With the real `EmmaReservationSource` and a made-up EMMA that answers as section 6 describes, limits included: 70 of 71 reach their goal. This is what runs in the app. The last one has the address of a reservation but names another guest.
+  - With the stored reservations alone, as when EMMA does not answer: 61. The other 10 are marked `later: 'EMMA'`.
+  - With a hotel system that can be asked for everything: all 71. This checks the plan.
+- **With the real AI** (costs one call per mail; only when the user agrees): `test/puzzel-eval/run-with-ai.ts`. It shows which topics and details the analysis read wrongly, then what the search made of it, and how many tokens it used. With `--replies` it also writes and prints the replies, which doubles the number of calls. Without mail names it takes all 67.
 
   It says how many calls it will make and then asks for the key of the module "Puzzel-Ticket-Analyse"; the key does not show while it is typed or pasted and is stored nowhere. Do not run it in a cloud session, because no key belongs there. On the server, a separate folder leaves the running app alone (no installation, no migration, no restart):
 
@@ -440,6 +440,7 @@ The analysis writes no reply any more. For each request, `reservationState` says
 - The AI is told only the state, **never which reservation was found or whose it is**. So nothing from EMMA can get into a mail to a stranger. The reply also never says that a reservation was found.
 - If some reservations of a mail are found and others are not, the reply asks first. The invoices go out together once the guest has answered.
 - **There is no combined invoice**, only one per reservation (the user's rule, 2026-12-26). A guest who wants one for all (`combined`) is told so, and gets one per reservation.
+- **A question the invoice answers brings the invoice** (the user's wish, 2026-12-31), for example "Which card did you charge?". What stands on an invoice is one list for both prompts (`ON_THE_INVOICE`): the last four digits of the charged card are from the user, the rest was seen on real invoices. The analysis reads such a question as `resend_only`; the reply says where the answer stands, never what it is, because the AI does not see the invoice. A mistake, a dispute, a refund or a question before the arrival is no such question.
 - What the guest wants changed and only EMMA can change (an amount, a date) is not promised: the reply says that the hotel checks it and gets back.
 - `details.missingInfo` holds only what is missing for the change itself (an address, for example). What is missing to find the reservation is added when the ticket is read (`openQuestions`), so it disappears once a later search finds the reservation.
 - `details.replyBasis` stores the states the reply was written for. `null` means that it is not written yet. Analyses from before this order have no `replyBasis`; they keep the reply they came with.

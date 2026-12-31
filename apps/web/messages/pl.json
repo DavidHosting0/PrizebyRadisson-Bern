@@ -2903,15 +2903,21 @@
       "chip": "To nie prośba o fakturę",
       "title": "Uwaga, to nie jest prośba o fakturę.",
       "topics": "Temat: {topics}.",
-      "text": "Zamiast odpowiedzi Puzzel przekaże e-mail na adres {to} i ustawi zgłoszenie na „{status}”.",
+      "text": "Zamiast odpowiedzi Puzzel przekaże zgłoszenie ze wszystkimi e-mailami na adres {to} i ustawi je na „{status}”.",
       "send": "Przekaż i zakończ",
       "sending": "Przekazywanie …",
       "sent": "Przekazano. Zgłoszenie jest rozwiązane.",
       "failed": "Nie przekazano.",
       "unclear": "Sprawdź w Puzzel.",
       "answerInstead": "Odpowiedz samodzielnie",
-      "byHand": "Przekaż na adres {to} i ustaw na „{status}”",
-      "confirm": "Przekazać najnowszy e-mail z tego zgłoszenia na adres {to} i ustawić zgłoszenie na „{status}”?"
+      "button": "Przekaż",
+      "dialog": {
+        "title": "Przekazać to zgłoszenie?",
+        "content": "Treść",
+        "all": "{count, plural, one {E-mail ze zgłoszenia} few {Wszystkie # e-maile ze zgłoszenia} many {Wszystkie # e-maili ze zgłoszenia} other {Wszystkie # e-maila ze zgłoszenia}}",
+        "newest": "Najnowsze e-maile ze zgłoszenia ({count})",
+        "noReply": "Przygotowana odpowiedź nie zostanie wysłana."
+      }
     },
     "topic": {
       "invoice": "Faktura",

@@ -18,7 +18,7 @@ const bundle = await build({
   format: 'esm',
   write: false,
 });
-const { forwardState, invoiceRunning, meansNextStep, nextAutoStep, nextTicketId, rowHref, rowPosition, sendCheck, severalCanFit, tickKey } = await import(
+const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, rowHref, rowPosition, sendCheck, severalCanFit, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -183,6 +183,18 @@ test('forwardState: follows the forward that was started here', () => {
   assert.equal(after('SUCCEEDED', { status: 'RESOLVED', forward: null }), 'sent');
   assert.equal(after('UNKNOWN'), 'unclear');
   assert.equal(after('FAILED'), 'offer', 'a clear failure can be tried again');
+});
+
+test('lastForward: a forward is recognised on every visit, until the guest writes again', () => {
+  const mail = (puzzelEmailId, direction = 'INBOUND') => ({ puzzelEmailId, direction });
+  const forward = (status, emailId = 700) => ({ id: 'a1', status, payload: { forward: true, emailId } });
+  const of = (actions, over = {}) => lastForward({ status: 'RESOLVED', messages: [mail(690), mail(700), mail(701, 'OUTBOUND')], actions, ...over })?.status ?? null;
+  assert.equal(of([forward('SUCCEEDED')]), 'SUCCEEDED');
+  assert.equal(of([forward('SUCCEEDED')], { status: 'OPEN' }), null, 'opened again');
+  assert.deepEqual(['QUEUED', 'RUNNING', 'UNKNOWN', 'FAILED'].map((s) => of([forward(s)], { status: 'OPEN' })), ['QUEUED', 'RUNNING', 'UNKNOWN', 'FAILED']);
+  assert.equal(of([forward('SUCCEEDED', 690)]), null, 'an older mail');
+  assert.equal(of([{ id: 'a2', status: 'SUCCEEDED', payload: { text: 'a reply' } }, forward('FAILED')]), null, 'something else was done since');
+  assert.equal(of([]), null);
 });
 
 test('an invoice step that got stuck no longer counts as running', () => {

@@ -19,6 +19,9 @@ const MAIL = {
 };
 const FORWARDED_BODY = '<br><blockquote><p>Dear Reservations Team,</p><p>please <b>confirm</b> in writing that the reservation below is recorded correctly.</p><p>Guest Name Max Muster</p></blockquote>';
 
+/** The ticket holds only this mail. */
+const alone = { mail: MAIL, others: [], complete: true };
+
 const details = (topics: AnalysisDetails['topics'], actions: string[] = []) => ({ topics, requests: actions.map((action) => coerceRequest({ action })) });
 
 test('what is not about an invoice or a payment is for forwarding', () => {
@@ -99,7 +102,7 @@ const draftWith = (body: string, extra: FormPair[] = [], over: Partial<PuzzelDra
 });
 
 test('the forward goes to the one address, resolves the ticket and holds the mail once', () => {
-  const body = buildForwardSend(draftWith(FORWARDED_BODY, [['to[]', ''], ['cc[]', '']]), MAIL, { to: [FORWARD_TO] }, 'resolved', 'Anna Beispiel');
+  const body = buildForwardSend(draftWith(FORWARDED_BODY, [['to[]', ''], ['cc[]', '']]), alone, { to: [FORWARD_TO] }, 'resolved', 'Anna Beispiel');
   assert.deepEqual(values(body, 'to[]'), ['hello@prizebyradisson.com']);
   assert.deepEqual([values(body, 'cc[]'), values(body, 'bcc[]')], [[], []]);
   assert.deepEqual(values(body, 'new_status'), ['resolved']);
@@ -113,9 +116,30 @@ test('a mail that Puzzel leaves out of the draft is added, as text and not as HT
   assert.equal(holdsMail(FORWARDED_BODY, MAIL.bodyText), true);
   assert.equal(holdsMail('<p>Front Office Bern</p>', MAIL.bodyText), false);
   assert.equal(holdsMail('', 'ok'), false);
-  const [text] = values(buildForwardSend(draftWith(''), MAIL, { to: [FORWARD_TO] }, 'resolved', 'Anna Beispiel'), BODY_FIELD);
+  const [text] = values(buildForwardSend(draftWith(''), alone, { to: [FORWARD_TO] }, 'resolved', 'Anna Beispiel'), BODY_FIELD);
   assert.match(text, /From: Reconfirmation Team &lt;reconfirmation@travel\.example\.com&gt;<br>Sent: 26 Dec 2026 10:15<br>Subject: Reconfirmation abc123/);
   assert.match(text, /please confirm in writing[\s\S]*Max Muster[\s\S]*Thank you &lt;very&gt; much/);
+});
+
+test('the whole conversation goes along: each mail once, the newest on top', () => {
+  const mail = { ...MAIL, bodyText: 'That does not help me, I need it today.\n\nOn 26 Dec 2026 the hotel wrote:\n> We will look into your request\n> and come back to you.' };
+  const answer = { ...MAIL, fromName: 'Front Office', fromAddress: 'billing@example.com', sentAtText: '26 Dec 2026 11:00', subject: 'Re: Reconfirmation', bodyText: 'We will look into your request and come back to you.' };
+  const first = { ...MAIL, sentAtText: '26 Dec 2026 09:00', subject: 'First <one>', bodyText: 'Dear team,\n\nmy guest arrives with a dog.', attachmentCount: 2 };
+  const short = { ...MAIL, sentAtText: '26 Dec 2026 08:00', subject: 'Short', bodyText: 'today' };
+  const text = (o: Parameters<typeof buildForwardSend>[1], draft = '') => values(buildForwardSend(draftWith(draft), o, { to: [FORWARD_TO] }, 'resolved', 'Anna Beispiel'), BODY_FIELD)[0];
+  const all = text({ mail, others: [answer, first, short], complete: true });
+  const order = ['Hello team', 'The conversation is below', 'I need it today', 'First &lt;one&gt;', 'arrives with a dog', 'Subject: Short'].map((x) => all.indexOf(x));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(!order.includes(-1), all);
+  assert.equal(all.split('look into your request').length, 2, 'quoted in the newest mail, so not repeated');
+  assert.ok(!all.includes('billing@example.com'));
+  assert.match(all, /Attachments: 2 \(only in Puzzel\)/);
+  assert.doesNotMatch(all, /Older messages/);
+
+  // The newest mail quotes nothing: the answer in between is added.
+  const folded = text({ mail: { ...mail, bodyText: 'That does not help me, I need it today.' }, others: [answer, first], complete: false }, '<p>That does not help me, I need it today.</p>');
+  assert.equal(folded.split('I need it today').length, 2);
+  assert.match(folded, /I need it today[^]*Front Office &lt;billing@example\.com&gt;[^]*We will look into your request and come back to you[^]*arrives with a dog[^]*<p>Older messages are only in Puzzel\.<\/p>$/);
 });
 
 // ---------------------------------------------------------------------------
@@ -132,6 +156,7 @@ type Setup = {
   onTimeline?: boolean;
   earlier?: { status: string; payload: unknown }[];
   mail?: typeof MAIL | null;
+  others?: (typeof MAIL & { puzzelEmailId: number })[];
   updateTicket?: () => void;
 };
 
@@ -171,7 +196,11 @@ function setup(o: Setup = {}) {
     });
   const prisma = {
     puzzelSettings: { findUnique: async () => ({ actionsEnabled: true }) },
-    puzzelTicket: { findUnique: async () => ticket, update: async ({ data }: any) => Object.assign(ticket, data) },
+    puzzelTicket: {
+      findUnique: async () => ticket,
+      findUniqueOrThrow: async () => ({ messagesComplete: true, messages: [{ puzzelEmailId: 700, ...(o.mail ?? MAIL) }, ...(o.others ?? [])] }),
+      update: async ({ data }: any) => Object.assign(ticket, data),
+    },
     puzzelTicketMessage: { findFirst: async () => (o.mail === null ? null : { puzzelEmailId: 700, ...(o.mail ?? MAIL) }) },
     puzzelAttachment: { updateMany: async () => ({ count: 0 }) },
     user: { findUnique: async () => ({ name: 'Anna Beispiel' }) },
@@ -214,6 +243,13 @@ test('one click: forwarded to hello@, ticket resolved in Puzzel and here', async
   assert.deepEqual(s.calls, ['page', 'draft /tickets/41/draft_emails/new?channel_id=6387&forward=true', 'send', 'page'], 'status came with the mail: no second write');
   assert.deepEqual([values(s.sent[0], 'to[]'), values(s.sent[0], 'new_status')], [[FORWARD_TO], ['resolved']]);
   assert.equal(s.ticket.status, 'RESOLVED');
+});
+
+test('the earlier mails of the ticket go along', async () => {
+  const s = setup({ others: [{ ...MAIL, puzzelEmailId: 650, sentAtText: '20 Dec 2026 08:00', bodyText: 'Good morning, is the hotel open on New Year?' }] });
+  assert.equal((await s.forward()).status, 'SUCCEEDED');
+  const [text] = values(s.sent[0], BODY_FIELD);
+  assert.ok(text.indexOf('recorded correctly') < text.indexOf('Sent: 20 Dec 2026 08:00') && text.includes('is the hotel open on New Year?'), text);
 });
 
 test('if Puzzel sends the mail but leaves the status, it is set afterwards', async () => {

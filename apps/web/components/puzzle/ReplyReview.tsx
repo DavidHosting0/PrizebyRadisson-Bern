@@ -22,6 +22,7 @@ import { ReviewPreview } from '@/components/puzzle/ReviewPreview';
 import { AttachmentPicker, replyRecipients } from '@/components/puzzle/TicketActions';
 import { SideCard } from '@/components/puzzle/TicketSidebar';
 import { PrepareAhead, SendRowBar } from '@/components/puzzle/SendRow';
+import { ForwardButton, ForwardProblem, useForwarding } from '@/components/puzzle/Forwarding';
 import { BackLink, Banner, LINK_BTN, NextStepButton, OpenInPuzzel, SkipLink, StepIcon, useNextStepKey, type StepTone } from '@/components/puzzle/ui';
 import { isForbidden, ticketKey, useAutoPrepare, useListPosition, usePuzzelTicket, useSendRow } from '@/components/puzzle/usePuzzelTicket';
 import {
@@ -237,7 +238,9 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
     return () => clearTimeout(id);
   }, [composing, preparing, version]);
 
-  const ready = composing && looked && !check.stops.length && !openTicks.length && !sendMut.isPending;
+  // The person sees here that the ticket is not for billing at all.
+  const forwarding = useForwarding(ticket, { waiting: reading, busy: data.actionBusy });
+  const ready = composing && looked && !check.stops.length && !openTicks.length && !sendMut.isPending && forwarding.state !== 'sending';
   const ticksRef = useRef<HTMLDivElement>(null);
   const send = () => {
     if (ready) sendMut.mutate({ text, files, draftId: draft?.id ?? null, to: recipients.to, cc: recipients.cc, newStatus });
@@ -298,6 +301,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
             {inRow ? <BackLink href={listHref} label={t('review.toList')} /> : <BackLink href={pathOf(ticket.id)} label={t('review.back')} />}
             <OpenInPuzzel href={ticket.ticketUrl} />
             <AppChromeTools />
+            {!done && !sendMut.isPending && <ForwardButton ticket={ticket} forwarding={forwarding} disabled={data.loadingEmails || data.actionBusy} then={() => router.push(inRow ? nextHref : pathOf(ticket.id))} />}
             {inRow && !done && <SkipLink href={nextHref} label={t('row.skip')} />}
             {done ? (
               <NextStepButton label={t(following ? 'review.next' : 'review.toList')} href={nextHref} />
@@ -357,6 +361,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                       )}
                     </Banner>
                   ))}
+                  <ForwardProblem forwarding={forwarding} />
                   {forwards && (
                     <Banner tone="warn">
                       {t('forward.title')}{' '}

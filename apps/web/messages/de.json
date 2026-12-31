@@ -2903,15 +2903,21 @@
       "chip": "Keine Rechnungsanfrage",
       "title": "Achtung, das ist keine Rechnungsanfrage.",
       "topics": "Thema: {topics}.",
-      "text": "Statt einer Antwort: Puzzel leitet die E-Mail an {to} weiter und setzt das Ticket auf „{status}“.",
+      "text": "Statt einer Antwort: Puzzel leitet das Ticket mit allen E-Mails an {to} weiter und setzt es auf „{status}“.",
       "send": "Weiterleiten & erledigen",
       "sending": "Leitet weiter …",
       "sent": "Weitergeleitet. Das Ticket ist erledigt.",
       "failed": "Nicht weitergeleitet.",
       "unclear": "Bitte in Puzzel prüfen.",
       "answerInstead": "Stattdessen selbst beantworten",
-      "byHand": "An {to} weiterleiten und auf „{status}“ setzen",
-      "confirm": "Die neueste E-Mail dieses Tickets an {to} weiterleiten und das Ticket auf „{status}“ setzen?"
+      "button": "Weiterleiten",
+      "dialog": {
+        "title": "Ticket weiterleiten?",
+        "content": "Inhalt",
+        "all": "{count, plural, one {Die E-Mail des Tickets} other {Alle # E-Mails des Tickets}}",
+        "newest": "Die neuesten {count} E-Mails des Tickets",
+        "noReply": "Die vorbereitete Antwort wird nicht gesendet."
+      }
     },
     "topic": {
       "invoice": "Rechnung",

@@ -188,7 +188,7 @@ PrizeBern builds this from what the reply does and from Puzzel's forward button,
 |---|---|
 | The ticket page or its reply button leads to one forward draft. | Without exactly one URL nothing is opened. |
 | The draft has no recipient of its own. | A recipient other than `FORWARD_TO` in To, CC or BCC stops it. The draft stays in Puzzel, nothing is sent. |
-| The draft's body already holds the mail. | If it does not, PrizeBern adds sender, date, subject and text itself. Files of the mail are then missing. |
+| The draft's body already holds the mail. | If it does not, PrizeBern adds sender, date, subject and text itself and says how many files stayed in Puzzel. |
 
 It is sent like a reply (`PUT /emails/{id}` with `new_status=resolved`). PrizeBern then reads the ticket page again and, if the status is not `resolved`, sets it with the key attributes form.
 
@@ -198,14 +198,15 @@ Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets.
 
 ## How PrizeBern acts in Puzzel
 
-Staff can assign a ticket, change its status, send a reply and forward a mail from the ticket view (`/r/puzzle/{id}`). The rules are in `puzzel-actions-logic.ts`, the queue and the attachments in `puzzel-actions.service.ts`.
+Staff can assign a ticket, change its status, send a reply and forward a ticket from the ticket view (`/r/puzzle/{id}`). The rules are in `puzzel-actions-logic.ts`, the queue and the attachments in `puzzel-actions.service.ts`.
 
-**Forwarding** (`puzzel-forward.ts`, `isForForwarding`): a mail that is not about an invoice or a payment gets a warning instead of a reply. The list shows "Keine Rechnungsanfrage", and the ticket page proposes to forward the mail to `FORWARD_TO` and to resolve the ticket.
+**Forwarding** (`puzzel-forward.ts`, `isForForwarding`): a mail that is not about an invoice or a payment gets a warning instead of a reply. The list shows "Keine Rechnungsanfrage", and the ticket page proposes to forward the ticket to `FORWARD_TO` and to resolve the ticket.
 
 - Forwarded: complaints, cancellations, changes of a booking, lost items, general questions, and travel agencies that only want a reservation confirmed.
 - Stays with billing: everything about an invoice, a payment, a refund or tax, also when the mail asks for something else too. A mail nobody can make sense of is asked back. Advertising is not forwarded.
 - A person clicks; nothing is forwarded automatically. The address is fixed on the server, and one mail is forwarded only once.
-- "Stattdessen selbst beantworten" opens the check page anyway. Any other open ticket can be forwarded by hand from the "In Puzzel" section.
+- The whole conversation goes along: first the newest mail from outside as Puzzel's draft holds it, then every other mail of the ticket, newest first. A mail that already stands there as a quote is not repeated. Files of the other mails stay in Puzzel; the text says how many there are.
+- "Stattdessen selbst beantworten" opens the check page anyway. Any other open ticket a person can forward with the button "Weiterleiten" at the top of the ticket page and of the check page: a window says where it goes, how many mails go along and that the ticket is resolved, and asks to confirm.
 
 **Sending one after the other.** "Antworten senden" above the list opens the check page of the first ticket whose reply is ready, with `?reihe=1`. Every reply is still sent by a person, with one click or Enter; the page then goes on to the next ticket while the mail goes out. A ticket somebody has dealt with meanwhile is passed over. What failed or is unclear stands above the list and in the row (`GET /puzzle/outbox`, `puzzel-outbox.ts`, the last 7 days).
 

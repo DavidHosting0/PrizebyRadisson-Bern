@@ -432,7 +432,7 @@ export class PuzzleService {
       // The raw HTML stays on the server; the page gets it only for "show original".
       messages: ticket.messages.map(({ bodyHtml, ...m }) => ({ ...m, body: this.formattedBody(m.id, m.updatedAt, bodyHtml, m.bodyText) })),
       actions,
-      /** Forward the newest mail and resolve the ticket. suggested: it is not for billing. Null when it cannot be forwarded (again). */
+      /** Forward the ticket with its conversation and resolve it. suggested: it is not for billing. Null when it cannot be forwarded (again). */
       forward: forwardable ? { to: FORWARD_TO, suggested: forwards } : null,
       ticketUrl: `${this.config.baseUrl}/tickets/${encodeURIComponent(ticket.reference)}`,
       /** Puzzel shows newer activity than the stored emails. */

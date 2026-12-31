@@ -1,26 +1,32 @@
 'use client';
 
 /**
- * Forwarding a ticket's mail to the hotel's general mailbox, for mails that
- * are not about an invoice (a cancellation, a complaint, a question). One click
- * forwards it in Puzzel and resolves the ticket. Where it goes, the API says.
+ * Forwarding a ticket with its conversation to the hotel's general mailbox.
+ * For mails that are not about an invoice (a cancellation, a complaint, a
+ * question) the page proposes it; any other ticket a person can forward with
+ * the button in the header. Nothing is forwarded without a click. Puzzel sends
+ * it and resolves the ticket. Where it goes, the API says.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { api } from '@/lib/api';
-import { Banner, LINK_BTN } from '@/components/puzzle/ui';
+import { useOverlayKeyboard } from '@/lib/hooks/useOverlayKeyboard';
+import { APP_DARK_CARD } from '@/components/nav/AppPageChrome';
+import { BTN, Banner, CHROME_BTN, LINK_BTN, SEND_ROW_BTN, leaveAfterClick } from '@/components/puzzle/ui';
 import { ticketKey } from '@/components/puzzle/usePuzzelTicket';
 import { apiErrorText, newDedupeKey, type PuzzelAction, type PuzzelTicketDetail } from '@/lib/puzzel';
-import { LOOK_FIRST_MS, forwardState, type ForwardState } from '@/lib/puzzel-review';
+import { LOOK_FIRST_MS, forwardState, lastForward, type ForwardState } from '@/lib/puzzel-review';
 
 export type Forwarding = {
   state: ForwardState;
   /** The button may be pressed now. */
   ready: boolean;
-  send: () => void;
+  /** then: once it is on its way. */
+  send: (then?: () => void) => void;
   /** Why the last try failed or is unclear. */
   problem: string | null;
 };
@@ -51,7 +57,7 @@ export function useForwarding(ticket: PuzzelTicketDetail | undefined, { waiting,
     },
   });
 
-  const action = sent && (ticket?.actions.find((a) => a.id === sent.id) ?? sent);
+  const action = sent ? (ticket?.actions.find((a) => a.id === sent.id) ?? sent) : ticket ? lastForward(ticket) : null;
   const state = ticket ? forwardState(ticket, action, { waiting, busy: busy || mut.isPending }) : 'none';
 
   // The button stands where the last ticket's stood: a double click or a second Enter must not forward unseen.
@@ -66,8 +72,8 @@ export function useForwarding(ticket: PuzzelTicketDetail | undefined, { waiting,
   return {
     state: mut.isPending ? 'sending' : state,
     ready: state === 'offer' && looked && !mut.isPending,
-    send: () => {
-      if (ticket && !mut.isPending) mut.mutate(ticket);
+    send: (then) => {
+      if (ticket && !mut.isPending) mut.mutate(ticket, { onSuccess: then });
     },
     problem: mut.isError
       ? apiErrorText(mut.error, t('actionFailed'))
@@ -77,20 +83,27 @@ export function useForwarding(ticket: PuzzelTicketDetail | undefined, { waiting,
   };
 }
 
+/** Why the ticket was not forwarded, or that nobody can tell. */
+export function ForwardProblem({ forwarding: { state, problem } }: { forwarding: Forwarding }) {
+  const t = useTranslations('puzzle.forward');
+  if (!problem) return null;
+  return (
+    <Banner tone={state === 'unclear' ? 'warn' : 'fail'}>
+      <span className="font-medium">{t(state === 'unclear' ? 'unclear' : 'failed')}</span> {problem}
+    </Banner>
+  );
+}
+
 /** Above the emails: what the button top right does with this ticket, and how it went. */
 export function ForwardBanner({ ticket, forwarding, answerHref }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; answerHref: string | null }) {
   const t = useTranslations('puzzle.forward');
   const tp = useTranslations('puzzle');
-  const { state, problem } = forwarding;
+  const { state } = forwarding;
   const topics = (ticket.analysis?.details?.topics ?? []).map((topic) => tp(`topic.${topic}`)).join(', ');
   const to = ticket.forward?.to ?? '';
   return (
     <>
-      {problem && (
-        <Banner tone={state === 'unclear' ? 'warn' : 'fail'}>
-          <span className="font-medium">{t(state === 'unclear' ? 'unclear' : 'failed')}</span> {problem}
-        </Banner>
-      )}
+      <ForwardProblem forwarding={forwarding} />
       {state === 'sent' ? (
         <Banner>{t('sent')}</Banner>
       ) : state !== 'none' && state !== 'unclear' && ticket.forward?.suggested ? (
@@ -114,22 +127,73 @@ export function ForwardBanner({ ticket, forwarding, answerHref }: { ticket: Puzz
   );
 }
 
-/** For a ticket nobody suggested to forward: a person decides, and is asked once more. */
-export function ForwardLink({ ticket, forwarding, disabled }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; disabled?: boolean }) {
+/** For a ticket nobody proposed to forward: a person decides, sees what goes out, and confirms it. */
+export function ForwardButton({ ticket, forwarding, disabled, then }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; disabled?: boolean; then?: () => void }) {
+  const t = useTranslations('puzzle.forward');
+  const [open, setOpen] = useState(false);
+  const { enabled, canAct } = ticket.permissions;
+  if (!ticket.forward || ticket.forward.suggested || !enabled || !canAct || forwarding.state !== 'none') return null;
+  return (
+    <>
+      <button type="button" className={CHROME_BTN} disabled={disabled || ticket.messagesStale} onClick={(e) => (leaveAfterClick(e), setOpen(true))}>
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path d="M14 5l6 6-6 6M20 11H9a5 5 0 0 0-5 5v3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {t('button')}
+      </button>
+      {open && (
+        <ForwardDialog
+          ticket={ticket}
+          to={ticket.forward.to}
+          onClose={() => setOpen(false)}
+          onConfirm={() => {
+            setOpen(false);
+            forwarding.send(then);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ForwardDialog({ ticket, to, onClose, onConfirm }: { ticket: PuzzelTicketDetail; to: string; onClose: () => void; onConfirm: () => void }) {
   const t = useTranslations('puzzle.forward');
   const tp = useTranslations('puzzle');
-  if (!ticket.forward || ticket.forward.suggested) return null;
-  const texts = { to: ticket.forward.to, status: tp('status.RESOLVED') };
-  return (
-    <button
-      type="button"
-      className={`${LINK_BTN} text-left`}
-      disabled={disabled || ticket.messagesStale || forwarding.state === 'sending'}
-      onClick={() => {
-        if (window.confirm(t('confirm', texts))) forwarding.send();
-      }}
-    >
-      {t('byHand', texts)}
-    </button>
+  const tc = useTranslations('common');
+  const panelRef = useRef<HTMLDivElement>(null);
+  useOverlayKeyboard({ open: true, onClose, containerRef: panelRef });
+  const count = ticket.messages.length;
+  const rows = [
+    [tp('actions.dialog.to'), to],
+    [t('dialog.content'), t(ticket.messagesComplete ? 'dialog.all' : 'dialog.newest', { count })],
+    [tp('actions.dialog.statusAfter'), tp('status.RESOLVED')],
+  ];
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="puzzel-forward-title" className={`${APP_DARK_CARD} w-full max-w-md p-5 text-sm shadow-lift`}>
+        <h2 id="puzzel-forward-title" className="text-base font-semibold text-white">
+          {t('dialog.title')}
+        </h2>
+        <p className="mt-0.5 truncate text-sidebar-muted">{`#${ticket.reference} · ${ticket.subject}`}</p>
+        <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2">
+          {rows.map(([label, value]) => (
+            <Fragment key={label}>
+              <dt className="text-sidebar-muted">{label}</dt>
+              <dd className="min-w-0 break-words text-slate-100">{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
+        {ticket.draft?.editable && <p className="mt-3 text-sidebar-muted">{t('dialog.noReply')}</p>}
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          <button type="button" className={`${BTN} min-h-[40px]`} onClick={onClose}>
+            {tc('cancel')}
+          </button>
+          <button type="button" data-autofocus className={SEND_ROW_BTN} onClick={onConfirm}>
+            {t('send')}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

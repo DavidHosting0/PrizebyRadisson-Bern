@@ -119,11 +119,23 @@ export function tickKey(tick: Tick, input: { attachments: PuzzelAttachmentMeta[]
 /**
  * offer: the button forwards the mail; wait: it will, but not yet; off: it
  * would, but not for this person or not at all; sending, sent, unclear: how the
- * forward of this visit stands; none: a ticket to answer.
+ * forward stands; none: a ticket to answer (a person can still forward it).
  */
 export type ForwardState = 'none' | 'offer' | 'wait' | 'off' | 'sending' | 'sent' | 'unclear';
 
-/** action: the forward started on this page, if any. waiting: emails or analysis still load. busy: something runs in Puzzel. */
+/**
+ * The forward of the newest mail from outside, when that was the last thing
+ * done with the ticket: also after leaving the page, or started by somebody else.
+ */
+export function lastForward(ticket: Pick<PuzzelTicketDetail, 'status' | 'actions' | 'messages'>): PuzzelAction | null {
+  const last = ticket.actions[0];
+  const newest = Math.max(0, ...ticket.messages.filter((m) => m.direction === 'INBOUND').map((m) => m.puzzelEmailId));
+  if (last?.payload?.forward !== true || last.payload.emailId !== newest) return null;
+  // Opened again since.
+  return last.status === 'SUCCEEDED' && ACTIVE_STATUSES.includes(ticket.status) ? null : last;
+}
+
+/** action: the forward this is about, if there was one. waiting: emails or analysis still load. busy: something runs in Puzzel. */
 export function forwardState(
   ticket: Pick<PuzzelTicketDetail, 'status' | 'permissions' | 'messagesStale' | 'forward'>,
   action: Pick<PuzzelAction, 'status'> | null,

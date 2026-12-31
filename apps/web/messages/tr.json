@@ -2903,15 +2903,21 @@
       "chip": "Fatura talebi değil",
       "title": "Dikkat, bu bir fatura talebi değil.",
       "topics": "Konu: {topics}.",
-      "text": "Yanıt yerine Puzzel e-postayı {to} adresine iletir ve talebi “{status}” yapar.",
+      "text": "Yanıt yerine Puzzel talebi tüm e-postalarıyla {to} adresine iletir ve “{status}” yapar.",
       "send": "İlet ve çöz",
       "sending": "İletiliyor …",
       "sent": "İletildi. Talep çözüldü.",
       "failed": "İletilmedi.",
       "unclear": "Lütfen Puzzel’de kontrol et.",
       "answerInstead": "Bunun yerine kendin yanıtla",
-      "byHand": "{to} adresine ilet ve “{status}” yap",
-      "confirm": "Bu talebin en yeni e-postası {to} adresine iletilsin ve talep “{status}” yapılsın mı?"
+      "button": "İlet",
+      "dialog": {
+        "title": "Bu talep iletilsin mi?",
+        "content": "İçerik",
+        "all": "{count, plural, one {Talebin e-postası} other {Talebin tüm e-postaları (#)}}",
+        "newest": "Talebin en yeni {count} e-postası",
+        "noReply": "Hazırlanan yanıt gönderilmez."
+      }
     },
     "topic": {
       "invoice": "Fatura",

@@ -2903,15 +2903,21 @@
       "chip": "Não pede fatura",
       "title": "Atenção, isto não é um pedido de fatura.",
       "topics": "Tema: {topics}.",
-      "text": "Em vez de uma resposta, o Puzzel reencaminha o e-mail para {to} e põe o ticket em «{status}».",
+      "text": "Em vez de uma resposta, o Puzzel reencaminha o ticket com todos os e-mails para {to} e põe-no em «{status}».",
       "send": "Reencaminhar e resolver",
       "sending": "A reencaminhar …",
       "sent": "Reencaminhado. O ticket está resolvido.",
       "failed": "Não reencaminhado.",
       "unclear": "Verifica no Puzzel.",
       "answerInstead": "Responder tu mesmo",
-      "byHand": "Reencaminhar para {to} e pôr em «{status}»",
-      "confirm": "Reencaminhar o e-mail mais recente deste ticket para {to} e pôr o ticket em «{status}»?"
+      "button": "Reencaminhar",
+      "dialog": {
+        "title": "Reencaminhar este ticket?",
+        "content": "Conteúdo",
+        "all": "{count, plural, one {O e-mail do ticket} other {Todos os # e-mails do ticket}}",
+        "newest": "Os {count} e-mails mais recentes do ticket",
+        "noReply": "A resposta preparada não será enviada."
+      }
     },
     "topic": {
       "invoice": "Fatura",

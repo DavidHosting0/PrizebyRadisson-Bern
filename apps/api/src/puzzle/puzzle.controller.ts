@@ -139,7 +139,7 @@ export class PuzzleController {
     return this.actions.request(id, user, PuzzelActionType.REPLY, payload, key);
   }
 
-  /** Forward the ticket's newest mail to the hotel's general mailbox and resolve the ticket. Where it goes is fixed (FORWARD_TO). */
+  /** Forward the ticket with its conversation to the hotel's general mailbox and resolve it. Only on a person's click; where it goes is fixed (FORWARD_TO). */
   @Post('tickets/:id/forward')
   @HttpCode(HttpStatus.ACCEPTED)
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)

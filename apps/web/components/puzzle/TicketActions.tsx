@@ -27,14 +27,13 @@ import {
   type PuzzelSettableStatus,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
-import { ForwardLink, type Forwarding } from '@/components/puzzle/Forwarding';
 import { SideCard } from '@/components/puzzle/TicketSidebar';
 import { BTN, leaveAfterClick } from '@/components/puzzle/ui';
 
 const isSettable = (s: string): s is PuzzelSettableStatus => (SETTABLE_STATUSES as readonly string[]).includes(s);
 
 /** Ticket view: the "In Puzzel" section of the sidebar. */
-export function TicketActionPanel({ ticket, forwarding, loc }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; loc: string }) {
+export function TicketActionPanel({ ticket, loc }: { ticket: PuzzelTicketDetail; loc: string }) {
   const t = useTranslations('puzzle.actions');
   const tp = useTranslations('puzzle');
   const queryClient = useQueryClient();
@@ -100,7 +99,6 @@ export function TicketActionPanel({ ticket, forwarding, loc }: { ticket: PuzzelT
               {t('statusApply')}
             </button>
           </div>
-          <ForwardLink ticket={ticket} forwarding={forwarding} disabled={busy || request.isPending} />
           {request.isError && <p className="text-[#E08A8A]">{apiErrorText(request.error, tp('actionFailed'))}</p>}
         </div>
       )}

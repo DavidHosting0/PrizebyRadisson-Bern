@@ -2,8 +2,9 @@
  * Mails that are not about an invoice or a payment go on to the hotel's general
  * mailbox: a cancellation, a complaint, a lost item, a question, an agency that
  * wants a reservation (re)confirmed. Which tickets that is, and the mail that
- * goes out. Pure functions, no database, no
- * network; PuzzelActionsService sends it when a person clicks.
+ * goes out, with the whole conversation. A person can forward any other ticket
+ * the same way. Pure functions, no database, no network; PuzzelActionsService
+ * sends it, and only when a person clicks (the user's rule, 2026-12-31).
  */
 import { ActionInputError, isTicketStatus, type SettableStatus } from './puzzel-actions-logic';
 import type { PuzzelTicketStatus } from '@prisma/client';
@@ -80,38 +81,63 @@ export const isForwardDue = (category: string, d: Parameters<typeof isForForward
 // The mail
 // ---------------------------------------------------------------------------
 
-export type ForwardedMail = { fromName: string | null; fromAddress: string | null; sentAtText: string | null; subject: string | null; bodyText: string };
+export type ForwardedMail = { fromName: string | null; fromAddress: string | null; sentAtText: string | null; subject: string | null; bodyText: string; attachmentCount?: number };
 
 const senderOf = (m: ForwardedMail) => [m.fromName, m.fromAddress ? `<${m.fromAddress}>` : null].filter(Boolean).join(' ') || 'unknown';
 
 /** Above the forwarded mail. An answer to it would come back to billing, so the sender's address stands there. */
 export const forwardIntro = (m: ForwardedMail): string =>
-  `Hello team,\n\nthis e-mail reached our billing mailbox, but it is for the hotel team. Please answer the sender directly: ${m.fromAddress ?? senderOf(m)}\n\nThank you`;
+  `Hello team,\n\nthis ticket reached our billing mailbox, but it is for the hotel team. Please answer the sender directly: ${m.fromAddress ?? senderOf(m)}\n\nThe conversation is below.\n\nThank you`;
 
 const lettersOf = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const lettersOfHtml = (html: string) => lettersOf(textContent(parseHtml(html)));
+/** A line this long is not in another mail by chance. */
+const TELLING = 15;
 
 /** Does the draft already hold the mail? Most of its first lines are enough: Puzzel may cut or fold the rest. */
 export function holdsMail(draftBody: string, bodyText: string): boolean {
-  const have = lettersOf(textContent(parseHtml(draftBody)));
-  const lines = bodyText.split('\n').map(lettersOf).filter((l) => l.length >= 15);
+  const have = lettersOfHtml(draftBody);
+  const lines = bodyText.split('\n').map(lettersOf).filter((l) => l.length >= TELLING);
   const probes = lines.length ? lines.slice(0, 6) : [lettersOf(bodyText)].filter(Boolean);
   return probes.length > 0 && probes.filter((p) => have.includes(p)).length * 2 > probes.length;
 }
 
 const quotedMail = (m: ForwardedMail): string => {
-  const head = [`From: ${senderOf(m)}`, m.sentAtText && `Sent: ${m.sentAtText}`, m.subject && `Subject: ${m.subject}`].filter(Boolean) as string[];
+  const head = [`From: ${senderOf(m)}`, m.sentAtText && `Sent: ${m.sentAtText}`, m.subject && `Subject: ${m.subject}`, m.attachmentCount && `Attachments: ${m.attachmentCount} (only in Puzzel)`].filter(Boolean) as string[];
   return `<hr><p>${head.map(escapeHtml).join('<br>')}</p>${replyTextToHtml(m.bodyText)}`;
 };
 
 /**
- * The send form of a forward draft: only our address gets it, our text stands
- * on top, and the mail below it. Puzzel puts the mail there itself; if it is
- * missing, it is added, so that nobody gets a forward without its mail.
+ * The ticket's other mails, for below the forwarded one. shown: the letters of
+ * what is there already. People quote what they answer: a mail that stands there
+ * line by line is not repeated.
  */
-export function buildForwardSend(draft: PuzzelDraft, mail: ForwardedMail, payload: Pick<ForwardPayload, 'to'>, newStatus: Parameters<typeof buildReplySend>[2], signer: string): string {
+function conversation(others: ForwardedMail[], shown: string): string {
+  const parts: string[] = [];
+  for (const m of others) {
+    const lines = m.bodyText.split('\n').map(lettersOf).filter(Boolean);
+    if (lines.some((l) => l.length >= TELLING) && lines.every((l) => shown.includes(l))) continue;
+    parts.push(quotedMail(m));
+    shown += lettersOf(m.bodyText);
+  }
+  return parts.join('');
+}
+
+/** What is forwarded: the mail, the others of its ticket (newest first), and whether these are all. */
+export type ForwardedTicket = { mail: ForwardedMail; others: ForwardedMail[]; complete: boolean };
+
+/**
+ * The send form of a forward draft: only our address gets it, our text stands
+ * on top, then the mail, then the rest of the conversation. Puzzel puts the
+ * mail there itself; if it is missing, it is added, so that nobody gets a
+ * forward without its mail.
+ */
+export function buildForwardSend(draft: PuzzelDraft, { mail, others, complete }: ForwardedTicket, payload: Pick<ForwardPayload, 'to'>, newStatus: Parameters<typeof buildReplySend>[2], signer: string): string {
   const pairs: FormPair[] = draft.pairs.filter(([k]) => !['to[]', 'cc[]', 'bcc[]'].includes(k));
   pairs.push(...payload.to.map((address): FormPair => ['to[]', address]));
   const body = pairs.find(([k]) => k === BODY_FIELD)?.[1] ?? '';
-  const own = replyTextToHtml(forwardIntro(mail)) + (holdsMail(body, mail.bodyText) ? '' : quotedMail(mail));
-  return buildReplySend({ ...draft, pairs }, own, newStatus, signer);
+  const held = holdsMail(body, mail.bodyText);
+  const own = replyTextToHtml(forwardIntro(mail)) + (held ? '' : quotedMail(mail));
+  const rest = conversation(others, lettersOfHtml(body) + (held ? '' : lettersOf(mail.bodyText))) + (complete ? '' : '<hr><p>Older messages are only in Puzzel.</p>');
+  return buildReplySend({ ...draft, pairs: pairs.map(([k, v]): FormPair => [k, k === BODY_FIELD ? v + rest : v]) }, own, newStatus, signer);
 }

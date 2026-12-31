@@ -713,6 +713,29 @@ export const TEST_MAILS: TestMail[] = [
     requests: [{ action: 'payment_refund', reservation: { bookingReference: 'TRV 5582034' }, goal: { found: 'doubleCharge' }, sender: 'stranger' }],
   },
   {
+    id: 'which-card-was-charged',
+    about: 'A booking portal asks which card was charged: the invoice answers that. Its own ticket number is no booking number',
+    subject: '[Ticket#5550012345] Buchung 7340055128 / Abreise 26.11.2026',
+    from: { name: 'Musterportal Abrechnung', address: 'abrechnung@musterportal.example.com' },
+    signed: { name: 'Petra Vorlage', company: 'Musterportal GmbH' },
+    mails: [
+      {
+        sent: '2026-12-10',
+        body: 'Sehr geehrte Damen und Herren,\n\nkönnten Sie uns bitte sagen, ob Sie die Kreditkarte des Gastes oder eine Kreditkarte von Musterportal belastet haben? Wir möchten den Vorgang prüfen.\n\nMit freundlichen Grüssen\nPetra Vorlage\nMusterportal GmbH, Abrechnung',
+      },
+    ],
+    topic: 'invoice',
+    requests: [
+      {
+        action: 'resend_only',
+        reservation: { bookingReference: '7340055128', bookingPlatform: 'Musterportal', departureDate: '2026-11-26' },
+        goal: { found: 'portalCard' },
+        sender: 'company',
+        later: 'EMMA',
+      },
+    ],
+  },
+  {
     id: 'platform-number-only',
     about: 'Only a Booking.com number that is not on the stored reservation',
     subject: 'Invoice booking 4417.882.310',

@@ -2903,15 +2903,21 @@
       "chip": "No pide factura",
       "title": "Atención, no es una solicitud de factura.",
       "topics": "Tema: {topics}.",
-      "text": "En lugar de responder, Puzzel reenvía el correo a {to} y pone el ticket en «{status}».",
+      "text": "En lugar de responder, Puzzel reenvía el ticket con todos sus correos a {to} y lo pone en «{status}».",
       "send": "Reenviar y resolver",
       "sending": "Reenviando …",
       "sent": "Reenviado. El ticket está resuelto.",
       "failed": "No reenviado.",
       "unclear": "Compruébalo en Puzzel.",
       "answerInstead": "Responder tú mismo",
-      "byHand": "Reenviar a {to} y poner en «{status}»",
-      "confirm": "¿Reenviar el último correo de este ticket a {to} y poner el ticket en «{status}»?"
+      "button": "Reenviar",
+      "dialog": {
+        "title": "¿Reenviar este ticket?",
+        "content": "Contenido",
+        "all": "{count, plural, one {El correo del ticket} other {Los # correos del ticket}}",
+        "newest": "Los {count} correos más recientes del ticket",
+        "noReply": "La respuesta preparada no se enviará."
+      }
     },
     "topic": {
       "invoice": "Factura",

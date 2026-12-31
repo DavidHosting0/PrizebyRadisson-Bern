@@ -7,7 +7,7 @@ import { useLocale } from '@/lib/locale-context';
 import { AppPageChrome, AppPageBody } from '@/components/nav/AppPageChrome';
 import { AppChromeTools } from '@/components/nav/AppChromeTools';
 import { TicketActionPanel, assignedByName } from '@/components/puzzle/TicketActions';
-import { ForwardBanner, useForwarding } from '@/components/puzzle/Forwarding';
+import { ForwardBanner, ForwardButton, useForwarding } from '@/components/puzzle/Forwarding';
 import { TicketThread } from '@/components/puzzle/TicketThread';
 import { RelatedCard, ReservationCard, TaskCard, TicketInfoCard } from '@/components/puzzle/TicketSidebar';
 import { PrepareAhead } from '@/components/puzzle/SendRow';
@@ -18,7 +18,8 @@ import { ACTIVE_STATUSES, REPLY_STATUSES } from '@/lib/puzzel-review';
 
 /**
  * Step 2: read the emails and what the AI made of them. Top right, or Enter,
- * leads to the prepared reply; a mail that is not about an invoice is forwarded instead.
+ * leads to the prepared reply; a mail that is not about an invoice is forwarded
+ * instead. Any other ticket can be forwarded with the button beside it.
  */
 export default function PuzzelTicketPage() {
   const ticketId = String(useParams().ticketId ?? '');
@@ -62,13 +63,14 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
             {ticket && <OpenInPuzzel href={ticket.ticketUrl} />}
             <AppChromeTools />
             {ticket && nextId && !leadsOn && <SkipLink href={nextHref} label={t('review.next')} />}
-            {ticket && leadsOn && !forwarded && canAnswer && <SkipLink href={answerHref} label={t('detail.answer')} />}
+            {ticket && <ForwardButton ticket={ticket} forwarding={forwarding} disabled={loadingEmails || actionBusy} />}
+            {ticket && leadsOn && canAnswer && <SkipLink href={answerHref} label={t('detail.answer')} />}
             {!ticket ? null : leadsOn ? (
               <NextStepButton label={t(nextId ? 'review.next' : 'review.toList')} href={nextHref} />
             ) : forwards ? (
               <NextStepButton
                 label={t(forwarding.state === 'sending' ? 'forward.sending' : 'forward.send')}
-                onClick={forwarding.send}
+                onClick={() => forwarding.send()}
                 disabled={!forwarding.ready}
                 busy={forwarding.state === 'sending'}
               />
@@ -130,7 +132,7 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
               <ReservationCard ticket={ticket} found={ticket.draft?.reservations ?? null} analyzing={analyzing} loc={loc} />
               <RelatedCard ticket={ticket} loc={loc} />
               <TicketInfoCard ticket={ticket} takenOverBy={assignedByName(ticket)} loc={loc} />
-              <TicketActionPanel ticket={ticket} forwarding={forwarding} loc={loc} />
+              <TicketActionPanel ticket={ticket} loc={loc} />
             </aside>
           </div>
         )}

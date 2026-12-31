@@ -680,7 +680,23 @@ export function notFoundGap(r: ReservationKeys): { tried: string; ask: string } 
   return { tried: tried.join(', '), ask: ask.join(', ') };
 }
 
-/** Requests whose answer needs an invoice PDF (a copy, a corrected or a new one). */
+/**
+ * What stands on an invoice from EMMA, for both prompts: a question that one of
+ * these answers is answered with the invoice. The card is from the user
+ * (2026-12-31), the rest was seen on real invoices. Add only what is really there:
+ * the reply tells the guest to look for it.
+ */
+export const ON_THE_INVOICE = [
+  'Empfänger mit Adresse, dazu USt-IdNr. und Firmennummer, wenn hinterlegt',
+  'Rechnungsnummer und Rechnungsdatum',
+  'Name des Gastes',
+  'Reservierungsnummer und Buchungsnummer (Voucher)',
+  'jede Leistung einzeln mit Datum und Betrag (z. B. Zimmer, City Tax)',
+  'Mehrwertsteuer mit Satz und Gesamtbetrag',
+  'die letzten vier Ziffern der belasteten Karte',
+].join('; ');
+
+/** Requests whose answer needs an invoice PDF (a copy, a corrected or a new one, or one that answers a question). */
 export function requestsNeedingInvoice(requests: GuestRequest[]): GuestRequest[] {
   return requests.filter(
     (r) =>

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
-import { PuzzelAiNotConfiguredError, PuzzelAiService, type PuzzelAiInput } from './puzzel-ai.service';
+import { PuzzelAiNotConfiguredError, PuzzelAiService, buildSystemPrompt, type PuzzelAiInput } from './puzzel-ai.service';
 import {
+  ON_THE_INVOICE,
   emptyReservation,
   normalizeAnalysisDetails,
   type AnalysisDetails,
@@ -312,6 +313,19 @@ test('the prompt explains whose invoice it is, without the reason', () => {
   assert.match(prompt, /"Rechnung: kommt von <Plattform>"/);
   assert.match(prompt, /"Rechnung: im Anhang, eine weitere kommt von <Plattform>"/);
   assert.match(prompt, /keine Beträge, Preisunterschiede oder Kommissionen erwähnen/);
+});
+
+test('both prompts know what stands on the invoice', () => {
+  const [analysis, reply] = [buildSystemPrompt('Test Hotel'), buildReplySystemPrompt('Test Hotel')];
+  for (const prompt of [analysis, reply]) {
+    assert.ok(prompt.includes(ON_THE_INVOICE));
+    assert.match(prompt, /letzten vier Ziffern der belasteten Karte/);
+  }
+  // A question the invoice answers brings the invoice; a dispute does not.
+  assert.match(analysis, /resend_only \(nur erneut senden, oder eine Frage, die die Rechnung beantwortet\)/);
+  assert.match(analysis, /Das gilt nicht, wenn er einen Fehler meldet, etwas bestreitet, Geld zurück/);
+  // The reply says where it stands, and never what: it does not know.
+  assert.match(reply, /nie Ziffern, Beträge oder Daten daraus nennen und nie vermuten, wem die Karte gehört/);
 });
 
 test('replyDue: once per analysis, and again only for a draft that asks for something now known', () => {

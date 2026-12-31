@@ -246,7 +246,7 @@ export class PuzzelActionsService implements OnModuleInit {
     return action;
   }
 
-  /** Queue forwarding the ticket's newest mail from outside to FORWARD_TO; the ticket is resolved with it. */
+  /** Queue forwarding the ticket's newest mail from outside, with the conversation, to FORWARD_TO; the ticket is resolved with it. */
   async requestForward(ticketId: string, user: Actor, seen: Pick<ForwardPayload, 'seenStatus' | 'seenEmailId'>, dedupeKey: string): Promise<PuzzelAction> {
     const mail = await this.prisma.puzzelTicketMessage.findFirst({
       where: { ticketId, direction: 'INBOUND' },
@@ -601,16 +601,23 @@ export class PuzzelActionsService implements OnModuleInit {
   }
 
   /**
-   * Forward the ticket's mail to FORWARD_TO and resolve the ticket. Puzzel's
-   * forward draft has no recipient of its own; if it has one, it is not the
-   * draft we meant and nothing is sent.
+   * Forward the ticket's mail with the rest of the conversation to FORWARD_TO
+   * and resolve the ticket. Puzzel's forward draft has no recipient of its own;
+   * if it has one, it is not the draft we meant and nothing is sent.
    */
   private async forward(client: PuzzelHttpWriter, ticket: TicketRef, payload: ForwardPayload, action: PuzzelAction): Promise<ActionResult> {
     const ref = ticket.reference;
-    const mail = await this.prisma.puzzelTicketMessage.findFirst({
-      where: { ticketId: ticket.id, puzzelEmailId: payload.emailId },
-      select: { fromName: true, fromAddress: true, sentAtText: true, subject: true, bodyText: true },
+    const { messages, messagesComplete } = await this.prisma.puzzelTicket.findUniqueOrThrow({
+      where: { id: ticket.id },
+      select: {
+        messagesComplete: true,
+        messages: {
+          orderBy: { puzzelEmailId: 'desc' },
+          select: { puzzelEmailId: true, fromName: true, fromAddress: true, sentAtText: true, subject: true, bodyText: true, attachmentCount: true },
+        },
+      },
     });
+    const mail = messages.find((m) => m.puzzelEmailId === payload.emailId);
     if (!mail?.bodyText.trim()) throw new ActionFailedError('Der Text der E-Mail fehlt. Bitte die E-Mails neu laden. Nicht weitergeleitet.');
     const { signedAs, page } = await this.readyToSend(client, ticket, payload, action);
     const url = pickForwardUrl(page.forwardUrls, payload.emailId);
@@ -623,7 +630,8 @@ export class PuzzelActionsService implements OnModuleInit {
       throw new ActionFailedError(`Puzzel hat beim Weiterleiten schon andere Empfänger eingetragen (${others.join(', ')}). Nicht weitergeleitet. ${LEFTOVER_DRAFT}`);
     }
     const emailId = draft.sendUrl.split('/').pop() ?? '';
-    const body = buildForwardSend(draft, mail, payload, statusName(payload.newStatus), signedAs);
+    const conversation = { mail, others: messages.filter((m) => m !== mail), complete: messagesComplete };
+    const body = buildForwardSend(draft, conversation, payload, statusName(payload.newStatus), signedAs);
     const done = await this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, forwardedTo: payload.to.join(', ') }, LEFTOVER_DRAFT);
     await this.makeSureOfStatus(client, ref, payload.newStatus);
     return done;
