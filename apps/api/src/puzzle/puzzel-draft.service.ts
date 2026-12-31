@@ -80,13 +80,12 @@ function sinceFetched(reservations: Prisma.JsonValue | null, d: Pick<AnalysisDet
   const results = d.reservationSearch?.results ?? [];
   const now = staysToInvoice(results, invoiceTargets(d.requests));
   const confirmed = results.flatMap(confirmedStays).map((s) => s.reservationId);
-  /** Of another request too, or no longer: other wishes belong on the invoice. Not known for one fetched before this was kept. */
   const requestsNow = (f: Partial<FoundReservation>) => now.find((s) => s.reservationId === f?.reservationId)?.requests ?? [];
   return {
     /** Confirmed after the invoices of the others were fetched. */
     added: fetched.length ? now.filter((s) => !fetched.some((f) => String(f?.reservationId) === s.reservationId)) : [],
-    /** No longer confirmed, or not for each of the requests it was fetched for. */
-    gone: fetched.some((f) => !confirmed.includes(String(f?.reservationId)) || (f.requests ?? []).some((i) => !requestsNow(f).includes(i))),
+    /** No longer confirmed, or not for each of the requests it was fetched for: other wishes belong on it. Fetched before all of them were kept: the first one is known. */
+    gone: fetched.some((f) => !confirmed.includes(String(f?.reservationId)) || (f.requests ?? [f.requestIndex!]).some((i) => !requestsNow(f).includes(i))),
     /** Confirmed for one more request. */
     shared: fetched.filter((f) => f.requests && requestsNow(f).some((i) => !f.requests!.includes(i))).map((f) => String(f.reservationId)),
   };
@@ -361,7 +360,8 @@ export class PuzzelDraftService implements OnModuleInit {
     const byHand = more
       ? await this.prisma.puzzelAttachment.count({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: { not: null } } })
       : 0;
-    if (gone || (more && !byHand)) {
+    const again = gone || (more && !byHand);
+    if (again) {
       await this.prisma.$transaction([
         this.prisma.puzzelAttachment.deleteMany({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE } }),
         this.prisma.puzzelReplyDraft.updateMany({
@@ -381,7 +381,7 @@ export class PuzzelDraftService implements OnModuleInit {
         data: { invoiceStep: PuzzelInvoiceStep.TODO, invoiceNote: null },
       });
     }
-    await this.prepareInvoice(draft.id, invoices);
+    await this.prepareInvoice(draft.id, invoices, { again });
   }
 
   /**
@@ -401,8 +401,12 @@ export class PuzzelDraftService implements OnModuleInit {
     for (const id of ticketIds) await this.reservationsDecided(id);
   }
 
-  /** Run the invoice step if the draft needs one and has none yet. Never throws. */
-  private async prepareInvoice(draftId: string, invoices: PuzzelInvoiceBridge, opts: { asItIs?: boolean } = {}): Promise<void> {
+  /**
+   * Run the invoice step if the draft needs one and has none yet. Never throws.
+   * again: the fetched invoices were just removed; a PDF that a person attached
+   * beside them does not stand in for them.
+   */
+  private async prepareInvoice(draftId: string, invoices: PuzzelInvoiceBridge, opts: { asItIs?: boolean; again?: boolean } = {}): Promise<void> {
     /** The step this call has started, while the draft was not rewritten and nobody else has finished it. */
     let same: Prisma.PuzzelReplyDraftWhereInput | null = null;
     try {
@@ -418,7 +422,7 @@ export class PuzzelDraftService implements OnModuleInit {
       const send = sendStateOf(draft.sentAction?.status);
       if (send !== 'none' && send !== 'failed') return;
       if (draft.invoiceStep === PuzzelInvoiceStep.NOT_NEEDED || draft.invoiceStep === PuzzelInvoiceStep.RUNNING) return;
-      if (draft.attachments.length) {
+      if (draft.attachments.length && !opts.again) {
         if (draft.invoiceStep !== PuzzelInvoiceStep.DONE) {
           await this.prisma.puzzelReplyDraft.update({ where: { id: draftId }, data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: null } });
         }

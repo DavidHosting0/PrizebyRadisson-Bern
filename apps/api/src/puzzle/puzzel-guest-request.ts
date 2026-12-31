@@ -291,7 +291,7 @@ export type StoredSearchResult = {
   more: SearchHit[];
   /** A person said that this is the one; it was not searched for. */
   confirmed: boolean;
-  /** Not for this request, a person said, but another request of the ticket has it (its reservation number). */
+  /** Reservation numbers a person has said are not for this request; another one of the ticket can have them. */
   notThis?: string[];
   candidates: SearchHit[];
   /** Only for a found reservation; null when it was not compared (searches from before the check). With several: one that does not fit, if there is one. */

@@ -799,6 +799,19 @@ test('one more reservation is confirmed later: its invoice comes too, but a file
   assert.equal(draft.invoiceNote, 'Noch nicht angehängt: die Rechnung zu Reservierung 0100000003. Bitte im Rechnungs-Editor anhängen.');
 });
 
+test('a PDF of a person beside the invoices does not stand in for them when another reservation comes or goes', async () => {
+  const { service, draft, files, found } = draftService();
+  found('0100000001', true)[0].more = [hit('0100000002')];
+  await service.reservationsDecided('t1');
+  files.push({ source: 'UPLOAD', fileName: 'parkbeleg.pdf', mimeType: 'application/pdf', uploadedByUserId: 'u1' });
+  found('0100000001', true)[0].more = [];
+  await service.reservationsDecided('t1');
+  assert.deepEqual([draft.invoiceStep, files.map((f) => f.fileName).sort()], ['DONE', ['0100000001.pdf', 'parkbeleg.pdf']]);
+  found('0100000001', true)[0].more = [hit('0100000003')];
+  await service.reservationsDecided('t1');
+  assert.deepEqual([draft.invoiceStep, files.map((f) => f.fileName).sort()], ['DONE', ['0100000001.pdf', '0100000003.pdf', 'parkbeleg.pdf']]);
+});
+
 test('a reservation of two requests: its invoice is made again when one of them no longer has it, or has it too', async () => {
   const { service, draft, files, asked, found } = draftService(true, request({}, 'resend_only'), request({}, 'resend_only'));
   const of = (...ids: (string | null)[]) => {
