@@ -706,7 +706,7 @@ export function requestsNeedingInvoice(requests: GuestRequest[]): GuestRequest[]
       r.action === 'resend_only' ||
       r.action === 'correct_and_reissue' ||
       r.action === 'new_or_additional_invoice' ||
-      (r.action === 'vat_tax_legal' && r.changes.length > 0),
+      (r.action === 'vat_tax_legal' && (r.changes.length > 0 || r.question)),
   );
 }
 

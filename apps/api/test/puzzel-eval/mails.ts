@@ -760,6 +760,25 @@ export const TEST_MAILS: TestMail[] = [
     ],
   },
   {
+    id: 'complaint-and-invoice',
+    about: 'Complains and wants the invoice of the same stay: two entries for one reservation',
+    subject: 'Aufenthalt Anfang Dezember',
+    from: guest('Regula Zwahlen', 'regula.zwahlen'),
+    mails: [
+      {
+        sent: '2026-12-09',
+        body: 'Guten Tag\n\nIch war vom 1. bis 3. Dezember 2026 bei Ihnen. Der Lift war beide Tage defekt, das war mühsam. Bitte senden Sie mir ausserdem noch die Rechnung.\n\nFreundliche Grüsse\nRegula Zwahlen',
+      },
+    ],
+    topic: 'invoice',
+    requests: (['complaint', 'resend_only'] as const).map((action) => ({
+      action,
+      reservation: { guestName: 'Regula Zwahlen', arrivalDate: '2026-12-01', departureDate: '2026-12-03' },
+      goal: { found: 'brokenLift' as const },
+      sender: 'name' as const,
+    })),
+  },
+  {
     id: 'platform-number-only',
     about: 'Only a Booking.com number that is not on the stored reservation',
     subject: 'Invoice booking 4417.882.310',

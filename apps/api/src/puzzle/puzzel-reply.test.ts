@@ -337,11 +337,32 @@ test('a question is answered with our invoice, but not when a platform sends it'
   assert.deepEqual(outcome(known()), ['beantwortet die Rechnung im Anhang', 'invoice_attached', 'RESOLVED']);
   const by = (ours: boolean) => ({ platformInvoices: [{ reservationId: '0100000001', platform: 'Expedia', ours }] });
   assert.deepEqual(outcome(known(by(false))), ['das Hotel prüft sie', 'answer_only', 'PENDING']);
-  assert.deepEqual(outcome(known(by(true))), ['das Hotel prüft sie', 'invoice_attached', 'PENDING']);
+  assert.deepEqual(outcome(known(by(true))), ['beantwortet die Rechnung im Anhang, ausser für das im Voraus über die Plattform Bezahlte; das prüft das Hotel', 'invoice_attached', 'PENDING']);
   // Somebody who only wants the invoice of a platform is told where it comes from, and that is all.
   assert.deepEqual(outcome(known(by(false), request(NAME_AND_DATE))), [undefined, 'answer_only', 'RESOLVED']);
   // A disputed charge is not settled by an invoice.
   assert.match(replyInstructions(known({}, { ...asks, action: 'payment_refund' })), /Rechnung: keine im Anhang/);
+  // The VAT rate stands on the invoice, a tax form does not.
+  assert.deepEqual(outcome(known({}, { ...asks, action: 'vat_tax_legal' })).slice(0, 2), ['beantwortet die Rechnung im Anhang', 'invoice_attached']);
+  assert.equal(expectedReplyKind(known({}, request(NAME_AND_DATE, { action: 'vat_tax_legal' }))), null);
+});
+
+test('a reply that asks for details never says that something is attached', () => {
+  const asks = { ...request(NAME_AND_DATE), question: true };
+  const found = { ...result(0, 'found'), confirmed: true };
+  const noAddress = { ...asks, changes: [{ field: 'company_name' as const, value: 'Beispiel AG', note: null }] };
+  const cases = [
+    details([asks], [found], { missingInfo: ['Adresse der Firma'] }),
+    details([noAddress], [found], { missingInfo: ['Adresse der Firma'] }),
+    details([asks, request({ guestName: 'Ben Beispiel', arrivalDate: '2026-11-12' })], [found, result(1, 'not_found')]),
+  ];
+  for (const d of cases) {
+    const state = replyInstructions(d);
+    assert.match(state, /Art der Antwort: ask_for_details\nIm Anhang: nichts/);
+    assert.match(state, /Frage zur Rechnung: beantwortet die Rechnung, die nach den fehlenden Angaben kommt/);
+    assert.doesNotMatch(state, /beantwortet die Rechnung im Anhang/);
+  }
+  assert.doesNotMatch(replyInstructions(details([asks], [found])), /Im Anhang: nichts/);
 });
 
 test('replyDue: once per analysis, and again only for a draft that asks for something now known', () => {

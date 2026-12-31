@@ -199,6 +199,7 @@ test('lastForward: a forward is recognised on every visit, until the guest write
   // The guest's new mail is why it failed: the reason stays.
   assert.equal(of([forward('FAILED', 690)], { status: 'OPEN' }), 'FAILED');
   assert.equal(of([forward('FAILED', 690)]), null, 'dealt with since');
+  assert.equal(of([forward('FAILED')]), 'FAILED', 'resolved in Puzzel by somebody else meanwhile: it did not go out');
 });
 
 test('an invoice step that got stuck no longer counts as running', () => {

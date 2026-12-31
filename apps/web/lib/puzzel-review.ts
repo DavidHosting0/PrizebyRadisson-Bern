@@ -133,10 +133,10 @@ export type ForwardState = 'none' | 'offer' | 'wait' | 'off' | 'sending' | 'sent
 export function lastForward(ticket: Pick<PuzzelTicketDetail, 'status' | 'actions' | 'messages'>): PuzzelAction | null {
   const last = ticket.actions[0];
   const active = ACTIVE_STATUSES.includes(ticket.status);
-  // A new mail from the guest is what stops a forward most often: the reason must stay readable after it.
-  if (last?.payload?.forward === true && last.status === 'FAILED') return active ? last : null;
   const newest = Math.max(0, ...ticket.messages.filter((m) => m.direction === 'INBOUND').map((m) => m.puzzelEmailId));
-  if (last?.payload?.forward !== true || last.payload.emailId !== newest) return null;
+  if (last?.payload?.forward !== true) return null;
+  // A new mail from the guest is what stops a forward most often: the reason must stay readable after it.
+  if (last.payload.emailId !== newest) return last.status === 'FAILED' && active ? last : null;
   // Opened again since.
   return last.status === 'SUCCEEDED' && active ? null : last;
 }

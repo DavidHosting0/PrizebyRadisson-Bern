@@ -116,6 +116,10 @@ test('a mail that Puzzel leaves out of the draft is added, as text and not as HT
   assert.equal(holdsMail(FORWARDED_BODY, MAIL.bodyText), true);
   assert.equal(holdsMail('<p>Front Office Bern</p>', MAIL.bodyText), false);
   assert.equal(holdsMail('', 'ok'), false);
+  // A reminder that begins like the first mail is not the first mail.
+  const first = 'Dear reservations team, please reconfirm the following booking for our guest, who arrives with you next week, in writing.';
+  assert.equal(holdsMail(`<p>${first}</p>`, `${first} Second reminder!`, [first]), false);
+  assert.equal(holdsMail(`<p>${first} Second reminder!</p>`, `${first} Second reminder!`, [first]), true);
   const [text] = values(buildForwardSend(draftWith(''), alone, { to: [FORWARD_TO] }, 'resolved', 'Anna Beispiel'), BODY_FIELD);
   assert.match(text, /From: Reconfirmation Team &lt;reconfirmation@travel\.example\.com&gt;<br>Sent: 26 Dec 2026 10:15<br>Subject: Reconfirmation abc123/);
   assert.match(text, /please confirm in writing[\s\S]*Max Muster[\s\S]*Thank you &lt;very&gt; much/);

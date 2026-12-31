@@ -97,11 +97,14 @@ const TELLING = 15;
 /**
  * Does the draft already hold the mail? Its beginning in one piece is enough:
  * Puzzel may cut or fold the rest. When in doubt no: a mail shown twice is
- * better than one that is missing.
+ * better than one that is missing. When another mail of the ticket begins the
+ * same way (a template, a reminder), the whole text has to be there.
  */
-export function holdsMail(draftBody: string, bodyText: string): boolean {
-  const start = lettersOf(bodyText).slice(0, 80);
-  return start.length >= TELLING && lettersOfHtml(draftBody).includes(start);
+export function holdsMail(draftBody: string, bodyText: string, others: readonly string[] = []): boolean {
+  const letters = lettersOf(bodyText);
+  const start = letters.slice(0, 80);
+  const telling = others.some((o) => lettersOf(o).startsWith(start)) ? letters : start;
+  return start.length >= TELLING && lettersOfHtml(draftBody).includes(telling);
 }
 
 const quotedMail = (m: ForwardedMail): string => {
@@ -139,7 +142,7 @@ export function buildForwardSend(draft: PuzzelDraft, { mail, others, complete }:
   const pairs: FormPair[] = draft.pairs.filter(([k]) => !['to[]', 'cc[]', 'bcc[]'].includes(k));
   pairs.push(...payload.to.map((address): FormPair => ['to[]', address]));
   const body = pairs.find(([k]) => k === BODY_FIELD)?.[1] ?? '';
-  const held = holdsMail(body, mail.bodyText);
+  const held = holdsMail(body, mail.bodyText, others.map((o) => o.bodyText));
   const own = replyTextToHtml(forwardIntro(mail)) + (held ? '' : quotedMail(mail));
   const rest = conversation(others, `${lettersOfHtml(body)} ${held ? '' : lettersOf(mail.bodyText)}`) + (complete ? '' : '<hr><p>Older messages are only in Puzzel.</p>');
   return buildReplySend({ ...draft, pairs: pairs.map(([k, v]): FormPair => [k, k === BODY_FIELD ? v + rest : v]) }, own, newStatus, signer);

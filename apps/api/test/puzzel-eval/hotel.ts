@@ -80,6 +80,7 @@ export const STAYS = {
   doubleCharge: stay('NOVOTNY, JAN', '2026-11-29', '2026-12-01', '537', { client: 'Trivago', bookingFile: 'TRV-5582034' }),
   otaNumber: stay('ANDERSSON, LINNEA', '2026-11-14', '2026-11-16', '538', { client: 'Booking.com', platformNumber: '4417882310' }),
   disputedCharge: stay('BLENKINSOP, HARRIET', '2026-11-28', '2026-11-30', '597'),
+  brokenLift: stay('ZWAHLEN, REGULA', '2026-12-01', '2026-12-03', '598'),
   portalCard: stay('RUCKSTUHL, FERDINAND', '2026-11-24', '2026-11-26', '596', { client: 'Musterportal GmbH', platformNumber: '7340055128' }),
   invoiceOnly: stay('KAUFMANN, RETO', '2026-11-04', '2026-11-05', '539', { invoices: ['880412'] }),
   emailOnly: stay('FANKHAUSER, MIRJAM', '2026-12-03', '2026-12-04', '540', { mails: ['mirjam.fankhauser@example.com'] }),

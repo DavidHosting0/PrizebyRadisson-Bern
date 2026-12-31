@@ -46,7 +46,7 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
   const leadsOn = forwarded || (answered && nextId !== null);
   const nextHref = nextId ? `/r/puzzle/${encodeURIComponent(nextId)}` : listHref;
   useNextStepKey(
-    () => (leadsOn ? router.push(nextHref) : forwards ? forwarding.send() : router.push(answerHref)),
+    () => (leadsOn ? router.push(nextHref) : forwards ? ticket && forwarding.send(ticket) : router.push(answerHref)),
     leadsOn || (forwards ? forwarding.ready : canAnswer),
   );
 

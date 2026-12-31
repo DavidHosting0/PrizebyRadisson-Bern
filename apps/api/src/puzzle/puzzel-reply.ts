@@ -253,8 +253,12 @@ Steht bei einer Anfrage "Rechnung: noch keine vorhanden", hat das Hotel zu diese
 
 Steht bei einer Anfrage "Frage zur Rechnung", will der Absender etwas wissen, z. B. welche Karte belastet wurde. Auf der Rechnung des Hotels steht: ${ON_THE_INVOICE}.
 - "Frage zur Rechnung: beantwortet die Rechnung im Anhang": Auf die Frage eingehen und sagen, was er dort findet, z. B.: "Im Anhang finden Sie die Rechnung. Wurde eine Karte belastet, stehen darauf deren letzte vier Ziffern; so können Sie prüfen, ob es die Karte des Gastes oder Ihre Firmenkarte war."
-- "Frage zur Rechnung: das Hotel prüft sie": Schreiben, dass das Hotel die Frage prüft und sich dazu meldet. Dafür nicht an die Plattform verweisen, und nicht schreiben, dass eine Rechnung im Anhang sie beantwortet: Die zeigt nur, was vor Ort bezahlt wurde.
+- "… ausser für das im Voraus über die Plattform Bezahlte; das prüft das Hotel": Beides schreiben: was er auf der Rechnung im Anhang findet, und dass das Hotel es prüft und sich meldet, falls er das im Voraus Bezahlte meint.
+- "Frage zur Rechnung: das Hotel prüft sie": Schreiben, dass das Hotel die Frage prüft und sich dazu meldet. Dafür nicht an die Plattform verweisen.
+- "Frage zur Rechnung: beantwortet die Rechnung, die nach den fehlenden Angaben kommt": Nach den Angaben fragen und schreiben, dass er die Antwort dann auf der Rechnung findet.
 Die Antwort selbst kennst du nie: keine Ziffern, Beträge oder Daten nennen und nicht vermuten, wem eine Karte gehört. Fragt er nach einer Angabe, die nicht in dieser Liste steht, nicht schreiben, dass sie auf der Rechnung steht, sondern dass das Hotel es prüft und sich meldet.
+
+Steht im STAND "Im Anhang: nichts", nie schreiben, dass etwas angehängt ist, auch wenn bei einer Anfrage "im Anhang" steht.
 
 Steht bei einer Anfrage "Rechnung: keine im Anhang" (z. B. Rückerstattung, bestrittene Belastung, Beschwerde), für sie nicht auf eine Rechnung verweisen und ihretwegen nicht "invoice_attached" wählen.
 
@@ -295,6 +299,13 @@ const changesText = (changes: GuestRequest['changes']): string => oneLine(change
 /** Texts taken from the mails must not look like another part of the prompt. */
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').replace(/-{3,}/g, '--').trim();
 
+/** Where the answer to a question about the invoice stands. Ours does not show what was charged through a platform. */
+function questionText(platform: ReturnType<typeof platformInvoiceOf>, later: boolean): string {
+  if (platform && !platform.ours) return 'das Hotel prüft sie';
+  if (later) return 'beantwortet die Rechnung, die nach den fehlenden Angaben kommt';
+  return `beantwortet die Rechnung im Anhang${platform ? ', ausser für das im Voraus über die Plattform Bezahlte; das prüft das Hotel' : ''}`;
+}
+
 /** Nothing is attached for these, whatever else the mail asks for. */
 const NOTHING_ATTACHED: readonly GuestRequest['action'][] = ['payment_refund', 'complaint', 'cancellation', 'invoice_question'];
 
@@ -305,6 +316,9 @@ const NOTHING_ATTACHED: readonly GuestRequest['action'][] = ['payment_refund', '
 export function replyInstructions(d: AnalysisDetails, sender: string | null = null): string {
   const states = statesOf(d);
   const missing = missingFor(d);
+  const kind = expectedReplyKind(d);
+  // Nothing is attached to a reply that asks for details.
+  const later = kind === 'ask_for_details' && requestsNeedingInvoice(d.requests).length > 0;
   const lines = d.requests.map((r, i) => {
     const platform = platformInvoiceOf(d, i);
     const { none } = gapOf(d, i);
@@ -329,20 +343,19 @@ export function replyInstructions(d: AnalysisDetails, sender: string | null = nu
         ? `   Rechnung: ${platform.part ? 'im Anhang, für einen Teil der Aufenthalte kommt sie' : platform.ours ? 'im Anhang, eine weitere kommt' : 'kommt'} von ${oneLine(platform.platform)}`
         : null,
       NOTHING_ATTACHED.includes(r.action) ? '   Rechnung: keine im Anhang' : null,
-      // What a platform sends, or an invoice for the rest paid at the hotel, does not say what was charged in advance.
-      invoice && r.question && states[i] !== 'ask' && none !== 'all' ? `   Frage zur Rechnung: ${platform ? 'das Hotel prüft sie' : 'beantwortet die Rechnung im Anhang'}` : null,
+      invoice && r.question && states[i] !== 'ask' && none !== 'all' ? `   Frage zur Rechnung: ${questionText(platform, later)}` : null,
       none ? `   Rechnung: ${none === 'all' ? '' : 'für einen Teil der Aufenthalte '}noch keine vorhanden` : null,
     ]
       .filter(Boolean)
       .join('\n');
   });
-  const kind = expectedReplyKind(d);
   return [
     '--- STAND (vom Hotel, nicht vom Absender)',
     `Themen: ${d.topics.join(', ') || 'other'}`,
     lines.length ? `Anfragen:\n${lines.join('\n')}` : 'Anfragen: keine zu einer bestimmten Reservierung',
     missing.length ? `Es fehlt ausserdem: ${oneLine(missing.join('; '))}` : null,
     kind ? `Art der Antwort: ${kind}` : null,
+    later ? 'Im Anhang: nichts. Rechnungen kommen erst, wenn die Angaben da sind.' : null,
     '',
     // Models drift into the language of the (German) instructions; the last line is read most reliably.
     REPLY_LANGUAGE_REMINDER,
