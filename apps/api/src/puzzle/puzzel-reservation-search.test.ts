@@ -181,6 +181,40 @@ test('searchRequests: one result per reservation, in order, with the steps', asy
   assert.equal(hidden.results[0].steps.length, 3, 'what was searched stays visible');
 });
 
+test('searchRequests: a first name and a day alone are offered, not taken', async () => {
+  const db = fakeDb(
+    [row('0100000001', '2026-11-10', '2026-11-12', { mainGuestName: 'BEISPIEL, MIA' }, '410'), row('0100000002', '2026-11-20', '2026-11-22', { mainGuestName: 'VAN DEN PROBE, IDA' }, '411')],
+    {},
+  );
+  const source = new StoredReservationSource(db, cipher, 'CHBRNPR');
+  const sender = { address: 'x@example.com', name: 'Mia', signedName: 'Mia', signedCompany: null, codes: [] };
+  const asked = async (r: Partial<ReservationKeys>, from = sender) => {
+    const [found] = await searchRequests(source, [request({ arrivalDate: '2026-11-10', ...r })], '2026-11-20', from);
+    return [found.status, found.match?.reservationId ?? null, found.candidates.map((c) => c.reservationId), found.sender?.reason ?? null];
+  };
+  const offered = ['choose', null, ['0100000001'], null];
+  assert.deepEqual(await asked({ guestName: 'Mia' }), offered);
+  assert.deepEqual(await asked({ guestName: 'Lea Muster', otherGuestNames: 'Mia' }), offered, 'a companion');
+  // More than a first name: whoever asks for them, it is taken.
+  const taken = ['found', '0100000001', [], 'stranger'];
+  assert.deepEqual(await asked({ guestName: 'Mia Beispiel' }, { ...sender, name: 'Petra Vorlage', signedName: null }), taken);
+  assert.deepEqual(await asked({ guestName: 'Frau Beispiel' }), taken);
+  assert.deepEqual(await asked({ guestName: 'Mia', roomNumber: '410' }), taken);
+  assert.deepEqual(await asked({ guestName: 'Mia' }, { ...sender, name: 'Mia Beispiel' }), ['found', '0100000001', [], 'name']);
+  assert.deepEqual(await asked({ guestName: 'Frau Probe', arrivalDate: '2026-11-20' }), ['found', '0100000002', [], 'stranger']);
+
+  // Stored before: the sender did not fit, and that stopped it.
+  const requests = [request({ guestName: 'Mia Beispiel', arrivalDate: '2026-11-10' })];
+  const [full] = await searchRequests(source, requests, '2026-11-20', { ...sender, name: 'Petra Vorlage', signedName: null });
+  const old = (names: string[]) => {
+    const steps = full.steps.map((s) => ({ ...s, match: { ...s.match, names } }));
+    const results = [{ ...full, steps, sender: { fits: false, reason: 'stranger' } }];
+    const [r] = normalizeAnalysisDetails({ schemaVersion: 3, requests, reservationSearch: { searchedAt: 'now', source: 'emma', mailDay: null, results } }).reservationSearch!.results;
+    return [r.status, r.match?.reservationId ?? null, r.candidates.map((c) => c.reservationId), r.sender?.reason ?? null];
+  };
+  assert.deepEqual([old(['Mia']), old(['Mia Beispiel'])], [offered, taken]);
+});
+
 test('searchRequests: compares the sender with the one reservation that was found, also with its other guests', async () => {
   const db = fakeDb(
     [
@@ -196,7 +230,7 @@ test('searchRequests: compares the sender with the one reservation that was foun
   const sender = { address: 'anna.probe@example.com', name: null, signedName: null, signedCompany: null, codes: [] };
   const requests = [request({ reservationNumber: '0100000001' }), request({ reservationNumber: '0100000003' }), request({ guestName: 'Nina Niemand' })];
   const results = await searchRequests(source, requests, '2027-01-05', sender);
-  assert.deepEqual(results.map((r) => r.sender), [{ fits: true, reason: 'email' }, { fits: false, reason: 'stranger' }, null]);
+  assert.deepEqual(results.map((r) => r.sender), [{ fits: true, reason: 'email' }, { fits: true, reason: 'stranger' }, null]);
   assert.deepEqual((await searchRequests(source, requests, '2027-01-05')).map((r) => r.sender), [null, null, null], 'nobody to compare');
 
   // The names still count when the addresses cannot be read.
@@ -205,11 +239,16 @@ test('searchRequests: compares the sender with the one reservation that was foun
   assert.deepEqual(offline[0].sender, { fits: true, reason: 'name' });
 
   const search = { searchedAt: 'now', source: 'emma_stored', mailDay: '2027-01-05', results };
-  assert.deepEqual(hideReservationDetails(search).results.map((r) => r.sender), [{ fits: true, reason: null }, { fits: false, reason: null }, null]);
-  // As it comes back from the database; searches from before the check have none.
+  assert.deepEqual(hideReservationDetails(search).results.map((r) => r.sender), [{ fits: true, reason: null }, { fits: true, reason: null }, null]);
+  // As it comes back from the database; searches from before the check have none, and older ones say that a stranger does not fit.
   const { sender: _gone, ...before } = results[0];
-  const stored = normalizeAnalysisDetails({ schemaVersion: 3, requests, reservationSearch: { ...search, results: [before, results[1]] } });
-  assert.deepEqual(stored.reservationSearch?.results.map((r) => r.sender), [null, { fits: false, reason: 'stranger' }]);
+  const stored = normalizeAnalysisDetails({ schemaVersion: 3, requests, reservationSearch: { ...search, results: [before, { ...results[1], sender: { fits: false, reason: 'stranger' } }, { ...results[1], sender: { fits: false, reason: 'last_name' } }] } });
+  assert.deepEqual(stored.reservationSearch?.results.map((r) => r.sender), [null, { fits: true, reason: 'stranger' }, { fits: false, reason: 'last_name' }]);
+  // Two stays of one request: the doubt about the second one still counts.
+  const [stranger, namesake] = [{ fits: false, reason: 'stranger' }, { fits: false, reason: 'last_name' }];
+  const two = { ...results[1], confirmed: true, match: { ...results[1].match, sender: stranger }, more: [{ ...results[0].match, sender: namesake }], sender: stranger };
+  const [both] = normalizeAnalysisDetails({ schemaVersion: 3, requests, reservationSearch: { ...search, results: [two] } }).reservationSearch!.results;
+  assert.deepEqual([both.match?.sender?.fits, both.more[0].sender, both.sender], [true, namesake, namesake]);
 });
 
 // ---------------------------------------------------------------------------
@@ -493,7 +532,7 @@ test("Hamburg's EMMA gives no answer: nothing is stored as not found, unless a p
 test('searchTicket: confirmed while EMMA is silent: the doubt about the sender from the search before stays', async () => {
   const silent = async () => Promise.reject(new Error('offline'));
   const down = hamburgEmma({ reservation: silent, staysOfName: silent, staysOn: silent, guests: silent });
-  const doubt = { fits: false, reason: 'stranger' };
+  const doubt = { fits: false, reason: 'last_name' };
   const before = { requestIndex: 0, status: 'found', via: 'guestPeriod', match: { reservationId: '0100000001', label: 'BEISPIEL, MIA', stay: null }, more: [], confirmed: false, candidates: [], sender: doubt, note: null, steps: [] };
   const details = { ...analysisDetails(null), reservationSearch: { searchedAt: NOW.toISOString(), source: 'emma_hotel', mailDay: null, results: [before] } };
   const decisions = [{ reservationId: '0100000001', decision: 'CONFIRMED', requestIndex: 0, updatedAt: new Date('2027-01-05T10:00:00Z') }];

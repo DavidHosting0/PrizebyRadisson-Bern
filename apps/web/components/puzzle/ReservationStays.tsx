@@ -42,14 +42,14 @@ export function StayDoubt({ hit }: { hit: ReservationHit }) {
 
 const sameNumber = (a: string, b: string) => a.padStart(10, '0') === b.padStart(10, '0');
 
-/** The reservations that come into question, to tick. Ticked from the start is only what fits the sender. */
+/** The reservations that come into question, to tick. Ticked from the start is only what is known to be the sender's. */
 export function StayChoice({ candidates, busy, onConfirm, loc }: { candidates: ReservationHit[]; busy: boolean; onConfirm: (reservationIds: string[]) => void; loc: string }) {
   const t = useTranslations('puzzle');
   // Numbers a person typed in, below those the search offers.
   const [typed, setTyped] = useState<ReservationHit[]>([]);
   // Each number taken closes the entry field again.
   const [entry, setEntry] = useState(0);
-  const fitting = candidates.filter((c) => c.sender?.fits).map((c) => c.reservationId);
+  const fitting = candidates.filter((c) => c.sender?.fits && c.sender.reason !== 'stranger').map((c) => c.reservationId);
   const [ticked, setTicked] = useState<readonly string[]>(fitting);
   const all = [...candidates, ...typed];
   const full = ticked.length >= MAX_STAYS;

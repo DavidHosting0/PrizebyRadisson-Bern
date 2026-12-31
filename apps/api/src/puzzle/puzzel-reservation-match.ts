@@ -216,6 +216,12 @@ export function sameLastName(given: string, names: string[]): boolean {
 /** The given name is this person's: like sameGuest, and the last name is part of it ("Anna" alone is not "MUSTER, ANNA"). */
 export const samePerson = (given: string, names: string[]): boolean => names.some((n) => sameGuest(given, [n]) && sameLastName(given, [n]));
 
+/** Only a first name of someone on the reservation: "Laura" and "MUSTER, LAURA". Not when the last name is unknown or part of it ("Berg" and "VAN DEN BERG, IDA"). */
+export function onlyFirstName(given: string, names: string[]): boolean {
+  const g = nameWords(given);
+  return g.length > 0 && !sameLastName(given, names) && names.some((n) => n.includes(',') && g.every((w) => nameWords(n.slice(n.indexOf(',') + 1)).includes(w)));
+}
+
 /**
  * The name from the mail is probably one of the names on the reservation,
  * only spelled differently ("Meyer" and "MEIER", a typing mistake, another

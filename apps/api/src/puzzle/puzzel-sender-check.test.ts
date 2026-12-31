@@ -46,12 +46,12 @@ test('sender: their address is on the reservation, or a colleague has one there'
   assert.equal(check({ address: 'mia@gmail.com', contacts: { mails: [' Mia@Gmail.com '] } }), 'fits:email');
   assert.equal(check({ address: 'office@nordlicht.example', contacts: { mails: ['mia@nordlicht.example'] } }), 'fits:colleague');
   // The same mail provider is no company.
-  assert.equal(check({ address: 'other@gmail.com', contacts: { mails: ['mia@gmail.com'] } }), 'no:stranger');
-  assert.equal(check({ address: 'other@bluewin.ch', contacts: { mails: ['mia@bluewin.ch'] } }), 'no:stranger');
+  assert.equal(check({ address: 'other@gmail.com', contacts: { mails: ['mia@gmail.com'] } }), 'fits:stranger');
+  assert.equal(check({ address: 'other@bluewin.ch', contacts: { mails: ['mia@bluewin.ch'] } }), 'fits:stranger');
   // Two guests with an address from the booking platform have nothing to do with each other.
-  assert.equal(check({ address: 'a.111@guest.booking.com', contacts: { mails: ['b.222@guest.booking.com'] } }), 'no:stranger');
+  assert.equal(check({ address: 'a.111@guest.booking.com', contacts: { mails: ['b.222@guest.booking.com'] } }), 'fits:stranger');
   assert.equal(check({ address: 'front.office@radissonhotels.com' }), 'fits:hotel');
-  assert.equal(check({ address: 'front.office@radissonhotels.com.example' }), 'no:stranger');
+  assert.equal(check({ address: 'front.office@radissonhotels.com.example' }), 'fits:stranger');
 });
 
 test('sender: they write for the company on the reservation', () => {
@@ -61,14 +61,14 @@ test('sender: they write for the company on the reservation', () => {
   assert.equal(check({ match, address: 'rechnung@nordlicht-bau.example' }), 'fits:company');
   assert.equal(check({ match, address: 'rechnung@nordlichtbau.example' }), 'fits:company');
   assert.equal(check({ match, address: 'rechnung@mail.nordlicht.example' }), 'fits:company');
-  assert.equal(check({ match, address: 'info@nordlicht-reisen.example' }), 'no:stranger');
-  assert.equal(check({ match, address: 'info@suedwind.example', signedCompany: 'Südwind AG' }), 'no:stranger');
+  assert.equal(check({ match, address: 'info@nordlicht-reisen.example' }), 'fits:stranger');
+  assert.equal(check({ match, address: 'info@suedwind.example', signedCompany: 'Südwind AG' }), 'fits:stranger');
   // A booking platform in the client field is nobody's employer.
   const platform = { guestNames: ['BEISPIEL, MIA', 'Booking.com'], companyNames: ['Booking.com'] };
-  assert.equal(check({ match: platform, address: 'noreply@booking.com' }), 'no:stranger');
-  assert.equal(check({ match: platform, signedCompany: 'Booking.com' }), 'no:stranger');
+  assert.equal(check({ match: platform, address: 'noreply@booking.com' }), 'fits:stranger');
+  assert.equal(check({ match: platform, signedCompany: 'Booking.com' }), 'fits:stranger');
   // The guest as their own client is a person, not a company.
-  assert.equal(check({ match: { guestNames: ['BEISPIEL, MIA', 'BEISPIEL, MIA'], companyNames: ['BEISPIEL, MIA'] }, address: 'info@beispiel.example' }), 'no:stranger');
+  assert.equal(check({ match: { guestNames: ['BEISPIEL, MIA', 'BEISPIEL, MIA'], companyNames: ['BEISPIEL, MIA'] }, address: 'info@beispiel.example' }), 'fits:stranger');
 });
 
 test('sender: the name counts when the mail also knows something about the stay', () => {
@@ -86,25 +86,25 @@ test('sender: the name counts when the mail also knows something about the stay'
   assert.equal(check({ signedName: 'Mia Beispiel', via: 'guestMailWindow', contacts: { mails: ['x.1@guest.booking.com'] } }), 'no:name_only');
 });
 
-test('sender: a first name or last name alone is not the guest', () => {
-  assert.equal(check({ signedName: 'Mia' }), 'no:stranger');
-  assert.equal(check({ signedName: 'Mia Muster' }), 'no:stranger');
+test('sender: a last name alone is not the guest; who has nothing in common writes for them, and nobody is warned', () => {
+  assert.equal(check({ signedName: 'Mia' }), 'fits:stranger');
+  assert.equal(check({ signedName: 'Mia Muster' }), 'fits:stranger');
   assert.equal(check({ signedName: 'Leo Beispiel' }), 'no:last_name');
-  assert.equal(check({ name: 'Web Guest', match: { guestNames: ['WEB GUEST'] } }), 'no:stranger');
+  assert.equal(check({ name: 'Web Guest', match: { guestNames: ['WEB GUEST'] } }), 'fits:stranger');
 });
 
-test('sender: whoever wrote the code of the confirmation belongs to that reservation, and only to that one', () => {
+test('sender: whoever wrote the code of the confirmation is told apart, and only for that reservation', () => {
   const match = { references: ['4417882310', '1X23Y4ZQ'] };
   assert.equal(check({ match, codes: ['5X67Y8ZQ', '1X23Y4ZQ'] }), 'fits:code');
-  assert.equal(check({ match, codes: ['5X67Y8ZQ'] }), 'no:stranger');
+  assert.equal(check({ match, codes: ['5X67Y8ZQ'] }), 'fits:stranger');
   assert.equal(check({ match: { references: ['0X23Y4ZQ'] }, codes: ['0X23Y4ZQ'] }), 'fits:code', 'a zero in front is part of the code');
   // It also settles a doubt about the name.
   assert.equal(check({ match, codes: ['1X23Y4ZQ'], signedName: 'Mia Beispiel', via: 'guestMailWindow' }), 'fits:code');
   assert.equal(check({ match, codes: ['1X23Y4ZQ'], signedName: 'Leo Beispiel' }), 'fits:code');
   // Numbers stay what they were: they can be guessed or counted on.
-  assert.equal(check({ match, codes: ['4417882310'] }), 'no:stranger');
-  assert.equal(check({ match: { references: ['PO123456'] }, codes: ['PO123456'] }), 'no:stranger');
-  assert.equal(check({ match, reservation: { bookingReference: '1X23Y4ZQ' }, via: 'bookingReference' }), 'no:stranger', 'the code came from somebody else in the ticket');
+  assert.equal(check({ match, codes: ['4417882310'] }), 'fits:stranger');
+  assert.equal(check({ match: { references: ['PO123456'] }, codes: ['PO123456'] }), 'fits:stranger');
+  assert.equal(check({ match, reservation: { bookingReference: '1X23Y4ZQ' }, via: 'bookingReference' }), 'fits:stranger', 'the code came from somebody else in the ticket');
 });
 
 test('newestSender: the codes they wrote themselves, in any of their mails', () => {

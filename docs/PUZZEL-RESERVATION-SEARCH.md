@@ -458,7 +458,7 @@ The analysis writes no reply any more. For each request, `reservationState` says
 
 ## 9. Does the sender belong to the reservation?
 
-For every reservation that was found, `checkSender` compares the person who gets the reply (the sender of the newest mail from outside) with the reservation. An invoice holds an address and stay dates, so it must not go to someone who only knows a guest's name.
+For every reservation that was found, `checkSender` compares the person who gets the reply (the sender of the newest mail from outside) with the reservation. An invoice holds an address and stay dates, so a person looks once more where the name is similar and the reservation may be somebody else's.
 
 | `reason` | `fits` | Meaning |
 | --- | --- | --- |
@@ -471,9 +471,10 @@ For every reservation that was found, `checkSender` compares the person who gets
 | `name_only` | **no** | only the name is the same; the mail names no number and no exact day of the stay |
 | `other_email` | **no** | as `name_only`, and the reservation has another address |
 | `last_name` | **no** | only the last name is the same |
-| `stranger` | **no** | neither name nor company fits |
+| `stranger` | yes | neither name nor company fits. Nothing is said about it and nothing waits for it (the hotel's decision, 2026-12-31): accounting departments and assistants write like that every day |
 
-- It **only warns**. Assistants, accounting departments and family members write for guests every day, and an address can be forged. A person decides.
+- It **only warns**. Family members write for guests, and an address can be forged. A person decides.
+- What `stranger` leaves open: whoever names a guest (first and last name, also without dates) or a booking number gets the invoice prepared. The check page shows whose reservation it is and where the mail goes; the person who sends is the only check. Among several offered stays (section 2) such a stay is not ticked from the start. Found by a **first name** and a day only ("Laura, 4 December"), such a reservation is offered and not taken (`offerFirstName`): it fits any Laura of these days. Searches stored before that day say `fits: false`; they are read as `true` (`coerceSenderCheck`).
 - For `code`, only a code of eight letters and digits mixed counts (`isConfirmationCode`), as nobody guesses one. Booking numbers of digits, and letters followed by a number ("PO123456"), do not. It must stand in a mail from the address that gets the reply, in the part they wrote: a code in the hotel's answer, or only quoted below, or from another sender in the ticket is no proof. Each code counts for its own reservation only. With it the reply is prepared with the invoices like any other; a person still sends it. What stays open: a confirmation that was passed on can be used by whoever got it.
 - The ticket page shows the reason. Before a reply **with attachments** goes to a sender who does not fit, the check page asks for a tick that the address was checked.
 - Addresses and other guests are compared only when they are stored (`detailEnc`, filled when someone opened the reservation's details in PrizeBern). This reads the one reservation that was found, never many.

@@ -70,13 +70,13 @@ test('all invoices of a guest: exactly the stays of the period, and those of the
   ]);
 });
 
-test('all rooms of a booking number: the number in the mail counts for the sender, but not for a guest with another name', async () => {
+test('all rooms of a booking number: the number in the mail counts for the sender; a guest with another name is told apart', async () => {
   const [r] = await evaluateSearch(TEST_MAILS.filter((m) => m.id === 'three-rooms-one-booking'), () => liveSource());
   const { rooms1, rooms2, rooms3 } = STAYS;
   assert.deepEqual(r.result?.candidates.map((c) => [c.reservationId, c.sender?.fits, c.sender?.reason]), [
     [rooms1.id, true, 'name'],
     [rooms2.id, true, 'name'],
-    [rooms3.id, false, 'stranger'],
+    [rooms3.id, true, 'stranger'],
   ]);
 });
 
@@ -88,7 +88,7 @@ test('somebody writes for others and names only the codes: every reservation is 
     ['found', team1.id, 'code'],
     ['found', team2.id, 'code'],
   ]);
-  // The codes are in the ticket, but in the hotel's mail: a person has to look at the sender.
+  // The codes are in the ticket, but in the hotel's mail: they do not count for the sender.
   const later = { ...mail, mails: [{ ...mail.mails[0], by: 'hotel' as const }, { sent: '2026-11-21', body: 'Hello, please send me these invoices as well.\n\nNoemi Kalbermatten' }] };
   assert.deepEqual(await outcome(later), [
     ['found', team1.id, 'stranger'],
@@ -101,7 +101,7 @@ test('somebody writes for others and names only the codes: every reservation is 
   const confirmed = await searchRequests(liveSource(), requests as never, '2026-11-20', sender, decided);
   assert.deepEqual(confirmed.map((r) => [r.confirmed, r.sender?.fits, r.sender?.reason]), [
     [true, true, 'code'],
-    [true, false, 'stranger'],
+    [true, true, 'stranger'],
   ]);
 });
 
@@ -113,7 +113,7 @@ test('the sender is compared with every reservation that is found', async () => 
     found.map((r) => [label(r), r.result!.sender?.reason]),
     found.map((r) => [label(r), r.expected.sender]),
   );
-  const fits = (r: (typeof found)[number]) => ['hotel', 'email', 'colleague', 'company', 'name', 'code'].includes(r.expected.sender!);
+  const fits = (r: (typeof found)[number]) => ['hotel', 'email', 'colleague', 'company', 'name', 'code', 'stranger'].includes(r.expected.sender!);
   assert.deepEqual(found.filter((r) => r.result!.sender!.fits !== fits(r)).map(label), []);
 });
 

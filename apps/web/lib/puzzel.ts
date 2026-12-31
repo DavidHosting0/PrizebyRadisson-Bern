@@ -230,7 +230,7 @@ export type SearchStepRun = {
 /** Why the sender of the mail fits the reservation that was found, or why not (API: puzzel-sender-check.ts). */
 export type SenderReason = 'hotel' | 'email' | 'colleague' | 'company' | 'name' | 'code' | 'name_only' | 'other_email' | 'last_name' | 'stranger';
 
-/** reason: null when the person may not see reservations. */
+/** reason: null when the person may not see reservations. "stranger" fits: nothing in common with the guest, and nothing is said about it. */
 export type SenderCheck = { fits: boolean; reason: SenderReason | null };
 
 export type ReservationHit = {

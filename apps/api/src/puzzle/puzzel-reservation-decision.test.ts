@@ -169,19 +169,19 @@ test('searchRequests: a new mail about another stay is searched, not answered wi
 });
 
 test('searchRequests: a confirmed reservation that cannot be read keeps what was known, above all the doubt about the sender', async () => {
-  const sender = { address: 'x@example.com', name: 'Nina Niemand', signedName: null, signedCompany: null, codes: [] };
+  const sender = { address: 'x@example.com', name: 'Nina Muster', signedName: null, signedCompany: null, codes: [] };
   const requests = [request({ reservationNumber: LEO.reservationId })];
   const found = await searchRequests(hotel([LEO]), requests, '2027-01-05', sender);
-  assert.deepEqual([found[0].confirmed, found[0].sender], [false, { fits: false, reason: 'stranger' }]);
+  assert.deepEqual([found[0].confirmed, found[0].sender], [false, { fits: false, reason: 'last_name' }]);
 
   const silent = { ...hotel([]), findByNumber: async () => Promise.reject(new Error('offline')) };
   const [kept] = await searchRequests(silent, requests, '2027-01-05', sender, [confirmed(LEO.reservationId)], found);
-  assert.deepEqual([kept.confirmed, kept.match, kept.sender], [true, found[0].match, { fits: false, reason: 'stranger' }]);
+  assert.deepEqual([kept.confirmed, kept.match, kept.sender], [true, found[0].match, { fits: false, reason: 'last_name' }]);
   const [again] = await searchRequests(silent, requests, '2027-01-05', sender, [confirmed(LEO.reservationId)], [kept]);
   assert.deepEqual(again.sender, kept.sender, 'also the next time');
 
   // One of several offered, each with its own check.
-  const doubt = { fits: false, reason: 'last_name' as const };
+  const doubt = { fits: false, reason: 'other_email' as const };
   const offered = { ...found[0], status: 'choose' as const, match: null, sender: null, candidates: [{ ...found[0].match!, sender: doubt }] };
   assert.deepEqual((await searchRequests(silent, requests, '2027-01-05', sender, [confirmed(LEO.reservationId)], [offered]))[0].sender, doubt);
   const [unknown] = await searchRequests(silent, requests, '2027-01-05', sender, [confirmed('0999999999')], found);
@@ -240,7 +240,7 @@ test('all stays of a guest: offered with a look at the sender, confirmed togethe
   assert.deepEqual([done.status, done.confirmed, done.candidates], ['found', true, []]);
   assert.deepEqual(confirmedStays(done).map((s) => s.reservationId), [MIA_1.reservationId, MIA_2.reservationId, '0999999999'], 'by arrival, unknown ones last');
   assert.deepEqual(done.sender?.fits, true);
-  const [doubt] = await searchRequests(source, requests, '2027-01-05', { ...sender, address: 'x@example.com', name: 'Nina Niemand', signedName: null }, [confirmed(MIA_1.reservationId), confirmed(MIA_2.reservationId)]);
+  const [doubt] = await searchRequests(source, requests, '2027-01-05', { ...sender, address: 'x@example.com', name: 'Nina Beispiel', signedName: null }, [confirmed(MIA_1.reservationId), confirmed(MIA_2.reservationId)]);
   assert.equal(doubt.sender?.fits, false);
   const hidden = hideReservationDetails({ searchedAt: 'now', source: 'x', mailDay: null, results: [done, all] });
   assert.doesNotMatch(JSON.stringify(hidden.results.map((r) => ({ ...r, steps: [] }))), /01000000|0999999999|BEISPIEL|other_email/);
@@ -266,7 +266,7 @@ test('searchRequests: two requests about one stay need one confirmation, others 
 test('a confirmed reservation is compared with the sender, and hidden from people without the right', async () => {
   const sender = { address: 'x@example.com', name: 'Nina Niemand', signedName: null, signedCompany: null, codes: [] };
   const results = await searchRequests(hotel([LEO]), [request({})], '2027-01-05', sender, [confirmed(LEO.reservationId)]);
-  assert.deepEqual(results[0].sender, { fits: false, reason: 'stranger' });
+  assert.deepEqual(results[0].sender, { fits: true, reason: 'stranger' });
   const hidden = hideReservationDetails({ searchedAt: 'now', source: 'x', mailDay: null, results });
   assert.doesNotMatch(JSON.stringify(hidden), /0100000003|MUSTER/);
 });

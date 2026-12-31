@@ -2986,7 +2986,6 @@
         "name_only": "Göndereni kontrol edin: yalnızca ad uyuyor. E-postada kesin bir gün veya numara yok.",
         "other_email": "Göndereni kontrol edin: ad aynı, ama rezervasyonda başka bir e-posta adresi var.",
         "last_name": "Göndereni kontrol edin: yalnızca soyadı uyuyor.",
-        "stranger": "Göndereni kontrol edin: bu kişi rezervasyonda yok, bir şirket üzerinden de bağlantısı yok.",
         "hidden": "Göndereni kontrol edin: bu kişi bulunan rezervasyona ait olmayabilir."
       },
       "onlySuggestion": "yalnızca öneri",

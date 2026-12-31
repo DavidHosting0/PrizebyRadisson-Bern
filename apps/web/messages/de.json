@@ -2986,7 +2986,6 @@
         "name_only": "Absender prüfen: Nur der Name stimmt überein. Die E-Mail nennt keinen genauen Tag und keine Nummer.",
         "other_email": "Absender prüfen: gleicher Name, aber in der Reservierung steht eine andere E-Mail-Adresse.",
         "last_name": "Absender prüfen: Nur der Nachname stimmt überein.",
-        "stranger": "Absender prüfen: Diese Person steht nicht in der Reservierung, auch nicht über eine Firma.",
         "hidden": "Absender prüfen: Diese Person gehört vielleicht nicht zur gefundenen Reservierung."
       },
       "onlySuggestion": "nur Vorschlag",

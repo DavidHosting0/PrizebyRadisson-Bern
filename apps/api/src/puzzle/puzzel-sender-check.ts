@@ -20,9 +20,11 @@ import {
  * Invoices hold addresses and stay dates, so they must not go to someone who
  * only knows a name.
  *
- * This only warns, it never blocks: assistants, accounting departments and
- * travel agencies write for guests every day, and a mail address can be
- * forged. A person reads the warning and decides. Pure functions.
+ * This only warns, it never blocks, and only where the name is similar: then
+ * the reservation of somebody else may have been found. Who has nothing in
+ * common with it writes for the guest, like assistants, accounting departments
+ * and travel agencies every day: no warning (the hotel's decision, 2026-12-31).
+ * Pure functions.
  */
 
 export type MailSender = {
@@ -164,5 +166,5 @@ export function checkSender({ sender, request, match, via, contacts }: SenderChe
     return no(own.length ? 'other_email' : 'name_only');
   }
   if (knowsCode) return yes('code');
-  return no(names.some((n) => sameLastName(n, persons)) ? 'last_name' : 'stranger');
+  return names.some((n) => sameLastName(n, persons)) ? no('last_name') : yes('stranger');
 }

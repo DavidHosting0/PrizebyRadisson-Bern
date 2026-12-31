@@ -2986,7 +2986,6 @@
         "name_only": "Comprobar el remitente: solo coincide el nombre. El correo no indica ningún día exacto ni número.",
         "other_email": "Comprobar el remitente: mismo nombre, pero en la reserva figura otra dirección de correo.",
         "last_name": "Comprobar el remitente: solo coincide el apellido.",
-        "stranger": "Comprobar el remitente: esta persona no figura en la reserva, tampoco a través de una empresa.",
         "hidden": "Comprobar el remitente: puede que esta persona no pertenezca a la reserva encontrada."
       },
       "onlySuggestion": "solo sugerencia",

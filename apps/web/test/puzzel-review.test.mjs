@@ -45,7 +45,9 @@ test('search, then take the sure reservation, then fetch the invoice', () => {
 
 test('a person decides when the search is not sure or the sender does not fit', () => {
   assert.equal(nextAutoStep(ticket({ results: [choose(0)] })), null);
-  assert.equal(nextAutoStep(ticket({ results: [found(0, '70000001', { sender: { fits: false, reason: 'stranger' } })] })), null);
+  assert.equal(nextAutoStep(ticket({ results: [found(0, '70000001', { sender: { fits: false, reason: 'last_name' } })] })), null);
+  // Nothing in common with the guest: somebody writes for them, and nothing waits for it.
+  assert.equal(nextAutoStep(ticket({ results: [found(0, '70000001', { sender: { fits: true, reason: 'stranger' } })] })).kind, 'confirm');
   // The sure one is taken, the other one waits; no invoice is fetched before both are decided.
   assert.deepEqual(nextAutoStep(ticket({ results: [found(0, '70000001'), choose(1)] })).reservations.length, 1);
   assert.equal(nextAutoStep(ticket({ results: [found(0, '70000001', { confirmed: true }), choose(1)] })), null);
@@ -89,8 +91,9 @@ test('what stops a reply', () => {
 });
 
 test('what a person has to tick first', () => {
-  const doubt = ticket({ results: [found(0, '70000001', { confirmed: true, sender: { fits: false, reason: 'stranger' } })] });
+  const doubt = ticket({ results: [found(0, '70000001', { confirmed: true, sender: { fits: false, reason: 'last_name' } })] });
   assert.deepEqual(check({}, doubt).ticks, ['sender']);
+  assert.deepEqual(check({}, ticket({ results: [found(0, '70000001', { confirmed: true, sender: { fits: true, reason: 'stranger' } })] })).ticks, []);
   assert.deepEqual(check({ attachments: [], draft: { state: 'ready', invoiceStep: 'NOT_NEEDED' } }, doubt).ticks, []);
   assert.deepEqual(check({ attachments: [], draft: { state: 'needs_invoice', invoiceStep: 'TODO' } }).ticks, ['no_invoice']);
   // A picture is not the invoice.
@@ -223,11 +226,11 @@ test('why there is no prepared reply: the hotel wrote last, or the mail got none
 
 test('why the sender does not fit: said once only when it holds for every reservation', () => {
   const of = (...senders) => senderDoubts({ reservationSearch: { results: [...senders.map((sender, i) => found(i, `${i}`, { sender })), choose(9)] } });
-  const [fits, stranger, hidden] = [{ fits: true, reason: 'email' }, { fits: false, reason: 'stranger' }, { fits: false }];
-  assert.deepEqual(of(stranger, stranger), { reasons: ['stranger'], all: true });
-  assert.deepEqual(of(fits, stranger), { reasons: ['stranger'], all: false }, 'the page has to say which one');
-  assert.deepEqual(of(stranger, hidden), { reasons: ['stranger', 'hidden'], all: true });
-  assert.deepEqual([of(fits).reasons, senderDoubts(null).reasons], [[], []]);
+  const [fits, stranger, namesake, hidden] = [{ fits: true, reason: 'email' }, { fits: true, reason: 'stranger' }, { fits: false, reason: 'last_name' }, { fits: false }];
+  assert.deepEqual(of(namesake, namesake), { reasons: ['last_name'], all: true });
+  assert.deepEqual(of(fits, namesake), { reasons: ['last_name'], all: false }, 'the page has to say which one');
+  assert.deepEqual(of(namesake, hidden), { reasons: ['last_name', 'hidden'], all: true });
+  assert.deepEqual([of(fits).reasons, of(stranger).reasons, senderDoubts(null).reasons], [[], [], []]);
 });
 
 test('a status changed by hand: resolved without a reply leads to the next ticket', () => {

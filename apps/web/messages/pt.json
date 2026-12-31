@@ -2986,7 +2986,6 @@
         "name_only": "Verificar o remetente: só o nome coincide. O e-mail não indica um dia exato nem um número.",
         "other_email": "Verificar o remetente: mesmo nome, mas a reserva tem outro endereço de e-mail.",
         "last_name": "Verificar o remetente: só o apelido coincide.",
-        "stranger": "Verificar o remetente: esta pessoa não consta da reserva, nem através de uma empresa.",
         "hidden": "Verificar o remetente: esta pessoa pode não pertencer à reserva encontrada."
       },
       "onlySuggestion": "só sugestão",

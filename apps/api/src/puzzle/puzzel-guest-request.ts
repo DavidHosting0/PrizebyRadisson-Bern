@@ -6,6 +6,8 @@
  * reservation from those details. Pure functions, no database, no network.
  */
 
+import { onlyFirstName } from './puzzel-reservation-match';
+
 /** What a ticket is about, most important first. Several are possible ("complaint" and "refund"). */
 export const TICKET_TOPICS = [
   'invoice',
@@ -266,8 +268,9 @@ export const SENDER_REASONS = ['hotel', 'email', 'colleague', 'company', 'name',
  * the booking confirmation themselves.
  * Not enough: name_only: the same name, but nothing else shows it is them;
  * other_email: the same name, but the reservation has another address and the
- * mail knows no date or number; last_name: only the last name is the same;
- * stranger: nothing in common.
+ * mail knows no date or number; last_name: only the last name is the same.
+ * stranger: nothing in common. Counts as fitting: assistants and accounting
+ * departments write like that every day (the hotel's decision, 2026-12-31).
  */
 export type SenderReason = (typeof SENDER_REASONS)[number];
 
@@ -412,7 +415,8 @@ function coerceSenderCheck(raw: unknown): SenderCheck | null {
   const c = record(raw);
   if (typeof c.fits !== 'boolean') return null;
   const known = typeof c.reason === 'string' && (SENDER_REASONS as readonly string[]).includes(c.reason);
-  return { fits: c.fits, reason: known ? (c.reason as SenderReason) : null };
+  // Searches stored before 2026-12-31 say that a stranger does not fit.
+  return { fits: c.fits || c.reason === 'stranger', reason: known ? (c.reason as SenderReason) : null };
 }
 
 function coerceQuery(raw: unknown): SearchQuery | null {
@@ -456,6 +460,19 @@ function coerceStep(raw: unknown): SearchStepRun | null {
   };
 }
 
+const FIRST_NAME_STEPS: readonly SearchStepKind[] = ['guestArrival', 'guestDeparture', 'otherGuestStay'];
+
+/**
+ * A first name and a day fit any Laura of these days. When the sender has
+ * nothing in common with the reservation either, it is offered and not taken.
+ */
+export function offerFirstName(r: StoredSearchResult, guestNames: string[]): StoredSearchResult {
+  if (r.status !== 'found' || r.confirmed || !r.match || !r.via || r.sender?.reason !== 'stranger' || !FIRST_NAME_STEPS.includes(r.via)) return r;
+  const names = r.steps.find((s) => s.kind === r.via && s.outcome === 'found')?.match.names ?? [];
+  if (!names.length || !names.every((n) => onlyFirstName(n, guestNames))) return r;
+  return { ...r, status: 'choose', via: null, match: null, candidates: [r.match], sender: null, note: 'Nur der Vorname und die Tage passen, das reicht nicht sicher.' };
+}
+
 /** The stored search result, or null when there is none or it is unreadable. */
 export function coerceReservationSearch(raw: unknown): StoredReservationSearch | null {
   const o = record(raw);
@@ -466,18 +483,23 @@ export function coerceReservationSearch(raw: unknown): StoredReservationSearch |
     mailDay: isoDate(o.mailDay),
     results: o.results.slice(0, MAX_REQUESTS).map((x) => {
       const r = record(x);
-      return {
+      const [match, more] = [coerceHit(r.match), coerceHits(r.more)];
+      // With several stays an older search kept only the first doubt here, maybe the one that no longer counts.
+      const doubt = [match, ...more].find((h) => h?.sender?.fits === false)?.sender;
+      const result: StoredSearchResult = {
         requestIndex: typeof r.requestIndex === 'number' && r.requestIndex >= 0 ? Math.floor(r.requestIndex) : 0,
         status: oneOf(r.status, SEARCH_STATUSES, 'not_found'),
         via: typeof r.via === 'string' && (SEARCH_STEP_KINDS as readonly string[]).includes(r.via) ? (r.via as SearchStepKind) : null,
-        match: coerceHit(r.match),
-        more: coerceHits(r.more),
+        match,
+        more,
         confirmed: r.confirmed === true,
         candidates: coerceHits(r.candidates),
-        sender: coerceSenderCheck(r.sender),
+        sender: doubt ?? coerceSenderCheck(r.sender),
         note: strOrNull(r.note, 600),
         steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, MAX_STEPS).map(coerceStep).filter((t): t is SearchStepRun => !!t),
       };
+      // Stored before 2026-12-31: the doubt about the sender stopped it.
+      return record(r.sender).fits === false ? offerFirstName(result, [match?.stay?.guestName ?? '']) : result;
     }),
   };
 }

@@ -7,6 +7,7 @@ import {
   MAX_STAYS,
   RESERVATION_FIELDS,
   normalizeAnalysisDetails,
+  offerFirstName,
   type AnalysisDetails,
   type GuestRequest,
   type SearchHit,
@@ -18,7 +19,7 @@ import {
 import { EmmaReservationSource, LIVE_SOURCE, maxEmmaReads } from './puzzel-emma-reservations';
 import type { HotelEmma } from './puzzel-hotel-emma';
 import { assignConfirmed, type ConfirmedReservation, type ReservationDecision } from './puzzel-reservation-decision';
-import { isPlaceholderName, sameGuest, sameReference, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
+import { isPlaceholderName, sameGuest, sameReference, sameRoom, type ReservationCandidate, type ReservationContacts, type ReservationSource } from './puzzel-reservation-match';
 import { awaitsEmma } from './puzzel-reply';
 import { findReservation, type ReservationSearch } from './puzzel-search-plan';
 import { checkSender, newestSender, type MailSender } from './puzzel-sender-check';
@@ -252,7 +253,7 @@ export async function searchRequests(
     const cutOff = search.status === 'not_found' && leftOut() > leftOutBefore;
     const offered = search.status === 'choose' ? search.candidates.slice(0, MAX_STAYS) : [];
     const tooMany = search.status === 'choose' && search.candidates.length > MAX_STAYS ? ` Von ${search.candidates.length} werden nur die ersten ${MAX_STAYS} gezeigt.` : '';
-    out.push({
+    const result: StoredSearchResult = {
       requestIndex,
       status: nothing || cutOff ? 'skipped' : search.status,
       via: search.status === 'found' ? search.via : null,
@@ -265,7 +266,9 @@ export async function searchRequests(
       sender: await senderOf(source, sender, request, search.status === 'found' ? search : null),
       note: cutOff ? CUT_OFF_NOTE : search.note && `${search.note}${tooMany}`,
       steps: search.steps,
-    });
+    };
+    const byRoom = search.status === 'found' && sameRoom(request.reservation.roomNumber, search.match.roomNumber);
+    out.push(search.status === 'found' && !byRoom ? offerFirstName(result, search.match.guestNames) : result);
   }
   return out;
 }

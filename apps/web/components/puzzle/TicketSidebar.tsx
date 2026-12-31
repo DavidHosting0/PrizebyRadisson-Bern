@@ -418,7 +418,7 @@ export function SearchResultView({
       )}
       {match && stays.length === 1 && <ReservationFacts hit={{ ...match, label: hitLabel(match, !!result.confirmed, t) }} loc={loc} />}
       {match && stays.length === 1 && result.confirmed && !match.stay && <span className="mt-1.5 block text-xs text-[#F3D19B]">{t('decide.noData')}</span>}
-      {result.status === 'found' && stays.length < 2 && result.sender && (result.sender.reason || !result.sender.fits) && (
+      {result.status === 'found' && stays.length < 2 && result.sender && result.sender.reason !== 'stranger' && (result.sender.reason || !result.sender.fits) && (
         <span className={clsx('mt-1.5 block text-xs', result.sender.fits ? 'text-sidebar-muted' : 'text-[#F3D19B]')}>
           {t(`search.sender.${result.sender.reason ?? 'hidden'}`)}
         </span>
