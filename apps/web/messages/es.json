@@ -3201,6 +3201,10 @@
       "regenerate": "Volver a redactar",
       "regenerating": "Redactando …",
       "regenerateConfirm": "Se perderán tus cambios en el texto. ¿Volver a redactar de todos modos?",
+      "noDraft": {
+        "answered": "El hotel escribió por última vez, por eso no hay ninguna respuesta preparada. Con «Volver a redactar» se crea una.",
+        "none": "No hay ninguna respuesta preparada para este correo. Con «Volver a redactar» se crea una."
+      },
       "discard": "Descartar",
       "discardConfirm": "¿Descartar el borrador? Se redacta uno nuevo cuando el huésped vuelva a escribir.",
       "resetText": "Restaurar texto de la IA",

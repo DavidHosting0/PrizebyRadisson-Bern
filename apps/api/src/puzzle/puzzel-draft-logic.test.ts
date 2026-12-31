@@ -222,6 +222,12 @@ test('planDraft: a draft only when the guest wrote last on an active ticket', ()
   assert.equal(plan({ replyText: '  ' }), 'keep');
 });
 
+test('planDraft: a person who asks for a reply gets one, also when the hotel wrote last', () => {
+  assert.equal(plan({ latestInbound: false, force: true }), 'create');
+  assert.equal(plan({ ticketActive: false, force: true }), 'create');
+  assert.equal(plan({ replyText: null, force: true }), 'keep');
+});
+
 test('planDraft: a new analysis replaces an untouched draft but keeps an edited one', () => {
   assert.equal(plan({ existing: open }), 'replace');
   assert.equal(plan({ existing: { ...open, messagesHash: 'h2' } }), 'keep');

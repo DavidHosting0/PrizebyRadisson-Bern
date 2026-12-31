@@ -338,12 +338,12 @@ export class PuzzelAiService {
     return { ...coerceAiOutput(data), model };
   }
 
-  /** The reply, once the reservations were searched. Text null: the mail expects no answer (advertising). */
-  async writeReply(input: PuzzelAiInput, details: AnalysisDetails): Promise<WrittenReply & { model: string }> {
+  /** The reply, once the reservations were searched. Text null: the mail expects no answer (advertising). asked: a person wants one all the same. */
+  async writeReply(input: PuzzelAiInput, details: AnalysisDetails, asked = false): Promise<WrittenReply & { model: string }> {
     const sender = input.messages.filter((m) => m.direction === 'INBOUND').at(-1)?.fromAddress;
     const { data, model } = await this.ask({
       system: buildReplySystemPrompt(input.hotelName),
-      user: `${buildUserPrompt(input)}\n\n${replyInstructions(details, sender)}`,
+      user: `${buildUserPrompt(input)}\n\n${replyInstructions(details, sender, asked)}`,
       schema: PUZZEL_REPLY_SCHEMA.schema,
       maxTokens: 8_000,
     });

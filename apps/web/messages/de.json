@@ -3201,6 +3201,10 @@
       "regenerate": "Neu erstellen",
       "regenerating": "Wird erstellt …",
       "regenerateConfirm": "Deine Änderungen am Text gehen verloren. Trotzdem neu erstellen?",
+      "noDraft": {
+        "answered": "Das Hotel hat zuletzt geschrieben, darum ist keine Antwort vorbereitet. Mit «Neu erstellen» kommt eine.",
+        "none": "Für diese E-Mail ist keine Antwort vorbereitet. Mit «Neu erstellen» kommt eine."
+      },
       "discard": "Verwerfen",
       "discardConfirm": "Entwurf verwerfen? Schreibt der Gast wieder, entsteht ein neuer.",
       "resetText": "K.I.-Text wiederherstellen",

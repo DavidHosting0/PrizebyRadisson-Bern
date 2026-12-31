@@ -63,7 +63,8 @@ export function planDraft(input: DraftPlanInput): DraftPlan {
   const { existing } = input;
   const hasText = Boolean(input.replyText?.trim());
   const wanted = hasText && input.ticketActive && input.latestInbound;
-  if (!existing) return wanted ? 'create' : 'keep';
+  // Asked for by a person: also when the hotel wrote last, or the ticket is closed.
+  if (!existing) return wanted || (input.force && hasText) ? 'create' : 'keep';
 
   const sentOrSending = existing.sendState === 'pending' || existing.sendState === 'sent' || existing.sendState === 'unclear';
   // While the reply is on its way, nothing touches the draft.

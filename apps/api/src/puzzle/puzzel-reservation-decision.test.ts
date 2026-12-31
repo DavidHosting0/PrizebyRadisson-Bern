@@ -929,9 +929,9 @@ test('the reply that says "Expedia sends it" becomes a draft without an invoice,
 });
 
 test('"Erneut versuchen": the reply is checked first; what a new draft found is shown before a second try', async () => {
-  const run = async (update: () => Promise<boolean>) => {
+  const run = async (update: () => Promise<boolean>, draft: object | null = { id: 'd1' }) => {
     const calls: string[] = [];
-    const drafts = { view: async () => void calls.push('view'), retryInvoice: async () => void calls.push('retry'), invoiceReader: () => null };
+    const drafts = { view: async () => (calls.push('view'), draft), retryInvoice: async () => void calls.push('retry'), invoiceReader: () => null };
     const service = Object.create(PuzzleService.prototype) as PuzzleService;
     Object.assign(service, { drafts, replies: { update: () => (calls.push('reply'), update()) }, log: { warn: () => void calls.push('warn') } });
     await service.retryInvoice('t1');
@@ -939,6 +939,7 @@ test('"Erneut versuchen": the reply is checked first; what a new draft found is 
   };
   assert.deepEqual(await run(async () => false), ['reply', 'retry']);
   assert.deepEqual(await run(async () => true), ['reply', 'view']);
+  assert.deepEqual(await run(async () => true, null), ['reply', 'view', 'retry'], 'no draft: the second try says so');
   assert.deepEqual(await run(async () => Promise.reject(new Error('KI nicht erreichbar'))), ['reply', 'warn', 'retry']);
 });
 

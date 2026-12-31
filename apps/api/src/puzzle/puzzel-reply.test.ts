@@ -638,6 +638,25 @@ test('update: advertising gets no reply and costs nothing', async () => {
   await service.update('t0');
   assert.equal(asked(), 0);
   assert.deepEqual([saved[0].data.suggestedReply, saved[0].data.details.replyKind, saved[0].data.details.replyBasis], [null, 'decline', 'none']);
+  await service.update('t0', { force: true });
+  assert.equal(asked(), 1, 'a person asked for one');
+});
+
+test('update: a person asks for a reply after the hotel wrote last', async () => {
+  const answered = { messages: [MAIL, { ...MAIL, puzzelEmailId: 2, direction: 'OUTBOUND', sentAt: new Date('2027-01-05T09:00:00.000Z') }] };
+  const alone = setup([answered]);
+  assert.equal(await alone.service.update('t0'), false);
+  const wanted = setup([answered]);
+  assert.equal(await wanted.service.update('t0', { force: true }), true);
+  assert.deepEqual([alone.asked(), wanted.asked()], [0, 1]);
+});
+
+test('a mail that wants invoices is answered, however much it looks like a serial mail', () => {
+  assert.match(replyInstructions(details([request(NAME_ONLY)], [result(0, 'found')])), /Art der Antwort: invoice_attached\nAntwort nötig: ja/);
+  const thanks = details([], null);
+  assert.doesNotMatch(replyInstructions(thanks), /Antwort nötig/);
+  assert.match(replyInstructions(thanks, null, true), /Antwort nötig: ja/);
+  assert.match(buildReplySystemPrompt('Test Hotel'), /Steht im STAND "Antwort nötig: ja", "text" nie leer lassen/);
 });
 
 test('update: what is forwarded gets no reply, unless a person asks for one', async () => {
@@ -733,4 +752,5 @@ test('update: an empty text is a failure, unless the mail expects no answer', as
   const declined = setup([{}], async () => ({ kind: 'decline', text: null, model: 'm' }));
   assert.equal(await declined.service.update('t0'), true);
   assert.deepEqual([declined.saved[0].data.suggestedReply, declined.saved[0].data.details.replyKind], [null, 'decline']);
+  await assert.rejects(declined.service.update('t0', { force: true }), /keinen Antworttext/, 'who asked for one hears why there is none');
 });

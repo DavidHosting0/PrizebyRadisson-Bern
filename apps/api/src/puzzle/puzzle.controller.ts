@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -191,7 +192,10 @@ export class PuzzleController {
   async regenerateDraft(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
     const analysis = await this.puzzle.analyzeTicket(id, { forceDraft: true });
-    return this.drafts.view(id, analysis.messagesHash);
+    const draft = await this.drafts.view(id, analysis.messagesHash);
+    // Never an empty answer: the page could not read it.
+    if (!draft) throw new ConflictException('Die Antwort wurde nicht erstellt, weil sich das Ticket inzwischen geändert hat. Bitte noch einmal versuchen.');
+    return draft;
   }
 
   /** Run the invoice step again (after a failure, or once EMMA is connected). */

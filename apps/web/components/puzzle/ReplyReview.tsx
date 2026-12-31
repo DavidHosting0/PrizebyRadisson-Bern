@@ -41,7 +41,7 @@ import {
   type PuzzelSettableStatus,
   type PuzzelTicketDetail,
 } from '@/lib/puzzel';
-import { LOOK_FIRST_MS, REPLY_STATUSES, invoiceRunning, pdfsOf, rowHref, sendCheck, tickKey, type Stop, type Tick } from '@/lib/puzzel-review';
+import { INVOICE_ACTIONS, LOOK_FIRST_MS, REPLY_STATUSES, invoiceRunning, noDraftReason, pdfsOf, rowHref, sendCheck, tickKey, type Stop, type Tick } from '@/lib/puzzel-review';
 
 const pathOf = (ticketId: string) => `/r/puzzle/${encodeURIComponent(ticketId)}`;
 /** sessionStorage key: what a person typed for a ticket that has no prepared reply; the server keeps the others. */
@@ -293,6 +293,9 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
   const steps = stepsOf({ t, ticket, draft, text, files, reading, auto, fetching, writing: regenMut.isPending });
   const language = draft ? languageName(details?.guestLanguage, loc) : null;
   const closedDraft = !draft && !another && (ticket.draft?.state === 'discarded' || ticket.draft?.state === 'superseded') ? ticket.draft : null;
+  // Nothing prepared and nothing written: say why, and how a reply comes about.
+  const canRegenerate = canEdit && (draft || closedDraft || (!another && ticket.analysis && (!text.trim() || ticket.forward?.suggested || ticket.waitsForEmma)));
+  const noDraft = canRegenerate && !draft && !closedDraft && !preparing && !text.trim() && !ticket.waitsForEmma ? noDraftReason(ticket.messages) : null;
   const regenerate = () => {
     if (draft && (draft.edited || text.trim() !== draft.text.trim()) && !window.confirm(t('draft.regenerateConfirm'))) return;
     // The new text replaces what was typed.
@@ -453,6 +456,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                       </dd>
                     </dl>
                     {draft?.state === 'outdated' && <p className="border-t border-sidebar-border px-4 py-2 text-xs text-[#F3D19B]">{t('draft.outdatedHint')}</p>}
+                    {noDraft && <p className="border-t border-sidebar-border px-4 py-2 text-xs text-sidebar-muted">{t(`draft.noDraft.${noDraft}`)}</p>}
                     {closedDraft && (
                       <p className="border-t border-sidebar-border px-4 py-2 text-xs text-sidebar-muted">
                         {closedDraft.state === 'discarded'
@@ -496,7 +500,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                             ))}
                           </select>
                         </label>
-                        {canEdit && (draft || closedDraft || (!another && ticket.analysis && (!text.trim() || ticket.forward?.suggested || ticket.waitsForEmma))) && (
+                        {canRegenerate && (
                           <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
                             {draft && !preparing && text.trim() !== draft.aiText.trim() && (
                               <button
@@ -636,6 +640,8 @@ function stepsOf({
     const pdfs = pdfsOf(files).length;
     if (reading) return waiting;
     if (pdfs) return { tone: 'ok', text: t('review.pdfs', { count: pdfs }) };
+    // Wanted, but no reply has been prepared that it would go with.
+    if (!ticket.draft && requests.some((r) => INVOICE_ACTIONS.includes(r.action))) return waiting;
     if (!draft || draft.invoiceStep === 'NOT_NEEDED') return { tone: 'none', text: t('review.notNeeded') };
     if (fetching) return { tone: 'busy', text: t('review.fetching') };
     if (auto.searching || auto.deciding) return waiting;

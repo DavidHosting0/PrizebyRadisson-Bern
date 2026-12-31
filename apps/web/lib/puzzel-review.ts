@@ -1,4 +1,4 @@
-import { readyToConfirm, senderInDoubt, staysOf, type PuzzelAction, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelTicketDetail } from './puzzel';
+import { readyToConfirm, senderInDoubt, staysOf, type PuzzelAction, type PuzzelAttachmentMeta, type PuzzelDraft, type PuzzelMessage, type PuzzelTicketDetail } from './puzzel';
 
 /**
  * The rules of the three steps list → read → check and send: what is prepared
@@ -55,6 +55,15 @@ export function nextAutoStep(ticket: StepTicket): AutoStep | null {
     return { kind: 'invoice', key: `invoice:${draft.id}:${stays.join()}` };
   }
   return null;
+}
+
+/** Requests that are answered with an invoice. */
+export const INVOICE_ACTIONS: readonly string[] = ['resend_only', 'correct_and_reissue', 'new_or_additional_invoice'];
+
+/** Why a ticket has no prepared reply. answered: the hotel wrote last. */
+export function noDraftReason(messages: Pick<PuzzelMessage, 'puzzelEmailId' | 'direction'>[]): 'answered' | 'none' {
+  const last = messages.reduce<(typeof messages)[number] | null>((l, m) => (l && l.puzzelEmailId > m.puzzelEmailId ? l : m), null);
+  return last?.direction === 'OUTBOUND' ? 'answered' : 'none';
 }
 
 // ---------------------------------------------------------------------------

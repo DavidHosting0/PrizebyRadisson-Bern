@@ -275,7 +275,8 @@ Felder:
   invoice_attached: Der Absender will eine Rechnung (Kopie, korrigiert oder neu) oder hat eine "Frage zur Rechnung", und nichts fehlt. Die (angepasste) Rechnung hängt schon an der Antwort.
   ask_for_details: Es fehlen Angaben. Höflich nur nach dem Fehlenden fragen. Sind bei mehreren Anfragen nur einzelne unklar, nur zu diesen fragen und klar sagen, welche gemeint ist.
   answer_only: Ein Anliegen ohne Rechnungsversand (z. B. Beschwerde, Zahlung, Rückerstattung, Stornierung, Steuerfrage, blosser Dank): beantworten, soweit es der Verlauf erlaubt, sonst bestätigen, dass sich das Hotel darum kümmert. Bei Beschwerden für die Rückmeldung danken, das Bedauern ausdrücken und schreiben, dass das Hotel den Fall prüft; keine Rückerstattung, Gutschrift oder Entschädigung zusagen.
-  decline: Kein Thema für diese Adresse: kurz und höflich abweisen oder auf den richtigen Kanal verweisen. Bei Werbung, Phishing, Newslettern oder automatischen Nachrichten, auf die niemand eine Antwort erwartet: "text" leer lassen, dann wird keine Antwort vorbereitet.
+  decline: Kein Thema für diese Adresse: kurz und höflich abweisen oder auf den richtigen Kanal verweisen. Bei Werbung, Phishing, Newslettern oder automatischen Nachrichten, auf die niemand eine Antwort erwartet: "text" leer lassen, dann wird keine Antwort vorbereitet. Verlangt jemand Rechnungen, ist das keine Werbung, auch wenn die E-Mail wie eine Serien-Mail aussieht (z. B. ein Dienstleister, der für Firmen korrigierte Rechnungen für die MwSt.-Rückerstattung anfordert).
+  Steht im STAND "Antwort nötig: ja", "text" nie leer lassen.
   Steht im STAND "Art der Antwort", diese nehmen. Nur abweichen, wenn die neueste Nachricht klar etwas anderes braucht (z. B. nur ein Dank).
 - "text": die Antwort-E-Mail an den Absender, ganz in der Sprache seiner neuesten Nachricht, auch wenn diese Anweisungen deutsch sind. Auf alle Anliegen eingehen. Nur der Nachrichtentext ohne Betreff: Anrede, kurzer Kern und als letzte Zeile die Grussformel (z. B. "Freundliche Grüsse", "Kind regards"), ohne Namen darunter. Beim Senden kommen der Name der Person, die die Antwort prüft, und die Hotel-Signatur dazu. Bei invoice_attached schreiben, dass die (korrigierte) Rechnung im Anhang ist, und kurz die gewünschten Änderungen nennen. Die Anrede gilt der Person, die geschrieben hat, nicht dem Gast, für den sie schreibt. Deutsch in Schweizer Schreibweise: "ss" statt "ß", Anrede "Guten Tag Frau …" bzw. "Guten Tag Herr …" mit Nachnamen und ohne Komma, danach gross weiterschreiben; ohne Namen "Guten Tag". Englisch: "Dear Ms …," bzw. "Dear Mr …,". Keine Nummern, Beträge, Fristen oder Zusagen erfinden. Etwa 60 bis 200 Wörter.
 
@@ -311,12 +312,14 @@ const NOTHING_ATTACHED: readonly GuestRequest['action'][] = ['payment_refund', '
 
 /**
  * What the reply has to be based on, after the mails. Only from the mails and
- * the state of the search, never what was found. sender: the address the reply goes to.
+ * the state of the search, never what was found. sender: the address the reply
+ * goes to. asked: a person wants a reply, whatever kind of mail it is.
  */
-export function replyInstructions(d: AnalysisDetails, sender: string | null = null): string {
+export function replyInstructions(d: AnalysisDetails, sender: string | null = null, asked = false): string {
   const states = statesOf(d);
   const missing = missingFor(d);
   const kind = expectedReplyKind(d);
+  const answer = kind !== null || asked;
   // Nothing is attached to a reply that asks for details.
   const later = kind === 'ask_for_details' && requestsNeedingInvoice(d.requests).length > 0;
   const lines = d.requests.map((r, i) => {
@@ -356,6 +359,7 @@ export function replyInstructions(d: AnalysisDetails, sender: string | null = nu
     missing.length ? `Es fehlt ausserdem: ${oneLine(missing.join('; '))}` : null,
     kind ? `Art der Antwort: ${kind}` : null,
     later ? 'Im Anhang: nichts. Rechnungen kommen erst, wenn die Angaben da sind.' : null,
+    answer ? 'Antwort nötig: ja' : null,
     '',
     // Models drift into the language of the (German) instructions; the last line is read most reliably.
     REPLY_LANGUAGE_REMINDER,

@@ -18,7 +18,7 @@ const bundle = await build({
   format: 'esm',
   write: false,
 });
-const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, rowHref, rowPosition, sendCheck, severalCanFit, tickKey } = await import(
+const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, noDraftReason, rowHref, rowPosition, sendCheck, severalCanFit, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -209,4 +209,11 @@ test('an invoice step that got stuck no longer counts as running', () => {
   assert.equal(invoiceRunning({ invoiceStep: 'RUNNING', updatedAt: at }, now + 6 * 60_000), false);
   assert.equal(invoiceRunning({ invoiceStep: 'DONE', updatedAt: at }, now), false);
   assert.equal(invoiceRunning(null, now), false);
+});
+
+test('why there is no prepared reply: the hotel wrote last, or the mail got none', () => {
+  const mail = (puzzelEmailId, direction) => ({ puzzelEmailId, direction });
+  assert.equal(noDraftReason([mail(2, 'OUTBOUND'), mail(1, 'INBOUND')]), 'answered');
+  assert.equal(noDraftReason([mail(1, 'OUTBOUND'), mail(2, 'INBOUND')]), 'none');
+  assert.equal(noDraftReason([]), 'none');
 });

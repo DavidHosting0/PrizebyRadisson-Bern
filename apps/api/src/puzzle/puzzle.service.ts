@@ -502,7 +502,7 @@ export class PuzzleService {
       return false;
     });
     // A new draft has already run the step; what it found must be seen before a second try.
-    return rewritten ? this.drafts.view(id, null) : this.drafts.retryInvoice(id, invoices);
+    return (rewritten && (await this.drafts.view(id, null))) || this.drafts.retryInvoice(id, invoices);
   }
 
   searchQuality() {

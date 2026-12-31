@@ -3201,6 +3201,10 @@
       "regenerate": "Escrever de novo",
       "regenerating": "A escrever …",
       "regenerateConfirm": "As suas alterações ao texto perdem-se. Escrever de novo mesmo assim?",
+      "noDraft": {
+        "answered": "O hotel foi o último a escrever, por isso não há resposta preparada. «Escrever de novo» cria uma.",
+        "none": "Não há resposta preparada para este e-mail. «Escrever de novo» cria uma."
+      },
       "discard": "Descartar",
       "discardConfirm": "Descartar o rascunho? É escrito um novo quando o hóspede voltar a escrever.",
       "resetText": "Repor texto da IA",

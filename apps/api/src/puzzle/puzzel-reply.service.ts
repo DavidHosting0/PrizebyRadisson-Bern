@@ -162,9 +162,9 @@ export class PuzzelReplyService {
     const details = usable ? await this.withInvoiceFacts(ticketId, analysis, stored, invoices) : stored;
     const due = usable && isReplyDue(ticket, details, force) && (force || !(await this.waitsForEmma(ticket)));
     if (due) {
-      // What is forwarded needs no reply, unless a person asks for one.
-      const silent = expectsNoReply(analysis.category, details) || (!force && isForForwarding(analysis.category, details));
-      const reply = silent ? NO_REPLY : await this.ask(ticketId, ticket, details);
+      // Advertising and what is forwarded need no reply, unless a person asks for one.
+      const silent = !force && (expectsNoReply(analysis.category, details) || isForForwarding(analysis.category, details));
+      const reply = silent ? NO_REPLY : await this.ask(ticketId, ticket, details, force);
       const kept = await this.store(ticketId, analysis, { suggestedReply: reply.text }, { replyKind: reply.kind, replyBasis: replyBasis(details) });
       if (!kept) {
         this.log.log(`[Puzzel] Ticket ${ticket.reference}: Antwort verworfen (Analyse inzwischen neu)`);
@@ -188,12 +188,12 @@ export class PuzzelReplyService {
     return { ...details, ...facts };
   }
 
-  private async ask(ticketId: string, ticket: Parameters<typeof aiInputOf>[0], details: AnalysisDetails): Promise<WrittenReply> {
+  private async ask(ticketId: string, ticket: Parameters<typeof aiInputOf>[0], details: AnalysisDetails, force: boolean): Promise<WrittenReply> {
     try {
       const hotel = await this.settings.get();
-      const reply = await this.ai.writeReply(aiInputOf(ticket, { homeTeam: this.config.defaultTeamName, homeHotel: hotel.name }), details);
-      // Kept as it is, the ticket would count as done without a reply.
-      if (!reply.text && reply.kind !== 'decline') throw new AiError('invalid_output', 'Die KI hat keinen Antworttext geliefert.');
+      const reply = await this.ai.writeReply(aiInputOf(ticket, { homeTeam: this.config.defaultTeamName, homeHotel: hotel.name }), details, force);
+      // Kept as it is, the ticket would count as done without a reply; and who asked for one has to hear that there is none.
+      if (!reply.text && (force || reply.kind !== 'decline')) throw new AiError('invalid_output', 'Die KI hat keinen Antworttext geliefert.');
       this.pausedUntil.delete(ticketId);
       return reply;
     } catch (e) {

@@ -3201,6 +3201,10 @@
       "regenerate": "Napisz ponownie",
       "regenerating": "Pisanie …",
       "regenerateConfirm": "Twoje zmiany w tekście przepadną. Mimo to napisać ponownie?",
+      "noDraft": {
+        "answered": "Ostatnia wiadomość jest od hotelu, dlatego odpowiedź nie została przygotowana. „Napisz ponownie” ją utworzy.",
+        "none": "Do tego e-maila nie przygotowano odpowiedzi. „Napisz ponownie” ją utworzy."
+      },
       "discard": "Odrzuć",
       "discardConfirm": "Odrzucić szkic? Nowy powstanie, gdy gość znowu napisze.",
       "resetText": "Przywróć tekst AI",

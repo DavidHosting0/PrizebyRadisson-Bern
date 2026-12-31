@@ -3201,6 +3201,10 @@
       "regenerate": "Write again",
       "regenerating": "Writing …",
       "regenerateConfirm": "Your changes to the text will be lost. Write again anyway?",
+      "noDraft": {
+        "answered": "The hotel wrote last, so no reply has been prepared. “Write again” writes one.",
+        "none": "No reply has been prepared for this email. “Write again” writes one."
+      },
       "discard": "Discard",
       "discardConfirm": "Discard this draft? A new one is written when the guest emails again.",
       "resetText": "Restore AI text",

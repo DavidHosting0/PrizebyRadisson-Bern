@@ -3201,6 +3201,10 @@
       "regenerate": "Yeniden yaz",
       "regenerating": "Yazılıyor …",
       "regenerateConfirm": "Metindeki değişikliklerin kaybolacak. Yine de yeniden yazılsın mı?",
+      "noDraft": {
+        "answered": "Son mesajı otel yazdığı için yanıt hazırlanmadı. “Yeniden yaz” ile bir yanıt oluşturulur.",
+        "none": "Bu e-posta için yanıt hazırlanmadı. “Yeniden yaz” ile bir yanıt oluşturulur."
+      },
       "discard": "At",
       "discardConfirm": "Taslak atılsın mı? Misafir tekrar yazınca yenisi oluşur.",
       "resetText": "Yapay zekâ metnini geri getir",
