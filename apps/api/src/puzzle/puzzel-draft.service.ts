@@ -27,7 +27,9 @@ import {
   NOT_CONNECTED_NOTE,
   asksAboutWishes,
   invoiceTargets,
+  besideByHand,
   leftOutRequestsNote,
+  notAttachedNote,
   readInvoicesOf,
   readOnce,
   runInvoiceStep,
@@ -234,13 +236,28 @@ export class PuzzelDraftService implements OnModuleInit {
     try {
       const since = Date.now() - KEEP_CLOSED_MS;
       for (const [id, at] of this.askedWhileClosed) if (at < since) this.askedWhileClosed.delete(id);
+      // Open again: when it is closed the next time, that is the end of the reply.
+      const asked = [...this.askedWhileClosed.keys()];
+      const reopened = asked.length ? await this.prisma.puzzelTicket.findMany({ where: { id: { in: asked }, status: { in: ACTIVE_TICKET_STATUSES } }, select: { id: true } }) : [];
+      for (const { id } of reopened) this.askedWhileClosed.delete(id);
+      const inactive = {
+        status: PuzzelDraftStatus.OPEN,
+        ticket: { status: { notIn: ACTIVE_TICKET_STATUSES } },
+        OR: [{ sentActionId: null }, { sentAction: { status: PuzzelActionStatus.FAILED } }],
+      } satisfies Prisma.PuzzelReplyDraftWhereInput;
+      const lastStatus = {
+        where: { type: PuzzelActionType.STATUS, status: PuzzelActionStatus.SUCCEEDED },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { payload: true, finishedAt: true },
+      } satisfies Prisma.PuzzelTicket$actionsArgs;
+      const drafts = await this.prisma.puzzelReplyDraft.findMany({ where: inactive, select: { id: true, ticketId: true, ticket: { select: { actions: lastStatus } } } });
+      const closedHere = (last: { payload: unknown; finishedAt: Date | null } | undefined) =>
+        (last?.payload as { status?: unknown } | undefined)?.status === 'RESOLVED' && +(last?.finishedAt ?? 0) >= since;
+      const over = drafts.filter((d) => !this.askedWhileClosed.has(d.ticketId) && !closedHere(d.ticket.actions[0])).map((d) => d.id);
+      if (!over.length) return;
       const done = await this.prisma.puzzelReplyDraft.updateMany({
-        where: {
-          status: PuzzelDraftStatus.OPEN,
-          ticketId: { notIn: [...this.askedWhileClosed.keys()] },
-          ticket: { status: { notIn: ACTIVE_TICKET_STATUSES }, actions: { none: { type: PuzzelActionType.STATUS, finishedAt: { gte: new Date(since) } } } },
-          OR: [{ sentActionId: null }, { sentAction: { status: PuzzelActionStatus.FAILED } }],
-        },
+        where: { ...inactive, id: { in: over } },
         data: { status: PuzzelDraftStatus.SUPERSEDED, closedAt: new Date(), closedByUserId: null },
       });
       if (done.count) this.log.log(`[Puzzel] ${done.count} Entwurf/Entwürfe abgelegt (Ticket geschlossen)`);
@@ -344,7 +361,7 @@ export class PuzzelDraftService implements OnModuleInit {
     } else if (added.length) {
       await this.prisma.puzzelReplyDraft.update({
         where: { id: draft.id },
-        data: { invoiceNote: `Noch nicht angehängt: die Rechnung zu Reservierung ${added.map((s) => s.reservationId).join(', ')}. Bitte im Rechnungs-Editor anhängen.` },
+        data: { invoiceNote: notAttachedNote(added.map((s) => s.reservationId)) },
       });
     }
     // "Expedia sends it" was true for another reservation (the text was changed by hand, so it stays).
@@ -399,7 +416,8 @@ export class PuzzelDraftService implements OnModuleInit {
       }
       const claimed = await this.prisma.puzzelReplyDraft.updateMany({
         where: { id: draftId, messagesHash: draft.messagesHash, invoiceStep: draft.invoiceStep },
-        data: { invoiceStep: PuzzelInvoiceStep.RUNNING, invoiceNote: null },
+        // What stands in reservations when the step ends was attached by a person meanwhile.
+        data: { invoiceStep: PuzzelInvoiceStep.RUNNING, invoiceNote: null, reservations: Prisma.DbNull },
       });
       if (!claimed.count) return;
       same = { id: draftId, messagesHash: draft.messagesHash, invoiceStep: PuzzelInvoiceStep.RUNNING };
@@ -413,36 +431,29 @@ export class PuzzelDraftService implements OnModuleInit {
       }
       // Save only if the draft was not rewritten meanwhile.
       const where = same;
-      if (outcome.step === 'DONE') {
-        const files = outcome.files;
-        const note = [outcome.note, leftOutRequestsNote(details.requestsLeftOut)].filter(Boolean).join(' ') || null;
-        const save = async (tx: Prisma.TransactionClient) => {
-          // Attached from the editor while this step was running: that one counts, not a second one of the same name.
-          const byHand = (await tx.puzzelAttachment.findMany({ where: { draftId, source: PuzzelAttachmentSource.INVOICE }, select: { fileName: true } })).map((a) => a.fileName);
-          const reservations = outcome.reservations.map((r) => ({ ...r, invoices: (r.invoices ?? []).filter((i) => !byHand.includes(i.fileName)) }));
-          const saved = await tx.puzzelReplyDraft.updateMany({
-            where,
-            data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: note, reservations },
+      const files = outcome.step === 'DONE' ? outcome.files : [];
+      const save = async (tx: Prisma.TransactionClient) => {
+        // Attached from the editor while this step was running: that one counts, not a second one of the same name.
+        const byHand = (await tx.puzzelAttachment.findMany({ where: { draftId, source: PuzzelAttachmentSource.INVOICE }, select: { fileName: true } })).map((a) => a.fileName);
+        const meanwhile = byHand.length ? (await tx.puzzelReplyDraft.findUnique({ where: { id: draftId }, select: { reservations: true } }))?.reservations : null;
+        const reservations = besideByHand(('reservations' in outcome && outcome.reservations) || [], Array.isArray(meanwhile) ? (meanwhile as FoundReservation[]) : [], byHand);
+        // The same as when it is attached after the step has given up (PuzzelInvoiceEditorService.attach).
+        const { step, note } =
+          outcome.step === 'DONE'
+            ? { step: outcome.step, note: [outcome.note, leftOutRequestsNote(details.requestsLeftOut)].filter(Boolean).join(' ') || null }
+            : byHand.length
+              ? { step: PuzzelInvoiceStep.DONE, note: notAttachedNote(reservations.filter((r) => r.open).map((r) => r.reservationId)) }
+              : { step: outcome.step, note: 'note' in outcome ? outcome.note : null };
+        const saved = await tx.puzzelReplyDraft.updateMany({ where, data: { invoiceStep: step, invoiceNote: note, ...(reservations.length ? { reservations } : {}) } });
+        if (!saved.count) return;
+        for (const f of files.filter((x) => !byHand.includes(x.fileName))) {
+          await tx.puzzelAttachment.create({
+            data: { ticketId: draft.ticketId, draftId, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: null, ...f },
           });
-          if (!saved.count) return;
-          for (const f of files.filter((x) => !byHand.includes(x.fileName))) {
-            await tx.puzzelAttachment.create({
-              data: { ticketId: draft.ticketId, draftId, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: null, ...f },
-            });
-          }
-        };
-        await this.prisma.$transaction(save, { timeout: SAVE_TIMEOUT_MS });
-        this.log.log(`[Puzzel] Entwurf ${draftId}: ${files.length} Rechnung(en) angehängt`);
-      } else {
-        await this.prisma.puzzelReplyDraft.updateMany({
-          where,
-          data: {
-            invoiceStep: outcome.step === 'NOT_NEEDED' ? PuzzelInvoiceStep.NOT_NEEDED : outcome.step,
-            invoiceNote: 'note' in outcome ? outcome.note : null,
-            ...('reservations' in outcome && outcome.reservations?.length ? { reservations: outcome.reservations } : {}),
-          },
-        });
-      }
+        }
+      };
+      await this.prisma.$transaction(save, { timeout: SAVE_TIMEOUT_MS });
+      if (files.length) this.log.log(`[Puzzel] Entwurf ${draftId}: ${files.length} Rechnung(en) angehängt`);
       // Somebody decided about the reservations meanwhile. That click left the running step alone, so its invoices may be of the wrong stay.
       const now = (await this.prisma.puzzelReplyDraft.findUnique({ where: { id: draftId }, select: { ticket: ANALYSIS_NOW } }))?.ticket.analysis;
       const sameAnalysis = now?.messagesHash === draft.ticket.analysis?.messagesHash;

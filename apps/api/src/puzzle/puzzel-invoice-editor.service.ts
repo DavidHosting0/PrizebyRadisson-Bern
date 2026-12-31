@@ -9,7 +9,7 @@ import { PuzzelDraftService } from './puzzel-draft.service';
 import { invoiceFileName } from './puzzel-emma-invoices';
 import { normalizeAnalysisDetails } from './puzzel-guest-request';
 import { inEmma, inPdf, onInvoice, proposeRecipient } from './puzzel-invoice-changes';
-import { withEdited, type FoundReservation } from './puzzel-invoice-bridge';
+import { notAttachedNote, withEdited, type FoundReservation } from './puzzel-invoice-bridge';
 import { platformInList, platformOnInvoice } from './puzzel-platform-invoices';
 import { confirmedStays } from './puzzel-reservation-decision';
 import { readEach, safeErrorText } from './puzzel-sync-logic';
@@ -163,6 +163,7 @@ export class PuzzelInvoiceEditorService {
       const replaced = { draftId, fileName: saved.fileName, id: { not: saved.id } };
       const { recipient } = await onInvoice(pdf, {});
       await this.prisma.$transaction(async (tx) => {
+        let missing: string[] = [];
         const fetched = !!stay || (await tx.puzzelAttachment.count({ where: { ...replaced, source: PuzzelAttachmentSource.INVOICE } })) > 0;
         if (fetched) await tx.puzzelAttachment.update({ where: { id: saved.id }, data: { source: PuzzelAttachmentSource.INVOICE } });
         await tx.puzzelAttachment.deleteMany({ where: replaced });
@@ -170,11 +171,12 @@ export class PuzzelInvoiceEditorService {
           const draft = await tx.puzzelReplyDraft.findUniqueOrThrow({ where: { id: draftId }, select: { reservations: true } });
           const known = withEdited(Array.isArray(draft.reservations) ? (draft.reservations as FoundReservation[]) : [], saved.fileName, recipient, stay?.reservationId);
           const added = stay && !known.some((r) => r.reservationId === stay.reservationId) ? [stay] : [];
+          missing = known.filter((r) => r.open).map((r) => r.reservationId);
           if (known.length || added.length) await tx.puzzelReplyDraft.update({ where: { id: draftId }, data: { reservations: [...known, ...added] } });
         }
         await tx.puzzelReplyDraft.updateMany({
           where: { id: draftId, status: PuzzelDraftStatus.OPEN, invoiceStep: { in: [PuzzelInvoiceStep.TODO, PuzzelInvoiceStep.FAILED, PuzzelInvoiceStep.DONE] } },
-          data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: null },
+          data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: notAttachedNote(missing) },
         });
       });
     }

@@ -243,12 +243,16 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
   const byHandStatus = statusByHand(ticket);
   const [pickedStatus, setPickedStatus] = useState<PuzzelSettableStatus | null>(null);
   const failedStatus = byHandStatus === 'failed' ? (lastStep(ticket)?.id ?? null) : null;
-  // Done, or not done: from here on the box shows what the ticket has.
-  useEffect(() => setPickedStatus(null), [ticket.status, failedStatus]);
-  // Set to waiting on this visit, the ticket is put aside: the next Enter means "go on", so it does not send.
+  // Done, or not done: from here on the box shows what the ticket has. Trying it again is neither.
+  useEffect(() => setPickedStatus(null), [ticket.status]);
+  useEffect(() => {
+    if (failedStatus) setPickedStatus(null);
+  }, [failedStatus]);
+  // The ticket was put aside on this visit: the next Enter means "go on". It does not send, whatever became of the change.
   const [putAside, setPutAside] = useState(false);
-  // Resolved without a reply, unless another one is being written.
-  const settled = byHandStatus === 'settled' && !another;
+  // Resolved without a reply. When another one is being written: resolved since then.
+  const [anotherAfter, setAnotherAfter] = useState<string | null>(null);
+  const settled = byHandStatus === 'settled' && lastStep(ticket)?.id !== anotherAfter;
 
   const check = sendCheck({
     ticket,
@@ -276,6 +280,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
 
   const ready = composing && !settled && !pickedStatus && looked && !check.stops.length && !openTicks.length && !sendMut.isPending && forwarding.state !== 'sending';
   const ticksRef = useRef<HTMLDivElement>(null);
+  const statusByKey = useRef(false);
   const send = () => {
     if (ready) sendMut.mutate({ text, files, draftId: draft?.id ?? null, to: recipients.to, cc: recipients.cc, newStatus });
     else if (openTicks.length) ticksRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -283,7 +288,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
 
   // Also while it is being sent: a reply that fails is listed above the ticket list and in the row.
   const done = outcome !== null || settled;
-  const enterSends = !putAside || another;
+  const enterSends = !putAside;
   useNextStepKey(() => (done ? router.push(nextHref) : send()), done || (composing && enterSends));
 
   // In the row, a ticket somebody has dealt with meanwhile is passed over.
@@ -314,9 +319,9 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
   const editorHref = (file?: PuzzelAttachmentMeta) => `${pathOf(ticket.id)}/rechnung${file ? `?datei=${encodeURIComponent(file.fileName)}` : ''}`;
   const fetching = auto.fetching || invoiceRunning(draft) || (auto.confirming && !!ticket.reservationSearch?.fetchesInvoices && needsInvoice(draft));
   const steps = stepsOf({ t, ticket, draft, text, files, reading, auto, fetching, writing: regenMut.isPending });
-  // The sender fits none of them for the same reason: said once, where it has to be ticked.
+  // The sender fits none of them, for the same reason: said once, where it has to be ticked. Else it stands with each one.
   const doubts = senderDoubts(details);
-  const doubtAtTick = !preparing && check.ticks.includes('sender') && doubts.length === 1 ? doubts[0] : null;
+  const doubtAtTick = !preparing && check.ticks.includes('sender') && doubts.all && doubts.reasons.length === 1 ? doubts.reasons[0] : null;
   const language = draft ? languageName(details?.guestLanguage, loc) : null;
   const closedDraft = !draft && !another && (ticket.draft?.state === 'discarded' || ticket.draft?.state === 'superseded') ? ticket.draft : null;
   // Nothing prepared and nothing written: say why, and how a reply comes about.
@@ -358,7 +363,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
         <div className="lg:flex lg:h-full lg:flex-col">
           {inRow && <SendRowBar row={row} ticketHref={pathOf(ticket.id)} />}
           {following && ahead && <PrepareAhead key={following} ticketId={following} reply={inRow} />}
-          <Steps steps={composing ? steps : []} aside={<StatusControl ticket={ticket} picked={pickedStatus} onPick={setPickedStatus} onChanged={(status) => setPutAside(status === 'PENDING' || status === 'ON_HOLD')} />} />
+          <Steps steps={composing ? steps : []} aside={<StatusControl ticket={ticket} picked={pickedStatus} onPick={setPickedStatus} onChanged={(status) => setPutAside(status !== 'OPEN')} />} />
           <div className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2">
             <div className="sidebar-scroll relative min-w-0 space-y-3 p-4 lg:overflow-y-auto lg:p-5">
               {byHandStatus === 'failed' && (
@@ -379,6 +384,8 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                       ? () => {
                           setSent(null);
                           setAnother(true);
+                          setAnotherAfter(lastStep(ticket)?.id ?? null);
+                          setPutAside(false);
                           setOwnFiles([]);
                           adopted.current = '';
                           setText('');
@@ -523,12 +530,18 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <label className="flex items-center gap-2 text-sidebar-muted">
                           {t('actions.dialog.statusAfter')}
-                          <select value={newStatus} onChange={(e) => {
+                          <select
+                            value={newStatus}
+                            onPointerDown={() => (statusByKey.current = false)}
+                            onKeyDown={() => (statusByKey.current = true)}
+                            onChange={(e) => {
                               setChosenStatus(e.target.value as PuzzelSettableStatus);
-                              // Enter means "send" again.
-                              e.target.blur();
+                              // Chosen with the mouse: Enter means "send" again. With the keys, Enter only ends the choice.
+                              if (!statusByKey.current) e.target.blur();
                             }}
-                            disabled={!canEdit} className={clsx(APP_DARK_INPUT, 'cursor-pointer px-2 py-1')}>
+                            disabled={!canEdit}
+                            className={clsx(APP_DARK_INPUT, 'cursor-pointer px-2 py-1')}
+                          >
                             {SETTABLE_STATUSES.map((s) => (
                               <option key={s} value={s}>
                                 {t(`status.${s}`)}

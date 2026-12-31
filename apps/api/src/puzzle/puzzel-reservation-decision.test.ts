@@ -16,7 +16,7 @@ import {
 } from './puzzel-reservation-decision';
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
 import { PuzzelDraftService, withoutReservations } from './puzzel-draft.service';
-import { readOnce, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { readOnce, withEdited, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { PuzzleService } from './puzzle.service';
 import { PuzzelReplyService } from './puzzel-reply.service';
@@ -986,23 +986,73 @@ test('an invoice attached from the editor while the step runs is not joined by a
   assert.deepEqual((draft.reservations as { invoices: unknown[] }[]).map((r) => r.invoices), [[]], 'nor described as the one from the step');
 });
 
+test('attached from the editor while the step runs, and the step gives up: the file counts, and goes with its reservation', async () => {
+  const wish = { ...request({}, 'correct_and_reissue'), changes: [{ field: 'company_name' as const, value: 'Muster AG', note: null }] };
+  const { service, draft, files, found, emma } = draftService(true, wish);
+  found('0100000001', true)[0].more = [hit('0100000002')];
+  Object.defineProperty(emma, 'ours', {
+    get: () => {
+      // What PuzzelInvoiceEditorService.attach does.
+      if (!files.length) files.push({ fileName: '0100000001.pdf', source: 'INVOICE', uploadedByUserId: 'u1' } as File);
+      draft.reservations = [{ reservationId: '0100000001', label: 'x' }];
+      return true;
+    },
+  });
+  await service.reservationsDecided('t1');
+  assert.deepEqual([draft.invoiceStep, files.length], ['DONE', 1]);
+  assert.equal(draft.invoiceNote, 'Noch nicht angehängt: die Rechnung zu Reservierung 0100000002. Bitte im Rechnungs-Editor anhängen.');
+  const kept = draft.reservations as { reservationId: string; open?: true; invoices: { fileName: string }[] }[];
+  assert.deepEqual(kept.map((r) => [r.reservationId, !!r.open, r.invoices.length]), [['0100000001', false, 0], ['0100000002', true, 1]], 'the page does not say who is on the one in EMMA');
+  found('0100000001', false);
+  await service.reservationsDecided('t1');
+  assert.deepEqual([draft.invoiceStep, files.length], ['TODO', 0]);
+});
+
+test('EMMA fails for one of two: what is still to be attached stays known', async () => {
+  const { service, draft, files, found, emma } = draftService();
+  found('0100000001', true)[0].more = [hit('0100000002')];
+  emma.down = true;
+  await service.reservationsDecided('t1');
+  const open = () => (draft.reservations as { reservationId: string; open?: true }[]).filter((r) => r.open).map((r) => r.reservationId);
+  assert.deepEqual([draft.invoiceStep, open(), files.length], ['FAILED', ['0100000001', '0100000002'], 0], 'also the one that was not asked for any more');
+  draft.reservations = withEdited(draft.reservations as never, '0100000002.pdf', ['Beispiel AG'], '0100000002');
+  assert.deepEqual(open(), ['0100000001']);
+  emma.down = false;
+  await service.retryInvoice('t1');
+  assert.deepEqual([draft.invoiceStep, open(), files.length], ['DONE', [], 2]);
+});
+
 test('replies of closed tickets are put aside, but not while somebody still works on them', async () => {
   const now = Date.now();
-  const wheres: Record<string, any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const row = { ticketId: 't1', status: 'OPEN', invoiceStep: 'NOT_NEEDED', messagesHash: 'h', sentAction: null, attachments: [], ticket: { status: 'RESOLVED', messages: [], analysis: { messagesHash: 'h' } } };
+  const status = (to: string, hoursAgo: number) => ({ payload: { status: to }, finishedAt: new Date(now - hoursAgo * 3_600_000) });
+  const row = { id: 'd1', ticketId: 't1', status: 'OPEN', invoiceStep: 'NOT_NEEDED', messagesHash: 'h', sentAction: null, attachments: [], ticket: { status: 'RESOLVED', messages: [], analysis: { messagesHash: 'h' }, actions: [] as object[] } };
+  let over: string[] = [];
+  let reopened = false;
   const prisma = {
-    puzzelTicket: { findUnique: async () => ({ status: 'RESOLVED', analysis: { messagesHash: 'h', details: {}, suggestedReply: null }, messages: [], draft: null }) },
-    puzzelReplyDraft: { updateMany: async ({ where }: { where: object }) => (wheres.push(where), { count: 0 }), findMany: async () => [row] },
+    puzzelTicket: {
+      findUnique: async () => ({ status: 'RESOLVED', analysis: { messagesHash: 'h', details: {}, suggestedReply: null }, messages: [], draft: null }),
+      findMany: async () => (reopened ? [{ id: 't1' }] : []),
+    },
+    puzzelReplyDraft: { updateMany: async ({ where }: { where: { id: { in: string[] } } }) => ((over = where.id.in), { count: 1 }), findMany: async () => [row] },
   };
   const service = new PuzzelDraftService(prisma as never, {} as never);
-  await service.supersedeInactive();
-  assert.deepEqual(wheres[0].ticketId, { notIn: [] });
-  const { none } = wheres[0].ticket.actions;
-  assert.equal(none.type, 'STATUS', 'closed here by hand: setting it back brings the reply back');
-  assert.ok(Math.abs(now - 24 * 3_600_000 - +none.finishedAt.gte) < 60_000);
+  const aside = async (...actions: object[]) => {
+    over = [];
+    row.ticket.actions = actions;
+    await service.supersedeInactive();
+    return over.length > 0;
+  };
+  assert.equal(await aside(), true, 'closed in Puzzel');
+  assert.equal(await aside(status('PENDING', 1)), true, 'set to waiting here, then closed in Puzzel');
+  assert.equal(await aside(status('RESOLVED', 1)), false, 'closed here by hand: setting it back brings the reply back');
+  assert.equal(await aside(status('RESOLVED', 25)), true, 'for a day');
+
   await service.syncFromAnalysis('t1', { force: true }, {} as never);
-  await service.supersedeInactive();
-  assert.deepEqual(wheres[1].ticketId, { notIn: ['t1'] }, 'asked for although the ticket is closed');
+  assert.equal(await aside(), false, 'asked for although the ticket is closed');
+  reopened = true;
+  await aside();
+  reopened = false;
+  assert.equal(await aside(), true, 'open in between, and closed again');
 
   const listed = async () => (await service.statesFor(['t1'])).get('t1');
   assert.equal(await listed(), 'superseded', 'nothing waits in the list');

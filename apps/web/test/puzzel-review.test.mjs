@@ -11,14 +11,14 @@ import { build } from 'esbuild';
 
 const bundle = await build({
   stdin: {
-    contents: "export * from './puzzel-review'; export { severalCanFit } from './puzzel';",
+    contents: "export * from './puzzel-review'; export { senderDoubts, severalCanFit } from './puzzel';",
     resolveDir: fileURLToPath(new URL('../lib', import.meta.url)),
   },
   bundle: true,
   format: 'esm',
   write: false,
 });
-const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, noDraftReason, rowHref, rowPosition, sendCheck, severalCanFit, statusByHand, tickKey } = await import(
+const { forwardState, invoiceRunning, lastForward, meansNextStep, nextAutoStep, nextTicketId, noDraftReason, rowHref, rowPosition, sendCheck, senderDoubts, severalCanFit, statusByHand, tickKey } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`
 );
 
@@ -219,6 +219,15 @@ test('why there is no prepared reply: the hotel wrote last, or the mail got none
   const at = (m, seconds) => ({ ...m, sentAt: new Date(1e12 + seconds * 1000).toISOString() });
   assert.equal(noDraftReason([at(mail(1, 'INBOUND'), 0), at(mail(2, 'OUTBOUND'), 20)]), 'none', 'only the mailbox by itself');
   assert.equal(noDraftReason([at(mail(1, 'INBOUND'), 0), at(mail(2, 'OUTBOUND'), 20), at(mail(3, 'OUTBOUND'), 900)]), 'answered');
+});
+
+test('why the sender does not fit: said once only when it holds for every reservation', () => {
+  const of = (...senders) => senderDoubts({ reservationSearch: { results: [...senders.map((sender, i) => found(i, `${i}`, { sender })), choose(9)] } });
+  const [fits, stranger, hidden] = [{ fits: true, reason: 'email' }, { fits: false, reason: 'stranger' }, { fits: false }];
+  assert.deepEqual(of(stranger, stranger), { reasons: ['stranger'], all: true });
+  assert.deepEqual(of(fits, stranger), { reasons: ['stranger'], all: false }, 'the page has to say which one');
+  assert.deepEqual(of(stranger, hidden), { reasons: ['stranger', 'hidden'], all: true });
+  assert.deepEqual([of(fits).reasons, senderDoubts(null).reasons], [[], []]);
 });
 
 test('a status changed by hand: resolved without a reply leads to the next ticket', () => {

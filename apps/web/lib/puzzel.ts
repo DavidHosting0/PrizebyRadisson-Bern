@@ -298,14 +298,15 @@ export type PuzzelAnalysisDetails = {
   reservationSearch?: ReservationSearch | null;
 };
 
-/** Why the person who gets the reply may not belong to the reservations that were found, each reason once (texts: search.sender). */
-export function senderDoubts(details: PuzzelAnalysisDetails | null | undefined): string[] {
-  const doubted = (details?.reservationSearch?.results ?? []).filter((r) => r.status === 'found' && r.sender?.fits === false);
-  return [...new Set(doubted.map((r) => r.sender?.reason ?? 'hidden'))];
+/** Why the person who gets the reply may not belong to the reservations that were found, each reason once (texts: search.sender). all: to none of them. */
+export function senderDoubts(details: PuzzelAnalysisDetails | null | undefined): { reasons: string[]; all: boolean } {
+  const found = (details?.reservationSearch?.results ?? []).filter((r) => r.status === 'found');
+  const doubted = found.filter((r) => r.sender?.fits === false);
+  return { reasons: [...new Set(doubted.map((r) => r.sender?.reason ?? 'hidden'))], all: doubted.length === found.length };
 }
 
 /** A reservation was found, but the person who gets the reply may not belong to it. */
-export const senderInDoubt = (details: PuzzelAnalysisDetails | null | undefined): boolean => senderDoubts(details).length > 0;
+export const senderInDoubt = (details: PuzzelAnalysisDetails | null | undefined): boolean => senderDoubts(details).reasons.length > 0;
 
 /** Reservations of one request that are offered, and that can be confirmed in one go (API: MAX_STAYS). */
 export const MAX_STAYS = 15;

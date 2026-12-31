@@ -126,7 +126,21 @@ export function withEdited(reservations: FoundReservation[], fileName: string, r
   });
 }
 
-/** open: its invoices were read, a person still has to attach them. */
+/** Stays whose invoice a person still has to attach. */
+export const notAttachedNote = (reservationIds: string[]): string | null =>
+  reservationIds.length ? `Noch nicht angehängt: die Rechnung zu Reservierung ${reservationIds.join(', ')}. Bitte im Rechnungs-Editor anhängen.` : null;
+
+/** What the step read, next to what a person attached from the editor meanwhile: their file counts, so what stands on the one in EMMA is not said about it. */
+export function besideByHand(read: FoundReservation[], meanwhile: FoundReservation[], byHand: string[]): FoundReservation[] {
+  const stays = read.map(({ open, ...r }) => ({
+    ...r,
+    invoices: (r.invoices ?? []).filter((i) => !byHand.includes(i.fileName)),
+    ...(open && !meanwhile.some((m) => m.reservationId === r.reservationId) ? { open } : {}),
+  }));
+  return [...stays, ...meanwhile.filter((m) => !read.some((r) => r.reservationId === m.reservationId))];
+}
+
+/** open: a person still has to attach its invoices; what was read of them is known. */
 export type FoundReservation = { requestIndex: number; reservationId: string; label: string; note?: string; invoices?: AttachedInvoice[]; open?: true };
 
 export type InvoiceStepOutcome =
@@ -204,13 +218,15 @@ export async function runInvoiceStep(
   const texts = (of: Map<string, string[]>) => [...of].map(([note, which]) => (which.length ? `${which.join(', ')}: ${note}` : note));
   const stays = staysToInvoice(results, targets);
   const read = await readInvoicesOf(bridge, stays);
-  /** For the person who changes them by hand: the page can then say what was on them before. */
+  /** For the person who attaches them by hand: the page can then say what was on them before, and what is still missing. */
   const asInEmma = (): Promise<FoundReservation[]> =>
     Promise.all(
       stays.map(async (stay, n) => {
-        const answer = read[n];
-        const pdfs = answer.status === 'fulfilled' ? answer.value.invoices : [];
-        return { ...stay, invoices: await Promise.all(pdfs.map(async (i) => ({ fileName: safeFileName(i.fileName, '.pdf'), ...(await onInvoice(i.pdf, i)) }))), open: true as const };
+        // After a failure the others were not asked for.
+        const answer: PromiseSettledResult<StayInvoices> | undefined = read[n];
+        const pdfs = answer?.status === 'fulfilled' ? answer.value.invoices : null;
+        const invoices = await Promise.all((pdfs ?? []).map(async (i) => ({ fileName: safeFileName(i.fileName, '.pdf'), ...(await onInvoice(i.pdf, i)) })));
+        return { ...stay, invoices, ...(pdfs && !pdfs.length ? {} : { open: true as const }) };
       }),
     );
   for (const [n, { requestIndex: index, reservationId, label }] of stays.entries()) {
@@ -239,11 +255,11 @@ export async function runInvoiceStep(
         attached.push({ fileName: file.fileName, ...(done.ok ? done.on : await onInvoice(invoice.pdf, known)) });
       }
     } catch (e) {
-      return { step: 'FAILED', note: `${nr && `${nr}: `}Rechnung konnte nicht geholt werden: ${safeErrorText(e, 200)}`, reservations: found };
+      return { step: 'FAILED', note: `${nr && `${nr}: `}Rechnung konnte nicht geholt werden: ${safeErrorText(e, 200)}`, reservations: await asInEmma() };
     }
   }
   if (files.length > MAX_ATTACHMENTS_PER_REPLY) {
-    return { step: 'FAILED', note: `Es sind ${files.length} Rechnungen, eine Antwort kann höchstens ${MAX_ATTACHMENTS_PER_REPLY} Dateien haben. Bitte von Hand anhängen.`, reservations: found };
+    return { step: 'FAILED', note: `Es sind ${files.length} Rechnungen, eine Antwort kann höchstens ${MAX_ATTACHMENTS_PER_REPLY} Dateien haben. Bitte von Hand anhängen.`, reservations: await asInEmma() };
   }
   // Nothing to attach, and the text still says so: the person has to change it (or have it written again).
   if (!files.length) return { step: 'TODO', note: `${[...texts(without), ...texts(leftOut)].join(' ')} Bitte prüfen, ob der Text dazu passt.` };
