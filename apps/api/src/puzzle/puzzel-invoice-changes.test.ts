@@ -323,7 +323,16 @@ test('when the recipient cannot be written, a person gets the editor, or the inv
   const noAddress = wishes(['company_name', 'Beispiel AG']);
   const one = await invoice();
   const wait = await runInvoiceStep(bridge([one]), [noAddress], [confirmed(0)]);
-  assert.deepEqual(wait, { step: 'TODO', note: 'Der Empfänger konnte nicht von selbst geändert werden: Die Adresse des neuen Empfängers fehlt. Bitte im Rechnungs-Editor eintragen.' });
+  assert.ok(wait.step === 'TODO');
+  assert.equal(wait.note, 'Der Empfänger konnte nicht von selbst geändert werden: Die Adresse des neuen Empfängers fehlt. Bitte im Rechnungs-Editor eintragen.');
+  // Attached from the editor afterwards, the page can say what was changed.
+  const { reservationId, open } = wait.reservations![0];
+  const [read] = invoicesOn(wait.reservations);
+  assert.deepEqual([open, read.recipient[0], read.before], [true, 'SAMPLE TRAVEL BV', null]);
+  const [byHand] = withEdited(wait.reservations!, read.fileName, ['Beispiel AG'], reservationId);
+  assert.deepEqual(['open' in byHand, byHand.invoices], [false, [{ fileName: read.fileName, recipient: ['Beispiel AG'], before: read.recipient, hint: null }]]);
+  const [renamed] = withEdited(wait.reservations!, 'andere.pdf', ['Beispiel AG'], reservationId);
+  assert.deepEqual(['open' in renamed, renamed.invoices], [false, [read]]);
   const asIs = await runInvoiceStep(bridge([one]), [noAddress], [confirmed(0)], { asItIs: true });
   assert.ok(asIs.step === 'DONE' && Buffer.from(asIs.files[0].data).equals(one.pdf));
   assert.match(asIs.step === 'DONE' ? (asIs.note ?? '') : '', /nicht geändert/);

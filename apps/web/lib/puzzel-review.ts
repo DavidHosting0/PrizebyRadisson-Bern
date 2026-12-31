@@ -57,13 +57,16 @@ export function nextAutoStep(ticket: StepTicket): AutoStep | null {
   return null;
 }
 
+/** The last thing done with the ticket; taking it over does not count. */
+export const lastStep = (ticket: Pick<PuzzelTicketDetail, 'actions'>): PuzzelAction | undefined => ticket.actions.find((a) => a.type !== 'ASSIGN');
+
 /**
  * What became of a status somebody changed by hand, as long as nothing else
  * came after it. running: Puzzel has it. settled: resolved without a reply,
  * so the next step is the next ticket and not "send". failed: not changed.
  */
 export function statusByHand(ticket: Pick<PuzzelTicketDetail, 'actions' | 'status'>): 'running' | 'settled' | 'failed' | null {
-  const last = ticket.actions[0];
+  const last = lastStep(ticket);
   if (last?.type !== 'STATUS') return null;
   if (isActionBusy(last)) return 'running';
   const reached = ticket.status === last.payload?.status;
@@ -74,10 +77,23 @@ export function statusByHand(ticket: Pick<PuzzelTicketDetail, 'actions' | 'statu
 /** Requests that are answered with an invoice. */
 export const INVOICE_ACTIONS: readonly string[] = ['resend_only', 'correct_and_reissue', 'new_or_additional_invoice'];
 
-/** Why a ticket has no prepared reply. answered: the hotel wrote last. */
-export function noDraftReason(messages: Pick<PuzzelMessage, 'puzzelEmailId' | 'direction'>[]): 'answered' | 'none' {
-  const last = messages.reduce<(typeof messages)[number] | null>((l, m) => (l && l.puzzelEmailId > m.puzzelEmailId ? l : m), null);
-  return last?.direction === 'OUTBOUND' ? 'answered' : 'none';
+/** So soon after the guest's mail, only the mailbox itself answers (API: AUTOMATIC_REPLY_MS). */
+const AUTOMATIC_REPLY_MS = 60_000;
+
+/** Why a ticket has no prepared reply. answered: the hotel wrote last, and not only the mailbox by itself. */
+export function noDraftReason(messages: Pick<PuzzelMessage, 'puzzelEmailId' | 'direction' | 'sentAt'>[]): 'answered' | 'none' {
+  let guest: (typeof messages)[number] | null = null;
+  let answered = false;
+  for (const m of [...messages].sort((a, b) => a.puzzelEmailId - b.puzzelEmailId)) {
+    if (m.direction !== 'OUTBOUND') {
+      guest = m;
+      answered = false;
+      continue;
+    }
+    const after: number = m.sentAt && guest?.sentAt ? Date.parse(m.sentAt) - Date.parse(guest.sentAt) : -1;
+    if (after < 0 || after > AUTOMATIC_REPLY_MS) answered = true;
+  }
+  return answered ? 'answered' : 'none';
 }
 
 // ---------------------------------------------------------------------------

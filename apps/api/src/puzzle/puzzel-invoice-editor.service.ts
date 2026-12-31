@@ -168,7 +168,7 @@ export class PuzzelInvoiceEditorService {
         await tx.puzzelAttachment.deleteMany({ where: replaced });
         if (fetched) {
           const draft = await tx.puzzelReplyDraft.findUniqueOrThrow({ where: { id: draftId }, select: { reservations: true } });
-          const known = withEdited(Array.isArray(draft.reservations) ? (draft.reservations as FoundReservation[]) : [], saved.fileName, recipient);
+          const known = withEdited(Array.isArray(draft.reservations) ? (draft.reservations as FoundReservation[]) : [], saved.fileName, recipient, stay?.reservationId);
           const added = stay && !known.some((r) => r.reservationId === stay.reservationId) ? [stay] : [];
           if (known.length || added.length) await tx.puzzelReplyDraft.update({ where: { id: draftId }, data: { reservations: [...known, ...added] } });
         }

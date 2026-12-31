@@ -44,14 +44,16 @@ export function usePuzzelTicket(ticketId: string, { ahead = false }: { ahead?: b
     },
   });
 
-  // When an action finishes, the list shows the new status too.
+  // When an action finishes, the list shows the new status too. The ticket is read once more: the server stores its status just after the action.
   const actionBusy = ticket?.actions.some(isActionBusy) ?? false;
   const wasBusy = useRef(false);
   useEffect(() => {
     const ended = wasBusy.current && !actionBusy;
     wasBusy.current = actionBusy;
-    if (ended) void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
-  }, [actionBusy, queryClient]);
+    if (!ended) return;
+    void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
+    void queryClient.invalidateQueries({ queryKey: ticketKey(ticketId) });
+  }, [actionBusy, queryClient, ticketId]);
 
   // A reply stopped by a new mail of the guest: the server loads that mail right after.
   const failed = ticket?.actions[0]?.status === 'FAILED' ? ticket.actions[0] : null;

@@ -3089,7 +3089,8 @@
         "preparing": "Wird noch vorbereitet",
         "busy": "Zu diesem Ticket läuft in Puzzel gerade noch etwas anderes.",
         "no_text": "Noch kein Text",
-        "ticks": "Bitte zuerst die offenen Punkte bestätigen"
+        "ticks": "Bitte zuerst die offenen Punkte bestätigen",
+        "status": "Der gewählte Status ist noch nicht übernommen"
       },
       "outcome": {
         "sending": "Antwort wird gesendet",
@@ -3106,7 +3107,8 @@
       "onlyInPdf": "nur im PDF, nicht in EMMA",
       "adjusted": "angepasst",
       "asInEmma": "unverändert aus EMMA",
-      "settled": "Erledigt, ohne Antwort an den Gast. Zum Antworten den Status oben wieder auf «Offen» stellen.",
+      "settled": "Auf «Erledigt» gesetzt. Zum Antworten den Status oben wieder auf «Offen» stellen.",
+      "personalData": "Eine Rechnung enthält persönliche Angaben des Gastes.",
       "statusFailed": "Der Status wurde nicht geändert."
     },
     "editor": {

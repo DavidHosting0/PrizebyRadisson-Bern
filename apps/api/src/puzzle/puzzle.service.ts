@@ -3,7 +3,7 @@ import { PermissionCode, PuzzelActionType, PuzzelSyncRunStatus, PuzzelTicketCate
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
-import { PuzzelDraftService } from './puzzel-draft.service';
+import { PuzzelDraftService, withoutReservations } from './puzzel-draft.service';
 import { hideReservationDetails, normalizeAnalysisDetails, reservationLookup } from './puzzel-guest-request';
 import {
   hotelLabel,
@@ -410,7 +410,7 @@ export class PuzzleService {
           }
         : null,
       // Which reservations the invoices came from: only for people who may see reservations.
-      draft: draft && !view.reservationDetails ? { ...draft, reservations: null } : draft,
+      draft: draft && !view.reservationDetails ? withoutReservations(draft) : draft,
       /** The reservations are searched in the EMMA of the ticket's hotel; without a sign-in for it there is no search. */
       reservationSearch: {
         available: !!(await this.hotels.ofTeam(ticket.team)),

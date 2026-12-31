@@ -109,13 +109,14 @@ export function invoicesOn(reservations: unknown): AttachedInvoice[] {
   return Array.isArray(reservations) ? (reservations as Partial<FoundReservation>[]).flatMap((r) => r?.invoices ?? []) : [];
 }
 
-/** The same reservations after a person put an edited invoice in place of a file. Forgets what it cannot tell. */
-export function withEdited(reservations: FoundReservation[], fileName: string, recipient: string[]): FoundReservation[] {
+/** The same reservations after a person attached an edited invoice, of this stay if it came from EMMA. Forgets what it cannot tell. */
+export function withEdited(reservations: FoundReservation[], fileName: string, recipient: string[], reservationId?: string): FoundReservation[] {
   return reservations.map((r) => {
-    if (!r.invoices?.some((i) => i.fileName === fileName)) return r;
+    if (r.reservationId !== reservationId && !r.invoices?.some((i) => i.fileName === fileName)) return r;
+    const { open: _, ...attached } = r;
     return {
-      ...r,
-      invoices: r.invoices.flatMap((i) => {
+      ...attached,
+      invoices: (r.invoices ?? []).flatMap((i) => {
         if (i.fileName !== fileName) return [i];
         const original = i.before ?? i.recipient;
         if (!original.length || !recipient.length) return [];
@@ -125,11 +126,12 @@ export function withEdited(reservations: FoundReservation[], fileName: string, r
   });
 }
 
-export type FoundReservation = { requestIndex: number; reservationId: string; label: string; note?: string; invoices?: AttachedInvoice[] };
+/** open: its invoices were read, a person still has to attach them. */
+export type FoundReservation = { requestIndex: number; reservationId: string; label: string; note?: string; invoices?: AttachedInvoice[]; open?: true };
 
 export type InvoiceStepOutcome =
   | { step: 'NOT_NEEDED' }
-  | { step: 'TODO'; note: string }
+  | { step: 'TODO'; note: string; reservations?: FoundReservation[] }
   | { step: 'DONE'; files: InvoiceFile[]; reservations: FoundReservation[]; note: string | null }
   | { step: 'FAILED'; note: string; reservations: FoundReservation[] };
 
@@ -202,6 +204,15 @@ export async function runInvoiceStep(
   const texts = (of: Map<string, string[]>) => [...of].map(([note, which]) => (which.length ? `${which.join(', ')}: ${note}` : note));
   const stays = staysToInvoice(results, targets);
   const read = await readInvoicesOf(bridge, stays);
+  /** For the person who changes them by hand: the page can then say what was on them before. */
+  const asInEmma = (): Promise<FoundReservation[]> =>
+    Promise.all(
+      stays.map(async (stay, n) => {
+        const answer = read[n];
+        const pdfs = answer.status === 'fulfilled' ? answer.value.invoices : [];
+        return { ...stay, invoices: await Promise.all(pdfs.map(async (i) => ({ fileName: safeFileName(i.fileName, '.pdf'), ...(await onInvoice(i.pdf, i)) }))), open: true as const };
+      }),
+    );
   for (const [n, { requestIndex: index, reservationId, label }] of stays.entries()) {
     const attached: AttachedInvoice[] = [];
     found.push({ requestIndex: index, reservationId, label, invoices: attached });
@@ -220,7 +231,7 @@ export async function runInvoiceStep(
         const done = await applyWishes(invoice.pdf, wanted, known);
         const which = targets.length > 1 || stays.length > 1 || pdfs.length > 1 ? (invoice.invoiceNumber ?? '') : '';
         if (!done.ok) {
-          if (!opts.asItIs) return { step: 'TODO', note: `${which && `${which}: `}${EDITOR_NOTE}: ${done.why}. Bitte im Rechnungs-Editor eintragen.` };
+          if (!opts.asItIs) return { step: 'TODO', note: `${which && `${which}: `}${EDITOR_NOTE}: ${done.why}. Bitte im Rechnungs-Editor eintragen.`, reservations: await asInEmma() };
           remember(notes, `Der Empfänger wurde nicht geändert (${done.why}).`, which);
         }
         const file = invoiceFileFrom(done.ok ? { ...invoice, pdf: done.pdf } : invoice);

@@ -15,7 +15,7 @@ import {
   type ReservationDecision,
 } from './puzzel-reservation-decision';
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
-import { PuzzelDraftService } from './puzzel-draft.service';
+import { PuzzelDraftService, withoutReservations } from './puzzel-draft.service';
 import { readOnce, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { PuzzleService } from './puzzle.service';
@@ -519,6 +519,7 @@ function draftService(connected = true, wanted: GuestRequest = request({})) {
     puzzelReplyDraft: table,
     puzzelAttachment: {
       create: async ({ data }: { data: File }) => void files.push(data),
+      findMany: async ({ where }: { where: { source: string } }) => files.filter((f) => f.source === where.source),
       count: async ({ where }: { where: { source: string } }) => files.filter((f) => f.source === where.source && f.uploadedByUserId).length,
       deleteMany: async ({ where }: { where: { source: string } }) => {
         for (const f of files.filter((x) => x.source === where.source)) files.splice(files.indexOf(f), 1);
@@ -971,7 +972,45 @@ test('without EMMA the click only says that the PDF is attached by hand', async 
   assert.match(draft.invoiceNote ?? '', /nicht verbunden/);
 });
 
-test('the page learns who an attached invoice is made out to, also without the right to see reservations', async () => {
+test('an invoice attached from the editor while the step runs is not joined by a second one of the same name', async () => {
+  const { service, draft, files, found, emma } = draftService();
+  found('0100000001', true);
+  Object.defineProperty(emma, 'ours', {
+    get: () => {
+      if (!files.length) files.push({ fileName: '0100000001.pdf', source: 'INVOICE', uploadedByUserId: 'u1' } as File);
+      return true;
+    },
+  });
+  await service.reservationsDecided('t1');
+  assert.deepEqual([draft.invoiceStep, files.map((f) => f.uploadedByUserId)], ['DONE', ['u1']]);
+  assert.deepEqual((draft.reservations as { invoices: unknown[] }[]).map((r) => r.invoices), [[]], 'nor described as the one from the step');
+});
+
+test('replies of closed tickets are put aside, but not while somebody still works on them', async () => {
+  const now = Date.now();
+  const wheres: Record<string, any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const row = { ticketId: 't1', status: 'OPEN', invoiceStep: 'NOT_NEEDED', messagesHash: 'h', sentAction: null, attachments: [], ticket: { status: 'RESOLVED', messages: [], analysis: { messagesHash: 'h' } } };
+  const prisma = {
+    puzzelTicket: { findUnique: async () => ({ status: 'RESOLVED', analysis: { messagesHash: 'h', details: {}, suggestedReply: null }, messages: [], draft: null }) },
+    puzzelReplyDraft: { updateMany: async ({ where }: { where: object }) => (wheres.push(where), { count: 0 }), findMany: async () => [row] },
+  };
+  const service = new PuzzelDraftService(prisma as never, {} as never);
+  await service.supersedeInactive();
+  assert.deepEqual(wheres[0].ticketId, { notIn: [] });
+  const { none } = wheres[0].ticket.actions;
+  assert.equal(none.type, 'STATUS', 'closed here by hand: setting it back brings the reply back');
+  assert.ok(Math.abs(now - 24 * 3_600_000 - +none.finishedAt.gte) < 60_000);
+  await service.syncFromAnalysis('t1', { force: true }, {} as never);
+  await service.supersedeInactive();
+  assert.deepEqual(wheres[1].ticketId, { notIn: ['t1'] }, 'asked for although the ticket is closed');
+
+  const listed = async () => (await service.statesFor(['t1'])).get('t1');
+  assert.equal(await listed(), 'superseded', 'nothing waits in the list');
+  row.ticket.status = 'OPEN';
+  assert.equal(await listed(), 'ready');
+});
+
+test('the page learns who an attached invoice is made out to; who was on it before only with the right to see reservations', async () => {
   const on = { fileName: 'Rechnung 1.pdf', recipient: ['CHE-000.000.000', 'Beispiel AG', 'Weg 1'], before: ['ERIKA MUSTER'], hint: null };
   const file = (fileName: string, source: string) => ({ id: fileName, fileName, source, mimeType: 'application/pdf', size: 1 });
   const row = {
@@ -984,6 +1023,10 @@ test('the page learns who an attached invoice is made out to, also without the r
   const service = new PuzzelDraftService({ puzzelReplyDraft: { findUnique: async () => row }, user: { findMany: async () => [] } } as never, {} as never);
   const of = async () => (await service.view('t1', 'h'))?.attachments.map((a) => ('invoice' in a ? a.invoice : null));
   assert.deepEqual(await of(), [{ name: 'Beispiel AG', recipient: on.recipient, before: on.before, hint: null }, null, null], 'an upload of the same name is something else');
+  const hidden = withoutReservations((await service.view('t1', 'h'))!);
+  assert.equal(hidden.reservations, null);
+  assert.equal(JSON.stringify(hidden).includes('ERIKA'), false);
+  assert.deepEqual('invoice' in hidden.attachments[0] && hidden.attachments[0].invoice, { name: 'Beispiel AG', recipient: on.recipient, before: [], hint: null }, 'changed, but not what stood there');
   row.reservations = null as never;
   assert.deepEqual(await of(), [null, null, null], 'a reply from before');
 });

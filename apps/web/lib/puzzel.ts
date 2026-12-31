@@ -298,10 +298,14 @@ export type PuzzelAnalysisDetails = {
   reservationSearch?: ReservationSearch | null;
 };
 
-/** A reservation was found, but the person who gets the reply may not belong to it. */
-export function senderInDoubt(details: PuzzelAnalysisDetails | null | undefined): boolean {
-  return (details?.reservationSearch?.results ?? []).some((r) => r.status === 'found' && r.sender?.fits === false);
+/** Why the person who gets the reply may not belong to the reservations that were found, each reason once (texts: search.sender). */
+export function senderDoubts(details: PuzzelAnalysisDetails | null | undefined): string[] {
+  const doubted = (details?.reservationSearch?.results ?? []).filter((r) => r.status === 'found' && r.sender?.fits === false);
+  return [...new Set(doubted.map((r) => r.sender?.reason ?? 'hidden'))];
 }
+
+/** A reservation was found, but the person who gets the reply may not belong to it. */
+export const senderInDoubt = (details: PuzzelAnalysisDetails | null | undefined): boolean => senderDoubts(details).length > 0;
 
 /** Reservations of one request that are offered, and that can be confirmed in one go (API: MAX_STAYS). */
 export const MAX_STAYS = 15;
@@ -514,8 +518,8 @@ export type PuzzelAttachmentMeta = {
   /**
    * Who a fetched invoice is made out to; missing when that is not known.
    * name and recipient: null and empty when that cannot be read for sure.
-   * before: as EMMA wrote it, null when nothing was changed. hint: what to
-   * look at.
+   * before: as EMMA wrote it, null when nothing was changed, empty when it was
+   * but this person may not see what stood there. hint: what to look at.
    */
   invoice?: { name: string | null; recipient: string[]; before: string[] | null; hint: string | null };
 };

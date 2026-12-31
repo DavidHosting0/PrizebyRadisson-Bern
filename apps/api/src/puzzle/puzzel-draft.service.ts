@@ -3,6 +3,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleIni
 import {
   Prisma,
   PuzzelActionStatus,
+  PuzzelActionType,
   PuzzelAttachmentSource,
   PuzzelDraftStatus,
   PuzzelInvoiceStep,
@@ -33,8 +34,9 @@ import {
   staysToInvoice,
   waitedForWishes,
   wishesFor,
-  type PuzzelInvoiceBridge,
   invoicesOn,
+  type FoundReservation,
+  type PuzzelInvoiceBridge,
 } from './puzzel-invoice-bridge';
 import { missingForWishes } from './puzzel-invoice-changes';
 import { ACTIVE_TICKET_STATUSES, latestMail, safeErrorText } from './puzzel-sync-logic';
@@ -46,6 +48,9 @@ const SAVE_TIMEOUT_MS = 30_000;
 const NOT_SAVED_NOTE = 'Die Rechnung konnte nicht gespeichert werden. Bitte erneut versuchen.';
 /** An invoice step that takes longer than this has got stuck. */
 const STUCK_AFTER_MS = 5 * 60_000;
+
+/** So long a reply somebody still works on stays, although its ticket is closed. */
+const KEEP_CLOSED_MS = 24 * 60 * 60_000;
 
 /** To see whether the guest has written again since the reply. */
 const MAIL_TIMES = { select: { puzzelEmailId: true, direction: true, sentAt: true } } satisfies Prisma.PuzzelTicket$messagesArgs;
@@ -68,10 +73,23 @@ type DraftRow = Prisma.PuzzelReplyDraftGetPayload<{ include: typeof DRAFT_INCLUD
 
 const confirmedIn = (d: Pick<AnalysisDetails, 'reservationSearch'>): string[] => (d.reservationSearch?.results ?? []).flatMap(confirmedStays).map((s) => s.reservationId);
 /** The stays whose invoices were fetched for a draft (draft.reservations). */
-const fetchedStays = (reservations: Prisma.JsonValue | null): string[] => (Array.isArray(reservations) ? (reservations as { reservationId?: unknown }[]) : []).map((f) => String(f?.reservationId));
+const fetchedStays = (reservations: Prisma.JsonValue | null): string[] =>
+  (Array.isArray(reservations) ? (reservations as Partial<FoundReservation>[]) : []).filter((f) => !f?.open).map((f) => String(f?.reservationId));
 /** Confirmed after the invoices of the others were fetched. */
 const addedSince = (fetched: string[], d: Pick<AnalysisDetails, 'requests' | 'reservationSearch'>) =>
   fetched.length ? staysToInvoice(d.reservationSearch?.results ?? [], invoiceTargets(d.requests)).filter((s) => !fetched.includes(s.reservationId)) : [];
+
+export type DraftView = NonNullable<Awaited<ReturnType<PuzzelDraftService['view']>>>;
+
+/**
+ * For people who may not see reservations: neither which ones the invoices came
+ * from, nor who was on an invoice before. before: [] says that it was changed.
+ */
+export const withoutReservations = (draft: DraftView): DraftView => ({
+  ...draft,
+  reservations: null,
+  attachments: draft.attachments.map((a) => ('invoice' in a && a.invoice.before ? { ...a, invoice: { ...a.invoice, before: [] } } : a)),
+});
 
 /**
  * The prepared reply of a ticket: written from the AI analysis, changed by
@@ -81,6 +99,8 @@ const addedSince = (fetched: string[], d: Pick<AnalysisDetails, 'requests' | 're
 @Injectable()
 export class PuzzelDraftService implements OnModuleInit {
   private readonly log = new Logger(PuzzelDraftService.name);
+  /** Closed ticket → when a person asked for a reply to it. Forgotten at a restart, then the reply is put aside with the next sync. */
+  private readonly askedWhileClosed = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -120,6 +140,8 @@ export class PuzzelDraftService implements OnModuleInit {
     if (!ticket?.analysis) return;
     const existing = ticket.draft;
     const replyText = ticket.analysis.suggestedReply?.trim() || null;
+    const ticketActive = ACTIVE_TICKET_STATUSES.includes(ticket.status);
+    if (opts.force && !ticketActive) this.askedWhileClosed.set(ticketId, Date.now());
     const plan = planDraft({
       existing: existing
         ? {
@@ -131,7 +153,7 @@ export class PuzzelDraftService implements OnModuleInit {
         : null,
       analysisHash: ticket.analysis.messagesHash,
       replyText,
-      ticketActive: ACTIVE_TICKET_STATUSES.includes(ticket.status),
+      ticketActive,
       latestInbound: latestMail(ticket.messages)?.direction === 'INBOUND',
       force: opts.force,
       renewed: opts.renewed,
@@ -203,13 +225,20 @@ export class PuzzelDraftService implements OnModuleInit {
     });
   }
 
-  /** Open drafts of tickets that are no longer active are not needed any more. */
+  /**
+   * Open drafts of tickets that are no longer active are not needed any more.
+   * They stay for a day where a person closed the ticket here (setting it back
+   * must bring the reply back), or asked for a reply to a closed one.
+   */
   async supersedeInactive(): Promise<void> {
     try {
+      const since = Date.now() - KEEP_CLOSED_MS;
+      for (const [id, at] of this.askedWhileClosed) if (at < since) this.askedWhileClosed.delete(id);
       const done = await this.prisma.puzzelReplyDraft.updateMany({
         where: {
           status: PuzzelDraftStatus.OPEN,
-          ticket: { status: { notIn: ACTIVE_TICKET_STATUSES } },
+          ticketId: { notIn: [...this.askedWhileClosed.keys()] },
+          ticket: { status: { notIn: ACTIVE_TICKET_STATUSES }, actions: { none: { type: PuzzelActionType.STATUS, finishedAt: { gte: new Date(since) } } } },
           OR: [{ sentActionId: null }, { sentAction: { status: PuzzelActionStatus.FAILED } }],
         },
         data: { status: PuzzelDraftStatus.SUPERSEDED, closedAt: new Date(), closedByUserId: null },
@@ -388,12 +417,15 @@ export class PuzzelDraftService implements OnModuleInit {
         const files = outcome.files;
         const note = [outcome.note, leftOutRequestsNote(details.requestsLeftOut)].filter(Boolean).join(' ') || null;
         const save = async (tx: Prisma.TransactionClient) => {
+          // Attached from the editor while this step was running: that one counts, not a second one of the same name.
+          const byHand = (await tx.puzzelAttachment.findMany({ where: { draftId, source: PuzzelAttachmentSource.INVOICE }, select: { fileName: true } })).map((a) => a.fileName);
+          const reservations = outcome.reservations.map((r) => ({ ...r, invoices: (r.invoices ?? []).filter((i) => !byHand.includes(i.fileName)) }));
           const saved = await tx.puzzelReplyDraft.updateMany({
             where,
-            data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: note, reservations: outcome.reservations },
+            data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: note, reservations },
           });
           if (!saved.count) return;
-          for (const f of files) {
+          for (const f of files.filter((x) => !byHand.includes(x.fileName))) {
             await tx.puzzelAttachment.create({
               data: { ticketId: draft.ticketId, draftId, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: null, ...f },
             });
@@ -407,7 +439,7 @@ export class PuzzelDraftService implements OnModuleInit {
           data: {
             invoiceStep: outcome.step === 'NOT_NEEDED' ? PuzzelInvoiceStep.NOT_NEEDED : outcome.step,
             invoiceNote: 'note' in outcome ? outcome.note : null,
-            ...('reservations' in outcome && outcome.reservations.length ? { reservations: outcome.reservations } : {}),
+            ...('reservations' in outcome && outcome.reservations?.length ? { reservations: outcome.reservations } : {}),
           },
         });
       }
@@ -453,22 +485,24 @@ export class PuzzelDraftService implements OnModuleInit {
         invoiceStep: true,
         messagesHash: true,
         sentAction: { select: { status: true, finishedAt: true, result: true } },
-        ticket: { select: { messages: MAIL_TIMES, analysis: { select: { messagesHash: true } } } },
+        ticket: { select: { status: true, messages: MAIL_TIMES, analysis: { select: { messagesHash: true } } } },
         attachments: { where: { mimeType: PDF }, select: { id: true }, take: 1 },
       },
     });
     return new Map(
-      rows.map((d) => [
-        d.ticketId,
-        draftState({
+      rows.map((d) => {
+        const state = draftState({
           status: d.status,
           invoiceStep: d.invoiceStep,
           hasInvoiceFile: d.attachments.length > 0,
           outdated: Boolean(d.ticket.analysis && d.ticket.analysis.messagesHash !== d.messagesHash),
           sendState: sendStateOf(d.sentAction?.status),
           guestWroteAgain: !!d.sentAction && guestWroteAgain(d.ticket.messages, d.sentAction),
-        }),
-      ]),
+        });
+        // Kept for a while on a closed ticket (supersedeInactive), but nothing there waits for a person.
+        const over = !ACTIVE_TICKET_STATUSES.includes(d.ticket.status) && EDITABLE_STATES.includes(state);
+        return [d.ticketId, over ? 'superseded' : state];
+      }),
     );
   }
 

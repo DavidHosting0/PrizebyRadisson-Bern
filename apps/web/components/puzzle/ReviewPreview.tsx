@@ -133,13 +133,15 @@ export function ReviewPreview({
 function InvoiceStrip({ on, editorHref }: { on: PuzzelAttachmentMeta['invoice']; editorHref: string | null }) {
   const t = useTranslations('puzzle');
   if (!on && !editorHref) return null;
+  // Changed, but who was on it before is only for people who may see reservations.
+  const compare = !!on?.before?.length;
   return (
     <div className="shrink-0 border-b border-sidebar-border bg-[#161f2c] px-4 py-2.5 text-[13px]">
       <div className="flex items-baseline justify-between gap-4">
         <p className="min-w-0 text-sidebar-muted">
           {on && <span className="font-medium text-slate-100">{t(on.before ? 'review.recipientChanged' : 'review.unchanged')}</span>}
           {on?.before && <span className="max-sm:block sm:ml-2">{t('review.onlyInPdf')}</span>}
-          {on?.name && !on.before && (
+          {on?.name && !compare && (
             <span className="max-sm:block sm:ml-2">
               {t('review.madeOutTo')} <span className="text-slate-200">{on.name}</span>
             </span>
@@ -151,7 +153,7 @@ function InvoiceStrip({ on, editorHref }: { on: PuzzelAttachmentMeta['invoice'];
           </Link>
         )}
       </div>
-      {on?.before && (
+      {compare && on?.before && (
         <dl className="mt-2 grid grid-cols-2 gap-x-6 pb-0.5 leading-snug">
           {[
             { title: t('editor.before'), lines: on.before, text: 'text-slate-400' },
@@ -168,7 +170,6 @@ function InvoiceStrip({ on, editorHref }: { on: PuzzelAttachmentMeta['invoice'];
           ))}
         </dl>
       )}
-      {on?.hint && <p className="mt-1.5 text-xs text-[#F3D19B]">{on.hint}</p>}
     </div>
   );
 }

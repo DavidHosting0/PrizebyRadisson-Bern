@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AiError, type AiErrorKind } from '../ai/claude.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -96,6 +96,9 @@ function isReplyDue(t: TicketState, details: AnalysisDetails, force = false): bo
 /** Before its reply is written, the invoices of the confirmed stays are looked at in EMMA. */
 const readsInvoices = (t: TicketState): boolean => !!normalizeAnalysisDetails(t.analysis?.details).reservationSearch?.results.some(isConfirmed);
 
+/** Somebody asked for a reply, and there is none. */
+export const REPLY_NOT_KEPT = 'Die Antwort wurde nicht erstellt, weil sich das Ticket inzwischen geändert hat. Bitte noch einmal versuchen.';
+
 const NO_REPLY: WrittenReply = { kind: 'decline', text: null };
 type AnalysisVersion = { messagesHash: string; updatedAt: Date };
 
@@ -168,6 +171,8 @@ export class PuzzelReplyService {
       const kept = await this.store(ticketId, analysis, { suggestedReply: reply.text }, { replyKind: reply.kind, replyBasis: replyBasis(details) });
       if (!kept) {
         this.log.log(`[Puzzel] Ticket ${ticket.reference}: Antwort verworfen (Analyse inzwischen neu)`);
+        // The old reply is still there and would pass for the new one.
+        if (force) throw new ConflictException(REPLY_NOT_KEPT);
         return false;
       }
     }

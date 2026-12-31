@@ -55,6 +55,7 @@ export function NextStepButton({
   disabled,
   title,
   busy,
+  clickOnly,
 }: {
   label: string;
   href?: string;
@@ -63,6 +64,8 @@ export function NextStepButton({
   /** Why it is disabled. */
   title?: string;
   busy?: boolean;
+  /** Enter does not do it for now. */
+  clickOnly?: boolean;
 }) {
   if (href && !disabled) {
     return (
@@ -73,10 +76,10 @@ export function NextStepButton({
     );
   }
   return (
-    <button type="button" className={NEXT_BTN} disabled={disabled} title={title} onClick={onClick} aria-keyshortcuts="Enter">
+    <button type="button" className={NEXT_BTN} disabled={disabled} title={title} onClick={onClick} aria-keyshortcuts={clickOnly ? undefined : 'Enter'}>
       {busy && <Spinner className="h-4 w-4" />}
       {label}
-      {!busy && <EnterHint dim={disabled} />}
+      {!busy && !clickOnly && <EnterHint dim={disabled} />}
     </button>
   );
 }

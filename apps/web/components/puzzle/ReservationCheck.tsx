@@ -41,6 +41,7 @@ export function ReservationCheck({
   onSearch,
   searchError,
   notes,
+  doubtBelow,
   loc,
 }: {
   ticket: PuzzelTicketDetail;
@@ -52,6 +53,8 @@ export function ReservationCheck({
   searchError: unknown;
   /** What else the mail asks for, below the requests. */
   notes?: React.ReactNode;
+  /** Why the sender does not fit is said below, where it has to be ticked. */
+  doubtBelow?: boolean;
   loc: string;
 }) {
   const t = useTranslations('puzzle');
@@ -61,8 +64,6 @@ export function ReservationCheck({
   if (!requests.length || !rights?.available) return null;
   const canDecide = rights.canDecide ?? false;
   const rejected = rights.rejected ?? [];
-  // The sender fits none of them: the page says that once, above and before sending.
-  const allDoubted = !!search && search.results.every((x) => x.status !== 'found' || x.sender?.fits === false);
 
   return (
     <SideCard
@@ -108,7 +109,7 @@ export function ReservationCheck({
                   <p className="text-slate-100">
                     <StayLine hit={match} loc={loc} />
                   </p>
-                  {doubt && !allDoubted && <p className="mt-0.5 text-xs text-[#F3D19B]">{t('draft.checkSender')}</p>}
+                  {doubt && !doubtBelow && <p className="mt-0.5 text-xs text-[#F3D19B]">{t(`search.sender.${seen?.sender?.reason ?? 'hidden'}`)}</p>}
                   {!match.stay && <p className="mt-0.5 text-xs text-[#F3D19B]">{t('decide.noData')}</p>}
                   {addMore && <div className="mt-2">{addMore}</div>}
                 </>

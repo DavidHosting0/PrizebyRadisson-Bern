@@ -3089,7 +3089,8 @@
         "preparing": "Todavía se está preparando",
         "busy": "En Puzzel todavía hay otra acción en curso para este ticket.",
         "no_text": "Todavía sin texto",
-        "ticks": "Confirma primero los puntos pendientes"
+        "ticks": "Confirma primero los puntos pendientes",
+        "status": "El estado elegido todavía no se ha aplicado"
       },
       "outcome": {
         "sending": "Enviando la respuesta",
@@ -3106,7 +3107,8 @@
       "onlyInPdf": "solo en el PDF, no en EMMA",
       "adjusted": "modificada",
       "asInEmma": "sin cambios, como en EMMA",
-      "settled": "Resuelto sin responder al huésped. Para responder, vuelve a poner el estado de arriba en «Abierto».",
+      "settled": "Marcado como «Resuelto». Para responder, vuelve a poner el estado de arriba en «Abierto».",
+      "personalData": "Una factura contiene datos personales del huésped.",
       "statusFailed": "El estado no se ha cambiado."
     },
     "editor": {

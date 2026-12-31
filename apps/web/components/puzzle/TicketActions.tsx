@@ -34,35 +34,56 @@ import { BTN, Spinner, leaveAfterClick } from '@/components/puzzle/ui';
 const isSettable = (s: string): s is PuzzelSettableStatus => (SETTABLE_STATUSES as readonly string[]).includes(s);
 
 /** Check page: the ticket's status in Puzzel, to change without sending anything. */
-export function StatusControl({ ticket }: { ticket: PuzzelTicketDetail }) {
+export function StatusControl({
+  ticket,
+  picked,
+  onPick,
+  onChanged,
+}: {
+  ticket: PuzzelTicketDetail;
+  /** Chosen, but not yet the ticket's status. The page must not send meanwhile. */
+  picked: PuzzelSettableStatus | null;
+  onPick: (status: PuzzelSettableStatus | null) => void;
+  onChanged: (status: PuzzelSettableStatus) => void;
+}) {
   const t = useTranslations('puzzle.actions');
   const tp = useTranslations('puzzle');
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<string>(ticket.status);
-  useEffect(() => setStatus(ticket.status), [ticket.status]);
   const change = useMutation({
-    mutationFn: () =>
+    mutationFn: (status: PuzzelSettableStatus) =>
       api<PuzzelAction>(`/puzzle/tickets/${encodeURIComponent(ticket.id)}/status`, {
         method: 'POST',
         body: JSON.stringify({ status, seenStatus: ticket.status, dedupeKey: newDedupeKey() }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['puzzle', 'ticket', ticket.id] }),
+    onSuccess: (_, status) => {
+      onChanged(status);
+      return queryClient.invalidateQueries({ queryKey: ['puzzle', 'ticket', ticket.id] });
+    },
   });
   const changing = change.isPending || statusByHand(ticket) === 'running';
   const busy = changing || ticket.actions.some(isActionBusy);
   const canChange = ticket.permissions.enabled && ticket.permissions.canAct && isSettable(ticket.status);
+  const apply = () => {
+    if (picked && !busy) change.mutate(picked);
+  };
   return (
     <div className="flex shrink-0 items-center gap-2.5 px-4 text-sm max-sm:py-2 md:px-5">
       <span className="text-sidebar-muted">{tp('review.status')}</span>
       {canChange ? (
         <select
-          value={status}
+          value={picked ?? ticket.status}
           disabled={busy}
           aria-label={t('statusLabel')}
           onChange={(e) => {
-            setStatus(e.target.value);
-            // Enter means "send" again.
-            e.target.blur();
+            const next = e.target.value as PuzzelSettableStatus;
+            onPick(next === ticket.status ? null : next);
+          }}
+          // It keeps the focus: Enter right after choosing means this status, never the reply.
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !picked) return;
+            e.preventDefault();
+            apply();
+            e.currentTarget.blur();
           }}
           className={`${APP_DARK_INPUT} cursor-pointer px-2 py-1 text-sm`}
         >
@@ -79,8 +100,8 @@ export function StatusControl({ ticket }: { ticket: PuzzelTicketDetail }) {
         <Spinner className="h-4 w-4 text-slate-300" />
       ) : (
         canChange &&
-        status !== ticket.status && (
-          <button type="button" className={clsx(BTN, '!px-2.5 !py-1')} disabled={busy} onClick={(e) => (leaveAfterClick(e), change.mutate())}>
+        picked && (
+          <button type="button" className={clsx(BTN, '!px-2.5 !py-1')} disabled={busy} onClick={(e) => (leaveAfterClick(e), apply())}>
             {t('statusApply')}
           </button>
         )
@@ -351,6 +372,8 @@ export function AttachmentPicker({
                   </button>
                   {/* A long list keeps to one line each, so the text below stays near. */}
                   {items.length < 5 && <FileDetail file={a} loc={loc} />}
+                  {/* Always: the preview shows only one of the files. */}
+                  {a.invoice?.hint && <span className="block text-xs text-[#F3D19B]">{a.invoice.hint}</span>}
                 </span>
                 <button
                   type="button"

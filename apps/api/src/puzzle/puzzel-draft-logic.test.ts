@@ -241,7 +241,8 @@ test('planDraft: a reply written again for the same mails replaces only an untou
   assert.equal(plan({ existing: { ...same, sendState: 'failed' }, renewed: true }), 'replace');
   assert.equal(plan({ existing: { ...same, edited: true }, renewed: true }), 'keep');
   assert.equal(plan({ existing: same, renewed: true, replyText: null }), 'keep');
-  assert.equal(plan({ existing: same, renewed: true, ticketActive: false }), 'keep');
+  assert.equal(plan({ existing: same, renewed: true, ticketActive: false }), 'replace', 'asked for on a closed ticket');
+  assert.equal(plan({ existing: same, renewed: true, latestInbound: false }), 'replace', 'asked for after the hotel wrote last');
   for (const sendState of ['pending', 'sent', 'unclear'] as const) assert.equal(plan({ existing: { ...same, sendState }, renewed: true }), 'keep');
   assert.equal(plan({ existing: { ...same, status: 'DISCARDED' }, renewed: true }), 'keep');
 });

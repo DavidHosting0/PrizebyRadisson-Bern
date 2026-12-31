@@ -27,7 +27,8 @@ import {
 } from './puzzel-actions-logic';
 import { PuzzelActionsService } from './puzzel-actions.service';
 import { MAX_ATTACHMENT_BYTES } from './puzzel-attachments';
-import { PuzzelDraftService } from './puzzel-draft.service';
+import { PuzzelDraftService, withoutReservations, type DraftView } from './puzzel-draft.service';
+import { REPLY_NOT_KEPT } from './puzzel-reply.service';
 import { parseForwardRequest } from './puzzel-forward';
 import { PuzzelSessionService } from './puzzel-session.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
@@ -45,6 +46,9 @@ const viewFor = (user: AuthenticatedUser): TicketViewOptions => ({
   reservationDetails: user.effectivePermissions.includes(PermissionCode.RESERVATIONS_READ),
   decideReservations: DECIDE_RESERVATION.every((p) => user.effectivePermissions.includes(p)),
 });
+
+/** The draft as this person may see it, like in GET tickets/:id. */
+const draftFor = (user: AuthenticatedUser, draft: DraftView | null) => (draft && !viewFor(user).reservationDetails ? withoutReservations(draft) : draft);
 
 /** Turn an invalid action request into a 400 with its German message. */
 function checked<T>(fn: () => T): T {
@@ -174,7 +178,7 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   async updateDraft(@Param('id') id: string, @Body() body: ActionBody, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    return this.drafts.updateText(id, user.id, body?.text);
+    return draftFor(user, await this.drafts.updateText(id, user.id, body?.text));
   }
 
   @Post('tickets/:id/draft/discard')
@@ -182,7 +186,7 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   async discardDraft(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    return this.drafts.discard(id, user.id);
+    return draftFor(user, await this.drafts.discard(id, user.id));
   }
 
   /** Analyse the ticket again and write a new draft, also over changes made by staff. */
@@ -194,8 +198,8 @@ export class PuzzleController {
     const analysis = await this.puzzle.analyzeTicket(id, { forceDraft: true });
     const draft = await this.drafts.view(id, analysis.messagesHash);
     // Never an empty answer: the page could not read it.
-    if (!draft) throw new ConflictException('Die Antwort wurde nicht erstellt, weil sich das Ticket inzwischen geändert hat. Bitte noch einmal versuchen.');
-    return draft;
+    if (!draft) throw new ConflictException(REPLY_NOT_KEPT);
+    return draftFor(user, draft);
   }
 
   /** Run the invoice step again (after a failure, or once EMMA is connected). */
@@ -204,7 +208,7 @@ export class PuzzleController {
   @RequirePermissions(PermissionCode.PUZZEL_TICKETS_WRITE)
   async retryDraftInvoice(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
     await this.puzzle.assertTicketAccess(id, user);
-    return this.puzzle.retryInvoice(id);
+    return draftFor(user, await this.puzzle.retryInvoice(id));
   }
 
   @Delete('attachments/:id')

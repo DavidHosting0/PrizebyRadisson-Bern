@@ -3089,7 +3089,8 @@
         "preparing": "Trwa przygotowywanie",
         "busy": "W Puzzel trwa jeszcze inna czynność dla tego zgłoszenia.",
         "no_text": "Brak tekstu",
-        "ticks": "Najpierw potwierdź otwarte punkty"
+        "ticks": "Najpierw potwierdź otwarte punkty",
+        "status": "Wybrany status nie został jeszcze zmieniony"
       },
       "outcome": {
         "sending": "Wysyłanie odpowiedzi",
@@ -3106,7 +3107,8 @@
       "onlyInPdf": "tylko w PDF, nie w EMMA",
       "adjusted": "zmieniona",
       "asInEmma": "bez zmian z EMMA",
-      "settled": "Rozwiązane bez odpowiedzi do gościa. Aby odpowiedzieć, ustaw status u góry z powrotem na „Otwarte”.",
+      "settled": "Ustawiono „Rozwiązane”. Aby odpowiedzieć, ustaw status u góry z powrotem na „Otwarte”.",
+      "personalData": "Faktura zawiera dane osobowe gościa.",
       "statusFailed": "Status nie został zmieniony."
     },
     "editor": {

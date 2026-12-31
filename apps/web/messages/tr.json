@@ -3089,7 +3089,8 @@
         "preparing": "Hâlâ hazırlanıyor",
         "busy": "Puzzel’de bu talep için başka bir işlem sürüyor.",
         "no_text": "Henüz metin yok",
-        "ticks": "Lütfen önce açık noktaları onayla"
+        "ticks": "Lütfen önce açık noktaları onayla",
+        "status": "Seçilen durum henüz uygulanmadı"
       },
       "outcome": {
         "sending": "Yanıt gönderiliyor",
@@ -3106,7 +3107,8 @@
       "onlyInPdf": "yalnızca PDF’de, EMMA’da değil",
       "adjusted": "değiştirildi",
       "asInEmma": "EMMA’daki gibi, değiştirilmedi",
-      "settled": "Misafire yanıt verilmeden çözüldü. Yanıtlamak için yukarıdaki durumu tekrar “Açık” yapın.",
+      "settled": "“Çözüldü” olarak ayarlandı. Yanıtlamak için yukarıdaki durumu tekrar “Açık” yapın.",
+      "personalData": "Fatura, misafirin kişisel bilgilerini içerir.",
       "statusFailed": "Durum değiştirilmedi."
     },
     "editor": {

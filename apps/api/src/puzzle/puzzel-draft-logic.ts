@@ -76,7 +76,8 @@ export function planDraft(input: DraftPlanInput): DraftPlan {
   }
   // Open and not sent.
   if (input.force) return hasText ? 'replace' : 'keep';
-  if (existing.messagesHash === input.analysisHash) return input.renewed && wanted && !existing.edited ? 'replace' : 'keep';
+  // It is there, so its text follows the search, whoever wrote last.
+  if (existing.messagesHash === input.analysisHash) return input.renewed && hasText && !existing.edited ? 'replace' : 'keep';
   if (!input.ticketActive || !input.latestInbound) return 'supersede';
   if (existing.edited) return 'keep';
   return hasText ? 'replace' : 'keep';

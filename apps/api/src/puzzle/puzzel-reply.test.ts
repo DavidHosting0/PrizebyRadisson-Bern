@@ -477,10 +477,12 @@ function setup(
       findUnique: async ({ where }: { where: { ticketId: string } }) => ({ details: { ...(analysisOf(where.ticketId).details as object), storedMeanwhile: true } }),
       updateMany: async (args: (typeof saved)[number]) => {
         saved.push(args);
-        return { count: 1 };
+        return { count: kept };
       },
     },
   };
+  /** 0: a newer analysis was stored while the AI was writing. */
+  let kept = 1;
   const ai = { isConfigured: async () => true, writeReply: async () => write(asked++) };
   // No hotel but Bern has an EMMA sign-in here.
   const hotels = new PuzzelTicketHotelService({} as never, {} as never, {} as never, { of: async () => null } as never);
@@ -489,7 +491,7 @@ function setup(
     return platformInvoices && { platformInvoices, invoiceGaps: gaps };
   }, invoiceReader: () => null };
   const service = new PuzzelReplyService(prisma as never, ai as never, { get: async () => ({ name: 'Test Hotel' }) } as never, drafts as never, hotels);
-  return { service, saved, synced, asked: () => asked };
+  return { service, saved, synced, asked: () => asked, stale: () => void (kept = 0) };
 }
 
 test('update: writes the reply after the search and stores it with its analysis', async () => {
@@ -608,8 +610,20 @@ test('update: Expedia sends the invoice: seen before the reply is written, which
   let looked = 0;
   const count = () => (looked++, [EXPEDIA_ONLY]);
   await setup([{ details: known(), draft: { kind: 'invoice_attached', text: 'von Hand' } }], undefined, count).service.update('t0');
-  await setup([{ details: known(), draft, status: 'RESOLVED' }], undefined, count).service.update('t0');
+  await setup([{ details: known(), status: 'RESOLVED' }], undefined, count).service.update('t0');
   assert.equal(looked, 0, 'EMMA is not asked for a reply nobody would use');
+  await setup([{ details: known(), draft, status: 'RESOLVED' }], undefined, count).service.update('t0');
+  assert.equal(looked, 1, 'somebody asked for this one although the ticket is closed: it follows what is found');
+});
+
+test('update: a reply that came too late is an error for the person who asked, not the old one', async () => {
+  const late = setup([{ draft: { kind: 'answer_only' } }]);
+  late.stale();
+  await assert.rejects(late.service.update('t0', { force: true }), /nicht erstellt.*noch einmal versuchen/);
+  assert.deepEqual(late.synced, []);
+  const quiet = setup([{}]);
+  quiet.stale();
+  assert.equal(await quiet.service.update('t0'), false, 'the sync tries again');
 });
 
 test('no reply before EMMA has answered, unless a person asks for one', async () => {

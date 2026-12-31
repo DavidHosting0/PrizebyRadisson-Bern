@@ -3089,7 +3089,8 @@
         "preparing": "Still being prepared",
         "busy": "Something else is still running in Puzzel for this ticket.",
         "no_text": "No text yet",
-        "ticks": "Please confirm the open points first"
+        "ticks": "Please confirm the open points first",
+        "status": "The chosen status has not been applied yet"
       },
       "outcome": {
         "sending": "Sending the reply",
@@ -3106,7 +3107,8 @@
       "onlyInPdf": "only in the PDF, not in EMMA",
       "adjusted": "changed",
       "asInEmma": "unchanged from EMMA",
-      "settled": "Resolved without a reply to the guest. To reply, set the status above back to “Open”.",
+      "settled": "Set to “Resolved”. To reply, set the status above back to “Open”.",
+      "personalData": "An invoice contains personal details of the guest.",
       "statusFailed": "The status was not changed."
     },
     "editor": {
