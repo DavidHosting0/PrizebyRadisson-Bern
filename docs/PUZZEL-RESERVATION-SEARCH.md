@@ -223,6 +223,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
       },
       "confirmed": false,                // true: a person said so, nothing was searched (section 11)
       "more": [],                        // further confirmed stays of this request, by arrival (section 11)
+      "notThis": ["0123456789"],         // only when a person said "Falsche Reservierung" here; another request can still have it (section 11)
       "candidates": [],                  // for "choose", at most 15; each with its own "sender" when all stays are meant
       "sender": { "fits": true, "reason": "name" },   // only for "found", see section 9; null when not compared
       "note": "Gefunden über Name und Anreise.",
@@ -513,7 +514,7 @@ the mail and decides:
 | On the page | Route | What it does |
 | --- | --- | --- |
 | "Das ist die richtige" / "Richtig, Rechnung holen", "Auswählen" for one of several, or a number typed in | `POST /puzzle/tickets/:id/reservation/confirm` `{ reservations: [{ requestIndex, reservationId }] }` | confirms it; with several reservations "Alle … bestätigen" confirms all that were found. One request may have several reservations: the same `requestIndex` then comes several times, at most 15 in one call |
-| "Falsche Reservierung" | `POST …/reservation/reject` `{ requestIndex, reservationId }` | never offered again for this ticket; the search goes on without it |
+| "Falsche Reservierung" | `POST …/reservation/reject` `{ requestIndex, reservationId }` | never offered again for this request (`notThis` in the stored result); the search goes on without it. For the rest of the ticket it is left out too, except where another request has it or is offered it |
 | "Zurücknehmen" | `DELETE …/reservation/:reservationId` | takes back either one |
 
 Needed: `PUZZEL_TICKETS_READ`, `PUZZEL_TICKETS_WRITE` and `RESERVATIONS_READ`,
@@ -523,7 +524,8 @@ own hotel only. The switch for actions in Puzzel is not needed, because this
 After the click, in this order:
 
 1. The decision is stored in `PuzzelTicketReservation`. It is kept apart from the analysis, because every new mail writes the analysis anew.
-2. The search runs again. A confirmed reservation is taken **without searching**; it stays when the guest writes again. If the new analysis lists the requests in another order, `assignConfirmed` finds the right one: by the number in the mail, then the same request, then where name and dates fit. When the guest has written since the decision and the request names another number or other dates, the confirmed reservation is not used for it, and the request is searched like any other; confirming the new one then removes the old decision. Several stays confirmed for one request (two rooms) stay together when the mail names only one of them. Without EMMA nobody can compare a platform's booking number: then the stay confirmed before and the one found by name are both offered, and the search runs again when EMMA answers. A search that was running while somebody decided is not stored, the search of that click counts. If a confirmed reservation cannot be read now, its data and the check of the sender are kept from the search before.
+2. The search runs again. A confirmed reservation is taken **without searching**; it stays when the guest writes again. If the new analysis lists the requests in another order, `assignConfirmed` finds the right one: by the number in the mail, then the same request, then where name and dates fit.
+   - **Two requests can have the same reservation** (one mail, two invoices of one room). The table has one row per reservation, so the stored search result says which requests have it. A choice counts for exactly the request it was made for, also when the mail names something else there, and the other request keeps its own (`decidedRequests`). When that changes after the invoices were fetched, they are fetched again, because each one carries the wishes of all its requests (`requests` in `draft.reservations`). This holds as long as the analysis is the same; after a new one the rule above decides, and a request whose text does not fit is asked for once more. When the guest has written since the decision and the request names another number or other dates, the confirmed reservation is not used for it, and the request is searched like any other; confirming the new one then removes the old decision. Several stays confirmed for one request (two rooms) stay together when the mail names only one of them. Without EMMA nobody can compare a platform's booking number: then the stay confirmed before and the one found by name are both offered, and the search runs again when EMMA answers. A search that was running while somebody decided is not stored, the search of that click counts. If a confirmed reservation cannot be read now, its data and the check of the sender are kept from the search before.
 3. If the reply still asks for details that are known now, it is written once more (section 8). A reply somebody has edited stays.
 4. The invoices are fetched and attached (below).
 

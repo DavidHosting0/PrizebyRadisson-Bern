@@ -130,6 +130,10 @@ export function withEdited(reservations: FoundReservation[], fileName: string, r
 export const notAttachedNote = (reservationIds: string[]): string | null =>
   reservationIds.length ? `Noch nicht angehängt: die Rechnung zu Reservierung ${reservationIds.join(', ')}. Bitte im Rechnungs-Editor anhängen.` : null;
 
+/** Stays that belong to one more request, after a person has changed the attached files. */
+export const sharedNote = (reservationIds: string[]): string | null =>
+  reservationIds.length ? `Die Rechnung zu Reservierung ${reservationIds.join(', ')} gilt jetzt für eine weitere Anfrage. Bitte prüfen, ob der Empfänger stimmt.` : null;
+
 /** What the step read, next to what a person attached from the editor meanwhile: their file counts, so what stands on the one in EMMA is not said about it. */
 export function besideByHand(read: FoundReservation[], meanwhile: FoundReservation[], byHand: string[]): FoundReservation[] {
   const stays = read.map(({ open, ...r }) => ({
@@ -140,8 +144,8 @@ export function besideByHand(read: FoundReservation[], meanwhile: FoundReservati
   return [...stays, ...meanwhile.filter((m) => !read.some((r) => r.reservationId === m.reservationId))];
 }
 
-/** open: a person still has to attach its invoices; what was read of them is known. */
-export type FoundReservation = { requestIndex: number; reservationId: string; label: string; note?: string; invoices?: AttachedInvoice[]; open?: true };
+/** requests: all that have this stay, their wishes are on its invoices. open: a person still has to attach its invoices; what was read of them is known. */
+export type FoundReservation = { requestIndex: number; reservationId: string; label: string; requests?: number[]; note?: string; invoices?: AttachedInvoice[]; open?: true };
 
 export type InvoiceStepOutcome =
   | { step: 'NOT_NEEDED' }
@@ -165,18 +169,18 @@ export function invoiceTargets(requests: GuestRequest[]): number[] {
 }
 
 /** The confirmed stays of these requests, each once: two requests can be about the same one, and one request about several. */
-export function staysToInvoice(results: StoredSearchResult[], targets: number[]): (StayToInvoice & { requestIndex: number })[] {
+export function staysToInvoice(results: StoredSearchResult[], targets: number[]): (StayToInvoice & { requestIndex: number; requests: number[] })[] {
   const stays = targets.flatMap((requestIndex) => {
     const result = results.find((r) => r.requestIndex === requestIndex);
     return confirmedStays(result).map(({ reservationId, label }) => ({ requestIndex, reservationId, label }));
   });
-  return stays.filter((s, i) => stays.findIndex((x) => x.reservationId === s.reservationId) === i);
+  return stays
+    .filter((s, i) => stays.findIndex((x) => x.reservationId === s.reservationId) === i)
+    .map((s) => ({ ...s, requests: stays.filter((x) => x.reservationId === s.reservationId).map((x) => x.requestIndex) }));
 }
 
 /** What is wanted on the invoices of this stay. A mail that names both of them can give two requests: their wishes count for both. */
-export const wishesFor = (reservationId: string, requests: GuestRequest[], results: StoredSearchResult[], targets: number[]): Pick<GuestRequest, 'changes'> => ({
-  changes: targets.filter((i) => confirmedStays(results.find((r) => r.requestIndex === i)).some((s) => s.reservationId === reservationId)).flatMap((i) => requests[i].changes),
-});
+export const wishesFor = (requests: GuestRequest[], stay: { requests: number[] }): Pick<GuestRequest, 'changes'> => ({ changes: stay.requests.flatMap((i) => requests[i].changes) });
 
 /** The invoices of these stays, in this order. After one that cannot be read, no more are asked for. */
 export const readInvoicesOf = (bridge: PuzzelInvoiceBridge, stays: StayToInvoice[]): Promise<PromiseSettledResult<StayInvoices>[]> =>
@@ -229,9 +233,10 @@ export async function runInvoiceStep(
         return { ...stay, invoices, ...(pdfs && !pdfs.length ? {} : { open: true as const }) };
       }),
     );
-  for (const [n, { requestIndex: index, reservationId, label }] of stays.entries()) {
+  for (const [n, stay] of stays.entries()) {
+    const { requestIndex: index, reservationId } = stay;
     const attached: AttachedInvoice[] = [];
-    found.push({ requestIndex: index, reservationId, label, invoices: attached });
+    found.push({ ...stay, invoices: attached });
     const several = confirmedStays(resultOf(index)).length > 1;
     const nr = several ? `Reservierung ${reservationId}` : targets.length > 1 ? `Anfrage ${index + 1}` : '';
     try {
@@ -240,7 +245,7 @@ export async function runInvoiceStep(
       const { invoices: pdfs, platform } = answer.value;
       if (platform) remember(leftOut, leftOutNote(platform), nr);
       else if (!pdfs.length) remember(without, `In ${bridge.name} gibt es noch keine Rechnung.`, nr);
-      const wanted = wishesFor(reservationId, requests, results, targets);
+      const wanted = wishesFor(requests, stay);
       for (const invoice of pdfs) {
         invoiceFileFrom(invoice);
         const known = { holder: invoice.holder, invoiceNumber: invoice.invoiceNumber };

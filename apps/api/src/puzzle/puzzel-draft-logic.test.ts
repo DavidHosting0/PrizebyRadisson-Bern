@@ -850,8 +850,8 @@ test('runInvoiceStep fetches all invoices of the confirmed reservations, once ea
   // These PDFs have no text: that does not hold them back, it is only not known who they are made out to.
   const on = (fileName: string) => ({ fileName, recipient: [], before: null, hint: null });
   assert.deepEqual(out.reservations, [
-    { requestIndex: 0, reservationId: 'E1', label: 'Gast E1', invoices: [on('Rechnung E1-1.pdf')] },
-    { requestIndex: 2, reservationId: 'E3', label: 'Gast E3', invoices: [on('Rechnung E3-1.pdf'), on('Rechnung E3-2.pdf')] },
+    { requestIndex: 0, requests: [0], reservationId: 'E1', label: 'Gast E1', invoices: [on('Rechnung E1-1.pdf')] },
+    { requestIndex: 2, requests: [2, 3], reservationId: 'E3', label: 'Gast E3', invoices: [on('Rechnung E3-1.pdf'), on('Rechnung E3-2.pdf')] },
   ]);
 });
 

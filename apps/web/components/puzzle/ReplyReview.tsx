@@ -678,7 +678,8 @@ function stepsOf({
     if (results.some((r) => r.status === 'not_found')) return { tone: 'warn', text: t('filter.reservationLong.not_found') };
     if (results.some((r) => r.sender?.fits === false)) return { tone: 'warn', text: t('draft.checkSender') };
     if (rights.canDecide && !auto.deciding && results.some((r) => !r.confirmed)) return { tone: 'warn', text: t('review.confirmIt') };
-    const stays = results.flatMap(staysOf);
+    // Two requests can have the same one.
+    const stays = [...new Map(results.flatMap(staysOf).map((s) => [s.reservationId, s])).values()];
     const names = [...new Set(stays.map((s) => s.stay?.guestName ?? s.reservationId))];
     const count = t('decide.stays', { count: stays.length });
     if (names.length === 1 && stays.length > 1) return { tone: 'ok', text: `${names[0]} · ${count}` };

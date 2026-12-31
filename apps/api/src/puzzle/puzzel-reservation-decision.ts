@@ -24,6 +24,16 @@ export type ReservationDecision = {
 /** What a person asks for: this reservation belongs to this request of the mail. */
 export type ReservationChoice = { requestIndex: number; reservationId: string };
 
+/** What one click has changed, for the search that follows it. */
+export type DecisionChange = {
+  /** For these requests exactly these reservations. */
+  chosen?: ReservationChoice[];
+  /** Not for this request; another one of the ticket can have it. */
+  released?: ReservationChoice;
+  /** What was said against this reservation is taken back, for every request. */
+  forgiven?: string;
+};
+
 export class DecisionInputError extends Error {}
 
 /** EMMA's reservation numbers have ten digits; people leave out the zeros in front and add spaces. */
@@ -84,21 +94,63 @@ function namesAnotherStay(r: ReservationKeys, { reservationId, candidate }: Conf
   return outside || !mayBeMeant({ ...candidate, guestNames: [] }, r);
 }
 
+/** What people have decided for single requests of an analysis, by requestIndex. */
+export type DecidedRequests = {
+  stays: Map<number, string[]>;
+  /** Reservations that are not for this request; another one of the ticket can have them. */
+  notThis: Map<number, string[]>;
+};
+
 /**
- * Which request each confirmed reservation belongs to: the one that names its
- * number, else the one it was confirmed for, unless a newer analysis has
- * another request it fits better. A request can have several. When the guest
- * has written since and names another stay, it does not count for that request,
- * which is then searched like any other. What was decided with the newest mail
- * at hand stays: a person may have corrected a wrong number in it.
+ * The search before knows which request has which reservation; the click before
+ * this search changes that. Two requests can have the same reservation, and it
+ * need not fit what the mail says: the person has seen both. before: of the same
+ * analysis, a new one may order its requests differently.
  */
-export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], confirmed: ConfirmedReservation[]): Map<number, ConfirmedReservation[]> {
+export function decidedRequests(before: StoredSearchResult[], { chosen = [], released, forgiven }: DecisionChange = {}): DecidedRequests {
+  const stays = new Map(before.map((r) => [r.requestIndex, confirmedStays(r).map((s) => s.reservationId)]));
+  const notThis = new Map(before.map((r) => [r.requestIndex, (r.notThis ?? []).filter((id) => id !== forgiven)]));
+  const asked = new Set(chosen.map((c) => c.requestIndex));
+  for (const i of asked) {
+    const ids = chosen.filter((c) => c.requestIndex === i).map((c) => c.reservationId);
+    stays.set(i, ids);
+    notThis.set(i, (notThis.get(i) ?? []).filter((id) => !ids.includes(id)));
+  }
+  if (released) {
+    const { requestIndex: i, reservationId } = released;
+    stays.set(i, (stays.get(i) ?? []).filter((id) => id !== reservationId));
+    notThis.set(i, [...(notThis.get(i) ?? []).filter((id) => id !== reservationId), reservationId]);
+  }
+  return { stays, notThis };
+}
+
+/** Does this outcome say the same about which request has which reservation? */
+export const sameDecided = (a: StoredSearchResult[], b: StoredSearchResult[]): boolean => {
+  const of = (results: StoredSearchResult[]) => JSON.stringify(results.map((r) => [r.requestIndex, confirmedStays(r).map((s) => s.reservationId), r.notThis ?? []]));
+  return of(a) === of(b);
+};
+
+/**
+ * Which request each confirmed reservation belongs to: those a person has
+ * decided it for (decided). For a new analysis the one that names its number,
+ * else the one it was confirmed for, unless another request fits it better. A request can have several. When the guest has written since and
+ * names another stay, it does not count for that request, which is then
+ * searched like any other. What was decided with the newest mail at hand
+ * stays: a person may have corrected a wrong number in it.
+ */
+export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], confirmed: ConfirmedReservation[], decided: DecidedRequests = decidedRequests([])): Map<number, ConfirmedReservation[]> {
   const out = new Map<number, ConfirmedReservation[]>();
   const open = (i: number) => !out.has(i);
   const put = (i: number, c: ConfirmedReservation) => out.set(i, [...(out.get(i) ?? []), c]);
+  const barred = (c: ConfirmedReservation, i: number) => !!decided.notThis.get(i)?.includes(c.reservationId);
+  requests.forEach((_, i) => {
+    const stays = confirmed.filter((c) => decided.stays.get(i)?.includes(c.reservationId));
+    if (stays.length) out.set(i, stays);
+  });
+  const placed = new Set([...out.values()].flat());
   const left: ConfirmedReservation[] = [];
-  for (const c of confirmed) {
-    const i = requests.findIndex((r, n) => open(n) && !!r.reservation.reservationNumber && reservationNumberVariants(r.reservation.reservationNumber).includes(c.reservationId));
+  for (const c of confirmed.filter((x) => !placed.has(x))) {
+    const i = requests.findIndex((r, n) => open(n) && !barred(c, n) && !!r.reservation.reservationNumber && reservationNumberVariants(r.reservation.reservationNumber).includes(c.reservationId));
     if (i >= 0) put(i, c);
     else left.push(c);
   }
@@ -106,7 +158,7 @@ export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], c
   const byNumber = new Map(out);
   const namedWith = (c: ConfirmedReservation, i: number) => !!byNumber.get(i)?.some((x) => x.beforeNewestMail && x.requestIndex === c.requestIndex);
   const isOver = (c: ConfirmedReservation, i: number) => !!c.beforeNewestMail && !namedWith(c, i) && namesAnotherStay(requests[i].reservation, c);
-  const fits = (c: ConfirmedReservation, i: number) => (!c.candidate || mayBeMeant(c.candidate, requests[i].reservation)) && !isOver(c, i);
+  const fits = (c: ConfirmedReservation, i: number) => !barred(c, i) && (!c.candidate || mayBeMeant(c.candidate, requests[i].reservation)) && !isOver(c, i);
   for (const c of left) {
     const own = requests.length === 1 ? 0 : c.requestIndex;
     const known = own >= 0 && own < requests.length;
@@ -118,7 +170,7 @@ export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], c
     const free = requests.findIndex((_, n) => open(n) && fits(c, n));
     const other = free >= 0 ? free : requests.findIndex((_, n) => fits(c, n));
     if (other >= 0) put(other, c);
-    else if (known && !isOver(c, own)) put(own, c);
+    else if (known && !barred(c, own) && !isOver(c, own)) put(own, c);
   }
   return out;
 }

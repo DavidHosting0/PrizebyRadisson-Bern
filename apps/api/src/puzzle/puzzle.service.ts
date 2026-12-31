@@ -15,6 +15,7 @@ import {
 } from './puzzel-hotels';
 import { openQuestions } from './puzzel-reply';
 import { PuzzelReplyService } from './puzzel-reply.service';
+import type { DecisionChange } from './puzzel-reservation-decision';
 import { PuzzelReservationDecisionService } from './puzzel-reservation-decision.service';
 import { PuzzelReservationSearchService, ReservationSearchUnavailableError } from './puzzel-reservation-search.service';
 import { PuzzelSessionService } from './puzzel-session.service';
@@ -483,10 +484,11 @@ export class PuzzleService {
    * ticket. Nothing is written to Puzzel or EMMA, and nothing is sent.
    */
   async decideReservation(id: string, userId: string, change: ReservationChange, view: TicketViewOptions) {
-    if ('confirm' in change) await this.decisions.confirm(id, userId, change.confirm);
-    else if ('reject' in change) await this.decisions.reject(id, userId, change.reject);
-    else await this.decisions.undo(id, change.undo);
-    await this.reservations.searchTicket(id, { decided: true });
+    let decided: DecisionChange;
+    if ('confirm' in change) decided = await this.decisions.confirm(id, userId, change.confirm);
+    else if ('reject' in change) decided = await this.decisions.reject(id, userId, change.reject);
+    else decided = await this.decisions.undo(id, change.undo);
+    await this.reservations.searchTicket(id, { decided });
     const invoices = this.drafts.invoiceReader(id);
     await this.replies.update(id, { invoices }).catch((e) => this.log.warn(`[Puzzel] Antwort nach der Bestätigung nicht vorbereitet: ${safeErrorText(e)}`));
     await this.drafts.reservationsDecided(id, invoices);

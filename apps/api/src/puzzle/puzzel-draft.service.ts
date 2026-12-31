@@ -22,7 +22,7 @@ import {
 } from './puzzel-draft-logic';
 import { normalizeAnalysisDetails, replyNeedsInvoice, requestsNeedingInvoice, type AnalysisDetails } from './puzzel-guest-request';
 import { noInvoiceNote } from './puzzel-reply';
-import { confirmedStays } from './puzzel-reservation-decision';
+import { confirmedStays, sameDecided } from './puzzel-reservation-decision';
 import {
   NOT_CONNECTED_NOTE,
   asksAboutWishes,
@@ -33,6 +33,7 @@ import {
   readInvoicesOf,
   readOnce,
   runInvoiceStep,
+  sharedNote,
   staysToInvoice,
   waitedForWishes,
   wishesFor,
@@ -73,13 +74,23 @@ export type InvoiceFacts = Pick<AnalysisDetails, 'platformInvoices' | 'invoiceGa
 
 type DraftRow = Prisma.PuzzelReplyDraftGetPayload<{ include: typeof DRAFT_INCLUDE }>;
 
-const confirmedIn = (d: Pick<AnalysisDetails, 'reservationSearch'>): string[] => (d.reservationSearch?.results ?? []).flatMap(confirmedStays).map((s) => s.reservationId);
-/** The stays whose invoices were fetched for a draft (draft.reservations). */
-const fetchedStays = (reservations: Prisma.JsonValue | null): string[] =>
-  (Array.isArray(reservations) ? (reservations as Partial<FoundReservation>[]) : []).filter((f) => !f?.open).map((f) => String(f?.reservationId));
-/** Confirmed after the invoices of the others were fetched. */
-const addedSince = (fetched: string[], d: Pick<AnalysisDetails, 'requests' | 'reservationSearch'>) =>
-  fetched.length ? staysToInvoice(d.reservationSearch?.results ?? [], invoiceTargets(d.requests)).filter((s) => !fetched.includes(s.reservationId)) : [];
+/** What has changed since the invoices of a draft were fetched (draft.reservations). */
+function sinceFetched(reservations: Prisma.JsonValue | null, d: Pick<AnalysisDetails, 'requests' | 'reservationSearch'>) {
+  const fetched = (Array.isArray(reservations) ? (reservations as Partial<FoundReservation>[]) : []).filter((f) => !f?.open);
+  const results = d.reservationSearch?.results ?? [];
+  const now = staysToInvoice(results, invoiceTargets(d.requests));
+  const confirmed = results.flatMap(confirmedStays).map((s) => s.reservationId);
+  /** Of another request too, or no longer: other wishes belong on the invoice. Not known for one fetched before this was kept. */
+  const requestsNow = (f: Partial<FoundReservation>) => now.find((s) => s.reservationId === f?.reservationId)?.requests ?? [];
+  return {
+    /** Confirmed after the invoices of the others were fetched. */
+    added: fetched.length ? now.filter((s) => !fetched.some((f) => String(f?.reservationId) === s.reservationId)) : [],
+    /** No longer confirmed, or not for each of the requests it was fetched for. */
+    gone: fetched.some((f) => !confirmed.includes(String(f?.reservationId)) || (f.requests ?? []).some((i) => !requestsNow(f).includes(i))),
+    /** Confirmed for one more request. */
+    shared: fetched.filter((f) => f.requests && requestsNow(f).some((i) => !f.requests!.includes(i))).map((f) => String(f.reservationId)),
+  };
+}
 
 export type DraftView = NonNullable<Awaited<ReturnType<PuzzelDraftService['view']>>>;
 
@@ -309,10 +320,11 @@ export class PuzzelDraftService implements OnModuleInit {
       if (!(await invoices.isConnected())) return null;
       for (const [n, read] of (await readInvoicesOf(invoices, stays)).entries()) {
         if (read.status === 'rejected') throw read.reason;
-        const { reservationId } = stays[n];
+        const stay = stays[n];
+        const { reservationId } = stay;
         const { invoices: ours, platform } = read.value;
         if (platform) facts.platformInvoices.push({ reservationId, platform, ours: ours.length > 0 });
-        const wanted = wishesFor(reservationId, details.requests, results, targets);
+        const wanted = wishesFor(details.requests, stay);
         const ask = new Set<string>();
         for (const i of ours) for (const what of await missingForWishes(i.pdf, wanted, i)) ask.add(what);
         const none = !ours.length && !platform;
@@ -329,9 +341,10 @@ export class PuzzelDraftService implements OnModuleInit {
   /**
    * A person confirmed a reservation of the ticket, or took that back: bring
    * the draft's invoices in line. Fetched invoices of a reservation that is no
-   * longer confirmed are removed; files a person attached stay. When another
-   * reservation was added, all are fetched again, unless a person has changed
-   * one of the files: then a note says what is still missing. Throws when
+   * longer confirmed, or no longer for one of its requests, are removed; files
+   * a person attached stay. When another reservation was added, or one of them
+   * for one more request, all are fetched again, unless a person has changed
+   * one of the files: then a note says what is still to do. Throws when
    * they cannot be removed, so nobody sends a wrong invoice unnoticed.
    */
   async reservationsDecided(ticketId: string, invoices = this.invoiceReader(ticketId)): Promise<void> {
@@ -343,13 +356,12 @@ export class PuzzelDraftService implements OnModuleInit {
     const send = sendStateOf(draft.sentAction?.status);
     if (send !== 'none' && send !== 'failed') return;
     const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
-    const confirmed = confirmedIn(details);
-    const ids = fetchedStays(draft.reservations);
-    const added = addedSince(ids, details);
-    const byHand = added.length
+    const { added, gone, shared } = sinceFetched(draft.reservations, details);
+    const more = added.length > 0 || shared.length > 0;
+    const byHand = more
       ? await this.prisma.puzzelAttachment.count({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: { not: null } } })
       : 0;
-    if (ids.some((id) => !confirmed.includes(id)) || (added.length && !byHand)) {
+    if (gone || (more && !byHand)) {
       await this.prisma.$transaction([
         this.prisma.puzzelAttachment.deleteMany({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE } }),
         this.prisma.puzzelReplyDraft.updateMany({
@@ -358,11 +370,9 @@ export class PuzzelDraftService implements OnModuleInit {
         }),
         this.prisma.puzzelReplyDraft.update({ where: { id: draft.id }, data: { reservations: Prisma.DbNull } }),
       ]);
-    } else if (added.length) {
-      await this.prisma.puzzelReplyDraft.update({
-        where: { id: draft.id },
-        data: { invoiceNote: notAttachedNote(added.map((s) => s.reservationId)) },
-      });
+    } else if (more) {
+      const notes = [notAttachedNote(added.map((s) => s.reservationId)), sharedNote(shared)];
+      await this.prisma.puzzelReplyDraft.update({ where: { id: draft.id }, data: { invoiceNote: notes.filter(Boolean).join(' ') } });
     }
     // "Expedia sends it" was true for another reservation (the text was changed by hand, so it stays).
     if (draft.invoiceStep === PuzzelInvoiceStep.NOT_NEEDED && draft.invoiceNote && !noInvoiceNote(details)) {
@@ -457,7 +467,8 @@ export class PuzzelDraftService implements OnModuleInit {
       // Somebody decided about the reservations meanwhile. That click left the running step alone, so its invoices may be of the wrong stay.
       const now = (await this.prisma.puzzelReplyDraft.findUnique({ where: { id: draftId }, select: { ticket: ANALYSIS_NOW } }))?.ticket.analysis;
       const sameAnalysis = now?.messagesHash === draft.ticket.analysis?.messagesHash;
-      if (sameAnalysis && confirmedIn(normalizeAnalysisDetails(now?.details)).join() !== confirmedIn(details).join()) await this.reservationsDecided(draft.ticketId, invoices);
+      const resultsNow = normalizeAnalysisDetails(now?.details).reservationSearch?.results ?? [];
+      if (sameAnalysis && !sameDecided(resultsNow, details.reservationSearch?.results ?? [])) await this.reservationsDecided(draft.ticketId, invoices);
     } catch (e) {
       this.log.warn(`[Puzzel] Entwurf ${draftId}: Rechnungsschritt fehlgeschlagen: ${safeErrorText(e)}`);
       if (same) await this.notSaved(same);
@@ -554,7 +565,7 @@ export class PuzzelDraftService implements OnModuleInit {
         kind: draft.kind,
         invoiceStep: draft.invoiceStep,
         hasInvoiceFile,
-        invoiceMissing: !!details && addedSince(fetchedStays(draft.reservations), details).length > 0,
+        invoiceMissing: !!details && sinceFetched(draft.reservations, details).added.length > 0,
         details,
       }),
       reservations: draft.reservations,

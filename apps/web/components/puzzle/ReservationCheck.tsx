@@ -101,7 +101,7 @@ export function ReservationCheck({
               <Wish request={r} n={requests.length > 1 ? i + 1 : null} aside={short && canDecide && reject} />
               {seen?.confirmed && stays.length > 1 ? (
                 <>
-                  <ConfirmedStays stays={stays} busy={busy} onTakeBack={canDecide ? (reservationId) => decideMut.mutate({ undo: reservationId }) : undefined} loc={loc} />
+                  <ConfirmedStays stays={stays} busy={busy} onTakeBack={canDecide ? (reservationId) => confirm(stays.map((s) => s.reservationId).filter((id) => id !== reservationId)) : undefined} loc={loc} />
                   {addMore && <div className="mt-2">{addMore}</div>}
                 </>
               ) : short ? (

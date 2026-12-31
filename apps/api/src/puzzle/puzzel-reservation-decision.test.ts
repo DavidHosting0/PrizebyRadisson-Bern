@@ -263,6 +263,88 @@ test('searchRequests: two requests about one stay need one confirmation, others 
   ]);
 });
 
+test('one reservation for two requests: a choice counts for the request it was made for, also when the mail says something else there', async () => {
+  // The first request names another guest, so the search only offers Mia's stay for it.
+  const requests = [request({ bookingReference: 'BK-1', guestName: 'Nina Niemand', arrivalDate: '2026-11-10' }), request({ guestName: 'Mia Beispiel', arrivalDate: '2026-11-10' })];
+  const source = { ...hotel([MIA_1, LEO]), findByNumber: async (_kind: string, value: string) => [MIA_1, LEO].filter((c) => c.reservationId === value || !!c.references?.includes(value)) };
+  const [mia, leo] = [MIA_1.reservationId, LEO.reservationId];
+  const search = (decisions: ReservationDecision[], before: StoredSearchResult[], change = {}) => searchRequests(source, requests, '2027-01-05', null, decisions, before, change);
+  const seen = (results: StoredSearchResult[]) => results.map((r) => (r.confirmed ? confirmedStays(r).map((h) => h.reservationId).join() : `${r.status}:${[r.match, ...r.candidates].flatMap((h) => h?.reservationId ?? []).join()}`));
+
+  const first = await search([confirmed(mia, 1)], []);
+  assert.deepEqual(seen(first), [`choose:${mia}`, mia]);
+  // The decision is stored once per reservation, with the request it was made for last.
+  const chosen = await search([confirmed(mia, 0)], first, { chosen: [{ requestIndex: 0, reservationId: mia }] });
+  assert.deepEqual(seen(chosen), [mia, mia]);
+  assert.deepEqual(seen(await search([confirmed(mia, 0)], chosen)), [mia, mia], 'searched again');
+  assert.deepEqual(seen(await search([confirmed(mia, 0)], first, {})), [`choose:${mia}`, mia], 'without the click nobody knows');
+
+  // Corrected: the first request gets another one, the second one keeps its own.
+  const corrected = await search([confirmed(mia, 1), confirmed(leo, 0)], chosen, { chosen: [{ requestIndex: 0, reservationId: leo }] });
+  assert.deepEqual(seen(corrected), [leo, mia]);
+  // "Wrong reservation" at the first request only: it is not offered there again.
+  const released = await search([confirmed(mia, 1)], chosen, { released: { requestIndex: 0, reservationId: mia } });
+  assert.deepEqual([seen(released), released[0].notThis], [['not_found:', mia], [mia]]);
+  const again = await search([confirmed(mia, 1)], released);
+  assert.deepEqual([seen(again), again[0].notThis], [['not_found:', mia], [mia]]);
+  const back = await search([confirmed(mia, 0)], again, { chosen: [{ requestIndex: 0, reservationId: mia }] });
+  assert.deepEqual([seen(back), back[0].notThis], [[mia, mia], undefined]);
+  // Taken back, or the guest has written again: nothing is held on to.
+  assert.deepEqual(seen(await search([], chosen)), [`choose:${mia}`, `found:${mia}`]);
+  assert.deepEqual(seen(await search([{ ...confirmed(mia, 0), beforeNewestMail: true }], [])), [`choose:${mia}`, mia]);
+  assert.doesNotMatch(JSON.stringify(hideReservationDetails({ searchedAt: 'now', source: 'x', mailDay: null, results: released })), /0100000001/);
+});
+
+test('one reservation for several requests: "Wrong reservation" counts for the request it was said at', async () => {
+  const [one, two] = [MIA_1.reservationId, MIA_2.reservationId];
+  const at = (requestIndex: number, reservationId: string) => ({ requestIndex, reservationId });
+  const rejected = (id: string): ReservationDecision => ({ ...confirmed(id, 0), decision: 'REJECTED' });
+  const requests = [request({ guestName: 'Mia Beispiel', arrivalDate: '2026-11-10' }), request({ guestName: 'Mia Beispiel' })];
+  const search = (decisions: ReservationDecision[], before: StoredSearchResult[], change = {}) => searchRequests(hotel([MIA_1, MIA_2]), requests, '2027-01-05', null, decisions, before, change);
+  const seen = (results: StoredSearchResult[]) => results.map((r) => `${r.confirmed ? 'yes' : r.status}:${[r.match, ...r.candidates].flatMap((h) => h?.reservationId ?? []).join()}`);
+
+  const first = await search([], []);
+  assert.deepEqual(seen(first), [`found:${one}`, `choose:${one},${two}`]);
+  // It is still offered for the second one: with one left, the page would take that by itself.
+  const wrong = await search([rejected(one)], first, { released: at(0, one) });
+  assert.deepEqual([seen(wrong)[1], wrong[0].match?.reservationId === one], [`choose:${one},${two}`, false]);
+  assert.deepEqual(seen(await search([rejected(one)], wrong)), seen(wrong), 'searched again');
+  assert.equal((await search([rejected(one)], []))[1].match?.reservationId, two, 'after a new analysis it is left out for the ticket');
+  // Chosen for the second one: it does not come back at the first one.
+  const chosen = await search([confirmed(one, 1)], wrong, { chosen: [at(1, one)] });
+  assert.deepEqual([chosen[0].match?.reservationId === one, seen(chosen)[1]], [false, `yes:${one}`]);
+  // Taken back: as in the beginning.
+  assert.deepEqual(seen(await search([], wrong, { forgiven: one })), seen(first));
+});
+
+test('what a person has decided for one request does not change with the next search', async () => {
+  // Both name the number, but another guest.
+  const requests = [request({ reservationNumber: LEO.reservationId, guestName: 'Mia Beispiel' }), request({ guestName: 'Leo Muster', arrivalDate: '2026-11-10' }), request({ reservationNumber: LEO.reservationId, guestName: 'Mia Beispiel' })];
+  const search = (decisions: ReservationDecision[], before: StoredSearchResult[], change = {}) => searchRequests(hotel([LEO]), requests, '2027-01-05', null, decisions, before, change);
+  const first = await search([], []);
+  const chosen = await search([confirmed(LEO.reservationId, 1)], first, { chosen: [{ requestIndex: 1, reservationId: LEO.reservationId }] });
+  assert.deepEqual(chosen.map((r) => r.confirmed), [false, true, false]);
+  assert.deepEqual((await search([confirmed(LEO.reservationId, 1)], chosen)).map((r) => r.confirmed), [false, true, false]);
+
+  // Confirmed before the newest mail, and shown for its analysis: a click elsewhere does not take one of the two away.
+  const [mia, second] = [MIA_1.reservationId, MIA_2.reservationId];
+  const two = [request({ guestName: 'Nina Niemand' }), request({ reservationNumber: mia, guestName: 'Mia Beispiel' })];
+  const old = [mia, second].map((id) => ({ ...confirmed(id, 1), beforeNewestMail: true }));
+  const shown = await searchRequests(hotel([MIA_1, MIA_2]), two, '2027-01-05', null, old, []);
+  assert.deepEqual(confirmedStays(shown[1]).map((h) => h.reservationId).sort(), [mia, second].sort());
+  const after = await searchRequests(hotel([MIA_1, MIA_2]), two, '2027-01-05', null, [confirmed(mia, 0), old[1]], shown, { chosen: [{ requestIndex: 0, reservationId: mia }] });
+  assert.deepEqual(after.map((r) => confirmedStays(r).map((h) => h.reservationId).sort()), [[mia], [mia, second].sort()]);
+});
+
+test('"Wrong reservation" at a request whose mail names that very number', async () => {
+  const requests = [request({ reservationNumber: LEO.reservationId }), request({ reservationNumber: LEO.reservationId })];
+  const mine = LEO.reservationId;
+  const both = await searchRequests(hotel([LEO]), requests, '2027-01-05', null, [confirmed(mine, 0)]);
+  assert.deepEqual(both.map((r) => r.confirmed), [true, true]);
+  const results = await searchRequests(hotel([LEO]), requests, '2027-01-05', null, [confirmed(mine, 1)], both, { released: { requestIndex: 0, reservationId: mine } });
+  assert.deepEqual(results.map((r) => [r.status, r.confirmed]), [['not_found', false], ['found', true]]);
+});
+
 test('a confirmed reservation is compared with the sender, and hidden from people without the right', async () => {
   const sender = { address: 'x@example.com', name: 'Nina Niemand', signedName: null, signedCompany: null, codes: [] };
   const results = await searchRequests(hotel([LEO]), [request({})], '2027-01-05', sender, [confirmed(LEO.reservationId)]);
@@ -406,6 +488,9 @@ function decisionService(search: StoredReservationSearch | null, team = 'PZ | Bi
       const gone = rows.filter((r) => r.ticketId === where.ticketId && isMeant(r) && (!where.decision || r.decision === where.decision));
       for (const g of gone) rows.splice(rows.indexOf(g), 1);
     },
+    updateMany: async ({ where, data }: { where: { ticketId: string; reservationId: string; requestIndex: { in: number[] } }; data: Partial<Row> }) => {
+      for (const r of rows) if (r.ticketId === where.ticketId && r.reservationId === where.reservationId && where.requestIndex.in.includes(r.requestIndex)) Object.assign(r, data);
+    },
     upsert: async ({ where, create, update }: { where: { ticketId_reservationId: { ticketId: string; reservationId: string } }; create: Row; update: Partial<Row> }) => {
       const key = where.ticketId_reservationId;
       const known = rows.find((r) => r.ticketId === key.ticketId && r.reservationId === key.reservationId);
@@ -478,6 +563,27 @@ test('confirm: one that is used for another request stays', async () => {
   assert.deepEqual(rows.map((r) => r.reservationId), [MIA_1.reservationId, MIA_2.reservationId]);
 });
 
+test('one reservation for two requests: whoever corrects one of them leaves it to the other', async () => {
+  const known = searched({ status: 'found', match: hit(MIA_1.reservationId), confirmed: true });
+  known.results.push({ ...known.results[0], requestIndex: 1 });
+  const at = (requestIndex: number, reservationId: string) => ({ requestIndex, reservationId });
+  const start = async () => {
+    const { service, rows } = decisionService(known, undefined, [request({}), request({})]);
+    assert.deepEqual(await service.confirm('t1', 'u1', [at(0, MIA_1.reservationId)]), { chosen: [at(0, MIA_1.reservationId)] });
+    return { service, now: () => rows.map((r) => [r.reservationId, r.decision, r.requestIndex]) };
+  };
+  const other = await start();
+  await other.service.confirm('t1', 'u1', [at(0, LEO.reservationId)]);
+  assert.deepEqual(other.now(), [[MIA_1.reservationId, 'CONFIRMED', 1], [LEO.reservationId, 'CONFIRMED', 0]]);
+  const wrong = await start();
+  assert.deepEqual(await wrong.service.reject('t1', 'u1', at(0, MIA_1.reservationId)), { released: at(0, MIA_1.reservationId) });
+  assert.deepEqual(wrong.now(), [[MIA_1.reservationId, 'CONFIRMED', 1]]);
+  // Nobody else has it: it is wrong for the ticket.
+  const single = decisionService(searched({ status: 'found', match: hit(MIA_1.reservationId), confirmed: true }));
+  await single.service.reject('t1', 'u1', at(0, MIA_1.reservationId));
+  assert.deepEqual(single.rows.map((r) => r.decision), ['REJECTED']);
+});
+
 test('decisions: only for the own hotel, and only with sensible values', async () => {
   const other = decisionService(null, 'PZ | Billing Hamburg-City');
   await assert.rejects(other.service.confirm('t1', 'u1', [{ requestIndex: 0, reservationId: '0100000001' }]), BadRequestException);
@@ -498,13 +604,13 @@ type File = { source: string; fileName: string; mimeType: string; uploadedByUser
 /** One open draft with its files, as far as the invoice step uses it. emma: can be switched while a test runs. */
 type DraftWhere = { invoiceStep?: string | { in: string[] }; updatedAt?: Date };
 
-function draftService(connected = true, wanted: GuestRequest = request({})) {
+function draftService(connected = true, ...wanted: GuestRequest[]) {
   const emma = { connected, down: false, platform: null as string | null, ours: true };
   const draft = { id: 'd1', ticketId: 't1', status: 'OPEN', messagesHash: 'h', invoiceStep: 'TODO', invoiceNote: null as string | null, reservations: null as unknown, sentAction: null, updatedAt: new Date() };
   const files: File[] = [];
   const results: StoredSearchResult[] = [];
   const asked: string[] = [];
-  const read = () => ({ ...draft, attachments: files.map((_, id) => ({ id })), ticket: { analysis: { details: { schemaVersion: 3, requests: [wanted], reservationSearch: { searchedAt: 'now', source: 'x', results } } } } });
+  const read = () => ({ ...draft, attachments: files.map((_, id) => ({ id })), ticket: { analysis: { details: { schemaVersion: 3, requests: wanted.length ? wanted : [request({})], reservationSearch: { searchedAt: 'now', source: 'x', results } } } } });
   const table = {
     findUnique: async () => read(),
     updateMany: async ({ where, data }: { where: DraftWhere & { OR?: DraftWhere[] }; data: Record<string, unknown> }) => {
@@ -691,6 +797,36 @@ test('one more reservation is confirmed later: its invoice comes too, but a file
   await service.reservationsDecided('t1');
   assert.deepEqual(files.map((f) => f.fileName), ['0100000001.pdf']);
   assert.equal(draft.invoiceNote, 'Noch nicht angehängt: die Rechnung zu Reservierung 0100000003. Bitte im Rechnungs-Editor anhängen.');
+});
+
+test('a reservation of two requests: its invoice is made again when one of them no longer has it, or has it too', async () => {
+  const { service, draft, files, asked, found } = draftService(true, request({}, 'resend_only'), request({}, 'resend_only'));
+  const of = (...ids: (string | null)[]) => {
+    const [one] = found('0100000001', true);
+    found('0100000001', true).splice(0, 1, ...ids.map((id, requestIndex): StoredSearchResult => ({ ...one, requestIndex, ...(id ? { match: hit(id) } : { status: 'choose', match: null, confirmed: false }) })));
+    return service.reservationsDecided('t1');
+  };
+  const now = () => [draft.invoiceStep, files.map((f) => f.fileName), asked.splice(0)];
+  await of('0100000001', '0100000001');
+  assert.deepEqual(now(), ['DONE', ['0100000001.pdf'], ['0100000001']], 'fetched once for both');
+  await of('0100000001', '0100000001');
+  assert.deepEqual(now(), ['DONE', ['0100000001.pdf'], []]);
+  // "Wrong reservation" at the first one: what it wanted must not stay on the invoice, and a person has to choose there.
+  await of(null, '0100000001');
+  assert.deepEqual(now(), ['TODO', [], []]);
+  await of('0100000002', '0100000001');
+  assert.deepEqual(now(), ['DONE', ['0100000002.pdf', '0100000001.pdf'], ['0100000002', '0100000001']]);
+  // The first one has both now: what it wants belongs on both.
+  const both = found('0100000001', true)[0];
+  const share = () => found('0100000002', true).splice(0, 1, { ...both, match: hit('0100000002'), more: [hit('0100000001')] }, { ...both, requestIndex: 1 });
+  files[1].uploadedByUserId = 'u1';
+  share();
+  await service.reservationsDecided('t1');
+  assert.deepEqual(now(), ['DONE', ['0100000002.pdf', '0100000001.pdf'], []], 'a person has changed a file');
+  assert.equal(draft.invoiceNote, 'Die Rechnung zu Reservierung 0100000001 gilt jetzt für eine weitere Anfrage. Bitte prüfen, ob der Empfänger stimmt.');
+  files[1].uploadedByUserId = null;
+  await service.reservationsDecided('t1');
+  assert.deepEqual(now()[2], ['0100000002', '0100000001']);
 });
 
 test('"Erneut versuchen" after a failure still says that the recipient could not be written', async () => {

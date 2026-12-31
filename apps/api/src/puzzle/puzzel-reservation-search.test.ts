@@ -426,11 +426,32 @@ test('searchTicket: a search that was overtaken by a decision does not undo it',
   while (!asked) await new Promise((done) => setImmediate(done));
   // Meanwhile a person confirms it; that click searches too, and is done first.
   ticket.decisions = [{ reservationId: '0100000001', decision: 'CONFIRMED', requestIndex: 0, updatedAt: new Date('2027-01-05T10:00:00Z') }];
-  await service.searchTicket('t0', { decided: true });
+  await service.searchTicket('t0', { decided: {} });
   answer();
   await sync;
   const last = saved.at(-1)!.data.details.reservationSearch.results[0] as unknown as StoredSearchResult;
   assert.deepEqual([last.match?.reservationId, last.confirmed], ['0100000001', true]);
+});
+
+test('searchTicket: a search that started after the click, but ends later, does not undo which request it was for', async () => {
+  // The mail names another guest there, so without the click nobody can tell that this request has the reservation too.
+  const requests = [request({ guestName: 'Nina Niemand', arrivalDate: '2026-11-10' }), request({ guestName: 'Mia Beispiel', arrivalDate: '2026-11-10' })];
+  const stays = [row('0100000001', '2026-11-10', '2026-11-12', { mainGuestName: 'BEISPIEL, MIA' })];
+  const decisions = [{ reservationId: '0100000001', decision: 'CONFIRMED', requestIndex: 0, updatedAt: new Date('2027-01-05T10:00:00Z') }];
+  const ticket: TicketFixture = { id: 't0', team: 'PZ | Billing Bern', details: { ...analysisDetails(null), requests }, decisions };
+  const { service, saved } = searchService([ticket], stays);
+  await service.searchTicket('t0', { decided: { chosen: [{ requestIndex: 0, reservationId: '0100000001' }] } });
+  assert.deepEqual((saved[0].data.details.reservationSearch.results as unknown as StoredSearchResult[]).map((r) => r.confirmed), [true, true]);
+  // This one has read the ticket before the click was stored, and wants to store its outcome after it.
+  const late = service.searchTicket('t0');
+  ticket.details = { ...(ticket.details as object), reservationSearch: saved[0].data.details.reservationSearch };
+  await late;
+  assert.equal(saved.length, 1);
+  // Nothing was decided meanwhile, only searched: the later answer counts.
+  const again = service.searchTicket('t0');
+  ticket.details = { ...(ticket.details as object), reservationSearch: { ...saved[0].data.details.reservationSearch, searchedAt: '2027-01-05T10:01:00.000Z' } };
+  await again;
+  assert.equal(saved.length, 2);
 });
 
 test('searchTicket: a request EMMA was not fully asked about is left to a person, not stored as not found', async () => {
@@ -525,7 +546,7 @@ test("Hamburg's EMMA gives no answer: nothing is stored as not found, unless a p
   const { service, saved } = searchService([mia('h1', HAMBURG)], [], NO_EMMA, down);
   await assert.rejects(service.searchTicket('h1'), /EMMA von Hamburg-City antwortet gerade nicht/);
   assert.equal(saved.length, 0);
-  await service.searchTicket('h1', { decided: true });
+  await service.searchTicket('h1', { decided: {} });
   assert.equal(saved.length, 1);
 });
 
@@ -537,7 +558,7 @@ test('searchTicket: confirmed while EMMA is silent: the doubt about the sender f
   const details = { ...analysisDetails(null), reservationSearch: { searchedAt: NOW.toISOString(), source: 'emma_hotel', mailDay: null, results: [before] } };
   const decisions = [{ reservationId: '0100000001', decision: 'CONFIRMED', requestIndex: 0, updatedAt: new Date('2027-01-05T10:00:00Z') }];
   const { service, saved } = searchService([{ id: 'h1', team: HAMBURG, details, decisions }], [], NO_EMMA, down);
-  await service.searchTicket('h1', { decided: true });
+  await service.searchTicket('h1', { decided: {} });
   const [r] = saved[0].data.details.reservationSearch.results as unknown as StoredSearchResult[];
   assert.deepEqual([r.confirmed, r.match?.label, r.sender], [true, 'BEISPIEL, MIA', doubt]);
 });

@@ -291,6 +291,8 @@ export type StoredSearchResult = {
   more: SearchHit[];
   /** A person said that this is the one; it was not searched for. */
   confirmed: boolean;
+  /** Not for this request, a person said, but another request of the ticket has it (its reservation number). */
+  notThis?: string[];
   candidates: SearchHit[];
   /** Only for a found reservation; null when it was not compared (searches from before the check). With several: one that does not fit, if there is one. */
   sender: SenderCheck | null;
@@ -323,7 +325,7 @@ const MAX_CHANGES = 12;
 export function hideReservationDetails(search: StoredReservationSearch): StoredReservationSearch {
   return {
     ...search,
-    results: search.results.map((r) => ({ ...r, match: null, more: [], candidates: [], sender: r.sender && { fits: r.sender.fits, reason: null } })),
+    results: search.results.map((r) => ({ ...r, match: null, more: [], candidates: [], notThis: undefined, sender: r.sender && { fits: r.sender.fits, reason: null } })),
   };
 }
 
@@ -494,6 +496,7 @@ export function coerceReservationSearch(raw: unknown): StoredReservationSearch |
         more,
         confirmed: r.confirmed === true,
         candidates: coerceHits(r.candidates),
+        ...(Array.isArray(r.notThis) && r.notThis.length ? { notThis: stringList(r.notThis, MAX_STAYS, 40) } : {}),
         sender: doubt ?? coerceSenderCheck(r.sender),
         note: strOrNull(r.note, 600),
         steps: (Array.isArray(r.steps) ? r.steps : []).slice(0, MAX_STEPS).map(coerceStep).filter((t): t is SearchStepRun => !!t),
