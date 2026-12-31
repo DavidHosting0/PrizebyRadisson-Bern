@@ -546,6 +546,8 @@ export type EmmaHttpLoginResult = {
 };
 
 const MAX_LOGIN_ROUNDS = 18;
+/** With a new code each time (eachCodeOnce): more refused ones could lock the person's account. */
+const MAX_FRESH_OTPS = 2;
 
 type EmmaHttpProgress = EmmaLoginOpts['progress'];
 
@@ -600,12 +602,13 @@ let lastOtp: { otp: string; sapUser: string } | null = null;
  * The 2FA code for this sign-in. Two hotels sign in with the same person, and
  * each code works only once: when another shared user has just used this one,
  * wait for the next (30 s at most). A refused code counts against the person's
- * account. With only one shared user this never waits.
+ * account. With only one shared user this never waits, unless `once` asks for
+ * it: a sign-in that starts over needs a new code too.
  */
-export async function nextOtp(secret: string, sapUser: string, wait = sleep): Promise<string> {
+export async function nextOtp(secret: string, sapUser: string, wait = sleep, once = false): Promise<string> {
   const now = () => generateSync({ secret: secret.replace(/\s+/g, '').toUpperCase() });
   const user = sapUser.trim().toLowerCase();
-  while (lastOtp && lastOtp.sapUser !== user && lastOtp.otp === now()) await wait(1000);
+  while (lastOtp && (once || lastOtp.sapUser !== user) && lastOtp.otp === now()) await wait(1000);
   lastOtp = { otp: now(), sapUser: user };
   return lastOtp.otp;
 }
@@ -622,6 +625,7 @@ export async function emmaHttpLogin(opts: EmmaLoginOpts): Promise<EmmaHttpLoginR
   let samlRelayCount = 0;
   let adfsCredentialsPosted = false;
   let sapCredentialsPosted = false;
+  let otpsPosted = 0;
 
   const dbg = opts.progress;
 
@@ -672,7 +676,10 @@ export async function emmaHttpLogin(opts: EmmaLoginOpts): Promise<EmmaHttpLoginR
       if (!opts.totpSecret?.trim()) {
         throw new Error('EMMA HTTP Stage 2: MFA required but no TOTP seed.');
       }
-      const otp = await nextOtp(opts.totpSecret, opts.sapUser ?? '');
+      if (opts.eachCodeOnce && ++otpsPosted > MAX_FRESH_OTPS) {
+        throw new Error('EMMA HTTP Stage 2: 2FA-Code abgelehnt (2FA-Schlüssel und Server-Uhrzeit prüfen).');
+      }
+      const otp = await nextOtp(opts.totpSecret, opts.sapUser ?? '', sleep, opts.eachCodeOnce);
       opts.progress?.('[EMMA HTTP] Stage 2/4 MFA (TOTP)');
       if (isPrivacyIdeaMfaPage(page.html, page.url)) {
         page = await postForm(
@@ -1012,6 +1019,8 @@ export async function emmaHttpPropertyLogin(
   operatorCode: string,
   operatorPassword: string,
   progress?: (msg: string) => void,
+  /** EMMA can refuse a step and still answer 200: what it said, for whoever has to find out why. */
+  onAnswer?: (step: string, answer: { sapMessage: string | null; body: string }) => void,
 ): Promise<void> {
   progress?.('[EMMA HTTP] Stage 4/4 Property (OData)');
   const root = emmaOriginOf(baseUrl);
@@ -1040,6 +1049,10 @@ export async function emmaHttpPropertyLogin(
     if (!res.ok && res.status !== 204) {
       const t = await res.text().catch(() => '');
       throw new Error(`EMMA HTTP Property step failed (${res.status}): ${t.slice(0, 300)}`);
+    }
+    if (onAnswer) {
+      const step = /\/([A-Za-z_]+)\?/.exec(url)?.[1] ?? '';
+      onAnswer(step, { sapMessage: res.headers.get('sap-message'), body: await res.text().catch(() => '') });
     }
   }
 }

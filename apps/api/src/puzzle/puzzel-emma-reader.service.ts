@@ -45,6 +45,16 @@ export interface EmmaReservationReader {
 
 export type StayDay = 'ArrivalDate' | 'DepartureDate';
 
+/** What a session shows of its hotel just now (EmmaReader.look). */
+export type HotelLook = {
+  /** At least one reservation of this hotel. */
+  shown: boolean;
+  /** Reservations that arrive today, without cancelled and declined ones. Null when they were not counted. */
+  arrivals: number | null;
+  /** Hotels EMMA listed reservations of although this one was asked for. */
+  others: string[];
+};
+
 const READ_TIMEOUT_MS = 15_000;
 /** After a sign-in, wait this long before the next one: a wrong password must not lock the account. */
 export const RENEW_PAUSE_MS = 10 * 60_000;
@@ -61,6 +71,11 @@ const MAX_DAY_PAGES = 4;
 const SEARCH_PAGE = { 'tms-fioriapp': 'Reservations', 'tms-filtertab': 'Overview' };
 /** Rows asked for by name or number. EMMA gives fewer, unless it knows nothing and lists just anything. */
 export const LOOKUP_ROWS = 100;
+
+type ListAsk = { filter?: string; search?: string; top: number; skip?: number };
+
+/** One day at a time: of a range ("ge … and le …") EMMA takes only the first day, without an error. */
+const dayFilter = (which: StayDay, day: string): string => `${which} eq datetime'${day}T00:00:00'`;
 
 export type EmmaSession = { jar: EmmaCookieJar; root: string; sapClient: string; savedAt: string };
 
@@ -92,6 +107,11 @@ export function needsSignIn(status: number, contentType: string | null): boolean
   return status === 401 || (status >= 300 && status < 400) || (status === 200 && !/json/i.test(contentType ?? ''));
 }
 
+/** Lost or declined, no show, cancelled: these guests do not arrive. */
+const NOT_COMING = new Set(['04', '05', '06']);
+/** A day before or after a day (YYYY-MM-DD). */
+const dayPlus = (day: string, days: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
 /** Reads the EMMA of one hotel, with the sign-in of that hotel. */
 export class EmmaReader implements EmmaReservationReader {
   constructor(private readonly access: EmmaAccess) {}
@@ -114,8 +134,7 @@ export class EmmaReader implements EmmaReservationReader {
 
   async staysOn(hotelId: string, which: StayDay, day: string): Promise<EmmaRow[]> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('EMMA: ungültiges Datum.');
-    // One day at a time: of a range ("ge … and le …") EMMA takes only the first day, without an error.
-    const filter = `${which} eq datetime'${day}T00:00:00'`;
+    const filter = dayFilter(which, day);
     const rows: EmmaRow[] = [];
     for (let page = 0; page < MAX_DAY_PAGES; page++) {
       const next = await this.list(hotelId, { filter, top: DAY_PAGE, skip: page * DAY_PAGE });
@@ -141,7 +160,42 @@ export class EmmaReader implements EmmaReservationReader {
     return typeof id === 'string' && /[1-9]/.test(id) ? id.trim() : null;
   }
 
-  private async list(hotelId: string, ask: { filter?: string; search?: string; top: number; skip?: number }): Promise<EmmaRow[]> {
+  /**
+   * Does this session really show its hotel? EMMA answers a hotel it does not
+   * know, and a sign-in that has not got all the way, with empty lists and no
+   * error: then every reservation would count as "not found". A hotel has
+   * guests who come or go on one of three days, so no row at all means that
+   * EMMA is not showing it.
+   */
+  async look(today: string, count = false): Promise<HotelLook> {
+    const { hotelId } = this.access;
+    const days: [StayDay, string][] = [['ArrivalDate', today], ['DepartureDate', today], ['ArrivalDate', dayPlus(today, -1)], ['DepartureDate', dayPlus(today, 1)]];
+    const others = new Set<string>();
+    let arrivals: number | null = null;
+    for (const [i, [which, day]] of days.entries()) {
+      const counting = count && i === 0;
+      const rows = await this.rows(hotelId, { filter: dayFilter(which, day), top: counting ? DAY_PAGE : 5 });
+      for (const row of rows) if (!this.ofThisHotel(row)) others.add(hotelOfRow(row)!.trim().toUpperCase());
+      const own = rows.filter((row) => row.ReservationId && this.ofThisHotel(row));
+      if (counting) arrivals = new Set(own.filter((r) => !NOT_COMING.has(String(r.Status ?? ''))).map((r) => String(r.ReservationId))).size;
+      if (own.length) return { shown: true, arrivals, others: [...others] };
+    }
+    return { shown: false, arrivals, others: [...others] };
+  }
+
+  /** The hotels EMMA lists when none is asked for: where this sign-in stands. Only their ids, nothing about a guest. */
+  async hotelsListed(today: string): Promise<string[]> {
+    const body = await this.get('Reservations', { $filter: dayFilter('ArrivalDate', today), $select: 'HotelId,ReservationId', $top: '5' });
+    const ids = (body === null ? [] : parseODataResultsJson(body)).map((row) => hotelOfRow(row)?.trim().toUpperCase());
+    return [...new Set(ids.filter((id): id is string => !!id))];
+  }
+
+  private async list(hotelId: string, ask: ListAsk): Promise<EmmaRow[]> {
+    // EMMA ignores some filters without an error. The number of rows stays: staysOn counts them to turn the pages.
+    return (await this.rows(hotelId, ask)).map((row) => (this.ofThisHotel(row) ? row : {}));
+  }
+
+  private async rows(hotelId: string, ask: ListAsk): Promise<EmmaRow[]> {
     const query = {
       ...(ask.search ? { search: ask.search } : {}),
       $filter: [`HotelId eq ${this.hotel(hotelId)}`, ask.filter].filter(Boolean).join(' and '),
@@ -150,8 +204,7 @@ export class EmmaReader implements EmmaReservationReader {
       ...(ask.skip ? { $skip: String(ask.skip) } : {}),
     };
     const body = await this.get('Reservations', query, ask.search ? SEARCH_PAGE : {});
-    // EMMA ignores some filters without an error. The number of rows stays: staysOn counts them to turn the pages.
-    return body === null ? [] : parseODataResultsJson(body).map((row) => (this.ofThisHotel(row) ? row : {}));
+    return body === null ? [] : parseODataResultsJson(body);
   }
 
   private key(hotelId: string, reservationId: string): string {

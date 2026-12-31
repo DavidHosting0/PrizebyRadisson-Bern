@@ -12,7 +12,6 @@ import {
   formatDateTimeShort,
   type PuzzelActionSettings,
   type PuzzelHotelEmma,
-  type PuzzelHotelEmmaTest,
   type PuzzelLoginMeta,
   type PuzzelOverview,
   type PuzzelSearchQuality,
@@ -305,7 +304,12 @@ function TeamsSection({ teams }: { teams: PuzzelTeam[] }) {
 function HotelEmmaSection() {
   const queryClient = useQueryClient();
   const key = ['puzzle', 'hotel-emma'];
-  const hotelsQuery = useQuery({ queryKey: key, queryFn: () => api<PuzzelHotelEmma[]>('/puzzle/hotel-emma') });
+  const hotelsQuery = useQuery({
+    queryKey: key,
+    queryFn: () => api<PuzzelHotelEmma[]>('/puzzle/hotel-emma'),
+    // A test can take several tries: look how it goes on.
+    refetchInterval: (q) => (q.state.data?.some((h) => h.test && !h.test.result) ? 2000 : false),
+  });
   const hotels = hotelsQuery.data;
   const setHotels = (next: PuzzelHotelEmma[]) => queryClient.setQueryData(key, next);
   return (
@@ -333,7 +337,7 @@ function HotelEmmaSection() {
 const EMPTY_LOGIN = { hotelId: '', sapUser: '', sapPassword: '', operatorCode: '', operatorPassword: '' };
 
 const EMMA_FIELDS: { key: keyof typeof EMPTY_LOGIN; label: string; hint: string; required?: boolean }[] = [
-  { key: 'hotelId', label: 'Hotel-Kennung', hint: 'Kürzel des Hotels in EMMA. Bei Bern ist es CHBRNPR.', required: true },
+  { key: 'hotelId', label: 'Hotel-Kennung', hint: 'Kürzel des Hotels in EMMA, ohne das F und die Zahl vom Benutzer. Bei Bern ist es CHBRNPR.', required: true },
   { key: 'sapUser', label: 'SAP-Benutzer (Shared User)', hint: 'Bei Bern ist es chbrnprf2.', required: true },
   { key: 'sapPassword', label: 'SAP-Passwort', hint: '' },
   { key: 'operatorCode', label: 'Operator-Code', hint: 'Dein Code in diesem Hotel.' },
@@ -347,24 +351,22 @@ function HotelEmmaForm({ hotel, onChange }: { hotel: PuzzelHotelEmma; onChange: 
     mutationFn: (body: typeof EMPTY_LOGIN) => api<PuzzelHotelEmma[]>(path, { method: 'PATCH', body: JSON.stringify(body) }),
     onSuccess: (next) => {
       setForm(null);
-      testMut.reset();
       onChange(next);
     },
   });
   const removeMut = useMutation({
     mutationFn: () => api<PuzzelHotelEmma[]>(path, { method: 'DELETE' }),
-    onSuccess: (next) => {
-      testMut.reset();
-      onChange(next);
-    },
+    onSuccess: onChange,
   });
   const testMut = useMutation({
-    mutationFn: () => api<PuzzelHotelEmmaTest>(`${path}/test`, { method: 'POST' }),
-    onSuccess: (r) => onChange(r.hotels),
+    mutationFn: () => api<PuzzelHotelEmma[]>(`${path}/test`, { method: 'POST' }),
+    onSuccess: onChange,
   });
   const saved: Partial<Record<keyof typeof EMPTY_LOGIN, boolean>> = { sapPassword: hotel.hasSapPassword, operatorPassword: hotel.hasOperatorPassword };
   const missing = <span className="text-sidebar-muted">fehlt</span>;
-  const busy = testMut.isPending || removeMut.isPending;
+  const testing = testMut.isPending || (!!hotel.test && !hotel.test.result);
+  const tested = testing ? null : hotel.test?.result;
+  const busy = testing || removeMut.isPending;
 
   return (
     <div>
@@ -421,7 +423,7 @@ function HotelEmmaForm({ hotel, onChange }: { hotel: PuzzelHotelEmma; onChange: 
             <Dot color={hotel.problem || hotel.stopped ? 'bg-sidebar-muted' : hotel.signedInAt ? 'bg-success' : 'bg-warning'} />
             {hotel.problem ??
               (hotel.stopped
-                ? 'angehalten: EMMA hat die Anmeldung mehrmals abgelehnt. Bitte die Daten prüfen und dann testen.'
+                ? 'angehalten, bitte den Fehler unten ansehen und dann testen'
                 : hotel.pausedUntil
                   ? `Pause nach einem Fehler, nächster Versuch ab ${formatDateTimeShort(hotel.pausedUntil, LOC)}`
                   : hotel.signedInAt
@@ -448,7 +450,7 @@ function HotelEmmaForm({ hotel, onChange }: { hotel: PuzzelHotelEmma; onChange: 
             {hotel.stored && (
               <>
                 <button type="button" className={BTN} disabled={busy || !!hotel.problem} onClick={() => testMut.mutate()}>
-                  {testMut.isPending ? 'Anmeldung läuft …' : 'Anmeldung testen'}
+                  {testing ? 'Anmeldung läuft …' : 'Anmeldung testen'}
                 </button>
                 <button
                   type="button"
@@ -462,19 +464,24 @@ function HotelEmmaForm({ hotel, onChange }: { hotel: PuzzelHotelEmma; onChange: 
                 </button>
               </>
             )}
-            {testMut.isPending && <span className="text-xs text-sidebar-muted">Das kann bis zu einer Minute dauern.</span>}
+            {testing && (
+              <span className="text-xs text-sidebar-muted">
+                {hotel.test?.step ?? 'Anmeldung läuft …'} PrizeBern probiert es weiter, bis EMMA das Hotel zeigt. Das kann einige Minuten dauern.
+              </span>
+            )}
           </div>
-          {testMut.data?.ok && (
+          {tested?.ok && (
             <p className="mt-3 text-xs text-[#9FE1CB]">
-              Anmeldung erfolgreich. Hotel {testMut.data.hotelId}, Anreisen heute: {testMut.data.arrivals}.
-              {testMut.data.bernSignedIn === true && ' Bern ist weiterhin angemeldet.'}
+              Anmeldung erfolgreich{tested.attempts > 1 ? ` (beim ${tested.attempts}. Versuch)` : ''}. EMMA zeigt das Hotel {tested.hotelId}, Anreisen heute: {tested.arrivals}.
+              {tested.was && ` Die Hotel-Kennung heißt in EMMA ${tested.hotelId}, nicht ${tested.was}; sie ist jetzt richtig gespeichert.`}
+              {tested.bernSignedIn === true && ' Bern ist weiterhin angemeldet.'}
             </p>
           )}
-          {testMut.data?.ok && testMut.data.bernSignedIn === false && (
+          {tested?.ok && tested.bernSignedIn === false && (
             <p className="mt-1 text-xs text-[#F3D19B]">Achtung: Dabei wurde Bern abgemeldet. Bitte Bescheid geben, bevor das so weiterläuft.</p>
           )}
           {/* The server keeps a refused sign-in as the last error, shown above. */}
-          {testMut.data && !testMut.data.ok && testMut.data.error !== hotel.lastError && <p className="mt-3 text-xs text-[#E08A8A]">Anmeldung fehlgeschlagen: {testMut.data.error}</p>}
+          {tested && !tested.ok && tested.error !== hotel.lastError && <p className="mt-3 text-xs text-[#E08A8A]">Anmeldung fehlgeschlagen: {tested.error}</p>}
           {(testMut.isError || removeMut.isError) && (
             <p className="mt-3 text-xs text-[#E08A8A]">{apiErrorText(testMut.error ?? removeMut.error, 'Das hat nicht geklappt.')}</p>
           )}

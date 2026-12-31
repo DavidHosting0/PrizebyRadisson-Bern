@@ -25,12 +25,14 @@ export class PuzzelHotelEmmaController {
 
   @Patch(':teamId')
   async save(@Param('teamId') teamId: string, @Body() dto: UpdateHotelEmmaDto) {
-    if (await this.hotels.save(teamId, dto)) {
-      // Another hotel in EMMA: the reservations found so far are not its.
-      const tickets = await this.prisma.puzzelTicket.findMany({ where: { teamId }, select: { id: true } });
-      await this.drafts.forgetReservations(tickets.map((t) => t.id));
-    }
+    if (await this.hotels.save(teamId, dto)) await this.forgetReservations(teamId);
     return this.hotels.list();
+  }
+
+  /** Another hotel in EMMA: the reservations found so far, and those not found, are not its. */
+  private async forgetReservations(teamId: string): Promise<void> {
+    const tickets = await this.prisma.puzzelTicket.findMany({ where: { teamId }, select: { id: true } });
+    await this.drafts.forgetReservations(tickets.map((t) => t.id));
   }
 
   @Delete(':teamId')
@@ -39,11 +41,11 @@ export class PuzzelHotelEmmaController {
     return this.hotels.list();
   }
 
-  /** Sign in now and look into the hotel, only reading. */
+  /** Sign in now and look into the hotel, only reading. Not done after a moment: the list says how it goes on. */
   @Post(':teamId/test')
   @HttpCode(HttpStatus.OK)
   async test(@Param('teamId') teamId: string) {
-    const result = await this.hotels.test(teamId);
-    return { ...result, hotels: await this.hotels.list() };
+    await this.hotels.startTest(teamId, () => this.forgetReservations(teamId));
+    return this.hotels.list();
   }
 }

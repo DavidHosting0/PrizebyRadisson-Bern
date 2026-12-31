@@ -12,8 +12,8 @@ import { EmmaCookieJar } from '../emma/emma-cookie-jar';
 import { nextOtp } from '../emma/emma-http-auth';
 import type { EmmaLoginOpts } from '../emma/emma-login-types';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { EmmaReader, hotelOfRow, type EmmaAccess, type EmmaReservationReader } from './puzzel-emma-reader.service';
-import { MAX_REFUSED, SIGN_IN_PAUSE_MS, afterFailure, hotelEmmaLoginFrom, hotelEmmaProblem, isStopped, maySignIn, mergeHotelEmma, wasRefused, withoutSecrets, type HotelEmmaLogin } from './puzzel-hotel-emma';
+import { EmmaReader, hotelOfRow, type EmmaAccess, type EmmaReservationReader, type HotelLook } from './puzzel-emma-reader.service';
+import { MAX_ATTEMPTS, MAX_REFUSED, SIGN_IN_PAUSE_MS, afterFailure, hotelEmmaLoginFrom, hotelEmmaProblem, isStopped, maySignIn, mergeHotelEmma, operatorAnswer, otherHotelIds, wasRefused, withoutSecrets, worthAnotherTry, type HotelEmmaLogin } from './puzzel-hotel-emma';
 import { PuzzelHotelEmmaController } from './puzzel-hotel-emma.controller';
 import { PuzzelHotelEmmaService } from './puzzel-hotel-emma.service';
 import { PuzzelSyncService } from './puzzel-sync.service';
@@ -75,18 +75,49 @@ test('the brake: a pause after each failure, and after three refusals a person h
   const fresh = { failedLogins: 0, loginBlockedUntil: null, lastLoginAt: null };
   assert.equal(maySignIn(fresh, now), true);
   const later = (ms: number) => new Date(now.getTime() + ms);
-  let state = { ...fresh, ...afterFailure(fresh, 'SAP abgelehnt', now) };
+  let state = { ...fresh, ...afterFailure(fresh, 1, now) };
   assert.deepEqual([maySignIn(state, later(9 * MIN)), maySignIn(state, later(11 * MIN))], [false, true]);
-  state = { ...state, ...afterFailure(state, 'SAP abgelehnt', now) };
+  state = { ...state, ...afterFailure(state, 1, now) };
   assert.deepEqual([maySignIn(state, later(59 * MIN)), maySignIn(state, later(61 * MIN))], [false, true]);
-  state = { ...state, ...afterFailure(state, 'SAP abgelehnt', now) };
+  state = { ...state, ...afterFailure(state, 1, now) };
   assert.deepEqual([state.failedLogins, isStopped(state), maySignIn(state, later(365 * 24 * 60 * MIN))], [MAX_REFUSED, true, false]);
 
-  // No network says nothing about the password.
-  assert.equal(afterFailure(fresh, 'fetch failed', now).failedLogins, 0);
+  // No network, or getting lost on the way, says nothing about the password: pause, but no count.
+  assert.equal(afterFailure(fresh, 0, now).failedLogins, 0);
   assert.deepEqual(['The operation was aborted due to timeout', 'connect ECONNREFUSED', 'EMMA HTTP Property step failed (400): network'].map(wasRefused), [false, false, true]);
   // One that works for a moment only is not repeated all the time either.
   assert.equal(maySignIn({ ...fresh, lastLoginAt: now }, later(SIGN_IN_PAUSE_MS - 1)), false);
+});
+
+test('trying again at once: when EMMA lost its way, or said no without a reason, but not after a clear refusal', () => {
+  const cases: [string, boolean, boolean][] = [
+    // text, refused, worth another try
+    ['Angemeldet, aber EMMA zeigt für DEXXXPR keine Reservierungen. Stimmt die Hotel-Kennung?', false, true],
+    ['Angemeldet, aber EMMA gibt keine Daten: EMMA HTTP: CSRF token missing (session expired?).', false, true],
+    ['EMMA HTTP-Login unvollständig nach 18 Schritten (letzte URL: https://emma.example.com/x).', false, true],
+    ['EMMA HTTP-Login unvollständig nach 18 Schritten (letzte URL: https://a.example.com) (nach ADFS-Passwort: MFA/TOTP oder SAML — prüfe TOTP-Seed und Server-Uhrzeit).', true, false],
+    ['fetch failed', false, true],
+    ['EMMA HTTP Stage 3: SAP-Logon abgelehnt (HTTP 200, kein Redirect). ADFS/MFA war OK', true, true],
+    ['EMMA HTTP Stage 3: SAP abgelehnt — Name or password is incorrect', true, false],
+    ['EMMA HTTP Stage 2: 2FA-Code abgelehnt (2FA-Schlüssel und Server-Uhrzeit prüfen).', true, false],
+    ['EMMA HTTP Property step failed (400): keine Reservierungen', true, false],
+  ];
+  assert.deepEqual(cases.map(([text]) => [text, wasRefused(text), worthAnotherTry(text)]), cases);
+});
+
+test('another id for the hotel: named by EMMA, or the shared user without its ending; never a taken one', () => {
+  const taken = [{ hotel: 'Bern', hotelId: 'CHBRNPR', sapUser: 'chbrnprf2' }];
+  const login = { ...ENTERED, hotelId: 'DEXXXPRF' };
+  assert.deepEqual(otherHotelIds(login, [], taken), ['DEXXXPR']);
+  assert.deepEqual(otherHotelIds({ ...login, sapUser: 'someone' }, [], taken), ['DEXXXPR'], 'the F from the user got into the id');
+  assert.deepEqual(otherHotelIds({ ...login, hotelId: 'DEXXXPR' }, [], taken), [], 'right already');
+  assert.deepEqual(otherHotelIds({ ...login, hotelId: 'DEXXXPR', sapUser: 'chbrnprf3' }, ['CHBRNPR', ' deyyyps '], taken), ['DEYYYPS'], "never Bern's");
+});
+
+test('what EMMA says to an operator step in spite of its 200', () => {
+  assert.equal(operatorAnswer('CheckSharedUser', { sapMessage: null, body: '{"d":{"CheckSharedUser":{"__metadata":{"type":"x"},"Type":"E","Message":"Operator nicht bekannt"}}}' }), 'CheckSharedUser: Type: E, Message: Operator nicht bekannt');
+  assert.equal(operatorAnswer('SetDefaultHotel', { sapMessage: '{"severity":"error","message":"No hotel"}', body: '' }), 'SetDefaultHotel: severity: error, message: No hotel');
+  assert.equal(operatorAnswer('SetDefaultHotel', { sapMessage: null, body: '' }), null);
 });
 
 test('an error text never repeats a password', () => {
@@ -109,6 +140,10 @@ test('the 2FA code: two shared users never use the same one, one alone never wai
     const hamburg = await nextOtp(BERN_LOGIN.totpSecret, 'dexxxprf1', wait);
     assert.notEqual(hamburg, bern);
     assert.ok(waited > 0 && waited <= 30_000);
+    waited = 0;
+    const again = await nextOtp(BERN_LOGIN.totpSecret, 'dexxxprf1', wait, true);
+    assert.notEqual(again, hamburg, 'a sign-in that starts over takes a new code');
+    assert.ok(waited > 0 && waited <= 31_000);
   } finally {
     Date.now = realNow;
   }
@@ -121,7 +156,15 @@ test('the 2FA code: two shared users never use the same one, one alone never wai
 type Row = Record<string, unknown> & { id: string };
 
 /** Everything an app part could write to is missing here: a write to Bern's settings would fail the test. */
-function setup(opts: { signIn?: (o: EmmaLoginOpts) => Promise<void>; enabled?: boolean; bern?: object | null } = {}) {
+type Setup = {
+  signIn?: (o: EmmaLoginOpts) => Promise<void>;
+  enabled?: boolean;
+  bern?: object | null;
+  /** What EMMA shows of a hotel, by the number of the sign-in and how often the hotel was chosen again. Real: the lists are read. */
+  look?: 'real' | ((hotelId: string, signIn: number, chosen: string[]) => Partial<HotelLook>);
+};
+
+function setup(opts: Setup = {}) {
   const rows = new Map<string, Row>();
   const empty = { cookiesEnc: null, savedAt: null, lastLoginAt: null, failedLogins: 0, lastLoginError: null, loginBlockedUntil: null };
   const idIn = (where: { id?: string | { in?: string[]; startsWith?: string } }) => (id: string) =>
@@ -151,6 +194,8 @@ function setup(opts: { signIn?: (o: EmmaLoginOpts) => Promise<void>; enabled?: b
     isEmmaIntegrationEnabled: async () => opts.enabled ?? true,
   };
   const signIns: EmmaLoginOpts[] = [];
+  const chosen: string[] = [];
+  let looks = 0;
   class Service extends PuzzelHotelEmmaService {
     protected override async openSession(o: EmmaLoginOpts) {
       signIns.push(o);
@@ -160,13 +205,25 @@ function setup(opts: { signIn?: (o: EmmaLoginOpts) => Promise<void>; enabled?: b
     protected override async bernSignedIn() {
       return true;
     }
+    protected override async chooseHotel(_jar: EmmaCookieJar, o: EmmaLoginOpts & { hotelId: string }) {
+      chosen.push(o.hotelId);
+    }
+    protected override async pause() {}
+    protected override async lookAt(...args: Parameters<PuzzelHotelEmmaService['lookAt']>): Promise<HotelLook> {
+      looks++;
+      if (opts.look === 'real') return super.lookAt(...args);
+      return { shown: true, arrivals: 7, others: [], ...opts.look?.(args[1], signIns.length, chosen) };
+    }
+    protected override async hotelsListed(...args: Parameters<PuzzelHotelEmmaService['hotelsListed']>): Promise<string[]> {
+      return opts.look === 'real' ? super.hotelsListed(...args) : [];
+    }
   }
   const service = new Service(prisma as never, cipher as never, settings as never);
   const never = async () => assert.fail("Bern's EMMA must not be asked");
   const bernReader = { isAvailable: never, reservation: never, guests: never, staysOn: never, staysOfName: never, staysOfNumber: never, reservationOfInvoice: never } as unknown as EmmaReservationReader;
   const bernInvoices = { isReady: never, fetchReservationInvoices: never, fetchInvoicePdfs: never };
   const tickets = new PuzzelTicketHotelService(prisma as never, bernReader, bernInvoices as never, service);
-  return { service, tickets, rows, signIns, bernReader, bernInvoices };
+  return { service, tickets, rows, signIns, chosen, looks: () => looks, bernReader, bernInvoices };
 }
 
 /** EMMA's answers to plain GETs, by what is asked; keeps every address and cookie. */
@@ -292,18 +349,136 @@ test("the admin page: refuses Bern's data, shows no password, and says whether i
   assert.deepEqual([rows.size, (await service.list())[0].stored], [0, false]);
 });
 
-test('the test: signs in and counts the arrivals of that hotel, without a name', async () => {
-  const { service } = setup();
+test('the test: signs in and counts the arrivals of that hotel, without a name and without cancelled ones', async () => {
+  const { service } = setup({ look: 'real' });
   await service.save('ham', ENTERED);
+  const mine = { HotelId: 'DEXXXPR', ReservationId: '0100000001', Status: '03', MainGuestName: 'BEISPIEL, MIA' };
   const result = await withEmma(
-    () => ({ d: { results: [{ HotelId: 'DEXXXPR', ReservationId: '0100000001', MainGuestName: 'BEISPIEL, MIA' }, { HotelId: 'CHBRNPR', ReservationId: '0100000002' }] } }),
+    () => ({ d: { results: [mine, mine, { ...mine, ReservationId: '0100000003', Status: '06' }, { HotelId: 'CHBRNPR', ReservationId: '0100000002' }] } }),
     async (calls) => {
       const r = await service.test('ham');
       assert.match(calls[0].url.searchParams.get('$filter') ?? '', /^HotelId eq 'DEXXXPR' and ArrivalDate eq /);
       return r;
     },
   );
-  assert.deepEqual(result, { ok: true, hotelId: 'DEXXXPR', arrivals: 1, bernSignedIn: true });
+  assert.deepEqual(result, { ok: true, hotelId: 'DEXXXPR', was: null, arrivals: 1, attempts: 1, bernSignedIn: true });
+});
+
+test('let in without seeing the hotel is no sign-in: it goes on until EMMA shows it', async () => {
+  // Shown from the third sign-in on.
+  const s = setup({ look: (_, n) => ({ shown: n >= 3, arrivals: n >= 3 ? 41 : 0 }) });
+  await s.service.save('ham', ENTERED);
+  assert.deepEqual(await s.service.test('ham'), { ok: true, hotelId: 'DEXXXPR', was: null, arrivals: 41, attempts: 3, bernSignedIn: true });
+  assert.deepEqual([s.signIns.length, s.chosen], [3, ['DEXXXPR', 'DEXXXPR']], 'the hotel is chosen once more before starting over');
+  const [view] = await s.service.list();
+  assert.deepEqual([!!view.signedInAt, view.lastError], [true, null]);
+});
+
+test('EMMA never shows the hotel: said plainly, nothing is searched with it, and it goes on by itself after a pause', async () => {
+  const s = setup({ look: () => ({ shown: false, arrivals: 0, others: ['CHBRNPR'] }) });
+  await s.service.save('ham', { ...ENTERED, operatorCode: '', operatorPassword: '' });
+  const result = await s.service.test('ham');
+  assert.ok(!result.ok);
+  assert.match(result.error, /EMMA zeigt für DEXXXPR keine Reservierungen.*welche von CHBRNPR.*Es fehlt auch der Operator-Code/);
+  assert.deepEqual([s.signIns.length, s.chosen], [MAX_ATTEMPTS, []]);
+  const [view] = await s.service.list();
+  assert.deepEqual([view.signedInAt, view.stopped, !!view.pausedUntil], [null, false, true], 'no password was refused');
+  const { reader } = (await s.tickets.ofTicket('ham-1'))!;
+  assert.equal(await reader.isAvailable(new Date('2027-01-05T11:00:00Z')), false);
+  await assert.rejects(reader.staysOfName('DEXXXPR', 'Beispiel, Mia*'), /nach einer Pause/, 'an error, not "no such guest"');
+  s.rows.get('emma:ham')!.loginBlockedUntil = new Date(0);
+  assert.equal(await reader.isAvailable(new Date('2027-01-05T11:00:00Z')), true);
+  await assert.rejects(reader.staysOfName('DEXXXPR', 'Beispiel, Mia*'));
+  assert.equal(s.signIns.length, 2 * MAX_ATTEMPTS);
+});
+
+test('the wrong hotel id: a person who tests gets the right one, by itself it only says so', async () => {
+  const entered = { ...ENTERED, hotelId: 'DEXXXPRF' };
+  const s = setup({ look: (id) => ({ shown: id === 'DEXXXPR', arrivals: id === 'DEXXXPR' ? 58 : 0 }) });
+  await s.service.save('ham', entered);
+  const { reader } = (await s.tickets.ofTicket('ham-1'))!;
+  await assert.rejects(reader.staysOfName('DEXXXPRF', 'Beispiel, Mia*'), /unter DEXXXPRF keine Reservierungen, aber unter DEXXXPR.*Anmeldung testen/);
+  let [view] = await s.service.list();
+  assert.deepEqual([s.signIns.length, view.stopped, view.hotelId], [1, true, 'DEXXXPRF'], 'trying again does not help');
+
+  let forgotten = 0;
+  await s.service.startTest('ham', async () => void forgotten++);
+  [view] = await s.service.list();
+  assert.deepEqual(view.test, { step: null, result: { ok: true, hotelId: 'DEXXXPR', was: 'DEXXXPRF', arrivals: 58, attempts: 1, bernSignedIn: true } });
+  assert.deepEqual([view.hotelId, view.stopped, view.lastError, forgotten], ['DEXXXPR', false, null, 1]);
+  assert.equal(s.chosen.at(-1), 'DEXXXPR', 'and the right hotel is chosen in EMMA');
+  assert.equal((await s.tickets.ofTicket('ham-1'))!.hotelId, 'DEXXXPR');
+  assert.deepEqual([view.hasSapPassword, view.hasOperatorPassword], [true, true]);
+});
+
+test('a clear refusal is not repeated, one without a reason only until the brake', async () => {
+  const clear = setup({ signIn: async () => Promise.reject(new Error('EMMA HTTP Stage 3: SAP abgelehnt — Name or password is incorrect')) });
+  await clear.service.save('ham', ENTERED);
+  assert.equal((await clear.service.test('ham')).ok, false);
+  assert.equal(clear.signIns.length, 1);
+
+  const silent = setup({ signIn: async () => Promise.reject(new Error('EMMA HTTP Stage 3: SAP-Logon abgelehnt (HTTP 200, kein Redirect).')) });
+  await silent.service.save('ham', ENTERED);
+  assert.equal((await silent.service.test('ham')).ok, false);
+  assert.deepEqual([silent.signIns.length, (await silent.service.list())[0].stopped], [MAX_REFUSED, true]);
+});
+
+test('a session is looked at again from time to time, once for all who wait', async () => {
+  let shown = true;
+  const s = setup({ look: () => ({ shown }) });
+  await s.service.save('ham', ENTERED);
+  const { reader } = (await s.tickets.ofTicket('ham-1'))!;
+  const realNow = Date.now;
+  await withEmma(
+    () => ({ d: { results: [{ HotelId: 'DEXXXPR', ReservationId: '0100000001' }] } }),
+    async () => {
+      const ask = () => reader.staysOfName('DEXXXPR', 'Beispiel, Mia*');
+      await ask();
+      await ask();
+      assert.deepEqual([s.signIns.length, s.looks()], [1, 1]);
+      try {
+        Date.now = () => realNow() + 11 * MIN;
+        await Promise.all([ask(), ask(), ask()]);
+        assert.deepEqual([s.signIns.length, s.looks()], [1, 2]);
+        // EMMA has lost the hotel: a new sign-in instead of empty lists.
+        shown = false;
+        Date.now = () => realNow() + 22 * MIN;
+        s.rows.get('emma:ham')!.lastLoginAt = new Date(0);
+        await assert.rejects(ask(), /keine Reservierungen/);
+        assert.ok(s.signIns.length > 1);
+      } finally {
+        Date.now = realNow;
+      }
+    },
+  );
+});
+
+test('EMMA answers an error for a hotel it does not know: the same as an empty list', async () => {
+  const s = setup({ look: 'real' });
+  await s.service.save('ham', { ...ENTERED, hotelId: 'DEXXXPRF' });
+  const result = await withEmma(
+    (url) => (/HotelId eq 'DEXXXPR'/.test(url.searchParams.get('$filter') ?? '') ? { d: { results: [{ HotelId: 'DEXXXPR', ReservationId: '0100000001' }] } } : { status: 403 }),
+    () => s.service.test('ham'),
+  );
+  assert.ok(result.ok && result.hotelId === 'DEXXXPR' && result.was === 'DEXXXPRF');
+});
+
+test('the hotel EMMA shows by itself is tried too, when the id cannot be guessed', async () => {
+  const s = setup({ look: 'real' });
+  await s.service.save('ham', { ...ENTERED, hotelId: 'HAMBURG', sapUser: 'someone' });
+  const row = { ReservationId: '0100000001', __metadata: { uri: "https://emma.example.com/Reservations(HotelId='DEYYYPS',ReservationId='0100000001')" } };
+  await withEmma(
+    (url) => {
+      const asked = /HotelId eq '(\w+)'/.exec(url.searchParams.get('$filter') ?? '')?.[1];
+      return { d: { results: !asked || asked === 'DEYYYPS' ? [row] : [] } };
+    },
+    async (calls) => {
+      const result = await s.service.test('ham');
+      assert.ok(result.ok && result.hotelId === 'DEYYYPS' && result.was === 'HAMBURG');
+      const without = calls.filter((c) => !/HotelId eq/.test(c.url.searchParams.get('$filter') ?? ''));
+      assert.deepEqual(without.map((c) => c.url.searchParams.get('$select')), ['HotelId,ReservationId'], 'nothing about a guest');
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

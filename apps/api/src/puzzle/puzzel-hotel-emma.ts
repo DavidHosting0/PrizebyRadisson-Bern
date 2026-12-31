@@ -90,6 +90,38 @@ export function hotelEmmaProblem(login: HotelEmmaLogin | null | undefined, taken
   return null;
 }
 
+/**
+ * Other ids this hotel may have in EMMA when it shows nothing for the one that
+ * was entered: a hotel EMMA itself named, and the shared user without its
+ * ending, because "chbrnprf2" is a user of CHBRNPR. Never one that is taken.
+ */
+export function otherHotelIds(login: HotelEmmaLogin, named: string[], taken: TakenEmma[]): string[] {
+  const withoutEnding = (s?: string) => /^([A-Z0-9]{4,10})F\d{0,2}$/i.exec(s?.trim() ?? '')?.[1] ?? '';
+  const ids = [...named, withoutEnding(login.sapUser), withoutEnding(login.hotelId)].map((id) => id.trim().toUpperCase());
+  return [...new Set(ids)].filter((id) => /^[A-Z0-9]{4,10}$/.test(id) && !same(id, login.hotelId) && !taken.some((t) => same(t.hotelId, id)));
+}
+
+/** What EMMA said to an operator step it answered with 200, in one short line; null when that tells nothing. */
+export function operatorAnswer(step: string, answer: { sapMessage: string | null; body: string }): string | null {
+  const said: string[] = [];
+  const read = (o: unknown, depth: number): void => {
+    if (!o || typeof o !== 'object' || depth > 4) return;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === '__metadata') continue;
+      if (typeof v === 'object') read(v, depth + 1);
+      else if (/message|text|type|severity|return|success|valid|error|status/i.test(k) && String(v).trim()) said.push(`${k}: ${String(v).trim()}`);
+    }
+  };
+  for (const text of [answer.sapMessage, answer.body]) {
+    try {
+      read(JSON.parse(text ?? ''), 0);
+    } catch {
+      // Not JSON: nothing to tell.
+    }
+  }
+  return said.length ? `${step}: ${said.join(', ')}`.slice(0, 200) : null;
+}
+
 /** EMMA's own words can repeat what was sent: no password in an error that is stored and shown. */
 export function withoutSecrets(text: string, secrets: (string | undefined)[]): string {
   return secrets.filter((s): s is string => !!s && s.length > 2).reduce((t, s) => t.replaceAll(s, '***').replaceAll(encodeURIComponent(s), '***'), text);
@@ -105,10 +137,22 @@ export const MAX_REFUSED = 3;
 export const SIGN_IN_PAUSE_MS = 10 * 60_000;
 const SECOND_PAUSE_MS = 60 * 60_000;
 
+/** One sign-in tries this often: EMMA sometimes shows the hotel only at the second or third go. */
+export const MAX_ATTEMPTS = 5;
+/** Not longer than this for all tries together, and no new try in the last part of it. */
+export const SIGN_IN_LIMIT_MS = 6 * 60_000;
+export const LAST_TRY_MS = 90_000;
+
 /** EMMA could not be reached at all; that says nothing about the password. */
 const NOT_REACHED = /fetch failed|time(d )?out|aborted|ECONN|ENOTFOUND|EAI_AGAIN|socket|network/i;
+/** Got lost on the way, or let in without seeing the hotel: no password was refused. */
+const GOT_LOST = /Login unvollständig(?!.*MFA)|SAML-Weiterleitung|XSRF missing|CSRF|zu viele Redirects|gibt keine Daten|Anmeldung abgelaufen|zeigt .* keine Reservierung/i;
+/** The logon page came back without a word: a wrong password, or EMMA lost the first go. */
+const WITHOUT_REASON = /SAP-Logon (abgelehnt \(HTTP 200|wiederholt sich)/i;
 /** The operator step repeats EMMA's answer, which can say anything: it always counts as refused. */
-export const wasRefused = (error: string): boolean => /Property step/i.test(error) || !NOT_REACHED.test(error);
+export const wasRefused = (error: string): boolean => /Property step/i.test(error) || !(NOT_REACHED.test(error) || GOT_LOST.test(error));
+/** Is it worth trying again at once? Not after a clear refusal. */
+export const worthAnotherTry = (error: string): boolean => !wasRefused(error) || (!/Property step/i.test(error) && WITHOUT_REASON.test(error));
 
 export type SignInState = { failedLogins: number; loginBlockedUntil: Date | null; lastLoginAt: Date | null };
 
@@ -121,8 +165,8 @@ export const isBlocked = (s: Pick<SignInState, 'failedLogins' | 'loginBlockedUnt
 /** May the server sign in by itself now? */
 export const maySignIn = (s: SignInState, now: Date): boolean => !isBlocked(s, now) && !(s.lastLoginAt && now.getTime() - s.lastLoginAt.getTime() < SIGN_IN_PAUSE_MS);
 
-/** After a sign-in that failed. */
-export function afterFailure(s: Pick<SignInState, 'failedLogins'>, error: string, now: Date): Pick<SignInState, 'failedLogins'> & { loginBlockedUntil: Date } {
-  const failedLogins = s.failedLogins + (wasRefused(error) ? 1 : 0);
+/** After a sign-in that failed. refused: how often a password was turned down meanwhile. */
+export function afterFailure(s: Pick<SignInState, 'failedLogins'>, refused: number, now: Date): Pick<SignInState, 'failedLogins'> & { loginBlockedUntil: Date } {
+  const failedLogins = s.failedLogins + refused;
   return { failedLogins, loginBlockedUntil: new Date(now.getTime() + (failedLogins >= 2 ? SECOND_PAUSE_MS : SIGN_IN_PAUSE_MS)) };
 }

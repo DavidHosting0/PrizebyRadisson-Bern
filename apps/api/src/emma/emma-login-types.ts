@@ -13,6 +13,8 @@ export type EmmaLoginOpts = {
   baseUrl?: string;
   hotelId?: string;
   sapClient?: string;
+  /** Never send a 2FA code twice, also not for the same shared user: wait for the next one. */
+  eachCodeOnce?: boolean;
   progress?: EmmaProgress;
 };
 

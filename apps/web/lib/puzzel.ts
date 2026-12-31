@@ -531,12 +531,14 @@ export type PuzzelHotelEmma = {
   /** The server waits for a person after several refusals. */
   stopped: boolean;
   pausedUntil: string | null;
+  /** The last test; result null while it runs. Missing only from an API older than the page. */
+  test?: { step: string | null; result: PuzzelHotelEmmaTest | null } | null;
 };
 
-export type PuzzelHotelEmmaTest = { hotels: PuzzelHotelEmma[] } & (
-  | { ok: true; hotelId: string; arrivals: number; /** Null: Bern was not signed in before either. */ bernSignedIn: boolean | null }
-  | { ok: false; error: string }
-);
+export type PuzzelHotelEmmaTest =
+  /** was: the id that had been entered; EMMA knows the hotel as hotelId, which is stored now. bernSignedIn null: Bern was not signed in before either. */
+  | { ok: true; hotelId: string; was: string | null; arrivals: number; attempts: number; bernSignedIn: boolean | null }
+  | { ok: false; error: string };
 
 export type PuzzelActionSettings = { actionsEnabled: boolean };
 
