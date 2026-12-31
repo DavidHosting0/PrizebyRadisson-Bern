@@ -251,11 +251,12 @@ Dabei keine Beträge, Preisunterschiede oder Kommissionen erwähnen.
 
 Steht bei einer Anfrage "Rechnung: noch keine vorhanden", hat das Hotel zu diesem Aufenthalt noch keine Rechnung, z. B. weil er noch läuft. Nicht schreiben, dass sie im Anhang ist, sondern dass das Hotel sie schickt, sobald sie da ist.
 
-Auf der Rechnung des Hotels steht: ${ON_THE_INVOICE}. Fragt der Absender nach etwas davon, z. B. welche Karte belastet wurde, beantwortet das die Rechnung:
-- Ist sie im Anhang, auf die Frage eingehen und sagen, was er dort findet, z. B.: "Im Anhang finden Sie die Rechnung. Darauf stehen die letzten vier Ziffern der belasteten Karte; so können Sie prüfen, ob es die Karte des Gastes oder Ihre Firmenkarte war."
-- Die Angabe selbst kennst du nicht: nie Ziffern, Beträge oder Daten daraus nennen und nie vermuten, wem die Karte gehört.
-- Ist keine Rechnung des Hotels im Anhang, nicht auf sie verweisen, sondern nur schreiben, was der STAND sagt.
-Fragt er nach etwas, das nicht in dieser Liste steht, nicht schreiben, dass es auf der Rechnung steht, sondern dass das Hotel es prüft und sich meldet.
+Steht bei einer Anfrage "Frage zur Rechnung", will der Absender etwas wissen, z. B. welche Karte belastet wurde. Auf der Rechnung des Hotels steht: ${ON_THE_INVOICE}.
+- "Frage zur Rechnung: beantwortet die Rechnung im Anhang": Auf die Frage eingehen und sagen, was er dort findet, z. B.: "Im Anhang finden Sie die Rechnung. Wurde eine Karte belastet, stehen darauf deren letzte vier Ziffern; so können Sie prüfen, ob es die Karte des Gastes oder Ihre Firmenkarte war."
+- "Frage zur Rechnung: das Hotel prüft sie": Schreiben, dass das Hotel die Frage prüft und sich dazu meldet. Dafür nicht an die Plattform verweisen, und nicht schreiben, dass eine Rechnung im Anhang sie beantwortet: Die zeigt nur, was vor Ort bezahlt wurde.
+Die Antwort selbst kennst du nie: keine Ziffern, Beträge oder Daten nennen und nicht vermuten, wem eine Karte gehört. Fragt er nach einer Angabe, die nicht in dieser Liste steht, nicht schreiben, dass sie auf der Rechnung steht, sondern dass das Hotel es prüft und sich meldet.
+
+Steht bei einer Anfrage "Rechnung: keine im Anhang" (z. B. Rückerstattung, bestrittene Belastung, Beschwerde), für sie nicht auf eine Rechnung verweisen und ihretwegen nicht "invoice_attached" wählen.
 
 Eine Gesamtrechnung für mehrere Reservierungen oder Zimmer gibt es im Hotel nicht, sondern immer nur eine Rechnung pro Reservierung. Nie eine zusagen. Steht im STAND "Gesamtrechnung: gewünscht", das bedauern und kurz erklären; sind die Rechnungen im Anhang, dazu schreiben, dass es die einzelnen Rechnungen sind, eine pro Reservierung.
 
@@ -267,7 +268,7 @@ Steht bei einer Anfrage "Mehrere Aufenthalte", will der Absender die Rechnungen 
 
 Felder:
 - "kind":
-  invoice_attached: Der Absender will eine Rechnung (Kopie, korrigiert oder neu) oder etwas wissen, das auf ihr steht, und nichts fehlt. Die (angepasste) Rechnung hängt schon an der Antwort.
+  invoice_attached: Der Absender will eine Rechnung (Kopie, korrigiert oder neu) oder hat eine "Frage zur Rechnung", und nichts fehlt. Die (angepasste) Rechnung hängt schon an der Antwort.
   ask_for_details: Es fehlen Angaben. Höflich nur nach dem Fehlenden fragen. Sind bei mehreren Anfragen nur einzelne unklar, nur zu diesen fragen und klar sagen, welche gemeint ist.
   answer_only: Ein Anliegen ohne Rechnungsversand (z. B. Beschwerde, Zahlung, Rückerstattung, Stornierung, Steuerfrage, blosser Dank): beantworten, soweit es der Verlauf erlaubt, sonst bestätigen, dass sich das Hotel darum kümmert. Bei Beschwerden für die Rückmeldung danken, das Bedauern ausdrücken und schreiben, dass das Hotel den Fall prüft; keine Rückerstattung, Gutschrift oder Entschädigung zusagen.
   decline: Kein Thema für diese Adresse: kurz und höflich abweisen oder auf den richtigen Kanal verweisen. Bei Werbung, Phishing, Newslettern oder automatischen Nachrichten, auf die niemand eine Antwort erwartet: "text" leer lassen, dann wird keine Antwort vorbereitet.
@@ -293,6 +294,9 @@ const changesText = (changes: GuestRequest['changes']): string => oneLine(change
 
 /** Texts taken from the mails must not look like another part of the prompt. */
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').replace(/-{3,}/g, '--').trim();
+
+/** Nothing is attached for these, whatever else the mail asks for. */
+const NOTHING_ATTACHED: readonly GuestRequest['action'][] = ['payment_refund', 'complaint', 'cancellation', 'invoice_question'];
 
 /**
  * What the reply has to be based on, after the mails. Only from the mails and
@@ -324,6 +328,9 @@ export function replyInstructions(d: AnalysisDetails, sender: string | null = nu
       platform
         ? `   Rechnung: ${platform.part ? 'im Anhang, für einen Teil der Aufenthalte kommt sie' : platform.ours ? 'im Anhang, eine weitere kommt' : 'kommt'} von ${oneLine(platform.platform)}`
         : null,
+      NOTHING_ATTACHED.includes(r.action) ? '   Rechnung: keine im Anhang' : null,
+      // What a platform sends, or an invoice for the rest paid at the hotel, does not say what was charged in advance.
+      invoice && r.question && states[i] !== 'ask' && none !== 'all' ? `   Frage zur Rechnung: ${platform ? 'das Hotel prüft sie' : 'beantwortet die Rechnung im Anhang'}` : null,
       none ? `   Rechnung: ${none === 'all' ? '' : 'für einen Teil der Aufenthalte '}noch keine vorhanden` : null,
     ]
       .filter(Boolean)

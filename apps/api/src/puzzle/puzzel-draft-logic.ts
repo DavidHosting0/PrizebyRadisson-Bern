@@ -152,6 +152,8 @@ function leavesWork(d: AnalysisDetails): boolean {
     d.topics.some((t) => !INVOICE_TOPICS.includes(t)) ||
     d.requests.some((r) => leftWishes(r).length > 0) ||
     d.requestsLeftOut > 0 ||
+    // A question about what was paid through a platform: the reply says that the hotel checks it.
+    (d.platformInvoices.length > 0 && d.requests.some((r) => r.question)) ||
     // No invoice yet: the reply says that it follows.
     d.invoiceGaps.some((g) => g.none)
   );

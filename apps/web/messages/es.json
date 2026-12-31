@@ -2903,7 +2903,7 @@
       "chip": "No pide factura",
       "title": "Atención, no es una solicitud de factura.",
       "topics": "Tema: {topics}.",
-      "text": "En lugar de responder, Puzzel reenvía el ticket con todos sus correos a {to} y lo pone en «{status}».",
+      "text": "En lugar de responder, Puzzel reenvía el ticket con los correos de abajo a {to} y lo pone en «{status}».",
       "send": "Reenviar y resolver",
       "sending": "Reenviando …",
       "sent": "Reenviado. El ticket está resuelto.",
@@ -3082,7 +3082,8 @@
       "ticksTitle": "Confirmar antes de enviar",
       "tick": {
         "no_invoice": "No hay ninguna factura adjunta. La respuesta debe salir así de todos modos.",
-        "outdated": "Ha llegado un correo nuevo después de este borrador. La respuesta sigue siendo correcta."
+        "outdated": "Ha llegado un correo nuevo después de este borrador. La respuesta sigue siendo correcta.",
+        "forwarded": "El ticket ya se ha reenviado. El huésped debe recibir también esta respuesta."
       },
       "stop": {
         "preparing": "Todavía se está preparando",

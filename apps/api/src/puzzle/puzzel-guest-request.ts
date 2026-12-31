@@ -101,6 +101,8 @@ export type GuestRequest = {
    * (periodFrom, periodTo), or all rooms of one booking. False in older analyses.
    */
   allStays: boolean;
+  /** The sender wants to know something that stands on the invoice (ON_THE_INVOICE). False in older analyses. */
+  question: boolean;
   changes: InvoiceChange[];
   /** Address the invoice should go to, when the sender names another one. */
   sendTo: string | null;
@@ -526,6 +528,7 @@ export function coerceRequest(raw: unknown): GuestRequest {
     label: str(r.label, 120),
     reservation: r.allStays === true ? datesAsPeriod(reservation) : reservation,
     allStays: r.allStays === true,
+    question: r.question === true,
     changes: changes.filter((c) => c.value || c.note || c.field !== 'other'),
     sendTo: emailOrNull(r.sendTo),
   };
@@ -600,7 +603,7 @@ export function normalizeAnalysisDetails(raw: unknown): AnalysisDetails {
       changes.push({ field: 'vat_number', value: strOrNull(extracted.vatNumber), note: null });
     }
   }
-  const requests = action !== 'unclear' || hasAnyKey(reservation) ? [{ action, label: base.issueLabel, reservation, allStays: false, changes, sendTo: null }] : [];
+  const requests = action !== 'unclear' || hasAnyKey(reservation) ? [{ action, label: base.issueLabel, reservation, allStays: false, question: false, changes, sendTo: null }] : [];
   return { ...base, invoiceAction: action, requests, missingInfo: [], replyKind: null };
 }
 
@@ -682,7 +685,7 @@ export function notFoundGap(r: ReservationKeys): { tried: string; ask: string } 
 
 /**
  * What stands on an invoice from EMMA, for both prompts: a question that one of
- * these answers is answered with the invoice. The card is from the user
+ * these answers (GuestRequest.question) is answered with the invoice. The card is from the user
  * (2026-12-31), the rest was seen on real invoices. Add only what is really there:
  * the reply tells the guest to look for it.
  */
@@ -693,7 +696,7 @@ export const ON_THE_INVOICE = [
   'Reservierungsnummer und Buchungsnummer (Voucher)',
   'jede Leistung einzeln mit Datum und Betrag (z. B. Zimmer, City Tax)',
   'Mehrwertsteuer mit Satz und Gesamtbetrag',
-  'die letzten vier Ziffern der belasteten Karte',
+  'die letzten vier Ziffern der Karte, wenn eine belastet wurde',
 ].join('; ');
 
 /** Requests whose answer needs an invoice PDF (a copy, a corrected or a new one, or one that answers a question). */

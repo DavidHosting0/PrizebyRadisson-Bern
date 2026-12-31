@@ -50,6 +50,7 @@ const asRequest = (e: ExpectedRequest): GuestRequest => ({
   changes: [],
   sendTo: null,
   allStays: e.allStays === true,
+  question: e.question === true,
 });
 
 /** Day of the guest's first mail, as mailDayOf finds it from the stored mails. */
@@ -173,6 +174,9 @@ export async function evaluateWithAi(mails: TestMail[], analyze: Analyze, writeR
     m.requests.forEach((expected, index) => {
       const i = entryOf.get(index);
       const read = i === undefined ? emptyReservation() : details.requests[i].reservation;
+      const entry = i === undefined ? null : details.requests[i];
+      if (entry && entry.action !== expected.action) report.differences.push(`action: "${expected.action}" gelesen als "${entry.action}"`);
+      if (entry && entry.question !== (expected.question === true)) report.differences.push(`question: ${expected.question === true} gelesen als ${entry.question}`);
       for (const [field, value] of Object.entries(expected.reservation) as [ReservationField, string][]) {
         if (NOT_COMPARED.includes(field)) continue;
         report.fields.expected++;

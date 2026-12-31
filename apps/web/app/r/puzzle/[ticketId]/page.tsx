@@ -70,7 +70,7 @@ function PuzzelTicketView({ ticketId }: { ticketId: string }) {
             ) : forwards ? (
               <NextStepButton
                 label={t(forwarding.state === 'sending' ? 'forward.sending' : 'forward.send')}
-                onClick={() => forwarding.send()}
+                onClick={() => ticket && forwarding.send(ticket)}
                 disabled={!forwarding.ready}
                 busy={forwarding.state === 'sending'}
               />

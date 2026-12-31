@@ -2903,7 +2903,7 @@
       "chip": "Keine Rechnungsanfrage",
       "title": "Achtung, das ist keine Rechnungsanfrage.",
       "topics": "Thema: {topics}.",
-      "text": "Statt einer Antwort: Puzzel leitet das Ticket mit allen E-Mails an {to} weiter und setzt es auf „{status}“.",
+      "text": "Statt einer Antwort: Puzzel leitet das Ticket mit den E-Mails unten an {to} weiter und setzt es auf „{status}“.",
       "send": "Weiterleiten & erledigen",
       "sending": "Leitet weiter …",
       "sent": "Weitergeleitet. Das Ticket ist erledigt.",
@@ -3082,7 +3082,8 @@
       "ticksTitle": "Vor dem Senden bestätigen",
       "tick": {
         "no_invoice": "Es ist keine Rechnung angehängt. Die Antwort soll trotzdem so raus.",
-        "outdated": "Seit diesem Entwurf ist eine neue E-Mail eingegangen. Die Antwort passt trotzdem."
+        "outdated": "Seit diesem Entwurf ist eine neue E-Mail eingegangen. Die Antwort passt trotzdem.",
+        "forwarded": "Das Ticket wurde schon weitergeleitet. Der Gast soll trotzdem auch diese Antwort bekommen."
       },
       "stop": {
         "preparing": "Wird noch vorbereitet",

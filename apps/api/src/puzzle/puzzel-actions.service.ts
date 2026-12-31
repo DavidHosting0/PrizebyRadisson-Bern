@@ -618,7 +618,7 @@ export class PuzzelActionsService implements OnModuleInit {
       },
     });
     const mail = messages.find((m) => m.puzzelEmailId === payload.emailId);
-    if (!mail?.bodyText.trim()) throw new ActionFailedError('Der Text der E-Mail fehlt. Bitte die E-Mails neu laden. Nicht weitergeleitet.');
+    if (!mail) throw new ActionFailedError('Die E-Mail fehlt hier. Bitte die E-Mails neu laden. Nicht weitergeleitet.');
     const { signedAs, page } = await this.readyToSend(client, ticket, payload, action);
     const url = pickForwardUrl(page.forwardUrls, payload.emailId);
     if (!url) throw new ActionFailedError('Puzzel bietet das Weiterleiten hier nicht eindeutig an. Nicht weitergeleitet.');

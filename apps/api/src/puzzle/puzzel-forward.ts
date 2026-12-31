@@ -91,34 +91,37 @@ export const forwardIntro = (m: ForwardedMail): string =>
 
 const lettersOf = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const lettersOfHtml = (html: string) => lettersOf(textContent(parseHtml(html)));
-/** A line this long is not in another mail by chance. */
+/** Fewer letters than this can be in another mail by chance ("Ja" in "Januar"). */
 const TELLING = 15;
 
-/** Does the draft already hold the mail? Most of its first lines are enough: Puzzel may cut or fold the rest. */
+/**
+ * Does the draft already hold the mail? Its beginning in one piece is enough:
+ * Puzzel may cut or fold the rest. When in doubt no: a mail shown twice is
+ * better than one that is missing.
+ */
 export function holdsMail(draftBody: string, bodyText: string): boolean {
-  const have = lettersOfHtml(draftBody);
-  const lines = bodyText.split('\n').map(lettersOf).filter((l) => l.length >= TELLING);
-  const probes = lines.length ? lines.slice(0, 6) : [lettersOf(bodyText)].filter(Boolean);
-  return probes.length > 0 && probes.filter((p) => have.includes(p)).length * 2 > probes.length;
+  const start = lettersOf(bodyText).slice(0, 80);
+  return start.length >= TELLING && lettersOfHtml(draftBody).includes(start);
 }
 
 const quotedMail = (m: ForwardedMail): string => {
   const head = [`From: ${senderOf(m)}`, m.sentAtText && `Sent: ${m.sentAtText}`, m.subject && `Subject: ${m.subject}`, m.attachmentCount && `Attachments: ${m.attachmentCount} (only in Puzzel)`].filter(Boolean) as string[];
-  return `<hr><p>${head.map(escapeHtml).join('<br>')}</p>${replyTextToHtml(m.bodyText)}`;
+  return `<hr><p>${head.map(escapeHtml).join('<br>')}</p>${replyTextToHtml(m.bodyText.trim() || '(no text)')}`;
 };
 
 /**
  * The ticket's other mails, for below the forwarded one. shown: the letters of
  * what is there already. People quote what they answer: a mail that stands there
- * line by line is not repeated.
+ * in one piece is not repeated, only its files are named.
  */
 function conversation(others: ForwardedMail[], shown: string): string {
   const parts: string[] = [];
   for (const m of others) {
-    const lines = m.bodyText.split('\n').map(lettersOf).filter(Boolean);
-    if (lines.some((l) => l.length >= TELLING) && lines.every((l) => shown.includes(l))) continue;
-    parts.push(quotedMail(m));
-    shown += lettersOf(m.bodyText);
+    const letters = lettersOf(m.bodyText);
+    const quoted = letters.length >= TELLING && shown.includes(letters);
+    if (quoted && !m.attachmentCount) continue;
+    parts.push(quotedMail(quoted ? { ...m, bodyText: '(text quoted above)' } : m));
+    shown += ` ${letters}`;
   }
   return parts.join('');
 }
@@ -138,6 +141,6 @@ export function buildForwardSend(draft: PuzzelDraft, { mail, others, complete }:
   const body = pairs.find(([k]) => k === BODY_FIELD)?.[1] ?? '';
   const held = holdsMail(body, mail.bodyText);
   const own = replyTextToHtml(forwardIntro(mail)) + (held ? '' : quotedMail(mail));
-  const rest = conversation(others, lettersOfHtml(body) + (held ? '' : lettersOf(mail.bodyText))) + (complete ? '' : '<hr><p>Older messages are only in Puzzel.</p>');
+  const rest = conversation(others, `${lettersOfHtml(body)} ${held ? '' : lettersOf(mail.bodyText)}`) + (complete ? '' : '<hr><p>Older messages are only in Puzzel.</p>');
   return buildReplySend({ ...draft, pairs: pairs.map(([k, v]): FormPair => [k, k === BODY_FIELD ? v + rest : v]) }, own, newStatus, signer);
 }

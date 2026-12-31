@@ -2903,7 +2903,7 @@
       "chip": "Not an invoice request",
       "title": "Careful, this is not an invoice request.",
       "topics": "Topic: {topics}.",
-      "text": "Instead of a reply, Puzzel forwards the ticket with all its emails to {to} and sets it to “{status}”.",
+      "text": "Instead of a reply, Puzzel forwards the ticket with the emails below to {to} and sets it to “{status}”.",
       "send": "Forward & resolve",
       "sending": "Forwarding …",
       "sent": "Forwarded. The ticket is resolved.",
@@ -3082,7 +3082,8 @@
       "ticksTitle": "Confirm before sending",
       "tick": {
         "no_invoice": "No invoice is attached. The reply should go out like this anyway.",
-        "outdated": "A new email has arrived since this draft. The reply still fits."
+        "outdated": "A new email has arrived since this draft. The reply still fits.",
+        "forwarded": "The ticket has already been forwarded. The guest should get this reply as well."
       },
       "stop": {
         "preparing": "Still being prepared",

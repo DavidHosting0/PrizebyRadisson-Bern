@@ -2903,7 +2903,7 @@
       "chip": "Fatura talebi değil",
       "title": "Dikkat, bu bir fatura talebi değil.",
       "topics": "Konu: {topics}.",
-      "text": "Yanıt yerine Puzzel talebi tüm e-postalarıyla {to} adresine iletir ve “{status}” yapar.",
+      "text": "Yanıt yerine Puzzel talebi aşağıdaki e-postalarla {to} adresine iletir ve “{status}” yapar.",
       "send": "İlet ve çöz",
       "sending": "İletiliyor …",
       "sent": "İletildi. Talep çözüldü.",
@@ -3082,7 +3082,8 @@
       "ticksTitle": "Göndermeden önce onayla",
       "tick": {
         "no_invoice": "Ekte fatura yok. Yanıt yine de böyle gönderilsin.",
-        "outdated": "Bu taslaktan sonra yeni bir e-posta geldi. Yanıt yine de uygun."
+        "outdated": "Bu taslaktan sonra yeni bir e-posta geldi. Yanıt yine de uygun.",
+        "forwarded": "Talep zaten iletildi. Misafir bu yanıtı da alsın."
       },
       "stop": {
         "preparing": "Hâlâ hazırlanıyor",

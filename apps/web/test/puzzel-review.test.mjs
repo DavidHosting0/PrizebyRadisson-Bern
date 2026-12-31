@@ -99,6 +99,7 @@ test('what a person has to tick first', () => {
   assert.deepEqual(check({ draft: null, attachments: [] }).ticks, []);
   // The guest wrote again while somebody was typing.
   assert.deepEqual(check({ draft: null, attachments: [], newerMail: true }).ticks, ['outdated']);
+  assert.deepEqual(check({ draft: null, attachments: [], forwarded: true }).ticks, ['forwarded']);
 });
 
 test('a tick for the recipient counts only for these files and this address', () => {
@@ -195,6 +196,9 @@ test('lastForward: a forward is recognised on every visit, until the guest write
   assert.equal(of([forward('SUCCEEDED', 690)]), null, 'an older mail');
   assert.equal(of([{ id: 'a2', status: 'SUCCEEDED', payload: { text: 'a reply' } }, forward('FAILED')]), null, 'something else was done since');
   assert.equal(of([]), null);
+  // The guest's new mail is why it failed: the reason stays.
+  assert.equal(of([forward('FAILED', 690)], { status: 'OPEN' }), 'FAILED');
+  assert.equal(of([forward('FAILED', 690)]), null, 'dealt with since');
 });
 
 test('an invoice step that got stuck no longer counts as running', () => {

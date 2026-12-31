@@ -225,7 +225,21 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
     },
   });
 
-  const check = sendCheck({ ticket, draft, text, attachments: files, recipients: recipients.to, preparing, busy: data.actionBusy, newerMail: typedAfter !== null && newestMail > typedAfter });
+  // The person sees here that the ticket is not for billing at all.
+  const forwarding = useForwarding(ticket, { waiting: reading, busy: data.actionBusy });
+  const forwarded = forwarding.state === 'sent';
+
+  const check = sendCheck({
+    ticket,
+    draft,
+    text,
+    attachments: files,
+    recipients: recipients.to,
+    preparing,
+    busy: data.actionBusy,
+    newerMail: typedAfter !== null && newestMail > typedAfter,
+    forwarded,
+  });
   const keyOf = (tick: Tick) => tickKey(tick, { attachments: files, recipients: recipients.to, draftId: draft?.id });
   const openTicks = check.ticks.filter((tick) => !ticked.has(keyOf(tick)));
 
@@ -238,8 +252,6 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
     return () => clearTimeout(id);
   }, [composing, preparing, version]);
 
-  // The person sees here that the ticket is not for billing at all.
-  const forwarding = useForwarding(ticket, { waiting: reading, busy: data.actionBusy });
   const ready = composing && looked && !check.stops.length && !openTicks.length && !sendMut.isPending && forwarding.state !== 'sending';
   const ticksRef = useRef<HTMLDivElement>(null);
   const send = () => {
@@ -253,7 +265,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
 
   // In the row, a ticket somebody has dealt with meanwhile is passed over.
   const forwards = ticket.forward?.suggested ?? false;
-  const passOver = inRow && !sent && (forwards || outcome?.state === 'sent' || outcome?.state === 'sending' || !REPLY_STATUSES.includes(ticket.status));
+  const passOver = inRow && !sent && (forwards || (forwarded && typedAfter === null) || outcome?.state === 'sent' || outcome?.state === 'sending' || !REPLY_STATUSES.includes(ticket.status));
   useEffect(() => {
     if (passOver) router.replace(nextHref);
     // Not under the hands of somebody who is writing: the mails may only now have been read.
@@ -362,6 +374,7 @@ function Review({ data, ticket }: { data: ReturnType<typeof usePuzzelTicket>; ti
                     </Banner>
                   ))}
                   <ForwardProblem forwarding={forwarding} />
+                  {forwarded && <Banner>{t('forward.sent')}</Banner>}
                   {forwards && (
                     <Banner tone="warn">
                       {t('forward.title')}{' '}

@@ -26,6 +26,8 @@ export type ExpectedRequest = {
   goal: Goal;
   /** The guest means every stay that fits, not one. */
   allStays?: true;
+  /** The sender wants to know something that stands on the invoice. */
+  question?: true;
   /** For a reservation that is found: why the sender fits it, or why not (puzzel-sender-check). */
   sender?: SenderReason;
   /** Not possible with what PrizeBern has stored, only with EMMA itself (emma.ts). */
@@ -728,10 +730,32 @@ export const TEST_MAILS: TestMail[] = [
     requests: [
       {
         action: 'resend_only',
+        question: true,
         reservation: { bookingReference: '7340055128', bookingPlatform: 'Musterportal', departureDate: '2026-11-26' },
         goal: { found: 'portalCard' },
         sender: 'company',
         later: 'EMMA',
+      },
+    ],
+  },
+  {
+    id: 'disputed-charge-which-card',
+    about: 'Asks which card was charged too, but disputes a charge and wants money back: no invoice settles that',
+    subject: 'Two charges on my statement',
+    from: guest('Harriet Blenkinsop', 'h.blenkinsop'),
+    mails: [
+      {
+        sent: '2026-12-09',
+        body: 'Hello,\n\nmy statement shows two charges from your hotel for my stay from 28 to 30 November 2026. Which card did you charge? I only agreed to one payment, please refund the other one.\n\nKind regards,\nHarriet Blenkinsop',
+      },
+    ],
+    topic: 'refund',
+    requests: [
+      {
+        action: 'payment_refund',
+        reservation: { guestName: 'Harriet Blenkinsop', arrivalDate: '2026-11-28', departureDate: '2026-11-30' },
+        goal: { found: 'disputedCharge' },
+        sender: 'name',
       },
     ],
   },

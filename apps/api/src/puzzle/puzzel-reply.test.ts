@@ -32,6 +32,7 @@ import {
   type ReplyDueInput,
 } from './puzzel-reply';
 import { PuzzelReplyService, REPLIES_PER_RUN, REPLY_PAUSE_MS, SHORT_REPLY_PAUSE_MS } from './puzzel-reply.service';
+import { suggestedStatus } from './puzzel-draft-logic';
 import { messagesHash } from './puzzel-sync-logic';
 import { PuzzelSyncService } from './puzzel-sync.service';
 
@@ -317,15 +318,30 @@ test('the prompt explains whose invoice it is, without the reason', () => {
 
 test('both prompts know what stands on the invoice', () => {
   const [analysis, reply] = [buildSystemPrompt('Test Hotel'), buildReplySystemPrompt('Test Hotel')];
-  for (const prompt of [analysis, reply]) {
-    assert.ok(prompt.includes(ON_THE_INVOICE));
-    assert.match(prompt, /letzten vier Ziffern der belasteten Karte/);
-  }
+  for (const prompt of [analysis, reply]) assert.ok(prompt.includes(ON_THE_INVOICE));
+  assert.match(ON_THE_INVOICE, /letzten vier Ziffern der Karte/);
   // A question the invoice answers brings the invoice; a dispute does not.
   assert.match(analysis, /resend_only \(nur erneut senden, oder eine Frage, die die Rechnung beantwortet\)/);
   assert.match(analysis, /Das gilt nicht, wenn er einen Fehler meldet, etwas bestreitet, Geld zurück/);
   // The reply says where it stands, and never what: it does not know.
-  assert.match(reply, /nie Ziffern, Beträge oder Daten daraus nennen und nie vermuten, wem die Karte gehört/);
+  assert.match(reply, /keine Ziffern, Beträge oder Daten nennen und nicht vermuten, wem eine Karte gehört/);
+});
+
+test('a question is answered with our invoice, but not when a platform sends it', () => {
+  const asks = { ...request(NAME_AND_DATE), question: true };
+  const known = (over: Partial<AnalysisDetails> = {}, r = asks) => details([r], [{ ...result(0, 'found'), confirmed: true }], over);
+  const outcome = (d: AnalysisDetails) => {
+    const kind = expectedReplyKind(d);
+    return [/Frage zur Rechnung: (.*)/.exec(replyInstructions(d))?.[1], kind, suggestedStatus({ kind: kind!, invoiceStep: kind === 'invoice_attached' ? 'DONE' : 'NOT_NEEDED', hasInvoiceFile: kind === 'invoice_attached', details: d })];
+  };
+  assert.deepEqual(outcome(known()), ['beantwortet die Rechnung im Anhang', 'invoice_attached', 'RESOLVED']);
+  const by = (ours: boolean) => ({ platformInvoices: [{ reservationId: '0100000001', platform: 'Expedia', ours }] });
+  assert.deepEqual(outcome(known(by(false))), ['das Hotel prüft sie', 'answer_only', 'PENDING']);
+  assert.deepEqual(outcome(known(by(true))), ['das Hotel prüft sie', 'invoice_attached', 'PENDING']);
+  // Somebody who only wants the invoice of a platform is told where it comes from, and that is all.
+  assert.deepEqual(outcome(known(by(false), request(NAME_AND_DATE))), [undefined, 'answer_only', 'RESOLVED']);
+  // A disputed charge is not settled by an invoice.
+  assert.match(replyInstructions(known({}, { ...asks, action: 'payment_refund' })), /Rechnung: keine im Anhang/);
 });
 
 test('replyDue: once per analysis, and again only for a draft that asks for something now known', () => {

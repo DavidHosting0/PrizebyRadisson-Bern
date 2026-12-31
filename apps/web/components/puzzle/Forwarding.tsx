@@ -25,8 +25,8 @@ export type Forwarding = {
   state: ForwardState;
   /** The button may be pressed now. */
   ready: boolean;
-  /** then: once it is on its way. */
-  send: (then?: () => void) => void;
+  /** seen: the ticket as the person had it in front of them; what has changed since stops the forward. then: once it is on its way. */
+  send: (seen: PuzzelTicketDetail, then?: () => void) => void;
   /** Why the last try failed or is unclear. */
   problem: string | null;
 };
@@ -55,6 +55,8 @@ export function useForwarding(ticket: PuzzelTicketDetail | undefined, { waiting,
       void queryClient.invalidateQueries({ queryKey: ticketKey(of.id) });
       void queryClient.invalidateQueries({ queryKey: ['puzzle', 'tickets'] });
     },
+    // Somebody else may have forwarded it, or only the answer got lost.
+    onError: (_error, of) => queryClient.invalidateQueries({ queryKey: ticketKey(of.id) }),
   });
 
   const action = sent ? (ticket?.actions.find((a) => a.id === sent.id) ?? sent) : ticket ? lastForward(ticket) : null;
@@ -72,12 +74,13 @@ export function useForwarding(ticket: PuzzelTicketDetail | undefined, { waiting,
   return {
     state: mut.isPending ? 'sending' : state,
     ready: state === 'offer' && looked && !mut.isPending,
-    send: (then) => {
-      if (ticket && !mut.isPending) mut.mutate(ticket, { onSuccess: then });
+    send: (seen, then) => {
+      if (!mut.isPending) mut.mutate(seen, { onSuccess: then });
     },
-    problem: mut.isError
-      ? apiErrorText(mut.error, t('actionFailed'))
-      : action?.status === 'FAILED' || action?.status === 'UNKNOWN'
+    problem:
+      mut.isError && !['sending', 'sent', 'unclear'].includes(state)
+        ? apiErrorText(mut.error, t('actionFailed'))
+        : action?.status === 'FAILED' || action?.status === 'UNKNOWN'
         ? action.error || t('actionFailed')
         : null,
   };
@@ -130,25 +133,26 @@ export function ForwardBanner({ ticket, forwarding, answerHref }: { ticket: Puzz
 /** For a ticket nobody proposed to forward: a person decides, sees what goes out, and confirms it. */
 export function ForwardButton({ ticket, forwarding, disabled, then }: { ticket: PuzzelTicketDetail; forwarding: Forwarding; disabled?: boolean; then?: () => void }) {
   const t = useTranslations('puzzle.forward');
-  const [open, setOpen] = useState(false);
+  // As it was when the window opened: the ticket is read again behind it.
+  const [seen, setSeen] = useState<PuzzelTicketDetail | null>(null);
   const { enabled, canAct } = ticket.permissions;
   if (!ticket.forward || ticket.forward.suggested || !enabled || !canAct || forwarding.state !== 'none') return null;
   return (
     <>
-      <button type="button" className={CHROME_BTN} disabled={disabled || ticket.messagesStale} onClick={(e) => (leaveAfterClick(e), setOpen(true))}>
+      <button type="button" className={CHROME_BTN} disabled={disabled || ticket.messagesStale} onClick={(e) => (leaveAfterClick(e), setSeen(ticket))}>
         <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path d="M14 5l6 6-6 6M20 11H9a5 5 0 0 0-5 5v3" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         {t('button')}
       </button>
-      {open && (
+      {seen && (
         <ForwardDialog
-          ticket={ticket}
+          ticket={seen}
           to={ticket.forward.to}
-          onClose={() => setOpen(false)}
+          onClose={() => setSeen(null)}
           onConfirm={() => {
-            setOpen(false);
-            forwarding.send(then);
+            setSeen(null);
+            forwarding.send(seen, then);
           }}
         />
       )}
@@ -171,7 +175,8 @@ function ForwardDialog({ ticket, to, onClose, onConfirm }: { ticket: PuzzelTicke
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="puzzel-forward-title" className={`${APP_DARK_CARD} w-full max-w-md p-5 text-sm shadow-lift`}>
-        <h2 id="puzzel-forward-title" className="text-base font-semibold text-white">
+        {/* Not the button: a second or held Enter must not confirm what nobody has read. */}
+        <h2 id="puzzel-forward-title" tabIndex={-1} data-autofocus className="text-base font-semibold text-white outline-none">
           {t('dialog.title')}
         </h2>
         <p className="mt-0.5 truncate text-sidebar-muted">{`#${ticket.reference} · ${ticket.subject}`}</p>
@@ -188,7 +193,7 @@ function ForwardDialog({ ticket, to, onClose, onConfirm }: { ticket: PuzzelTicke
           <button type="button" className={`${BTN} min-h-[40px]`} onClick={onClose}>
             {tc('cancel')}
           </button>
-          <button type="button" data-autofocus className={SEND_ROW_BTN} onClick={onConfirm}>
+          <button type="button" className={SEND_ROW_BTN} onClick={onConfirm}>
             {t('send')}
           </button>
         </div>

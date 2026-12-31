@@ -5,6 +5,7 @@ import { ClaudeService } from '../../src/ai/claude.service';
 import type { SettingsService } from '../../src/settings/settings.service';
 import { PuzzelAiService } from '../../src/puzzle/puzzel-ai.service';
 import { aiSummary, evaluateWithAi } from './evaluate';
+import { liveSource } from './emma';
 import { TEST_MAILS } from './mails';
 
 /**
@@ -101,6 +102,8 @@ async function main() {
       return result;
     },
     withReplies ? (input, details) => ai.writeReply(input, details) : undefined,
+    // The made-up EMMA, as in the app: with the stored reservations alone some replies could only ask.
+    () => liveSource(),
   );
   console.log(`${model || 'keine Antwort'} · ${Math.round((Date.now() - started) / 1000)} s\n${aiSummary(reports)}`);
   console.log(`\n${tokens.calls} Aufrufe: ${tokens.input} Tokens gelesen, ${tokens.cached} aus dem Cache, ${tokens.output} geschrieben. Kosten: siehe Anthropic Console.`);

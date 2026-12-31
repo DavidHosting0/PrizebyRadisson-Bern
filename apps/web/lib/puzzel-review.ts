@@ -64,7 +64,7 @@ export function nextAutoStep(ticket: StepTicket): AutoStep | null {
 /** The reply cannot go out like this. */
 export type Stop = 'switched_off' | 'not_allowed' | 'closed' | 'preparing' | 'busy' | 'no_recipient' | 'newer_emails' | 'no_text';
 /** The reply can go out once a person has ticked that it is right. */
-export type Tick = 'sender' | 'no_invoice' | 'outdated';
+export type Tick = 'sender' | 'no_invoice' | 'outdated' | 'forwarded';
 
 export type SendCheck = { stops: Stop[]; ticks: Tick[] };
 
@@ -79,6 +79,8 @@ export function sendCheck(input: {
   busy: boolean;
   /** The guest has written again since the person began to type. */
   newerMail?: boolean;
+  /** The ticket has already gone to the hotel's general mailbox. */
+  forwarded?: boolean;
 }): SendCheck {
   const { ticket, draft, attachments } = input;
   const stops: Stop[] = [];
@@ -96,6 +98,7 @@ export function sendCheck(input: {
   if (attachments.length && input.recipients.length && senderInDoubt(ticket.analysis?.details)) ticks.push('sender');
   if (draft && !input.preparing && draft.invoiceStep !== 'NOT_NEEDED' && !pdfsOf(attachments).length) ticks.push('no_invoice');
   if (draft?.state === 'outdated' || input.newerMail) ticks.push('outdated');
+  if (input.forwarded) ticks.push('forwarded');
   return { stops, ticks };
 }
 
@@ -129,10 +132,13 @@ export type ForwardState = 'none' | 'offer' | 'wait' | 'off' | 'sending' | 'sent
  */
 export function lastForward(ticket: Pick<PuzzelTicketDetail, 'status' | 'actions' | 'messages'>): PuzzelAction | null {
   const last = ticket.actions[0];
+  const active = ACTIVE_STATUSES.includes(ticket.status);
+  // A new mail from the guest is what stops a forward most often: the reason must stay readable after it.
+  if (last?.payload?.forward === true && last.status === 'FAILED') return active ? last : null;
   const newest = Math.max(0, ...ticket.messages.filter((m) => m.direction === 'INBOUND').map((m) => m.puzzelEmailId));
   if (last?.payload?.forward !== true || last.payload.emailId !== newest) return null;
   // Opened again since.
-  return last.status === 'SUCCEEDED' && ACTIVE_STATUSES.includes(ticket.status) ? null : last;
+  return last.status === 'SUCCEEDED' && active ? null : last;
 }
 
 /** action: the forward this is about, if there was one. waiting: emails or analysis still load. busy: something runs in Puzzel. */

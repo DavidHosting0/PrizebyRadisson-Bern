@@ -2903,7 +2903,7 @@
       "chip": "To nie prośba o fakturę",
       "title": "Uwaga, to nie jest prośba o fakturę.",
       "topics": "Temat: {topics}.",
-      "text": "Zamiast odpowiedzi Puzzel przekaże zgłoszenie ze wszystkimi e-mailami na adres {to} i ustawi je na „{status}”.",
+      "text": "Zamiast odpowiedzi Puzzel przekaże zgłoszenie z poniższymi e-mailami na adres {to} i ustawi je na „{status}”.",
       "send": "Przekaż i zakończ",
       "sending": "Przekazywanie …",
       "sent": "Przekazano. Zgłoszenie jest rozwiązane.",
@@ -3082,7 +3082,8 @@
       "ticksTitle": "Potwierdź przed wysłaniem",
       "tick": {
         "no_invoice": "Nie załączono faktury. Odpowiedź ma mimo to zostać wysłana.",
-        "outdated": "Po utworzeniu tego szkicu przyszedł nowy e-mail. Odpowiedź nadal pasuje."
+        "outdated": "Po utworzeniu tego szkicu przyszedł nowy e-mail. Odpowiedź nadal pasuje.",
+        "forwarded": "Zgłoszenie zostało już przekazane. Gość ma mimo to otrzymać także tę odpowiedź."
       },
       "stop": {
         "preparing": "Trwa przygotowywanie",

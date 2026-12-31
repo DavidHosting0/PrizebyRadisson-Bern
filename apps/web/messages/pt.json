@@ -2903,7 +2903,7 @@
       "chip": "Não pede fatura",
       "title": "Atenção, isto não é um pedido de fatura.",
       "topics": "Tema: {topics}.",
-      "text": "Em vez de uma resposta, o Puzzel reencaminha o ticket com todos os e-mails para {to} e põe-no em «{status}».",
+      "text": "Em vez de uma resposta, o Puzzel reencaminha o ticket com os e-mails abaixo para {to} e põe-no em «{status}».",
       "send": "Reencaminhar e resolver",
       "sending": "A reencaminhar …",
       "sent": "Reencaminhado. O ticket está resolvido.",
@@ -3082,7 +3082,8 @@
       "ticksTitle": "Confirmar antes de enviar",
       "tick": {
         "no_invoice": "Não há nenhuma fatura anexada. A resposta deve seguir assim mesmo.",
-        "outdated": "Chegou um novo e-mail depois deste rascunho. A resposta continua correta."
+        "outdated": "Chegou um novo e-mail depois deste rascunho. A resposta continua correta.",
+        "forwarded": "O ticket já foi reencaminhado. O hóspede deve receber também esta resposta."
       },
       "stop": {
         "preparing": "Ainda em preparação",

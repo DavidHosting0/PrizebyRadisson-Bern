@@ -136,6 +136,17 @@ test('the whole conversation goes along: each mail once, the newest on top', () 
   assert.match(all, /Attachments: 2 \(only in Puzzel\)/);
   assert.doesNotMatch(all, /Older messages/);
 
+  // A short answer is not lost because its letters and its signature stand in a newer mail too.
+  const signed = '\n\nKind regards\nMax Muster\nMuster Consulting GmbH';
+  const yes = { ...MAIL, sentAtText: '26 Dec 2026 10:00', subject: 'Yes', bodyText: `Yes.${signed}` };
+  assert.match(text({ mail: { ...MAIL, bodyText: `I have been waiting since yesterday.${signed}` }, others: [yes], complete: true }), /Subject: Yes[^]*Yes\./);
+  const other = '<p>We answer soon.</p><p>Kind regards<br>Max Muster<br>Muster Consulting GmbH</p>';
+  assert.match(text({ mail: yes, others: [], complete: true }, other), /Subject: Yes/, 'the draft holds another mail');
+  // What is quoted is not repeated, but its files are named.
+  const files = text({ mail, others: [{ ...answer, attachmentCount: 1 }], complete: true });
+  assert.match(files, /Attachments: 1 \(only in Puzzel\)<\/p><p>\(text quoted above\)/);
+  assert.equal(files.split('look into your request').length, 2);
+
   // The newest mail quotes nothing: the answer in between is added.
   const folded = text({ mail: { ...mail, bodyText: 'That does not help me, I need it today.' }, others: [answer, first], complete: false }, '<p>That does not help me, I need it today.</p>');
   assert.equal(folded.split('I need it today').length, 2);
@@ -281,7 +292,6 @@ test('nothing is opened in Puzzel when the ticket changed, has newer mails, or f
     [{ newerMail: true }, /neue E-Mails/],
     [{ forwardUrls: [] }, /nicht eindeutig/],
     [{ forwardUrls: ['/tickets/41/draft_emails/new?channel_id=1&forward=true', '/tickets/41/draft_emails/new?channel_id=2&forward=true'] }, /nicht eindeutig/],
-    [{ mail: { ...MAIL, bodyText: ' ' } }, /Text der E-Mail fehlt/],
   ];
   for (const [o, error] of cases) {
     const s = setup(o);
@@ -290,6 +300,12 @@ test('nothing is opened in Puzzel when the ticket changed, has newer mails, or f
     assert.match(action.error, error);
     assert.ok(!s.calls.some((c) => c === 'send' || c.startsWith('draft')), String(error));
   }
+});
+
+test('a mail with only a file is forwarded too, and says where the file is', async () => {
+  const s = setup({ mail: { ...MAIL, bodyText: ' ', attachmentCount: 2 } });
+  assert.equal((await s.forward()).status, 'SUCCEEDED');
+  assert.match(new URLSearchParams(s.sent[0]).get(BODY_FIELD) ?? '', /Attachments: 2 \(only in Puzzel\)<\/p><p>\(no text\)/);
 });
 
 test('an unclear answer: the timeline decides, else it stays unclear', async () => {
