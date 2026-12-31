@@ -2450,11 +2450,11 @@
     "floor": "Planta {floor}",
     "auto": {
       "title": "Asignar automáticamente",
-      "description": "De {from}:00 a {until}:00, el {percent} % de las habitaciones inspeccionadas ya está siempre asignado. Cuando hoy todo esté limpio e inspeccionado, a más tardar a las {everybody}:00, todas las llegadas reciben una habitación.",
+      "description": "De {from}:00 a {until}:00, ya se asigna hasta el {percent} % de las habitaciones inspeccionadas, empezando por arriba. Cuando hoy todo esté limpio e inspeccionado, a más tardar a las {everybody}:00, todas las llegadas reciben una habitación.",
       "inspected": "Inspeccionadas y libres",
       "given": "Asignadas automáticamente",
       "unfinished": "Aún sin terminar",
-      "givenHint": "Aún puede cambiar si queda lista una habitación mejor. «Mantener» fija la habitación.",
+      "givenHint": "Cada huésped conserva su habitación. Solo recibe otra si ya no se puede usar. «Mantener» también evita eso.",
       "offHint": "La asignación automática está desactivada. Estas habitaciones se quedan como están.",
       "givenEmpty": "Ahora mismo no hay ninguna habitación asignada automáticamente.",
       "assigned": "Asignación",

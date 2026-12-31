@@ -345,7 +345,7 @@ const en: ExtensionMessages = {
     closed: 'The reservation is cancelled or not confirmed in EMMA',
     checkedIn: 'The guest is already checked in',
     auto: 'Automatic',
-    autoHint: 'Assigned automatically. It can still change when a better room is ready.',
+    autoHint: 'Assigned automatically. It only changes if the room can no longer be used.',
     keepRoom: 'Keep room {{room}}',
     higher: 'Higher',
     lower: 'Lower',

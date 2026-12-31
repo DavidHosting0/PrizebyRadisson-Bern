@@ -2450,11 +2450,11 @@
     "floor": "Piso {floor}",
     "auto": {
       "title": "Atribuir automaticamente",
-      "description": "Das {from}:00 às {until}:00, {percent} % dos quartos inspecionados já estão sempre atribuídos. Quando hoje estiver tudo limpo e inspecionado, o mais tardar às {everybody}:00, todas as chegadas recebem um quarto.",
+      "description": "Das {from}:00 às {until}:00, já são atribuídos até {percent} % dos quartos inspecionados, a começar por cima. Quando hoje estiver tudo limpo e inspecionado, o mais tardar às {everybody}:00, todas as chegadas recebem um quarto.",
       "inspected": "Inspecionados e livres",
       "given": "Atribuídos automaticamente",
       "unfinished": "Ainda por terminar",
-      "givenHint": "Ainda pode mudar quando um quarto melhor ficar pronto. «Manter» fixa o quarto.",
+      "givenHint": "Cada hóspede fica com o seu quarto. Só recebe outro se este já não puder ser usado. «Manter» evita também isso.",
       "offHint": "A atribuição automática está desligada. Estes quartos ficam como estão.",
       "givenEmpty": "Neste momento nenhum quarto está atribuído automaticamente.",
       "assigned": "Atribuição",

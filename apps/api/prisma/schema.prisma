@@ -1948,7 +1948,7 @@ model RoomAutoAssignment {
   previousRoom  String?
   /// Being written to EMMA right now. Still set after a crash, so the next round can look it up.
   pendingRoom   String?
-  /// auto = the server may move the guest; kept = a person wants this room; person = a person changed it in EMMA
+  /// auto = the server may replace a room the guest cannot use; kept = a person wants this room; person = a person changed it in EMMA
   state         String    @default("auto")
   /// Left over from the first version, which could also only show what it would do. No longer set.
   preview       Boolean   @default(false)

@@ -346,7 +346,7 @@ const tr: ExtensionMessages = {
     closed: 'Rezervasyon EMMA’da iptal edilmiş veya onaylanmamış',
     checkedIn: 'Misafir zaten giriş yaptı',
     auto: 'Otomatik',
-    autoHint: 'Otomatik verildi. Daha iyi bir oda hazır olursa değişebilir.',
+    autoHint: 'Otomatik verildi. Yalnızca oda artık kullanılamıyorsa değişir.',
     keepRoom: '{{room}} numaralı oda kalsın',
     higher: 'Daha yukarı',
     lower: 'Daha aşağı',

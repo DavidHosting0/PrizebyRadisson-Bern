@@ -2552,11 +2552,11 @@
     "floor": "Etage {floor}",
     "auto": {
       "title": "Automatisch zuteilen",
-      "description": "Von {from} bis {until} Uhr sind immer {percent} % der inspizierten Zimmer schon vergeben. Ist heute alles gereinigt und inspiziert, spätestens ab {everybody} Uhr, bekommen alle Anreisen ein Zimmer.",
+      "description": "Von {from} bis {until} Uhr werden bis zu {percent} % der inspizierten Zimmer schon vergeben, von oben nach unten. Ist heute alles gereinigt und inspiziert, spätestens ab {everybody} Uhr, bekommen alle Anreisen ein Zimmer.",
       "inspected": "Inspiziert und frei",
       "given": "Automatisch zugeteilt",
       "unfinished": "Noch nicht fertig",
-      "givenHint": "Wird ein besseres Zimmer fertig, kann es noch wechseln. «Behalten» hält das Zimmer fest.",
+      "givenHint": "Wer ein Zimmer hat, behält es. Ein anderes gibt es nur, wenn das Zimmer nicht mehr benutzbar ist. «Behalten» verhindert auch das.",
       "offHint": "Das automatische Zuteilen ist aus. Diese Zimmer bleiben, wie sie sind.",
       "givenEmpty": "Zurzeit ist kein Zimmer automatisch zugeteilt.",
       "assigned": "Zuteilung",

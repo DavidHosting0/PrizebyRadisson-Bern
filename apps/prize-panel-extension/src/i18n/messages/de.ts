@@ -346,7 +346,7 @@ const de: ExtensionMessages = {
     closed: 'Die Reservierung ist in EMMA storniert oder nicht bestätigt',
     checkedIn: 'Der Gast ist schon eingecheckt',
     auto: 'Automatisch',
-    autoHint: 'Automatisch zugeteilt. Wird ein besseres Zimmer fertig, kann es noch wechseln.',
+    autoHint: 'Automatisch zugeteilt. Ein anderes Zimmer gibt es nur, wenn dieses nicht mehr benutzbar ist.',
     keepRoom: 'Zimmer {{room}} behalten',
     higher: 'Höher',
     lower: 'Tiefer',

@@ -346,7 +346,7 @@ const pl: ExtensionMessages = {
     closed: 'Rezerwacja jest w EMMA anulowana lub niepotwierdzona',
     checkedIn: 'Gość jest już zameldowany',
     auto: 'Automatycznie',
-    autoHint: 'Przydzielono automatycznie. Pokój może się jeszcze zmienić, gdy lepszy będzie gotowy.',
+    autoHint: 'Przydzielono automatycznie. Pokój zmieni się tylko wtedy, gdy nie można już z niego korzystać.',
     keepRoom: 'Zachowaj pokój {{room}}',
     higher: 'Wyżej',
     lower: 'Niżej',

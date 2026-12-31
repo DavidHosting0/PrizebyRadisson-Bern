@@ -2450,11 +2450,11 @@
     "floor": "Piętro {floor}",
     "auto": {
       "title": "Przydzielaj automatycznie",
-      "description": "Od {from}:00 do {until}:00 zawsze {percent} % sprawdzonych pokoi jest już przydzielonych. Gdy dziś wszystko jest posprzątane i sprawdzone, najpóźniej o {everybody}:00, wszystkie przyjazdy dostają pokój.",
+      "description": "Od {from}:00 do {until}:00 przydzielane jest już do {percent} % sprawdzonych pokoi, zaczynając od góry. Gdy dziś wszystko jest posprzątane i sprawdzone, najpóźniej o {everybody}:00, wszystkie przyjazdy dostają pokój.",
       "inspected": "Sprawdzone i wolne",
       "given": "Przydzielone automatycznie",
       "unfinished": "Jeszcze niegotowe",
-      "givenHint": "Pokój może się jeszcze zmienić, gdy lepszy będzie gotowy. „Zachowaj” zostawia go gościowi.",
+      "givenHint": "Gość zatrzymuje swój pokój. Inny dostaje tylko wtedy, gdy z tego nie można już korzystać. „Zachowaj” zapobiega także temu.",
       "offHint": "Automatyczne przydzielanie jest wyłączone. Te pokoje zostają bez zmian.",
       "givenEmpty": "Obecnie żaden pokój nie jest przydzielony automatycznie.",
       "assigned": "Przydział",
