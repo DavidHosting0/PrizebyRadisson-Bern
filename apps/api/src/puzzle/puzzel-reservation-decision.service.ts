@@ -48,12 +48,19 @@ export class PuzzelReservationDecisionService {
       .flatMap(confirmedStays)
       .map((s) => s.reservationId)
       .filter((id) => !choices.some((c) => c.reservationId === id));
+    const used = [...results.flatMap(confirmedStays), ...choices].map((s) => s.reservationId);
     // Two requests about the same reservation: one decision.
     const unique = choices.filter((c, i) => choices.findIndex((x) => x.reservationId === c.reservationId) === i);
     await this.prisma.$transaction(async (tx) => {
       const where = { ticketId, decision: PuzzelReservationDecision.CONFIRMED, reservationId: { in: replaced } };
       const before = replaced.length ? await tx.puzzelTicketReservation.findMany({ where }) : [];
       if (before.length) await tx.puzzelTicketReservation.deleteMany({ where });
+      // From a mail before, and not used for any request of this one (assignConfirmed): with the next mail it would come back beside the new one.
+      if (details.reservationSearch) {
+        await tx.puzzelTicketReservation.deleteMany({
+          where: { ticketId, decision: PuzzelReservationDecision.CONFIRMED, requestIndex: { in: unique.map((c) => c.requestIndex) }, reservationId: { notIn: used } },
+        });
+      }
       for (const c of unique) {
         // Corrected after a first click: what the search had said then still counts for the hit rate.
         const first = before.find((b) => b.requestIndex === c.requestIndex);

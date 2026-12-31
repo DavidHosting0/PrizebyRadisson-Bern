@@ -58,10 +58,22 @@ export function invoicesFromRows(rows: Record<string, unknown>[], reservationId:
   });
 }
 
-export async function fetchEmmaInvoices({ jar, baseUrl, hotelId, sapClient }: Session, reservationId: string): Promise<EmmaInvoice[]> {
-  const csrf = await emmaHttpFetchCsrfToken(jar, baseUrl, sapClient, EMMA_ODATA_RSRVS_SRV);
+/** Each read of the invoice list. Without a limit the invoice of a reply would stay "being fetched" while EMMA hangs. */
+const LIST_TIMEOUT_MS = 30_000;
+
+export async function fetchEmmaInvoices(session: Session, reservationId: string, timeoutMs = LIST_TIMEOUT_MS): Promise<EmmaInvoice[]> {
+  try {
+    return await readInvoiceList(session, reservationId, timeoutMs);
+  } catch (e) {
+    // Staff read this as the reason.
+    throw e instanceof Error && e.name === 'TimeoutError' ? new Error('EMMA hat nicht rechtzeitig geantwortet.') : e;
+  }
+}
+
+async function readInvoiceList({ jar, baseUrl, hotelId, sapClient }: Session, reservationId: string, timeoutMs: number): Promise<EmmaInvoice[]> {
+  const csrf = await emmaHttpFetchCsrfToken(jar, baseUrl, sapClient, EMMA_ODATA_RSRVS_SRV, timeoutMs);
   const { body, contentType } = buildODataBatchBody([{ path: reservationInvoiceListPath(hotelId, reservationId, sapClient) }], csrf);
-  const raw = await emmaHttpPostBatch(jar, baseUrl, EMMA_ODATA_RSRVS_SRV, sapClient, csrf, body, contentType, { label: `invoices.${reservationId}` });
+  const raw = await emmaHttpPostBatch(jar, baseUrl, EMMA_ODATA_RSRVS_SRV, sapClient, csrf, body, contentType, { label: `invoices.${reservationId}`, timeoutMs });
   const part = parseODataBatchResponse(raw)[0];
   if (!part || part.status < 200 || part.status >= 300) throw new Error(`EMMA hat die Rechnungsliste nicht geliefert (HTTP ${part?.status ?? '–'}).`);
   return invoicesFromRows(parseODataResultsJson(part.body), reservationId);

@@ -61,8 +61,8 @@ export function readPuzzelConfig(env: NodeJS.ProcessEnv = process.env): PuzzelCo
     headless: env.PUZZEL_HEADLESS !== 'false',
     timeZone: tz && isValidTimeZone(tz) ? tz : DEFAULT_TIME_ZONE,
     closedDays: intFromEnv(env.PUZZEL_CLOSED_DAYS, 14, 0, 365),
-    messageBudget: intFromEnv(env.PUZZEL_MESSAGE_BUDGET, 40, 1, 500),
-    analysisBudget: intFromEnv(env.PUZZEL_ANALYSIS_BUDGET, 15, 0, 200),
+    messageBudget: intFromEnv(env.PUZZEL_MESSAGE_BUDGET, 100, 1, 500),
+    analysisBudget: intFromEnv(env.PUZZEL_ANALYSIS_BUDGET, 60, 0, 200),
     defaultTeamName: env.PUZZEL_DEFAULT_TEAM?.trim() || 'PZ | Billing Bern',
   };
 }
@@ -241,14 +241,38 @@ export async function readEach<T, R>(items: T[], read: (item: T) => Promise<R>):
   return out;
 }
 
-/** Error text that is safe to store and show: one line, no URLs with query strings. */
+/** Do something for each item, at most `atOnce` at a time. work returns false to start no more. Never throws for work that catches its own errors. */
+export async function workThrough<T>(items: T[], atOnce: number, work: (item: T) => Promise<boolean | void>): Promise<void> {
+  const left = [...items];
+  let go = true;
+  const worker = async () => {
+    for (let item = left.shift(); item !== undefined && go; item = left.shift()) if ((await work(item)) === false) go = false;
+  };
+  await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, worker));
+}
+
+/** Error text that is safe to store and show: one line, no URLs with query strings, no request headers. */
 export function safeErrorText(e: unknown, max = 300): string {
   const raw = e instanceof Error ? e.message : String(e);
   return raw
+    .replace(/\u001b\[[\d;]*[A-Za-z]/g, '')
+    // Playwright lists the whole request from here on, with the session cookie.
+    .replace(/Call log:[\s\S]*$/i, '')
+    .replace(/\b((?:set-)?cookie|(?:x-)?csrf-token|(?:proxy-)?authorization)\b["']?\s*[:=].*/gi, '$1: …')
     .replace(/https?:\/\/[^\s?#]+[?#][^\s]*/g, (u) => u.replace(/[?#].*$/, '?…'))
-    .replace(/\s+/g, ' ')
+    .replace(/[\s\u0000-\u001f]+/g, ' ')
     .trim()
     .slice(0, max);
+}
+
+/** Midnight of the day it is now in `timeZone`. */
+export function startOfDayIn(timeZone: string, now: Date): Date {
+  const p = Object.fromEntries(
+    dateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' })
+      .formatToParts(now)
+      .map((x) => [x.type, Number(x.value)]),
+  );
+  return zonedWallTimeToDate(p.year, p.month, p.day, 0, 0, timeZone);
 }
 
 // ---------------------------------------------------------------------------
@@ -260,6 +284,9 @@ function toInt(value: string | null | undefined): number | null {
   const n = Number(value.trim());
   return Number.isSafeInteger(n) ? n : null;
 }
+
+/** Postgres stores no NUL characters; one in a mail would keep the ticket from loading for good. */
+const storable = <T extends string | null | undefined>(text: T): T => (typeof text === 'string' ? (text.replace(/\u0000/g, '') as T) : text);
 
 /** Ticket fields from a list row; null when the row has no usable Puzzel id. */
 export function ticketDataFromRow(
@@ -275,12 +302,12 @@ export function ticketDataFromRow(
   return {
     puzzelId,
     reference: row.ref,
-    subject: row.subject || `Ticket ${row.ref}`,
+    subject: storable(row.subject) || `Ticket ${row.ref}`,
     status: mapPuzzelStatus(row.status),
     priority: row.priority,
     teamId: ctx.teamId,
     channel: row.channel,
-    fromText: row.from,
+    fromText: storable(row.from),
     assignedPuzzelUserId: toInt(row.assignedUserId),
     assignedName: row.assignedName,
     tags: row.tags,
@@ -309,13 +336,13 @@ export function messageDataFromEmail(
     direction: email.direction === 'outbound' ? PuzzelMessageDirection.OUTBOUND : PuzzelMessageDirection.INBOUND,
     sentAt: parsePuzzelTime(email.sentAtText, ctx.timeZone),
     sentAtText: email.sentAtText,
-    subject: email.subject,
-    fromName: email.fromName,
-    fromAddress: email.fromAddress,
+    subject: storable(email.subject),
+    fromName: storable(email.fromName),
+    fromAddress: storable(email.fromAddress),
     toText: email.to.length ? email.to.join(', ') : null,
     ccText: email.cc.length ? email.cc.join(', ') : null,
-    bodyText: email.bodyText,
-    bodyHtml: email.bodyHtml || null,
+    bodyText: storable(email.bodyText),
+    bodyHtml: storable(email.bodyHtml) || null,
     attachmentCount: email.attachmentCount ?? 0,
   };
 }

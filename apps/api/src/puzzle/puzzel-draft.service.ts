@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import {
   Prisma,
@@ -11,14 +12,17 @@ import {
   EDITABLE_STATES,
   cleanDraftText,
   draftState,
+  guestWroteAgain,
   planDraft,
   sendStateOf,
+  suggestedStatus,
   type DraftState,
 } from './puzzel-draft-logic';
 import { normalizeAnalysisDetails, replyNeedsInvoice, requestsNeedingInvoice, type AnalysisDetails } from './puzzel-guest-request';
 import { noInvoiceNote } from './puzzel-reply';
 import { confirmedStays } from './puzzel-reservation-decision';
 import {
+  NOT_CONNECTED_NOTE,
   asksAboutWishes,
   invoiceTargets,
   leftOutRequestsNote,
@@ -35,9 +39,20 @@ import { ACTIVE_TICKET_STATUSES, latestMail, safeErrorText } from './puzzel-sync
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 const PDF = 'application/pdf';
+/** Saving the invoices of a reply: up to 15 files of 10 MB. */
+const SAVE_TIMEOUT_MS = 30_000;
+const NOT_SAVED_NOTE = 'Die Rechnung konnte nicht gespeichert werden. Bitte erneut versuchen.';
+/** An invoice step that takes longer than this has got stuck. */
+const STUCK_AFTER_MS = 5 * 60_000;
+
+/** To see whether the guest has written again since the reply. */
+const MAIL_TIMES = { select: { puzzelEmailId: true, direction: true, sentAt: true } } satisfies Prisma.PuzzelTicket$messagesArgs;
+
+const ANALYSIS_NOW = { select: { analysis: { select: { messagesHash: true, details: true } } } } satisfies Prisma.PuzzelTicketDefaultArgs;
 
 const DRAFT_INCLUDE = {
-  sentAction: { select: { id: true, status: true, requestedByUserId: true, finishedAt: true, error: true } },
+  sentAction: { select: { id: true, status: true, requestedByUserId: true, finishedAt: true, error: true, result: true } },
+  ticket: { select: { messages: MAIL_TIMES, analysis: { select: { messagesHash: true, details: true } } } },
   attachments: {
     orderBy: { createdAt: 'asc' },
     select: { id: true, fileName: true, mimeType: true, size: true, source: true, createdAt: true },
@@ -48,6 +63,13 @@ const DRAFT_INCLUDE = {
 export type InvoiceFacts = Pick<AnalysisDetails, 'platformInvoices' | 'invoiceGaps'>;
 
 type DraftRow = Prisma.PuzzelReplyDraftGetPayload<{ include: typeof DRAFT_INCLUDE }>;
+
+const confirmedIn = (d: Pick<AnalysisDetails, 'reservationSearch'>): string[] => (d.reservationSearch?.results ?? []).flatMap(confirmedStays).map((s) => s.reservationId);
+/** The stays whose invoices were fetched for a draft (draft.reservations). */
+const fetchedStays = (reservations: Prisma.JsonValue | null): string[] => (Array.isArray(reservations) ? (reservations as { reservationId?: unknown }[]) : []).map((f) => String(f?.reservationId));
+/** Confirmed after the invoices of the others were fetched. */
+const addedSince = (fetched: string[], d: Pick<AnalysisDetails, 'requests' | 'reservationSearch'>) =>
+  fetched.length ? staysToInvoice(d.reservationSearch?.results ?? [], invoiceTargets(d.requests)).filter((s) => !fetched.includes(s.reservationId)) : [];
 
 /**
  * The prepared reply of a ticket: written from the AI analysis, changed by
@@ -273,11 +295,9 @@ export class PuzzelDraftService implements OnModuleInit {
     const send = sendStateOf(draft.sentAction?.status);
     if (send !== 'none' && send !== 'failed') return;
     const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
-    const results = details.reservationSearch?.results ?? [];
-    const confirmed = results.flatMap(confirmedStays).map((s) => s.reservationId);
-    const fetched = Array.isArray(draft.reservations) ? (draft.reservations as { reservationId?: unknown }[]) : [];
-    const ids = fetched.map((f) => String(f?.reservationId));
-    const added = ids.length ? staysToInvoice(results, invoiceTargets(details.requests)).filter((s) => !ids.includes(s.reservationId)) : [];
+    const confirmed = confirmedIn(details);
+    const ids = fetchedStays(draft.reservations);
+    const added = addedSince(ids, details);
     const byHand = added.length
       ? await this.prisma.puzzelAttachment.count({ where: { draftId: draft.id, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: { not: null } } })
       : 0;
@@ -325,11 +345,13 @@ export class PuzzelDraftService implements OnModuleInit {
 
   /** Run the invoice step if the draft needs one and has none yet. Never throws. */
   private async prepareInvoice(draftId: string, invoices: PuzzelInvoiceBridge, opts: { asItIs?: boolean } = {}): Promise<void> {
+    /** The step this call has started, while the draft was not rewritten and nobody else has finished it. */
+    let same: Prisma.PuzzelReplyDraftWhereInput | null = null;
     try {
       const draft = await this.prisma.puzzelReplyDraft.findUnique({
         where: { id: draftId },
         include: {
-          ticket: { select: { analysis: { select: { details: true } } } },
+          ticket: ANALYSIS_NOW,
           sentAction: { select: { status: true } },
           attachments: { where: { mimeType: PDF, data: { not: null } }, select: { id: true } },
         },
@@ -349,6 +371,7 @@ export class PuzzelDraftService implements OnModuleInit {
         data: { invoiceStep: PuzzelInvoiceStep.RUNNING, invoiceNote: null },
       });
       if (!claimed.count) return;
+      same = { id: draftId, messagesHash: draft.messagesHash, invoiceStep: PuzzelInvoiceStep.RUNNING };
 
       const details = normalizeAnalysisDetails(draft.ticket.analysis?.details);
       let outcome: Awaited<ReturnType<typeof runInvoiceStep>>;
@@ -358,13 +381,13 @@ export class PuzzelDraftService implements OnModuleInit {
         outcome = { step: 'FAILED', note: `Rechnungsschritt fehlgeschlagen: ${safeErrorText(e, 200)}`, reservations: [] };
       }
       // Save only if the draft was not rewritten meanwhile.
-      const same = { id: draftId, messagesHash: draft.messagesHash, invoiceStep: PuzzelInvoiceStep.RUNNING };
+      const where = same;
       if (outcome.step === 'DONE') {
         const files = outcome.files;
         const note = [outcome.note, leftOutRequestsNote(details.requestsLeftOut)].filter(Boolean).join(' ') || null;
-        await this.prisma.$transaction(async (tx) => {
+        const save = async (tx: Prisma.TransactionClient) => {
           const saved = await tx.puzzelReplyDraft.updateMany({
-            where: same,
+            where,
             data: { invoiceStep: PuzzelInvoiceStep.DONE, invoiceNote: note, reservations: outcome.reservations },
           });
           if (!saved.count) return;
@@ -373,11 +396,12 @@ export class PuzzelDraftService implements OnModuleInit {
               data: { ticketId: draft.ticketId, draftId, source: PuzzelAttachmentSource.INVOICE, uploadedByUserId: null, ...f },
             });
           }
-        });
+        };
+        await this.prisma.$transaction(save, { timeout: SAVE_TIMEOUT_MS });
         this.log.log(`[Puzzel] Entwurf ${draftId}: ${files.length} Rechnung(en) angehängt`);
       } else {
         await this.prisma.puzzelReplyDraft.updateMany({
-          where: same,
+          where,
           data: {
             invoiceStep: outcome.step === 'NOT_NEEDED' ? PuzzelInvoiceStep.NOT_NEEDED : outcome.step,
             invoiceNote: 'note' in outcome ? outcome.note : null,
@@ -385,8 +409,23 @@ export class PuzzelDraftService implements OnModuleInit {
           },
         });
       }
+      // Somebody decided about the reservations meanwhile. That click left the running step alone, so its invoices may be of the wrong stay.
+      const now = (await this.prisma.puzzelReplyDraft.findUnique({ where: { id: draftId }, select: { ticket: ANALYSIS_NOW } }))?.ticket.analysis;
+      const sameAnalysis = now?.messagesHash === draft.ticket.analysis?.messagesHash;
+      if (sameAnalysis && confirmedIn(normalizeAnalysisDetails(now?.details)).join() !== confirmedIn(details).join()) await this.reservationsDecided(draft.ticketId, invoices);
     } catch (e) {
       this.log.warn(`[Puzzel] Entwurf ${draftId}: Rechnungsschritt fehlgeschlagen: ${safeErrorText(e)}`);
+      if (same) await this.notSaved(same);
+    }
+  }
+
+  /** A step must not stay RUNNING, nobody could start it again. Tried twice: mostly the database has just failed. */
+  private async notSaved(where: Prisma.PuzzelReplyDraftWhereInput): Promise<void> {
+    const mark = () => this.prisma.puzzelReplyDraft.updateMany({ where, data: { invoiceStep: PuzzelInvoiceStep.FAILED, invoiceNote: NOT_SAVED_NOTE } });
+    try {
+      await mark().catch(() => wait(1000).then(mark));
+    } catch (e) {
+      this.log.warn(`[Puzzel] Rechnungsschritt nicht als fehlgeschlagen vermerkt: ${safeErrorText(e)}`);
     }
   }
 
@@ -411,8 +450,8 @@ export class PuzzelDraftService implements OnModuleInit {
         status: true,
         invoiceStep: true,
         messagesHash: true,
-        sentAction: { select: { status: true } },
-        ticket: { select: { analysis: { select: { messagesHash: true } } } },
+        sentAction: { select: { status: true, finishedAt: true, result: true } },
+        ticket: { select: { messages: MAIL_TIMES, analysis: { select: { messagesHash: true } } } },
         attachments: { where: { mimeType: PDF }, select: { id: true }, take: 1 },
       },
     });
@@ -425,6 +464,7 @@ export class PuzzelDraftService implements OnModuleInit {
           hasInvoiceFile: d.attachments.length > 0,
           outdated: Boolean(d.ticket.analysis && d.ticket.analysis.messagesHash !== d.messagesHash),
           sendState: sendStateOf(d.sentAction?.status),
+          guestWroteAgain: !!d.sentAction && guestWroteAgain(d.ticket.messages, d.sentAction),
         }),
       ]),
     );
@@ -436,17 +476,24 @@ export class PuzzelDraftService implements OnModuleInit {
       ? await this.prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
       : [];
     const nameOf = (id: string | null | undefined) => (id ? users.find((u) => u.id === id)?.name ?? null : null);
+    const { messages, analysis } = draft.ticket;
+    const hasInvoiceFile = draft.attachments.some((a) => a.mimeType === PDF);
     const state = draftState({
       status: draft.status,
       invoiceStep: draft.invoiceStep,
-      hasInvoiceFile: draft.attachments.some((a) => a.mimeType === PDF),
+      hasInvoiceFile,
       outdated: analysisHash !== null && analysisHash !== draft.messagesHash,
       sendState: sendStateOf(draft.sentAction?.status),
+      guestWroteAgain: !!draft.sentAction && guestWroteAgain(messages, draft.sentAction),
     });
+    const editable = EDITABLE_STATES.includes(state);
+    const details = analysis?.messagesHash === draft.messagesHash ? normalizeAnalysisDetails(analysis.details) : null;
+    // Without the note the page fetches the invoice by itself: a draft from when it waited because of a wish, or EMMA is back.
+    const noteIsOver = waitedForWishes(draft.invoiceNote) || (editable && draft.invoiceNote === NOT_CONNECTED_NOTE && (await this.invoicesComeAlone(draft.ticketId)));
     return {
       id: draft.id,
       state,
-      editable: EDITABLE_STATES.includes(state),
+      editable,
       kind: draft.kind,
       text: draft.text,
       aiText: draft.aiText,
@@ -454,8 +501,14 @@ export class PuzzelDraftService implements OnModuleInit {
       editedByName: nameOf(draft.editedByUserId),
       editedAt: draft.editedAt,
       invoiceStep: draft.invoiceStep,
-      // A draft from when the invoice waited because of a wish: without the note the page fetches it by itself.
-      invoiceNote: waitedForWishes(draft.invoiceNote) ? null : draft.invoiceNote,
+      invoiceNote: noteIsOver ? null : draft.invoiceNote,
+      suggestedStatus: suggestedStatus({
+        kind: draft.kind,
+        invoiceStep: draft.invoiceStep,
+        hasInvoiceFile,
+        invoiceMissing: !!details && addedSince(fetchedStays(draft.reservations), details).length > 0,
+        details,
+      }),
       reservations: draft.reservations,
       attachments: draft.attachments,
       closedByName: nameOf(draft.closedByUserId),
@@ -475,10 +528,7 @@ export class PuzzelDraftService implements OnModuleInit {
   }
 
   private async editable(ticketId: string) {
-    const draft = await this.prisma.puzzelReplyDraft.findUnique({
-      where: { ticketId },
-      include: { ...DRAFT_INCLUDE, ticket: { select: { analysis: { select: { messagesHash: true } } } } },
-    });
+    const draft = await this.prisma.puzzelReplyDraft.findUnique({ where: { ticketId }, include: DRAFT_INCLUDE });
     if (!draft) throw new NotFoundException('Für dieses Ticket gibt es keinen vorbereiteten Entwurf');
     const view = await this.toView(draft, draft.ticket.analysis?.messagesHash ?? null);
     if (!view.editable) throw new BadRequestException('Dieser Entwurf kann nicht mehr geändert werden');
@@ -515,14 +565,20 @@ export class PuzzelDraftService implements OnModuleInit {
   /**
    * Fetch the invoice now: after a failure, or as it is when the new recipient
    * cannot be written into it. That only when the page has told the person so;
-   * after a failure nobody has seen it yet, so the step says it first.
+   * after a failure nobody has seen it yet, so the step says it first. Should
+   * a step that got stuck still end after all, only the first one is saved.
    */
   async retryInvoice(ticketId: string, invoices = this.invoiceReader(ticketId)) {
     const draft = await this.editable(ticketId);
     if (draft.invoiceStep === PuzzelInvoiceStep.NOT_NEEDED) throw new BadRequestException('Diese Antwort braucht keine Rechnung');
     const asItIs = draft.invoiceStep === PuzzelInvoiceStep.TODO && asksAboutWishes(draft.invoiceNote);
+    const stuck = draft.invoiceStep === PuzzelInvoiceStep.RUNNING && Date.now() - draft.updatedAt.getTime() > STUCK_AFTER_MS;
     await this.prisma.puzzelReplyDraft.updateMany({
-      where: { id: draft.id, invoiceStep: { in: [PuzzelInvoiceStep.FAILED, PuzzelInvoiceStep.DONE] } },
+      where: {
+        id: draft.id,
+        // updatedAt: somebody else may have just started the stuck step again.
+        OR: [{ invoiceStep: { in: [PuzzelInvoiceStep.FAILED, PuzzelInvoiceStep.DONE] } }, ...(stuck ? [{ invoiceStep: PuzzelInvoiceStep.RUNNING, updatedAt: draft.updatedAt }] : [])],
+      },
       data: { invoiceStep: PuzzelInvoiceStep.TODO },
     });
     await this.prepareInvoice(draft.id, invoices, { asItIs });

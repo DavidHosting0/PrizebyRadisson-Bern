@@ -1,6 +1,7 @@
 import { reservationNumberVariants } from './puzzel-stored-reservations';
-import { MAX_STAYS, type GuestRequest, type SearchHit, type SearchStepKind, type StoredReservationSearch, type StoredSearchResult } from './puzzel-guest-request';
-import type { ReservationCandidate } from './puzzel-reservation-match';
+import { bookingNumberQueries, emmaReservationNumber } from './puzzel-emma-reservations';
+import { MAX_STAYS, type GuestRequest, type ReservationKeys, type SearchHit, type SearchStepKind, type StoredReservationSearch, type StoredSearchResult } from './puzzel-guest-request';
+import { bareReference, sameReference, type ReservationCandidate } from './puzzel-reservation-match';
 import { mayBeMeant } from './puzzel-search-plan';
 
 /**
@@ -16,6 +17,8 @@ export type ReservationDecision = {
   decision: 'CONFIRMED' | 'REJECTED';
   /** Which request of the analysis it was decided for; a newer analysis may order them differently. */
   requestIndex: number;
+  /** Decided before the guest's newest mail was here: that mail may be about another stay. */
+  beforeNewestMail?: boolean;
 };
 
 /** What a person asks for: this reservation belongs to this request of the mail. */
@@ -65,12 +68,29 @@ export function searchedAs(search: StoredReservationSearch | null, choice: Reser
 export type ConfirmedReservation = ReservationChoice & {
   /** As the hotel system lists it; null when it is not known here. */
   candidate: ReservationCandidate | null;
-};
+} & Pick<ReservationDecision, 'beforeNewestMail'>;
+
+/** The mail names a number, but none of this stay, or dates it does not touch. */
+function namesAnotherStay(r: ReservationKeys, { reservationId, candidate }: ConfirmedReservation): boolean {
+  const own = [reservationId, ...(candidate?.references ?? [])];
+  // Codes and booking numbers can only be compared when those of the stay are known.
+  const isNumber = (n: string) => (own.length > 1 ? bookingNumberQueries(n).length > 0 : n === r.reservationNumber && !!emmaReservationNumber(n));
+  const numbers = [r.reservationNumber, r.bookingReference].filter((n): n is string => !!n && isNumber(n));
+  if (numbers.length) return !numbers.some((n) => sameReference(bareReference(n), own));
+  if (!candidate) return false;
+  const { arrivalDate, departureDate } = candidate;
+  const outside = (!!r.periodFrom && !!departureDate && departureDate < r.periodFrom) || (!!r.periodTo && !!arrivalDate && arrivalDate > r.periodTo);
+  // Names are left aside: another one in the mail is often just the person who writes.
+  return outside || !mayBeMeant({ ...candidate, guestNames: [] }, r);
+}
 
 /**
  * Which request each confirmed reservation belongs to: the one that names its
  * number, else the one it was confirmed for, unless a newer analysis has
- * another request it fits better. A request can have several.
+ * another request it fits better. A request can have several. When the guest
+ * has written since and names another stay, it does not count for that request,
+ * which is then searched like any other. What was decided with the newest mail
+ * at hand stays: a person may have corrected a wrong number in it.
  */
 export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], confirmed: ConfirmedReservation[]): Map<number, ConfirmedReservation[]> {
   const out = new Map<number, ConfirmedReservation[]>();
@@ -82,7 +102,11 @@ export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], c
     if (i >= 0) put(i, c);
     else left.push(c);
   }
-  const fits = (c: ConfirmedReservation, i: number) => !c.candidate || mayBeMeant(c.candidate, requests[i].reservation);
+  // Several confirmed for one request, like two rooms: the mail names one of them and still means them all.
+  const byNumber = new Map(out);
+  const namedWith = (c: ConfirmedReservation, i: number) => !!byNumber.get(i)?.some((x) => x.beforeNewestMail && x.requestIndex === c.requestIndex);
+  const isOver = (c: ConfirmedReservation, i: number) => !!c.beforeNewestMail && !namedWith(c, i) && namesAnotherStay(requests[i].reservation, c);
+  const fits = (c: ConfirmedReservation, i: number) => (!c.candidate || mayBeMeant(c.candidate, requests[i].reservation)) && !isOver(c, i);
   for (const c of left) {
     const own = requests.length === 1 ? 0 : c.requestIndex;
     const known = own >= 0 && own < requests.length;
@@ -94,7 +118,7 @@ export function assignConfirmed(requests: Pick<GuestRequest, 'reservation'>[], c
     const free = requests.findIndex((_, n) => open(n) && fits(c, n));
     const other = free >= 0 ? free : requests.findIndex((_, n) => fits(c, n));
     if (other >= 0) put(other, c);
-    else if (known) put(own, c);
+    else if (known && !isOver(c, own)) put(own, c);
   }
   return out;
 }

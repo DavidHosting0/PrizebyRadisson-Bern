@@ -36,6 +36,11 @@ export class PuzzelTicketHotelService {
     return isHomeTeam(team.name, this.homeTeam) ? this.home : this.others.of(team);
   }
 
+  /** Another hotel's EMMA sign-in was stopped after refusals; an admin has to test it. */
+  async waitsForAdmin(team: Team): Promise<boolean> {
+    return !!team && !isHomeTeam(team.name, this.homeTeam) && this.others.waitsForAdmin(team.id);
+  }
+
   /** Can its reservations be searched now? Bern's always: PrizeBern keeps them too. */
   async canSearch(hotel: HotelEmma | null): Promise<boolean> {
     return !!hotel && (hotel.home || (await hotel.reader.isAvailable().catch(() => false)));

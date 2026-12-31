@@ -67,8 +67,16 @@ export class PuzzleController {
 
   @Get('overview')
   @RequirePermissions(PermissionCode.PUZZEL_ACCESS)
-  overview(@CurrentUser() user: AuthenticatedUser) {
-    return this.puzzle.overview(user);
+  async overview(@CurrentUser() user: AuthenticatedUser) {
+    const [overview, permissions] = await Promise.all([this.puzzle.overview(user), this.actions.permissionsFor(user)]);
+    return { ...overview, permissions };
+  }
+
+  /** Replies on their way, sent today, and not sent; the page shows it above the list. */
+  @Get('outbox')
+  @RequirePermissions(PermissionCode.PUZZEL_TICKETS_READ)
+  outbox(@CurrentUser() user: AuthenticatedUser) {
+    return this.puzzle.outbox(user);
   }
 
   @Get('tickets')

@@ -25,6 +25,7 @@ import {
   type PuzzelTicketsPageState,
   type PuzzelTimelineEmail,
 } from './puzzel-http-parse';
+import { safeErrorText } from './puzzel-sync-logic';
 
 export class PuzzelSessionExpiredError extends Error {}
 
@@ -148,29 +149,34 @@ export class PuzzelHttpReader {
       failOnStatusCode: false,
       timeout: this.opts.timeoutMs ?? 60_000,
     });
-    const status = res.status();
-    // A redirect means the login page; 401 the same for XHR; 422 a stale CSRF token.
-    if ((status >= 300 && status < 400) || status === 401 || (status === 422 && method !== 'GET')) {
-      throw new PuzzelSessionExpiredError(`Puzzel ${method} ${path}: HTTP ${status}`);
-    }
-    if (status >= 400) {
-      throw new PuzzelHttpError(`Puzzel ${method} ${path}: HTTP ${status}`, status);
-    }
-    const contentType = res.headers()['content-type'] ?? '';
-    const text = await res.text();
-    if (expect === 'html' || expect === 'any') return text;
-    if (!contentType.includes('json')) {
-      // A login page instead of data. Only for reads: a write that got a 2xx
-      // reached Puzzel, so its outcome is unclear, never "surely not done".
-      if (method === 'GET' && /<html|<form/i.test(text.slice(0, 4000))) {
-        throw new PuzzelSessionExpiredError(`Puzzel ${method} ${path}: HTML statt JSON (vermutlich Login-Seite)`);
-      }
-      throw new Error(`Puzzel ${method} ${path}: keine JSON-Antwort (${contentType || 'ohne Content-Type'})`);
-    }
     try {
-      return JSON.parse(text) as unknown;
-    } catch {
-      throw new Error(`Puzzel ${method} ${path}: ungültiges JSON`);
+      const status = res.status();
+      // A redirect means the login page; 401 the same for XHR; 422 a stale CSRF token.
+      if ((status >= 300 && status < 400) || status === 401 || (status === 422 && method !== 'GET')) {
+        throw new PuzzelSessionExpiredError(`Puzzel ${method} ${path}: HTTP ${status}`);
+      }
+      if (status >= 400) {
+        throw new PuzzelHttpError(`Puzzel ${method} ${path}: HTTP ${status}`, status);
+      }
+      const contentType = res.headers()['content-type'] ?? '';
+      const text = await res.text();
+      if (expect === 'html' || expect === 'any') return text;
+      if (!contentType.includes('json')) {
+        // A login page instead of data. Only for reads: a write that got a 2xx
+        // reached Puzzel, so its outcome is unclear, never "surely not done".
+        if (method === 'GET' && /<html|<form/i.test(text.slice(0, 4000))) {
+          throw new PuzzelSessionExpiredError(`Puzzel ${method} ${path}: HTML statt JSON (vermutlich Login-Seite)`);
+        }
+        throw new Error(`Puzzel ${method} ${path}: keine JSON-Antwort (${contentType || 'ohne Content-Type'})`);
+      }
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        throw new Error(`Puzzel ${method} ${path}: ungültiges JSON`);
+      }
+    } finally {
+      // Playwright keeps every answer in memory until then, as long as the session lives.
+      await res.dispose().catch(() => undefined);
     }
   }
 
@@ -216,7 +222,7 @@ export class PuzzelHttpReader {
       await this.postTable(search, 1, 1);
     } catch (e) {
       this.progress(
-        `Warnung: Die vorherige Listen-Suche des Kontos konnte nicht wiederhergestellt werden (${(e as Error).message})`,
+        `Warnung: Die vorherige Listen-Suche des Kontos konnte nicht wiederhergestellt werden (${safeErrorText(e)})`,
       );
     }
   }

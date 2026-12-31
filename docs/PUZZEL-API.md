@@ -148,7 +148,7 @@ This is the same form with `ticket[status]` set to `open`, `pending`, `on_hold` 
 | 2. Autosave (optional) | `PUT /draft_emails/{id}` | form fields as below |
 | 2b. Subject (optional) | `PATCH /draft_emails/{id}/subject` | `{ subject }` |
 | 2c. Attachments (optional) | see [Attachments on a reply](#attachments-on-a-reply) | one request pair per file |
-| 3. Send | `PUT /emails/{id}` | form fields plus `new_status`. **One request sends the mail and sets the ticket status.** Puzzel answers with `text/javascript` (Rails UJS), not JSON, so any 2xx means sent (seen live 2026-12-11). |
+| 3. Send | `PUT /emails/{id}` | form fields plus `new_status`. **One request sends the mail and sets the ticket status.** Puzzel answers with `text/javascript` (Rails UJS), not JSON (seen live 2026-12-11). A 2xx alone does not prove that the mail is out, so PrizeBern looks for it on the timeline afterwards. |
 
 The draft form has these fields:
 
@@ -200,13 +200,22 @@ Internal notes (`/tickets/{ref}/notes/new`), follow-ups, merge, child tickets.
 
 Staff can assign a ticket, change its status, send a reply and forward a mail from the ticket view (`/r/puzzle/{id}`). The rules are in `puzzel-actions-logic.ts`, the queue and the attachments in `puzzel-actions.service.ts`.
 
-**Forwarding** (`puzzel-forward.ts`): when a travel agency or booking portal only wants a reservation confirmed (topic `reconfirmation`), no reply is written. The page proposes to forward the mail to `FORWARD_TO` and to resolve the ticket. A person clicks; nothing is forwarded automatically. The address is fixed on the server, and one mail is forwarded only once. If the mail also asks for an invoice, a refund, a cancellation or the like, it stays with billing. Any other open ticket can be forwarded by hand from the "In Puzzel" section.
+**Forwarding** (`puzzel-forward.ts`, `isForForwarding`): a mail that is not about an invoice or a payment gets a warning instead of a reply. The list shows "Keine Rechnungsanfrage", and the ticket page proposes to forward the mail to `FORWARD_TO` and to resolve the ticket.
+
+- Forwarded: complaints, cancellations, changes of a booking, lost items, general questions, and travel agencies that only want a reservation confirmed.
+- Stays with billing: everything about an invoice, a payment, a refund or tax, also when the mail asks for something else too. A mail nobody can make sense of is asked back. Advertising is not forwarded.
+- A person clicks; nothing is forwarded automatically. The address is fixed on the server, and one mail is forwarded only once.
+- "Stattdessen selbst beantworten" opens the check page anyway. Any other open ticket can be forwarded by hand from the "In Puzzel" section.
+
+**Sending one after the other.** "Antworten senden" above the list opens the check page of the first ticket whose reply is ready, with `?reihe=1`. Every reply is still sent by a person, with one click or Enter; the page then goes on to the next ticket while the mail goes out. A ticket somebody has dealt with meanwhile is passed over. What failed or is unclear stands above the list and in the row (`GET /puzzle/outbox`, `puzzel-outbox.ts`, the last 7 days).
 
 **Account.** PrizeBern uses the one Puzzel account that the whole billing team shares. "Übernehmen" assigns the ticket to that account. PrizeBern records which of its users asked for each action (`PuzzelAction.requestedByUserId`, also in the activity log), and the ticket view shows who took the ticket.
 
-**Who may act.** Admin → Puzzle has a switch "Aktionen in Puzzel erlauben" (off by default) and a list of users who may act. Admins always may. Without the switch every action is refused.
+**Who may act.** Admin → Puzzel has a switch "Aktionen in Puzzel erlauben" (off by default) and a list of users who may act. Admins always may. Without the switch every action is refused.
 
-**Queue.** Every action is a `PuzzelAction` row: `QUEUED` → `RUNNING` → `SUCCEEDED`, `FAILED` or `UNKNOWN`. Actions run one at a time through the same Puzzel session as the sync. Only one action per ticket can wait or run. Each click carries a dedupe key, so a double click or a repeated request returns the first action. After an API restart, a reply that was running becomes `UNKNOWN`. All other waiting or running actions become `FAILED`.
+**Queue.** Every action is a `PuzzelAction` row: `QUEUED` → `RUNNING` → `SUCCEEDED`, `FAILED` or `UNKNOWN`. Actions run one at a time through the same Puzzel session as the sync. Only one action per ticket can wait or run. Each click carries a dedupe key, so a double click or a repeated request returns the first action. Only one person can start an action on a ticket: the ticket's row is locked while the click is stored.
+
+While it runs, `result.sending` says whether the send request has gone out: `false` when the action starts, `true` right before `PUT /emails/{id}`. After an API restart, a running reply or forward without `sending: false` becomes `UNKNOWN`, because the mail may be out. All other waiting or running actions become `FAILED`; nothing was sent. If the database is away, the queue tries again after some seconds, and the outcome of an action is saved with several tries.
 
 **Checks before writing.**
 
@@ -219,7 +228,7 @@ Staff can assign a ticket, change its status, send a reply and forward a mail fr
 
   When a reply stops after step 1, an unsent draft stays in Puzzel, and the error text says so.
 
-**After writing.** Assign and status changes are confirmed by reading the ticket page again. If sending a reply fails unclearly (timeout, server error), PrizeBern looks for the sent email on the timeline. If it is not there, the action is marked `UNKNOWN` ("Unklar") and must be checked in Puzzel. **It is never sent again automatically.**
+**After writing.** Assign and status changes are confirmed by reading the ticket page again. After every reply, PrizeBern looks for the sent email on the timeline: at once, after 1.5 s and after 4 s. This also happens when Puzzel's answer was unclear (timeout, server error). If the mail is not there, the action is marked `UNKNOWN` ("Unklar") and must be checked in Puzzel. **It is never sent again automatically.**
 
 **Signature.** Because everyone shares one account, PrizeBern adds the name of the PrizeBern user who sends the reply to `custom_signature`:
 
@@ -243,7 +252,7 @@ AI reply drafts end with a greeting but no name or signature. Exactly where the 
 | `puzzel-login.ts` | Chromium login |
 | `puzzel-session.service.ts` | stored session, re-login, login pause, one Puzzel call chain at a time |
 | `puzzel-http-client.ts`, `puzzel-http-parse.ts`, `puzzel-html.ts` | reads (list, timeline, email text) and their parsing |
-| `puzzel-sync.service.ts`, `puzzel-sync-logic.ts`, `puzzle.scheduler.ts` | sync every 15 minutes |
+| `puzzel-sync.service.ts`, `puzzel-sync-logic.ts`, `puzzle.scheduler.ts` | sync every 5 minutes (`PUZZEL_SYNC_MINUTES`); analyses, searches and replies follow in a round of their own |
 | `puzzel-ai.service.ts` | the two AI calls: analysis, and the reply after the reservation search |
 | `puzzel-reply.service.ts`, `puzzel-reply.ts` | when a reply is written and what it may say ([PUZZEL-RESERVATION-SEARCH.md](PUZZEL-RESERVATION-SEARCH.md), section 8) |
 | `puzzel-reservation-decision.service.ts`, `puzzel-reservation-decision.ts` | which reservation a person confirmed or turned down, and the hit rate of the search (same document, section 11) |

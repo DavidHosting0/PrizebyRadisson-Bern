@@ -30,7 +30,7 @@ import {
   reservationState,
   type ReplyDueInput,
 } from './puzzel-reply';
-import { PuzzelReplyService, REPLIES_PER_RUN } from './puzzel-reply.service';
+import { PuzzelReplyService, REPLIES_PER_RUN, REPLY_PAUSE_MS, SHORT_REPLY_PAUSE_MS } from './puzzel-reply.service';
 import { messagesHash } from './puzzel-sync-logic';
 import { PuzzelSyncService } from './puzzel-sync.service';
 
@@ -186,7 +186,7 @@ test('replyInstructions: says what is known, never what was found', () => {
   ];
   const text = replyInstructions(details(requests, [result(0, 'found'), result(1, 'choose', 3)], { missingInfo: ['Firmenadresse'] }));
   assert.match(text, /1\. Kopie -- STAND Reservierung: bekannt \(resend_only\)/, 'a label from the mail stays one line');
-  assert.match(text, /Laut E-Mail: Mia Beispiel\n {3}Gewünschte Änderungen: address Weg 1, 3000 Bern \(neue Firma\)\n {3}Rechnung zusätzlich an: team@example\.com\n {3}Reservierung: bekannt\n/);
+  assert.match(text, /Laut E-Mail: Mia Beispiel\n {3}Gewünschte Änderungen: address Weg 1, 3000 Bern \(neue Firma\)\n {3}Auch an eine andere Adresse gewünscht: team@example\.com\n {3}Reservierung: bekannt\n/);
   assert.match(text, /2\. Rechnung Leo Muster[^]*Reservierung: unbekannt\. Es fehlt: An- oder Abreisedatum/);
   assert.match(text, /Es fehlt ausserdem: Firmenadresse/);
   assert.match(text, /Art der Antwort: ask_for_details/);
@@ -194,6 +194,22 @@ test('replyInstructions: says what is known, never what was found', () => {
   // Nothing of the reservation itself, and nothing about the sender check: the reply may go to a stranger.
   assert.doesNotMatch(text, /BEISPIEL, MIA|10\.11\.|410|0100000001|name_only|Absender passt/);
   assert.match(replyInstructions(details([], null)), /Anfragen: keine zu einer bestimmten Reservierung/);
+});
+
+test('replyInstructions: another address for the invoice is a wish, never something that was done', () => {
+  const to = (...values: string[]) => values.map((value) => ({ field: 'billing_email' as const, value, note: null }));
+  const both = replyInstructions(details([request(NAME_ONLY, { changes: to('buchhaltung@example.com', 'team@example.com'), sendTo: 'team@example.com' })], [result(0, 'found')]));
+  assert.match(both, /\n {3}Auch an eine andere Adresse gewünscht: team@example\.com, buchhaltung@example\.com\n/, 'each address once');
+  assert.doesNotMatch(both, /Gewünschte Änderungen|billing_email|zusätzlich an/);
+  assert.doesNotMatch(replyInstructions(details([request(NAME_ONLY)], [result(0, 'found')])), /andere Adresse/);
+  // Many write their own address among the billing data: that is where the reply goes.
+  const own = details([request(NAME_ONLY, { changes: to('Mia@Example.com') })], [result(0, 'found')]);
+  assert.doesNotMatch(replyInstructions(own, 'mia@example.com'), /andere Adresse/);
+  assert.match(replyInstructions(own, 'leo@example.com'), /andere Adresse gewünscht: Mia@Example\.com\n/);
+  const prompt = buildReplySystemPrompt('Test Hotel');
+  assert.match(prompt, /Nie schreiben, dass sie auch an diese Adresse geht oder ging\./);
+  assert.match(prompt, /bei Bedarf selbst weiterzuleiten/);
+  assert.doesNotMatch(prompt, /geht sie zusätzlich an eine andere Adresse/);
 });
 
 test('reply prompt and schema', () => {
@@ -325,7 +341,7 @@ test('replyDue: once per analysis, and again only for a draft that asks for some
 });
 
 test('PuzzelAiService: analysis without a reply, then the reply with its own prompt', async () => {
-  const calls: { module: string; system: string; user: string; schema: { required: string[] }; maxTokens: number; effort: string; cacheSystem: boolean }[] = [];
+  const calls: { module: string; system: string; user: string; schema: { required: string[] }; maxTokens: number; effort: string; cacheSystem: boolean; timeoutMs: number; maxRetries: number }[] = [];
   const claude = {
     json: async (module: string, opts: (typeof calls)[number]) => {
       calls.push({ ...opts, module });
@@ -339,6 +355,12 @@ test('PuzzelAiService: analysis without a reply, then the reply with its own pro
   assert.deepEqual(await ai.writeReply(input, details([request(NAME_ONLY)], [result(0, 'found')])), { kind: 'answer_only', text: 'Hallo', model: 'm' });
   assert.deepEqual(calls.map((c) => [c.module, c.effort, c.cacheSystem]), [['puzzelAnalysis', 'medium', true], ['puzzelAnalysis', 'medium', true]]);
   assert.match(calls[1].user, /Ende der Nachrichten\.\n\n--- STAND/);
+  // The guest's own address is no other one.
+  const mail = (direction: 'INBOUND' | 'OUTBOUND', fromAddress: string) => ({ direction, sentAtText: null, fromName: null, fromAddress, subject: null, bodyText: 'x', attachmentCount: 0 });
+  const billing = details([request(NAME_ONLY, { changes: ['mia@example.com', 'team@example.com'].map((value) => ({ field: 'billing_email' as const, value, note: null })) })], [result(0, 'found')]);
+  await ai.writeReply({ ...input, messages: [mail('INBOUND', 'mia@example.com'), mail('OUTBOUND', 'hotel@example.com')] }, billing);
+  assert.match(calls.pop()!.user, /andere Adresse gewünscht: team@example\.com\n/);
+  assert.deepEqual(calls.map((c) => [c.timeoutMs, c.maxRetries]), [[120_000, 1], [120_000, 1]], 'a call that hangs ends');
 
   const without = new PuzzelAiService({ json: async () => Promise.reject(new AiError('not_configured', 'kein Key')) } as never);
   await assert.rejects(without.writeReply(input, details([], null)), PuzzelAiNotConfiguredError);
@@ -602,4 +624,62 @@ test('writeDue: catches up a few per run, waits for the search, and pauses a tic
   const limited = setup([{}, {}], async () => Promise.reject(new AiError('rate_limited', 'zu viele')));
   assert.equal((await limited.service.writeDue()).length, 1, 'the next ticket would fail the same way');
   assert.equal(await limited.service.isDue('t0'), true, 'free failure: the next run tries again');
+});
+
+test('writeDue: the first one alone, then four at a time; it stops when three in a row fail', async () => {
+  let running = 0;
+  const atOnce: number[] = [];
+  const slow = setup(Array.from({ length: 9 }, (): TicketFixture => ({})), async () => {
+    atOnce.push(++running);
+    await new Promise((done) => setTimeout(done, 5));
+    running--;
+    return { kind: 'invoice_attached', text: 'Guten Tag', model: 'm' };
+  });
+  assert.deepEqual(await slow.service.writeDue(), []);
+  assert.deepEqual([slow.asked(), atOnce[0], atOnce[1], Math.max(...atOnce)], [9, 1, 1, 4]);
+
+  const confirmed = setup([{}, {}, { id: 'reads-emma', details: details([request(NAME_ONLY)], [stayOf(0, 'R1')]) }]);
+  await confirmed.service.writeDue();
+  assert.equal((confirmed.synced[0] as [string])[0], 'reads-emma', 'a new sign-in is needed once');
+
+  const many = Array.from({ length: 12 }, (): TicketFixture => ({}));
+  const down = setup(many, async () => Promise.reject(new AiError('api', 'nicht erreichbar')));
+  const warnings = await down.service.writeDue();
+  // Those already on their way still end.
+  assert.ok(down.asked() >= 3 && down.asked() <= 6, String(down.asked()));
+  assert.equal(warnings.length, down.asked());
+
+  const mixed = setup(many, async (n) => (n % 4 ? { kind: 'invoice_attached', text: 'Guten Tag', model: 'm' } : Promise.reject(new AiError('refused', 'abgelehnt'))));
+  await mixed.service.writeDue();
+  assert.equal(mixed.asked(), 12, 'single failures do not stop the others');
+});
+
+test('a failed reply waits an hour, but only five minutes when the AI was not reached', async () => {
+  const realNow = Date.now;
+  const isDueAfter = async (error: Error, ms: number) => {
+    const s = setup([{}], async () => Promise.reject(error));
+    await s.service.writeDue();
+    try {
+      Date.now = () => realNow() + ms;
+      return await s.service.isDue('t0');
+    } finally {
+      Date.now = realNow;
+    }
+  };
+  const MIN = 60_000;
+  for (const kind of ['api', 'timeout'] as const) {
+    assert.deepEqual([await isDueAfter(new AiError(kind, 'x'), SHORT_REPLY_PAUSE_MS - MIN), await isDueAfter(new AiError(kind, 'x'), SHORT_REPLY_PAUSE_MS + MIN)], [false, true], kind);
+  }
+  for (const e of [new AiError('refused', 'x'), new AiError('invalid_output', 'x'), new Error('database')]) {
+    assert.deepEqual([await isDueAfter(e, SHORT_REPLY_PAUSE_MS + MIN), await isDueAfter(e, REPLY_PAUSE_MS + MIN)], [false, true], e.message);
+  }
+});
+
+test('update: an empty text is a failure, unless the mail expects no answer', async () => {
+  const empty = setup([{}], async () => ({ kind: 'invoice_attached', text: null, model: 'm' }));
+  await assert.rejects(empty.service.update('t0'), (e: unknown) => e instanceof AiError && e.kind === 'invalid_output');
+  assert.deepEqual([empty.saved.length, empty.synced.length], [0, 0], 'the reply is still due');
+  const declined = setup([{}], async () => ({ kind: 'decline', text: null, model: 'm' }));
+  assert.equal(await declined.service.update('t0'), true);
+  assert.deepEqual([declined.saved[0].data.suggestedReply, declined.saved[0].data.details.replyKind], [null, 'decline']);
 });

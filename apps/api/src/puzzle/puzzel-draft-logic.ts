@@ -1,3 +1,7 @@
+import { requestsNeedingInvoice, type AnalysisDetails, type TicketTopic } from './puzzel-guest-request';
+import { leftWishes } from './puzzel-invoice-changes';
+import { latestMail } from './puzzel-sync-logic';
+
 /**
  * Rules for the prepared reply ("draft") of a Puzzel ticket: when one is made,
  * when a newer analysis replaces it, and how it shows on the page. The draft
@@ -77,6 +81,19 @@ export function planDraft(input: DraftPlanInput): DraftPlan {
   return hasText ? 'replace' : 'keep';
 }
 
+/**
+ * The guest has written again after the reply that was sent. sent: its action;
+ * result.emailId is the number Puzzel gave the mail, counted like the others.
+ * What the mailbox sends by itself is passed over (latestMail).
+ */
+export function guestWroteAgain(messages: { puzzelEmailId: number; direction: string; sentAt: Date | null }[], sent: { result: unknown; finishedAt: Date | null }): boolean {
+  const last = latestMail(messages);
+  if (last?.direction !== 'INBOUND') return false;
+  const emailId = Number((sent.result as { emailId?: unknown } | null)?.emailId);
+  if (emailId > 0) return last.puzzelEmailId > emailId;
+  return !!last.sentAt && !!sent.finishedAt && last.sentAt > sent.finishedAt;
+}
+
 /** One word for the page and the ticket list. */
 export type DraftState =
   | 'ready'
@@ -99,9 +116,12 @@ export function draftState(d: {
   /** The ticket's analysis is newer than the draft. */
   outdated: boolean;
   sendState: SendState;
+  /** It was sent, and the guest has written again since (guestWroteAgain). */
+  guestWroteAgain?: boolean;
 }): DraftState {
   if (d.sendState === 'pending') return 'sending';
-  if (d.sendState === 'sent') return 'sent';
+  // An open question must not look like an answered one.
+  if (d.sendState === 'sent') return d.guestWroteAgain ? 'superseded' : 'sent';
   if (d.sendState === 'unclear') return 'send_unclear';
   if (d.status === 'DISCARDED') return 'discarded';
   if (d.status === 'SUPERSEDED') return 'superseded';
@@ -117,6 +137,37 @@ export function draftState(d: {
 
 /** States in which a person can still change and send the draft. */
 export const EDITABLE_STATES: DraftState[] = ['ready', 'needs_invoice', 'invoice_running', 'invoice_failed', 'outdated', 'send_failed'];
+
+/** What the page proposes as the ticket's status after sending; the person can choose another. */
+export type SuggestedStatus = 'PENDING' | 'RESOLVED';
+
+const INVOICE_TOPICS: readonly TicketTopic[] = ['invoice', 'tax'];
+
+/** The hotel has more to do than to send the invoices, or nobody can tell. */
+function leavesWork(d: AnalysisDetails): boolean {
+  return (
+    !d.requests.length ||
+    // A refund, a complaint, a question: the reply mostly says that the hotel looks into it.
+    requestsNeedingInvoice(d.requests).length < d.requests.length ||
+    d.topics.some((t) => !INVOICE_TOPICS.includes(t)) ||
+    d.requests.some((r) => leftWishes(r).length > 0) ||
+    d.requestsLeftOut > 0 ||
+    // No invoice yet: the reply says that it follows.
+    d.invoiceGaps.some((g) => g.none)
+  );
+}
+
+/**
+ * Resolved only when the reply finishes the matter. invoiceMissing: a stay was
+ * added after the invoices were fetched. details: of the analysis the draft was
+ * written from, else null.
+ */
+export function suggestedStatus(d: { kind: string; invoiceStep: InvoiceStep; hasInvoiceFile: boolean; invoiceMissing?: boolean; details: AnalysisDetails | null }): SuggestedStatus {
+  if (d.kind === 'decline') return 'RESOLVED';
+  if (!d.details || d.invoiceMissing || leavesWork(d.details)) return 'PENDING';
+  const done = d.kind === 'answer_only' || (d.kind === 'invoice_attached' && d.invoiceStep === 'DONE' && d.hasInvoiceFile);
+  return done ? 'RESOLVED' : 'PENDING';
+}
 
 export const MAX_DRAFT_CHARS = 20_000;
 

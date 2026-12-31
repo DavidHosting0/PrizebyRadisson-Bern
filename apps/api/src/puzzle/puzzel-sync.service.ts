@@ -11,7 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiNotConfiguredError, PuzzelAiService, aiInputOf } from './puzzel-ai.service';
 import { AiError } from '../ai/claude.service';
 import { PuzzelDraftService } from './puzzel-draft.service';
-import { normalizeAnalysisDetails } from './puzzel-guest-request';
+import { normalizeAnalysisDetails, type AnalysisDetails } from './puzzel-guest-request';
 import { awaitsEmma } from './puzzel-reply';
 import { PuzzelReplyService, isGeneralAiFailure } from './puzzel-reply.service';
 import { PuzzelReservationSearchService } from './puzzel-reservation-search.service';
@@ -40,6 +40,7 @@ import {
   readPuzzelConfig,
   safeErrorText,
   ticketDataFromRow,
+  workThrough,
 } from './puzzel-sync-logic';
 
 type TeamLists = { team: PuzzelTeam; active: PuzzelListRow[]; closed: PuzzelListRow[] };
@@ -54,6 +55,14 @@ type CollectedLists = {
 
 /** Tickets looked up one by one per run when they vanished from the lists. */
 const MAX_LOOKUPS = 50;
+/** Tickets prepared at the same time: each one mostly waits for the AI and for EMMA. */
+const ANALYSES_AT_ONCE = 4;
+/** After this long a round starts no further ticket: the next one begins with the newest mails again. */
+const PREPARE_FOR_MS = 5 * 60_000;
+/** An AI answer that cannot be used is not asked for again at once: every try costs. */
+const RETRY_ANALYSIS_MS = 60 * 60_000;
+/** The AI is probably down when this many tickets in a row get no answer. */
+const MAX_FAILED_IN_ROW = 4;
 
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -70,11 +79,19 @@ function isSessionProblem(e: unknown): boolean {
 export class PuzzelSyncService implements OnModuleInit {
   private readonly log = new Logger(PuzzelSyncService.name);
   private readonly config = readPuzzelConfig();
-  private running: { runId: string; promise: Promise<void> } | null = null;
+  private running: { run: Promise<PuzzelSyncRun> } | null = null;
+  /** Tickets whose last analysis failed: not again before then, unless there is a new mail or a person asks. */
+  private readonly failedAnalyses = new Map<string, { hash: string; notBefore: number }>();
   /** Start of the last sync (manual or scheduled), so the schedule counts from there. */
   private lastStartedAt = 0;
   /** Analyses in progress per ticket, so two people opening a ticket cost one AI call. */
   private readonly analyzing = new Map<string, Promise<PuzzelTicketAnalysis>>();
+  /** The same for a missing search or reply of an analysed ticket. */
+  private readonly catchingUp = new Map<string, Promise<void>>();
+  /** The round of analyses, searches and replies that is going on; next: the sync that asks for another one. */
+  private preparing: { next: { runId: string; notes: string[] } | null } | null = null;
+  /** The last round ended because the AI takes no requests at all (key, credit, limit). */
+  private aiRefused = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -89,6 +106,11 @@ export class PuzzelSyncService implements OnModuleInit {
   /** A run still marked RUNNING after a restart can never finish. */
   async onModuleInit() {
     try {
+      // Up to 2026-12 an error could carry the browser's log, and with it the headers of the request.
+      await this.prisma.puzzelSyncRun.updateMany({
+        where: { error: { contains: 'Call log:' } },
+        data: { error: 'Verbindung zu Puzzel fehlgeschlagen (Einzelheiten entfernt).' },
+      });
       await this.prisma.puzzelSyncRun.updateMany({
         where: { status: PuzzelSyncRunStatus.RUNNING },
         data: {
@@ -112,18 +134,34 @@ export class PuzzelSyncService implements OnModuleInit {
     userId?: string,
   ): Promise<{ run: PuzzelSyncRun; alreadyRunning: boolean }> {
     if (this.running) {
-      const run = await this.prisma.puzzelSyncRun.findUniqueOrThrow({ where: { id: this.running.runId } });
-      return { run, alreadyRunning: true };
+      const { id } = await this.running.run;
+      return { run: await this.prisma.puzzelSyncRun.findUniqueOrThrow({ where: { id } }), alreadyRunning: true };
     }
-    const run = await this.prisma.puzzelSyncRun.create({
-      data: { trigger, triggeredByUserId: userId ?? null },
-    });
-    const promise = this.execute(run.id).finally(() => {
-      this.running = null;
-    });
-    this.running = { runId: run.id, promise };
+    // Taken before the first wait, so a click and the schedule cannot both start one.
+    const mine = { run: this.prisma.puzzelSyncRun.create({ data: { trigger, triggeredByUserId: userId ?? null } }).then((r) => r) };
+    this.running = mine;
     this.lastStartedAt = Date.now();
+    const done = () => {
+      if (this.running === mine) this.running = null;
+    };
+    let run: PuzzelSyncRun;
+    try {
+      run = await mine.run;
+    } catch (e) {
+      done();
+      throw e;
+    }
+    void this.execute(run.id).finally(done);
     return { run, alreadyRunning: false };
+  }
+
+  /** Is the AI reading this ticket right now? */
+  isAnalyzing(ticketId: string): boolean {
+    return this.analyzing.has(ticketId) || this.catchingUp.has(ticketId);
+  }
+
+  get aiStopped(): boolean {
+    return this.aiRefused;
   }
 
   /**
@@ -154,9 +192,6 @@ export class PuzzelSyncService implements OnModuleInit {
       await this.prisma.puzzelSyncRun.update({ where: { id: runId }, data: { ticketsSeen, ticketsUpdated } });
 
       messagesLoaded = await this.loadChangedMessages(warnings);
-      await this.analyzeChangedTickets(warnings);
-      await this.reservations.retryOpenTickets();
-      if (this.config.analysisBudget > 0) warnings.push(...(await this.replies.writeDue()));
       await this.drafts.supersedeInactive();
 
       await this.prisma.puzzelSyncRun.update({
@@ -173,6 +208,8 @@ export class PuzzelSyncService implements OnModuleInit {
       this.log.log(
         `[Puzzel] Sync fertig: ${ticketsSeen} Tickets gelesen, ${ticketsUpdated} neu oder geändert, ${messagesLoaded} E-Mails geladen`,
       );
+      // Not waited for: the AI needs minutes for many tickets, and the lists are read again meanwhile.
+      void this.prepare(runId, warnings);
     } catch (e) {
       this.log.warn(`[Puzzel] Sync fehlgeschlagen: ${safeErrorText(e)}`);
       await this.prisma.puzzelSyncRun
@@ -191,6 +228,36 @@ export class PuzzelSyncService implements OnModuleInit {
     }
   }
 
+  /**
+   * After a sync: analyses, searches in EMMA and replies for the tickets that
+   * need them. One round at a time; a sync that ends meanwhile gets the next one.
+   */
+  private async prepare(runId: string, notes: string[]): Promise<void> {
+    if (this.preparing) {
+      this.preparing.next = { runId, notes };
+      return;
+    }
+    const mine: NonNullable<PuzzelSyncService['preparing']> = { next: null };
+    this.preparing = mine;
+    const warnings: string[] = [];
+    try {
+      await this.analyzeChangedTickets(warnings);
+      await this.reservations.retryOpenTickets();
+      if (this.config.analysisBudget > 0) warnings.push(...(await this.replies.writeDue()));
+    } catch (e) {
+      warnings.push(`Vorbereiten abgebrochen (${safeErrorText(e, 120)}).`);
+    } finally {
+      this.preparing = null;
+    }
+    if (warnings.length) {
+      this.log.warn(`[Puzzel] ${warnings.length} Hinweise beim Vorbereiten, z. B.: ${warnings[0]}`);
+      await this.prisma.puzzelSyncRun
+        .update({ where: { id: runId }, data: { error: `Hinweise: ${[...notes, ...warnings].join(' | ')}`.slice(0, 2000) } })
+        .catch(() => undefined);
+    }
+    if (mine.next) void this.prepare(mine.next.runId, mine.next.notes);
+  }
+
   // -------------------------------------------------------------------------
   // Lists
   // -------------------------------------------------------------------------
@@ -200,7 +267,7 @@ export class PuzzelSyncService implements OnModuleInit {
       const warnings: string[] = [];
       const teams = await this.upsertTeams(page.teams);
       const enabled = teams.filter((t) => t.syncEnabled);
-      if (!enabled.length) warnings.push('Kein Puzzel-Team für den Sync eingeschaltet (Admin → Puzzle).');
+      if (!enabled.length) warnings.push('Kein Puzzel-Team für den Sync eingeschaltet (Admin → Puzzel).');
       const activeIds = statusIdsFor(page, PUZZEL_ACTIVE_STATUS_NAMES);
       const closedIds = statusIdsFor(page, PUZZEL_CLOSED_STATUS_NAMES);
       const cutoff = new Date(now.getTime() - this.config.closedDays * 24 * 3600_000);
@@ -302,8 +369,12 @@ export class PuzzelSyncService implements OnModuleInit {
       } else {
         // Before the ticket is changed: when this fails, the next sync does it again.
         if (teamId && existing.teamId !== teamId) await this.drafts.forgetReservations([existing.id]);
-        await this.prisma.puzzelTicket.update({ where: { id: existing.id }, data });
-        if (existing.listFingerprint !== data.listFingerprint) ticketsUpdated++;
+        // Changed from here while the lists were read: they may still show the state before that. The next sync has the new one.
+        const saved = await this.prisma.puzzelTicket.updateMany({
+          where: { id: existing.id, actions: { none: { OR: [{ finishedAt: { gte: now } }, { status: 'RUNNING' }] } } },
+          data,
+        });
+        if (saved.count && existing.listFingerprint !== data.listFingerprint) ticketsUpdated++;
       }
     };
 
@@ -429,12 +500,20 @@ export class PuzzelSyncService implements OnModuleInit {
       await this.analyzeTicket(ticketId);
       return { analyzed: true };
     }
-    if (!(await this.replies.isDue(ticketId))) return { analyzed: false };
-    const details = normalizeAnalysisDetails(ticket.analysis?.details);
+    let job = this.catchingUp.get(ticketId);
+    if (!job) {
+      if (!(await this.replies.isDue(ticketId))) return { analyzed: false };
+      job = this.catchUp(ticketId, normalizeAnalysisDetails(ticket.analysis?.details)).finally(() => this.catchingUp.delete(ticketId));
+      this.catchingUp.set(ticketId, job);
+    }
+    await job;
+    return { analyzed: true };
+  }
+
+  private async catchUp(ticketId: string, details: AnalysisDetails): Promise<void> {
     // Not searched yet, or EMMA did not answer then: maybe it does now.
     if (!details.reservationSearch || awaitsEmma(details)) await this.reservations.searchAfterAnalysis(ticketId);
     await this.replies.update(ticketId);
-    return { analyzed: true };
   }
 
   /** Tickets opened in Puzzel from this time on are analysed by the sync itself. */
@@ -516,27 +595,45 @@ export class PuzzelSyncService implements OnModuleInit {
         // Made before prepared replies: analyse again to get requests and a reply kind.
         !hasRequestsShape(t.analysis.details)),
     );
+    let asked = 0;
     let done = 0;
-    for (const t of maybeStale) {
-      if (done >= this.config.analysisBudget) break;
+    let failedInRow = 0;
+    let refused = false;
+    const until = Date.now() + PREPARE_FOR_MS;
+    await workThrough(maybeStale, ANALYSES_AT_ONCE, async (t) => {
       const messages = await this.prisma.puzzelTicketMessage.findMany({
         where: { ticketId: t.id },
         select: { puzzelEmailId: true, direction: true, bodyText: true },
       });
-      if (!messages.length) continue;
+      if (!messages.length) return;
       if (!analysisDue(t.analysis, messages)) {
         await this.prisma.puzzelTicketAnalysis.update({ where: { ticketId: t.id }, data: { updatedAt: new Date() } });
-        continue;
+        return;
       }
+      const hash = messagesHash(messages);
+      const failed = this.failedAnalyses.get(t.id);
+      if (failed && failed.hash === hash && failed.notBefore > Date.now()) return;
+      // A failed try costs as much as one that works, so it counts too.
+      if (asked >= this.config.analysisBudget || Date.now() > until) return false;
+      asked++;
       try {
         await this.analyzeTicket(t.id);
+        this.failedAnalyses.delete(t.id);
         done++;
+        failedInRow = 0;
       } catch (e) {
         warnings.push(`Ticket ${t.reference}: KI-Analyse oder Antwort fehlgeschlagen (${safeErrorText(e, 120)}).`);
         // No key, key rejected or limit reached: the next tickets would fail the same way.
-        if (isGeneralAiFailure(e)) break;
+        if (isGeneralAiFailure(e)) {
+          refused = true;
+          return false;
+        }
+        // The AI answered, but not with something usable: the same mails would give the same again.
+        if (e instanceof AiError && e.kind !== 'api' && e.kind !== 'timeout') this.failedAnalyses.set(t.id, { hash, notBefore: Date.now() + RETRY_ANALYSIS_MS });
+        else if (++failedInRow >= MAX_FAILED_IN_ROW) return false;
       }
-    }
+    });
+    this.aiRefused = refused;
     return done;
   }
 }

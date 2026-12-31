@@ -61,15 +61,24 @@ function where(page: Page): string {
   }
 }
 
+/** Waits until the element is there (isVisible answers at once, and a slow page then looks like one without the field). */
+function appears(loc: Locator, timeout: number): Promise<boolean> {
+  return loc.waitFor({ state: 'visible', timeout }).then(
+    () => true,
+    () => false,
+  );
+}
+
 async function loginRequired(page: Page): Promise<boolean> {
   if (LOGIN_URL_PATTERNS.some((re) => re.test(page.url()))) return true;
-  return page
-    .locator(
-      '#Input_Username:visible, #Input_Password:visible, #userNameInput:visible, #passwordInput:visible, input#i0116:visible, input#i0118:visible',
-    )
-    .first()
-    .isVisible({ timeout: 800 })
-    .catch(() => false);
+  return appears(
+    page
+      .locator(
+        '#Input_Username:visible, #Input_Password:visible, #userNameInput:visible, #passwordInput:visible, input#i0116:visible, input#i0118:visible',
+      )
+      .first(),
+    800,
+  );
 }
 
 /** Login pages change; try the known submit controls one after another. */
@@ -102,15 +111,21 @@ async function clickSubmit(page: Page, step: string, prepend: Locator[] = []): P
   throw new Error(`${step}: kein Weiter-Knopf gefunden (${where(page)})`);
 }
 
+const USER_FIELDS = '#Input_Username, input[name="Input.Username"], #userNameInput, input[name="UserName"], input[placeholder="someone@example.com"]';
+const PASSWORD_FIELDS = '#Input_Password, input[name="Input.Password"], #passwordInput, input#password, input[type="password"]';
+// Never a user name field: the code would be typed into it.
+const CODE_FIELDS = `:is(#challengeQuestionInput, input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="code" i], input[placeholder*="code" i], input[type="tel"], input[type="text"]):not(${USER_FIELDS})`;
+/** The first of these to appear says which step the page is at. */
+const KNOWN_FIELDS_MS = 15_000;
+
 async function runLoginSteps(page: Page, input: PuzzelLoginInput) {
   const progress = (m: string) => input.progress?.(m);
 
-  const userField = page
-    .locator(
-      '#Input_Username, input[name="Input.Username"], #userNameInput, input[name="UserName"], input[placeholder="someone@example.com"]',
-    )
-    .first();
-  if (await userField.isVisible({ timeout: 8000 }).catch(() => false)) {
+  const userField = page.locator(USER_FIELDS).first();
+  const passField = page.locator(PASSWORD_FIELDS).first();
+  const codeField = page.locator(CODE_FIELDS).first();
+  await appears(page.locator(`:is(${USER_FIELDS}, ${PASSWORD_FIELDS}):visible, ${CODE_FIELDS}:visible, #idSIButton9:visible`).first(), KNOWN_FIELDS_MS);
+  if (await userField.isVisible().catch(() => false)) {
     progress('Login 1/4: E-Mail');
     await userField.fill(input.email);
     await clickSubmit(page, 'Login 1/4');
@@ -120,37 +135,33 @@ async function runLoginSteps(page: Page, input: PuzzelLoginInput) {
   const adfsUserField = page
     .locator('#userNameInput, input[name="UserName"], input[placeholder="someone@example.com"]')
     .first();
-  if (await adfsUserField.isVisible({ timeout: 3000 }).catch(() => false)) {
+  if (await adfsUserField.isVisible().catch(() => false)) {
     progress('Login 2/4: E-Mail bei der Anmeldestelle');
     await adfsUserField.fill(input.email);
   }
 
-  const passField = page
-    .locator('#Input_Password, input[name="Input.Password"], #passwordInput, input#password, input[type="password"]')
-    .first();
-  if (await passField.isVisible({ timeout: 20000 }).catch(() => false)) {
+  // Neither the password nor the code field yet: the page is still on its way.
+  await appears(page.locator(`:is(${PASSWORD_FIELDS}):visible, ${CODE_FIELDS}:visible`).first(), KNOWN_FIELDS_MS);
+  if (await passField.isVisible().catch(() => false)) {
     progress('Login 3/4: Passwort');
     await passField.fill(input.password);
     await clickSubmit(page, 'Login 3/4');
     await sleep(2000);
   }
 
-  const otpField = page
-    .locator(
-      '#challengeQuestionInput, input[autocomplete="one-time-code"], input[name*="otp" i], input[name*="code" i], input[placeholder*="code" i], input[type="tel"], input[type="text"]',
-    )
-    .first();
-  if (input.totpSecret && (await otpField.isVisible({ timeout: 6000 }).catch(() => false))) {
+  // Not once Puzzel itself is open: its search field is no code field.
+  const arrived = hostOf(page.url()) === hostOf(input.baseUrl) && !(await loginRequired(page));
+  if (input.totpSecret && !arrived && (await appears(codeField, 6000))) {
     progress('Login 4/4: 2FA-Code');
     const code = generateSync({ secret: input.totpSecret.replace(/\s+/g, '').toUpperCase() });
-    await otpField.fill(code);
+    await codeField.fill(code);
     await clickSubmit(page, 'Login 4/4', [page.getByRole('button', { name: /verify|bestätigen|abschließen/i })]);
     await sleep(2500);
   }
 
   // Microsoft "Stay signed in?" prompt
   const staySignedIn = page.locator('#idSIButton9, #KmsiCheckboxField').first();
-  if (/login\.microsoft/i.test(page.url()) && (await staySignedIn.isVisible({ timeout: 1500 }).catch(() => false))) {
+  if (/login\.microsoft/i.test(page.url()) && (await appears(staySignedIn, 1500))) {
     await page.locator('#idSIButton9').first().click({ timeout: 5000 }).catch(() => undefined);
     await sleep(1500);
   }

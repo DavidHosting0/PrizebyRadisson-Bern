@@ -21,14 +21,25 @@ const FORWARDED_BODY = '<br><blockquote><p>Dear Reservations Team,</p><p>please 
 
 const details = (topics: AnalysisDetails['topics'], actions: string[] = []) => ({ topics, requests: actions.map((action) => coerceRequest({ action })) });
 
-test('only a pure request to confirm a reservation is for forwarding', () => {
+test('what is not about an invoice or a payment is for forwarding', () => {
+  for (const topic of ['complaint', 'cancellation', 'booking', 'lost_and_found', 'information', 'other'] as const) {
+    assert.equal(isForForwarding('SONSTIGES', details([topic])), true, topic);
+    for (const money of ['invoice', 'payment', 'refund', 'tax'] as const) assert.equal(isForForwarding('SONSTIGES', details([topic, money])), false, `${topic}, ${money}`);
+  }
+  assert.equal(isForForwarding('SONSTIGES', details(['cancellation'], ['cancellation', 'general_question'])), true);
+  assert.equal(isForForwarding('SONSTIGES', details(['cancellation'], ['cancellation', 'payment_refund'])), false, 'also a payment');
+  assert.equal(isForForwarding('SONSTIGES', details(['other'], ['unclear'])), false, 'unclear: ask, do not pass on');
+  assert.equal(isForForwarding('SPAM', details(['advertising'])), false);
+  assert.equal(isForForwarding('SPAM', details(['other'])), false);
+});
+
+test('a travel agency that wants a reservation confirmed is for forwarding', () => {
   assert.equal(isForForwarding('SONSTIGES', details(['reconfirmation'])), true);
   assert.equal(isForForwarding('SONSTIGES', details(['reconfirmation', 'payment', 'tax'])), true, 'agencies ask for the payment status and local taxes too');
   assert.equal(isForForwarding('SPAM', details(['reconfirmation'])), true);
-  for (const topic of ['invoice', 'refund', 'complaint', 'cancellation', 'lost_and_found'] as const) {
+  for (const topic of ['invoice', 'refund'] as const) {
     assert.equal(isForForwarding('SONSTIGES', details(['reconfirmation', topic])), false, topic);
   }
-  assert.equal(isForForwarding('SONSTIGES', details(['booking', 'reconfirmation'])), false, 'not the main topic');
   assert.equal(isForForwarding('SONSTIGES', details(['reconfirmation'], ['resend_only'])), false, 'an invoice is wanted');
   assert.equal(isForForwarding('RECHNUNG_ANGEFRAGT', details(['reconfirmation'])), false);
   assert.equal(isForForwarding('MEHRERE_RECHNUNGSANFRAGEN', details(['reconfirmation'])), false);
@@ -142,7 +153,7 @@ function setup(o: Setup = {}) {
     readTimelineEmails: async () => [
       { emailId: '700', direction: 'inbound' },
       ...(o.newerMail ? [{ emailId: '702', direction: 'inbound' }] : []),
-      ...(o.onTimeline && sent.length ? [{ emailId: '9001', direction: 'outbound' }] : []),
+      ...(o.onTimeline !== false && sent.length ? [{ emailId: '9001', direction: 'outbound' }] : []),
     ],
     openForwardDraft: async (_ref: string, url: string) => (calls.push(`draft ${url}`), o.draft ?? draftWith(FORWARDED_BODY)),
     openReplyDraft: async () => assert.fail('a forward never opens a reply'),
@@ -153,8 +164,11 @@ function setup(o: Setup = {}) {
     },
     updateTicket: async () => (calls.push('status'), o.updateTicket?.()),
   };
-  const match = (row: Record<string, any>, where: Record<string, any>) =>
-    Object.entries(where).every(([k, v]) => (v && typeof v === 'object' ? ('in' in v ? v.in.includes(row[k]) : 'not' in v ? row[k] !== v.not : true) : row[k] === v));
+  const match = (row: Record<string, any>, where: Record<string, any>): boolean =>
+    Object.entries(where).every(([k, v]) => {
+      if (k === 'OR') return v.some((w: Record<string, any>) => match(row, w));
+      return v && typeof v === 'object' ? ('path' in v ? row[k]?.[v.path[0]] === v.equals : 'in' in v ? v.in.includes(row[k]) : 'not' in v ? row[k] !== v.not : 'lt' in v ? row[k] < v.lt : true) : row[k] === v;
+    });
   const prisma = {
     puzzelSettings: { findUnique: async () => ({ actionsEnabled: true }) },
     puzzelTicket: { findUnique: async () => ticket, update: async ({ data }: any) => Object.assign(ticket, data) },
@@ -163,9 +177,12 @@ function setup(o: Setup = {}) {
     user: { findUnique: async () => ({ name: 'Anna Beispiel' }) },
     puzzelAction: {
       findUnique: async ({ where }: any) => rows.find((r) => match(r, where)) ?? null,
-      findFirst: async ({ where }: any) => rows.find((r) => match(r, where)) ?? null,
+      findFirst: async ({ where }: any) => {
+        const row = rows.find((r) => match(r, where));
+        return row ? { ...row, ticket } : null;
+      },
       findMany: async ({ where }: any) => rows.filter((r) => match(r, where)),
-      create: async ({ data }: any) => (rows.push({ id: `a${rows.length}`, status: 'QUEUED', ...data }), { ...rows.at(-1)! }),
+      create: async ({ data }: any) => (rows.push({ id: `a${rows.length}`, status: 'QUEUED', createdAt: new Date(), ...data }), { ...rows.at(-1)! }),
       update: async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id)!, data),
       updateMany: async ({ where, data }: any) => {
         const hit = rows.filter((r) => match(r, where));
@@ -173,11 +190,12 @@ function setup(o: Setup = {}) {
         return { count: hit.length };
       },
     },
-    $transaction: async (fn: any) => fn(prisma),
+    $transaction: async (fn: any) => fn({ ...prisma, $queryRaw: async () => [] }),
   };
   const session = { run: async (fn: any) => fn(client) };
   const service = new PuzzelActionsService(prisma as any, session as any, { loadTicketMessages: async () => undefined } as any, {} as any);
   (service as any).log = { log() {}, warn() {}, error() {} };
+  (service as any).waits = { save: [1], sentMail: [1, 1], queue: 1 };
   const user = { id: 'u1', role: 'RECEPTION', effectivePermissions: ['PUZZEL_TICKETS_WRITE'] } as any;
   const forward = async (key = 'click-0001') => {
     const action = await service.requestForward('t1', user, { seenStatus: 'OPEN', seenEmailId: 700 }, key);
@@ -240,8 +258,8 @@ test('nothing is opened in Puzzel when the ticket changed, has newer mails, or f
 
 test('an unclear answer: the timeline decides, else it stays unclear', async () => {
   const lost = () => { throw new PuzzelHttpError('timeout', 504); };
-  assert.equal((await setup({ send: lost, onTimeline: true }).forward()).status, 'SUCCEEDED');
-  const s = setup({ send: lost });
+  assert.equal((await setup({ send: lost }).forward()).status, 'SUCCEEDED');
+  const s = setup({ send: lost, onTimeline: false });
   const action = await s.forward();
   assert.equal(action.status, 'UNKNOWN');
   await assert.rejects(() => s.forward('click-0002'), /schon weitergeleitet, oder es ist unklar/);

@@ -31,6 +31,7 @@ import {
   checkUpload,
 } from './puzzel-attachments';
 import { FORWARD_STATUS, FORWARD_TO, buildForwardSend, isForwardPayload, wasForwarded, type ForwardPayload } from './puzzel-forward';
+import type { PuzzelTimelineEmail } from './puzzel-http-parse';
 import type { PuzzelHttpWriter } from './puzzel-http-writer';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { PuzzelSessionService } from './puzzel-session.service';
@@ -55,6 +56,8 @@ const HOLDS_ATTACHMENTS: PuzzelActionStatus[] = [
 const LEFTOVER_DRAFT = 'Ein leerer Antwort-Entwurf bleibt in Puzzel.';
 const LEFTOVER_DRAFT_FILES = 'Ein Antwort-Entwurf (evtl. mit Anhängen) bleibt in Puzzel.';
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
  * Assign, status change, reply and forward, requested in PrizeBern and carried
  * out in Puzzel. Each request is a PuzzelAction row; a worker in this process runs
@@ -67,6 +70,7 @@ const LEFTOVER_DRAFT_FILES = 'Ein Antwort-Entwurf (evtl. mit Anhängen) bleibt i
  *   user saw it (status, no newer emails); otherwise the action stops.
  * - A reply whose outcome is unclear becomes UNKNOWN and is never sent again
  *   automatically. The same goes for a forward (stored as a REPLY too).
+ *   Unclear is also a mail that Puzzel accepted but does not show in the ticket.
  * - A forward goes to FORWARD_TO only, once per mail.
  * - Logs carry ids and outcomes only, never email text or addresses.
  */
@@ -75,6 +79,11 @@ export class PuzzelActionsService implements OnModuleInit {
   private readonly log = new Logger(PuzzelActionsService.name);
   private draining = false;
   private again = false;
+  private retry?: NodeJS.Timeout;
+  /** Start of the API: what was queued before it is not carried out. */
+  private readonly startedAt = new Date();
+  /** Pauses in ms. save: between tries to store an outcome; sentMail: between looks for the sent mail; queue: after a database error. */
+  private readonly waits = { save: [1_000, 3_000, 10_000, 30_000], sentMail: [1_500, 2_500], queue: 5_000 };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -83,25 +92,41 @@ export class PuzzelActionsService implements OnModuleInit {
     private readonly drafts: PuzzelDraftService,
   ) {}
 
-  /** Actions cut off by a restart: replies become UNKNOWN, everything else FAILED. Nothing queued runs late. */
   async onModuleInit() {
     try {
-      const now = new Date();
-      await this.prisma.puzzelAction.updateMany({
-        where: { status: PuzzelActionStatus.RUNNING, type: PuzzelActionType.REPLY },
-        data: {
-          status: PuzzelActionStatus.UNKNOWN,
-          finishedAt: now,
-          error: 'Die API wurde während des Sendens neu gestartet. Bitte in Puzzel prüfen, ob die E-Mail raus ist.',
-        },
-      });
-      await this.prisma.puzzelAction.updateMany({
-        where: { status: { in: [PuzzelActionStatus.RUNNING, PuzzelActionStatus.QUEUED] } },
-        data: { status: PuzzelActionStatus.FAILED, finishedAt: now, error: 'Abgebrochen: Die API wurde neu gestartet.' },
-      });
+      await this.closeCutOff();
     } catch (e) {
-      this.log.warn(`[Puzzel] Offene Aktionen konnten nicht geschlossen werden: ${safeErrorText(e)}`);
+      this.tryLater(e);
     }
+  }
+
+  /**
+   * Actions that were cut off, and what waited before a restart: nothing runs
+   * late. Whatever surely sent nothing becomes FAILED, so its text and files can
+   * be sent again. A mail counts as that only with the mark { sending: false }
+   * (see drain and sendDraft); without one, e.g. from an older version, it may be out.
+   */
+  private async closeCutOff() {
+    const finishedAt = new Date();
+    const status = PuzzelActionStatus.RUNNING;
+    await this.prisma.puzzelAction.updateMany({
+      where: {
+        OR: [
+          { status: PuzzelActionStatus.QUEUED, createdAt: { lt: this.startedAt } },
+          { status, type: { not: PuzzelActionType.REPLY } },
+          { status, result: { path: ['sending'], equals: false } },
+        ],
+      },
+      data: { status: PuzzelActionStatus.FAILED, finishedAt, error: 'Die Aktion wurde unterbrochen, es wurde nichts gesendet. Bitte noch einmal versuchen.' },
+    });
+    await this.prisma.puzzelAction.updateMany({
+      where: { status },
+      data: {
+        status: PuzzelActionStatus.UNKNOWN,
+        finishedAt,
+        error: 'Das Senden wurde unterbrochen. Bitte in Puzzel prüfen, ob die E-Mail raus ist.',
+      },
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -154,18 +179,20 @@ export class PuzzelActionsService implements OnModuleInit {
     const attachmentIds = type === PuzzelActionType.REPLY ? ((payload.attachmentIds as string[] | undefined) ?? []) : [];
     if (attachmentIds.length) await this.assertAttachmentsUsable(ticketId, attachmentIds);
     const draftId = type === PuzzelActionType.REPLY && typeof payload.draftId === 'string' ? payload.draftId : null;
-    const busy = await this.prisma.puzzelAction.findFirst({
-      where: { ticketId, status: { in: [PuzzelActionStatus.QUEUED, PuzzelActionStatus.RUNNING] } },
-    });
-    if (busy) {
-      // The same request sent twice at once: the first one won.
-      if (busy.dedupeKey === dedupeKey && busy.requestedByUserId === user.id) return busy;
-      throw new ForbiddenException('Für dieses Ticket läuft schon eine Aktion');
-    }
 
     let action: PuzzelAction;
     try {
       action = await this.prisma.$transaction(async (tx) => {
+        // Two people at the same moment: the second one waits here, and then finds the first one's action.
+        await tx.$queryRaw`SELECT "id" FROM "PuzzelTicket" WHERE "id" = ${ticketId} FOR NO KEY UPDATE`;
+        const busy = await tx.puzzelAction.findFirst({
+          where: { ticketId, status: { in: [PuzzelActionStatus.QUEUED, PuzzelActionStatus.RUNNING] } },
+        });
+        if (busy) {
+          // The same request sent twice at once: the first one won.
+          if (busy.dedupeKey === dedupeKey && busy.requestedByUserId === user.id) return busy;
+          throw new ForbiddenException('Für dieses Ticket läuft schon eine Aktion');
+        }
         const created = await tx.puzzelAction.create({
           data: { ticketId, type, payload, dedupeKey, requestedByUserId: user.id },
         });
@@ -206,6 +233,9 @@ export class PuzzelActionsService implements OnModuleInit {
       });
     } catch (e) {
       if (e instanceof AttachmentError) throw new BadRequestException(e.message);
+      if (e instanceof ForbiddenException) throw e;
+      // It may be stored all the same, when only the database's answer was lost.
+      this.kick();
       // Double click raced past the lookup above.
       const raced = await this.prisma.puzzelAction.findUnique({ where: { dedupeKey } });
       if (raced) return raced;
@@ -360,55 +390,71 @@ export class PuzzelActionsService implements OnModuleInit {
     this.again = true;
     if (this.draining) return;
     this.draining = true;
-    void this.drain().finally(() => {
-      this.draining = false;
-    });
+    this.drain().catch((e) => this.tryLater(e));
+  }
+
+  private tryLater(e: unknown) {
+    this.log.error(`[Puzzel] Aktionen angehalten, nächster Versuch gleich: ${safeErrorText(e)}`);
+    clearTimeout(this.retry);
+    this.retry = setTimeout(() => this.kick(), this.waits.queue).unref();
   }
 
   private async drain() {
-    while (this.again) {
-      this.again = false;
-      for (;;) {
-        const next = await this.prisma.puzzelAction.findFirst({
-          where: { status: PuzzelActionStatus.QUEUED },
-          orderBy: { createdAt: 'asc' },
-        });
-        if (!next) break;
-        const claimed = await this.prisma.puzzelAction.updateMany({
-          where: { id: next.id, status: PuzzelActionStatus.QUEUED },
-          data: { status: PuzzelActionStatus.RUNNING, startedAt: new Date() },
-        });
-        if (!claimed.count) continue;
-        await this.execute(next).catch((e) => this.log.error(`[Puzzel] Aktion ${next.id}: ${safeErrorText(e)}`));
+    try {
+      // Nothing runs at this point: what still says so could not store its outcome.
+      await this.closeCutOff();
+      while (this.again) {
+        this.again = false;
+        for (;;) {
+          const next = await this.prisma.puzzelAction.findFirst({
+            where: { status: PuzzelActionStatus.QUEUED },
+            orderBy: { createdAt: 'asc' },
+            include: { ticket: { select: { id: true, reference: true } } },
+          });
+          if (!next) break;
+          const claimed = await this.prisma.puzzelAction.updateMany({
+            where: { id: next.id, status: PuzzelActionStatus.QUEUED },
+            data: { status: PuzzelActionStatus.RUNNING, startedAt: new Date(), result: { sending: false } },
+          });
+          if (!claimed.count) continue;
+          await this.execute(next, next.ticket);
+        }
       }
+    } finally {
+      this.draining = false;
     }
   }
 
-  private async execute(action: PuzzelAction) {
-    const ticket = await this.prisma.puzzelTicket.findUnique({
-      where: { id: action.ticketId },
-      select: { id: true, reference: true },
-    });
-    if (!ticket) {
-      await this.finish(action.id, PuzzelActionStatus.FAILED, null, 'Ticket nicht mehr vorhanden');
-      return;
-    }
+  /** Throws only when the outcome could not be stored. */
+  private async execute(action: PuzzelAction, ticket: TicketRef) {
+    let result: ActionResult;
     try {
-      const result = await this.session.run((client) => this.carryOut(client, action, ticket));
-      await this.finish(action.id, PuzzelActionStatus.SUCCEEDED, result, null);
-      await this.applyLocally(action, ticket, result);
+      result = await this.session.run((client) => this.carryOut(client, action, ticket));
     } catch (e) {
       const unknown = e instanceof ActionUnknownError;
       const details = e instanceof ActionFailedError && e.details ? e.details : null;
-      await this.finish(action.id, unknown ? PuzzelActionStatus.UNKNOWN : PuzzelActionStatus.FAILED, details, safeErrorText(e));
+      await this.finish(action.id, unknown ? PuzzelActionStatus.UNKNOWN : PuzzelActionStatus.FAILED, details, safeErrorText(e, 600));
+      // Not before: the session runs one job at a time.
+      if (details?.newMails) await this.loadMails(action, ticket);
+      return;
     }
+    // Outside the try: what Puzzel has done is never stored as failed.
+    await this.finish(action.id, PuzzelActionStatus.SUCCEEDED, result, null);
+    await this.applyLocally(action, ticket, result);
   }
 
   private async finish(id: string, status: PuzzelActionStatus, result: ActionResult | null, error: string | null) {
-    await this.prisma.puzzelAction.update({
-      where: { id },
-      data: { status, finishedAt: new Date(), error, ...(result ? { result } : {}) },
-    });
+    const data = { status, finishedAt: new Date(), error, ...(result ? { result } : {}) };
+    for (let tries = 0; ; tries++) {
+      try {
+        await this.prisma.puzzelAction.updateMany({ where: { id }, data });
+        break;
+      } catch (e) {
+        this.log.warn(`[Puzzel] Aktion ${id}: ${status} nicht gespeichert: ${safeErrorText(e)}`);
+        if (tries >= this.waits.save.length) throw e;
+        await sleep(this.waits.save[tries]);
+      }
+    }
     // Sent or maybe sent: the files are not needed again. After a clear failure they stay for a retry.
     if (status === PuzzelActionStatus.SUCCEEDED || status === PuzzelActionStatus.UNKNOWN) {
       await this.prisma.puzzelAttachment
@@ -423,11 +469,11 @@ export class PuzzelActionsService implements OnModuleInit {
       case PuzzelActionType.ASSIGN:
         return this.assign(client, ticket.reference);
       case PuzzelActionType.STATUS:
-        return this.changeStatus(client, ticket.reference, action.payload as unknown as StatusPayload);
+        return this.changeStatus(client, ticket, action.payload as unknown as StatusPayload);
       case PuzzelActionType.REPLY:
         return isForwardPayload(action.payload)
           ? this.forward(client, ticket, action.payload, action)
-          : this.reply(client, ticket.reference, action.payload as unknown as ReplyPayload, action);
+          : this.reply(client, ticket, action.payload as unknown as ReplyPayload, action);
       default:
         throw new ActionFailedError(`Unbekannte Aktion ${String(action.type)}`);
     }
@@ -478,37 +524,50 @@ export class PuzzelActionsService implements OnModuleInit {
     return { puzzelUserId: own, assignedName, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) };
   }
 
-  private async changeStatus(client: PuzzelHttpWriter, ref: string, payload: StatusPayload): Promise<ActionResult> {
+  private async changeStatus(client: PuzzelHttpWriter, ticket: TicketRef, payload: StatusPayload): Promise<ActionResult> {
+    const ref = ticket.reference;
     const target = statusName(payload.status);
     const { form } = await client.loadTicketPage(ref);
     if (form.status === target) return { status: payload.status, already: true };
     if (statusChangedMeanwhile(form.status, payload.seenStatus)) {
+      await this.keepStatus(ticket, form.status);
       throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${form.status}“). Bitte neu laden.`);
     }
     const w = await this.writeAndConfirm(client, ref, buildKeyFormUpdate(form, { status: target }), (p) => p.form.status === target);
     return { status: payload.status, ...(w.confirmedAfterError ? { confirmedAfterError: true } : {}) };
   }
 
+  /** The action stops because Puzzel shows another status: store it, so the ticket shows it once it is loaded again. */
+  private async keepStatus(ticket: TicketRef, formStatus: string) {
+    const status = appStatusFromName(formStatus);
+    if (!status) return;
+    await this.prisma.puzzelTicket
+      .update({ where: { id: ticket.id }, data: { status } })
+      .catch((e) => this.log.warn(`[Puzzel] Ticket ${ticket.reference}: Status nicht gespeichert: ${safeErrorText(e)}`));
+  }
+
   /** Before a mail is opened: who signs it, and the ticket must still look the way that person saw it. */
-  private async readyToSend(client: PuzzelHttpWriter, ref: string, payload: Pick<ReplyPayload, 'seenStatus' | 'seenEmailId'>, action: PuzzelAction) {
+  private async readyToSend(client: PuzzelHttpWriter, ticket: TicketRef, payload: Pick<ReplyPayload, 'seenStatus' | 'seenEmailId'>, action: PuzzelAction) {
     // One Puzzel account for everyone: the signature names the PrizeBern user who sends.
     const signer = await this.prisma.user.findUnique({ where: { id: action.requestedByUserId }, select: { name: true } });
     const signedAs = signer?.name.trim() ?? '';
     if (!signedAs) throw new ActionFailedError('Kein Name für die Signatur gefunden. Nicht gesendet.');
-    const page = await client.loadTicketPage(ref);
+    const page = await client.loadTicketPage(ticket.reference);
     if (statusChangedMeanwhile(page.form.status, payload.seenStatus)) {
+      await this.keepStatus(ticket, page.form.status);
       throw new ActionFailedError(`Der Status wurde in Puzzel inzwischen geändert (jetzt „${page.form.status}“). Nicht gesendet.`);
     }
-    const newer = emailsNewerThan(await client.readTimelineEmails(ref), payload.seenEmailId);
+    const newer = emailsNewerThan(await client.readTimelineEmails(ticket.reference), payload.seenEmailId);
     if (newer.length) {
-      throw new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und noch einmal prüfen.');
+      throw new ActionFailedError('In Puzzel gibt es neue E-Mails zu diesem Ticket. Nicht gesendet; bitte neu laden und noch einmal prüfen.', { newMails: true });
     }
     return { signedAs, page };
   }
 
-  private async reply(client: PuzzelHttpWriter, ref: string, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
+  private async reply(client: PuzzelHttpWriter, ticket: TicketRef, payload: ReplyPayload, action: PuzzelAction): Promise<ActionResult> {
+    const ref = ticket.reference;
     const attachments = await this.attachmentsFor(action.id, payload.attachmentIds ?? []);
-    const { signedAs, page } = await this.readyToSend(client, ref, payload, action);
+    const { signedAs, page } = await this.readyToSend(client, ticket, payload, action);
     const { channelIds } = page;
     if (channelIds.length !== 1) {
       throw new ActionFailedError(channelIds.length ? 'Puzzel bietet mehrere Antwort-Kanäle an. Nicht gesendet.' : 'Kein Antwort-Kanal gefunden. Nicht gesendet.');
@@ -538,7 +597,7 @@ export class PuzzelActionsService implements OnModuleInit {
     const leftover = attachments.length ? LEFTOVER_DRAFT_FILES : LEFTOVER_DRAFT;
     const emailId = draft.sendUrl.split('/').pop() ?? '';
     const body = buildReplySend(draft, replyTextToHtml(payload.text), statusName(payload.newStatus), signedAs);
-    return this.sendDraft(client, ref, draft, body, { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length }, leftover);
+    return this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, attachments: attachments.length }, leftover);
   }
 
   /**
@@ -553,7 +612,7 @@ export class PuzzelActionsService implements OnModuleInit {
       select: { fromName: true, fromAddress: true, sentAtText: true, subject: true, bodyText: true },
     });
     if (!mail?.bodyText.trim()) throw new ActionFailedError('Der Text der E-Mail fehlt. Bitte die E-Mails neu laden. Nicht weitergeleitet.');
-    const { signedAs, page } = await this.readyToSend(client, ref, payload, action);
+    const { signedAs, page } = await this.readyToSend(client, ticket, payload, action);
     const url = pickForwardUrl(page.forwardUrls, payload.emailId);
     if (!url) throw new ActionFailedError('Puzzel bietet das Weiterleiten hier nicht eindeutig an. Nicht weitergeleitet.');
 
@@ -565,7 +624,7 @@ export class PuzzelActionsService implements OnModuleInit {
     }
     const emailId = draft.sendUrl.split('/').pop() ?? '';
     const body = buildForwardSend(draft, mail, payload, statusName(payload.newStatus), signedAs);
-    const done = await this.sendDraft(client, ref, draft, body, { emailId, newStatus: payload.newStatus, signedAs, forwardedTo: payload.to.join(', ') }, LEFTOVER_DRAFT);
+    const done = await this.sendDraft(client, ref, action, draft, body, { emailId, newStatus: payload.newStatus, signedAs, forwardedTo: payload.to.join(', ') }, LEFTOVER_DRAFT);
     await this.makeSureOfStatus(client, ref, payload.newStatus);
     return done;
   }
@@ -589,19 +648,30 @@ export class PuzzelActionsService implements OnModuleInit {
     }
   }
 
-  /** Send an open draft. Without a clear answer the timeline decides whether it went out. */
-  private async sendDraft(client: PuzzelHttpWriter, ref: string, draft: PuzzelDraft, body: string, done: ActionResult & { emailId: string }, leftover: string): Promise<ActionResult> {
+  /** Send an open draft. Whatever Puzzel answers, unless it refuses: the timeline decides whether the mail went out. */
+  private async sendDraft(
+    client: PuzzelHttpWriter,
+    ref: string,
+    action: PuzzelAction,
+    draft: PuzzelDraft,
+    body: string,
+    done: ActionResult & { emailId: string },
+    leftover: string,
+  ): Promise<ActionResult> {
+    // For closeCutOff: from here on the mail may be out. It says nothing once the action is finished.
+    try {
+      await this.prisma.puzzelAction.update({ where: { id: action.id }, data: { result: { sending: true } } });
+    } catch (e) {
+      this.log.warn(`[Puzzel] Aktion ${action.id}: vor dem Senden angehalten: ${safeErrorText(e)}`);
+      throw new ActionFailedError(`Die Datenbank hat nicht geantwortet. Nicht gesendet, bitte noch einmal versuchen. ${leftover}`);
+    }
     try {
       await client.sendReply(draft, body);
     } catch (e) {
       if (writeSurelyNotDone(e)) {
         throw new ActionFailedError(`Puzzel hat das Senden abgelehnt (${safeErrorText(e)}). Nicht gesendet. ${leftover}`);
       }
-      const sent = await client
-        .readTimelineEmails(ref)
-        .then((emails) => emails.some((x) => x.emailId === done.emailId && x.direction === 'outbound'))
-        .catch(() => false);
-      if (sent) {
+      if (await this.findSent(client, ref, (x) => x.emailId === done.emailId)) {
         this.log.warn(`[Puzzel] Ticket ${ref}: Antwort auf das Senden unklar (${safeErrorText(e)}), E-Mail im Verlauf gefunden`);
         return { ...done, confirmedAfterError: true };
       }
@@ -609,7 +679,32 @@ export class PuzzelActionsService implements OnModuleInit {
         `Unklar, ob die E-Mail gesendet wurde (${safeErrorText(e)}). Bitte in Puzzel prüfen; sie wird nicht automatisch erneut gesendet.`,
       );
     }
+    // Puzzel may answer 2xx with a script that only shows an error.
+    const { seenEmailId } = action.payload as unknown as Pick<ReplyPayload, 'seenEmailId'>;
+    if ((await this.findSent(client, ref, (x) => x.emailId === done.emailId || emailsNewerThan([x], seenEmailId).length > 0)) === false) {
+      throw new ActionUnknownError(
+        'Puzzel hat die E-Mail angenommen, zeigt sie im Ticket aber nicht an. Bitte in Puzzel prüfen, ob sie raus ist; sie wird nicht automatisch erneut gesendet.',
+      );
+    }
     return done;
+  }
+
+  /** Does the ticket show the mail as sent? It may take Puzzel a moment. Null when the timeline could not be read. */
+  private async findSent(client: PuzzelHttpWriter, ref: string, isIt: (mail: PuzzelTimelineEmail) => boolean): Promise<boolean | null> {
+    let read = false;
+    for (const wait of [0, ...this.waits.sentMail]) {
+      if (wait) await sleep(wait);
+      try {
+        const mails = await client.readTimelineEmails(ref);
+        if (mails.some((x) => x.direction === 'outbound' && isIt(x))) return true;
+        read = true;
+      } catch (e) {
+        // Not again: with an expired session every try would be a new login.
+        this.log.warn(`[Puzzel] Ticket ${ref}: Verlauf nach dem Senden nicht gelesen: ${safeErrorText(e)}`);
+        break;
+      }
+    }
+    return read ? false : null;
   }
 
   /** The reply's files with content, in the order the user attached them. */
@@ -640,9 +735,15 @@ export class PuzzelActionsService implements OnModuleInit {
         const status = appStatusFromName(String(result.status ?? result.newStatus ?? '').toLowerCase());
         if (status) await this.prisma.puzzelTicket.update({ where: { id: ticket.id }, data: { status } });
       }
-      if (action.type === PuzzelActionType.REPLY) await this.sync.loadTicketMessages(ticket.id);
     } catch (e) {
       this.log.warn(`[Puzzel] Aktion ${action.id}: lokale Aktualisierung fehlgeschlagen: ${safeErrorText(e)}`);
     }
+    if (action.type === PuzzelActionType.REPLY) await this.loadMails(action, ticket);
+  }
+
+  private async loadMails(action: PuzzelAction, ticket: TicketRef) {
+    await this.sync
+      .loadTicketMessages(ticket.id)
+      .catch((e) => this.log.warn(`[Puzzel] Aktion ${action.id}: E-Mails nicht geladen: ${safeErrorText(e)}`));
   }
 }

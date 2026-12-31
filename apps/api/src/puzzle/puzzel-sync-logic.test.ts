@@ -109,6 +109,18 @@ test('safeErrorText drops query strings and keeps one short line', () => {
   assert.equal(safeErrorText('x'.repeat(500)).length, 300);
 });
 
+test('safeErrorText never holds the session of the shared account', () => {
+  // As Playwright writes it, with its colour codes.
+  const timeout = 'apiRequestContext.fetch: Timeout 60000ms exceeded.\nCall log:\n\u001b[2m  - → GET https://puzzel.example/tickets\u001b[22m\n\u001b[2m    - X-CSRF-Token: SECRET\u001b[22m\n\u001b[2m    - cookie: _case_session=SECRET\u001b[22m\n';
+  assert.equal(safeErrorText(new Error(timeout), 1000), 'apiRequestContext.fetch: Timeout 60000ms exceeded.');
+  assert.equal(safeErrorText('failed\ncookie: a=SECRET; b=SECRET\nX-CSRF-Token: SECRET\nAuthorization: Bearer SECRET\nhost: x'), 'failed cookie: … X-CSRF-Token: … Authorization: … host: x');
+  assert.equal(safeErrorText('{"set-cookie":"a=SECRET; path=/"}'), '{"set-cookie: …');
+  assert.equal(safeErrorText('\u001b[31mPuzzel\u001b[0m\u0000 did not answer'), 'Puzzel did not answer');
+  const start = Date.now();
+  assert.equal(safeErrorText(`a${' '.repeat(100_000)}b`), 'a b');
+  assert.ok(Date.now() - start < 1000, 'a long text must not hold up the API');
+});
+
 test('readPuzzelConfig falls back to safe defaults', () => {
   const c = readPuzzelConfig({ PUZZEL_TIMEZONE: 'Mars/Base', PUZZEL_CLOSED_DAYS: 'abc', PUZZEL_MESSAGE_BUDGET: '9999' });
   assert.equal(c.timeZone, 'Europe/Zurich');

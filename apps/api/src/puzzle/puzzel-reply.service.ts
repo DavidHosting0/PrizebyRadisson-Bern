@@ -9,8 +9,9 @@ import { isForForwarding } from './puzzel-forward';
 import { PuzzelDraftService } from './puzzel-draft.service';
 import { normalizeAnalysisDetails, type AnalysisDetails } from './puzzel-guest-request';
 import type { PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
+import { isConfirmed } from './puzzel-reservation-decision';
 import { awaitsEmma, expectsNoReply, needsReservation, replyBasis, replyDue, type WrittenReply } from './puzzel-reply';
-import { ACTIVE_TICKET_STATUSES, fitsMails, latestMail, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, fitsMails, latestMail, readPuzzelConfig, safeErrorText, workThrough } from './puzzel-sync-logic';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 
 /**
@@ -23,9 +24,16 @@ import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
  */
 
 /** Replies caught up per sync run. */
-export const REPLIES_PER_RUN = 5;
+export const REPLIES_PER_RUN = 25;
+/** Written at the same time: each one mostly waits for the AI. */
+const REPLIES_AT_ONCE = 4;
+/** The AI or EMMA is probably down when this many tickets in a row fail. */
+const MAX_FAILED_IN_ROW = 3;
 /** After a failed reply only a person's click tries again within this time: each try can cost money. */
 export const REPLY_PAUSE_MS = 3600_000;
+/** Shorter when the AI was not reached or too slow: that passes, and the next try may well work. */
+export const SHORT_REPLY_PAUSE_MS = 5 * 60_000;
+const PASSING_FAILURES: readonly AiErrorKind[] = ['api', 'timeout'];
 /** Failures that hit every ticket alike and cost nothing: no pause, but the sync stops asking. */
 const GENERAL_FAILURES: readonly AiErrorKind[] = ['not_configured', 'auth', 'rate_limited'];
 
@@ -84,6 +92,9 @@ function isReplyDue(t: TicketState, details: AnalysisDetails, force = false): bo
     draft: draft && { kind: draft.kind, sameMails: draft.messagesHash === analysis.messagesHash },
   });
 }
+
+/** Before its reply is written, the invoices of the confirmed stays are looked at in EMMA. */
+const readsInvoices = (t: TicketState): boolean => !!normalizeAnalysisDetails(t.analysis?.details).reservationSearch?.results.some(isConfirmed);
 
 const NO_REPLY: WrittenReply = { kind: 'decline', text: null };
 type AnalysisVersion = { messagesHash: string; updatedAt: Date };
@@ -181,10 +192,13 @@ export class PuzzelReplyService {
     try {
       const hotel = await this.settings.get();
       const reply = await this.ai.writeReply(aiInputOf(ticket, { homeTeam: this.config.defaultTeamName, homeHotel: hotel.name }), details);
+      // Kept as it is, the ticket would count as done without a reply.
+      if (!reply.text && reply.kind !== 'decline') throw new AiError('invalid_output', 'Die KI hat keinen Antworttext geliefert.');
       this.pausedUntil.delete(ticketId);
       return reply;
     } catch (e) {
-      if (!isGeneralAiFailure(e)) this.pausedUntil.set(ticketId, Date.now() + REPLY_PAUSE_MS);
+      const passing = e instanceof AiError && PASSING_FAILURES.includes(e.kind);
+      if (!isGeneralAiFailure(e)) this.pausedUntil.set(ticketId, Date.now() + (passing ? SHORT_REPLY_PAUSE_MS : REPLY_PAUSE_MS));
       throw e;
     }
   }
@@ -221,7 +235,7 @@ export class PuzzelReplyService {
 
   /**
    * For the sync: write replies that are still missing or have become wrong,
-   * a few per run. Never throws; returns warnings for the sync run.
+   * a few at a time. Never throws; returns warnings for the sync run.
    */
   async writeDue(): Promise<string[]> {
     const warnings: string[] = [];
@@ -234,15 +248,22 @@ export class PuzzelReplyService {
       const due: TicketState[] = [];
       for (const t of tickets) if (this.wanted(t) && !(await this.waitsForEmma(t))) due.push(t);
       if (!due.length || !(await this.ai.isConfigured())) return warnings;
-      for (const t of due.slice(0, REPLIES_PER_RUN)) {
+      let failedInRow = 0;
+      const write = async (t: TicketState): Promise<boolean> => {
         try {
           await this.update(t.id);
+          failedInRow = 0;
+          return true;
         } catch (e) {
           warnings.push(`Ticket ${t.reference}: Antwort nicht vorbereitet (${safeErrorText(e, 120)}).`);
           // The next tickets would fail the same way.
-          if (isGeneralAiFailure(e)) break;
+          return !isGeneralAiFailure(e) && ++failedInRow < MAX_FAILED_IN_ROW;
         }
-      }
+      };
+      // One goes alone, best one whose invoices are read: EMMA then needs one new sign-in at most, and the others find the prompt in the AI's cache.
+      const now = due.slice(0, REPLIES_PER_RUN);
+      const first = now.find(readsInvoices) ?? now[0];
+      if (await write(first)) await workThrough(now.filter((t) => t !== first), REPLIES_AT_ONCE, write);
     } catch (e) {
       this.log.warn(`[Puzzel] Fehlende Antworten nicht nachgeholt: ${safeErrorText(e)}`);
     }

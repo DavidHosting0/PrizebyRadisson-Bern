@@ -12,7 +12,7 @@ import {
   type ReservationKeys,
   type StoredSearchResult,
 } from './puzzel-guest-request';
-import { cleanDraftText, draftState, planDraft, sendStateOf, type DraftPlanInput } from './puzzel-draft-logic';
+import { cleanDraftText, draftState, guestWroteAgain, planDraft, sendStateOf, suggestedStatus, type DraftPlanInput } from './puzzel-draft-logic';
 import { CONFIRM_NOTE, NOT_CONNECTED_NOTE, NotConnectedInvoiceBridge, leftOutRequestsNote, runInvoiceStep, type PuzzelInvoiceBridge } from './puzzel-invoice-bridge';
 import { readEach } from './puzzel-sync-logic';
 import { buildSearchPlan, findReservation, lastNameOf, runSearchPlan } from './puzzel-search-plan';
@@ -266,9 +266,53 @@ test('draftState names what the person has to do next', () => {
   assert.equal(draftState({ ...base, sendState: 'failed' }), 'send_failed');
   assert.equal(draftState({ ...base, sendState: 'pending', outdated: true }), 'sending');
   assert.equal(draftState({ ...base, sendState: 'sent', status: 'SUPERSEDED' }), 'sent');
+  assert.equal(draftState({ ...base, sendState: 'sent', guestWroteAgain: true }), 'superseded', 'the new mail is not answered');
+  assert.equal(draftState({ ...base, sendState: 'unclear', guestWroteAgain: true }), 'send_unclear');
   assert.equal(draftState({ ...base, status: 'DISCARDED' }), 'discarded');
   assert.equal(sendStateOf('SUCCEEDED'), 'sent');
   assert.equal(sendStateOf(undefined), 'none');
+});
+
+test('guestWroteAgain: a newer mail of the guest than the reply that was sent', () => {
+  const at = (time: string) => new Date(`2027-01-05T${time}:00.000Z`);
+  const mail = (puzzelEmailId: number, direction: string, time: string) => ({ puzzelEmailId, direction, sentAt: at(time) });
+  const answered = [mail(1, 'INBOUND', '08:00'), mail(2, 'OUTBOUND', '09:00')];
+  const sent = { result: { emailId: '2' }, finishedAt: at('09:00') };
+  assert.equal(guestWroteAgain(answered, sent), false);
+  assert.equal(guestWroteAgain([answered[0]], sent), false, 'our reply is not loaded yet');
+  assert.equal(guestWroteAgain([...answered, mail(3, 'INBOUND', '10:00')], sent), true);
+  assert.equal(guestWroteAgain([...answered, mail(3, 'INBOUND', '10:00'), mail(4, 'OUTBOUND', '10:01')], sent), true, 'only the automatic confirmation came after it');
+  assert.equal(guestWroteAgain([...answered, mail(3, 'INBOUND', '10:00'), mail(4, 'OUTBOUND', '11:00')], sent), false, 'somebody answered in Puzzel');
+  assert.equal(guestWroteAgain([mail(1, 'INBOUND', '08:59'), mail(2, 'OUTBOUND', '09:00')], sent), false, 'answered within a minute');
+  // Older actions may not have the number of the mail.
+  const byTime = { result: null, finishedAt: at('09:00') };
+  assert.deepEqual([guestWroteAgain([...answered, mail(3, 'INBOUND', '10:00')], byTime), guestWroteAgain([answered[0]], byTime)], [true, false]);
+  assert.equal(guestWroteAgain([], byTime), false);
+});
+
+test('suggestedStatus: resolved only when the reply finishes the matter', () => {
+  const analysis = (over: object = {}, wish: object = {}) =>
+    normalizeAnalysisDetails({ schemaVersion: 3, topics: ['invoice'], requests: [{ action: 'resend_only', label: 'x', reservation: emptyReservation(), changes: [], ...wish }], ...over });
+  const status = (details: ReturnType<typeof analysis> | null, over: Partial<Parameters<typeof suggestedStatus>[0]> = {}) =>
+    suggestedStatus({ kind: 'invoice_attached', invoiceStep: 'DONE', hasInvoiceFile: true, details, ...over });
+  assert.equal(status(analysis()), 'RESOLVED');
+  assert.equal(status(analysis({ topics: [] })), 'RESOLVED', 'older analyses have no topics');
+  assert.equal(status(analysis({}, { action: 'correct_and_reissue', changes: [{ field: 'company_name', value: 'Muster AG', note: null }] })), 'RESOLVED', 'the PDF shows what the guest wants');
+
+  assert.equal(status(null), 'PENDING', 'the analysis is of other mails');
+  assert.equal(status(analysis(), { hasInvoiceFile: false }), 'PENDING');
+  assert.equal(status(analysis(), { invoiceStep: 'FAILED' }), 'PENDING');
+  assert.equal(status(analysis({}, { changes: [{ field: 'amount', value: '100', note: null }] })), 'PENDING', 'only EMMA can change that');
+  assert.equal(status(analysis({ topics: ['invoice', 'complaint'] })), 'PENDING');
+  assert.equal(status(analysis({ requestsLeftOut: 2 })), 'PENDING');
+  assert.equal(status(analysis({ invoiceGaps: [{ reservationId: 'R1', none: true, ask: [] }] })), 'PENDING', 'one invoice follows');
+
+  const text = { invoiceStep: 'NOT_NEEDED' as const, hasInvoiceFile: false };
+  assert.equal(status(analysis(), { ...text, kind: 'ask_for_details' }), 'PENDING');
+  assert.equal(status(analysis(), { ...text, kind: 'answer_only' }), 'RESOLVED', 'Expedia sends the invoice, or it was a thank-you');
+  assert.equal(status(analysis({}, { action: 'payment_refund' }), { ...text, kind: 'answer_only' }), 'PENDING', 'the hotel looks into it');
+  assert.equal(status(analysis({ topics: ['information'], requests: [] }), { ...text, kind: 'answer_only' }), 'PENDING');
+  assert.equal(status(null, { ...text, kind: 'decline' }), 'RESOLVED');
 });
 
 test('cleanDraftText trims and refuses empty or huge text', () => {

@@ -312,6 +312,8 @@ export function coerceAiOutput(raw: unknown): PuzzelAiResult {
   };
 }
 
+const AI_TIMEOUT_MS = 120_000;
+
 @Injectable()
 export class PuzzelAiService {
   constructor(private readonly claude: ClaudeService) {}
@@ -332,9 +334,10 @@ export class PuzzelAiService {
 
   /** The reply, once the reservations were searched. Text null: the mail expects no answer (advertising). */
   async writeReply(input: PuzzelAiInput, details: AnalysisDetails): Promise<WrittenReply & { model: string }> {
+    const sender = input.messages.filter((m) => m.direction === 'INBOUND').at(-1)?.fromAddress;
     const { data, model } = await this.ask({
       system: buildReplySystemPrompt(input.hotelName),
-      user: `${buildUserPrompt(input)}\n\n${replyInstructions(details)}`,
+      user: `${buildUserPrompt(input)}\n\n${replyInstructions(details, sender)}`,
       schema: PUZZEL_REPLY_SCHEMA.schema,
       maxTokens: 8_000,
     });
@@ -349,6 +352,9 @@ export class PuzzelAiService {
         effort: 'medium',
         // Same prompt for every ticket of a sync run.
         cacheSystem: true,
+        // Without a limit of its own a call that hangs keeps the sync and the page waiting for many minutes.
+        timeoutMs: AI_TIMEOUT_MS,
+        maxRetries: 1,
       });
     } catch (e) {
       if (e instanceof AiError && e.kind === 'not_configured') throw new PuzzelAiNotConfiguredError();

@@ -118,6 +118,8 @@ test('what EMMA says to an operator step in spite of its 200', () => {
   assert.equal(operatorAnswer('CheckSharedUser', { sapMessage: null, body: '{"d":{"CheckSharedUser":{"__metadata":{"type":"x"},"Type":"E","Message":"Operator nicht bekannt"}}}' }), 'CheckSharedUser: Type: E, Message: Operator nicht bekannt');
   assert.equal(operatorAnswer('SetDefaultHotel', { sapMessage: '{"severity":"error","message":"No hotel"}', body: '' }), 'SetDefaultHotel: severity: error, message: No hotel');
   assert.equal(operatorAnswer('SetDefaultHotel', { sapMessage: null, body: '' }), null);
+  assert.equal(operatorAnswer('SetDefaultHotel', { sapMessage: null, body: '{"d":{"Type":"S","Message":"Default hotel saved"}}' }), null, 'a success explains nothing');
+  assert.equal(operatorAnswer('SetDefaultHotel', { sapMessage: null, body: '{"d":{"Type":"E","Message":"No hotel"}}' }), 'SetDefaultHotel: Type: E, Message: No hotel');
 });
 
 test('an error text never repeats a password', () => {
@@ -526,7 +528,7 @@ test('a ticket that moves to another hotel loses what was found and confirmed in
   const prisma = {
     puzzelTicket: {
       findUnique: async ({ where }: { where: { reference: string } }) => ({ id: where.reference, listFingerprint: 'f', teamId: where.reference === '3' ? null : 'bern' }),
-      update: async ({ where }: { where: { id: string } }) => void updates.push(where.id),
+      updateMany: async ({ where }: { where: { id: string } }) => ({ count: updates.push(where.id) }),
     },
   };
   const drafts = { forgetReservations: async (ids: string[]) => void (assert.ok(!updates.includes(ids[0]), 'before the ticket has the new team'), forgotten.push(ids)) };

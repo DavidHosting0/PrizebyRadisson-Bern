@@ -119,6 +119,9 @@ export function operatorAnswer(step: string, answer: { sapMessage: string | null
       // Not JSON: nothing to tell.
     }
   }
+  // "Done" explains nothing when the hotel still does not show.
+  const kinds = said.flatMap((s) => /^(?:type|severity): (.+)$/i.exec(s)?.[1].toLowerCase() ?? []);
+  if (kinds.length && kinds.every((k) => ['s', 'success', 'i', 'info', 'information'].includes(k))) return null;
   return said.length ? `${step}: ${said.join(', ')}`.slice(0, 200) : null;
 }
 

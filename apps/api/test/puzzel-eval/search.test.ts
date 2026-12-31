@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { coerceAiOutput } from '../../src/puzzle/puzzel-ai.service';
-import { emptyReservation } from '../../src/puzzle/puzzel-guest-request';
+import { isForForwarding } from '../../src/puzzle/puzzel-forward';
+import { emptyReservation, normalizeAnalysisDetails } from '../../src/puzzle/puzzel-guest-request';
 import { replyInstructions } from '../../src/puzzle/puzzel-reply';
 import { searchRequests } from '../../src/puzzle/puzzel-reservation-search.service';
 import { aiSummary, countVerdicts, evaluateSearch, evaluateWithAi, searchSummary, signature } from './evaluate';
@@ -138,9 +139,9 @@ test('the reply follows the search: it asks for details only where the reservati
     ['name-only', 'invoice_attached'],
     ['regular-guest', 'ask_for_details'],
     ['all-invoices-of-two-months', 'invoice_attached'],
-    // Not among the stored reservations, which are all that is searched here. In the app the reply waits for EMMA, which has it.
-    ['future-stay', 'ask_for_details'],
-    ['parking-question', null],
+    // A cancellation and a question are not about an invoice: they are forwarded, no reply is written.
+    ['future-stay', undefined],
+    ['parking-question', undefined],
   ]);
   // One of three codes is not in EMMA: asked for, and no invoice is promised.
   const [codes] = await evaluateWithAi(TEST_MAILS.filter((m) => m.id === 'one-invoice-for-several-codes'), async (_input, m) => perfectAnswer(m), async (_input, details) => ({ kind: 'answer_only', text: replyInstructions(details) }), () => liveSource());
@@ -148,12 +149,22 @@ test('the reply follows the search: it asks for details only where the reservati
   assert.match(codes.reply?.text ?? '', /bekannt\n[^]*bekannt\n[^]*nicht gefunden mit 9T45P6NV/);
   // Nothing from the hotel system gets into the prompt of a reply.
   const replies = await evaluateWithAi(TEST_MAILS, async (_input, m) => perfectAnswer(m), async (_input, details) => ({ kind: 'answer_only', text: replyInstructions(details) }));
-  for (const r of replies) {
+  for (const r of replies.filter((x) => x.reply)) {
     for (const x of r.search) {
       for (const hit of [x.result?.match, ...(x.result?.candidates ?? [])]) if (hit) assert.ok(!r.reply!.text!.includes(hit.label), r.mail);
     }
   }
   assert.match(aiSummary(replies), /Antwort answer_only statt invoice_attached/);
+});
+
+test('forwarded are the mails that are not about an invoice or a payment, and no others', () => {
+  const forwarded = TEST_MAILS.filter((m) => {
+    const category = m.topic === 'invoice' ? 'RECHNUNG_ANGEFRAGT' : m.topic === 'advertising' ? 'SPAM' : 'SONSTIGES';
+    return isForForwarding(category, normalizeAnalysisDetails(perfectAnswer(m).details));
+  });
+  const others = TEST_MAILS.filter((m) => !['invoice', 'refund', 'advertising'].includes(m.topic));
+  assert.ok(others.length >= 5);
+  assert.deepEqual(forwarded.map((m) => m.id), others.map((m) => m.id));
 });
 
 test('the run with the AI: a perfect analysis brings the same result, mistakes are counted', async () => {

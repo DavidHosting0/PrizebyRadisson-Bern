@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PermissionCode, PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
+import { PermissionCode, PuzzelActionType, PuzzelSyncRunStatus, PuzzelTicketCategory, PuzzelTicketStatus, type Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SettingsService } from '../settings/settings.service';
 import { PuzzelAiService } from './puzzel-ai.service';
@@ -23,8 +23,9 @@ import { PuzzelTicketFinderService } from './puzzel-ticket-finder.service';
 import { RELATED_REASONS, listReservationStatus, relatedKeys, searchWords } from './puzzel-ticket-search';
 import { PuzzelTicketHotelService } from './puzzel-ticket-hotel.service';
 import { emailBody, type EmailBody } from './puzzel-email-body';
+import { outboxOf, type Outbox } from './puzzel-outbox';
 import { FORWARD_TO, isForForwarding, isForwardDue, isForwardable } from './puzzel-forward';
-import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig, safeErrorText } from './puzzel-sync-logic';
+import { ACTIVE_TICKET_STATUSES, CLOSED_TICKET_STATUSES, analysisDue, readPuzzelConfig, safeErrorText, startOfDayIn } from './puzzel-sync-logic';
 
 /** Formatted bodies kept between polls of an open ticket page. */
 const BODY_CACHE_MAX = 500;
@@ -56,6 +57,12 @@ const BUCKET_STATUSES: Record<Exclude<PuzzelTicketBucket, 'all'>, PuzzelTicketSt
 };
 
 const LIST_LIMIT = 500;
+/** Replies older than this are no longer reported as not sent. */
+const OUTBOX_DAYS = 7;
+/** No sync has worked for this many intervals: the list says so. */
+const LATE_AFTER_INTERVALS = 4;
+/** An answer the page can wait for before a proxy gives up on the request (nginx: 60 s). */
+const ANSWER_WITHIN_MS = 40_000;
 const RELATED_LIMIT = 30;
 
 const may = (user: HotelUser, code: PermissionCode): boolean => (user.effectivePermissions ?? []).includes(code);
@@ -92,9 +99,15 @@ export class PuzzleService {
 
   async overview(user: HotelUser) {
     const canSwitch = maySwitchHotel(user);
+    const mayManage = may(user, PermissionCode.SETTINGS_WRITE) || may(user, PermissionCode.SETTINGS_READ);
     const [teams, lastRuns, lastSuccess, counts, loginMeta, sessionState, aiConfigured] = await Promise.all([
       this.prisma.puzzelTeam.findMany({ orderBy: { name: 'asc' } }),
-      this.prisma.puzzelSyncRun.findMany({ orderBy: { startedAt: 'desc' }, take: 1 }),
+      // No error text: the list is open to people who may not see more than that it failed.
+      this.prisma.puzzelSyncRun.findMany({
+        orderBy: { startedAt: 'desc' },
+        take: 1,
+        select: { id: true, trigger: true, status: true, startedAt: true, finishedAt: true, ticketsSeen: true, ticketsUpdated: true, messagesLoaded: true, ...(mayManage ? { error: true } : {}) },
+      }),
       this.prisma.puzzelSyncRun.findFirst({
         where: { status: PuzzelSyncRunStatus.SUCCEEDED },
         orderBy: { startedAt: 'desc' },
@@ -131,10 +144,18 @@ export class PuzzleService {
       canSwitchHotel: canSwitch,
       lastRun: lastRuns[0] ?? null,
       lastSuccessAt: lastSuccess?.finishedAt ?? null,
+      /** The list is not kept current: switched off, or no sync has worked for a while. */
+      stale: !this.config.autoSync
+        ? ('off' as const)
+        : lastSuccess?.finishedAt && Date.now() - lastSuccess.finishedAt.getTime() > LATE_AFTER_INTERVALS * this.config.syncMinutes * 60_000
+          ? ('late' as const)
+          : null,
       syncRunning: this.sync.isRunning,
       login: loginMeta,
       session: sessionState,
       aiConfigured,
+      /** The AI refuses every request (key, credit, limit): no new replies until an admin has looked. */
+      aiStopped: this.sync.aiStopped,
       settings: {
         autoSync: this.config.autoSync,
         syncMinutes: this.config.syncMinutes,
@@ -142,6 +163,33 @@ export class PuzzleService {
         closedDays: this.config.closedDays,
       },
     };
+  }
+
+  /** The replies of the last days: on their way, sent today, or not sent. */
+  async outbox(user: HotelUser): Promise<Outbox> {
+    const teamId = { in: await this.visibleTeamIds(user) };
+    const newest = await this.prisma.puzzelAction.findMany({
+      where: { type: PuzzelActionType.REPLY, createdAt: { gte: new Date(Date.now() - OUTBOX_DAYS * 24 * 3600_000) }, ticket: { teamId } },
+      orderBy: { createdAt: 'desc' },
+      distinct: ['ticketId'],
+      select: {
+        status: true,
+        payload: true,
+        error: true,
+        createdAt: true,
+        finishedAt: true,
+        ticket: {
+          select: {
+            id: true,
+            reference: true,
+            subject: true,
+            status: true,
+            messages: { where: { direction: 'OUTBOUND' }, orderBy: { puzzelEmailId: 'desc' }, take: 1, select: { sentAt: true } },
+          },
+        },
+      },
+    });
+    return outboxOf(newest, startOfDayIn(this.config.timeZone, new Date()));
   }
 
   /** The hotels (teams) whose tickets this user sees, home hotel first. */
@@ -220,7 +268,7 @@ export class PuzzleService {
                 summary: mayOpen ? r.analysis.summary : null,
                 details: { topics: details.topics, urgency: details.urgency },
                 reservationStatus: listReservationStatus(details.reservationSearch),
-                /** Not for billing: to be forwarded, not answered. */
+                /** Not about an invoice: to be forwarded, not answered. */
                 forward: forwards.has(r.id),
               }
             : null,
@@ -229,7 +277,7 @@ export class PuzzleService {
     });
   }
 
-  /** Which tickets of the list are to be forwarded. Only the few that may be need their mails and actions. */
+  /** Which tickets of the list are to be forwarded. Only those that may be need their mails and actions. */
   private async forwardsDue(rows: { id: string; status: PuzzelTicketStatus; analysis: { category: PuzzelTicketCategory; details: Prisma.JsonValue } | null }[]): Promise<Set<string>> {
     const maybe = rows.flatMap((r) => {
       const details = r.analysis && ACTIVE_TICKET_STATUSES.includes(r.status) ? normalizeAnalysisDetails(r.analysis.details) : null;
@@ -334,8 +382,10 @@ export class PuzzleService {
     if (!ticket) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
     const details = ticket.analysis ? normalizeAnalysisDetails(ticket.analysis.details) : null;
     const draft = await this.drafts.view(id, ticket.analysis?.messagesHash ?? null);
-    const waitsForEmma = await this.replies.waitsForEmma(ticket);
     const actions = await this.listActions(id);
+    const forwards = !!ticket.analysis && !!details && isForwardDue(ticket.analysis.category, details, ticket.messages, actions);
+    // What is forwarded gets no reply, so none is waited for.
+    const waitsForEmma = !forwards && (await this.replies.waitsForEmma(ticket));
     const forwardable = ACTIVE_TICKET_STATUSES.includes(ticket.status) && isForwardable(ticket.messages, actions);
     return {
       ...ticket,
@@ -364,6 +414,8 @@ export class PuzzleService {
       /** The reservations are searched in the EMMA of the ticket's hotel; without a sign-in for it there is no search. */
       reservationSearch: {
         available: !!(await this.hotels.ofTeam(ticket.team)),
+        /** The hotel's EMMA sign-in was stopped: nothing comes by itself until an admin has tested it. */
+        waitsForAdmin: await this.hotels.waitsForAdmin(ticket.team),
         detailsHidden: !view.reservationDetails,
         canDecide: view.decideReservations ?? false,
         /** After the reservation is confirmed, its invoices are fetched and attached. */
@@ -373,13 +425,15 @@ export class PuzzleService {
       },
       /** No analysis yet, not for these emails, or its reply is missing: the page asks for it when it opens the ticket. */
       analysisDue: analysisDue(ticket.analysis, ticket.messages) || (await this.replies.isDue(id)),
+      /** The AI is reading it right now, for this person or another one. */
+      analysisRunning: this.sync.isAnalyzing(id),
       /** EMMA has not said yet whether it knows the reservations; the reply is written after that. */
       waitsForEmma,
       // The raw HTML stays on the server; the page gets it only for "show original".
       messages: ticket.messages.map(({ bodyHtml, ...m }) => ({ ...m, body: this.formattedBody(m.id, m.updatedAt, bodyHtml, m.bodyText) })),
       actions,
       /** Forward the newest mail and resolve the ticket. suggested: it is not for billing. Null when it cannot be forwarded (again). */
-      forward: forwardable ? { to: FORWARD_TO, suggested: !!ticket.analysis && !!details && isForwardDue(ticket.analysis.category, details, ticket.messages, actions) } : null,
+      forward: forwardable ? { to: FORWARD_TO, suggested: forwards } : null,
       ticketUrl: `${this.config.baseUrl}/tickets/${encodeURIComponent(ticket.reference)}`,
       /** Puzzel shows newer activity than the stored emails. */
       messagesStale: ticket.messagesFingerprint !== ticket.listFingerprint,
@@ -461,11 +515,25 @@ export class PuzzleService {
     return this.sync.analyzeTicket(id, opts);
   }
 
-  /** Analyse an opened ticket only if it has no fitting analysis yet. */
-  async ensureAnalysis(id: string) {
+  /**
+   * Analyse an opened ticket only if it has no fitting analysis yet. When it
+   * takes long (AI, search in EMMA, reply), the answer comes before it is done
+   * and the page asks again: a proxy in between would cut the request off.
+   */
+  async ensureAnalysis(id: string): Promise<{ analyzed: boolean; running?: true }> {
     const exists = await this.prisma.puzzelTicket.count({ where: { id } });
     if (!exists) throw new NotFoundException('Puzzel-Ticket nicht gefunden');
-    return this.sync.ensureAnalysis(id);
+    const job = this.sync.ensureAnalysis(id);
+    let timer: NodeJS.Timeout | undefined;
+    const slow = new Promise<{ analyzed: true; running: true }>((resolve) => {
+      timer = setTimeout(() => resolve({ analyzed: true, running: true }), ANSWER_WITHIN_MS);
+    });
+    try {
+      return await Promise.race([job, slow]);
+    } finally {
+      clearTimeout(timer);
+      job.catch((e) => this.log.warn(`[Puzzel] Ticket ${id}: Auswertung beim Öffnen fehlgeschlagen: ${safeErrorText(e)}`));
+    }
   }
 
   /** Original HTML of one email, for the sandboxed "show original" view. */

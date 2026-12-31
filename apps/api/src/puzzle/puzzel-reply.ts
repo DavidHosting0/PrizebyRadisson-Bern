@@ -254,6 +254,8 @@ Eine Gesamtrechnung für mehrere Reservierungen oder Zimmer gibt es im Hotel nic
 
 Steht bei einer Anfrage "Nicht in der Rechnung geändert", sind diese Wünsche in der Rechnung im Anhang nicht umgesetzt. Nie schreiben, dass sie erledigt sind, sondern dass das Hotel sie prüft und sich dazu meldet. Nur wenn die Rechnung im Anhang den Wunsch schon erfüllt (z. B. "als PDF"), nichts dazu schreiben.
 
+Steht bei einer Anfrage "Auch an eine andere Adresse gewünscht", schickt das Hotel die Rechnung nicht dorthin. Nie schreiben, dass sie auch an diese Adresse geht oder ging. Ist die Rechnung im Anhang, schreiben, dass sie an dieser E-Mail hängt, und freundlich darum bitten, sie bei Bedarf selbst weiterzuleiten.
+
 Steht bei einer Anfrage "Mehrere Aufenthalte", will der Absender die Rechnungen zu allen: von den Rechnungen in der Mehrzahl schreiben, aber keine Anzahl nennen und die Aufenthalte nicht aufzählen.
 
 Felder:
@@ -263,7 +265,7 @@ Felder:
   answer_only: Ein Anliegen ohne Rechnungsversand (z. B. Beschwerde, Zahlung, Rückerstattung, Stornierung, Steuerfrage, blosser Dank): beantworten, soweit es der Verlauf erlaubt, sonst bestätigen, dass sich das Hotel darum kümmert. Bei Beschwerden für die Rückmeldung danken, das Bedauern ausdrücken und schreiben, dass das Hotel den Fall prüft; keine Rückerstattung, Gutschrift oder Entschädigung zusagen.
   decline: Kein Thema für diese Adresse: kurz und höflich abweisen oder auf den richtigen Kanal verweisen. Bei Werbung, Phishing, Newslettern oder automatischen Nachrichten, auf die niemand eine Antwort erwartet: "text" leer lassen, dann wird keine Antwort vorbereitet.
   Steht im STAND "Art der Antwort", diese nehmen. Nur abweichen, wenn die neueste Nachricht klar etwas anderes braucht (z. B. nur ein Dank).
-- "text": die Antwort-E-Mail an den Absender, ganz in der Sprache seiner neuesten Nachricht, auch wenn diese Anweisungen deutsch sind. Auf alle Anliegen eingehen. Nur der Nachrichtentext ohne Betreff: Anrede, kurzer Kern und als letzte Zeile die Grussformel (z. B. "Freundliche Grüsse", "Kind regards"), ohne Namen darunter. Beim Senden kommen der Name der Person, die die Antwort prüft, und die Hotel-Signatur dazu. Bei invoice_attached schreiben, dass die (korrigierte) Rechnung im Anhang ist, und kurz die gewünschten Änderungen nennen; geht sie zusätzlich an eine andere Adresse, das erwähnen. Die Anrede gilt der Person, die geschrieben hat, nicht dem Gast, für den sie schreibt. Deutsch in Schweizer Schreibweise: "ss" statt "ß", Anrede "Guten Tag Frau …" bzw. "Guten Tag Herr …" mit Nachnamen und ohne Komma, danach gross weiterschreiben; ohne Namen "Guten Tag". Englisch: "Dear Ms …," bzw. "Dear Mr …,". Keine Nummern, Beträge, Fristen oder Zusagen erfinden. Etwa 60 bis 200 Wörter.
+- "text": die Antwort-E-Mail an den Absender, ganz in der Sprache seiner neuesten Nachricht, auch wenn diese Anweisungen deutsch sind. Auf alle Anliegen eingehen. Nur der Nachrichtentext ohne Betreff: Anrede, kurzer Kern und als letzte Zeile die Grussformel (z. B. "Freundliche Grüsse", "Kind regards"), ohne Namen darunter. Beim Senden kommen der Name der Person, die die Antwort prüft, und die Hotel-Signatur dazu. Bei invoice_attached schreiben, dass die (korrigierte) Rechnung im Anhang ist, und kurz die gewünschten Änderungen nennen. Die Anrede gilt der Person, die geschrieben hat, nicht dem Gast, für den sie schreibt. Deutsch in Schweizer Schreibweise: "ss" statt "ß", Anrede "Guten Tag Frau …" bzw. "Guten Tag Herr …" mit Nachnamen und ohne Komma, danach gross weiterschreiben; ohne Namen "Guten Tag". Englisch: "Dear Ms …," bzw. "Dear Mr …,". Keine Nummern, Beträge, Fristen oder Zusagen erfinden. Etwa 60 bis 200 Wörter.
 
 Signaturen und Disclaimer ignorieren, ausser sie enthalten Buchungs- oder Rechnungsdaten.`;
 }
@@ -285,8 +287,11 @@ const changesText = (changes: GuestRequest['changes']): string => oneLine(change
 /** Texts taken from the mails must not look like another part of the prompt. */
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').replace(/-{3,}/g, '--').trim();
 
-/** What the reply has to be based on, after the mails. Only from the mails and the state of the search, never what was found. */
-export function replyInstructions(d: AnalysisDetails): string {
+/**
+ * What the reply has to be based on, after the mails. Only from the mails and
+ * the state of the search, never what was found. sender: the address the reply goes to.
+ */
+export function replyInstructions(d: AnalysisDetails, sender: string | null = null): string {
   const states = statesOf(d);
   const missing = missingFor(d);
   const lines = d.requests.map((r, i) => {
@@ -294,7 +299,9 @@ export function replyInstructions(d: AnalysisDetails): string {
     const { none } = gapOf(d, i);
     // On an invoice only the recipient changes by itself.
     const invoice = wantsInvoice(r);
-    const changes = invoice ? [...inPdf(r), ...r.changes.filter((c) => c.field === 'billing_email')] : r.changes.filter((c) => c.field !== 'combined');
+    const changes = invoice ? inPdf(r) : r.changes.filter((c) => c.field !== 'combined' && c.field !== 'billing_email');
+    // The reply goes to the sender only: it must not say that the invoice also went there.
+    const alsoTo = [...new Set([r.sendTo, ...r.changes.map((c) => (c.field === 'billing_email' ? c.value : null))])].filter((a): a is string => !!a && a.trim().toLowerCase() !== sender?.trim().toLowerCase());
     const left = invoice ? leftWishes(r) : [];
     const { guestName, companyName, reservationNumber, invoiceNumber, bookingReference, datesText, arrivalDate, departureDate } = r.reservation;
     const about = [guestName, companyName, reservationNumber ?? invoiceNumber ?? bookingReference, datesText ?? ([arrivalDate, departureDate].filter(Boolean).join(' bis ') || null)];
@@ -304,7 +311,7 @@ export function replyInstructions(d: AnalysisDetails): string {
       changes.length ? `   Gewünschte Änderungen: ${changesText(changes)}` : null,
       left.length ? `   Nicht in der Rechnung geändert: ${oneLine(left.join('; '))}` : null,
       r.changes.some((c) => c.field === 'combined') ? '   Gesamtrechnung: gewünscht' : null,
-      r.sendTo ? `   Rechnung zusätzlich an: ${oneLine(r.sendTo)}` : null,
+      alsoTo.length ? `   Auch an eine andere Adresse gewünscht: ${oneLine(alsoTo.join(', '))}` : null,
       r.allStays || confirmedStays(resultOf(d, i)).length > 1 ? '   Mehrere Aufenthalte: alle gemeint' : null,
       `   Reservierung: ${stateText(d, i, states[i])}`,
       platform

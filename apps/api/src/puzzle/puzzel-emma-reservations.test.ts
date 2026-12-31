@@ -11,6 +11,7 @@ import {
   candidateFromEmma,
   emmaInvoiceNumber,
   emmaReservationNumber,
+  maxEmmaReads,
   nameQueries,
 } from './puzzel-emma-reservations';
 import { emptyReservation, type ReservationKeys, type SearchMatch } from './puzzel-guest-request';
@@ -115,7 +116,7 @@ function twoSources(emma: Partial<EmmaReservationReader>, has = (_id: string) =>
     findByStay: async (from, to) => (asked.push(`stored ${from}..${to}`), has('stay') ? [stored('stay')] : []),
     contactsOf: async (id) => (asked.push(`stored-guests ${id}`), { names: ['Gespeichert'], mails: [] }),
   };
-  return { source: new EmmaReservationSource(reader, behind, 'CHBRNPR', (e) => errors.push(e)), asked, errors };
+  return { source: new EmmaReservationSource(reader, behind, 'CHBRNPR', (e) => errors.push(e)), asked, errors, reader };
 }
 
 test('a number is asked in EMMA, the stored reservations only when EMMA has none', async () => {
@@ -314,6 +315,19 @@ test('one ticket reads only so much from EMMA, then the stored reservations answ
   const { source, asked } = twoSources({ guests: async () => [{ Name: 'Mia Beispiel' }] });
   for (let i = 0; i < MAX_EMMA_READS + 2; i++) await source.contactsOf(String(100000000 + i));
   assert.deepEqual([asked.filter((a) => a.startsWith('emma')).length, asked.filter((a) => a.startsWith('stored')).length], [MAX_EMMA_READS, 2]);
+  assert.equal(source.leftOut, 2);
+});
+
+test('a mail with many reservations may read more; a list that was left out is noticed each time', async () => {
+  assert.deepEqual([1, 4, 5, 12].map(maxEmmaReads), [60, 60, 70, 140]);
+  const { asked, reader } = twoSources({});
+  const one = new EmmaReservationSource(reader, null, 'CHBRNPR', undefined, 1);
+  await one.findByNumber('reservationNumber', '100000001');
+  const step = { by: 'stay', from: '2027-03-01', to: '2027-03-31', lastName: null, roomNumber: null } as const;
+  const match = { names: ['Mia Beispiel'], companyName: null, roomNumber: null, reference: null, arrivalDate: null, departureDate: null };
+  await assert.rejects(one.findForStep(step, match), /nicht geantwortet/);
+  await assert.rejects(one.findForStep(step, match), /nicht geantwortet/);
+  assert.deepEqual([one.leftOut, one.down, asked.length], [2, false, 1]);
 });
 
 // ---------------------------------------------------------------------------

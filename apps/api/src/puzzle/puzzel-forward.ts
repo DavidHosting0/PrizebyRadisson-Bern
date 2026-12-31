@@ -1,12 +1,13 @@
 /**
- * Mails that are not for billing go on to the hotel's general mailbox: travel
- * agencies and booking portals that want a reservation (re)confirmed. Which
- * tickets that is, and the mail that goes out. Pure functions, no database, no
+ * Mails that are not about an invoice or a payment go on to the hotel's general
+ * mailbox: a cancellation, a complaint, a lost item, a question, an agency that
+ * wants a reservation (re)confirmed. Which tickets that is, and the mail that
+ * goes out. Pure functions, no database, no
  * network; PuzzelActionsService sends it when a person clicks.
  */
 import { ActionInputError, isTicketStatus, type SettableStatus } from './puzzel-actions-logic';
 import type { PuzzelTicketStatus } from '@prisma/client';
-import { requestsNeedingInvoice, type AnalysisDetails, type TicketTopic } from './puzzel-guest-request';
+import type { AnalysisDetails, InvoiceAction, TicketTopic } from './puzzel-guest-request';
 import { parseHtml, textContent } from './puzzel-html';
 import { latestMail } from './puzzel-sync-logic';
 import { BODY_FIELD, buildReplySend, escapeHtml, replyTextToHtml, type FormPair, type PuzzelDraft } from './puzzel-write-parse';
@@ -16,13 +17,20 @@ export const FORWARD_TO = 'hello@prizebyradisson.com';
 /** The ticket is done for billing once the mail is on its way. */
 export const FORWARD_STATUS = 'RESOLVED' satisfies SettableStatus;
 
-/** With one of these the mail also wants something billing has to do. */
-const BILLING_TOPICS: TicketTopic[] = ['invoice', 'refund', 'complaint', 'cancellation', 'lost_and_found'];
+/** Money stays with billing, also when it is only one of several topics. */
+const BILLING_TOPICS: readonly TicketTopic[] = ['invoice', 'payment', 'refund', 'tax'];
+/** Requests that are none of billing's. What is unclear is asked back, not sent on. */
+const OTHER_ACTIONS: readonly InvoiceAction[] = ['complaint', 'cancellation', 'booking_change', 'lost_item', 'general_question'];
 
-/** Is the ticket only about confirming a reservation to an agency? Then it is forwarded, not answered. */
+/** Is nothing in the ticket about an invoice or a payment? Then the page warns, and it is forwarded, not answered. */
 export function isForForwarding(category: string, d: Pick<AnalysisDetails, 'topics' | 'requests'>): boolean {
-  if (d.topics[0] !== 'reconfirmation' || d.topics.some((t) => BILLING_TOPICS.includes(t))) return false;
-  return !category.startsWith('RECHNUNG') && category !== 'MEHRERE_RECHNUNGSANFRAGEN' && !requestsNeedingInvoice(d.requests).length;
+  if (category.startsWith('RECHNUNG') || category === 'MEHRERE_RECHNUNGSANFRAGEN') return false;
+  if (!d.requests.every((r) => OTHER_ACTIONS.includes(r.action))) return false;
+  // Agencies ask for the payment status and local taxes along with the confirmation.
+  if (d.topics[0] === 'reconfirmation') return !d.topics.includes('invoice') && !d.topics.includes('refund');
+  // Advertising needs no answer from anybody.
+  if (category === 'SPAM' || !d.topics.length || d.topics[0] === 'advertising') return false;
+  return !d.topics.some((t) => BILLING_TOPICS.includes(t));
 }
 
 // ---------------------------------------------------------------------------
@@ -78,7 +86,7 @@ const senderOf = (m: ForwardedMail) => [m.fromName, m.fromAddress ? `<${m.fromAd
 
 /** Above the forwarded mail. An answer to it would come back to billing, so the sender's address stands there. */
 export const forwardIntro = (m: ForwardedMail): string =>
-  `Hello team,\n\nthis request to confirm a reservation reached our billing mailbox. Please answer the sender directly: ${m.fromAddress ?? senderOf(m)}\n\nThank you`;
+  `Hello team,\n\nthis e-mail reached our billing mailbox, but it is for the hotel team. Please answer the sender directly: ${m.fromAddress ?? senderOf(m)}\n\nThank you`;
 
 const lettersOf = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 

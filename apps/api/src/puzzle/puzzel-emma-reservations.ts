@@ -45,6 +45,8 @@ import { candidateFromSnapshot, contactsFromGuests } from './puzzel-stored-reser
 export const LIVE_SOURCE = 'emma_live';
 /** Reads per ticket at most: a mail with a common name must not keep EMMA busy. After that the stored reservations answer. */
 export const MAX_EMMA_READS = 60;
+/** The same for a mail that names this many reservations. */
+export const maxEmmaReads = (requests: number): number => Math.max(MAX_EMMA_READS, 20 + 10 * requests);
 /** EMMA looks at about 50 guests with a name. From so many rows on, there may be more than it shows. */
 export const MANY_OF_A_NAME = 30;
 const NO_ANSWER = 'EMMA hat nicht geantwortet.';
@@ -164,6 +166,8 @@ export class EmmaReservationSource implements ReservationSource {
   answered = false;
   /** EMMA has stopped answering. */
   down = false;
+  /** Reads left out because the ticket had used up its number of them: what EMMA would have said is not known. */
+  leftOut = 0;
   private reads = 0;
   /** Lists already read, for the other steps and reservations of the same ticket. */
   private readonly lists = new Map<string, Promise<EmmaRow[] | null>>();
@@ -173,6 +177,7 @@ export class EmmaReservationSource implements ReservationSource {
     private readonly stored: ReservationSource | null,
     private readonly hotelId: string,
     private readonly onError: (e: unknown) => void = () => undefined,
+    private readonly maxReads = MAX_EMMA_READS,
   ) {}
 
   canFindByNumber(kind: NumberKind): boolean {
@@ -272,6 +277,8 @@ export class EmmaReservationSource implements ReservationSource {
     const known = this.lists.get(key) ?? this.ask(read).then((r) => r?.answer ?? null);
     this.lists.set(key, known);
     const rows = await known;
+    // Not an answer to keep: the next request that needs this list has to notice too that it is missing.
+    if (!rows) this.lists.delete(key);
     if (!rows && !this.stored) throw new Error(NO_ANSWER);
     return rows;
   }
@@ -285,7 +292,11 @@ export class EmmaReservationSource implements ReservationSource {
 
   /** Null when EMMA does not answer, or was asked enough for this ticket. */
   private async ask<T>(read: () => Promise<T>): Promise<{ answer: T } | null> {
-    if (this.down || this.reads >= MAX_EMMA_READS) return null;
+    if (this.down) return null;
+    if (this.reads >= this.maxReads) {
+      this.leftOut++;
+      return null;
+    }
     this.reads++;
     try {
       const answer = await read();

@@ -233,7 +233,7 @@ The outcome per request is `found` (with `via` = the deciding step), `choose`
 ```
 
 - It runs **after every analysis**, for tickets of the home team (Bern) and of hotels with their own EMMA sign-in (section 5c). Advertising (`SPAM`) is never searched. It is stored only if the analysis was not replaced in the meantime.
-- The sync runs it **again for open tickets** with a reservation that was not found, because the EMMA sync adds reservations all day: every 6 hours per ticket, at most 5 tickets per run and hotel, longest waiting first (`retryOpenTickets`). This costs no AI call.
+- The sync runs it **again for open tickets** with a reservation that was not found, because the EMMA sync adds reservations all day: every 6 hours per ticket, at most 25 tickets per run and hotel, longest waiting first, the first one alone and then 3 at a time (`retryOpenTickets`). This costs no AI call.
 - When EMMA did not answer and the reply waits for it (section 8), the search runs again after **10 minutes** (`EMMA_RETRY_AFTER_MS`), before the others, and whenever somebody opens the ticket.
 - A search never changes `PuzzelTicketAnalysis.updatedAt`. The sync compares that time with the last loaded mails to see whether a new analysis is due.
 - `POST /puzzle/tickets/:id/reservation-search` runs it again (permission `PUZZEL_TICKETS_READ`; refused for hotels without an EMMA sign-in). The ticket page calls it once by itself for analyses made before the search existed.
@@ -264,7 +264,7 @@ stored source behind it:
 - `PuzzelEmmaReaderService` has one method per thing it reads and no way to ask for another address. No draft is opened, so nothing is locked for colleagues.
 - It uses the EMMA sign-in the app already has (Admin → EMMA) and is off when the EMMA integration is off, without a stored sign-in, and in the night audit (02:00 to 07:00).
 - When the sign-in ran out, it is renewed once for all who wait, and at the earliest again after 10 minutes, so a wrong password does not lock the account. Without a sign-in EMMA answers `302` to `/my.policy`.
-- At most 60 reads per ticket (`MAX_EMMA_READS`), one after the other, about half a second to a second each. Most test mails need about 4, the longest 12. A day or a name is asked for once per ticket. Six codes need two reads each, and the guests of each.
+- At most 60 reads per ticket, more for a mail with more than four reservations (20 + 10 for each, `maxEmmaReads`), one after the other, about half a second to a second each. A request that was cut off by this limit without a hit is stored as `skipped` with a note, never as `not_found`: EMMA has not said so, and a person looks. Most test mails need about 4, the longest 12. A day or a name is asked for once per ticket. Six codes need two reads each, and the guests of each.
 - When EMMA does not answer, the stored reservations are searched and EMMA is not asked again for this ticket. The search never fails because of EMMA. A step only EMMA can do is then marked `error`, not "nothing found". Errors are logged without EMMA's own text, which may name a guest.
 
 ### 5b. The stored reservations
@@ -446,7 +446,10 @@ The analysis writes no reply any more. For each request, `reservationState` says
 - The AI is asked only when a draft would be used: the ticket is open, the guest wrote last, and nobody has edited, sent or discarded the draft. Advertising gets no reply and no call.
 - When a later search finds the reservation, a draft that still asks for details is **written once more**. A draft somebody has edited stays as it is; the ticket page then says that nothing is missing any more.
 - When a platform like Expedia sends an invoice of the stay (section 11), the reply has to say so. So before a reply is written, the invoices of the **confirmed** reservations are read in EMMA, and what a platform sends is kept in `details.platformInvoices`. In the same way `details.invoiceGaps` keeps the stays EMMA has **no invoice for yet** and what is **missing to write a new recipient** (the address of the company, say): the reply then says so, or asks for it. The AI is told the name of the platform and these gaps, nothing else from EMMA. If the draft was written before the confirmation, it is **written once more**; a changed text stays, and the page asks the person to check it. If EMMA does not answer, the reply stays as it is and "Erneut versuchen" looks again.
-- If the reply fails, the analysis and the search stay. The sync writes missing replies later (at most 5 per run) and waits one hour before it tries a failed ticket again.
+- An invoice goes only to the sender. When the mail names another address for it (`sendTo`, `billing_email`), the reply says that the invoice is attached and asks to forward it if needed, never that it went there too. The sender's own address among the billing data is no other address.
+- If the reply fails, the analysis and the search stay. The sync writes missing replies later: at most 25 per run, one alone and then 4 at a time, until 3 in a row fail. A failed ticket waits one hour, but only 5 minutes when the AI was not reached or too slow (each call has 2 minutes). An empty text counts as a failure, unless the mail expects no answer.
+- When the guest writes again after our reply was sent, the draft shows as `superseded` and no longer as `sent`, until the new reply is there.
+- `suggestedStatus` of the draft is what the page proposes as the status after sending: `RESOLVED` when the reply finishes the matter (the invoice is attached, or a platform sends it, and nothing is left for the hotel to do), otherwise `PENDING`, also when the invoice of a stay added later is still missing.
 
 ## 9. Does the sender belong to the reservation?
 
@@ -514,7 +517,7 @@ own hotel only. The switch for actions in Puzzel is not needed, because this
 After the click, in this order:
 
 1. The decision is stored in `PuzzelTicketReservation`. It is kept apart from the analysis, because every new mail writes the analysis anew.
-2. The search runs again. A confirmed reservation is taken **without searching**; it stays when the guest writes again. If the new analysis lists the requests in another order, `assignConfirmed` finds the right one: by the number in the mail, then the same request, then where name and dates fit.
+2. The search runs again. A confirmed reservation is taken **without searching**; it stays when the guest writes again. If the new analysis lists the requests in another order, `assignConfirmed` finds the right one: by the number in the mail, then the same request, then where name and dates fit. When the guest has written since the decision and the request names another number or other dates, the confirmed reservation is not used for it, and the request is searched like any other; confirming the new one then removes the old decision. Several stays confirmed for one request (two rooms) stay together when the mail names only one of them. Without EMMA nobody can compare a platform's booking number: then the stay confirmed before and the one found by name are both offered, and the search runs again when EMMA answers. A search that was running while somebody decided is not stored, the search of that click counts. If a confirmed reservation cannot be read now, its data and the check of the sender are kept from the search before.
 3. If the reply still asks for details that are known now, it is written once more (section 8). A reply somebody has edited stays.
 4. The invoices are fetched and attached (below).
 
@@ -552,12 +555,12 @@ these confirmations from those a person clicked.
   - Dayuse and Booking.com: one invoice, `Paid`, for the guest.
   - "APPSMEDIA - IOS" as the booking channel is Radisson's own app (the user, 2026-12-26), so not a platform.
 - For one click EMMA is asked **once for each stay**: the reply (does Expedia send the invoice?) and the draft share what was read (`readOnce`). It is not kept longer, so the next click sees the invoices as they are then.
-- All invoices or none. If one cannot be fetched, the step shows why and can be tried again. Trying again after a failure still stops at an unclear wish; only who has seen that question can fetch the invoice as it is.
+- All invoices or none. If one cannot be fetched, the step shows why and can be tried again. Also when they cannot be saved, or when a step has been running for more than 5 minutes. EMMA has 30 seconds for each read of the invoice list. Trying again after a failure still stops at an unclear wish; only who has seen that question can fetch the invoice as it is.
 - If the guest wants something **changed**, section 12 decides: another recipient is written into the PDF. What only EMMA can change does not hold the invoice back.
 - A stay without an invoice yet does not hold back those of the others; the note and the reply name it.
-- If the decision is taken back or corrected, the fetched files are removed, also those changed in the invoice editor. Files a person attached from their computer stay.
+- If the decision is taken back or corrected, the fetched files are removed, also those changed in the invoice editor. The same when that happens while they are being fetched. Files a person attached from their computer stay.
 - At most 15 files per reply (`MAX_ATTACHMENTS_PER_REPLY`), PDF only, 10 MB each. If there are more, none is attached and the note says so. **Open:** whether Puzzel accepts that many in one mail was never tried.
-- `EmmaInvoiceBridge` gets the EMMA of the ticket's hotel from `PuzzelTicketHotelService` (section 5c). While EMMA is switched off or has no login, the click only confirms, and the PDF is attached by hand.
+- `EmmaInvoiceBridge` gets the EMMA of the ticket's hotel from `PuzzelTicketHotelService` (section 5c). While EMMA is switched off or has no login, the click only confirms, and the PDF is attached by hand. Once EMMA is connected again, the note about it disappears and the page fetches the invoice by itself.
 
 **Hit rate** (Admin → Puzzel, `GET /puzzle/search-quality`, last 90 days). Each decision also stores what the search had said at that moment. Counted once per request: found by itself and right, only suggested, not found (a number was typed in), wrong. No names, and nothing about who clicked how often.
 

@@ -292,6 +292,12 @@ export class PuzzelHotelEmmaService {
     return !row || !isBlocked(row, new Date());
   }
 
+  /** EMMA refused the sign-in several times: nothing goes on until an admin has tested it. */
+  async waitsForAdmin(teamId: string): Promise<boolean> {
+    const row = await this.row(teamId);
+    return !!row && isStopped(row);
+  }
+
   private row(teamId: string): Promise<PuzzelSession | null> {
     return this.prisma.puzzelSession.findUnique({ where: { id: sessionRow(teamId) } });
   }

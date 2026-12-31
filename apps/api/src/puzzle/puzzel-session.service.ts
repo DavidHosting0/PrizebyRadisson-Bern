@@ -13,15 +13,15 @@ const SESSION_ID = 'default';
 export class PuzzelLoginPausedError extends Error {
   constructor(readonly until: Date) {
     super(
-      `Automatische Puzzel-Logins pausieren bis ${until.toISOString()} nach mehreren Fehlversuchen. ` +
-        'Zugangsdaten prüfen und unter Admin → Puzzle die Verbindung testen.',
+      `Automatische Puzzel-Logins pausieren bis ${until.toLocaleString('de-CH', { timeZone: readPuzzelConfig().timeZone, dateStyle: 'short', timeStyle: 'short' })} Uhr nach mehreren Fehlversuchen. ` +
+        'Zugangsdaten prüfen und unter Admin → Puzzel die Verbindung testen.',
     );
   }
 }
 
 export class PuzzelCredentialsMissingError extends Error {
   constructor() {
-    super('Keine Puzzel-Zugangsdaten hinterlegt (Admin → Puzzle).');
+    super('Keine Puzzel-Zugangsdaten hinterlegt (Admin → Puzzel).');
   }
 }
 

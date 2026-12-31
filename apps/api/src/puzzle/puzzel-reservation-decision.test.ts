@@ -118,6 +118,76 @@ test('assignConfirmed: by number, then the same request, then where it fits', ()
   assert.deepEqual([...assignConfirmed([mia, leo], [{ reservationId: '0999999999', requestIndex: 1, candidate: null }]).keys()], [1]);
 });
 
+test('assignConfirmed: the guest has written again and names another stay', () => {
+  const at = (requests: GuestRequest[], beforeNewestMail: boolean, candidate: ReservationCandidate | null = MIA_1) =>
+    [...assignConfirmed(requests, [{ reservationId: MIA_1.reservationId, requestIndex: 0, candidate, beforeNewestMail }]).keys()];
+  const others: [string, GuestRequest][] = [
+    ['number', request({ guestName: 'Mia Beispiel', reservationNumber: '100000002' })],
+    ['number, with the dates of the first one', request({ reservationNumber: '100000002', arrivalDate: '2026-11-10' })],
+    ['dates', request({ guestName: 'Mia Beispiel', arrivalDate: '2026-12-01', departureDate: '2026-12-03' })],
+    ['period', request({ guestName: 'Mia Beispiel', periodFrom: '2026-12-01', periodTo: '2026-12-31' })],
+    ['booking number', request({ bookingReference: '4417882310' })],
+  ];
+  for (const [what, r] of others) assert.deepEqual([at([r], true), at([r], false)], [[], [0]], what);
+  const same = [
+    request({}),
+    request({ guestName: 'Nina Niemand' }),
+    request({ reservationNumber: '100 000 001', arrivalDate: '2026-12-01' }),
+    request({ guestName: 'Mia Beispiel', arrivalDate: '2026-11-11' }),
+    request({ periodFrom: '2026-11-01', periodTo: '2026-11-30' }),
+    request({ bookingReference: 'Buchung BK-1' }),
+    request({ reservationNumber: 'unbekannt' }),
+  ];
+  for (const r of same) assert.deepEqual(at([r], true), [0], JSON.stringify(r.reservation));
+  // The first one is still in the mails, behind the new one: it goes there.
+  assert.deepEqual(at([others[0][1], request({ guestName: 'Mia Beispiel' })], true), [1]);
+  // Not readable now: only the number of the hotel tells.
+  assert.deepEqual([at([others[0][1]], true, null), at([others[2][1]], true, null), at([others[4][1]], true, null)], [[], [0], [0]]);
+});
+
+test('assignConfirmed: several stays confirmed for one request stay together when the next mail names one of them', () => {
+  const at = (r: GuestRequest, ...list: [ReservationCandidate, number][]) =>
+    (assignConfirmed([r], list.map(([c, requestIndex]) => ({ reservationId: c.reservationId, requestIndex, candidate: c, beforeNewestMail: true }))).get(0) ?? []).map((c) => c.reservationId);
+  const first = request({ guestName: 'Mia Beispiel', reservationNumber: '100000001' });
+  // Two rooms: the mail names only the number of the first one.
+  assert.deepEqual(at(first, [MIA_1, 0], [MIA_2, 0]), [MIA_1.reservationId, MIA_2.reservationId]);
+  // The second one was confirmed for another request.
+  assert.deepEqual(at(first, [MIA_1, 0], [MIA_2, 1]), [MIA_1.reservationId]);
+});
+
+test('searchRequests: a new mail about another stay is searched, not answered with the one confirmed before', async () => {
+  const source = hotel([MIA_1, MIA_2, LEO]);
+  const before = { ...confirmed(MIA_1.reservationId), beforeNewestMail: true };
+  const second = request({ guestName: 'Mia Beispiel', reservationNumber: '0100000002' });
+  const [one] = await searchRequests(source, [second], '2027-01-05', null, [before]);
+  assert.deepEqual([one.match?.reservationId, one.confirmed, one.more], [MIA_2.reservationId, false, []], 'a person has to confirm it');
+  const both = await searchRequests(source, [second, request({ reservationNumber: '0100000001' })], '2027-01-05', null, [before]);
+  assert.deepEqual(both.map((r) => [r.match?.reservationId, r.confirmed]), [[MIA_2.reservationId, false], [MIA_1.reservationId, true]]);
+  // Decided with this mail at hand: a wrong number in it is corrected.
+  const [corrected] = await searchRequests(source, [second], '2027-01-05', null, [confirmed(MIA_1.reservationId)]);
+  assert.deepEqual([corrected.match?.reservationId, corrected.confirmed], [MIA_1.reservationId, true]);
+});
+
+test('searchRequests: a confirmed reservation that cannot be read keeps what was known, above all the doubt about the sender', async () => {
+  const sender = { address: 'x@example.com', name: 'Nina Niemand', signedName: null, signedCompany: null, codes: [] };
+  const requests = [request({ reservationNumber: LEO.reservationId })];
+  const found = await searchRequests(hotel([LEO]), requests, '2027-01-05', sender);
+  assert.deepEqual([found[0].confirmed, found[0].sender], [false, { fits: false, reason: 'stranger' }]);
+
+  const silent = { ...hotel([]), findByNumber: async () => Promise.reject(new Error('offline')) };
+  const [kept] = await searchRequests(silent, requests, '2027-01-05', sender, [confirmed(LEO.reservationId)], found);
+  assert.deepEqual([kept.confirmed, kept.match, kept.sender], [true, found[0].match, { fits: false, reason: 'stranger' }]);
+  const [again] = await searchRequests(silent, requests, '2027-01-05', sender, [confirmed(LEO.reservationId)], [kept]);
+  assert.deepEqual(again.sender, kept.sender, 'also the next time');
+
+  // One of several offered, each with its own check.
+  const doubt = { fits: false, reason: 'last_name' as const };
+  const offered = { ...found[0], status: 'choose' as const, match: null, sender: null, candidates: [{ ...found[0].match!, sender: doubt }] };
+  assert.deepEqual((await searchRequests(silent, requests, '2027-01-05', sender, [confirmed(LEO.reservationId)], [offered]))[0].sender, doubt);
+  const [unknown] = await searchRequests(silent, requests, '2027-01-05', sender, [confirmed('0999999999')], found);
+  assert.deepEqual([unknown.match, unknown.sender], [{ reservationId: '0999999999', label: 'Reservierung 0999999999', stay: null }, null]);
+});
+
 test('searchRequests: a confirmed reservation is taken without a search and shown with its data', async () => {
   const source = hotel([MIA_1, MIA_2, LEO]);
   const requests = [request({ guestName: 'Mia Beispiel' })];
@@ -330,9 +400,10 @@ function decisionService(search: StoredReservationSearch | null, team = 'PZ | Bi
   const table = {
     findMany: async ({ where }: { where: { ticketId?: string; decision?: string; reservationId?: { in: string[] } } }) =>
       rows.filter((r) => (!where.ticketId || r.ticketId === where.ticketId) && (!where.decision || r.decision === where.decision) && (!where.reservationId || where.reservationId.in.includes(r.reservationId))),
-    deleteMany: async ({ where }: { where: { ticketId: string; decision?: string; reservationId: string | { in: string[] } } }) => {
-      const ids = typeof where.reservationId === 'string' ? [where.reservationId] : where.reservationId.in;
-      const gone = rows.filter((r) => r.ticketId === where.ticketId && ids.includes(r.reservationId) && (!where.decision || r.decision === where.decision));
+    deleteMany: async ({ where }: { where: { ticketId: string; decision?: string; requestIndex?: { in: number[] }; reservationId: string | { in?: string[]; notIn?: string[] } } }) => {
+      const id = typeof where.reservationId === 'string' ? { in: [where.reservationId] } : where.reservationId;
+      const isMeant = (r: Row) => (!id.in || id.in.includes(r.reservationId)) && !('notIn' in id && id.notIn?.includes(r.reservationId)) && (!where.requestIndex || where.requestIndex.in.includes(r.requestIndex));
+      const gone = rows.filter((r) => r.ticketId === where.ticketId && isMeant(r) && (!where.decision || r.decision === where.decision));
       for (const g of gone) rows.splice(rows.indexOf(g), 1);
     },
     upsert: async ({ where, create, update }: { where: { ticketId_reservationId: { ticketId: string; reservationId: string } }; create: Row; update: Partial<Row> }) => {
@@ -385,6 +456,28 @@ test('a correction after the first click replaces it and counts as a wrong hit',
   assert.deepEqual([quality, days], [{ right: 0, suggested: 0, wrong: 1, notFound: 0 }, 90]);
 });
 
+test('confirmed for a new mail: the reservation of the mail before does not come back beside it with the third one', async () => {
+  // The second mail names 0100000002, so 0100000001 is not used for it, and the search found the other one.
+  const { service, rows } = decisionService(searched({ status: 'found', via: 'reservationNumber', match: hit(MIA_2.reservationId) }));
+  const old = { ticketId: 't1', decision: 'CONFIRMED', requestIndex: 0, searchStatus: 'found', searchVia: null, suggested: true, decidedByUserId: 'u1', createdAt: new Date(), updatedAt: new Date() };
+  rows.push({ ...old, reservationId: MIA_1.reservationId });
+  await service.confirm('t1', 'u1', [{ requestIndex: 0, reservationId: MIA_2.reservationId }]);
+  // The third mail names no number at all.
+  const decisions = rows.map((r) => ({ ...confirmed(r.reservationId, r.requestIndex), beforeNewestMail: true }));
+  const [r] = await searchRequests(hotel([MIA_1, MIA_2]), [request({ guestName: 'Mia Beispiel' })], '2027-01-05', null, decisions);
+  assert.deepEqual(confirmedStays(r).map((h) => h.reservationId), [MIA_2.reservationId]);
+  assert.deepEqual(rows.map((x) => [x.reservationId, x.searchStatus, x.suggested]), [[MIA_2.reservationId, 'found', true]], 'a new hit, not a corrected one');
+});
+
+test('confirm: one that is used for another request stays', async () => {
+  const known = searched({ status: 'found', match: hit(MIA_2.reservationId) });
+  known.results.push({ ...known.results[0], requestIndex: 1, match: hit(MIA_1.reservationId), confirmed: true });
+  const { service, rows } = decisionService(known, undefined, [request({}), request({})]);
+  rows.push({ ticketId: 't1', reservationId: MIA_1.reservationId, decision: 'CONFIRMED', requestIndex: 0, searchStatus: null, searchVia: null, suggested: false, decidedByUserId: 'u1', createdAt: new Date(), updatedAt: new Date() });
+  await service.confirm('t1', 'u1', [{ requestIndex: 0, reservationId: MIA_2.reservationId }]);
+  assert.deepEqual(rows.map((r) => r.reservationId), [MIA_1.reservationId, MIA_2.reservationId]);
+});
+
 test('decisions: only for the own hotel, and only with sensible values', async () => {
   const other = decisionService(null, 'PZ | Billing Hamburg-City');
   await assert.rejects(other.service.confirm('t1', 'u1', [{ requestIndex: 0, reservationId: '0100000001' }]), BadRequestException);
@@ -403,19 +496,21 @@ const PDF = Buffer.from('%PDF-1.7\nmade up\n%%EOF');
 type File = { source: string; fileName: string; mimeType: string; uploadedByUserId?: string | null };
 
 /** One open draft with its files, as far as the invoice step uses it. emma: can be switched while a test runs. */
+type DraftWhere = { invoiceStep?: string | { in: string[] }; updatedAt?: Date };
+
 function draftService(connected = true, wanted: GuestRequest = request({})) {
   const emma = { connected, down: false, platform: null as string | null, ours: true };
-  const draft = { id: 'd1', ticketId: 't1', status: 'OPEN', messagesHash: 'h', invoiceStep: 'TODO', invoiceNote: null as string | null, reservations: null as unknown, sentAction: null };
+  const draft = { id: 'd1', ticketId: 't1', status: 'OPEN', messagesHash: 'h', invoiceStep: 'TODO', invoiceNote: null as string | null, reservations: null as unknown, sentAction: null, updatedAt: new Date() };
   const files: File[] = [];
   const results: StoredSearchResult[] = [];
   const asked: string[] = [];
   const read = () => ({ ...draft, attachments: files.map((_, id) => ({ id })), ticket: { analysis: { details: { schemaVersion: 3, requests: [wanted], reservationSearch: { searchedAt: 'now', source: 'x', results } } } } });
   const table = {
     findUnique: async () => read(),
-    updateMany: async ({ where, data }: { where: { invoiceStep?: string | { in: string[] } }; data: Record<string, unknown> }) => {
-      const s = where.invoiceStep;
-      if (s && !(typeof s === 'string' ? s === draft.invoiceStep : s.in.includes(draft.invoiceStep))) return { count: 0 };
-      Object.assign(draft, data);
+    updateMany: async ({ where, data }: { where: DraftWhere & { OR?: DraftWhere[] }; data: Record<string, unknown> }) => {
+      const fits = ({ invoiceStep: s, updatedAt }: DraftWhere) => (!s || (typeof s === 'string' ? s === draft.invoiceStep : s.in.includes(draft.invoiceStep))) && (!updatedAt || +updatedAt === +draft.updatedAt);
+      if (!fits(where) || (where.OR && !where.OR.some(fits))) return { count: 0 };
+      Object.assign(draft, { updatedAt: new Date() }, data);
       return { count: 1 };
     },
     update: async ({ data }: { data: Record<string, unknown> }) => void Object.assign(draft, data),
@@ -615,6 +710,157 @@ test('"Erneut versuchen" after a failure still says that the recipient could not
   await service.retryInvoice('t1');
   assert.deepEqual([draft.invoiceStep, files.length], ['DONE', 1], 'now a person has seen it and wants the invoice as it is');
   assert.match(draft.invoiceNote ?? '', /nicht geändert/);
+});
+
+test('the invoices cannot be saved: the step fails with a note instead of running for ever', async () => {
+  const { service, draft, files, found, prisma } = draftService();
+  found('0100000001', true);
+  const save = prisma.$transaction;
+  let limit: unknown;
+  prisma.$transaction = (async (_work: unknown, opts: { timeout: number }) => {
+    limit = opts?.timeout;
+    throw new Error('Transaction already closed');
+  }) as never;
+  // The first try to say so fails too, as the database has just gone.
+  const updateMany = prisma.puzzelReplyDraft.updateMany;
+  let refused = 0;
+  prisma.puzzelReplyDraft.updateMany = async (args) => (args.data.invoiceStep === 'FAILED' && !refused++ ? Promise.reject(new Error('offline')) : updateMany(args));
+  await service.retryInvoice('t1');
+  assert.deepEqual([draft.invoiceStep, draft.invoiceNote, files.length, limit, refused], ['FAILED', 'Die Rechnung konnte nicht gespeichert werden. Bitte erneut versuchen.', 0, 30_000, 2]);
+  prisma.$transaction = save;
+  await service.retryInvoice('t1');
+  assert.deepEqual([draft.invoiceStep, files.length], ['DONE', 1]);
+});
+
+test('"Erneut versuchen" also starts a step that got stuck, but not one that is just running', async () => {
+  const { service, draft, files, found } = draftService();
+  found('0100000001', true);
+  Object.assign(draft, { invoiceStep: 'RUNNING', updatedAt: new Date(Date.now() - 60_000) });
+  await service.retryInvoice('t1');
+  assert.deepEqual([draft.invoiceStep, files.length], ['RUNNING', 0]);
+  draft.updatedAt = new Date(Date.now() - 6 * 60_000);
+  await service.retryInvoice('t1');
+  assert.deepEqual([draft.invoiceStep, files.length], ['DONE', 1]);
+});
+
+/** EMMA answers each question for an invoice only when the test says so. */
+function slowEmma() {
+  const waiting: { reservationId: string; answer: () => void }[] = [];
+  const bridge: PuzzelInvoiceBridge = {
+    name: 'EMMA',
+    isConnected: async () => true,
+    invoicesOf: ({ reservationId }) =>
+      new Promise((done) => waiting.push({ reservationId, answer: () => done({ invoices: [{ fileName: `${reservationId}.pdf`, pdf: PDF }], platform: null }) })),
+  };
+  const asked = async (n: number) => {
+    for (let i = 0; i < 50 && waiting.length < n; i++) await new Promise((done) => setImmediate(done));
+    return waiting[n - 1];
+  };
+  return { bridge, waiting, asked };
+}
+
+test('two people start a stuck step again: the second one does not take it from the first', async () => {
+  const { service, draft, files, found, prisma } = draftService();
+  const { bridge, waiting, asked } = slowEmma();
+  found('0100000001', true);
+  Object.assign(draft, { invoiceStep: 'RUNNING', updatedAt: new Date(Date.now() - 6 * 60_000) });
+  // Both have seen the stuck step. The second click is written only when the first one is already fetching.
+  const updateMany = prisma.puzzelReplyDraft.updateMany;
+  let clicks = 0;
+  prisma.puzzelReplyDraft.updateMany = async (args) => {
+    if (args.data.invoiceStep === 'TODO' && ++clicks === 2) await asked(1);
+    return updateMany(args);
+  };
+  const both = Promise.all([service.retryInvoice('t1', bridge), service.retryInvoice('t1', bridge)]);
+  await asked(2);
+  const questions = waiting.length;
+  waiting.forEach((w) => w.answer());
+  await both;
+  assert.deepEqual([clicks, questions, draft.invoiceStep, files.length], [2, 1, 'DONE', 1]);
+});
+
+test('somebody decides again while the invoice is being fetched: the invoice of the wrong stay does not stay on the reply', async () => {
+  for (const right of ['0100000002', null]) {
+    const { service, draft, files, found } = draftService();
+    const emma = slowEmma();
+    found('0100000001', true);
+    const first = service.reservationsDecided('t1', emma.bridge);
+    await emma.asked(1);
+    // Corrected, or taken back.
+    found(right ?? '0100000001', !!right);
+    await service.reservationsDecided('t1', emma.bridge);
+    emma.waiting[0].answer();
+    if (right) (await emma.asked(2))?.answer();
+    await first;
+    assert.deepEqual([files.map((f) => f.fileName), draft.invoiceStep], right ? [[`${right}.pdf`], 'DONE'] : [[], 'TODO']);
+  }
+});
+
+test('"EMMA is not connected" goes from the draft once EMMA is back, and EMMA is asked only for that note', async () => {
+  const { service, draft, found, emma } = draftService(false);
+  found('0100000001', true);
+  await service.reservationsDecided('t1');
+  const note = async () => (await service.view('t1', null))?.invoiceNote;
+  assert.match((await note()) ?? '', /EMMA ist nicht verbunden/);
+  emma.connected = true;
+  assert.equal(await note(), null, 'the page fetches the invoice by itself now');
+  assert.match(draft.invoiceNote ?? '', /EMMA ist nicht verbunden/, 'nothing is written by looking');
+
+  let asked = 0;
+  service.invoicesComeAlone = async () => (asked++, true);
+  draft.invoiceNote = 'Bitte zuerst die Reservierung bestätigen, dann wird die Rechnung aus EMMA geholt.';
+  assert.equal(await note(), draft.invoiceNote);
+  Object.assign(draft, { invoiceNote: null });
+  await note();
+  assert.equal(asked, 0);
+});
+
+test('after our reply the guest writes again: the ticket no longer shows as answered', async () => {
+  const mail = (puzzelEmailId: number, direction: string, time: string) => ({ puzzelEmailId, direction, sentAt: new Date(`2027-01-05T${time}:00.000Z`) });
+  const answered = [mail(1, 'INBOUND', '08:00'), mail(2, 'OUTBOUND', '09:00')];
+  const statesWith = async (messages: object[], status = 'SUCCEEDED') => {
+    const row = {
+      id: 'd1', ticketId: 't1', status: 'OPEN', kind: 'answer_only', text: 'x', aiText: 'x', messagesHash: 'h', invoiceStep: 'NOT_NEEDED', invoiceNote: null, attachments: [],
+      sentAction: { id: 'a1', status, requestedByUserId: 'u1', finishedAt: new Date('2027-01-05T09:00:00.000Z'), error: null, result: { emailId: '2' } },
+      ticket: { messages, analysis: { messagesHash: 'h', details: {} } },
+    };
+    const prisma = { puzzelReplyDraft: { findUnique: async () => row, findMany: async () => [row] }, user: { findMany: async () => [{ id: 'u1', name: 'Nina Probe' }] } };
+    const service = new PuzzelDraftService(prisma as never, {} as never);
+    const view = await service.view('t1', 'h');
+    assert.equal((await service.statesFor(['t1'])).get('t1'), view?.state, 'list and page agree');
+    return [view?.state, view?.editable, view?.sent?.byName];
+  };
+  assert.deepEqual(await statesWith(answered), ['sent', false, 'Nina Probe']);
+  assert.deepEqual(await statesWith([...answered, mail(3, 'INBOUND', '10:00')]), ['superseded', false, 'Nina Probe']);
+  assert.deepEqual(await statesWith([...answered, mail(3, 'INBOUND', '10:00')], 'UNKNOWN'), ['send_unclear', false, 'Nina Probe']);
+});
+
+test('the draft says which status fits after sending', async () => {
+  const { service, draft, files, found, read, prisma } = draftService();
+  Object.assign(draft, { kind: 'invoice_attached' });
+  found('0100000001', true);
+  await service.reservationsDecided('t1');
+  assert.equal((await service.view('t1', 'h'))?.suggestedStatus, 'PENDING', 'no analysis of these mails');
+  Object.assign(prisma.puzzelReplyDraft, {
+    findUnique: async () => ({ ...read(), attachments: files.map((f, id) => ({ id, mimeType: f.mimeType })), ticket: { messages: [], analysis: { messagesHash: 'h', ...read().ticket.analysis } } }),
+  });
+  assert.equal((await service.view('t1', 'h'))?.suggestedStatus, 'RESOLVED');
+});
+
+test('an invoice is still missing: the ticket is not proposed as resolved', async () => {
+  const { service, draft, files, found, read, prisma } = draftService();
+  Object.assign(draft, { kind: 'invoice_attached' });
+  found('0100000001', true);
+  await service.reservationsDecided('t1');
+  // Changed in the invoice editor, then another stay is added: its invoice is not fetched.
+  files[0].uploadedByUserId = 'u1';
+  found('0100000001', true)[0].more = [hit('0100000002')];
+  await service.reservationsDecided('t1');
+  assert.match(draft.invoiceNote ?? '', /^Noch nicht angehängt/);
+  Object.assign(prisma.puzzelReplyDraft, {
+    findUnique: async () => ({ ...read(), attachments: files.map((f, id) => ({ id, mimeType: f.mimeType })), ticket: { messages: [], analysis: { messagesHash: 'h', ...read().ticket.analysis } } }),
+  });
+  assert.equal((await service.view('t1', 'h'))?.suggestedStatus, 'PENDING');
 });
 
 test('a wish only EMMA can fulfil: the invoice is attached at once, and staff see the wish', async () => {

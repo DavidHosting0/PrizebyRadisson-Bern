@@ -13,13 +13,16 @@ type Answer = { status: number; contentType: string; body: string };
 
 function writerAnswering(answer: Answer) {
   const calls: { url: string; method?: string }[] = [];
+  const held = { answers: 0 };
   const request = {
     fetch: async (url: string, init: { method?: string }) => {
       calls.push({ url, method: init.method });
+      held.answers++;
       return {
         status: () => answer.status,
         headers: () => ({ 'content-type': answer.contentType }),
         text: async () => answer.body,
+        dispose: async () => void held.answers--,
       };
     },
   } as unknown as APIRequestContext;
@@ -31,7 +34,7 @@ function writerAnswering(answer: Answer) {
       throw new Error('no login in tests');
     },
   } as ConstructorParameters<typeof PuzzelHttpWriter>[0]);
-  return { writer, calls };
+  return { writer, calls, held };
 }
 
 const DRAFT: PuzzelDraft = { sendUrl: '/emails/9001', attachFormUrl: null, attachUrl: null, pairs: [], to: [], cc: [], bcc: [] };
@@ -54,4 +57,19 @@ test('a redirect or 422 on a write still counts as session expired, 4xx as an HT
   await assert.rejects(() => writerAnswering({ status: 302, contentType: 'text/html', body: '' }).writer.sendReply(DRAFT, 'a=b'), PuzzelSessionExpiredError);
   await assert.rejects(() => writerAnswering({ status: 422, contentType: 'text/html', body: '' }).writer.sendReply(DRAFT, 'a=b'), PuzzelSessionExpiredError);
   await assert.rejects(() => writerAnswering({ status: 404, contentType: 'text/html', body: '' }).writer.sendReply(DRAFT, 'a=b'), PuzzelHttpError);
+});
+
+test('every answer is let go, also when it is an error or not what was asked for', async () => {
+  const answers: [Answer, 'ok' | 'error'][] = [
+    [{ status: 200, contentType: 'application/json', body: '{}' }, 'ok'],
+    [{ status: 200, contentType: 'application/json', body: '{' }, 'error'],
+    [{ status: 200, contentType: 'text/html', body: '<html></html>' }, 'error'],
+    [{ status: 302, contentType: 'text/html', body: '' }, 'error'],
+    [{ status: 500, contentType: 'text/html', body: '' }, 'error'],
+  ];
+  for (const [answer, expected] of answers) {
+    const { writer, held, calls } = writerAnswering(answer);
+    const outcome = await writer.updateTicket('4100228', 'a=b').then(() => 'ok', () => 'error');
+    assert.deepEqual([outcome, calls.length, held.answers], [expected, 1, 0], `${answer.status} ${answer.body}`);
+  }
 });

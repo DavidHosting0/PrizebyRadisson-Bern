@@ -1078,6 +1078,8 @@ export async function emmaHttpFetchCsrfToken(
   baseUrl: string,
   sapClient: string,
   service = 'ZEYUI_RSRVS_SRV',
+  /** Give up after this time; without it there is no limit. */
+  timeoutMs?: number,
 ): Promise<string> {
   const root = emmaOriginOf(baseUrl);
   const url = `${root}/sap/opu/odata/sap/${service}/?sap-client=${encodeURIComponent(sapClient)}`;
@@ -1090,7 +1092,7 @@ export async function emmaHttpFetchCsrfToken(
   });
   const cookie = jar.headerFor(target);
   if (cookie) headers.set('Cookie', cookie);
-  const res = await fetch(url, { method: 'GET', headers, redirect: 'manual' });
+  const res = await fetch(url, { method: 'GET', headers, redirect: 'manual', ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
   const setCookies =
     typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
   jar.ingestSetCookie(setCookies, target);
@@ -1138,6 +1140,8 @@ export type EmmaHttpPostBatchOpts = {
   /** Check-In Fiori outer batch headers (from browser HAR). */
   tmsFilterTab?: string;
   tmsFioriApp?: string;
+  /** Give up after this time; without it there is no limit. */
+  timeoutMs?: number;
 };
 
 export async function emmaHttpPostBatch(
@@ -1180,7 +1184,7 @@ export async function emmaHttpPostBatch(
     headers.delete('show-status');
   }
   if (opts?.tmsFilterTab) headers.set('tms-filtertab', opts.tmsFilterTab);
-  const res = await fetch(url, { method: 'POST', headers, body, redirect: 'manual' });
+  const res = await fetch(url, { method: 'POST', headers, body, redirect: 'manual', ...(opts?.timeoutMs ? { signal: AbortSignal.timeout(opts.timeoutMs) } : {}) });
   const text = await res.text();
   if (!res.ok && res.status !== 202) {
     logBatchHttpError(opts?.debug, label, url, res.status, text, partPaths, body);
