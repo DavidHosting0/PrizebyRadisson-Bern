@@ -2593,7 +2593,7 @@
     "none": "Noch kein Zimmer ausgewählt",
     "lastDeparture": "Davor bekommen nur Gäste eines dieser Zimmer, die spätestens am {date} abreisen.",
     "freeAgain": "Ab {date} werden die Zimmer wieder vergeben.",
-    "scope": "Gilt für die Vorschläge und «Alle zuteilen». Ein Zimmer, das jemand in EMMA selbst einträgt, wird nicht verhindert.",
+    "scope": "Gilt für die Vorschläge und den Knopf «Zuteilen» in EMMA. Ein Zimmer, das jemand in EMMA selbst einträgt, wird nicht verhindert.",
     "conflictsNone": "Zurzeit hat niemand für diese Tage eines der Zimmer.",
     "conflicts": "{count, plural, one {# Gast hat} other {# Gäste haben}} in dieser Zeit schon eines der Zimmer",
     "conflictsHint": "Diese Gäste brauchen ein anderes Zimmer.",

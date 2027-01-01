@@ -1,6 +1,6 @@
 /**
  * EMMA's check-in list: a room chip in the empty Room cells, a mark on rooms our server
- * gave by itself, and the "assign all" button.
+ * gave by itself, and the "assign" button with the field that says which rooms.
  * EMMA reuses its table rows while scrolling, so nothing is remembered in the DOM: every pass
  * reads which reservation a row shows and draws what the desk knows about it.
  */
@@ -9,7 +9,7 @@ import { isDateToday, parseEmmaDate } from '../lib/emma-dates';
 import { emmaScale, emmaShows } from '../lib/emma-display';
 import {
   RA_ASSIGN_ALL_ID as ASSIGN_ALL_ID,
-  RA_ASSIGN_COUNT_ID as ASSIGN_COUNT_ID,
+  RA_ASSIGN_WHICH_ID as ASSIGN_WHICH_ID,
   RA_ATTR,
   roomChipHtml,
   roomNoteHtml,
@@ -17,12 +17,23 @@ import {
   suggestionReasons,
 } from '../lib/ra-emma-ui';
 import { interpolate, type ExtensionMessages } from '../i18n';
-import { reservationKey, type AssignAllProgress, type RoomDesk } from './emma-room-desk';
+import { ASSIGN_WHICH, reservationKey, type AssignAllProgress, type AssignWhich, type RoomDesk } from './emma-room-desk';
 
 const ROW = `[${RA_ATTR}="row"]`;
 /** Below this (at 100 %) the status goes under the room number instead of next to it. */
 const NARROW_PX = 138;
 const RESULT_MS = 6_000;
+/** EMMA has not drawn the field after this time: a plain one of the browser takes its place. */
+const PLAIN_MS = 4_000;
+const ASK_AGAIN_MS = 500;
+
+/** What the field "which rooms" shows. */
+type Field = {
+  options: Array<{ key: AssignWhich; text: string }>;
+  selected: AssignWhich;
+  enabled: boolean;
+  label: string;
+};
 
 export type RoomList = {
   /** Draws the visible rows and the button. */
@@ -35,6 +46,11 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
   let allText: { text: string; busy: boolean } | null = null;
   let allTimer: number | null = null;
   let pressed: string | null = null;
+  /** Stays as chosen until the page is loaded again. */
+  let which: AssignWhich = 'all';
+  let askedSince: number | null = null;
+  let plain = false;
+  let askTimer: number | null = null;
 
   /* ---------- Table ---------- */
 
@@ -207,8 +223,72 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
 
   function removeButton() {
     document.getElementById(ASSIGN_ALL_ID)?.remove();
-    document.getElementById(ASSIGN_COUNT_ID)?.remove();
+    document.getElementById(ASSIGN_WHICH_ID)?.remove();
   }
+
+  function choose(key: unknown) {
+    const next = ASSIGN_WHICH.find((item) => item === key);
+    if (!next || next === which) return;
+    which = next;
+    paint();
+  }
+
+  /** The field itself is drawn by EMMA's own UI5, see emma-room-which-page.ts. */
+  function paintWhich(btn: HTMLElement, busy: boolean) {
+    let host = document.getElementById(ASSIGN_WHICH_ID);
+    if (!host) {
+      host = document.createElement('div');
+      host.id = ASSIGN_WHICH_ID;
+      host.className = 'sapMBarChild';
+    }
+    if (host.nextElementSibling !== btn) btn.insertAdjacentElement('beforebegin', host);
+
+    const m = texts();
+    // The button counts while it is at work.
+    const count = desk.loaded() && !busy ? desk.counts() : null;
+    const field: Field = {
+      options: ASSIGN_WHICH.map((key) => ({ key, text: m.which[key] + (count ? ` (${count[key]})` : '') })),
+      selected: which,
+      enabled: !busy,
+      label: m.assignWhich,
+    };
+    const state = JSON.stringify(field);
+    const empty = !host.firstElementChild;
+    if (!empty && host.dataset.state === state) return;
+    host.dataset.state = state;
+
+    askedSince = empty ? (askedSince ?? Date.now()) : null;
+    if (askedSince !== null && Date.now() - askedSince > PLAIN_MS) plain = true;
+    if (plain) {
+      paintPlain(host, field);
+      return;
+    }
+    document.dispatchEvent(new CustomEvent('prize-ra-which', { detail: field }));
+    if (empty && !askTimer) {
+      askTimer = window.setTimeout(() => {
+        askTimer = null;
+        paint();
+      }, ASK_AGAIN_MS);
+    }
+  }
+
+  function paintPlain(host: HTMLElement, field: Field) {
+    let select = host.querySelector<HTMLSelectElement>(':scope > select');
+    if (!select) {
+      const made = (select = document.createElement('select'));
+      select.append(...field.options.map(({ key }) => new Option('', key)));
+      select.addEventListener('change', () => choose(made.value));
+      host.replaceChildren(select);
+    }
+    for (const [i, { text }] of field.options.entries()) select.options[i].text = text;
+    select.value = field.selected;
+    select.disabled = !field.enabled;
+    select.title = field.label;
+    select.setAttribute('aria-label', field.label);
+  }
+
+  const onWhich = (event: Event) => choose((event as CustomEvent<{ key?: unknown } | null>).detail?.key);
+  document.addEventListener('prize-ra-which-change', onWhich);
 
   function paintButton() {
     const express = findExpressCheckIn();
@@ -229,28 +309,13 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
         `<span class="sapMBtnContent"><bdi></bdi></span></span>`;
       express.insertAdjacentElement('beforebegin', btn);
     }
-    const { open, ready } = desk.counts();
     const busy = allText?.busy === true;
     const label = btn.querySelector('bdi')!;
-    const text = allText?.text ?? m.assignAll;
+    const text = allText?.text ?? m.assign;
     if (label.textContent !== text) label.textContent = text;
     if (btn.disabled !== busy) btn.disabled = busy;
     btn.classList.toggle('sapMBtnDisabled', busy);
-
-    let count = document.getElementById(ASSIGN_COUNT_ID);
-    if (!open || allText) {
-      count?.remove();
-      return;
-    }
-    if (!count || count.nextElementSibling !== btn) {
-      count?.remove();
-      count = document.createElement('span');
-      count.id = ASSIGN_COUNT_ID;
-      count.className = 'sapMBarChild';
-      btn.insertAdjacentElement('beforebegin', count);
-    }
-    const countText = interpolate(m.assignAllOpen, { open, ready });
-    if (count.textContent !== countText) count.textContent = countText;
+    paintWhich(btn, busy);
   }
 
   function showOnButton(text: string | null, busy: boolean) {
@@ -267,8 +332,8 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
     const progress = ({ phase, done, total }: AssignAllProgress) =>
       showOnButton(phase === 'checking' ? m.assignAllChecking : interpolate(m.assignAllBusy, { done, total }), true);
     try {
-      const { done, failed, total } = await desk.assignAll(progress);
-      if (!total) showOnButton(m.assignAllNothing, false);
+      const { done, failed, total } = await desk.assignAll(progress, which);
+      if (!total) showOnButton(which === 'all' ? m.assignAllNothing : m.assignWhichNothing, false);
       else if (failed) showOnButton(interpolate(m.assignAllPartial, { done, failed }), false);
       else showOnButton(interpolate(m.assignAllDone, { count: done }), false);
     } catch {
@@ -335,7 +400,7 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
     paintButton();
   }
 
-  /** Switched off in the panel: no chips and no "assign all" for rooms nobody can see. */
+  /** Switched off in the panel: no chips and no button for rooms nobody can see. */
   function clear() {
     document.querySelectorAll(ROW).forEach((el) => el.remove());
     // A running "assign all" keeps its button, so the result still shows up.
@@ -347,7 +412,9 @@ export function startRoomList(desk: RoomDesk, texts: () => ExtensionMessages['em
     clear,
     stop() {
       for (const name of EVENTS) window.removeEventListener(name, onPointer, { capture: true });
+      document.removeEventListener('prize-ra-which-change', onWhich);
       if (allTimer) window.clearTimeout(allTimer);
+      if (askTimer) window.clearTimeout(askTimer);
       document.querySelectorAll(ROW).forEach((el) => el.remove());
       removeButton();
     },

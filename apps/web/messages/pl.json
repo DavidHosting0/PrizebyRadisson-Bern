@@ -2491,7 +2491,7 @@
     "none": "Nie wybrano jeszcze pokoju",
     "lastDeparture": "Wcześniej te pokoje dostają tylko goście, którzy wyjeżdżają najpóźniej {date}.",
     "freeAgain": "Od {date} pokoje są znowu przydzielane.",
-    "scope": "Dotyczy propozycji i „Przypisz wszystkie”. Nie blokuje pokoju wpisanego ręcznie w EMMA.",
+    "scope": "Dotyczy propozycji i przycisku „Przypisz” w EMMA. Nie blokuje pokoju wpisanego ręcznie w EMMA.",
     "conflictsNone": "Obecnie nikt nie ma żadnego z tych pokoi w tych dniach.",
     "conflicts": "{count, plural, one {# gość ma} few {# gości ma} many {# gości ma} other {# gości ma}} już jeden z tych pokoi w tym czasie",
     "conflictsHint": "Ci goście potrzebują innego pokoju.",

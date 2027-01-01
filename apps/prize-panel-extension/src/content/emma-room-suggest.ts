@@ -16,7 +16,7 @@ import { addDaysIso, isDateToday, localTodayIso, parseEmmaDate } from '../lib/em
 import { emmaShows, onEmmaDisplayChange } from '../lib/emma-display';
 import {
   RA_ASSIGN_ALL_ID,
-  RA_ASSIGN_COUNT_ID,
+  RA_ASSIGN_WHICH_ID,
   RA_ATTR as ROW_ATTR,
   RA_HOST_ID as HOST_ID,
   emmaRoomText,
@@ -494,14 +494,16 @@ function scheduleRefresh() {
 /** The first click should not have to wait for EMMA's security token. */
 function warmUp(event: Event) {
   const target = event.target instanceof Element ? event.target : null;
-  if (target?.closest(`[${ROW_ATTR}="row"], #${RA_ASSIGN_ALL_ID}`)) void emmaToken().catch(() => undefined);
+  if (target?.closest(`[${ROW_ATTR}="row"], #${RA_ASSIGN_ALL_ID}, #${RA_ASSIGN_WHICH_ID}`)) {
+    void emmaToken().catch(() => undefined);
+  }
 }
 
 function isOurs(node: Node): boolean {
   const el = node instanceof Element ? node : node.parentElement;
   return Boolean(
     el &&
-      (el.id === STYLE_ID || el.closest(`[${ROW_ATTR}], #${HOST_ID}, #${RA_ASSIGN_ALL_ID}, #${RA_ASSIGN_COUNT_ID}`)),
+      (el.id === STYLE_ID || el.closest(`[${ROW_ATTR}], #${HOST_ID}, #${RA_ASSIGN_ALL_ID}, #${RA_ASSIGN_WHICH_ID}`)),
   );
 }
 
@@ -537,7 +539,8 @@ export function startEmmaRoomSuggestWatcher() {
       if (isOurs(mutation.target)) continue;
       const added = [...mutation.addedNodes];
       if (added.length && added.every(isOurs)) continue;
-      if (inCheckInList(mutation.target)) listChanged = true;
+      // EMMA has drawn its toolbar anew, without our button: put it back before anybody notices.
+      if (inCheckInList(mutation.target) || [...mutation.removedNodes].some(isOurs)) listChanged = true;
       else if (mutation.type === 'childList') scheduleRefresh();
     }
     // Scrolling reuses rows: the chips must move along at once.

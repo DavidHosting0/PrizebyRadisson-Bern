@@ -369,13 +369,14 @@ export type ExtensionMessages = {
       string
     >;
     reasons: Record<RoomSuggestReason, string>;
-    assignAll: string;
-    assignAllOpen: string;
+    assignWhich: string;
+    which: Record<'all' | 'inspected' | 'clean' | 'ready', string>;
     assignAllChecking: string;
     assignAllBusy: string;
     assignAllDone: string;
     assignAllPartial: string;
     assignAllNothing: string;
+    assignWhichNothing: string;
     assignAllFailed: string;
   };
   emmaCharges: {

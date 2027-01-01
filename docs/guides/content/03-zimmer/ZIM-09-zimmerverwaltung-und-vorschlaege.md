@@ -7,8 +7,8 @@ audience: Rezeption
 where: Linke Leiste › «Zimmer» und «Gäste» › «Zimmer-Vorschläge»
 device: Computer
 version: 1.4
-updated: 2026-12-31
-keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, Automatisch zuteilen, automatische Zuteilung, Behalten, Wechsel erlauben, Queue, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
+updated: 2027-01-01
+keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, nur inspizierte Zimmer, nur saubere Zimmer, Automatisch zuteilen, automatische Zuteilung, Behalten, Wechsel erlauben, Queue, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
 related: ZIM-01, GST-01, GST-03, SRV-02, SRV-03
 ---
 
@@ -214,7 +214,7 @@ height: 312
 <div style="background:#f5f6f7;padding:22px 34px 30px;font-family:Arial,Helvetica,sans-serif;color:#1d2d3e">
   <div style="display:flex;align-items:center;justify-content:space-between;padding:0 34px 12px 4px">
     <span style="font-size:18px;font-weight:600">Arrivals</span>
-    <span style="display:inline-flex;align-items:center;gap:14px;font-size:13.5px;color:#556b82">3 ohne Zimmer, 1 davon bereit <span data-pin="C" data-at="r" style="background:#0070f2;color:#fff;font-weight:600;border-radius:8px;padding:6px 12px">Alle zuteilen</span></span>
+    <span style="display:inline-flex;align-items:center;gap:48px;font-size:13.5px"><span data-pin="C" data-at="r" style="display:inline-flex;align-items:center;justify-content:space-between;width:210px;background:#fff;color:#1d2d3e;border:1px solid #cfd6dd;border-bottom-color:#556b81;border-radius:4px;padding:5px 9px">Alle Zimmer (3)<svg viewBox="0 0 16 16" width="13" height="13" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></span><span style="background:#0070f2;color:#fff;font-weight:600;border-radius:8px;padding:6px 12px">Zuteilen</span></span>
   </div>
   <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #d9d9d9">
     <thead><tr><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Reservation</th><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Room</th><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Guest</th><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Nights</th></tr></thead>
@@ -229,19 +229,20 @@ height: 312
 ---
 A: Das vorgeschlagene Zimmer und sein Status.
 B: Teilt dieses Zimmer zu.
-C: Teilt allen Gästen ohne Zimmer ihren Vorschlag zu.
+C: Hier wählst du, welche Zimmer «Zuteilen» vergibt.
 D: Dieses Zimmer wurde automatisch zugeteilt.
 E: EMMA hat das Zimmer abgelehnt. Ein Klick holt ein anderes.
 ```
 
 1. **Vorschlag lesen.** Prüfe Zimmer und Status (A). Fährst du mit der Maus darüber, siehst du auch den Grund.
 2. **Zuteilen.** Klicke auf den Haken (B). Kurz darauf steht das Zimmer fest in der Liste.
-3. **Oder alle auf einmal.** Klicke einmal auf «Alle zuteilen» (C) und warte, bis der Knopf fertig meldet. Das kann eine halbe Minute dauern.
-4. **Automatisches Zimmer behalten.** Bei «Automatisch» (D) heisst der Haken: Dieser Gast behält das Zimmer.
+3. **Oder viele auf einmal.** Wähle im Feld (C), welche Zimmer du vergeben willst: alle, nur inspizierte, nur saubere oder beide. Die Zahl sagt, wie viele Gäste dann ein Zimmer bekommen.
+4. **«Zuteilen» klicken.** Klicke daneben einmal auf «Zuteilen» und warte, bis der Knopf fertig meldet. Das kann eine halbe Minute dauern.
+5. **Automatisches Zimmer behalten.** Bei «Automatisch» (D) heisst der Haken: Dieser Gast behält das Zimmer.
 
-> **Hinweis:** «Alle zuteilen» schaut vor jedem Gast in EMMA nach. Wer schon ein Zimmer hat, behält es. Gäste in der Queue oder im Haus werden ausgelassen.
+> **Hinweis:** «Zuteilen» schaut vor jedem Gast in EMMA nach. Wer schon ein Zimmer hat, behält es. Gäste in der Queue oder im Haus werden ausgelassen.
 
-> **Wichtig:** «Alle zuteilen» nimmt auch Zimmer, die noch nicht bereit sind. Schau die Vorschläge vorher durch.
+> **Wichtig:** Bei «Alle Zimmer» sind auch solche dabei, die noch nicht bereit sind. Willst du nur fertige Zimmer vergeben, wähle «Inspizierte und saubere».
 
 ## Ein Zimmer in der Reservierung zuteilen
 
@@ -354,7 +355,7 @@ E: Ändert eine Sperre oder hebt sie auf.
 4. **Gäste prüfen.** Unten steht, ob schon jemand in dieser Zeit eines der Zimmer hat. Diese Gäste brauchen ein anderes Zimmer.
 5. **Speichern.** Klicke auf «Sperre speichern» (D).
 
-> **Wichtig:** Die Sperre gilt für die Vorschläge, für das automatische Zuteilen und für «Alle zuteilen». Trägt jemand in EMMA selbst ein gesperrtes Zimmer ein, wird das nicht verhindert.
+> **Wichtig:** Die Sperre gilt für die Vorschläge, für das automatische Zuteilen und für den Knopf «Zuteilen» in EMMA. Trägt jemand in EMMA selbst ein gesperrtes Zimmer ein, wird das nicht verhindert.
 
 ## Wenn etwas nicht klappt
 
@@ -363,7 +364,7 @@ E: Ändert eine Sperre oder hebt sie auf.
 | In EMMA steht nur „In der PrizeBern-Extension anmelden“. | Öffne das PrizeBern Panel und melde dich an. |
 | In der Liste steht nirgends ein Vorschlag, obwohl du angemeldet bist. | Dein PrizeBern Panel ist zu alt. Installiere das neuste (siehe GST-03). |
 | Auf der Seite «Zimmer-Vorschläge» steht „EMMA hat Zimmer nicht übernommen“. | Warte ein paar Minuten, PrizeBern versucht es wieder. Teile dringende Zimmer so lange selbst in EMMA zu. |
-| Bei «Alle zuteilen» steht „nicht möglich“. | Für so viele Gäste gab es kein Zimmer. Such für sie das Zimmer in EMMA selbst aus. |
+| Auf dem Knopf «Zuteilen» steht „nicht möglich“. | Für so viele Gäste gab es kein Zimmer. Such für sie das Zimmer in EMMA selbst aus. |
 | In der Liste steht „Nicht zugeteilt“. | Fahr mit der Maus darüber, dann siehst du den Grund. Klicke auf den runden Pfeil für einen neuen Versuch. |
 | Statt eines Zimmers steht „Kein passendes Zimmer“. | Es ist kein passendes Zimmer frei. Such das Zimmer in EMMA selbst aus und prüfe, ob eine Sperre nötig bleibt. |
 | Nach «Höher» oder «Tiefer» bleibt das Zimmer gleich. | In dieser Richtung ist kein passendes Zimmer frei. Der alte Vorschlag bleibt stehen. |
@@ -382,6 +383,10 @@ Ja, das macht ein Admin im Admin-Bereich unter «Hotel» › «Zimmer-Zuteilung�
 ### Bekommen zwei Gäste dasselbe Zimmer?
 
 Nein. PrizeBern schlägt jedes Zimmer nur einmal vor und fragt vor dem Zuteilen in EMMA nach.
+
+### Warum bekommen bei «Inspizierte» nicht alle Gäste ein Zimmer?
+
+Es bekommen nur die Gäste ein Zimmer, deren vorgeschlagenes Zimmer schon inspiziert ist. Die anderen bleiben vorerst ohne Zimmer, und ihr Vorschlag bleibt stehen.
 
 ### Warum ändert sich ein Vorschlag?
 

@@ -2491,7 +2491,7 @@
     "none": "Ainda nenhum quarto selecionado",
     "lastDeparture": "Antes disso, só recebem um destes quartos os hóspedes que partem o mais tardar a {date}.",
     "freeAgain": "A partir de {date} os quartos voltam a ser atribuídos.",
-    "scope": "Aplica-se às sugestões e a «Atribuir tudo». Não impede que alguém introduza um quarto à mão no EMMA.",
+    "scope": "Aplica-se às sugestões e ao botão «Atribuir» no EMMA. Não impede que alguém introduza um quarto à mão no EMMA.",
     "conflictsNone": "De momento ninguém tem um destes quartos para esses dias.",
     "conflicts": "{count, plural, one {# hóspede já tem} other {# hóspedes já têm}} um dos quartos nesse período",
     "conflictsHint": "Estes hóspedes precisam de outro quarto.",

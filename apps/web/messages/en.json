@@ -2593,7 +2593,7 @@
     "none": "No room selected yet",
     "lastDeparture": "Before that, only guests who leave by {date} get one of these rooms.",
     "freeAgain": "From {date} the rooms are given out again.",
-    "scope": "Applies to the suggestions and “Assign all”. A room somebody enters in EMMA by hand is not prevented.",
+    "scope": "Applies to the suggestions and the “Assign” button in EMMA. A room somebody enters in EMMA by hand is not prevented.",
     "conflictsNone": "Nobody has one of these rooms for those days at the moment.",
     "conflicts": "{count, plural, one {# guest already has} other {# guests already have}} one of the rooms during this time",
     "conflictsHint": "These guests need another room.",

@@ -2491,7 +2491,7 @@
     "none": "Henüz oda seçilmedi",
     "lastDeparture": "Öncesinde bu odaları yalnızca en geç {date} günü ayrılan misafirler alır.",
     "freeAgain": "{date} tarihinden itibaren odalar yeniden verilir.",
-    "scope": "Öneriler ve “Tümünü ata” için geçerlidir. EMMA’da elle girilen bir odayı engellemez.",
+    "scope": "Öneriler ve EMMA’daki “Ata” düğmesi için geçerlidir. EMMA’da elle girilen bir odayı engellemez.",
     "conflictsNone": "Şu anda o günlerde bu odalardan birine sahip kimse yok.",
     "conflicts": "{count, plural, one {# misafirin} other {# misafirin}} bu sürede bu odalardan biri var",
     "conflictsHint": "Bu misafirlerin başka bir odaya ihtiyacı var.",

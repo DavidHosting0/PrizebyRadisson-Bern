@@ -19,7 +19,7 @@
     },
     {
       "matches": ["https://emma.rhg.radissonhotels.com/*", "https://*.radissonhotels.com/*"],
-      "js": ["src/content/emma-room-fill-page.ts", "src/content/emma-folio-charges-page.ts"],
+      "js": ["src/content/emma-room-fill-page.ts", "src/content/emma-room-which-page.ts", "src/content/emma-folio-charges-page.ts"],
       "world": "MAIN",
       "run_at": "document_idle"
     }

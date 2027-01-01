@@ -6,8 +6,8 @@ topic: gaeste
 audience: Rezeption
 where: Google Chrome › rechter Bildschirmrand
 device: Computer mit Google Chrome
-version: 1.2
-updated: 2026-12-28
+version: 1.3
+updated: 2027-01-01
 keywords: PrizeBern Panel, Extension, Erweiterung, Chrome, Browser-Erweiterung, Sidepanel, Installieren, ZIP, Entwicklermodus, Anmelden, Kategorien, Chat-Benachrichtigungen, Einstellungen, EMMA, Anzeige in EMMA, Schriftgrösse, Grösse, ausblenden, BernTicket, Zimmervorschlag
 related: GST-04, GRU-01, ZIM-09
 ---
@@ -209,7 +209,7 @@ height: 510
       <div class="row g8" style="margin-top:8px;color:#94A3B8"><span style="font-size:10px">A</span><span class="grow" style="height:4px;border-radius:99px;background:linear-gradient(to right,#5A8FC0 25%,#34435A 25%);position:relative"><span style="position:absolute;left:calc(25% - 7px);top:-5px;width:14px;height:14px;border-radius:99px;background:#E8EDF4"></span></span><span style="font-size:15px">A</span><span style="width:38px;text-align:right;font-size:11px">100 %</span></div>
     </div>
     <div style="padding:6px 8px;border-radius:10px">
-      <div class="row between"><div><div style="font-size:12.5px;color:#E8EDF4">Check-in-Liste</div><div style="font-size:11px;color:#94A3B8">Mit Knopf „Alle zuteilen“</div></div><span style="width:32px;height:18px;border-radius:99px;background:#3B6FA0;position:relative;display:inline-block"><span style="position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:99px;background:#fff"></span></span></div>
+      <div class="row between"><div><div style="font-size:12.5px;color:#E8EDF4">Check-in-Liste</div><div style="font-size:11px;color:#94A3B8">Mit Knopf „Zuteilen“</div></div><span style="width:32px;height:18px;border-radius:99px;background:#3B6FA0;position:relative;display:inline-block"><span style="position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:99px;background:#fff"></span></span></div>
       <div class="row g8" style="margin-top:8px;color:#94A3B8"><span style="font-size:10px">A</span><span class="grow" style="height:4px;border-radius:99px;background:linear-gradient(to right,#5A8FC0 25%,#34435A 25%);position:relative"><span style="position:absolute;left:calc(25% - 7px);top:-5px;width:14px;height:14px;border-radius:99px;background:#E8EDF4"></span></span><span style="font-size:15px">A</span><span style="width:38px;text-align:right;font-size:11px">100 %</span></div>
     </div>
   </div>
@@ -223,7 +223,7 @@ C: So sieht es in EMMA aus.
 
 Du musst nichts speichern, EMMA passt sich sofort an. Die Einstellung gilt nur für den Browser, in dem du sie machst. Mit «Standard wiederherstellen» ganz unten ist alles wieder wie am Anfang.
 
-> **Hinweis:** Blendest du die Zimmervorschläge in der Check-in-Liste aus, verschwindet dort auch der Knopf «Alle zuteilen».
+> **Hinweis:** Blendest du die Zimmervorschläge in der Check-in-Liste aus, verschwinden dort auch das Auswahlfeld und der Knopf «Zuteilen».
 
 ## Wenn etwas nicht klappt
 

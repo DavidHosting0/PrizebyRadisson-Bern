@@ -212,7 +212,7 @@ export function EmmaDisplayView() {
       title: t.groupRooms,
       places: [
         { place: 'roomReservation', title: t.placeReservation },
-        { place: 'roomList', title: t.placeList, hint: interpolate(t.withAssignAll, { button: m.emmaRoom.assignAll }) },
+        { place: 'roomList', title: t.placeList, hint: interpolate(t.withAssignAll, { button: m.emmaRoom.assign }) },
       ],
     },
     {

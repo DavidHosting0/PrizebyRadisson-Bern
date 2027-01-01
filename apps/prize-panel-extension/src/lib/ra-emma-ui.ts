@@ -10,7 +10,8 @@ import { emmaZoom } from './emma-display';
 export const RA_HOST_ID = 'prize-ra-host';
 export const RA_ATTR = 'data-prize-room-assign';
 export const RA_ASSIGN_ALL_ID = 'prize-ra-assign-all';
-export const RA_ASSIGN_COUNT_ID = 'prize-ra-assign-count';
+/** Field next to the button: which rooms. Same id in emma-room-which-page.ts. */
+export const RA_ASSIGN_WHICH_ID = 'prize-ra-assign-which';
 
 type Texts = ExtensionMessages['emmaRoom'];
 /** Housekeeping status as on the website, or OCCUPIED while last night's guest is still in the room. */
@@ -241,9 +242,12 @@ export function roomSuggestCss(): string {
     }
     ${row} .pb-ra-row-note.is-error{color:#9C3030 !important;}
     #${RA_ASSIGN_ALL_ID}{margin-inline-end:0.25rem;}
-    #${RA_ASSIGN_COUNT_ID}{
-      display:inline-flex;align-items:center;margin-inline-end:0.5rem;white-space:nowrap;
-      font-family:${FONT};font-size:0.875rem;color:var(--sapContent_LabelColor,#556B82);
+    #${RA_ASSIGN_WHICH_ID}{display:inline-flex;align-items:center;flex:none;width:15rem;margin-inline-end:0;}
+    #${RA_ASSIGN_WHICH_ID} > select{
+      width:100%;height:1.625rem;padding:0 0.5rem;border-radius:0.25rem;
+      font-family:${FONT};font-size:0.875rem;
+      color:var(--sapField_TextColor,#131E29);background:var(--sapField_Background,#fff);
+      border:1px solid var(--sapField_BorderColor,#556B81);
     }
 
     /* ---------- Open reservation: one calm card under the Room field ---------- */
