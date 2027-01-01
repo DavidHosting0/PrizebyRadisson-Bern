@@ -26,6 +26,15 @@ export type RoomCategory = 'standard' | 'corner' | 'view';
 
 export type RoomSuggestMode = 'plan' | 'now';
 
+/**
+ * How strictly the booked category counts.
+ *
+ * `prefer`: any other room is only the last way out. For suggestions, where a person decides.
+ * `atLeast`: who booked a corner room or the 7th floor gets nothing else. Others may be upgraded.
+ * `exact`: nobody gets another category.
+ */
+export type RoomCategoryRule = 'prefer' | 'atLeast' | 'exact';
+
 export type RoomSuggestReason =
   | 'vip'
   | 'premium'
@@ -90,6 +99,8 @@ export type RoomSuggestInput = {
   previousPlan?: Record<string, string>;
   /** How much a finished room counts against a higher floor (1 = only a tie-break). */
   readinessWeight?: number;
+  /** Default: `prefer`. */
+  categoryRule?: RoomCategoryRule;
 };
 
 export type RoomSuggestion = {
@@ -148,6 +159,12 @@ export function physicalRoomCategory(roomNumber: string): RoomCategory {
   if (CORNER.has(n)) return 'corner';
   if (VIEW.has(n)) return 'view';
   return 'standard';
+}
+
+/** False when the rule keeps a guest who booked `booked` out of a room of the category `room`. */
+export function categoryAllowed(rule: RoomCategoryRule, booked: RoomCategory, room: RoomCategory): boolean {
+  if (booked === room || rule === 'prefer') return true;
+  return rule === 'atLeast' && booked === 'standard';
 }
 
 export function isWheelchairRoom(roomNumber: string): boolean {

@@ -18,6 +18,9 @@ export type RoomRow =
   /** refused = EMMA answered no, so the same room will not work a second time. */
   | { kind: 'error'; room: string; message: string; refused: boolean };
 
+/** Which of the suggested rooms "assign all" gives out; ready = inspected and clean ones. */
+export const ASSIGN_WHICH = ['all', 'inspected', 'clean', 'ready'] as const;
+export type AssignWhich = (typeof ASSIGN_WHICH)[number];
 export type AssignAllProgress = { phase: 'checking' | 'assigning'; done: number; total: number };
 export type AssignAllResult = { done: number; failed: number; total: number };
 /** EMMA said no twice: our server plans without this room for a while. */
@@ -84,6 +87,12 @@ const MAX_ROOMS_PER_GUEST = 5;
 export function reservationKey(id: string): string {
   const raw = id.trim();
   return raw.replace(/^0+/, '') || raw;
+}
+
+function isWanted(which: AssignWhich, { roomStatus, stillOccupied }: RoomSuggestion): boolean {
+  if (which === 'all') return true;
+  if (stillOccupied) return false;
+  return (which !== 'clean' && roomStatus === 'INSPECTED') || (which !== 'inspected' && roomStatus === 'CLEAN');
 }
 
 export type RoomDesk = ReturnType<typeof createRoomDesk>;
@@ -377,7 +386,10 @@ export function createRoomDesk(deps: RoomDeskDeps) {
    * What EMMA refuses is tried once more on its own, because EMMA may only have been busy. After a
    * second no the next round has a plan without that room.
    */
-  async function assignAll(onProgress: (progress: AssignAllProgress) => void): Promise<AssignAllResult> {
+  async function assignAll(
+    onProgress: (progress: AssignAllProgress) => void,
+    which: AssignWhich = 'all',
+  ): Promise<AssignAllResult> {
     if (allRunning) return { done: 0, failed: 0, total: 0 };
     allRunning = true;
     const tried = new Set<string>();
@@ -418,12 +430,17 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       const news = refused;
       await takePlan(() => deps.server.reportRooms(reportable(arrivals), ...(news.length ? [news] : [])));
       refused = [];
-      open = arrivals.filter((row) => !roomWriteBlock(row, 'list')).map((row) => reservationKey(row.reservationId));
+      // With a choice of rooms the other guests are meant to stay without one.
+      open =
+        which === 'all'
+          ? arrivals.filter((row) => !roomWriteBlock(row, 'list')).map((row) => reservationKey(row.reservationId))
+          : [];
 
       const todo = [...items!.values()].flatMap((item) => {
         const key = reservationKey(item.reservationId);
         const known = live.get(key);
         if (!item.suggestion || item.waiting || rows.get(key)?.kind === 'busy') return [];
+        if (!isWanted(which, item.suggestion)) return [];
         if (settled.has(key) || givenUp.has(key)) return [];
         if (known && roomWriteBlock(known, 'list')) return [];
         return [{ id: item.reservationId, room: item.suggestion.roomNumber }];
@@ -565,15 +582,14 @@ export function createRoomDesk(deps: RoomDeskDeps) {
       setRow(reservationKey(id), { kind: 'done', room });
       return tellServer(() => deps.server.accept([{ reservationId: id, roomNumber: room }]));
     },
-    counts(): { open: number; ready: number } {
-      let open = 0;
-      let ready = 0;
-      for (const [key, item] of items ?? []) {
-        if (rows.get(key)?.kind === 'done') continue;
-        open += 1;
-        if (item.suggestion?.readyNow) ready += 1;
+    /** How many guests get a room from "assign all". */
+    counts(): Record<AssignWhich, number> {
+      const count = { all: 0, inspected: 0, clean: 0, ready: 0 };
+      for (const [key, { suggestion, waiting }] of items ?? []) {
+        if (!suggestion || waiting || rows.get(key)?.kind === 'done') continue;
+        for (const which of ASSIGN_WHICH) if (isWanted(which, suggestion)) count[which] += 1;
       }
-      return { open, ready };
+      return count;
     },
   };
 }

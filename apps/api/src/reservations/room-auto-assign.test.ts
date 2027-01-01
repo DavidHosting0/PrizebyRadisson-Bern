@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   emmaRoomState,
-  planRoomMoves,
   roomAutoFigures,
   roomAutoHours,
   roomAutoSteps,
@@ -36,13 +35,13 @@ const room = (roomNumber: string, partial: Partial<RoomSuggestRoom> = {}): RoomS
 });
 const steps = (input: Partial<RoomAutoInput> & Pick<RoomAutoInput, 'guests' | 'rooms'>) =>
   roomAutoSteps({
-    movable: {},
+    own: {},
     settled: 0,
     leaveAlone: new Set(),
     figures: { inspected: input.rooms.length, unfinished: 1 },
     hour: 12,
     ...input,
-  }).map((step) => `${step.reservationId} ${step.from ?? '-'}>${step.to} ${step.why}`);
+  }).map((step) => `${step.reservationId} ${step.from ?? '-'}>${step.to} ${step.problem ?? 'first'}`);
 
 describe('may a room be written', () => {
   const row = { ReservationId: '1', RoomId: '', Status: '03', CheckIn: false, CheckOut: false, CheckInQueue: false };
@@ -119,92 +118,87 @@ describe('how many rooms the server gives out', () => {
 });
 
 describe('what the server does next', () => {
-  it('starts with guests whose best room is already finished', () => {
+  it('gives out only rooms that stay: the ones planned for the end of the day', () => {
     const rooms = [room('603', { status: 'DIRTY' }), room('604'), room('503'), room('504'), room('505')];
-    const [only, ...more] = steps({ guests: [guest('a'), guest('b')], rooms });
+    const guests = [guest('a'), guest('b')];
+    const [only, ...more] = steps({ guests, rooms, figures: { inspected: 20, unfinished: 5 } });
     assert.equal(more.length, 0);
     assert.match(only!, /->604 first$/);
+    // The other one waits for 603, even with room left in the share.
+    const [first, second] = only!.startsWith('a') ? ['a', 'b'] : ['b', 'a'];
+    const own = { [first]: '604' };
+    assert.deepEqual(steps({ guests, rooms, own, figures: { inspected: 20, unfinished: 5 } }), []);
+    const done = rooms.map((row) => ({ ...row, status: 'INSPECTED' as const }));
+    assert.deepEqual(steps({ guests, rooms: done, own, figures: { inspected: 20, unfinished: 5 } }), [`${second} ->603 first`]);
+  });
+
+  it('never moves a guest because a better room gets ready', () => {
+    const guests = [guest('a', { vipDesc: 'VIP 1', nights: 5 }), guest('b')];
+    const rooms = ['203', '204', '503', '603', '604', '605'].map((number) => room(number));
+    for (const hour of [10, 14, 17, 18, 22]) {
+      for (const unfinished of [0, 3]) {
+        const figures = { inspected: 40, unfinished };
+        assert.deepEqual(steps({ guests, rooms, own: { a: '203', b: '603' }, hour, figures }), []);
+      }
+    }
   });
 
   it('counts rooms that no longer change', () => {
-    const rooms = ['503', '504', '505', '506', '507'].map((number) => room(number));
+    const rooms = ['603', '604', '605', '606', '607'].map((number) => room(number));
     assert.deepEqual(steps({ guests: [guest('a')], rooms, settled: 1 }), []);
+    assert.equal(steps({ guests: [guest('a')], rooms }).length, 1);
   });
 
-  it('moves a guest up when it is worth a floor, not within the floor', () => {
-    const rooms = [room('503'), room('504'), room('603')];
-    const movable = { a: { room: '503', moves: 0 } };
-    assert.deepEqual(steps({ guests: [guest('a')], rooms, movable }), ['a 503>603 better']);
-    assert.deepEqual(steps({ guests: [guest('a')], rooms: rooms.slice(0, 2), movable }), []);
-    assert.deepEqual(steps({ guests: [guest('a')], rooms, movable: { a: { room: '503', moves: 5 } } }), []);
+  it('gives everybody a finished room in the evening', () => {
+    const rooms = [room('603', { status: 'DIRTY' }), room('604', { status: 'DIRTY' }), room('503'), room('504')];
+    const guests = [guest('a'), guest('b')];
+    assert.deepEqual(steps({ guests, rooms }), []);
+    assert.deepEqual(steps({ guests, rooms, hour: 18 }).map((step) => step.split('>')[1]).sort(), ['503 first', '504 first']);
   });
 
-  it('waits by day for a better room that is still being cleaned, but not in the evening', () => {
-    const input = {
-      guests: [guest('A', { nights: 4 }), guest('B')],
-      rooms: [
-        room('604', { status: 'DIRTY' }),
-        room('504'),
-        room('204'),
-        // Guests who stay, so no floor is opened for A or B.
-        ...['605', '505', '205'].map((number) => room(number, { status: 'DIRTY', occupiedNow: true })),
-      ],
-      movable: { A: { room: '204', moves: 0 } },
-    };
-    assert.deepEqual(steps(input), ['B ->504 first']);
-    assert.deepEqual(steps({ ...input, hour: 18 }), ['A 204>504 better', 'B ->204 first']);
+  it('fills the high floors instead of using the whole house', () => {
+    // Every floor has finished rooms and one that is still being cleaned. There are guests for all of them.
+    const numbers = [0, 1, 2, 3, 4, 5, 6].flatMap((floor) => [21, 22, 23, 24].map((n) => (floor ? floor * 100 + n - 16 : n)));
+    const rooms = numbers.map((n) => room(String(n), n % 100 === 24 || n % 100 === 8 ? { status: 'DIRTY' } : {}));
+    const guests = numbers.map((n) => guest(`g${n}`));
+    const figures = { inspected: 21, unfinished: 7 };
+    const given = steps({ guests, rooms, figures });
+    assert.equal(given.length, 5);
+    assert.deepEqual(new Set(given.map((step) => step.split('>')[1]![0])), new Set(['5', '6']));
+
+    // Only the low floors are finished so far: those rooms are given to nobody yet.
+    const early = rooms.map((row) => (Number(row.roomNumber) > 300 ? { ...row, status: 'DIRTY' as const } : row));
+    assert.deepEqual(steps({ guests, rooms: early, figures: { inspected: 9, unfinished: 19 } }), []);
   });
 
-  it('moves the only guest of a floor down to fill another one', () => {
-    // Seven rooms of the 5th floor are taken by others, one guest is alone on the 6th.
-    const others = ['503', '504', '505', '506', '507', '508', '511'].map((number, i) =>
-      guest(`x${i}`, { assignedRoom: number }),
-    );
-    const rooms = [...others.map((row) => room(row.assignedRoom!)), room('512'), room('603')];
-    const movable = { a: { room: '603', moves: 0 } };
-    assert.deepEqual(steps({ guests: [...others, guest('a')], rooms, movable }), ['a 603>512 better']);
-    // With somebody else on the 6th the guest stays.
-    const company = guest('y', { assignedRoom: '604' });
-    assert.deepEqual(
-      steps({ guests: [...others, company, guest('a')], rooms: [...rooms, room('604')], movable }),
-      [],
-    );
-  });
-
-  it('lets a guest take the room another one leaves', () => {
-    const input = {
-      guests: [guest('vip', { vipDesc: 'VIP 1' }), guest('a')],
-      rooms: [room('503'), room('604'), room('605')],
-      movable: { vip: { room: '503', moves: 0 }, a: { room: '604', moves: 0 } },
-    };
-    const rooms = new Map<string, string>([['vip', '503'], ['a', '604']]);
-    for (const step of roomAutoSteps({
-      ...input,
-      settled: 0,
-      leaveAlone: new Set(),
-      figures: { inspected: 3, unfinished: 1 },
-      hour: 12,
-    })) {
-      assert.ok(![...rooms].some(([other, number]) => other !== step.reservationId && number === step.to));
-      rooms.set(step.reservationId, step.to);
-    }
-    assert.ok([...rooms.values()].every((number) => number.startsWith('6')));
-  });
-
-  it('gives another finished room when the first one cannot be used', () => {
-    const movable = { a: { room: '503', moves: 5 } };
-    for (const status of ['DIRTY', 'OUT_OF_ORDER', 'IN_PROGRESS'] as const) {
-      const rooms = [room('503', { status }), room('504'), room('603', { status: 'DIRTY' })];
-      assert.deepEqual(steps({ guests: [guest('a')], rooms, movable }), ['a 503>504 unusable']);
-    }
+  it('gives another finished room when the guest cannot use the first one', () => {
+    const own = { a: '503' };
+    const rooms = [room('504'), room('603', { status: 'DIRTY' })];
+    assert.deepEqual(steps({ guests: [guest('a')], rooms: [...rooms, room('503', { status: 'OUT_OF_ORDER' })], own }), [
+      'a 503>504 out_of_order',
+    ]);
+    assert.deepEqual(steps({ guests: [guest('a')], rooms: [...rooms, room('503', { occupiedNow: true })], own }), [
+      'a 503>504 occupied',
+    ]);
+    const blockedRoomsByGuest = { a: ['503'] };
+    assert.deepEqual(steps({ guests: [guest('a')], rooms: [...rooms, room('503')], own, blockedRoomsByGuest }), [
+      'a 503>504 blocked',
+    ]);
     // Nothing else is ready: better to keep the room than to have none.
-    assert.deepEqual(steps({ guests: [guest('a')], rooms: [room('503', { status: 'DIRTY' })], movable }), []);
+    assert.deepEqual(steps({ guests: [guest('a')], rooms: [room('503', { status: 'OUT_OF_ORDER' })], own }), []);
+  });
+
+  it('leaves a guest in a room that is dirty again, as long as it can still be cleaned', () => {
+    for (const status of ['DIRTY', 'IN_PROGRESS', 'CLEAN'] as const) {
+      const input = { guests: [guest('a')], rooms: [room('503', { status }), room('504')], own: { a: '503' } };
+      for (const hour of [11, 17]) assert.deepEqual(steps({ ...input, hour }), []);
+      assert.deepEqual(steps({ ...input, hour: 18 }), status === 'CLEAN' ? [] : ['a 503>504 unfinished']);
+    }
   });
 
   it('makes room for a guest a person has given the same room', () => {
     const guests = [guest('a'), guest('b', { assignedRoom: '603' })];
-    const movable = { a: { room: '603', moves: 0 } };
-    assert.deepEqual(steps({ guests, rooms: [room('603'), room('604')], movable }), ['a 603>604 unusable']);
+    assert.deepEqual(steps({ guests, rooms: [room('603'), room('604')], own: { a: '603' } }), ['a 603>604 taken']);
   });
 
   it('gives exactly the room a person picked, once it is inspected', () => {
@@ -223,8 +217,59 @@ describe('what the server does next', () => {
     assert.deepEqual(steps({ guests, rooms, leaveAlone: new Set(['l']), hour: 20 }), []);
   });
 
-  it('knows no gain in staying', () => {
-    const { moves } = planRoomMoves({ mode: 'plan', guests: [guest('a')], rooms: [room('603')] }, { a: '603' });
-    assert.deepEqual(moves, []);
+  describe('booked corner or 7th floor', () => {
+    const corner = (id: string, partial: Partial<RoomSuggestGuest> = {}) => guest(id, { roomType: 'PCMFCR----', ...partial });
+    const view = (id: string) => guest(id, { roomType: 'PCMFVP----' });
+
+    it('waits for a corner room instead of taking another finished one', () => {
+      const rooms = [room('24'), room('604'), room('30', { status: 'DIRTY' })];
+      for (const hour of [12, 20]) assert.deepEqual(steps({ guests: [corner('c')], rooms, hour }), []);
+      const done = [room('24'), room('604'), room('30')];
+      assert.deepEqual(steps({ guests: [corner('c')], rooms: done }), ['c ->30 first']);
+    });
+
+    it('waits for the 7th floor as well', () => {
+      const rooms = [room('604'), room('610'), room('702', { status: 'DIRTY' })];
+      for (const hour of [12, 20]) assert.deepEqual(steps({ guests: [view('v')], rooms, hour }), []);
+    });
+
+    it('stays when nobody else leaves the house and no such room is left', () => {
+      const rooms = [room('604'), room('605'), room('702')];
+      assert.deepEqual(steps({ guests: [corner('c')], rooms, hour: 20 }), []);
+    });
+
+    it('never leaves a corner room for a normal one', () => {
+      const own = { c: '30' };
+      const rooms = [room('30', { status: 'OUT_OF_ORDER' }), room('24'), room('604'), room('609', { status: 'DIRTY' })];
+      for (const hour of [12, 20]) assert.deepEqual(steps({ guests: [corner('c')], rooms, own, hour }), []);
+      assert.deepEqual(steps({ guests: [corner('c')], rooms: [...rooms, room('29')], own }), ['c 30>29 out_of_order']);
+    });
+
+    it('brings a guest from a normal room into a corner room', () => {
+      const own = { c: '604' };
+      const rooms = [room('604'), room('30', { status: 'DIRTY' })];
+      assert.deepEqual(steps({ guests: [corner('c')], rooms, own }), []);
+      assert.deepEqual(steps({ guests: [corner('c')], rooms: [room('604'), room('30')], own }), ['c 604>30 category']);
+    });
+
+    it('gives a normal room when a person has picked it', () => {
+      const rooms = [room('604'), room('30')];
+      assert.deepEqual(steps({ guests: [corner('c')], rooms, heldRooms: { c: '604' } }), ['c ->604 first']);
+    });
+
+    it('does not take a normal room away from a guest who can use it', () => {
+      const rooms = [room('604'), room('30', { status: 'DIRTY' }), room('504', { status: 'DIRTY' })];
+      const guests = [corner('c', { vipDesc: 'VIP' }), guest('a')];
+      assert.deepEqual(steps({ guests, rooms, hour: 20 }), ['a ->604 first']);
+    });
+
+    it('gives corner rooms to others only when everything is finished and no normal room is left', () => {
+      const rooms = [room('609'), room('610')];
+      assert.deepEqual(steps({ guests: [guest('a')], rooms }), []);
+      assert.deepEqual(steps({ guests: [guest('a')], rooms, hour: 20 }), ['a ->610 first']);
+      assert.deepEqual(steps({ guests: [guest('a')], rooms: [...rooms, room('24')], hour: 20 }), ['a ->24 first']);
+      // The corner booking comes first, also when it can only get one of the two.
+      assert.deepEqual(steps({ guests: [guest('a'), corner('c')], rooms: [room('610')], hour: 20 }), ['c ->610 first']);
+    });
   });
 });

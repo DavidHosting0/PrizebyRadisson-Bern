@@ -466,14 +466,14 @@ export class RoomSuggestionService {
 
   /**
    * The board for the automatic assignment, with the rooms EMMA shows this moment. The guests in
-   * `movable` count as open: their rooms are part of the plan again.
+   * `ownGuests` count as open: their rooms are part of the plan again.
    */
-  async boardForAuto(hotelId: string, now: EmmaRoomsNow, movable: ReadonlySet<string>) {
+  async boardForAuto(hotelId: string, now: EmmaRoomsNow, ownGuests: ReadonlySet<string>) {
     await this.storeEmmaRooms(
       hotelId,
       [...now.arrivals.values()].map((row) => ({ reservationId: row.reservationId, roomNumber: row.room })),
     );
-    return this.loadBoard(hotelId, { now, movable });
+    return this.loadBoard(hotelId, { now, ownGuests });
   }
 
   /** The server wrote this room to EMMA. */
@@ -542,7 +542,7 @@ export class RoomSuggestionService {
     );
   }
 
-  private async loadBoard(hid: string, auto?: { now: EmmaRoomsNow; movable: ReadonlySet<string> }) {
+  private async loadBoard(hid: string, auto?: { now: EmmaRoomsNow; ownGuests: ReadonlySet<string> }) {
     const today = todayIsoDate();
     const todayDate = dateOnlyFromIso(today);
     const arrivals: ArrivalRow[] = await this.prisma.reservationSnapshot.findMany({
@@ -590,7 +590,7 @@ export class RoomSuggestionService {
         if (stays.has(row.reservationId)) assigned.set(row.reservationId, row.roomNumber);
       }
     }
-    for (const id of auto?.movable ?? []) assigned.delete(id);
+    for (const id of auto?.ownGuests ?? []) assigned.delete(id);
 
     const lastDeparture = [...stays.values()].reduce(
       (max, stay) => (stay.departureDate > max ? stay.departureDate : max),
@@ -676,6 +676,8 @@ export class RoomSuggestionService {
     const refusedFor = this.refusedRooms(hid);
     const blockedRoomsByGuest: Record<string, string[]> = {};
     for (const [reservationId, stay] of stays) {
+      // Refused to others, or shown a little late: whoever has the room in EMMA has it.
+      const own = auto?.now.arrivals.get(reservationId)?.room;
       blockedRoomsByGuest[reservationId] = [
         ...occupying
           .filter(
@@ -688,7 +690,7 @@ export class RoomSuggestionService {
         ...roomsHeldForStay(stay, holds),
         ...pendingRooms.flatMap((row) => (row.reservationId === reservationId ? [] : [row.room])),
         ...onlyInEmma,
-        ...refusedFor(reservationId),
+        ...refusedFor(reservationId).filter((room) => room !== own),
       ];
     }
 

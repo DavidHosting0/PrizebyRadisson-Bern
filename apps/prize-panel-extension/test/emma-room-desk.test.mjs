@@ -66,8 +66,18 @@ function hotel(plan, emma = {}) {
       .filter(([id]) => !known.get(id))
       .map(([id, roomNumber]) => ({
         reservationId: id,
-        suggestion: roomNumber && { reservationId: id, roomNumber, floor: 1, readyNow: true, reasons: [] },
+        suggestion: roomNumber && {
+          reservationId: id,
+          roomNumber,
+          floor: 1,
+          readyNow: true,
+          roomStatus: 'INSPECTED',
+          reasons: [],
+          ...state[roomNumber],
+        },
       }));
+  /** Room number → its status, when it is not simply inspected. */
+  const state = {};
   /** What our server believes; EMMA may already know better. */
   const known = new Map();
   const desk = createRoomDesk({
@@ -136,6 +146,7 @@ function hotel(plan, emma = {}) {
     announced,
     busy,
     spare,
+    state,
     reported,
     booked,
     showsLater: (ms) => (lag = ms),
@@ -313,6 +324,61 @@ test('EMMA refusals are recognised, also inside a successful answer', () => {
   const message = (severity) => `HTTP/1.1 200 OK\r\nsap-message: {"message":"Locked by a colleague","severity":"${severity}"}`;
   assert.equal(emmaRefusal(part(message('error'), '{"d":{}}')), 'Locked by a colleague');
   assert.equal(emmaRefusal(part(message('info'), '{"d":{}}')), null);
+});
+
+const D = '0990000004';
+const E = '0990000005';
+
+function mixedRooms() {
+  const h = hotel({ [A]: '601', [B]: '602', [C]: '603', [D]: '604', [E]: null });
+  Object.assign(h.state, {
+    602: { roomStatus: 'CLEAN' },
+    603: { roomStatus: 'DIRTY', readyNow: false },
+    // Inspected this morning, but last night's guest is still in it.
+    604: { roomStatus: 'INSPECTED', stillOccupied: true, readyNow: false },
+  });
+  return h;
+}
+
+test('the field says for how many guests each choice has a room', async () => {
+  const { desk } = mixedRooms();
+  assert.deepEqual(desk.counts(), { all: 0, inspected: 0, clean: 0, ready: 0 });
+  await desk.load();
+  assert.deepEqual(desk.counts(), { all: 4, inspected: 1, clean: 1, ready: 2 });
+  await desk.assign(A);
+  assert.deepEqual(desk.counts(), { all: 3, inspected: 0, clean: 1, ready: 1 });
+});
+
+for (const [which, rooms] of [
+  ['inspected', [[A, '601']]],
+  ['clean', [[B, '602']]],
+  ['ready', [[A, '601'], [B, '602']]],
+  ['all', [[A, '601'], [B, '602'], [C, '603'], [D, '604']]],
+]) {
+  test(`assigning only the ${which} rooms leaves the other guests without one`, async () => {
+    const { desk, writes } = mixedRooms();
+    await desk.load();
+    const result = await desk.assignAll(() => undefined, which);
+    assert.deepEqual([...writes].sort(), rooms);
+    const failed = which === 'all' ? 1 : 0;
+    assert.deepEqual(result, { done: rooms.length, failed, total: rooms.length + failed });
+  });
+}
+
+test('only the inspected rooms: when EMMA refuses one, a room that is not inspected is no way out', async () => {
+  const { desk, writes, refused, spare } = mixedRooms();
+  refused.add('601');
+  spare.push('603');
+  await desk.load();
+  assert.deepEqual(await desk.assignAll(() => undefined, 'inspected'), { done: 0, failed: 1, total: 1 });
+  assert.deepEqual([...new Set(writes.map(([, room]) => room))], ['601']);
+});
+
+test('nothing to assign in the chosen rooms', async () => {
+  const { desk, writes } = hotel({ [A]: '601' });
+  await desk.load();
+  assert.deepEqual(await desk.assignAll(() => undefined, 'clean'), { done: 0, failed: 0, total: 0 });
+  assert.deepEqual(writes, []);
 });
 
 test('assign all never touches a guest who waits at the desk or is checked in', async () => {

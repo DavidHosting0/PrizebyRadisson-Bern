@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import type { EmmaBackupModeService } from '../emma/emma-backup-mode.service';
 import { assignEmmaGuestRoom, readEmmaRoomsNow } from '../emma/emma-room-assignment';
 import { fakeEmmaRooms, withEmma, type FakeReservation } from '../emma/emma-rooms.test-helper';
@@ -12,8 +12,16 @@ const id = (n: number) => String(990000000 + n).padStart(10, '0');
 
 class TestedService extends RoomAutoAssignService {
   hour = 11;
+  minutes = 0;
   protected override hours() {
     return { open: this.hour >= 10 && this.hour < 23, hour: this.hour };
+  }
+  protected override time() {
+    return this.minutes * 60_000;
+  }
+  /** Runs for a quarter of an hour, every five minutes. */
+  async quarter() {
+    for (let i = 0; i < 4; i++, this.minutes += 5) await this.run();
   }
 }
 
@@ -44,10 +52,11 @@ async function hotel(guests: Guest[], openRooms: string[], on = true) {
     { getState: async () => ({ active: backup }) } as unknown as EmmaBackupModeService,
   );
   plan.settings.settings = { other: 1, guestRoomAutoAssign: { enabled: on } };
-  const setStatus = (number: string, code: 'IN' | 'DI') => {
+  const setStatus = (number: string, code: 'IN' | 'DI' | 'OO') => {
     const inspected = code === 'IN';
     Object.assign(plan.room(number), {
       metadata: { emma: { statusCode: code } },
+      outOfOrder: code === 'OO',
       cleaningDeclaredAt: inspected ? new Date() : null,
       inspections: inspected ? [{ passed: true, inspectedAt: new Date(Date.now() + 1_000) }] : [],
       updatedAt: new Date(),
@@ -210,32 +219,60 @@ describe('automatic rooms: changing them', () => {
     h.auto.hour = 12;
     return h;
   }
-  const finishSix = (h: Awaited<ReturnType<typeof twoOnFive>>) => {
-    h.setStatus('603', 'IN');
-    h.setStatus('604', 'IN');
+  /** The 6th floor is ready, and nobody can use the rooms on the 5th any more. */
+  const loseFive = (h: Awaited<ReturnType<typeof twoOnFive>>) => {
+    for (const number of ['603', '604']) h.setStatus(number, 'IN');
+    for (const number of ['503', '504']) h.setStatus(number, 'OO');
   };
 
-  it('moves guests up in EMMA when better rooms get ready', async () => {
+  it('leaves everybody where they are when better rooms get ready', async () => {
     const h = await twoOnFive();
-    finishSix(h);
-    await h.auto.run();
+    const before = h.rooms();
+    for (const number of ['603', '604']) h.setStatus(number, 'IN');
+    for (const hour of [12, 17, 18, 22]) {
+      h.auto.hour = hour;
+      await h.auto.quarter();
+    }
+    assert.deepEqual(h.rooms(), before);
+    assert.equal(h.emma.writes.length, 2);
+  });
+
+  it('gives another room in EMMA when nobody can use the first one any more', async () => {
+    const h = await twoOnFive();
+    loseFive(h);
+    await h.auto.quarter();
     assert.deepEqual(Object.values(h.rooms()).sort(), ['603', '604']);
-    const [first] = (await h.auto.overview()).rooms;
-    assert.ok(first!.previousRoom?.startsWith('5'));
-    await h.auto.run();
+    assert.ok((await h.auto.overview()).rooms.every((row) => row.previousRoom?.startsWith('5')));
+    await h.auto.quarter();
     assert.equal(h.emma.writes.length, 4);
+  });
+
+  it('moves nobody when the room is all right again a few minutes later', async () => {
+    const h = await twoOnFive();
+    const before = h.rooms();
+    for (let i = 0; i < 5; i++) {
+      loseFive(h);
+      await h.auto.run();
+      h.auto.minutes += 5;
+      await h.auto.run();
+      for (const number of ['503', '504']) h.setStatus(number, 'IN');
+      h.auto.minutes += 5;
+      await h.auto.run();
+    }
+    assert.deepEqual(h.rooms(), before);
+    assert.equal(h.emma.writes.length, 2);
   });
 
   it('never touches a room given or changed by a person', async () => {
     const h = await twoOnFive();
     h.emma.byId(id(1)).room = '0523';
-    finishSix(h);
-    await h.auto.run();
+    loseFive(h);
+    await h.auto.quarter();
     assert.equal(h.rooms()[id(1)], '523');
     assert.equal(h.ledger.find((row) => row.reservationId === id(1))!.state, 'person');
     // Not even when the person takes the room away again.
     h.emma.byId(id(1)).room = '';
-    await h.auto.run();
+    await h.auto.quarter();
     assert.equal(h.rooms()[id(1)], null);
     assert.ok(h.rooms()[id(2)]!.startsWith('6'));
   });
@@ -245,15 +282,17 @@ describe('automatic rooms: changing them', () => {
     const before = h.rooms();
     h.emma.byId(id(1)).queue = true;
     h.emma.byId(id(2)).checkIn = true;
-    finishSix(h);
-    await h.auto.run();
+    loseFive(h);
+    await h.auto.quarter();
     assert.deepEqual(h.rooms(), before);
   });
 
   it('stops at a guest who comes to the desk in the very last second', async () => {
     const h = await twoOnFive();
     const before = h.rooms();
-    finishSix(h);
+    loseFive(h);
+    await h.auto.run();
+    h.auto.minutes += 10;
     // The plan is made from the first read; right after it both come to the desk.
     h.emma.onRead = () => {
       h.emma.byId(id(1)).queue = true;
@@ -276,13 +315,13 @@ describe('automatic rooms: changing them', () => {
     const room = h.rooms()[id(1)]!;
     await assert.rejects(h.auto.keep(id(1), '610', true, 'user'));
     await h.auto.keep(id(1), room, true, 'user');
-    finishSix(h);
-    await h.auto.run();
-    // The other guest stays as well: alone on the 6th floor, housekeeping would have two floors.
-    assert.deepEqual(Object.values(h.rooms()).sort(), ['503', '504']);
+    loseFive(h);
+    await h.auto.quarter();
+    assert.equal(h.rooms()[id(1)], room);
+    assert.ok(h.rooms()[id(2)]!.startsWith('6'));
     assert.equal((await h.auto.overview()).rooms.find((row) => row.reservationId === id(1))!.kept, true);
     await h.auto.keep(id(1), room, false, 'user');
-    await h.auto.run();
+    await h.auto.quarter();
     assert.deepEqual(Object.values(h.rooms()).sort(), ['603', '604']);
   });
 
@@ -291,19 +330,22 @@ describe('automatic rooms: changing them', () => {
     const before = h.rooms();
     h.printJobs.push({ kind: 'REGISTRATION_CARD', reservationId: id(1), status: 'PRINTED', createdAt: new Date() });
     h.emma.byId(id(2)).noMove = true;
-    finishSix(h);
-    await h.auto.run();
+    loseFive(h);
+    await h.auto.quarter();
     assert.deepEqual(h.rooms(), before);
   });
 
-  it('gives another room when the first one is dirty again or out of order', async () => {
+  it('waits by day while a room is cleaned once more, but not in the evening', async () => {
     const h = await twoOnFive();
-    h.setStatus('603', 'IN');
-    h.setStatus('503', 'DI');
-    h.setStatus('504', 'DI');
-    await h.auto.run();
-    const rooms = Object.values(h.rooms()).sort();
-    assert.equal(rooms.filter((room) => room === '603').length, 1);
+    const before = h.rooms();
+    for (const number of ['603', '604']) h.setStatus(number, 'IN');
+    h.setStatus(before[id(1)]!, 'DI');
+    await h.auto.quarter();
+    assert.deepEqual(h.rooms(), before);
+    h.auto.hour = 18;
+    await h.auto.quarter();
+    assert.ok(h.rooms()[id(1)]!.startsWith('6'));
+    assert.equal(h.rooms()[id(2)], before[id(2)]);
   });
 });
 
@@ -345,6 +387,32 @@ describe('automatic rooms: when EMMA does not play along', () => {
     assert.equal((await h.auto.overview()).problem, null);
   });
 
+  it('leaves a guest in a room that EMMA only showed a little later', async () => {
+    const h = await hotel(people(1), TEN);
+    h.emma.onWrite = () => 'silent';
+    await h.auto.run();
+    const [{ id: guest, room }] = h.emma.writes as [{ id: string; room: string }];
+    h.emma.byId(guest).room = room;
+    h.emma.onWrite = () => 'ok';
+    for (let i = 0; i < 3; i++) await h.auto.run();
+    assert.equal(h.emma.writes.length, 1);
+    assert.equal(h.rooms()[id(1)], room.slice(1));
+  });
+
+  it('leaves a guest in their room when EMMA refuses it to others', async () => {
+    const h = await hotel(people(3), TEN);
+    await h.auto.run();
+    const room = h.rooms()[id(1)]!;
+    const writes = h.emma.writes.length;
+    h.service.noteRefusals('CHBRNPR', [
+      { reservationId: id(2), roomNumber: room },
+      { reservationId: id(3), roomNumber: room },
+    ]);
+    await h.auto.run();
+    assert.equal(h.rooms()[id(1)], room);
+    assert.equal(h.emma.writes.length, writes);
+  });
+
   it('stops at once when it is switched off in the middle', async () => {
     const h = await hotel(people(5), TEN);
     h.emma.onWrite = () => {
@@ -358,18 +426,25 @@ describe('automatic rooms: when EMMA does not play along', () => {
 
 /** A whole day with colleagues who check in, assign, change and take away rooms at any moment. */
 describe('automatic rooms: made-up days', () => {
+  let movedOnAllDays = 0;
+  after(() => assert.ok(movedOnAllDays > 0, 'no day where a room had to be replaced'));
+
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     it(`breaks no rule on day ${seed}`, async () => {
       let state = seed * 7919;
       const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
       const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)]!;
       const all = Array.from({ length: 24 }, (_, i) => [String(601 + i), String(501 + i)]).flat();
-      const h = await hotel(people(26), all);
+      const CORNER = ['509', '510', '609', '610'];
+      const booked = new Set([1, 2, 3, 4, 5, 6].map(id));
+      const guests = people(26).map((row) => (booked.has(row.id) ? { ...row, snap: { roomType: 'PCMFCR' } } : row));
+      const h = await hotel(guests, all);
       for (const room of all) if (random() < 0.7) h.setStatus(room, 'DI');
 
       /** What the server gave last; everything else in EMMA came from a person. */
       const own = new Map<string, string>();
       const wrong: string[] = [];
+      let moved = 0;
       const holders = (room: string) => h.emma.reservations.filter((row) => !row.checkOut && row.room === room);
       const colleague = () => {
         const guest = pick(h.emma.reservations);
@@ -391,6 +466,13 @@ describe('automatic rooms: made-up days', () => {
         if (before.queue || before.checkIn) wrong.push(`${guestId} waits or is in the house`);
         if (before.room && before.room !== own.get(guestId)) wrong.push(`${guestId} had a room from a person`);
         if (h.room(room.slice(1)).metadata.emma.statusCode !== 'IN') wrong.push(`${room} is not inspected`);
+        if (before.room) {
+          moved += 1;
+          const old = h.room(before.room.slice(1));
+          const good = old.metadata.emma.statusCode === 'IN' && holders(before.room).length === 1;
+          if (good) wrong.push(`${guestId} left ${before.room}, which was fine`);
+        }
+        if (booked.has(guestId) && !CORNER.includes(room.slice(1))) wrong.push(`${guestId} booked a corner, got ${room}`);
         if (guest.room !== before.room || guest.queue !== before.queue || guest.checkIn !== before.checkIn) {
           return { error: 'changed meanwhile' };
         }
@@ -411,7 +493,8 @@ describe('automatic rooms: made-up days', () => {
         h.auto.hour = hour;
         for (const room of all) if (random() < 0.15) h.setStatus(room, 'IN');
         if (random() < 0.3) h.setStatus(pick(all), 'DI');
-        await h.auto.run();
+        if (random() < 0.5) h.setStatus(pick(all), 'OO');
+        for (let i = 0; i < 3; i++, h.auto.minutes += 20) await h.auto.run();
         // Our reservations follow EMMA a little later.
         for (const row of h.emma.reservations) {
           Object.assign(h.snapshot(row.id), {
@@ -427,6 +510,7 @@ describe('automatic rooms: made-up days', () => {
       }
       assert.deepEqual(wrong, []);
       assert.ok(own.size > 3);
+      movedOnAllDays += moved;
     });
   }
 });

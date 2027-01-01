@@ -3,6 +3,7 @@ import { minCostAssignment } from './min-cost-assignment';
 import {
   bookedRoomCategory,
   canonicalRoom,
+  categoryAllowed,
   guestAvoidsBasement,
   guestBedCount,
   guestIsPremium,
@@ -15,6 +16,7 @@ import {
   physicalRoomCategory,
   wheelchairEligible,
   type RoomCategory,
+  type RoomCategoryRule,
   type RoomSuggestGuest,
   type RoomSuggestInput,
   type RoomSuggestion,
@@ -94,6 +96,7 @@ type Candidate = {
 type PlanGuest = {
   guest: RoomSuggestGuest;
   booked: RoomCategory;
+  categoryRule: RoomCategoryRule;
   /** How much this guest counts for the high floors. */
   weight: number;
   beds: number;
@@ -174,47 +177,7 @@ export function suggestAdjacentRoom(
   return room ? toSuggestion(guest, room, board, []) : null;
 }
 
-/** What the whole plan gains when a guest leaves the room they have for the one planned for them. */
-export type RoomMove = { reservationId: string; from: string; to: string; gain: number };
-
-/**
- * The plan for guests who may still move. `current` is the room each of them has now. A move that
- * empties a floor is worth something as well, so its gain can be positive for a lower room.
- */
-export function planRoomMoves(
-  input: Omit<RoomSuggestInput, 'reservationId'>,
-  current: Record<string, string>,
-): { suggestions: RoomSuggestion[]; moves: RoomMove[] } {
-  const solved = solveRooms({
-    ...input,
-    reservationId: '',
-    previousPlan: { ...input.previousPlan, ...current },
-  });
-  if (!solved) return { suggestions: [], moves: [] };
-  const { board, plan } = solved;
-
-  // The bonus for the room suggested before keeps the plan calm, but it is no reason to stay.
-  const plain: Board = { ...board, guests: board.guests.map((guest) => ({ ...guest, previousRoom: null })) };
-  const total = totalPrice(plain, plan);
-  const moves = board.guests.flatMap((guest, index): RoomMove[] => {
-    const reservationId = guest.guest.reservationId;
-    const from = current[reservationId] ? canonicalRoom(current[reservationId]!) : null;
-    const to = board.rooms[plan[index]!]?.roomNumber;
-    if (!from || !to || from === to) return [];
-    const stay = [...plan];
-    stay[index] = board.rooms.findIndex((room) => room.roomNumber === from);
-    const gain = stay[index]! < 0 ? Infinity : totalPrice(plain, stay) - total;
-    return [{ reservationId, from, to, gain }];
-  });
-  return { suggestions: toSuggestions(board, plan), moves };
-}
-
 function planRooms(input: RoomSuggestInput): RoomSuggestion[] {
-  const solved = solveRooms(input);
-  return solved ? toSuggestions(solved.board, solved.plan) : [];
-}
-
-function solveRooms(input: RoomSuggestInput): { board: Board; plan: Plan } | null {
   const waitingForPlan = input.guests.filter((guest) => {
     if (effectiveRoom(guest, input)) return false;
     // "WEB GUEST" is a web booking that was never confirmed. It must not take a room from anybody.
@@ -224,11 +187,9 @@ function solveRooms(input: RoomSuggestInput): { board: Board; plan: Plan } | nul
     input,
     waitingForPlan.map((guest) => guest.reservationId),
   );
-  if (!board.guests.length) return null;
-  return { board, plan: keepGroupsTogether(board, leaveFloorsEmpty(board, solve(board, new Set()))) };
-}
+  if (!board.guests.length) return [];
 
-function toSuggestions(board: Board, plan: Plan): RoomSuggestion[] {
+  const plan = keepGroupsTogether(board, leaveFloorsEmpty(board, solve(board, new Set())));
   return plan.flatMap((roomIndex, index) => {
     const room = board.rooms[roomIndex];
     return room ? [toSuggestion(board.guests[index]!, room, board, plan)] : [];
@@ -303,6 +264,7 @@ function toPlanGuest(guest: RoomSuggestGuest, input: RoomSuggestInput): PlanGues
   return {
     guest,
     booked: bookedRoomCategory(guest.roomType),
+    categoryRule: input.categoryRule ?? 'prefer',
     weight: floorWeight(guest),
     beds: guestBedCount(guest),
     wheelchairOk: wheelchairEligible(guest),
@@ -361,6 +323,7 @@ function pairPrice(guest: PlanGuest, room: Candidate): number {
   if (room.occupiedNow && !room.departsToday) return Infinity;
   if (guest.blocked.has(room.roomNumber)) return Infinity;
   if (guest.readyOnly && !room.readyNow) return Infinity;
+  if (!categoryAllowed(guest.categoryRule, guest.booked, room.category)) return Infinity;
   if (room.wheelchair && !guest.wheelchairOk) return Infinity;
   if (room.floor < 0 && guest.noBasement) return Infinity;
 

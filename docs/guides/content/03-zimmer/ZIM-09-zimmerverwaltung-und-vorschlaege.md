@@ -6,9 +6,9 @@ topic: zimmer
 audience: Rezeption
 where: Linke Leiste › «Zimmer» und «Gäste» › «Zimmer-Vorschläge»
 device: Computer
-version: 1.3
-updated: 2026-12-30
-keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, Automatisch zuteilen, automatische Zuteilung, Behalten, Wechsel erlauben, Queue, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
+version: 1.4
+updated: 2027-01-01
+keywords: Zimmerverwaltung, Room Management, Zimmerakte, Zimmer-Historie, Gästeaufenthalte, frühere Gäste, Wer war im Zimmer, Reinigung & Inspektion, Fotos, Schäden, Fundsachen, Zimmer-Vorschläge, Zimmervorschlag, Zimmer zuteilen, Zimmer zuweisen, Vorschlag annehmen, Zimmerstatus, Höher, Tiefer, Anreise jetzt, Alle zuteilen, nur inspizierte Zimmer, nur saubere Zimmer, Automatisch zuteilen, automatische Zuteilung, Behalten, Wechsel erlauben, Queue, Nicht zugeteilt, Kein passendes Zimmer, Zimmer freihalten, Zimmer sperren, Etage sperren, Etage leer halten, Sperre, Bauarbeiten, EMMA, PrizeBern Panel
 related: ZIM-01, GST-01, GST-03, SRV-02, SRV-03
 ---
 
@@ -18,7 +18,7 @@ Jedes Zimmer hat in PrizeBern seine eigene Akte: wer dort gewohnt hat, wann es g
 
 - In der «Zimmerverwaltung» schlägst du nach, was in einem Zimmer passiert ist. Ändern kannst du dort nichts.
 - Für heutige Anreisen ohne Zimmer zeigt PrizeBern einen Zimmer-Vorschlag.
-- Im Lauf des Tages bekommen die Gäste von selbst ein Zimmer. Einschalten musst du dafür nichts.
+- Im Lauf des Tages bekommen die Gäste von selbst ein Zimmer, und dabei bleibt es. Einschalten musst du dafür nichts.
 - Ein Zimmer, das du selbst zuteilst, wird nie verändert. Das gilt auch für Gäste in der Queue und im Haus.
 - Mit «Zimmer freihalten» bleiben Zimmer oder ganze Etagen für einige Tage leer.
 
@@ -152,16 +152,16 @@ cover: ja
     <div class="fo-bar"><div class="fo-bar-title"><span class="fo-tile is-here"><i data-i="DuoGuests"></i></span><div><b>Zimmer-Vorschläge</b><small>Welches Zimmer für welchen Gast</small></div></div><span class="fo-tool lang2"><span class="flag de"></span>DE<i data-i="CaretRight" class="fo-caret"></i></span><span class="fo-tool"><i data-i="DuoSun"></i></span><span class="fo-tool"><i data-i="DuoPhone"></i></span><span class="fo-tool"><i data-i="DuoBell"></i></span></div>
     <div class="bd col" style="gap:16px">
       <div class="card" style="padding:16px">
-        <div class="row between" style="align-items:center"><div><div class="b white" style="font-size:14px">Automatisch zuteilen</div><div class="t12 mut mt4">Von 10 bis 23 Uhr sind immer 20 % der inspizierten Zimmer schon vergeben.</div></div><span class="bdg s-insp" data-pin="A" data-at="l">Eingeschaltet</span></div>
+        <div class="row between" style="align-items:center"><div><div class="b white" style="font-size:14px">Automatisch zuteilen</div><div class="t12 mut mt4">Von 10 bis 23 Uhr werden bis zu 20 % der inspizierten Zimmer schon vergeben, von oben nach unten.</div></div><span class="bdg s-insp" data-pin="A" data-at="l">Eingeschaltet</span></div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--bd6);margin-top:14px;padding-top:12px"><div><div class="t24 b white">10</div><div class="t12 mut">Inspiziert und frei</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Automatisch zugeteilt</div></div><div><div class="t24 b white">2</div><div class="t12 mut">Noch ohne Zimmer</div></div><div data-pin="B" data-at="r" style="justify-self:start;padding-right:20px"><div class="t24 b white">14</div><div class="t12 mut">Noch nicht fertig</div></div></div>
       </div>
       <div class="card flush">
-        <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><span class="b white" style="font-size:14px">Automatisch zugeteilt</span><div class="t12 mut mt4">Wird ein besseres Zimmer fertig, kann es noch wechseln. «Behalten» hält das Zimmer fest.</div></div>
+        <div style="padding:12px 16px;border-bottom:1px solid var(--bd6)"><span class="b white" style="font-size:14px">Automatisch zugeteilt</span><div class="t12 mut mt4">Wer ein Zimmer hat, behält es. Ein anderes gibt es nur, wenn das Zimmer nicht mehr benutzbar ist. «Behalten» verhindert auch das.</div></div>
         <table class="tbl" style="table-layout:fixed;width:100%">
           <thead><tr><th style="font-size:11px;width:22%">Gast</th><th style="font-size:11px;width:19%">Gebucht</th><th style="font-size:11px;width:12%">Zimmer</th><th style="font-size:11px;width:18%">Zimmerstatus</th><th style="font-size:11px;width:17%">Zuteilung</th><th style="font-size:11px;width:12%"></th></tr></thead>
           <tbody>
             <tr><td><div style="font-weight:500">Sara Lehmann</div><div class="t12 mut" style="font-weight:400">0178123411</div></td><td>BCRN<div class="t12 mut">3 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">610</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-insp">Inspiziert</span></td><td class="t12 mut">Seit 10:05</td><td class="r"><span class="btn out sm" data-pin="C" data-at="l">Behalten</span></td></tr>
-            <tr><td><div style="font-weight:500">Julia Brand</div><div class="t12 mut" style="font-weight:400">0178123413</div></td><td>BSTD<div class="t12 mut">6 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">606</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-insp">Inspiziert</span></td><td class="t12 mut">Seit 11:20, vorher 512</td><td class="r"><span class="btn out sm">Behalten</span></td></tr>
+            <tr><td><div style="font-weight:500">Julia Brand</div><div class="t12 mut" style="font-weight:400">0178123413</div></td><td>BSTD<div class="t12 mut">6 Nächte · 2 Personen</div></td><td style="color:#fff"><div style="font-weight:600;font-size:15px">606</div><div class="t12 mut" style="font-weight:400">Etage 6</div></td><td><span class="bdg s-insp">Inspiziert</span></td><td class="t12 mut">Seit 11:20</td><td class="r"><span class="btn out sm">Behalten</span></td></tr>
           </tbody>
         </table>
       </div>
@@ -185,7 +185,11 @@ C: Hält dieses Zimmer für den Gast fest.
 D: Diese Gäste bekommen ihr Zimmer später.
 ```
 
-Zwischen 10 und 23 Uhr teilt PrizeBern einen Teil der fertigen Zimmer schon zu. Sind alle Zimmer von heute gereinigt und inspiziert, spätestens ab 18 Uhr, bekommen alle Anreisen eines. Wird vorher ein besseres Zimmer fertig, wechselt PrizeBern das Zimmer auch in EMMA.
+Zwischen 10 und 23 Uhr teilt PrizeBern einen Teil der fertigen Zimmer schon zu. Es beginnt bei den obersten Etagen und füllt sie nacheinander. Sind alle Zimmer von heute gereinigt und inspiziert, spätestens ab 18 Uhr, bekommen alle Anreisen eines.
+
+Wer ein Zimmer hat, behält es. Ein anderes gibt PrizeBern nur, wenn das Zimmer nicht mehr benutzbar ist, zum Beispiel weil es gesperrt wurde.
+
+Wer ein Corner-Zimmer oder die 7. Etage gebucht hat, bekommt nur so ein Zimmer. Ist keines mehr frei, bleibt der Gast unter «Noch ohne Zimmer», und du entscheidest.
 
 Diese Zimmer werden nie verändert:
 
@@ -193,9 +197,7 @@ Diese Zimmer werden nie verändert:
 - Zimmer von Gästen in der Queue oder im Haus
 - Zimmer, bei denen du auf «Behalten» geklickt hast (C)
 
-> **Hinweis:** Hast du einem Gast ein Zimmer schon versprochen, klicke auf «Behalten». Mit «Wechsel erlauben» gibst du es wieder frei.
-
-PrizeBern gibt möglichst hohe Zimmer und füllt eine Etage zuerst, bevor die nächste drankommt. Gruppen liegen wenn möglich auf derselben Etage. Drei Personen bekommen ein grosses Zimmer, solange eines frei ist.
+Gruppen liegen wenn möglich auf derselben Etage. Drei Personen bekommen ein grosses Zimmer, solange eines frei ist.
 
 ## Zimmer in der Check-in-Liste zuteilen
 
@@ -212,7 +214,7 @@ height: 312
 <div style="background:#f5f6f7;padding:22px 34px 30px;font-family:Arial,Helvetica,sans-serif;color:#1d2d3e">
   <div style="display:flex;align-items:center;justify-content:space-between;padding:0 34px 12px 4px">
     <span style="font-size:18px;font-weight:600">Arrivals</span>
-    <span style="display:inline-flex;align-items:center;gap:14px;font-size:13.5px;color:#556b82">3 ohne Zimmer, 1 davon bereit <span data-pin="C" data-at="r" style="background:#0070f2;color:#fff;font-weight:600;border-radius:8px;padding:6px 12px">Alle zuteilen</span></span>
+    <span style="display:inline-flex;align-items:center;gap:48px;font-size:13.5px"><span data-pin="C" data-at="r" style="display:inline-flex;align-items:center;justify-content:space-between;width:210px;background:#fff;color:#1d2d3e;border:1px solid #cfd6dd;border-bottom-color:#556b81;border-radius:4px;padding:5px 9px">Alle Zimmer (3)<svg viewBox="0 0 16 16" width="13" height="13" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></span><span style="background:#0070f2;color:#fff;font-weight:600;border-radius:8px;padding:6px 12px">Zuteilen</span></span>
   </div>
   <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #d9d9d9">
     <thead><tr><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Reservation</th><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Room</th><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Guest</th><th style="padding:9px 12px;border-bottom:1px solid #a8b2bd;font-size:12.5px;font-weight:600;color:#1d2d3e;text-align:left">Nights</th></tr></thead>
@@ -227,19 +229,20 @@ height: 312
 ---
 A: Das vorgeschlagene Zimmer und sein Status.
 B: Teilt dieses Zimmer zu.
-C: Teilt allen Gästen ohne Zimmer ihren Vorschlag zu.
+C: Hier wählst du, welche Zimmer «Zuteilen» vergibt.
 D: Dieses Zimmer wurde automatisch zugeteilt.
 E: EMMA hat das Zimmer abgelehnt. Ein Klick holt ein anderes.
 ```
 
 1. **Vorschlag lesen.** Prüfe Zimmer und Status (A). Fährst du mit der Maus darüber, siehst du auch den Grund.
 2. **Zuteilen.** Klicke auf den Haken (B). Kurz darauf steht das Zimmer fest in der Liste.
-3. **Oder alle auf einmal.** Klicke einmal auf «Alle zuteilen» (C) und warte, bis der Knopf fertig meldet. Das kann eine halbe Minute dauern.
-4. **Automatisches Zimmer behalten.** Bei «Automatisch» (D) heisst der Haken: Dieser Gast behält das Zimmer.
+3. **Oder viele auf einmal.** Wähle im Feld (C), welche Zimmer du vergeben willst: alle, nur inspizierte, nur saubere oder beide. Die Zahl sagt, wie viele Gäste dann ein Zimmer bekommen.
+4. **«Zuteilen» klicken.** Klicke daneben einmal auf «Zuteilen» und warte, bis der Knopf fertig meldet. Das kann eine halbe Minute dauern.
+5. **Automatisches Zimmer behalten.** Bei «Automatisch» (D) heisst der Haken: Dieser Gast behält das Zimmer.
 
-> **Hinweis:** «Alle zuteilen» schaut vor jedem Gast in EMMA nach. Wer schon ein Zimmer hat, behält es. Gäste in der Queue oder im Haus werden ausgelassen.
+> **Hinweis:** «Zuteilen» schaut vor jedem Gast in EMMA nach. Wer schon ein Zimmer hat, behält es. Gäste in der Queue oder im Haus werden ausgelassen.
 
-> **Wichtig:** «Alle zuteilen» nimmt auch Zimmer, die noch nicht bereit sind. Schau die Vorschläge vorher durch.
+> **Wichtig:** Bei «Alle Zimmer» sind auch solche dabei, die noch nicht bereit sind. Willst du nur fertige Zimmer vergeben, wähle «Inspizierte und saubere».
 
 ## Ein Zimmer in der Reservierung zuteilen
 
@@ -352,7 +355,7 @@ E: Ändert eine Sperre oder hebt sie auf.
 4. **Gäste prüfen.** Unten steht, ob schon jemand in dieser Zeit eines der Zimmer hat. Diese Gäste brauchen ein anderes Zimmer.
 5. **Speichern.** Klicke auf «Sperre speichern» (D).
 
-> **Wichtig:** Die Sperre gilt für die Vorschläge, für das automatische Zuteilen und für «Alle zuteilen». Trägt jemand in EMMA selbst ein gesperrtes Zimmer ein, wird das nicht verhindert.
+> **Wichtig:** Die Sperre gilt für die Vorschläge, für das automatische Zuteilen und für den Knopf «Zuteilen» in EMMA. Trägt jemand in EMMA selbst ein gesperrtes Zimmer ein, wird das nicht verhindert.
 
 ## Wenn etwas nicht klappt
 
@@ -361,7 +364,7 @@ E: Ändert eine Sperre oder hebt sie auf.
 | In EMMA steht nur „In der PrizeBern-Extension anmelden“. | Öffne das PrizeBern Panel und melde dich an. |
 | In der Liste steht nirgends ein Vorschlag, obwohl du angemeldet bist. | Dein PrizeBern Panel ist zu alt. Installiere das neuste (siehe GST-03). |
 | Auf der Seite «Zimmer-Vorschläge» steht „EMMA hat Zimmer nicht übernommen“. | Warte ein paar Minuten, PrizeBern versucht es wieder. Teile dringende Zimmer so lange selbst in EMMA zu. |
-| Bei «Alle zuteilen» steht „nicht möglich“. | Für so viele Gäste gab es kein Zimmer. Such für sie das Zimmer in EMMA selbst aus. |
+| Auf dem Knopf «Zuteilen» steht „nicht möglich“. | Für so viele Gäste gab es kein Zimmer. Such für sie das Zimmer in EMMA selbst aus. |
 | In der Liste steht „Nicht zugeteilt“. | Fahr mit der Maus darüber, dann siehst du den Grund. Klicke auf den runden Pfeil für einen neuen Versuch. |
 | Statt eines Zimmers steht „Kein passendes Zimmer“. | Es ist kein passendes Zimmer frei. Such das Zimmer in EMMA selbst aus und prüfe, ob eine Sperre nötig bleibt. |
 | Nach «Höher» oder «Tiefer» bleibt das Zimmer gleich. | In dieser Richtung ist kein passendes Zimmer frei. Der alte Vorschlag bleibt stehen. |
@@ -381,9 +384,13 @@ Ja, das macht ein Admin im Admin-Bereich unter «Hotel» › «Zimmer-Zuteilung�
 
 Nein. PrizeBern schlägt jedes Zimmer nur einmal vor und fragt vor dem Zuteilen in EMMA nach.
 
+### Warum bekommen bei «Inspizierte» nicht alle Gäste ein Zimmer?
+
+Es bekommen nur die Gäste ein Zimmer, deren vorgeschlagenes Zimmer schon inspiziert ist. Die anderen bleiben vorerst ohne Zimmer, und ihr Vorschlag bleibt stehen.
+
 ### Warum ändert sich ein Vorschlag?
 
-PrizeBern rechnet neu, wenn Gäste anreisen, abreisen oder Zimmer fertig werden. Ein automatisch zugeteiltes Zimmer kann dabei noch wechseln. Zimmer, die du selbst zugeteilt hast, ändern sich nie.
+PrizeBern rechnet neu, wenn Gäste anreisen, abreisen oder Zimmer fertig werden. Ist ein Zimmer zugeteilt, bleibt es dabei.
 
 ### Was passiert, wenn ich ein automatisches Zimmer in EMMA selbst ändere?
 

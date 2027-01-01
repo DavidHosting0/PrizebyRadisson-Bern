@@ -27,6 +27,11 @@ const SYNC_MAX_AGE_MS = 12 * 60_000;
 /** A run ends after this many rooms EMMA did not take over. */
 const MAX_FAILURES = 3;
 const KEEP_ROWS_DAYS = 14;
+/**
+ * A guest keeps the room, so it is replaced only when it cannot be used for a while. Housekeeping
+ * and EMMA put things right within a few minutes, and that is no reason to move anybody.
+ */
+const UNUSABLE_FOR_MS = 9 * 60_000;
 
 type LedgerRow = RoomAutoAssignment;
 
@@ -42,6 +47,8 @@ export class RoomAutoAssignService {
   private readonly log = new Logger(RoomAutoAssignService.name);
   private running: Promise<void> | null = null;
   private problem: RoomAutoProblem | null = null;
+  /** Guests who cannot use their room, and since when: "reservation room" → time. */
+  private unusable = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -150,7 +157,7 @@ export class RoomAutoAssignService {
     if (!now.otherRooms) return this.report('emma');
 
     const work = await this.compareWithEmma(hotelId, today, now);
-    const board = await this.suggestions.boardForAuto(hotelId, now, new Set(Object.keys(work.movable)));
+    const board = await this.suggestions.boardForAuto(hotelId, now, new Set(Object.keys(work.own)));
 
     // Whoever is not on EMMA's Arrivals tab waits at the desk, is checked in or has cancelled.
     const leaveAlone = new Set(work.leaveAlone);
@@ -159,18 +166,24 @@ export class RoomAutoAssignService {
       if (!live || live.closed || live.waiting || live.checkedIn) leaveAlone.add(guest.reservationId);
     }
 
-    const steps = roomAutoSteps({
+    const planned = roomAutoSteps({
       ...board.input,
-      movable: work.movable,
+      own: work.own,
       settled: work.settled,
       leaveAlone,
       figures: board.figures,
       hour: this.hours().hour,
     });
+    const steps = this.withoutHaste(planned);
     const picked = board.input.heldRooms;
     let failures = 0;
     for (const step of steps) {
       if (!(await this.mayWrite())) return;
+      if (step.from) {
+        this.log.log(
+          `[Room auto assign] reservation=${step.reservationId} ${step.from}→${step.to}: ${step.problem}`,
+        );
+      }
       const result = await this.write(hotelId, today, step, picked[step.reservationId] === step.to);
       if (!result || result.outcome === 'assigned') continue;
       // A guest who has moved to the queue or a room somebody else took is no fault of EMMA's.
@@ -181,13 +194,27 @@ export class RoomAutoAssignService {
     else this.report('emma');
   }
 
-  /** Compares the list with EMMA and says which guests may still be moved. */
+  /** Leaves out guests whose room has been unusable for only a few minutes. */
+  private withoutHaste(steps: RoomAutoStep[]): RoomAutoStep[] {
+    const now = this.time();
+    const before = this.unusable;
+    this.unusable = new Map();
+    return steps.filter((step) => {
+      if (!step.from) return true;
+      const key = `${step.reservationId} ${step.from}`;
+      const since = before.get(key) ?? now;
+      this.unusable.set(key, since);
+      return now - since >= UNUSABLE_FOR_MS;
+    });
+  }
+
+  /** Compares the list with EMMA and says which rooms are the server's own. */
   private async compareWithEmma(hotelId: string, today: string, now: EmmaRoomsNow) {
     // Left over from the first version, which could also only show what it would do.
     await this.prisma.roomAutoAssignment.deleteMany({ where: { hotelId, preview: true } });
     const rows = await this.prisma.roomAutoAssignment.findMany({ where: { hotelId } });
     const printed = await this.printedCards(today);
-    const movable: Record<string, { room: string; moves: number }> = {};
+    const own: Record<string, string> = {};
     const leaveAlone = new Set<string>();
     let settled = 0;
     for (const stored of rows) {
@@ -198,9 +225,9 @@ export class RoomAutoAssignService {
       if (!row) continue;
       if (row.state === 'person') leaveAlone.add(row.reservationId);
       else if (row.state === 'kept' || live.noMove || live.closed || printed.has(row.reservationId)) settled += 1;
-      else movable[row.reservationId] = { room: row.roomNumber!, moves: row.moves };
+      else own[row.reservationId] = row.roomNumber!;
     }
-    return { movable, leaveAlone, settled };
+    return { own, leaveAlone, settled };
   }
 
   /** Null = the row is gone: the first room never arrived in EMMA. */
@@ -277,7 +304,7 @@ export class RoomAutoAssignService {
           previousRoom: step.from,
           pendingRoom: null,
           assignedAt: new Date(),
-          ...(step.why === 'better' ? { moves: { increment: 1 } } : {}),
+          ...(step.from ? { moves: { increment: 1 } } : {}),
         },
       });
       await this.suggestions.noteServerRoom(hotelId, step.reservationId, step.to);
@@ -306,6 +333,11 @@ export class RoomAutoAssignService {
   /** Overridden in tests. */
   protected hours() {
     return roomAutoHours();
+  }
+
+  /** Overridden in tests. */
+  protected time() {
+    return Date.now();
   }
 
   private async mayWrite(): Promise<boolean> {
