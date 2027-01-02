@@ -17,6 +17,10 @@
  *
  * Run on the server, in the app folder (needs its node_modules and apps/api/.env):
  *   node scripts/extended-stays-report.cjs [--sum 1a2b3c4d] < list.txt
+ *
+ * How far can the stored dates be trusted? For arrival days, without a list: was the record read
+ * by the arrival check itself or replaced afterwards, and does the BernTicket say the same?
+ *   node scripts/extended-stays-report.cjs --check 2026-12-31 2027-01-01
  */
 'use strict';
 
@@ -27,8 +31,9 @@ const { createRequire } = require('node:module');
 
 const DAY_MS = 86_400_000;
 /** The arrival check reads the folio once more right after it has finished a reservation. */
-const AFTER_CHECK_MS = 15 * 60_000;
+const AFTER_CHECK_MS = 2 * 60_000;
 const swissDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich' });
+const swissTime = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'short', timeStyle: 'short' });
 
 const ymd = (date) => date.toISOString().slice(0, 10);
 const nights = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
@@ -82,12 +87,16 @@ function emmaReading(bundle) {
   return departure && bundle.fetchedAt ? { departure, readAt: new Date(bundle.fetchedAt), source: 'Anreise-Check' } : null;
 }
 
+/** Read while the arrival check worked on this reservation. */
+function readByCheck(reading, checks) {
+  const at = reading.readAt.getTime();
+  return checks.some((c) => at >= c.startedAt.getTime() && at <= c.finishedAt.getTime() + AFTER_CHECK_MS);
+}
+
 /** The departure date as it was on the arrival day; `late` when only a newer reading is left. */
-function original({ arrival, readings, ticket, checkedAt }) {
+function original({ arrival, readings, ticket, checks }) {
   const sorted = readings.filter(Boolean).sort((a, b) => a.readAt - b.readAt);
-  const onTime = sorted.find(
-    (r) => swissDay.format(r.readAt) <= arrival || (checkedAt && r.readAt.getTime() <= checkedAt.getTime() + AFTER_CHECK_MS),
-  );
+  const onTime = sorted.find((r) => swissDay.format(r.readAt) <= arrival || readByCheck(r, checks));
   if (onTime) return onTime;
   if (ticket) return { departure: ymd(ticket.validTo), readAt: ticket.createdAt, source: 'BernTicket' };
   return sorted[0] ? { ...sorted[0], source: 'später gelesen', late: true } : null;
@@ -100,16 +109,84 @@ function readOnlyUrl(raw) {
   return `${base}?${[...keep, 'connection_limit=1', 'options=-c%20default_transaction_read_only%3Don'].join('&')}`;
 }
 
+/** What is stored about these reservations, in small steps: detailEnc and folioEnc can be several MB each. */
+async function* stored(prisma, open, ids) {
+  const items = await prisma.arrivalCheckRunItem.findMany({
+    where: { reservationId: { in: ids }, startedAt: { not: null }, finishedAt: { not: null } },
+    select: { reservationId: true, startedAt: true, finishedAt: true },
+  });
+  // The first ticket of a stay, also a cancelled one: a new ticket for the longer stay cancels the old one.
+  const tickets = new Map();
+  const ticketRows = await prisma.bernTicket.findMany({
+    where: { bookingNumber: { in: ids.flatMap((id) => [id, ticketNumber(id)]) }, validFrom: { not: null }, validTo: { not: null } },
+    orderBy: { createdAt: 'desc' },
+    select: { bookingNumber: true, validFrom: true, validTo: true, createdAt: true },
+  });
+  for (const t of ticketRows) tickets.set(`${ticketNumber(t.bookingNumber)}|${ymd(t.validFrom)}`, t);
+
+  for (let i = 0; i < ids.length; i += 20) {
+    const rows = await prisma.reservationSnapshot.findMany({
+      where: { reservationId: { in: ids.slice(i, i + 20) } },
+      select: { reservationId: true, roomId: true, arrivalDate: true, detailEnc: true, folioEnc: true },
+    });
+    for (const row of rows) {
+      const arrival = ymd(row.arrivalDate);
+      const ticket = tickets.get(`${ticketNumber(row.reservationId)}|${arrival}`);
+      const checks = items.filter((c) => c.reservationId === row.reservationId);
+      const readings = [emmaReading(open(row.detailEnc)), emmaReading(open(row.folioEnc))];
+      yield { id: row.reservationId, room: row.roomId ?? '–', arrival, ticket, checks, before: original({ arrival, readings, ticket, checks }) };
+    }
+  }
+}
+
+/** Could a date have been replaced by a newer one from EMMA without the comparison noticing? */
+async function trustReport(prisma, open, from, to) {
+  const rows = await prisma.reservationSnapshot.findMany({
+    where: { arrivalDate: { gte: new Date(from), lte: new Date(to) } },
+    select: { reservationId: true },
+  });
+  const count = { all: 0, byCheck: 0, sameTicket: 0, otherTicket: 0, noTicket: 0 };
+  const later = [];
+  const differs = [];
+  const nothing = [];
+  for await (const r of stored(prisma, open, rows.map((row) => row.reservationId))) {
+    count.all += 1;
+    if (!r.before || r.before.source === 'BernTicket') {
+      nothing.push(r.id);
+      continue;
+    }
+    const line = `${r.id}  Zimmer ${r.room.padEnd(4)}  Anreise ${german(r.arrival)}  Abreise gespeichert ${german(r.before.departure)}`;
+    if (readByCheck(r.before, r.checks)) count.byCheck += 1;
+    else later.push(`${line}, gelesen ${swissTime.format(r.before.readAt)}`);
+    if (!r.ticket) count.noTicket += 1;
+    else if (ymd(r.ticket.validTo) === r.before.departure) count.sameTicket += 1;
+    else differs.push(`${line}, BernTicket bis ${german(ymd(r.ticket.validTo))} (erstellt ${swissTime.format(r.ticket.createdAt)})`);
+  }
+  console.log(`\nReservierungen mit Anreise ${german(from)} bis ${german(to)}: ${count.all}`);
+  console.log(`Stand direkt vom Anreise-Check: ${count.byCheck}`);
+  console.log(`Stand ausserhalb vom Anreise-Check gelesen: ${later.length}`);
+  for (const l of later) console.log(`  ${l}`);
+  console.log(`Kein EMMA-Stand gespeichert: ${nothing.length}${nothing.length ? ` (${nothing.join(', ')})` : ''}`);
+  console.log(`\nBernTicket hat dieselbe Abreise: ${count.sameTicket}, kein BernTicket: ${count.noTicket}`);
+  console.log(`BernTicket hat eine andere Abreise: ${differs.length}`);
+  for (const l of differs) console.log(`  ${l}`);
+  console.log('Fertig: Kontrolle abgeschlossen.');
+}
+
 async function main() {
-  const [flag, expected] = process.argv.slice(2);
-  if (flag && (flag !== '--sum' || !expected)) throw new Error(`Unbekannte Angabe: ${flag}`);
+  const [flag, expected, until] = process.argv.slice(2);
+  const check = flag === '--check';
+  if (flag && !(check || (flag === '--sum' && expected))) throw new Error(`Unbekannte Angabe: ${flag}`);
+  if (check && ![expected, until].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d ?? ''))) {
+    throw new Error('--check braucht zwei Daten: --check 2026-12-31 2027-01-01');
+  }
   const apiDir = path.join(process.cwd(), 'apps', 'api');
   const envFile = path.join(apiDir, '.env');
   if (!fs.existsSync(path.join(apiDir, 'package.json'))) {
     throw new Error('Bitte im Ordner der App starten: cd /var/www/PrizeByRadissonBern');
   }
-  const list = parseList(fs.readFileSync(0, 'utf8'));
-  if (expected && checksum(list) !== expected) throw new Error('Die Liste ist nicht vollständig angekommen. Bitte den ganzen Block noch einmal kopieren.');
+  const list = check ? new Map() : parseList(fs.readFileSync(0, 'utf8'));
+  if (!check && expected && checksum(list) !== expected) throw new Error('Die Liste ist nicht vollständig angekommen. Bitte den ganzen Block noch einmal kopieren.');
 
   const requireFromApi = createRequire(path.join(apiDir, 'package.json'));
   const fileEnv = fs.existsSync(envFile) ? requireFromApi('dotenv').parse(fs.readFileSync(envFile, 'utf8')) : {};
@@ -128,45 +205,19 @@ async function main() {
   const same = { 'Anreise-Check': 0, BernTicket: 0 };
 
   try {
-    const checks = await prisma.arrivalCheckRunItem.groupBy({
-      by: ['reservationId'],
-      where: { reservationId: { in: ids }, finishedAt: { not: null } },
-      _max: { finishedAt: true },
-    });
-    const checkedAt = new Map(checks.map((c) => [c.reservationId, c._max.finishedAt]));
-
-    // The first ticket of a stay, also a cancelled one: a new ticket for the longer stay cancels the old one.
-    const tickets = new Map();
-    const ticketRows = await prisma.bernTicket.findMany({
-      where: { bookingNumber: { in: ids.flatMap((id) => [id, ticketNumber(id)]) }, validFrom: { not: null }, validTo: { not: null } },
-      orderBy: { createdAt: 'desc' },
-      select: { bookingNumber: true, validFrom: true, validTo: true, createdAt: true },
-    });
-    for (const t of ticketRows) tickets.set(`${ticketNumber(t.bookingNumber)}|${ymd(t.validFrom)}`, t);
-
-    for (let i = 0; i < ids.length; i += 20) {
-      // Small steps: detailEnc and folioEnc can be several MB per reservation.
-      const rows = await prisma.reservationSnapshot.findMany({
-        where: { reservationId: { in: ids.slice(i, i + 20) } },
-        select: { reservationId: true, roomId: true, arrivalDate: true, detailEnc: true, folioEnc: true },
-      });
-      for (const row of rows) {
-        const arrival = ymd(row.arrivalDate);
-        const now = list.get(row.reservationId);
-        const before = original({
-          arrival,
-          readings: [emmaReading(open(row.detailEnc)), emmaReading(open(row.folioEnc))],
-          ticket: tickets.get(`${ticketNumber(row.reservationId)}|${arrival}`),
-          checkedAt: checkedAt.get(row.reservationId),
-        });
-        if (!before) continue;
-        missing.delete(row.reservationId);
-        const entry = { id: row.reservationId, room: row.roomId ?? '–', arrival, before, now, more: nights(before.departure, now) };
-        if (entry.more > 0) longer.push(entry);
-        else if (entry.more < 0) shorter.push(entry);
-        else if (before.late) unclear.push(entry.id);
-        else same[before.source] += 1;
-      }
+    if (check) {
+      await trustReport(prisma, open, expected, until);
+      return;
+    }
+    for await (const { id, room, arrival, before } of stored(prisma, open, ids)) {
+      const now = list.get(id);
+      if (!before) continue;
+      missing.delete(id);
+      const entry = { id, room, arrival, before, now, more: nights(before.departure, now) };
+      if (entry.more > 0) longer.push(entry);
+      else if (entry.more < 0) shorter.push(entry);
+      else if (before.late) unclear.push(id);
+      else same[before.source] += 1;
     }
   } finally {
     await prisma.$disconnect();
